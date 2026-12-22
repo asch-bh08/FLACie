@@ -30,7 +30,8 @@ test('a mouse drag scrolls a sideways row and opens nothing', async ({ page }) =
       }
       return null;
     });
-    if (found) break;
+    // still the same row, as long, a moment later (Home's rows of loading cards make way for the real ones)
+    if (found) { await page.waitForTimeout(1500); if (await page.locator('[data-drag-test="1"]').evaluateAll((l) => l.length === 1 && l[0].scrollWidth > l[0].clientWidth + 350)) break; found = null; }
   }
   expect(found, 'a sideways row on one of the pages').not.toBeNull();
   const row = page.locator('[data-drag-test="1"]');
@@ -42,7 +43,7 @@ test('a mouse drag scrolls a sideways row and opens nothing', async ({ page }) =
   await page.mouse.up();
   await page.waitForTimeout(800);
   const after = await row.evaluate((e) => e.scrollLeft);
-  console.log(`dragged ${found!.id}: scrollLeft ${before} -> ${after}`);
-  expect(after).toBeGreaterThan(before + 150);
+  const now = await row.evaluate((e) => [e.scrollWidth, e.clientWidth, getComputedStyle(e).scrollSnapType, document.elementFromPoint(e.getBoundingClientRect().left + 40, e.getBoundingClientRect().top + 40)?.className]);
+  expect(after, `${found!.id} on ${url}: ${before} to ${after}, ${JSON.stringify(now)}, pressed at ${found!.x},${found!.y}`).toBeGreaterThan(before + 150);
   expect(page.url()).toBe(url);
 });

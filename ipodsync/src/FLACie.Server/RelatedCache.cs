@@ -20,7 +20,15 @@ public sealed class RelatedCache(DataPaths paths, Func<string, string, Cancellat
         // only the artist's own songs: the lookup of who else their listeners play did not answer, so it is asked again sooner
         public bool Old => DateTime.UtcNow - At > (Songs.DistinctBy(s => Matching.PrimaryArtist(s.Artist)).Count() > 1 ? Keep : KeepPart);
     }
+    // the latest ones in memory; the rest are on the disk
     readonly ConcurrentDictionary<string, Entry> kept = new();
+    const int Most = 600;
+    Entry Put(string key, Entry e)
+    {
+        kept[key] = e;
+        if (kept.Count > Most) foreach (var k in kept.Keys.Where(k => k != key).Take(Most / 3).ToList()) kept.TryRemove(k, out _);
+        return e;
+    }
     readonly ConcurrentDictionary<string, Task> fetching = new();
     // a lookup that failed is not tried again for ten minutes, and at most four run at once (a song asked for while all four are busy is looked up at a later Peek)
     readonly ConcurrentDictionary<string, DateTime> failed = new();
@@ -48,7 +56,7 @@ public sealed class RelatedCache(DataPaths paths, Func<string, string, Cancellat
         {
             var f = FileOf(key);
             if (!File.Exists(f) || JsonSerializer.Deserialize<List<CatalogSong>>(File.ReadAllText(f)) is not { } songs) return null;
-            return kept[key] = new Entry(File.GetLastWriteTimeUtc(f), songs);
+            return Put(key, new Entry(File.GetLastWriteTimeUtc(f), songs));
         }
         catch (Exception) { return null; }   // a damaged file is fetched again
     }
@@ -64,7 +72,7 @@ public sealed class RelatedCache(DataPaths paths, Func<string, string, Cancellat
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 var songs = await fetch(artist, title, cts.Token);
-                kept[key] = new Entry(DateTime.UtcNow, songs);
+                Put(key, new Entry(DateTime.UtcNow, songs));
                 failed.TryRemove(key, out _);
                 var f = FileOf(key);
                 File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(songs));

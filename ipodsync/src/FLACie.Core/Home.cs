@@ -51,7 +51,16 @@ public static class HomeBuilder
         new("Focus", "Head down", ["instrumental", "classical", "ambient", "post-rock", "electronic", "lo-fi", "lofi", "piano", "study"]),
     ];
 
-    static bool InMood(Track t, Mood m) => t.Genre.Length > 0 && m.Genres.Any(g => t.Genre.Contains(g, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Each mood's songs, in the library's order: worked out once for a library (by its few genres, not song by song) and kept as long as it is.
+    /// Home went through every song for every mood each time it opened (3y7).</summary>
+    static Dictionary<string, List<Track>> MoodSongs(Library lib) => moodSongs.GetValue(lib, l =>
+    {
+        var moodsOf = l.Songs.Select(t => t.Genre).Where(g => g.Length > 0).Distinct().ToDictionary(g => g, g => Moods.Where(m => m.Genres.Any(x => g.Contains(x, StringComparison.OrdinalIgnoreCase))).Select(m => m.Name).ToArray());
+        var res = Moods.ToDictionary(m => m.Name, _ => new List<Track>());
+        foreach (var t in l.Songs) if (t.Genre.Length > 0) foreach (var m in moodsOf[t.Genre]) res[m].Add(t);
+        return res;
+    });
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Library, Dictionary<string, List<Track>>> moodSongs = new();
 
     public static long Slot(DateTime utc, int hours = 1) => (long)(utc - DateTime.UnixEpoch).TotalHours / Math.Max(1, hours);
 
@@ -115,14 +124,14 @@ public static class HomeBuilder
     }
 
     /// <summary>The moods that have enough songs in this library to be worth a chip.</summary>
-    public static List<string> MoodsAvailable(Library lib) => Moods.Where(m => lib.Songs.Count(t => InMood(t, m)) >= 6).Select(m => m.Name).ToList();
+    public static List<string> MoodsAvailable(Library lib) => Moods.Where(m => MoodSongs(lib)[m.Name].Count >= 6).Select(m => m.Name).ToList();
 
     /// <summary>A mood's songs for today, spread across artists.</summary>
     public static List<Track> MoodTracks(Library lib, string mood, DateTime utcNow, int take = 40, IReadOnlyList<ListenEvent>? events = null)
     {
         var m = Moods.FirstOrDefault(x => x.Name == mood);
         var never = NeverPick.Of(events);
-        return m is null ? [] : Spread(Shuffled(lib.Songs.Where(t => InMood(t, m)), Slot(utcNow, 24) * 17 + mood.Length).Where(t => !never.Contains(Matching.MatchKey(t))), 2, take);
+        return m is null ? [] : Spread(Shuffled(MoodSongs(lib)[m.Name], Slot(utcNow, 24) * 17 + mood.Length).Where(t => !never.Contains(Matching.MatchKey(t))), 2, take);
     }
 
     /// <summary>The lead artists this account plays most (library names), to look their best-known songs up for the Quick picks.</summary>
@@ -234,7 +243,7 @@ public static class HomeBuilder
         // the Daily Mix of the hour cycles through the moods, then the genres you own most of
         var genres = lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(8).ToList();
         var mixes = new List<(string Name, string Sub, List<Track> Tracks)>();
-        foreach (var m in Moods) { var l = lib.Songs.Where(t => InMood(t, m)).ToList(); if (l.Count >= 8) mixes.Add((m.Name, m.Subtitle, l)); }
+        foreach (var m in Moods) { var l = MoodSongs(lib)[m.Name]; if (l.Count >= 8) mixes.Add((m.Name, m.Subtitle, l)); }
         foreach (var g in genres) if (g.Count() >= 8 && mixes.All(x => !x.Name.Equals(g.Key, StringComparison.OrdinalIgnoreCase))) mixes.Add((g.Key, "More " + g.Key, g.ToList()));
         if (mixes.Count > 0)
         {

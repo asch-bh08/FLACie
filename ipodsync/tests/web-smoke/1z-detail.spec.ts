@@ -44,9 +44,9 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
         expect((await h1.locator('i').innerText()).trim()).toBe(words[words.length - 1]);
         const facts = head.locator('.detail-facts');
         await expect(facts).toBeVisible();
-        expect(await font(facts)).toContain('DM Mono');
-        // option C (queue 1b1): a rounded cover on a PC; on a phone it fills the top edge to edge, square
-        if ((page.viewportSize()?.width ?? 0) > 760) expect(await radius(head.locator('.cover').first())).toBeGreaterThanOrEqual(14);
+        expect(await font(facts)).not.toContain('DM Mono');   // plain words since 3j9
+        // 3j9: a small rounded cover beside the name at every size (an artist's is a circle)
+        expect(await radius(head.locator('.cover').first())).toBeGreaterThanOrEqual(14);
         const play = head.getByRole('button', { name: /Play/ }).first();
         await expect(play).toBeVisible();
         const same = await play.evaluate((e) => {

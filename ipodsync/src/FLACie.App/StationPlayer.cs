@@ -41,7 +41,7 @@ public sealed class StationPlayer : IPlayInterceptor
     /// <summary>False when that station isn't on (any more).</summary>
     public async Task<bool> JoinAsync(UserSession s, string id, bool alone = false)
     {
-        var shared = Stations.Get(ServerOf(s), s.Library, id, Clock());
+        var shared = Stations.Get(ServerOf(s), s.Library, id, Clock(), s.Id);
         if (shared is null) { Notice?.Invoke("That station isn't on just now"); return false; }
         await JoinAsync(s, alone ? shared.PrivateCopy(Clock()) : shared);
         return true;
@@ -136,6 +136,8 @@ public sealed class StationPlayer : IPlayInterceptor
                 await wake.WaitAsync((int)wait, ct);
                 if (ct.IsCancellationRequested || !ReferenceEquals(station, st)) return;
                 var now = Clock();
+                // the library may have changed since: a song with a better copy now, or one that is gone
+                if (session is { } me) { if (st.Private) st.Follow(me.Library, now); else Stations.Get(ServerOf(me), me.Library, st.Def.Id, now, me.Id); }
                 if (!Paused && !ended && quietSince > 0 && now - quietSince > 3_000 && now - loadedAt > 5_000) { Paused = true; st.Leave(Me, now); }
                 if (Paused && !rejoin) { Seen(st.Look(Me, now)); Changed?.Invoke(); continue; }
                 // only a device that answers counts as listening: a tab left open with no signal must not hold a vote up

@@ -12,7 +12,7 @@ namespace FLACie.Server;
 /// offset is kept per song next to the lyrics' cache, for every account and the phone app (GET /api/lyrics-sync). One song at a time; a song that
 /// could not be done (Whisper down, no answer) is tried again the next day. Gold Dust: LRCLIB's compilation timing 1.08 s late, the single's 0.07 s.
 /// </summary>
-public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, IConfiguration conf, ILogger<LyricsSyncService> log) : ILyricsTiming
+public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, IConfiguration conf, ILogger<LyricsSyncService> log, LyricsService? lyrics = null) : ILyricsTiming
 {
     /// <summary>What was worked out for one song: the offset to add to its lyrics (ms), how many lines agreed out of how many, the first line's time of
     /// the lyrics it was worked out on (so other copies of the lyrics can be lined up to it), and when.</summary>
@@ -152,6 +152,67 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         log.LogInformation("Lyrics lined up by ear for {Artist} - {Title}: {Result}, {Words} words heard, {Ms} ms", t.Artist, t.Title,
             fit is null ? "could not be lined up (plain words)" : $"{fit.Count} lines", heard.Count, sw.ElapsedMilliseconds);
         if (fit is not null) Done?.Invoke(Key(t));
+    }
+
+    // ---- the moment of every word (3t1: words fill with light, only when timed perfectly) ----
+
+    sealed record WordsFile(List<LyricsWords.SungLine> Lines, DateTime At);
+    string WordsPath(Track t) => Path.Combine(dir, Key(t) + ".words");
+    /// <summary>A song without (right) word times is asked about again after this long: more songs get them all the time.</summary>
+    public static readonly TimeSpan WordsRetry = TimeSpan.FromDays(60);
+    const double WordsClip = 45;
+
+    /// <summary>The lyrics with the moment of every word, in the song's own time, or null. The first ask looks for word times and, when there are any,
+    /// listens to two stretches of the song, one early and one late: only times heard to be right in both are kept.</summary>
+    public Lyrics? Worded(UserSession s, Track t, Lyrics l)
+    {
+        try
+        {
+            if (System.IO.File.Exists(WordsPath(t)) && JsonSerializer.Deserialize<WordsFile>(System.IO.File.ReadAllText(WordsPath(t))) is { } w)
+            {
+                if (w.Lines.Count > 0) return LyricsWords.Put(l, w.Lines);
+                if (DateTime.UtcNow - w.At < WordsRetry) return null;
+            }
+        }
+        catch (Exception) { }
+        if (whisper is null || lyrics is null || !l.Synced || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;
+        var key = "words:" + Key(t);
+        if (!queued.TryAdd(key, 0)) return null;
+        _ = Task.Run(async () =>
+        {
+            await one.WaitAsync();
+            try { await FindWords(s, t, l); }
+            catch (Exception e) { log.LogInformation("Lyrics word by word for {Title}: {Kind}", t.Title, e.GetType().Name); }
+            finally { one.Release(); queued.TryRemove(key, out _); }
+        });
+        return null;
+    }
+
+    async Task FindWords(UserSession s, Track t, Lyrics l)
+    {
+        if (await lyrics!.WordTimesAsync(t) is not { } copies) return;   // could not be asked: the next look asks again
+        void Save(List<LyricsWords.SungLine> lines)
+        {
+            Directory.CreateDirectory(dir);
+            try { System.IO.File.WriteAllText(WordsPath(t), JsonSerializer.Serialize(new WordsFile(lines, DateTime.UtcNow))); } catch (IOException) { }
+        }
+        if (LyricsWords.Best(l, copies) is not { } sung) { Save([]); return; }
+        if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes) return;
+        async Task<(bool Asked, LyricsWords.Fit? Fit)> Listen(double from)
+        {
+            if (await Mp3Clip(bytes, from, WordsClip) is not { } mp3 || await Hear(mp3) is not { } heard) return (false, null);
+            return (true, LyricsWords.Check(sung, [.. heard.Select(h => h with { AtMs = h.AtMs + (long)(from * 1000) })]));
+        }
+        // where the singing starts, and the last stretch that is sung from its first second
+        var first = Math.Max(0, sung[0].At / 1000.0 - 3); var last = Math.Max(first, sung[^1].At / 1000.0 - WordsClip + 5);
+        var early = await Listen(first);
+        var late = early.Fit is null ? early : await Listen(last);
+        if (!early.Asked || !late.Asked) return;   // Whisper down: asked again next time
+        var off = LyricsWords.Offset(early.Fit, late.Fit);
+        log.LogInformation("Lyrics word by word for {Artist} - {Title}: {Result}", t.Artist, t.Title,
+            off is { } o ? $"{early.Fit!.Words + late.Fit!.Words} words heard in time, moved {o} ms" : "not surely in time, whole lines instead");
+        Save(off is { } ms ? LyricsWords.Shift(sung, ms) : []);
+        if (off is not null) Done?.Invoke(Key(t));
     }
 
     // ---- lyrics made by ear (owner, 9 Dec: remixes and little-known songs had "No lyrics") ----

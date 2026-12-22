@@ -12,7 +12,8 @@ namespace FLACie.Server;
 public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func<JellyfinAccount, Task> start, TimeSpan? settle = null, TimeSpan? poll = null, TimeSpan? minGap = null,
     Func<JellyfinAccount, IReadOnlyCollection<string>, Task>? startFolders = null)
 {
-    sealed class Server { public int Waiting; public JellyfinAccount? Account; public long LastStart = long.MinValue / 2;
+    sealed class Server { public int Waiting; public JellyfinAccount? Account; public JellyfinAccount? Worked;   // the last account Jellyfin let start a scan
+         public long LastStart = long.MinValue / 2;
         // the folders the asks so far landed in; Whole once an ask came with none (then the whole library is scanned, as before)
         public readonly object Sync = new(); public HashSet<string> Folders = new(StringComparer.Ordinal); public bool Whole; }
     readonly ConcurrentDictionary<string, Server> servers = new();
@@ -34,8 +35,12 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
         Last = Task.Run(() => Run(s));
     }
 
-    async Task Run(Server s)
+    /// <summary>How often a scan Jellyfin did not answer is asked for again (it was restarting, or too busy), a minute apart.</summary>
+    const int MaxTries = 5;
+
+    async Task Run(Server s, int tries = 0)
     {
+        string[] folders = []; var whole = false;
         try
         {
             await Task.Delay(settle);
@@ -50,12 +55,26 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
             if (since < (long)minGap.TotalMilliseconds) await Task.Delay(TimeSpan.FromMilliseconds(minGap.TotalMilliseconds - since));
             Volatile.Write(ref s.Waiting, 0);   // files from here on wait for the next scan
             Interlocked.Exchange(ref s.LastStart, Environment.TickCount64);
-            string[] folders; bool whole;
             lock (s.Sync) { folders = [.. s.Folders]; whole = s.Whole || startFolders is null || folders.Length == 0; s.Folders.Clear(); s.Whole = false; }
             // only the new songs' folders: Jellyfin looks at those and nothing else (owner, 15 Dec: "…")
-            if (whole) await start(s.Account!); else await startFolders!(s.Account!, folders);
+            var a = s.Account!;
+            try { await Start(a); s.Worked = a; }
+            // only administrators may start a scan: a song someone else asked for is scanned with the last account that could
+            catch (HttpRequestException e) when (Refused(e) && s.Worked is { } w && w != a) { await Start(w); }
         }
-        catch (Exception) { Volatile.Write(ref s.Waiting, 0); /* only administrators may start a scan; the next scheduled one still finds it */ }
+        catch (Exception e)
+        {
+            Volatile.Write(ref s.Waiting, 0);
+            // refused: the next scheduled scan still finds it. No answer: the same folders again in a while, or the songs stayed unseen until that scan
+            if (e is HttpRequestException h && Refused(h) || tries + 1 >= MaxTries || folders.Length == 0 && !whole) return;
+            lock (s.Sync) { s.Folders.UnionWith(folders); s.Whole |= whole; }
+            if (Interlocked.Exchange(ref s.Waiting, 1) == 1) return;   // someone asked meanwhile: that scan takes these too
+            await Task.Delay(minGap);
+            await Run(s, tries + 1);
+        }
+
+        Task Start(JellyfinAccount a) => whole ? start(a) : startFolders!(a, folders);
+        static bool Refused(HttpRequestException e) => e.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden;
     }
 
     /// <summary>The folder a file sits in ("music/Artist" for "music/Artist/Song.flac"); null when there is none.</summary>

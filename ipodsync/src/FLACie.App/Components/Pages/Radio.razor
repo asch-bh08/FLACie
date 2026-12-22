@@ -142,7 +142,7 @@
     {
         if (Session is null || Session.FirstLoad || !AppHost.Server || ownFor == Lib.Songs.Count) return;
         ownFor = Lib.Songs.Count; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
-        own = await Task.Run(() => { var all = StationPlayer.Stations.All(server, lib); return all.OrderByDescending(d => StationPlayer.Stations.Get(server, lib, d.Id, StationPlayer.Clock())?.Listening(StationPlayer.Clock()) ?? 0).ToList(); });
+        own = await Task.Run(() => { var all = StationPlayer.Stations.All(server, lib); return all.OrderByDescending(d => StationPlayer.Stations.Get(server, lib, d.Id, StationPlayer.Clock(), Session.Id)?.Listening(StationPlayer.Clock()) ?? 0).ToList(); });
         StateHasChanged();
     }
     string country = "", tag = "", find = "";

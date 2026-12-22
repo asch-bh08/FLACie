@@ -61,7 +61,7 @@ public sealed class ArtistResolveService(string? file, Func<DateTime> now)
         /// <summary>The rules the MusicBrainz answers were kept under: older ones are asked again (2: an artist written exactly so is that artist).</summary>
         public int MbRules { get; set; }
     }
-    const int MbRules = 2;
+    const int MbRules = 2, SaveEvery = 20;
     readonly State state = Fresh(Load(file));
 
     static State Fresh(State s)
@@ -167,14 +167,19 @@ public sealed class ArtistResolveService(string? file, Func<DateTime> now)
     async Task<int> WriteAsync(IArtistWriter writer, IReadOnlyList<ArtistChange> todo, CancellationToken ct)
     {
         var n = 0;
-        foreach (var c in todo)
+        try
         {
-            var before = await writer.ReadAsync(c.ItemId, ct);
-            if (before is not { } b) continue;
-            if (!await writer.WriteAsync(c.ItemId, c.NewArtists, c.NewAlbumArtist, c.NewTitle, ct)) continue;
-            lock (state) state.Done.Add(new(c, b.Artists, b.AlbumArtist, now(), BackupTitle: c.NewTitle is null ? null : b.Title));
-            n++;
+            foreach (var c in todo)
+            {
+                var before = await writer.ReadAsync(c.ItemId, ct);
+                if (before is not { } b) continue;
+                if (!await writer.WriteAsync(c.ItemId, c.NewArtists, c.NewAlbumArtist, c.NewTitle, ct)) continue;
+                lock (state) state.Done.Add(new(c, b.Artists, b.AlbumArtist, now(), BackupTitle: c.NewTitle is null ? null : b.Title));
+                // what Jellyfin had before is on disk while a long list is still being written: a restart or a lost Jellyfin half way kept no way back
+                if (++n % SaveEvery == 0) Save();
+            }
         }
+        finally { if (n > 0) Save(); }
         return n;
     }
 

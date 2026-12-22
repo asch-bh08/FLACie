@@ -5,129 +5,139 @@
 <PageTitle>Audio test · FLACie</PageTitle>
 <Frame Title="Audio test" />
 
-<div id="hp-root" class="hp">
-    <section class="panel wide hp-how">
-        <ol>
-            <li><b>Start quiet.</b> Turn your amp down and the Test level below to low. Test tones are tiring and an amp makes them easy to overdo.</li>
-            <li><b>Pick a test</b> from the tabs and press its ▶ button. Press it again (or <b>Stop</b>) to end it.</li>
-            <li><b>Raise the level slowly</b> until it is comfortable. Your music keeps playing until you start a test, then pauses; nothing is sent anywhere.</li>
-        </ol>
-    </section>
-
-    <div class="hp-bar">
-        <label class="hp-level">Test level <input id="hp-level" type="range" min="0" max="100" value="12" aria-label="Test level" /> <output id="hp-level-label">-46 dB</output></label>
-        <button class="btn hp-stop" data-act="stop">■ Stop</button>
-        <span id="hp-status" role="status" aria-live="polite">Ready: pick a test</span>
+@* The page is the report: four checks, each line says what it asks and then keeps the answer (headphones.js "checks"). Every single test tone is still
+   here, in the "All tests" list under it. The level and Stop stay at the foot, whichever is playing. *@
+<div id="hp-root" class="hp at">
+    <p class="at-lead">Four checks, about two minutes together.</p>
+    <div class="at-rep">
+        <button data-act="check" data-check="sides"><i><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></i><span><b>Left and right</b><em>Is each side in the right ear?</em></span><u><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="at-go" d="M9 5l7 7-7 7"/><path class="at-ok" d="M5 12.5l4.5 4.5L19 7.5"/><path class="at-warn" d="M12 4l9 16H3zM12 10v4M12 17v.2"/></svg></u></button>
+        <button data-act="check" data-check="mid"><i><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5"/></svg></i><span><b>The middle</b><em>Does a voice sit in the centre?</em></span><u><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="at-go" d="M9 5l7 7-7 7"/><path class="at-ok" d="M5 12.5l4.5 4.5L19 7.5"/><path class="at-warn" d="M12 4l9 16H3zM12 10v4M12 17v.2"/></svg></u></button>
+        <button data-act="check" data-check="bass"><i><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-9 6-9 9 0s6 9 9 0"/></svg></i><span><b>Deep sounds</b><em>How low can you still hear?</em></span><u><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="at-go" d="M9 5l7 7-7 7"/><path class="at-ok" d="M5 12.5l4.5 4.5L19 7.5"/><path class="at-warn" d="M12 4l9 16H3zM12 10v4M12 17v.2"/></svg></u></button>
+        <button data-act="check" data-check="treble"><i><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c1-6 2-6 3 0s2 6 3 0 2-6 3 0 2 6 3 0 2-6 3 0 2 6 3 0"/></svg></i><span><b>High sounds</b><em>How high can you still hear?</em></span><u><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="at-go" d="M9 5l7 7-7 7"/><path class="at-ok" d="M5 12.5l4.5 4.5L19 7.5"/><path class="at-warn" d="M12 4l9 16H3zM12 10v4M12 17v.2"/></svg></u></button>
     </div>
-    <canvas id="hp-scope" class="hp-scope" aria-label="Live spectrum of the test sound"></canvas>
-    <p id="hp-rate" class="hint hp-small"></p>
+    <p class="at-say" id="at-say" role="status">Nothing tested yet</p>
 
-    <nav class="hp-tabs" role="tablist" aria-label="Tests">
-        <button role="tab" aria-selected="true" data-act="tab" data-to="lr">1 · Left / right</button>
-        <button role="tab" aria-selected="false" data-act="tab" data-to="tone">2 · Tone generator</button>
-        <button role="tab" aria-selected="false" data-act="tab" data-to="bass">3 · Bass</button>
-        <button role="tab" aria-selected="false" data-act="tab" data-to="treble">4 · Treble &amp; clarity</button>
-        <button role="tab" aria-selected="false" data-act="tab" data-to="space">5 · 3D &amp; phase</button>
-        <button role="tab" aria-selected="false" data-act="tab" data-to="tunes">6 · Test tunes</button>
-        <button role="tab" aria-selected="false" data-act="tab" data-to="speakers">7 · Speakers</button>
-        <button role="tab" aria-selected="false" data-act="tab" data-to="amp">Amp tips</button>
-    </nav>
+    <h2 class="k-section at-all">All tests</h2>
+    <div class="at-list">
+        <details name="hp-group" data-panel="lr">
+            <summary>Left / right<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p class="hint">Checks each side on its own. Each should be clear, equally loud, and silent in the other ear. If it comes from the wrong side, the cable or channel setting is swapped.</p>
+            <div class="hp-test"><button class="hp-play" data-act="side" data-side="L" aria-label="Play left ear only"></button><div><b>Left ear only</b><span>A steady tone in the left ear, nothing in the right.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="side" data-side="R" aria-label="Play right ear only"></button><div><b>Right ear only</b><span>A steady tone in the right ear, nothing in the left.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="side" data-side="LR" aria-label="Play both ears"></button><div><b>Both ears</b><span>The tone should sit in the middle of your head, not to one side.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="side" data-side="alt" aria-label="Play alternating"></button><div><b>Alternate left / right</b><span>Jumps between ears every second at the same loudness: a quick way to hear a volume imbalance.</span></div></div>
+        </details>
+        <details name="hp-group" data-panel="tone">
+            <summary>Tone generator<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p class="hint">One steady tone you control. Move the slider while it plays. 1 Hz to 44 kHz, spread evenly by pitch.</p>
+            <div class="hp-readout"><output id="hp-hz-label" class="hp-big">1 kHz</output><span id="hp-zone" class="hp-zone"></span></div>
+            <input id="hp-hz" class="hp-wide" type="range" min="0" max="1000" step="1" value="500" aria-label="Frequency, 1 Hz to 44 kHz" />
+            <div class="hp-scale" aria-hidden="true"><span>1 Hz</span><span>20</span><span>100</span><span>1 k</span><span>10 k</span><span>44 kHz</span></div>
+            <div class="hp-btns">
+                <input id="hp-num" type="number" min="1" max="44000" step="1" value="1000" aria-label="Frequency in Hz" /> <span class="hint">Hz</span>
+                <button class="btn ghost" data-act="nudge" data-add="-1" aria-label="1 Hz lower">−1</button>
+                <button class="btn ghost" data-act="nudge" data-add="1" aria-label="1 Hz higher">+1</button>
+                <button class="btn ghost" data-act="nudge" data-mul="0.5" aria-label="One octave lower">½×</button>
+                <button class="btn ghost" data-act="nudge" data-mul="2" aria-label="One octave higher">2×</button>
+            </div>
+            <div class="hp-btns"><span class="hint">Jump to</span>
+                <button class="btn ghost" data-act="preset" data-hz="5">5</button><button class="btn ghost" data-act="preset" data-hz="20">20</button><button class="btn ghost" data-act="preset" data-hz="40">40</button><button class="btn ghost" data-act="preset" data-hz="100">100</button><button class="btn ghost" data-act="preset" data-hz="440">440</button><button class="btn ghost" data-act="preset" data-hz="1000">1k</button><button class="btn ghost" data-act="preset" data-hz="4000">4k</button><button class="btn ghost" data-act="preset" data-hz="8000">8k</button><button class="btn ghost" data-act="preset" data-hz="12000">12k</button><button class="btn ghost" data-act="preset" data-hz="16000">16k</button><button class="btn ghost" data-act="preset" data-hz="20000">20k</button><button class="btn ghost" data-act="preset" data-hz="30000">30k</button>
+            </div>
+            <div class="hp-btns"><span class="hint">Ear</span>
+                <label class="hp-chip"><input type="radio" name="hp-chan" value="L" /> Left</label><label class="hp-chip"><input type="radio" name="hp-chan" value="LR" checked /> Both</label><label class="hp-chip"><input type="radio" name="hp-chan" value="R" /> Right</label>
+                <span class="hint">Shape</span>
+                <select id="hp-wave" aria-label="Wave shape"><option value="sine">Sine (pure)</option><option value="triangle">Triangle</option><option value="square">Square (harsh)</option><option value="sawtooth">Saw (buzzy)</option></select>
+            </div>
+            <div class="hp-test"><button class="hp-play" data-act="tone" aria-label="Play the tone"></button><div><b>Play this tone</b><span>Plays the frequency above until you stop it.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="20" data-to="20000" data-secs="30" aria-label="Play the full sweep"></button><div><b>Full sweep, 20 Hz → 20 kHz (30 s)</b><span>Glides up through everything you can hear. Note where it appears, where it gets quiet, and where it vanishes. Listen for buzzing or dips.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="1" data-to="100" data-secs="25" aria-label="Play the deep bass sweep"></button><div><b>Deep bass sweep, 1 → 100 Hz (25 s)</b><span>Starts below hearing. You will feel it before you hear it; note where the tone first becomes audible.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="2000" data-to="44000" data-secs="22" aria-label="Play the treble sweep"></button><div><b>Treble sweep, 2 kHz → 44 kHz (22 s)</b><span>Note where it stops being audible (for most adults somewhere 14–20 kHz). The rest is above hearing and only shows what your device can output.</span></div></div>
+            <p id="hp-rate" class="hint hp-small"></p>
+        </details>
+        <details name="hp-group" data-panel="bass">
+            <summary>Bass<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p class="hint">How low and how clean the bass goes. A good pair plays 40 Hz clearly and 30 Hz faintly, steady and not rattling. Below 20 Hz is mostly felt, if at all.</p>
+            <div class="hp-test"><button class="hp-play" data-act="steps" data-list="5,10,15,20,25,31,40,50,63,80,100,125" aria-label="Play bass steps"></button><div><b>Bass steps, 5 → 125 Hz</b><span>Twelve notes, two seconds each, climbing. The screen shows each one. Note the lowest one you hear.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="kick" aria-label="Play the kick drum"></button><div><b>Kick drum loop</b><span>Should thump deep, then stop cleanly. Boomy or lingering means loose bass; a thin click with no weight means weak bass.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="1" data-to="200" data-secs="30" aria-label="Play the bass sweep"></button><div><b>Bass sweep, 1 → 200 Hz (30 s)</b><span>Watch the Hz on screen and note where it first becomes audible and whether the volume stays even or has dips and bumps.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="noise" data-kind="pink" aria-label="Play pink noise"></button><div><b>Pink noise</b><span>Balanced across the range. It should sound smooth, like steady rain, with no part sticking out.</span></div></div>
+        </details>
+        <details name="hp-group" data-panel="treble">
+            <summary>Treble &amp; clarity<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p class="hint">Top-end detail. Crisp and clean is good, dull means rolled-off treble, and painful or splashy means a harsh peak.</p>
+            <div class="hp-test"><button class="hp-play" data-act="steps" data-list="4000,6000,8000,10000,12000,14000,16000,18000,20000,22000" aria-label="Play treble steps"></button><div><b>Treble steps, 4 → 22 kHz</b><span>Ten notes, two seconds each. The last ones are very high: note the highest you hear.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="clicks" aria-label="Play clicks"></button><div><b>Clicks</b><span>Each should be one crisp tick. Ringing or a smeared tail means poor transient response.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="hat" aria-label="Play hi-hat"></button><div><b>Hi-hat</b><span>A short tick and a longer open hat, each with a clear edge, not a hiss.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="sss" aria-label="Play sibilance"></button><div><b>“sss” sibilance</b><span>Bright and clear is good. Piercing or painful means a harsh peak around 6–9 kHz.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="close" data-diff="4" aria-label="Play two close tones, 4 hertz apart"></button><div><b>Two close tones (4 Hz apart)</b><span>1000 Hz and 1004 Hz together: a slow wobble, four beats a second.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="close" data-diff="12" aria-label="Play two close tones, 12 hertz apart"></button><div><b>Two close tones (12 Hz apart)</b><span>A faster flutter. If it is smooth in both, the tones are being kept apart cleanly.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="noise" data-kind="white" aria-label="Play white noise"></button><div><b>White noise</b><span>Bright hiss. Gives a quick feel for how much high-frequency energy there is.</span></div></div>
+        </details>
+        <details name="hp-group" data-panel="space">
+            <summary>3D &amp; phase<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p class="hint">With headphones on, a sound should move around you, not just between your ears. Front and behind are the hardest to tell apart and depend a lot on your own ears.</p>
+            <div class="hp-3d">
+                <svg viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="Where the sound is, seen from above">
+                    <circle cx="60" cy="60" r="44" fill="none" stroke="#ffffff22" /><circle cx="60" cy="60" r="16" fill="#ffffff14" stroke="#ffffff55" />
+                    <path d="M54 46 L60 38 L66 46" fill="none" stroke="#ffffff77" /><text x="60" y="12" fill="#ffffff77" font-size="9" text-anchor="middle">front</text>
+                    <text x="60" y="116" fill="#ffffff77" font-size="9" text-anchor="middle">behind</text><text x="6" y="63" fill="#ffffff77" font-size="9">L</text><text x="108" y="63" fill="#ffffff77" font-size="9">R</text>
+                    <circle id="hp-dot" cx="60" cy="16" r="6" fill="#ff4f7b" opacity="0" />
+                </svg>
+                <div class="hp-tests">
+                    <div class="hp-test"><button class="hp-play" data-act="spin" data-path="circle" data-secs="10" aria-label="Play circle around me"></button><div><b>Circle around me</b><span>Goes round your head clockwise from the front. The dot shows where.</span></div></div>
+                    <div class="hp-test"><button class="hp-play" data-act="spin" data-path="lr" data-secs="6" aria-label="Play left to right"></button><div><b>Left ↔ right in front</b><span>Sweeps across the front. It should stay out in front, not drop inside your head.</span></div></div>
+                    <div class="hp-test"><button class="hp-play" data-act="spin" data-path="fb" data-secs="8" aria-label="Play front to back"></button><div><b>Front ↔ back</b><span>From in front, over the top, to behind you and back.</span></div></div>
+                    <div class="hp-test"><button class="hp-play" data-act="spin" data-path="ud" data-secs="8" aria-label="Play low to high"></button><div><b>Low ↔ high</b><span>Rises and falls in front of you. The hardest one; many people only hear it get brighter.</span></div></div>
+                </div>
+            </div>
+            <div class="hp-test"><button class="hp-play" data-act="phase" data-mode="in" aria-label="Play in phase"></button><div><b>Phase: in phase</b><span>Same noise in both ears. It should sit in the centre of your head.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="phase" data-mode="out" aria-label="Play out of phase"></button><div><b>Phase: out of phase</b><span>One ear flipped. It should sound wide and hollow, outside the centre. If both sound the same, check the wiring or any “mono” setting.</span></div></div>
+        </details>
+        <details name="hp-group" data-panel="tunes">
+            <summary>Test tunes<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p class="hint">Short pieces made here, to hear how your headphones or speakers handle music rather than single tones.</p>
+            <div class="hp-test"><button class="hp-play" data-act="groove" aria-label="Play the bass groove"></button><div><b>Bass groove</b><span>A kick, a bass line and hi-hats. The kick should punch, the bass stay clear under it.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="chime" aria-label="Play the clarity chime"></button><div><b>Clarity chime</b><span>Bells from middle to very high. Each should ring clean and separate, without hiss.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="pan" aria-label="Play the stereo sweep"></button><div><b>Stereo sweep</b><span>A note gliding left to right and back. It should move smoothly through the middle.</span></div></div>
+        </details>
+        <details name="hp-group" data-panel="speakers">
+            <summary>Speakers<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p class="hint">For speakers and a subwoofer: how low they go, whether they are wired the right way round, and where the middle is.</p>
+            <div class="hp-test"><button class="hp-play" data-act="subpulse" aria-label="Play the sub pulses"></button><div><b>Sub pulses (35 Hz)</b><span>A subwoofer should push air steadily; nothing should rattle.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="polarity" aria-label="Play the wiring check"></button><div><b>Wiring check (polarity)</b><span>Swaps every 3 seconds. In phase sounds fuller than out of phase; if it is the other way round, one speaker is wired backwards.</span></div></div>
+            <div class="hp-test"><button class="hp-play" data-act="centre" aria-label="Play the centre image"></button><div><b>Centre image</b><span>Should seem to come from straight between the speakers.</span></div></div>
+        </details>
+        <details name="hp-group" data-panel="amp">
+            <summary>Amp tips<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <h2>Using an amp with 250 Ω headphones</h2>
+            <p class="hint">High-impedance headphones (250 Ω, like the DT 990 Pro) need more voltage than a phone or laptop gives, so they sound quiet and thin without an amp.</p>
+            <ol class="hp-steps">
+                <li>Set the amp's gain low, play “Both ears” under Left / right, and raise the amp until the test level here is comfortable, at about the loudness you like for music.</li>
+                <li>Leave the amp there and use this site's volume from now on.</li>
+                <li>Run the bass steps and treble steps before and after the amp to hear what it changed.</li>
+                <li>The tones below 20 Hz are kept quieter on purpose: they move the driver a long way, so do not turn them up loud.</li>
+            </ol>
+        </details>
+    </div>
 
-    <section class="panel wide" data-panel="lr">
-        <p class="hint">Checks each side on its own. Each should be clear, equally loud, and silent in the other ear. If it comes from the wrong side, the cable or channel setting is swapped.</p>
-        <div class="hp-test"><button class="hp-play" data-act="side" data-side="L" aria-label="Play left ear only"></button><div><b>Left ear only</b><span>A steady tone in the left ear, nothing in the right.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="side" data-side="R" aria-label="Play right ear only"></button><div><b>Right ear only</b><span>A steady tone in the right ear, nothing in the left.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="side" data-side="LR" aria-label="Play both ears"></button><div><b>Both ears</b><span>The tone should sit in the middle of your head, not to one side.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="side" data-side="alt" aria-label="Play alternating"></button><div><b>Alternate left / right</b><span>Jumps between ears every second at the same loudness: a quick way to hear a volume imbalance.</span></div></div>
-    </section>
-
-    <section class="panel wide" data-panel="tone" hidden>
-        <p class="hint">One steady tone you control. Move the slider while it plays. 1 Hz to 44 kHz, spread evenly by pitch.</p>
-        <div class="hp-readout"><output id="hp-hz-label" class="hp-big">1 kHz</output><span id="hp-zone" class="hp-zone"></span></div>
-        <input id="hp-hz" class="hp-wide" type="range" min="0" max="1000" step="1" value="500" aria-label="Frequency, 1 Hz to 44 kHz" />
-        <div class="hp-scale" aria-hidden="true"><span>1 Hz</span><span>20</span><span>100</span><span>1 k</span><span>10 k</span><span>44 kHz</span></div>
-        <div class="hp-btns">
-            <input id="hp-num" type="number" min="1" max="44000" step="1" value="1000" aria-label="Frequency in Hz" /> <span class="hint">Hz</span>
-            <button class="btn ghost" data-act="nudge" data-add="-1" aria-label="1 Hz lower">−1</button>
-            <button class="btn ghost" data-act="nudge" data-add="1" aria-label="1 Hz higher">+1</button>
-            <button class="btn ghost" data-act="nudge" data-mul="0.5" aria-label="One octave lower">½×</button>
-            <button class="btn ghost" data-act="nudge" data-mul="2" aria-label="One octave higher">2×</button>
+    <button class="at-shade" data-act="stop" aria-label="Close this check" tabindex="-1" hidden></button>
+    <div class="at-dock">
+        <div class="at-sheet" id="at-sheet" role="dialog" aria-labelledby="at-q" hidden>
+            <div class="at-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <h2 id="at-q"></h2>
+            <p class="at-now" id="at-now"></p>
+            <div class="at-ans" id="at-ans"></div>
         </div>
-        <div class="hp-btns"><span class="hint">Jump to</span>
-            <button class="btn ghost" data-act="preset" data-hz="5">5</button><button class="btn ghost" data-act="preset" data-hz="20">20</button><button class="btn ghost" data-act="preset" data-hz="40">40</button><button class="btn ghost" data-act="preset" data-hz="100">100</button><button class="btn ghost" data-act="preset" data-hz="440">440</button><button class="btn ghost" data-act="preset" data-hz="1000">1k</button><button class="btn ghost" data-act="preset" data-hz="4000">4k</button><button class="btn ghost" data-act="preset" data-hz="8000">8k</button><button class="btn ghost" data-act="preset" data-hz="12000">12k</button><button class="btn ghost" data-act="preset" data-hz="16000">16k</button><button class="btn ghost" data-act="preset" data-hz="20000">20k</button><button class="btn ghost" data-act="preset" data-hz="30000">30k</button>
-        </div>
-        <div class="hp-btns"><span class="hint">Ear</span>
-            <label class="hp-chip"><input type="radio" name="hp-chan" value="L" /> Left</label><label class="hp-chip"><input type="radio" name="hp-chan" value="LR" checked /> Both</label><label class="hp-chip"><input type="radio" name="hp-chan" value="R" /> Right</label>
-            <span class="hint">Shape</span>
-            <select id="hp-wave" aria-label="Wave shape"><option value="sine">Sine (pure)</option><option value="triangle">Triangle</option><option value="square">Square (harsh)</option><option value="sawtooth">Saw (buzzy)</option></select>
-        </div>
-        <div class="hp-test"><button class="hp-play" data-act="tone" aria-label="Play the tone"></button><div><b>Play this tone</b><span>Plays the frequency above until you stop it.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="20" data-to="20000" data-secs="30" aria-label="Play the full sweep"></button><div><b>Full sweep, 20 Hz → 20 kHz (30 s)</b><span>Glides up through everything you can hear. Note where it appears, where it gets quiet, and where it vanishes. Listen for buzzing or dips.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="1" data-to="100" data-secs="25" aria-label="Play the deep bass sweep"></button><div><b>Deep bass sweep, 1 → 100 Hz (25 s)</b><span>Starts below hearing. You will feel it before you hear it; note where the tone first becomes audible.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="2000" data-to="44000" data-secs="22" aria-label="Play the treble sweep"></button><div><b>Treble sweep, 2 kHz → 44 kHz (22 s)</b><span>Note where it stops being audible (for most adults somewhere 14–20 kHz). The rest is above hearing and only shows what your device can output.</span></div></div>
-    </section>
-
-    <section class="panel wide" data-panel="bass" hidden>
-        <p class="hint">How low and how clean the bass goes. A good pair plays 40 Hz clearly and 30 Hz faintly, steady and not rattling. Below 20 Hz is mostly felt, if at all.</p>
-        <div class="hp-test"><button class="hp-play" data-act="steps" data-list="5,10,15,20,25,31,40,50,63,80,100,125" aria-label="Play bass steps"></button><div><b>Bass steps, 5 → 125 Hz</b><span>Twelve notes, two seconds each, climbing. The screen shows each one. Note the lowest one you hear.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="kick" aria-label="Play the kick drum"></button><div><b>Kick drum loop</b><span>Should thump deep, then stop cleanly. Boomy or lingering means loose bass; a thin click with no weight means weak bass.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="sweep" data-from="1" data-to="200" data-secs="30" aria-label="Play the bass sweep"></button><div><b>Bass sweep, 1 → 200 Hz (30 s)</b><span>Watch the Hz on screen and note where it first becomes audible and whether the volume stays even or has dips and bumps.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="noise" data-kind="pink" aria-label="Play pink noise"></button><div><b>Pink noise</b><span>Balanced across the range. It should sound smooth, like steady rain, with no part sticking out.</span></div></div>
-    </section>
-
-    <section class="panel wide" data-panel="treble" hidden>
-        <p class="hint">Top-end detail. Crisp and clean is good, dull means rolled-off treble, and painful or splashy means a harsh peak.</p>
-        <div class="hp-test"><button class="hp-play" data-act="steps" data-list="4000,6000,8000,10000,12000,14000,16000,18000,20000,22000" aria-label="Play treble steps"></button><div><b>Treble steps, 4 → 22 kHz</b><span>Ten notes, two seconds each. The last ones are very high: note the highest you hear.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="clicks" aria-label="Play clicks"></button><div><b>Clicks</b><span>Each should be one crisp tick. Ringing or a smeared tail means poor transient response.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="hat" aria-label="Play hi-hat"></button><div><b>Hi-hat</b><span>A short tick and a longer open hat, each with a clear edge, not a hiss.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="sss" aria-label="Play sibilance"></button><div><b>“sss” sibilance</b><span>Bright and clear is good. Piercing or painful means a harsh peak around 6–9 kHz.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="close" data-diff="4" aria-label="Play two close tones, 4 hertz apart"></button><div><b>Two close tones (4 Hz apart)</b><span>1000 Hz and 1004 Hz together: a slow wobble, four beats a second.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="close" data-diff="12" aria-label="Play two close tones, 12 hertz apart"></button><div><b>Two close tones (12 Hz apart)</b><span>A faster flutter. If it is smooth in both, the tones are being kept apart cleanly.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="noise" data-kind="white" aria-label="Play white noise"></button><div><b>White noise</b><span>Bright hiss. Gives a quick feel for how much high-frequency energy there is.</span></div></div>
-    </section>
-
-    <section class="panel wide" data-panel="space" hidden>
-        <p class="hint">With headphones on, a sound should move around you, not just between your ears. Front and behind are the hardest to tell apart and depend a lot on your own ears.</p>
-        <div class="hp-3d">
-            <svg viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="Where the sound is, seen from above">
-                <circle cx="60" cy="60" r="44" fill="none" stroke="#ffffff22" /><circle cx="60" cy="60" r="16" fill="#ffffff14" stroke="#ffffff55" />
-                <path d="M54 46 L60 38 L66 46" fill="none" stroke="#ffffff77" /><text x="60" y="12" fill="#ffffff77" font-size="9" text-anchor="middle">front</text>
-                <text x="60" y="116" fill="#ffffff77" font-size="9" text-anchor="middle">behind</text><text x="6" y="63" fill="#ffffff77" font-size="9">L</text><text x="108" y="63" fill="#ffffff77" font-size="9">R</text>
-                <circle id="hp-dot" cx="60" cy="16" r="6" fill="#ff4f7b" opacity="0" />
-            </svg>
-            <div class="hp-tests">
-                <div class="hp-test"><button class="hp-play" data-act="spin" data-path="circle" data-secs="10" aria-label="Play circle around me"></button><div><b>Circle around me</b><span>Goes round your head clockwise from the front. The dot shows where.</span></div></div>
-                <div class="hp-test"><button class="hp-play" data-act="spin" data-path="lr" data-secs="6" aria-label="Play left to right"></button><div><b>Left ↔ right in front</b><span>Sweeps across the front. It should stay out in front, not drop inside your head.</span></div></div>
-                <div class="hp-test"><button class="hp-play" data-act="spin" data-path="fb" data-secs="8" aria-label="Play front to back"></button><div><b>Front ↔ back</b><span>From in front, over the top, to behind you and back.</span></div></div>
-                <div class="hp-test"><button class="hp-play" data-act="spin" data-path="ud" data-secs="8" aria-label="Play low to high"></button><div><b>Low ↔ high</b><span>Rises and falls in front of you. The hardest one; many people only hear it get brighter.</span></div></div>
+        <div class="at-bar">
+            <div class="at-play"><canvas id="hp-scope" class="hp-scope" aria-label="Live spectrum of the test sound"></canvas><span id="hp-status" role="status" aria-live="polite">Ready: pick a test</span></div>
+            <div class="at-lvl">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6L7 10z"/></svg>
+                <input id="hp-level" type="range" min="0" max="100" value="12" aria-label="Test level" />
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6L7 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+                <button class="at-stop" data-act="stop" aria-label="Stop"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
             </div>
         </div>
-        <div class="hp-test"><button class="hp-play" data-act="phase" data-mode="in" aria-label="Play in phase"></button><div><b>Phase: in phase</b><span>Same noise in both ears. It should sit in the centre of your head.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="phase" data-mode="out" aria-label="Play out of phase"></button><div><b>Phase: out of phase</b><span>One ear flipped. It should sound wide and hollow, outside the centre. If both sound the same, check the wiring or any “mono” setting.</span></div></div>
-    </section>
-
-    <section class="panel wide" data-panel="tunes" hidden>
-        <p class="hint">Short pieces made here, to hear how your headphones or speakers handle music rather than single tones.</p>
-        <div class="hp-test"><button class="hp-play" data-act="groove" aria-label="Play the bass groove"></button><div><b>Bass groove</b><span>A kick, a bass line and hi-hats. The kick should punch, the bass stay clear under it.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="chime" aria-label="Play the clarity chime"></button><div><b>Clarity chime</b><span>Bells from middle to very high. Each should ring clean and separate, without hiss.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="pan" aria-label="Play the stereo sweep"></button><div><b>Stereo sweep</b><span>A note gliding left to right and back. It should move smoothly through the middle.</span></div></div>
-    </section>
-    <section class="panel wide" data-panel="speakers" hidden>
-        <p class="hint">For speakers and a subwoofer: how low they go, whether they are wired the right way round, and where the middle is.</p>
-        <div class="hp-test"><button class="hp-play" data-act="subpulse" aria-label="Play the sub pulses"></button><div><b>Sub pulses (35 Hz)</b><span>A subwoofer should push air steadily; nothing should rattle.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="polarity" aria-label="Play the wiring check"></button><div><b>Wiring check (polarity)</b><span>Swaps every 3 seconds. In phase sounds fuller than out of phase; if it is the other way round, one speaker is wired backwards.</span></div></div>
-        <div class="hp-test"><button class="hp-play" data-act="centre" aria-label="Play the centre image"></button><div><b>Centre image</b><span>Should seem to come from straight between the speakers.</span></div></div>
-    </section>
-    <section class="panel wide" data-panel="amp" hidden>
-        <h2>Using an amp with 250 Ω headphones</h2>
-        <p class="hint">High-impedance headphones (250 Ω, like the DT 990 Pro) need more voltage than a phone or laptop gives, so they sound quiet and thin without an amp.</p>
-        <ol class="hp-steps">
-            <li>Set the amp's gain low, play “Both ears” on tab 1, and raise the amp until the test level here is comfortable, at about the loudness you like for music.</li>
-            <li>Leave the amp there and use this site's volume from now on.</li>
-            <li>Run the bass steps and treble steps before and after the amp to hear what it changed.</li>
-            <li>The tones below 20 Hz are kept quieter on purpose: they move the driver a long way, so do not turn them up loud.</li>
-        </ol>
-    </section>
+    </div>
 </div>
 
 @code {

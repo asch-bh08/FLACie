@@ -18,15 +18,6 @@
     <div class="pl-hero-text">
         <h1><i>Liked songs</i></h1>
         <p class="sub pl-facts"><KindMark Kind="Liked songs" Mark="heart-fill" />@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")</p>
-        @if (tracks.Count > 0)
-        {
-            <dl class="pl-stats">
-                <div><dt>Songs</dt><dd>@tracks.Count</dd></div>
-                <div><dt>Length</dt><dd>@(Length(tracks) is { Length: > 0 } ln ? ln : "—")</dd></div>
-                <div><dt>Artists</dt><dd>@tracks.Select(t => FLACie.Core.Matching.PrimaryArtist(t.Artist)).Distinct().Count()</dd></div>
-                <div><dt>Hi-Res</dt><dd>@tracks.Count(t => QuickFormats.Of(t) == "HI-RES")</dd></div>
-            </dl>
-        }
         @{
             // clearing every favourite stays a quiet choice that asks first (owner, 30 Nov), now at the bottom of More
             var favAfter = Session.Favorites.Count == 0 ? new List<PageButtons.Item>() : new List<PageButtons.Item> { new("-", "-", () => Task.CompletedTask), new("x", "Clear all liked songs", () => { Clear(); return Task.CompletedTask; }, Danger: true, Ask: "Clear all liked songs?") };

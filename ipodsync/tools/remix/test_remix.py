@@ -119,6 +119,19 @@ def test_slowed_deeper_drops_pitch_and_formants(song, tmp_path):
     assert min(peaks) < 640 and any(abs(p - 1200 * 0.85) < 90 for p in peaks) and not any(abs(p - 1200) < 60 for p in peaks), peaks
 
 
+def test_slowed_deeper_is_the_song_at_a_lower_speed_and_nothing_else(song, monkeypatch):
+    """Turned down like a record: no stretching program at all, and turned up again it is the same sound (each kick as sharp as it was)."""
+    monkeypatch.setattr(subprocess, "run", None)
+    semis = remix.STYLES["deeper"]["semis"]
+    x = song["mix"][:, : SR * 10]
+    y = remix.stretch(x, SR, 0.85, semis, formant=False)
+    assert abs(y.shape[1] - x.shape[1] / 0.85) < 2
+    back = remix.stretch(y, SR, 1 / 0.85, -semis, formant=False)
+    n = min(back.shape[1], x.shape[1]) - 2000
+    left = x[:, 1000:n] - back[:, 1000:n]
+    assert 10 * np.log10(np.mean(left ** 2) / np.mean(x[:, 1000:n] ** 2)) < -40
+
+
 def test_sped_up_keeps_pitch(song):
     _, audio, sr = run(song, "sped")
     assert remix.pitch_hz(audio.mean(axis=0), sr, 300, 600) == pytest.approx(440, rel=0.02)

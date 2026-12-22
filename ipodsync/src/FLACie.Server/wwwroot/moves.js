@@ -10,7 +10,10 @@
 (() => {
   const M = window.flacieMotion; if (!M) return;
   const on = () => M.on() && !/^\/(retro|ipod)\b/i.test(location.pathname), root = document.documentElement;
-  const SP = getComputedStyle(root).getPropertyValue("--mv-spring").trim() || "cubic-bezier(.34, 1.4, .64, 1)", OUT = "cubic-bezier(.16, 1, .3, 1)";
+  let SP = "cubic-bezier(.34, 1.4, .64, 1)"; const OUT = "cubic-bezier(.16, 1, .3, 1)";
+  // the spring is in moves.css: read once the page is in, before anything moves (read while it loads, it made the browser lay the page out twice, 3y7)
+  const spring = () => { SP = getComputedStyle(root).getPropertyValue("--mv-spring").trim() || SP; };
+  if (document.readyState === "complete") spring(); else addEventListener("load", spring);
   const seen = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight ? r : null; };
   const go = (el, from, duration, delay = 0, easing = SP) => { const a = el.animate([from, { opacity: 1, offset: .3 }, { opacity: 1, transform: "none" }], { duration, delay, easing, fill: "backwards" }); a.id = "mv"; return a; };
 

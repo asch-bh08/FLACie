@@ -546,6 +546,8 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 
 /* the elapsed time is a button: a tap goes back to the start of the song, however near the end (owner, 3 Dec: "…") */
 .time-restart { all: unset; cursor: pointer; border-radius: 8px; padding: 2px 4px; margin: -2px -4px; font: inherit; color: inherit; }
+.ls :is(.ls-times, .ls-side-times) .time-restart { padding-block: 8px; margin-block: -8px; }   /* a finger's height without moving the times (3g7) */
+.ls .ls-side-times .time-restart { padding-block: 13px; margin-block: -13px; }
 .time-restart:hover { background: #ffffff14; }
 .time-restart:focus-visible { outline: 2px solid var(--np-accent, var(--accent)); }
 .pl-pick { display: flex !important; align-items: center; gap: 12px; }
@@ -706,7 +708,7 @@ body .ls-dock .ls-volpill-pop :is(.pop-max, .pop-dial, .vd-end) > span:not(.dot)
    name, four numbers, Play across the card with Shuffle and the rest under it); on the right the songs on their own card under a "Songs" heading.
    On a phone one column: the cover big in the middle, everything under it. The cards are the DJ pop-up's: the cover's ground with a tenth of
    black, 22 px corners, an accent rim and its shadow; the buttons its translucent squares, Play in the accent. ==== */
-html.old-playlist .pl-page :is(.pl-mosaic, .pl-stats, .pl-list-head) { display: none !important; }
+html.old-playlist .pl-page :is(.pl-mosaic) { display: none !important; }
 html:not(.old-playlist) .pl-page :is(.pl-hero, .pl-main > ol.tracks:has(> li), .pl-recs, .missing-list) {
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); border: 0; border-radius: 22px;
   box-shadow: 0 18px 50px #0007, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); }
@@ -718,12 +720,6 @@ html:not(.old-playlist) .pl-page .pl-hero:has(.pl-mosaic) > .pl-cover { display:
 html:not(.old-playlist) .pl-page .pl-hero .eyebrow { font: 700 12px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--np-accent, var(--accent)); }
 html:not(.old-playlist) .pl-page .pl-hero h1 { font-family: var(--sans); font-weight: 800; letter-spacing: -.02em; font-size: clamp(30px, 3vw, 44px); line-height: 1.05; }
 html:not(.old-playlist) .pl-page .pl-hero h1 i { font-style: normal; }
-html:not(.old-playlist) .pl-page .pl-facts { display: none; }
-html:not(.old-playlist) .pl-page .pl-hero:not(:has(.pl-stats)) .pl-facts { display: block; }
-html:not(.old-playlist) .pl-page .pl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
-html:not(.old-playlist) .pl-page .pl-stats > div { min-width: 0; padding: 10px 10px 9px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #fff) 8%, transparent); }
-html:not(.old-playlist) .pl-page .pl-stats dt { font: 700 10px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
-html:not(.old-playlist) .pl-page .pl-stats dd { margin: 4px 0 0; font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 /* Play across the card, the rest as the DJ pop-up's square buttons under it */
 html:not(.old-playlist) .pl-page .pl-hero .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 html:not(.old-playlist) .pl-page .pl-hero .pl-play { flex: 1 1 100%; height: 54px; border-radius: 16px; font-size: 17px; box-shadow: 0 10px 26px color-mix(in srgb, var(--np-accent, var(--accent)) 35%, transparent); }
@@ -735,9 +731,6 @@ html:not(.old-playlist) .pl-page .pl-hero .pl-dj.set { background: color-mix(in 
 html:not(.old-playlist) .pl-page .menu.pl-menu { background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); border: 0; border-radius: 22px;
   box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); }
 /* the songs: a heading as the DJ pop-up's groups, then their card */
-html:not(.old-playlist) .pl-page .pl-list-head { display: flex; align-items: baseline; gap: 8px; margin: 2px 6px 10px; }
-html:not(.old-playlist) .pl-page .pl-list-head b { font: 700 12px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
-html:not(.old-playlist) .pl-page .pl-list-head small { font: 700 12px/1.2 var(--sans); color: var(--np-accent, var(--accent)); }
 html:not(.old-playlist) .pl-page .pl-main > ol.tracks:has(> li) { padding: 6px; }
 html:not(.old-playlist) .pl-page .track { border-radius: 14px; }
 html:not(.old-playlist) .pl-page .track:hover { background: color-mix(in srgb, var(--ink, #fff) 7%, transparent); }
@@ -752,13 +745,12 @@ html:not(.old-playlist) .pl-page > .pl-hero :is(.pl-mosaic, .pl-cover) { grid-co
 html:not(.old-playlist) .pl-page > .pl-hero .eyebrow { grid-column: 2; grid-row: 1; margin: 0; }
 html:not(.old-playlist) .pl-page > .pl-hero :is(h1, .pl-rename) { grid-column: 2; grid-row: 2; margin: 0; font-size: clamp(20px, 5.4vw, 40px); overflow-wrap: anywhere; }
 html:not(.old-playlist) .pl-page > .pl-hero .chips { grid-column: 2; grid-row: 3; align-self: end; }
-html:not(.old-playlist) .pl-page > .pl-hero .pl-stats { grid-column: 1 / -1; grid-row: 4; margin: 4px 0 0; }
 html:not(.old-playlist) .pl-page > .pl-hero .pl-facts { grid-column: 1 / -1; }
 html:not(.old-playlist) .pl-page > .pl-hero .chips > .pl-play { height: 48px; }
 html:not(.old-playlist) .pl-page > .pl-hero :is(.pl-shuffle, .pl-icon, .pl-tool) { width: 42px; height: 42px; min-width: 42px; }
 @media (min-width: 761px) { html:not(.old-playlist) .pl-page > .pl-hero { --plc: 200px; column-gap: 24px; padding: 20px; } html:not(.old-playlist) .pl-page > .pl-hero .chips > .pl-play { height: 54px; max-width: 360px !important; } }
 /* a narrow phone (an S22 is 360 wide, the Z Fold's cover screen about 344): a smaller cover, so the name and the buttons keep their room */
-@media (max-width: 370px) { html:not(.old-playlist) .pl-page > .pl-hero { --plc: 92px; column-gap: 12px; padding: 12px; } html:not(.old-playlist) .pl-page .pl-stats { gap: 6px; } html:not(.old-playlist) .pl-page .pl-stats dd { font-size: 15px; } }
+@media (max-width: 370px) { html:not(.old-playlist) .pl-page > .pl-hero { --plc: 92px; column-gap: 12px; padding: 12px; } }
 /* (on a phone the account button sits at the top right of the page: the card starts under it instead of behind it) */
 @media (max-width: 760px) { html:not(.old-playlist) .pl-page { padding-top: 22px; } }
 
@@ -777,9 +769,6 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
    and the numbers are a size smaller so "1 h 9 min" fits */
 @media (max-width: 370px) {
   html:not(.old-playlist) .pl-page .track .track-time { display: none; }
-  html:not(.old-playlist) .pl-page .pl-stats > div { padding: 8px 7px 7px; }
-  html:not(.old-playlist) .pl-page .pl-stats dd { font-size: 14px; }
-  html:not(.old-playlist) .pl-page .pl-stats dt { font-size: 9px; letter-spacing: .05em; }
 }
 
 /* ==== Home's selector on a phone-width browser as the phone app's (b149.10, owner 3 Dec: "…"; 4 Dec sweep: the old infinity broke at 360 and

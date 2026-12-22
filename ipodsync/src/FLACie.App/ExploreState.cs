@@ -177,9 +177,16 @@ public sealed class ExploreState
     public static readonly HashSet<string> NoGenre = new(StringComparer.OrdinalIgnoreCase) { "genre", "other", "others", "unknown", "misc", "miscellaneous", "none", "n/a", "various", "default", "general" };
 
     /// <summary>Genres and decades to offer in the pickers, from what the library actually holds.</summary>
-    public static (List<string> Genres, List<string> Decades) Choices(Library lib) => (
-        lib.Songs.Where(t => t.Genre.Length > 0 && !NoGenre.Contains(t.Genre.Trim())).GroupBy(t => t.Genre.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() >= 3).OrderBy(g => g.Key).Select(g => g.Key).ToList(),
-        lib.Songs.Select(t => DecadeOf(t.Year)).Where(d => d.Length > 0).Distinct().OrderByDescending(d => d).ToList());
+    public static FilterChoices Choices(Library lib) => choices.GetValue(lib, l =>
+    {
+        var genres = l.Songs.Where(t => t.Genre.Length > 0 && !NoGenre.Contains(t.Genre.Trim())).GroupBy(t => t.Genre.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() >= 3).OrderBy(g => g.Key).ToList();
+        return new(genres.Select(g => g.Key).ToList(), l.Songs.Select(t => DecadeOf(t.Year)).Where(d => d.Length > 0).Distinct().OrderByDescending(d => d).ToList(),
+            genres.OrderByDescending(g => g.Count()).Take(10).Select(g => g.Key).ToList());
+    });
+    // worked out once for a library and kept as long as it is (3y7: each of the list pages went through every song for this, twice, on every visit)
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Library, FilterChoices> choices = new();
+    /// <summary>What the pickers offer: the genres with three songs or more, the decades, and the ten biggest genres.</summary>
+    public sealed record FilterChoices(List<string> Genres, List<string> Decades, List<string> TopGenres);
 }
 
 /// <summary>One choice in a <see cref="Components.Shared.Dropdown"/>: the value stored, the text shown, and an optional group heading.</summary>

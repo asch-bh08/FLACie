@@ -16,7 +16,7 @@
     protected override void OnParametersSet()
     {
         if (Session is null) return;
-        now = StationPlayer.Stations.Get(StationPlayer.ServerOf(Session), Lib, Def.Id, StationPlayer.Clock())?.Look("", StationPlayer.Clock());
+        now = StationPlayer.Stations.Get(StationPlayer.ServerOf(Session), Lib, Def.Id, StationPlayer.Clock(), Session.Id)?.Look("", StationPlayer.Clock());
     }
     async Task Join()
     {

@@ -75,6 +75,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             catch (Exception e) when (e is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or InvalidOperationException) { }
             if (link is not { StreamUrl.Length: > 0 }) return null;
             cache[key] = (link, now());
+            if (cache.Count > 500) foreach (var (k, v) in cache) if (now() - v.At > Keep) cache.TryRemove(k, out _);
             return link;
         }
         finally

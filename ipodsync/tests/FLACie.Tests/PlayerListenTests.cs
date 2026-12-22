@@ -131,6 +131,19 @@ public class PlayerListenTests : IDisposable
         Assert.Contains(p.AutoplayNext, t => t.Path == "/m/5.flac");
     }
 
+    [Fact] public async Task The_songs_to_come_are_never_gone_while_the_list_is_made_again()
+    {
+        var p = Player(40);
+        await p.Play(Songs(0, 1), 0);
+        await Until(() => p.AutoplayNext.Count > 0);
+        using var stop = new CancellationTokenSource();
+        var empty = 0;
+        var looking = Task.Run(() => { while (!stop.IsCancellationRequested) if (p.AutoplayNext.Count == 0) empty++; });
+        for (var i = 0; i < 300; i++) await p.SetAutoplayAsync(true);
+        stop.Cancel(); await looking;
+        Assert.Equal(0, empty);
+    }
+
     [Fact] public async Task Disliking_the_playing_song_skips_it_and_clears_every_copy_to_come()
     {
         var p = Player();

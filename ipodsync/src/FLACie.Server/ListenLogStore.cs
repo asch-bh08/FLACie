@@ -130,9 +130,10 @@ public sealed class ListenLogStore(DataPaths paths)
 
     public void SetChosen(UserSession s, string title, string song)
     {
-        var all = new Dictionary<string, string>(Chosen(s)) { [title] = song };
+        // read and written in one go: two answers at the same moment both count
         lock (Of(s).Gate)
         {
+            var all = new Dictionary<string, string>(Chosen(s)) { [title] = song };
             var f = Path.ChangeExtension(FileOf(s), ".chosen.json");
             File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(all, Json));
             File.Move(f + ".tmp", f, true);
@@ -141,9 +142,9 @@ public sealed class ListenLogStore(DataPaths paths)
 
     public void AddPhrase(UserSession s, PhraseAsk p)
     {
-        var kept = Phrases(s).Append(p).TakeLast(MaxPhrases).ToList();
         lock (Of(s).Gate)
         {
+            var kept = Phrases(s).Append(p).TakeLast(MaxPhrases).ToList();
             var f = Path.ChangeExtension(FileOf(s), ".phrases.json");
             File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(kept, Json));
             File.Move(f + ".tmp", f, true);

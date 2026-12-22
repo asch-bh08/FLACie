@@ -12,6 +12,8 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
 {
     /// <summary>A song counts once it has been on this long: a name that flickers up between two adverts is no song.</summary>
     public const double SureSecs = 8;
+    /// <summary>The sound always kept: a listener is at most a minute or two behind what they were sent (the player's own store).</summary>
+    public const double AlwaysSecs = 300;
     readonly object gate = new();
     readonly List<(long At, byte[] Sound)> sound = [];
     readonly List<(long At, string Meta)> metas = [];
@@ -21,7 +23,9 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
     readonly OggPages? ogg = contentType.Contains("ogg", StringComparison.OrdinalIgnoreCase) ? new() : null; bool named;
     /// <summary>Told each song an Ogg station names inside its sound.</summary>
     public Action<string>? OnName { get; set; }
-    long end; bool done; int seen;
+    long end; bool done; int seen; readonly List<Reader> readers = [];
+    /// <summary>The bytes of sound held just now.</summary>
+    public long Held { get { lock (gate) return sound.Count == 0 ? 0 : end - sound[0].At; } }
     TaskCompletionSource more = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public double PerSec => perSec;
@@ -41,7 +45,10 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         {
             if (end == 0 && b.Length >= 44 && b[..4].SequenceEqual("RIFF"u8)) head = b[..44].ToArray();
             sound.Add((end, b.ToArray())); end += b.Length;
-            while (sound.Count > 1 && end - sound[0].At > most) sound.RemoveAt(0);
+            // all of [most] only while a song of the listener's own covers a break; else the last five minutes, and whatever a listener has yet to be sent
+            var keep = LeftAt is not null ? most : Math.Clamp(end - (readers.Count > 0 ? readers.Min(x => x.At) : end), Math.Min(most, (long)(AlwaysSecs * perSec)), most);
+            var old = 0; while (old < sound.Count - 1 && end - sound[old + 1].At >= keep) old++;
+            if (old > 0) sound.RemoveRange(0, old);
             foreach (var s in ogg?.Feed(b) ?? [])
             {
                 if (named) break;
@@ -102,9 +109,10 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         /// <summary>Which second of the station's recording this reader's first sound is.</summary>
         public double Began => from / tape.PerSec;
         public long AudioBytes => at - from;
+        internal long At => at;
         internal Reader(LiveTape t, long from, byte[] head, Action<string, double> say)
         {
-            (tape, this.from, at, lead, onMeta) = (t, from, from, head, say); lastMeta = from;
+            (tape, this.from, at, lead, onMeta) = (t, from, from, head, say); lastMeta = from; t.readers.Add(this);
             // come back to: nothing is named until the station's own name for the song, so its start is known
             if (from > 0) say("StreamTitle='';", 0);
         }
@@ -132,7 +140,7 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
                 await wait.WaitAsync(ct);
             }
         }
-        protected override void Dispose(bool disposing) { if (disposing) lock (tape.gate) { tape.seen--; tape.Idle = DateTime.UtcNow; } base.Dispose(disposing); }
+        protected override void Dispose(bool disposing) { if (disposing) lock (tape.gate) if (tape.readers.Remove(this)) { tape.seen--; tape.Idle = DateTime.UtcNow; } base.Dispose(disposing); }
         public override int Read(byte[] b, int o, int c) => ReadAsync(b.AsMemory(o, c)).AsTask().GetAwaiter().GetResult();
         public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false;
         public override long Length => throw new NotSupportedException(); public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }

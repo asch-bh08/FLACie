@@ -6,7 +6,8 @@ python remix.py <file> <style> [--out DIR] [--preview]      styles: bass, slowed
 2. Bass boosted: the bass stem's notes tracked a beat at a time, a clean sine an octave under each one (the note itself when the octave would be below
    30 Hz) shaped to the note's own envelope, the kick's low end lifted only on its hits, the bass ducked under the kick, then a three-band glue.
 3. Slowed + reverb: Rubber Band R3 (the "fine" engine) to 0.85x; the voice keeps its pitch and formants. A plate (2.5 s) on the vocals and other
-   stems, the drums kept nearly dry, a gentle low-pass sweep into the intro and out of the outro. Slowed (deeper) is pitched down by the same ratio too.
+   stems, the drums kept nearly dry, a gentle low-pass sweep into the intro and out of the outro. Slowed (deeper) is the song at a
+   lower speed, pitch and all, as on a record: nothing is stretched.
 4. Sped up: Rubber Band to 1.25x keeping pitch and formants, the drums' hits sharpened for the new tempo, a touch of air on top.
 Every style ends at the original's loudness (within 1 LU) under a true-peak limiter at -1 dBTP, and is written as FLAC beside the original with its
 tags, "(FLACie <Style>)" on the title and a FLACIE_REMIX tag, so the apps never take it for a duplicate or an upgrade.
@@ -21,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from fractions import Fraction
 
 import numpy as np
 import soundfile as sf
@@ -301,6 +303,11 @@ def stretch(x, sr, tempo, semis=None, formant=True, crisp=False):
     """Rubber Band R3 ("--fine"): tempo is the new speed (0.85 = slower); semis the pitch change. Keeps the pitch and formants unless asked."""
     if abs(tempo - 1) < 1e-6 and not semis:
         return x
+    # pitched down by just as much as it is slowed (or up, faster): what a record does when its speed is turned, and nothing has to be worked out: every
+    # sound keeps its shape, where a stretch smears the hits a little. Also a fraction of the work
+    if semis and abs(semis - 12 * math.log2(tempo)) < 1e-3:
+        r = Fraction(tempo).limit_denominator(200)
+        return signal.resample_poly(np.asarray(x, dtype=np.float32), r.denominator, r.numerator, axis=-1, window=("kaiser", 9.0)).astype(np.float32)
     d = tempfile.mkdtemp()
     try:
         a, b = os.path.join(d, "in.wav"), os.path.join(d, "out.wav")

@@ -54,7 +54,9 @@ builder.Services.AddSingleton(sp =>
     gate.Rested += why => log.LogWarning("Jellyfin keeps failing: nothing but the song playing is asked of it for {Seconds} s. The last failure: {Why}", gate.Options.CoolDown.TotalSeconds, why);
     return gate;
 });
-var catalogClient = builder.Services.AddHttpClient("catalog", c => { c.Timeout = TimeSpan.FromSeconds(12); c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); });
+// (no cookies: NetEase hands one out with its first answer, and whoever sends it back gets other songs than the ones searched for, 3t1)
+var catalogClient = builder.Services.AddHttpClient("catalog", c => { c.Timeout = TimeSpan.FromSeconds(12); c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); })
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
 // test seam (see CatalogRedirectHandler): only with FLACIE_CATALOG_REDIRECT set to a loopback address
 if (CatalogRedirectHandler.Parse(builder.Configuration["FLACIE_CATALOG_REDIRECT"]) is { } catalogRedirect) catalogClient.AddHttpMessageHandler(() => new CatalogRedirectHandler(catalogRedirect));
 // the yt-dlp call (search, search, download) and the open-source file fetches run for minutes: the call carries its own time limit, so no client one

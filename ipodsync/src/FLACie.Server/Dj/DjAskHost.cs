@@ -52,7 +52,7 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
     {
         // Jellyfin's play counts, and this browser's own history for songs Jellyfin doesn't count
         var plays = new Dictionary<string, int>(StringComparer.Ordinal);
-        var byId = s.PlayStats.Where(p => p.Plays > 0).ToDictionary(p => p.Id, p => p.Plays);
+        var byId = s.PlayStats.Where(p => p.Plays > 0).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.Max(p => p.Plays));
         foreach (var t in s.Library.Songs) if (t.JellyfinId is { } id && byId.TryGetValue(id, out var n)) plays[t.Path] = n;
         foreach (var h in s.History) if (!plays.ContainsKey(h.Path) || byId.Count == 0) plays[h.Path] = plays.GetValueOrDefault(h.Path) + 1;
         return plays.OrderByDescending(x => x.Value).Select(x => s.FindByPath(x.Key)).OfType<Track>().Take(take).ToList();

@@ -174,4 +174,18 @@ public class WhereStoreTests : IDisposable
 
     // the body as the endpoint writes it (camelCase, as ASP.NET's JSON results are)
     static Task<System.Text.Json.JsonElement> Body(IResult r) => Task.FromResult(System.Text.Json.JsonSerializer.SerializeToElement(((IValueHttpResult)r).Value, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+
+    [Fact]
+    public void A_queue_that_stays_the_same_is_kept_once_and_a_paused_song_dragged_elsewhere_is_told()
+    {
+        var store = new WhereStore(new DataPaths(Path.Combine(Path.GetTempPath(), "where-" + Guid.NewGuid().ToString("N"))));
+        Assert.True(store.Record("me", S(1_000_000, "One", 10_000, queue: ["a", "b"])));
+        Assert.True(store.Record("me", S(1_070_000, "One", 80_000, queue: ["a", "b"])));
+        var all = store.All("me", 1_080_000);
+        Assert.Same(all[0].Queue, all[1].Queue);
+        Assert.True(store.Record("me", S(1_080_000, "One", 90_000, paused: true, queue: ["a", "b"])));
+        Assert.False(store.Record("me", S(1_095_000, "One", 90_400, paused: true, queue: ["a", "b"])));
+        Assert.True(store.Record("me", S(1_110_000, "One", 20_000, paused: true, queue: ["a", "b"])));
+        Assert.Equal(20_000, store.Devices("me", 1_111_000)[0].States[0].PositionMs);
+    }
 }

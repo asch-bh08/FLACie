@@ -118,4 +118,31 @@ public class LibraryScansTests
         Assert.False(LibraryScans.ScanRunning(JsonNode.Parse("""[{"Key":"RefreshLibrary","State":"Idle"}]""")));
         Assert.False(LibraryScans.ScanRunning(null));
     }
+
+    [Fact]
+    public async Task A_scan_Jellyfin_did_not_answer_is_asked_for_again_with_the_same_folders()
+    {
+        var asked = new List<string>();
+        var scans = new LibraryScans(_ => Task.FromResult(false), _ => Task.CompletedTask, Quick, Quick, TimeSpan.Zero,
+            startFolders: (_, f) => { asked.Add(string.Join(",", f)); return asked.Count < 3 ? throw new HttpRequestException("restarting") : Task.CompletedTask; });
+        scans.Ask(A, "music/Erasure/a.flac"); await scans.Last!;
+        Assert.Equal(["music/Erasure", "music/Erasure", "music/Erasure"], asked);
+    }
+
+    [Fact]
+    public async Task Someone_who_may_not_start_a_scan_has_theirs_started_by_the_account_that_could()
+    {
+        var other = A with { UserId = "someone" };
+        var by = new List<string>();
+        var scans = new LibraryScans(_ => Task.FromResult(false), a =>
+        {
+            by.Add(a.UserId);
+            return a.UserId == "someone" ? throw new HttpRequestException("no", null, System.Net.HttpStatusCode.Forbidden) : Task.CompletedTask;
+        }, Quick, Quick, TimeSpan.Zero);
+        scans.Ask(other); await scans.Last!;
+        Assert.Equal(["someone"], by);   // refused, nobody else known yet: not asked again and again
+        scans.Ask(A); await scans.Last!;
+        scans.Ask(other); await scans.Last!;
+        Assert.Equal(["someone", A.UserId, "someone", A.UserId], by);
+    }
 }

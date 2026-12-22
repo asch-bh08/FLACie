@@ -45,13 +45,13 @@ for (const p of ['/', '/albums', '/artists', '/artist/Hires%20Lab'])
   });
 
 for (const [list, link] of [['/albums', '/album/'], ['/artists', '/artist/']] as const)
-  test(`page buttons have the phone's plain squares: ${link}`, async ({ page }) => {
+  test(`page buttons are plain icons, no tint or rim (3j9): ${link}`, async ({ page }) => {
     await signIn(page);
     await openFirst(page, list, link);
     const sq = page.locator('.page-buttons .pb-sq');
     await expect(sq.first()).toBeVisible({ timeout: 20_000 });
     const looks = await sq.evaluateAll((els) => els.map((e) => {
-      const c = getComputedStyle(e), probe = document.createElement('i'); probe.style.background = 'color-mix(in srgb, var(--ink) 12%, transparent)'; e.parentElement!.append(probe);
+      const c = getComputedStyle(e), probe = document.createElement('i'); probe.style.background = 'transparent'; e.parentElement!.append(probe);
       const want = getComputedStyle(probe).backgroundColor; probe.remove();
       return { plain: c.backgroundColor === want, image: c.backgroundImage, rim: c.borderTopWidth };
     }));

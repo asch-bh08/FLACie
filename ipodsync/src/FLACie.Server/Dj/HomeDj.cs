@@ -54,6 +54,7 @@ public sealed partial class HomeDj : IDjService
         public bool VoiceReady;
         public int Reading;                            // 1 while a read of the settings is on its way
         public long Rev;                               // one more for every change saved here, so a read that started before it never undoes it
+        public DjSettings? Unsent;                     // changes made here that never reached it: the settings as they were before the first of them
         public int Pending;                            // changes waiting to be sent: only the last one's answer is kept (the ones before it lack the later change)
     }
 
@@ -120,9 +121,9 @@ public sealed partial class HomeDj : IDjService
         var patch = DjJson.Patch(was, local.Settings(s));
         if (patch.Count == 0) return;
         Interlocked.Increment(ref h.Rev);
-        if (Away(h)) return;   // known to be away: the change stays on this PC
+        if (Away(h)) { lock (h) h.Unsent ??= was; return; }   // known to be away: the change counts on this PC now, and is sent when it is back
         Interlocked.Increment(ref h.Pending);
-        _ = Task.Run(() => WriteAsync(s, h, patch));
+        _ = Task.Run(() => WriteAsync(s, h, patch, was));
     }
 
     public async Task<DjCue?> PrepareAsync(UserSession s, DjRequest req, CancellationToken ct = default)
@@ -238,6 +239,13 @@ public sealed partial class HomeDj : IDjService
 
     async Task<bool> ReadAsync(UserSession s, Home h, CancellationToken ct = default)
     {
+        // changed here while it was away: those are sent first (reading its settings undid them without a word)
+        DjSettings? unsent; lock (h) { unsent = h.Unsent; h.Unsent = null; }
+        if (unsent is not null && DjJson.Patch(unsent, local.Settings(s)) is { Count: > 0 } late)
+        {
+            Interlocked.Increment(ref h.Pending);
+            return await WriteAsync(s, h, late, unsent);
+        }
         var rev = Interlocked.Read(ref h.Rev);
         try
         {
@@ -253,7 +261,8 @@ public sealed partial class HomeDj : IDjService
         catch (Exception) when (!ct.IsCancellationRequested) { Down(s, h, Unreached); return false; }
     }
 
-    async Task WriteAsync(UserSession s, Home h, JsonObject patch)
+    /// <summary>Sends [patch]; when it does not arrive, [was] (the settings before it) is kept so it is sent once the home server is back.</summary>
+    async Task<bool> WriteAsync(UserSession s, Home h, JsonObject patch, DjSettings was)
     {
         await h.Writes.WaitAsync();
         try
@@ -261,12 +270,15 @@ public sealed partial class HomeDj : IDjService
             using var cts = new CancellationTokenSource(SettingsWait);
             using var ask = Ask(HttpMethod.Post, h.Url + "/api/dj/settings", s, patch);
             using var res = await Http.SendAsync(ask, cts.Token);
-            if (await AnswerAsync(res, cts.Token) is not { } o || DjJson.ReadSettings(o, out var voice) is not { } st) { Down(s, h, Why(res)); return; }
-            if (Volatile.Read(ref h.Pending) == 1) Keep(s, st);   // (with a later change still to send, its answer is kept instead)
+            if (await AnswerAsync(res, cts.Token) is not { } o || DjJson.ReadSettings(o, out var voice) is not { } st) { NotSent(); Down(s, h, Why(res)); return false; }
+            bool all; lock (h) all = h.Unsent is null;
+            if (all && Volatile.Read(ref h.Pending) == 1) Keep(s, st);   // (with a later change still to send, its answer is kept instead)
             Up(s, h, voice);
+            return true;
         }
-        catch (Exception) { Down(s, h, Unreached); }
+        catch (Exception) { NotSent(); Down(s, h, Unreached); return false; }
         finally { Interlocked.Decrement(ref h.Pending); h.Writes.Release(); }
+        void NotSent() { lock (h) h.Unsent ??= was; }
     }
 
     /// <summary>The home server's settings, kept as this PC's own (so a restart, or the home server going away, starts from them).</summary>

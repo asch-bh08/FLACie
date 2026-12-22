@@ -115,7 +115,7 @@
     [Parameter] public EventCallback Changed { get; set; }
     int ProbePending => AppHost.ProbePending();
     static readonly string[] letters = ["#", .. "ABCDEFGHIJKLMNOPQRSTUVWXYZ".Select(c => c.ToString())];
-    (List<string> Genres, List<string> Decades) choices = ([], []);
+    ExploreState.FilterChoices choices = new([], [], []);
     Library? built;
     bool open, specs;
 
@@ -202,9 +202,7 @@
         {
             built = Lib; choices = ExploreState.Choices(Lib);
             genreOptions = choices.Genres.Select(g => new DropOption(g, g)).ToArray();
-            var known = choices.Genres.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            topGenres = Lib.Songs.Where(t => known.Contains(t.Genre.Trim())).GroupBy(t => t.Genre.Trim(), StringComparer.OrdinalIgnoreCase)
-                .OrderByDescending(g => g.Count()).Take(10).Select(g => g.Key).ToList();
+            topGenres = choices.TopGenres;
             decadeOptions = choices.Decades.Select(d => new DropOption(d, d)).ToArray();
         }
         // a sort that this tab doesn't have falls back to A–Z

@@ -44,4 +44,23 @@ public class LyricsCachedTests
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
+
+    [Fact]
+    public async Task Only_the_latest_songs_words_are_held_in_memory_and_the_rest_come_from_the_disk()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "lyr-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var svc = new LyricsService(new HttpClient(), null!, dir);
+            for (var i = 0; i < 900; i++)
+            {
+                File.WriteAllText(Path.Combine(dir, LyricsService.CacheKey(T("Song " + i)) + ".lrc"), $"LRCLIB\t3\t\n[00:01.00]line of {i}\n");
+                Assert.Equal($"line of {i}", (await svc.GetAsync(T("Song " + i), null))!.Lines[0].Text);
+            }
+            Assert.InRange(svc.Held, 250, 400);
+            Assert.Equal("line of 0", (await svc.GetAsync(T("Song 0"), null))!.Lines[0].Text);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

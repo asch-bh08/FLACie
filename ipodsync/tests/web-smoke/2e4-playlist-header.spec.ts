@@ -1,8 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// 2e4 (a) (owner, 18 Dec: "…"): the web playlist page's header is the phone's: four of its albums'
-// covers (or the one cover) run edge to edge across the top and fade into the page, the name over the faded foot. On a PC the same inside the card.
-// Since 3k4 a phone has them in a square beside the name instead, so more songs fit on the first screen.
+// The header of a playlist, an album and an artist (3j9, mockup A, 22 Dec): a small cover beside the name, facts on one line, one row of icon buttons
+// with Play at the right end on a phone, then straight into the songs. A playlist's cover is four of its albums', an artist's a circle.
 test.use({ locale: 'en-GB' });
 
 async function signIn(page: Page) {
@@ -23,7 +22,7 @@ async function live(page: Page, url: string) {
 }
 
 for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['PC', 1440, 900]] as const) {
-  test(`the playlist header is its covers: beside the name on a phone, fading into the page on a PC (${name})`, async ({ page }) => {
+  test(`the header: small cover beside the name, one row of buttons, then the songs (${name})`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -48,43 +47,37 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     const art = hero.locator('.pl-mosaic');
     await expect(art).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1200);
-    const hb = (await hero.boundingBox())!, ab = (await art.boundingBox())!, tb = (await hero.locator('h1').boundingBox())!;
-    if (w < 600) {
-      // a phone (3k4): the four covers in a square of up to 150 px beside the name, the buttons in one row under both
-      expect(ab.width).toBeGreaterThanOrEqual(96); expect(ab.width).toBeLessThanOrEqual(151); expect(Math.abs(ab.width - ab.height)).toBeLessThanOrEqual(1);
-      expect(tb.x).toBeGreaterThanOrEqual(ab.x + ab.width); expect(tb.y).toBeLessThan(ab.y + ab.height);
-      const row = (await hero.locator('.page-buttons').boundingBox())!;
-      expect(row.y).toBeGreaterThanOrEqual(ab.y + ab.height);
+    await page.mouse.move(2, 2);
+    const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+    const check = async (head: string, art: string, firstRow: string) => {
+      const a = await box(`${head} ${art}`), t = await box(`${head} h1`), play = await box(`${head} .pb-play`), more = await box(`${head} .pb-more > button`), list = await box(firstRow);
+      const side = w > 760 ? 176 : w > 340 ? 112 : 96;
+      expect(Math.abs(a.width - side)).toBeLessThanOrEqual(1); expect(Math.abs(a.height - side)).toBeLessThanOrEqual(1);
+      expect(t.x).toBeGreaterThanOrEqual(a.x + a.width + 8);
+      expect(t.y).toBeGreaterThanOrEqual(a.y - 1); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);
+      if (w < 760) { expect(play.y).toBeGreaterThanOrEqual(a.y + a.height); expect(play.x).toBeGreaterThan(more.x + more.width); expect(play.x + play.width).toBeGreaterThan(w - 24); }
+      else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + 1); }
+      expect(Math.abs(play.y + play.height / 2 - more.y - more.height / 2)).toBeLessThanOrEqual(1);   // one row
+      expect(list.y).toBeLessThan(w < 760 ? 300 : 310);   // the first song on the top third of a phone
+      await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-      await page.screenshot({ path: `test-results/2e4-header-${w}.png` });
-      return;
-    }
-    // a PC: edge to edge across the whole card, from its top
-    { expect(Math.abs(ab.x - hb.x)).toBeLessThanOrEqual(2); expect(Math.abs(ab.x + ab.width - (hb.x + hb.width))).toBeLessThanOrEqual(2); expect(Math.abs(ab.y - hb.y)).toBeLessThanOrEqual(2); }
-    // the covers fade into the page: a fade over their foot, and the name sits on it
-    const fade = await art.evaluate((e) => { const c = getComputedStyle(e); return c.maskImage || (c as any).webkitMaskImage || ''; });
-    if (w < 600) {
-      // a square inside the page's edge, as wide as the window allows up to 150 px
-      expect(Math.abs(ab.width - ab.height)).toBeLessThanOrEqual(1);
-      expect(Math.abs(ab.width - Math.min(150, w - 184))).toBeLessThanOrEqual(1);
-      expect(ab.x).toBeGreaterThanOrEqual(8);
-      expect(fade).not.toContain('gradient');
-      // the name to its right, level with it, and the buttons under it
-      expect(tb.x).toBeGreaterThanOrEqual(ab.x + ab.width + 8);
-      expect(tb.x + tb.width).toBeLessThanOrEqual(w);
-      expect(tb.y).toBeGreaterThanOrEqual(ab.y - 1); expect(tb.y + tb.height).toBeLessThanOrEqual(ab.y + ab.height + 1);
-      const pb = (await hero.locator('.page-buttons .pb-play').first().boundingBox())!;
-      expect(pb.y).toBeGreaterThanOrEqual(ab.y + ab.height);
-    } else {
-      // across the whole card, from its top
-      expect(Math.abs(ab.x - hb.x)).toBeLessThanOrEqual(2); expect(Math.abs(ab.x + ab.width - (hb.x + hb.width))).toBeLessThanOrEqual(2); expect(Math.abs(ab.y - hb.y)).toBeLessThanOrEqual(2);
-      // the covers fade into the page: a fade over their foot, and the name sits on it
-      expect(fade).toContain('linear-gradient');
-      expect(tb.y).toBeLessThan(ab.y + ab.height);
-      expect(tb.y + tb.height).toBeGreaterThan(ab.y + ab.height * 0.5);
-    }
-    // nothing runs off the side
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: `test-results/2e4-header-${w}.png` });
+    };
+    await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
+    await expect(hero.locator('.pl-mosaic .cover')).toHaveCount(4);
+    // More opens inside the window
+    await hero.locator('.pb-more > button').click();
+    const m = await box('.pb-menu'); expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(w);
+    await page.keyboard.press('Escape');
+    await live(page, albums[0]);
+    await check('.detail-head', '.detail-cover', 'main .tracks > li');
+    await live(page, '/artist/Hires%20Lab');
+    await check('.detail-head', '.detail-cover', 'main h2.section');
+    expect(await page.locator('.detail-cover').evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('50%');
+    // scrolled away, the name and a Play are in the top bar
+    await live(page, url);
+    await page.evaluate(() => { const s = document.createElement('style'); s.textContent = 'main { padding-bottom: 1500px !important; }'; document.head.append(s); });
+    await page.mouse.move(w / 2, h / 2); await page.mouse.wheel(0, 700);
+    await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '1', { timeout: 4000 });
+    await expect(page.locator('.topbar .pc-bar-play')).toBeVisible();
   });
 }

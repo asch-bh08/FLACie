@@ -194,4 +194,7 @@ public interface ILyricsTiming
     /// <summary>For a song whose lyrics are timed for another version (<see cref="Wrong"/>): those lyrics lined up line by line to the whole song by
     /// ear (<see cref="LyricsSync.Fit"/>), or null (not yet: asking starts it once, Done is raised when ready; or they could not be lined up).</summary>
     Lyrics? Fitted(UserSession s, Track t, Lyrics l) => null;
+    /// <summary>[l] with the moment of every word, in this recording's own time (no offset to add), once those were heard to be right in it
+    /// (<see cref="LyricsWords"/>); null until then, or for good. Asking starts the check once (Done is raised when it found them right).</summary>
+    Lyrics? Worded(UserSession s, Track t, Lyrics l) => null;
 }

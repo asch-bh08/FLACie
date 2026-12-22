@@ -156,6 +156,17 @@ public class OutboundRetryTests : IDisposable
     }
 
     [Fact]
+    public async Task Concert_tapes_are_only_searched_when_the_songs_length_is_known()
+    {
+        var asked = new List<string>();
+        var h = new Script((r, _) => { asked.Add(Uri.UnescapeDataString(r.RequestUri!.Query)); return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"response":{"docs":[]}}""") }; });
+        await OpenSources.ArchiveOrg.FindAsync(new HttpClient(h), "Grateful Dead", "Scarlet Begonias", 0, default);
+        await OpenSources.ArchiveOrg.FindAsync(new HttpClient(h), "Grateful Dead", "Scarlet Begonias", 250, default);
+        Assert.DoesNotContain("collection:etree", asked[0]); Assert.Contains("collection:netlabels", asked[0]);
+        Assert.Contains("collection:etree", asked[1]);
+    }
+
+    [Fact]
     public async Task The_Alexa_signing_certificate_comes_through_a_dropped_connection()
     {
         // a failed certificate fetch turns every Alexa request away for 30 seconds: one more try inside the 5 second budget first

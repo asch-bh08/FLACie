@@ -214,12 +214,12 @@
                         else if (lyrics is null) { <p class="ls-hint">@(LiveRadio.IsLive(t) ? (onAir is null ? "Lyrics show when the station names the song on air." : "No lyrics for the song on air.") : "No lyrics for this song.")</p> }
                         else
                         {
-                            <ol class="ls-lyrics @(lyrics.Synced ? "synced" : "")" id="lyrics">
+                            <ol class="ls-lyrics @(lyrics.Synced ? "synced" : "") @(lyrics is { Synced: true, Words: not null } ? "worded" : "")" id="lyrics">
                                 @for (var i = 0; i < lyrics.Lines.Count; i++)
                                 {
                                     var line = lyrics.Lines[i];
                                     <li>
-                                        @if (lyrics.Synced && !LiveRadio.IsLive(t)) { <button title="Play from this line" @onclick="() => Player.Seek((line.TimeMs + Shift) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
+                                        @if (lyrics.Synced && !LiveRadio.IsLive(t)) { <button title="Play from this line" @onclick="() => Player.Seek((line.TimeMs + Shift) / 1000.0)">@if (lyrics.Words?[i] is not null) { @foreach (var w in LyricsWords.Split(line.Text)) { <span class="lw">@w</span>@(" ") } } else { @(line.Text.Length == 0 ? "♪" : line.Text) }</button> }
                                         else { <span>@(line.Text.Length == 0 ? " " : line.Text)</span> }
                                     </li>
                                 }
@@ -871,7 +871,7 @@
         if (wantLyrics != lyricsPushed)
         {
             lyricsPushed = wantLyrics;
-            try { if (wantLyrics is null) await Js.InvokeVoidAsync("flacie.clearLyrics"); else await Js.InvokeVoidAsync("flacie.setLyrics", lyrics!.Lines.Select(l => l.TimeMs + Shift).ToArray()); } catch (Exception) { }
+            try { if (wantLyrics is null) await Js.InvokeVoidAsync("flacie.clearLyrics"); else await Js.InvokeVoidAsync("flacie.setLyrics", lyrics!.Lines.Select(l => l.TimeMs + Shift).ToArray(), lyrics.Words?.Select(w => w?.Select(x => x + Shift).ToArray()).ToArray()); } catch (Exception) { }
         }
     }
 
@@ -958,8 +958,10 @@
         // no source has words for it: the ones made by ear (asked for once; shown when Done says they are ready)
         got ??= Timing?.Made(Session, t);
         // the song was heard and doesn't follow these lines' timing (3k3 / 3k6): the lines lined up to it by ear (3l3), plain words until then
-        if (got is { Synced: true } && Timing?.Wrong(t) == true) got = Timing.Fitted(Session, t, got) ?? got with { Synced = false };
-        if (lyricsFor == t.Path) { lyrics = got; nudge = LyricsSvc.Nudge(t); auto = got is null ? 0 : Timing?.OffsetFor(Session, t, got, played: true) ?? 0; lyricsLoading = false; }
+        // every word's own moment, heard to be right in this recording (3t1): those times need no offset. Lyrics moved by hand stay as they were set
+        if (got is { Synced: true } && LyricsSvc.Nudge(t) == 0 && Timing?.Worded(Session, t, got) is { } worded) got = worded;
+        else if (got is { Synced: true } && Timing?.Wrong(t) == true) got = Timing.Fitted(Session, t, got) ?? got with { Synced = false };
+        if (lyricsFor == t.Path) { lyrics = got; nudge = LyricsSvc.Nudge(t); auto = got is null or { Words: not null } ? 0 : Timing?.OffsetFor(Session, t, got, played: true) ?? 0; lyricsLoading = false; }
         await InvokeAsync(StateHasChanged);
     }
 
@@ -985,7 +987,10 @@
         if (Player.Current is not { } t || lyricsFor != LiveRadio.LyricsKey(t, onAir)) return;
         // lyrics made by ear just now for the song open with none
         if (lyrics is null && !lyricsLoading && Timing?.Made(Session, t) is { } made) { lyrics = made; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
-        if (lyrics is null) return;
+        if (lyrics is null or { Words: not null }) return;
+        // the words' own times were just found right (the fetched lyrics are asked for again: the ones shown may be moved or plain by now)
+        if (nudge == 0 && !LiveRadio.IsLive(t) && lyrics.Source != MadeLyrics.Source && lyrics.Lines.All(x => x.TimeMs >= 0) && Timing?.Worded(Session, t, lyrics with { Synced = true }) is { } worded)
+        { lyrics = worded; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
         // lyrics timed for another version: lined up by ear when ready (3l3), plain words until then
         if (Timing?.Wrong(t) == true)
         {

@@ -7,7 +7,7 @@ namespace FLACie.Server;
 /// <summary>
 /// The covers kept on disk, one file per (cover key, variant). A Jellyfin cover's key carries its image tag, so a cover is fetched once and never again unless
 /// Jellyfin's tag for it changes (a new key). There is no fixed cap: everything stays while the data volume has room, and only when its free space falls below
-/// <see cref="MinFreeBytes"/> (the larger of 2 GB and 10 % of the volume) are the least recently used covers deleted until there is room again.
+/// <see cref="MinFreeBytes"/> (the larger of 2 GB and 10 % of the volume, at most 20 GB) are the least recently used covers deleted until there is room again.
 /// </summary>
 public sealed class CoverStore
 {
@@ -26,9 +26,12 @@ public sealed class CoverStore
 
     /// <summary>The least free space worth keeping on the volume (2 GB): below it or below 10 % of the volume, the least recently used covers are deleted.</summary>
     public long MinFloorBytes { get; set; } = 2L << 30;
-    /// <summary>The share of the volume that is kept free (10 %).</summary>
+    /// <summary>The most that is ever kept free for that share: a 4 TB disk that is 91 % full has 360 GB left, and throwing covers away there (to fetch them
+    /// again on the next page) gives nothing back worth having.</summary>
+    public const long MaxShareBytes = 20L << 30;
+    /// <summary>The share of the volume that is kept free (10 %, at most <see cref="MaxShareBytes"/>).</summary>
     public int MinFreePercent { get; set; } = 10;
-    public long MinFreeBytes { get { var (_, total) = Space(); return Math.Max(MinFloorBytes, total / 100 * MinFreePercent); } }
+    public long MinFreeBytes { get { var (_, total) = Space(); return Math.Max(MinFloorBytes, Math.Min(MaxShareBytes, total / 100 * MinFreePercent)); } }
     /// <summary>A cover saved or looked at in the last few minutes is never evicted: it is on its way to a page (or is the one just fetched for the request being answered).</summary>
     public static readonly TimeSpan Protected = TimeSpan.FromMinutes(5);
 

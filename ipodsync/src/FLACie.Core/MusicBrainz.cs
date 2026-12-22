@@ -130,11 +130,16 @@ public sealed class MusicBrainzClient(HttpClient http, string userAgent, string?
     {
         if (t.Title.Trim().Length == 0) return [];
         var query = QueryFor(t);
-        if (Cached(query) is { } hit) return hit;
-        var url = "https://musicbrainz.org/ws/2/recording?query=" + Uri.EscapeDataString(query) + "&fmt=json&limit=8";
-        var list = Parse(await GetAsync(url, interactive, ct));
-        Store(query, list);
-        return list;
+        var list = Cached(query);
+        if (list is null)
+        {
+            var url = "https://musicbrainz.org/ws/2/recording?query=" + Uri.EscapeDataString(query) + "&fmt=json&limit=8";
+            list = Parse(await GetAsync(url, interactive, ct));
+            Store(query, list);
+        }
+        // a person looks for the right album and there is nothing on the one it has: that one is what is wrong ("Pop Megahits"), so the song and its artist
+        // alone are asked for. Not in the background, where nobody sees that the album is another one.
+        return list.Count == 0 && interactive && t.Album.Length > 0 ? await SearchRecordingAsync(t with { Album = "" }, true, ct) : list;
     }
 
     /// <summary>One answer from MusicBrainz, a second apart from every other: a busy answer (503, 429, 502, 504, 500, 408) or none at all is asked again

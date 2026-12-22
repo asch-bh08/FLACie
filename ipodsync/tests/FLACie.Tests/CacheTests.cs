@@ -25,6 +25,16 @@ public class CacheTests
     }
 
     [Fact]
+    public async Task A_big_disk_that_is_nearly_full_but_has_plenty_left_keeps_its_covers()
+    {
+        var s = new CoverStore(Dir()) { Space = () => (300 * GB, 4000 * GB) };   // 92 % full, 300 GB left
+        await Fill(s, 30);
+        foreach (var f in new DirectoryInfo(s.Find("jf0~tag", CoverStore.Row)![..^1]).Parent!.GetFiles()) File.SetLastAccessTimeUtc(f.FullName, DateTime.UtcNow.AddDays(-3));
+        Assert.Equal(0, s.EvictIfLow());
+        Assert.Equal(30, s.Size().Count);
+    }
+
+    [Fact]
     public async Task A_cover_is_found_again_by_key_and_variant_and_the_full_picture_is_a_different_file()
     {
         var s = new CoverStore(Dir()) { Space = () => (500 * GB, 1000 * GB) };

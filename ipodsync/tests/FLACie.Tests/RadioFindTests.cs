@@ -46,6 +46,18 @@ public class RadioFindTests
         Assert.Equal("New", radio.Heard("me", "k", "web", 1)!.Title);
     }
 
+    // 22 Dec: tuning in to KISS DANCE showed the network list's song for two seconds, then only the station: its stream names nothing
+    [Fact]
+    public void The_networks_list_waits_for_the_streams_own_word()
+    {
+        var radio = Service(); var c = new object();
+        radio.OnAir("k", "A - Listed"); radio.Tuned("me", "k", "p", c);
+        Assert.Null(radio.Heard("me", "k", "p", 1));
+        Assert.Equal("Listed", radio.Heard("me", "k", "p", RadioService.FirstWordSecs)!.Title);   // a stream that says nothing at all
+        radio.Said("me", "k", "p", c, "StreamTitle='';", 0);
+        Assert.Equal("", radio.Heard("me", "k", "p", 6)!.Title);
+    }
+
     [Fact]
     public void A_player_is_told_when_the_next_name_will_be_heard()
     {

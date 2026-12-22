@@ -76,12 +76,12 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       await page.locator('.grid .card').first().click();
       await page.waitForURL(/\/album\//); await page.waitForTimeout(2500);   // the buttons have fanned out and settled
       const main = await box(page, 'main.content');
-      // one row: Play, Shuffle, Share, More, a word under each (1j7; no Download on the web since 1p1; Share since 2e4, 18 Dec; Radio in More since 3m2, 21 Dec)
+      // one row: Play, Shuffle, Share, More, icons on one line with Play the bigger (3j9, 1j7; no Download on the web since 1p1; Share since 2e4, 18 Dec; Radio in More since 3m2, 21 Dec)
       const row = page.getByRole('group', { name: 'Page buttons' });
-      const btns = await row.locator(':scope > button, :scope > .pb-more > button').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right }; }));
+      const btns = await row.locator(':scope > button, :scope > .pb-more > button').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { mid: (r.top + r.bottom) / 2, left: r.left, right: r.right }; }));
       expect(btns.length).toBe(4);
       for (const n of ['Play', 'Shuffle', 'Share', 'More']) await expect(row.getByRole('button', { name: n, exact: true })).toBeVisible();
-      for (const b of btns) { expect(Math.abs(b.top - btns[0].top)).toBeLessThan(2); expect(b.right).toBeLessThanOrEqual(main.right); expect(b.left).toBeGreaterThanOrEqual(main.left); }
+      for (const b of btns) { expect(Math.abs(b.mid - btns[0].mid)).toBeLessThan(2); expect(b.right).toBeLessThanOrEqual(main.right); expect(b.left).toBeGreaterThanOrEqual(main.left); }
       if (w < 761) {
         // the owner's picked look (21 Dec, 3k4): on a phone the cover sits on the left, beside the album's name, not in the middle above it
         const cover = await box(page, '.detail-head .detail-cover'), head = await box(page, '.detail-head'), title = await box(page, '.detail-head h1');

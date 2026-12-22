@@ -1,0 +1,10 @@
+/* Lyrics timed by the word (the picked mockup A, docs/mockups/lyrics/a.html): each word fills with light as it is sung, flacie.js lyricTick moves the
+   edge. Only on songs whose word times were heard to be right (LyricsWords); every other song lights whole lines, as before. */
+.ls-lyrics.worded .lw { display: inline-block; color: transparent; background: linear-gradient(90deg, #fff 45%, #ffffff57 55%) no-repeat 100% 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; }
+.ls-lyrics.worded li.past .lw { background-position-x: 0; }
+/* a line of such a song without word times of its own waits as faint as the others */
+.ls .ls-lyrics.synced.worded.worded:has(li.cur) li:not(.cur, .past, :has(.lw)) { color: #ffffff57; }
+/* no blur, and the lines to come plainly readable: the fill says where the song is */
+.ls .ls-lyrics.synced.worded.worded:has(li.cur) li { --lo: .85; filter: none; }
+.ls .ls-lyrics.synced.worded.worded:has(li.cur) li.past { --lo: .4; filter: none; }
+.ls .ls-lyrics.synced.worded.worded:has(li.cur) li.cur { --lo: 1; filter: none; text-shadow: none; }   /* (a shadow would show through the letters) */

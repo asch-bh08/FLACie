@@ -2,7 +2,7 @@
 //
 //   node ipodsync/tools/fit/fit.mjs                      every page at 11 sizes (S22 and the Fold included), every state; pictures in C:\wt\fit
 //   node ipodsync/tools/fit/fit.mjs --pages home,np      only these pages (names from pages.mjs: home search library songs albums album artist
-//                                                        playlists playlist radio settings devices jam account np np-lyrics np-info np-queue)
+//                                                        playlists playlist radio settings devices jam account np np-lyrics np-info np-queue, and the quieter ones)
 //   node ipodsync/tools/fit/fit.mjs --changed [<ref>]    only the pages your change touches (the table in pages.mjs); <ref> defaults to the
 //                                                        merge-base with origin/ui/living-sleeve, plus uncommitted and new files
 //   node ipodsync/tools/fit/fit.mjs --every              every width from 300 to 2000 px in 20 px steps, at a short and a tall height, layout
@@ -46,7 +46,7 @@ const smoke = path.join(repo, 'ipodsync', 'tests', 'web-smoke');
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
-const OUT = opt('out', 'C:\\wt\\fit');
+const OUT = opt('out', process.platform === 'win32' ? 'C:\\wt\\fit' : '/tmp/fit');
 const WEB = Number(process.env.WEB_PORT || 5391), MOCK = Number(process.env.MOCK_PORT || 8291);
 const BASE = `http://127.0.0.1:${WEB}`;
 const EVERY = flag('every');
@@ -83,6 +83,7 @@ if (opt('pages')) {
     if (!pages.length && !argv.includes('--phone-only')) argv.push('--phone-only');
   }
 }
+if (EVERY && !opt('pages')) pages = pages.filter((p) => !p.quiet);
 let sizes = SIZES;
 if (opt('sizes')) { const s = opt('sizes').split(','); sizes = SIZES.filter((x) => s.includes(x[0])); }
 if (opt('zoom')) for (const z of opt('zoom').split(',').map(Number)) for (const [n, w, h] of [...sizes]) if (!/@/.test(n)) sizes.push([`${n}@${z}%`, Math.round(w * 100 / z), Math.round(h * 100 / z), z / 100]);
@@ -260,7 +261,13 @@ async function openNp({ page }) {
 async function openPane({ page }, pane) {
   // a PC has the pane switch; a phone the foot buttons and the Up next line
   const b = page.locator(`.ls button[aria-label="${pane}"]:visible, .ls button[aria-label^="${pane}:"]:visible`).first();
-  if (!(await b.count())) return false;
+  if (!(await b.count())) {
+    // a short phone leaves the Up next line out and has it in More instead
+    const more = page.locator('.ls button[aria-label^="More"]:visible').first(); if (!(await more.count())) return false;
+    await more.evaluate((e) => e.click()); await page.waitForTimeout(400);
+    const item = page.locator('[role=menuitem]:visible').filter({ hasText: pane }).first(); if (!(await item.count())) { await page.keyboard.press('Escape'); return false; }
+    await item.evaluate((e) => e.click()); await page.waitForTimeout(500); return true;
+  }
   // a plain click: a Playwright click waits for a still, uncovered button, and the phone's foot buttons sit in a moving layer
   await b.evaluate((e) => e.click()); await page.waitForTimeout(400); return true;
 }
@@ -403,8 +410,9 @@ function checks({ np, phone }) {
 
   // small tap targets (phone widths); a link inside running text is left out
   if (phone) for (const e of ctrls) {
-    const r = e.getBoundingClientRect();
+    const r = (e.tagName === 'INPUT' && e.closest('label') || e).getBoundingClientRect();   // a tick box or a search field in its label: the whole label takes the tap
     if (getComputedStyle(e).display === 'inline' && e.tagName === 'A') continue;
+    if (e.matches('.bar-progress')) continue;   // the bar's edge: a second, thin way to seek; the full-size one is in Now Playing
     if (r.width < 35.5 || r.height < 35.5) out.push(['small-tap', `${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`]);
   }
 
@@ -416,6 +424,7 @@ function checks({ np, phone }) {
   }
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n; (n = tw.nextNode());) {
+    if (/^\s*(Connecting|Checking|Loading|Finding|Looking|Searching|Getting|Saving|Reading|Waiting)\b/.test(n.nodeValue)) continue;   // the app saying it is busy, not a cut-off text
     if (/…\s*$/.test(n.nodeValue) && n.parentElement && shown(n.parentElement)) out.push(['cut-off', `${name(n.parentElement)} ends in "…"`]);
   }
 
@@ -423,10 +432,16 @@ function checks({ np, phone }) {
   const bar = document.querySelector('.player:not(.docked)');
   if (bar && !np) {
     const bs = [...bar.querySelectorAll('button, a[href], input[type=range]')].filter(shown).map((e) => ({ e, r: e.getBoundingClientRect() }));
+    // the thin seek strip may run behind a button's edge, as long as the button is the one that gets the tap there
+    const under = (a, b) => {
+      const [s, o] = a.e.matches('.bar-progress') ? [a, b] : [b, a]; if (!s.e.matches('.bar-progress')) return false;
+      const x = (Math.max(s.r.left, o.r.left) + Math.min(s.r.right, o.r.right)) / 2, y = (Math.max(s.r.top, o.r.top) + Math.min(s.r.bottom, o.r.bottom)) / 2;
+      return o.e.contains(document.elementFromPoint(x, y));
+    };
     for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
       const a = bs[i].r, b = bs[j].r;
       if (bs[i].e.contains(bs[j].e) || bs[j].e.contains(bs[i].e)) continue;
-      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(['bar-overlap', `${name(bs[i].e)} / ${name(bs[j].e)}`]);
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1 && !under(bs[i], bs[j])) out.push(['bar-overlap', `${name(bs[i].e)} / ${name(bs[j].e)}`]);
     }
   }
 

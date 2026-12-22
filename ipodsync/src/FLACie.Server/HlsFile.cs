@@ -112,6 +112,8 @@ public sealed class HlsFile
         }));
         if (sizes.Any(x => x <= 0)) return null;
         var f = Build(init, pl.Segs.Select((s, i) => (s.Url, sizes[i], (long)Math.Round(s.Sec * 1000))).ToList());
+        // (each look-up of a song gives a new address, so an old one is never asked for again)
+        foreach (var (k, v) in built) if (DateTime.UtcNow - v.At > TimeSpan.FromMinutes(30)) built.TryRemove(k, out _);
         built[playlistUrl] = (f, DateTime.UtcNow);
         return f;
     }

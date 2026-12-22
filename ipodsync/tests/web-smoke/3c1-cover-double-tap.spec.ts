@@ -30,7 +30,9 @@ test('3c1: double tap on the cover skips by side, one tap still pauses', async (
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   const cover = page.locator('.ls-cover').first();
   await expect(cover).toBeVisible();
-  const b = (await cover.boundingBox())!;
+  // measured once Now Playing has opened: it grows out of the bar, and taps aimed at the half-grown cover land beside it
+  let b = (await cover.boundingBox())!;
+  await expect.poll(async () => { const was = b; b = (await cover.boundingBox())!; return b.width > 200 && Math.abs(b.x - was.x) + Math.abs(b.y - was.y) + Math.abs(b.width - was.width) < 1; }, { intervals: [200] }).toBe(true);
   const label = () => cover.getAttribute('aria-label');
   const before = await label();
   await page.mouse.dblclick(b.x + b.width * .8, b.y + b.height / 2);

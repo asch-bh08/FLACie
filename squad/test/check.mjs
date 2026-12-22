@@ -31,6 +31,8 @@ async function failures(id) {
       const t = text(a.title), m = text(a.message);
       const n = /(\d+) passed/.exec(m); if (n) tests += Number(n[1]);
       const fl = /(\d+) flaky/.exec(m); if (fl) flaky.push(m.replace(/^.*?flaky/, '').replace(/\d+ passed.*/, '').trim().slice(0, 200));
+      // every failed test of this part with its reason (all-failures-reporter.ts): GitHub drops the errors after the tenth
+      if (t === 'all failures') { for (const l of String(a.message).split('\n')) { const [k, w = ''] = l.split(' ¦ '); if (k.trim()) out.push({ key: k.trim(), line: `${k.trim()}: ${w}`.slice(0, 260) }); } continue; }
       if (a.annotation_level === 'failure' && !/exit code|Process completed/.test(m)) out.push({ key: t || m.slice(0, 80), line: `${t}: ${m}`.slice(0, 260) });
     }
     if (j.conclusion === 'failure' && !an.some((a) => a.annotation_level === 'failure' && !/exit code|Process completed/.test(a.message))) out.push({ key: `${j.name}`, line: `${j.name}: stopped at "${j.steps.find((s) => s.conclusion === 'failure')?.name}" (no test named)` });

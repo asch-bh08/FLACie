@@ -1,0 +1,39 @@
+{
+ "id": "theme-colour",
+ "item": "3u8",
+ "title": "The theme colour",
+ "question": "How much should a page wear its colour? In all five the page follows its own cover or station, Home and plain pages follow the song, the bar keeps the song's colour, and two colours that are nearly the same become one. Try the pages and the songs.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Accents only",
+   "what": "The background stays the normal dark. Buttons, the chosen tab and what is playing take the page's colour; the bar keeps the song's.",
+   "mockup": "docs/mockups/theme-colour/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Glow at the top",
+   "what": "As A, with a soft light in the page's colour behind the title, fading into the normal dark.",
+   "mockup": "docs/mockups/theme-colour/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Whole page",
+   "what": "The whole page is a dark shade of its colour, as if lit by the cover.",
+   "mockup": "docs/mockups/theme-colour/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Two lights",
+   "what": "The page's colour from the top and the song's from the bottom, meeting in the dark middle.",
+   "mockup": "docs/mockups/theme-colour/d.html"
+  },
+  {
+   "key": "E",
+   "name": "One bright thing",
+   "what": "Everything stays plain; only Play and a thin line on the bar have colour.",
+   "mockup": "docs/mockups/theme-colour/e.html"
+  }
+ ],
+ "recommend": "A"
+}

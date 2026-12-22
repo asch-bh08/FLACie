@@ -39,7 +39,7 @@ jobs:
       - id: pick
         name: Pick the specs
         run: |
-          git fetch -q origin ui/living-sleeve; BASE=$(git merge-base HEAD origin/ui/living-sleeve); SPECS=""; ALL='[1,2,3,4,5,6,7,8]'
+          git fetch -q origin ui/living-sleeve; BASE=$(git merge-base HEAD origin/ui/living-sleeve); SPECS=""; ALL='[1,2,3,4,5,6,7,8,9,10]'
           case "$GITHUB_REF_NAME" in
             test/*/touched)
               SPECS=$(node ipodsync/tools/fit/affected-specs.mjs "$BASE"); N=$(echo $SPECS | wc -w)

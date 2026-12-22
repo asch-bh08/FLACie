@@ -11,7 +11,7 @@ class DownloadShortWordTest {
         assertEquals("Getting", DownloadStatus(DownloadStage.DOWNLOADING, "Downloading 43%").shortWord())
         assertEquals("Adding", DownloadStatus(DownloadStage.SCANNING, "Waiting for Jellyfin").shortWord())
         assertEquals("Added", DownloadStatus(DownloadStage.DONE, "Done").shortWord())
-        assertEquals("Retry", DownloadStatus(DownloadStage.FAILED, "Nothing found anywhere").shortWord())
+        assertEquals("Try again", DownloadStatus(DownloadStage.FAILED, "Nothing found anywhere").shortWord())
         for (st in DownloadStage.values()) assertTrue(DownloadStatus(st, "x").shortWord().length <= 8)
     }
 }

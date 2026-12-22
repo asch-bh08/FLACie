@@ -175,7 +175,7 @@ class MenuBuilder(private val app: App, private val onThemeChosen: (String) -> U
             choice("Repeat", listOf("Off", "All", "One"), { prefs.repeat }) { prefs.repeat = it; player.applyModes() },
             // the AI DJ for this queue (the Now Playing DJ button's switch), as on the web's iPod; not there without FLACie Web and a Jellyfin sign-in
             if (player.djAvailable) Item("DJ", value = { if (player.djOn) "On" else "Off" }, chevron = false) { player.flipDj(); it.redraw() } else null,
-            Item("Equalizer", value = { prefs.eq }) { it.push(eqPage()) },
+            Item("Equaliser", value = { prefs.eq }) { it.push(eqPage()) },
             choice("Volume Limit", limits.map { if (it == 100) "Off" else "$it%" },
                 { limits.indexOf(prefs.volumeLimit).coerceAtLeast(0) }) { prefs.volumeLimit = limits[it]; player.applyVolumeLimit() },
             choice("Sleep Timer", sleeps.map { if (it == 0) "Off" else "$it min" },
@@ -209,7 +209,7 @@ class MenuBuilder(private val app: App, private val onThemeChosen: (String) -> U
         ))
     }
 
-    private fun eqPage() = ListPage("Equalizer", Kind.SETTINGS) {
+    private fun eqPage() = ListPage("Equaliser", Kind.SETTINGS) {
         // the shared presets (plan D5): the same words as the web and the rest of the app
         ListSourceOf(com.ipodemu.playback.SharedEq.PRESETS.map { (n, b) ->
             Item(n, chevron = false, checked = { com.ipodemu.playback.SharedEq.read(prefs.eqBands)?.contentEquals(b) ?: (n == "Flat") }) { nav ->

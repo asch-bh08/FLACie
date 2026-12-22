@@ -890,7 +890,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     tiles += SheetItem("Add to queue", Glyph.QUEUE) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") }
     val items = ArrayList<SheetItem>()
     tiles += SheetItem(if (ud.isFavorite(t)) "Remove from liked songs" else "Add to liked songs", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART, selected = ud.isFavorite(t)) { val was = ud.isFavorite(t); ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from liked songs" else "Added “${t.title}” to liked songs") }
-    tiles += SheetItem("Add to playlist…", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) }
+    tiles += SheetItem("Add to playlist", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) }
     // under the web's labels (GO TO, SHARE AND SAVE, FOR YOU AND THE DJ, MORE), so the long list reads in parts
     val G = SongMenuGroups
     if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
@@ -2536,7 +2536,7 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
                         when {
                             owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, height = 40.dp)
                             busy -> KitTxt(com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(status!!.stage, status.message)), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
-                            else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Retry download" else "Download", {
+                            else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Try again" else "Download", {
                                 app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…")
                             }, icon = Glyph.DOWNLOADED, height = 40.dp)
                         }
@@ -3897,7 +3897,7 @@ internal fun catalogSongSheet(app: App, nav: PlayerNav, artist: String, title: S
         albumArtist = artist, genre = "", trackNo = 0, discNo = 0, durationMs = durationMs, year = 0, isMusic = true, artKey = null, mtime = 0, size = 0, source = com.ipodemu.library.TrackSource.JELLYFIN)
     // the library row's options here too (owner, 13 Dec, 1d3)
     items += SheetItem(if (app.userData.isFavorite(stub)) "Remove from liked songs" else "Add to liked songs", Glyph.HEART, tile = true) { heartCatalog(app, artist, title, album, durationMs) }
-    items += SheetItem("Add to playlist…", Glyph.PLUS, tile = true) { addCatalogTo(app, nav, artist, title, album, durationMs) }
+    items += SheetItem("Add to playlist", Glyph.PLUS, tile = true) { addCatalogTo(app, nav, artist, title, album, durationMs) }
     // (no Download: a tap plays it and saves it as it plays; owner, 10 Dec night)
     if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) {
         nav.sheet = SheetSpec("Get “$title” in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “$title” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(

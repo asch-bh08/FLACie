@@ -73,7 +73,7 @@ export const FEATURES = {
     ['Playlists', 'Make, rename, delete, change the order', 'page:/playlists + page:/playlist/{Id} + page:/playlist/{Id}/edit + api:/api/playlists/rev', 'screen:EditPlaylist + PlayerUi:"New playlist'],
     ['Remove duplicates', '', 'PlaylistEdit:Remove duplicates', 'PlayerUi:"Remove duplicates'],
     ['Import a playlist', 'From a link (Spotify, Tidal, YouTube ...) or a file; missing songs are fetched', 'page:/import + api:/api/import + job:ImportSweepService', 'screen:Import + screen:ImportSongs'],
-    ['Follow the import', 'What is found, coming or failed', 'page:/imports/{JobId}/downloads', 'ImportUi:"Retry'],
+    ['Follow the import', 'What is found, coming or failed', 'page:/imports/{JobId}/downloads', 'ImportUi:"Try again'],
     ['Charts', 'Top lists of a country as playlists, new every day', 'page:/charts + job:ChartsService + api:/api/charts', 'SettingsUi:"Daily charts', 'partly: the phone has the settings, the chart page itself is web only'],
     ['Share inside the server', 'With one person or everyone', 'SharePlaylist:Everyone on this server', 'InviteUi:Make public'],
     ['Share as a link', 'Song, album or playlist, with a picture', 'ShareButton:Share + page:/s/{Id} + api:/api/share', 'PlayerUi:"Share"'],

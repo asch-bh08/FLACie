@@ -1,0 +1,34 @@
+package com.ipodemu
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** One action, one name on the phone too (3t3, 22 Dec): the web's WordsTests rules, over every piece of text in the app's own source. */
+class WordsTest {
+    private val rules = listOf(
+        "it is Try again, or Try all again" to Regex("^\\s*Retry(ing…| all| again| download)?\\s*$", RegexOption.IGNORE_CASE),
+        "it is Go home" to Regex("^\\s*(Go Home|(Go )?[Bb]ack (to )?[Hh]ome)\\s*$"),
+        "it is Add to playlist" to Regex("^\\s*Add to (a playlist…?|playlist…)\\s*$"),
+        "it is Equaliser" to Regex("^\\s*Equalizer\\s*$"),
+        "a button starts with a capital" to Regex("^\\s*(clear all|undo)\\s*$"),
+    )
+
+    private fun wrong(text: String) = rules.firstOrNull { it.second.containsMatchIn(text) }?.first
+
+    @Test fun the_rules_catch_the_old_words() {
+        for (w in listOf("Retry", "Retry all", "Go back home", "Add to playlist…", "Equalizer", "undo")) assertTrue(w, wrong(w) != null)
+        for (w in listOf("Try again", "Go home", "Add to playlist", "Equaliser", "Undo", "Retry-After")) assertEquals(w, null, wrong(w))
+    }
+
+    @Test fun no_button_or_menu_uses_another_name_for_the_same_thing() {
+        val src = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
+        val found = src.walk().filter { it.extension == "kt" }.flatMap { f ->
+            f.readLines().asSequence().filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") }.flatMapIndexed { i, line ->
+                Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(line).mapNotNull { m -> wrong(m.groupValues[1])?.let { "${f.name}:${i + 1} \"${m.groupValues[1]}\": $it" } }
+            }
+        }.toList()
+        assertEquals("", found.joinToString("\n"))
+    }
+}

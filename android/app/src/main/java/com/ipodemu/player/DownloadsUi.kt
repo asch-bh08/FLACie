@@ -134,7 +134,7 @@ fun DownloadsScreen() {
                         }
                         // Retry all, as on the web's Downloads page (owner, 25 Nov): the server's failed downloads start again
                         if (id == "failed" && web.available && by["failed"].orEmpty().any { it.origin == "server" })
-                            GlossPill("Retry all", {
+                            GlossPill("Try all again", {
                                 scope.launch {
                                     val n2 = try { withContext(Dispatchers.IO) { web.retryAllDownloads() } } catch (_: Exception) { -1 }
                                     app.ui.say(when { n2 < 0 -> "Couldn't reach FLACie Web"; n2 == 0 -> "Nothing to retry"; else -> "Trying $n2 again: they show under Running" })

@@ -51,7 +51,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3s1** (owner, 21 Dec ~20:57): So: Every problem named in one place (clutter, small text above big text, poor phone fit, unclear features, jank, slight changes, inconsistent motion) must be assumed to exist everywhere: check every feature, button, menu and pop-up for each. The core complaint: the app works but feels inconsistent.
 - [ ] **3s0** (owner, 21 Dec ~20:57): So: Apple CarPlay support as its own section (with the iOS app).
 - [ ] **3r9** (owner, 21 Dec ~20:56): So: Android Auto is inconsistent and sometimes very laggy; make it reliable and add to it.
-- [ ] **3r8** (owner, 21 Dec ~20:56): So: Navigation: the More menu has become a dumping ground; find a better way to navigate without a full redesign, core elements kept.
 - [ ] **3r7** (owner, 21 Dec ~20:56): So: Big focus on the Android app: every page better; build the Settings page from the mockup the owner liked; never remove features unless unused, badly designed or risky.
 - [ ] **3r6** (owner, 21 Dec ~20:56): So: … next to Stop on the web now-playing bar; declutter generally; consistent, nice, quick animations everywhere.
 - [ ] **3r5** (owner, 21 Dec ~20:56): So: Stop small unasked changes; optimise everything; a tool that checks buttons, clipping, menus and pop-ups at every phone size (smallest, lowest resolution, every aspect ratio), on web desktop and mobile web.

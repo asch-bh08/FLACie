@@ -411,4 +411,31 @@ public class GateTests
         }
         Assert.Equal(GatePriority.Visible, JellyfinGate.Current);
     }
+
+    /// <summary>Two Jellyfins: the one at "off.test" is switched off.</summary>
+    sealed class OneOff : HttpMessageHandler
+    {
+        public int Tried;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            if (r.RequestUri!.Host == "off.test") { Interlocked.Increment(ref Tried); throw new HttpRequestException("Connection refused"); }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"User\":{\"Id\":\"u1\",\"Name\":\"Dad\"},\"AccessToken\":\"t\"}") });
+        }
+    }
+
+    [Fact]
+    public async Task One_server_that_is_off_never_stops_another()
+    {
+        var net = new OneOff(); var said = new List<string>(); var gate = new JellyfinGate(new GateOptions { BaseBackoff = TimeSpan.FromMilliseconds(1) }); gate.Rested += said.Add;
+        var jf = new JellyfinClient(new HttpClient(net), "dev", gate: gate);
+        var off = new JellyfinAccount("http://off.test", "u9", "Gone", "tok");
+        for (var i = 0; i < 6; i++) await Assert.ThrowsAnyAsync<HttpRequestException>(() => jf.GetAsync(off, "/Items/" + i));
+        Assert.Contains("refused", Assert.Single(said));
+        var tried = net.Tried; await Assert.ThrowsAsync<JellyfinUnavailableException>(() => jf.GetAsync(off, "/Items/x")); Assert.Equal(tried, net.Tried);   // that one rests
+        Assert.Equal("Dad", (await jf.SignInAsync("http://on.test", "Dad", "pw")).UserName);
+        // the same for what is proxied (songs, covers)
+        using var media = new HttpClient(new GatedHandler(gate) { InnerHandler = net });
+        Assert.True((await media.SendAsync(jf.Authorized(new JellyfinAccount("http://on.test", "u1", "Dad", "t"), "http://on.test/Audio/1/stream"))).IsSuccessStatusCode);
+        Assert.Same(gate, gate.For("http://off.test/a")); Assert.Same(gate.For("http://on.test/a"), gate.For("http://ON.test/b")); Assert.NotSame(gate, gate.For("http://on.test:8097/"));
+    }
 }

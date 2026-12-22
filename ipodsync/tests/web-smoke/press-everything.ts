@@ -109,10 +109,11 @@ export async function pressEverything(page: Page, route: string, size: string) {
   return { pressed, problems };
 }
 
-/** One test for each page at one size. */
+/** One test for each page at one size. PRESS_ONLY=/radio,/import presses only those (for a quick look at one page). */
 export function pressPages(pages: string[], w: number, h: number, size: string) {
   test.describe(`press everything (${size})`, () => {
-    for (const route of pages) {
+    const only = process.env.PRESS_ONLY?.split(',');
+    for (const route of pages.filter((p) => !only || only.includes(p))) {
       test(`${route} at ${size}: every button can be pressed without an error`, async ({ page }) => {
         test.setTimeout(240_000);
         await page.setViewportSize({ width: w, height: h });

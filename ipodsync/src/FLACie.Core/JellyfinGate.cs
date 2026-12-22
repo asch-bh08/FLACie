@@ -76,6 +76,33 @@ public sealed class JellyfinGate
     double ewma;
     bool haveEwma, probeInFlight, redispatchScheduled;
     BreakerState state = BreakerState.Closed;
+    string lastFailure = "";
+    static string Say(Exception e) => e.GetType().Name + ": " + e.Message + (e.InnerException is { } i ? " / " + i.GetType().Name + ": " + i.Message : "");
+    /// <summary>Jellyfin has just been given a rest (the breaker opened): the last thing that went wrong, for the log.</summary>
+    public event Action<string>? Rested;
+
+    // ---- one gate a server ----
+
+    readonly Dictionary<string, JellyfinGate> others = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The server this gate itself is for (host and port); the first one asked when not given.</summary>
+    public string? Server { get; set; }
+
+    /// <summary>The gate of the server [url] is on. People may use different Jellyfin servers: one that is switched off stops nobody else's (its failures
+    /// opened the one breaker for all, and even signing in to a working server said "can't reach the server").</summary>
+    public JellyfinGate For(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return this;
+        lock (others)
+        {
+            Server ??= u.Authority;
+            if (Server.Equals(u.Authority, StringComparison.OrdinalIgnoreCase)) return this;
+            if (others.TryGetValue(u.Authority, out var g)) return g;
+            if (others.Count >= 200) others.Clear();   // (any address can be typed at sign-in; one still in use is made again)
+            g = new JellyfinGate(Options) { Server = u.Authority, Streaming = Streaming, NowMs = NowMs, Delay = Delay, Rng = Rng };
+            g.Rested += why => Rested?.Invoke(why);
+            return others[u.Authority] = g;
+        }
+    }
 
     public JellyfinGate(GateOptions? options = null) { Options = options ?? new(); limit = Math.Clamp(Options.InitialLimit, Options.MinLimit, Options.MaxLimit); }
 
@@ -109,6 +136,7 @@ public sealed class JellyfinGate
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { Release(priority, t0, Outcome.Neutral, slowMs, probe); throw; }
             catch (Exception e) when (IsTransient(e)) { fail = thrown = e; }
             catch { Release(priority, t0, Outcome.Success, slowMs, probe); throw; }   // the server answered (401, 404 ...): not a failure of the server
+            if (fail is not null) lastFailure = Say(fail);
             Release(priority, t0, ok ? Outcome.Success : Outcome.Failure, slowMs, probe);
             if (ok) return result;
             if (attempt >= allowed || ct.IsCancellationRequested || Breaker == BreakerState.Open)
@@ -280,6 +308,7 @@ public sealed class JellyfinGate
 
     void Release(GatePriority p, long startedAt, Outcome o, int? slowMs = null, bool probe = false)
     {
+        string? rested = null;
         lock (lk)
         {
             inFlight--; if (p == GatePriority.Background) bgInFlight--; if (p == GatePriority.Prefetch) preInFlight--;
@@ -310,13 +339,14 @@ public sealed class JellyfinGate
                     if (o == Outcome.Failure)
                     {
                         consecutiveFailures++;
-                        if (state == BreakerState.HalfOpen || (state == BreakerState.Open && probe) || consecutiveFailures >= Options.BreakerFailures) { state = BreakerState.Open; openUntil = NowMs() + (long)Options.CoolDown.TotalMilliseconds; probeInFlight = false; consecutiveFailures = 0; }
+                        if (state == BreakerState.HalfOpen || (state == BreakerState.Open && probe) || consecutiveFailures >= Options.BreakerFailures) { if (state == BreakerState.Closed) rested = lastFailure; state = BreakerState.Open; openUntil = NowMs() + (long)Options.CoolDown.TotalMilliseconds; probeInFlight = false; consecutiveFailures = 0; }
                     }
                     else if (state != BreakerState.Closed) { state = BreakerState.Closed; probeInFlight = false; }   // slow, but it answered
                 }
             }
             else if (probe) probeInFlight = false;
         }
+        if (rested is not null) try { Rested?.Invoke(rested); } catch (Exception) { }
         Dispatch();
     }
 
@@ -347,7 +377,7 @@ public sealed class GatedHandler(JellyfinGate gate) : DelegatingHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         if (!request.Options.TryGetValue(JellyfinClient.GateKey, out var on) || !on) return await base.SendAsync(request, ct);
-        return await gate.RunAsync(JellyfinGate.Current, c => base.SendAsync(request, c), ct, maxRetries: 0,
+        return await gate.For(request.RequestUri?.ToString()).RunAsync(JellyfinGate.Current, c => base.SendAsync(request, c), ct, maxRetries: 0,
             classify: r => (int)r.StatusCode >= 500 || r.StatusCode == HttpStatusCode.TooManyRequests ? new JellyfinHttpException(r.StatusCode, $"{(int)r.StatusCode}") : null);
     }
 }

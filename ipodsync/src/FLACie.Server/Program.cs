@@ -45,7 +45,15 @@ builder.Services.AddCascadingAuthenticationState();
 var serviceRoutes = ServiceRouteHandler.Parse(builder.Configuration["FLACIE_SERVICE_ROUTES"]);
 builder.Services.AddHttpClient("jellyfin", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient("media", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); }).AddHttpMessageHandler(() => new ServiceRouteHandler(serviceRoutes)).AddHttpMessageHandler(sp => new GatedHandler(sp.GetRequiredService<JellyfinGate>()));
-builder.Services.AddSingleton(sp => new JellyfinGate { Streaming = () => sp.GetRequiredService<PlaybackActivity>().OpenStreams > 0 });
+builder.Services.AddSingleton(sp =>
+{
+    var gate = new JellyfinGate { Streaming = () => sp.GetRequiredService<PlaybackActivity>().OpenStreams > 0 };
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jellyfin");
+    // the server everyone signs in to, when it is fixed: the one the admin page's figures are about
+    if ((builder.Configuration["FLACIE_JELLYFIN_INTERNAL_URL"] is { Length: > 0 } i ? i : builder.Configuration["FLACIE_JELLYFIN_URL"]) is { Length: > 0 } at && Uri.TryCreate(JellyfinClient.Normalise(at), UriKind.Absolute, out var u)) gate.Server = u.Authority;
+    gate.Rested += why => log.LogWarning("Jellyfin keeps failing: nothing but the song playing is asked of it for {Seconds} s. The last failure: {Why}", gate.Options.CoolDown.TotalSeconds, why);
+    return gate;
+});
 var catalogClient = builder.Services.AddHttpClient("catalog", c => { c.Timeout = TimeSpan.FromSeconds(12); c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); });
 // test seam (see CatalogRedirectHandler): only with FLACIE_CATALOG_REDIRECT set to a loopback address
 if (CatalogRedirectHandler.Parse(builder.Configuration["FLACIE_CATALOG_REDIRECT"]) is { } catalogRedirect) catalogClient.AddHttpMessageHandler(() => new CatalogRedirectHandler(catalogRedirect));

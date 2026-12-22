@@ -49,7 +49,7 @@ class Jam(private val app: App) {
     private var commandJob: Job? = null
 
     init {
-        app.connect.listeners.add { type, data -> if (type == "SyncPlayGroupUpdate") onGroupUpdate(data) else if (type == "SyncPlayCommand") onCommand(data) }
+        app.connect.listeners.add { type, data -> if (type == "SyncPlayGroupUpdate") onGroupUpdate(data) else if (type == "SyncPlayCommand") onCommand(data) else if (type == "SocketOpen") backInJam() }
     }
 
     // ---- joining ----------------------------------------------------------------------------------------------
@@ -79,6 +79,10 @@ class Jam(private val app: App) {
 
     fun join(g: Group) = scope.launch { try { post("/SyncPlay/Join", JSONObject().put("GroupId", g.id)) } catch (e: Exception) { setStatus(problem(e)) } }
 
+    /** The line to Jellyfin broke and is back: what the group did meanwhile (a pause, another song) was not heard. Joining the group this phone is already in makes
+     *  Jellyfin tell its queue and place again (22 Dec, 3h2; the web's Jam.BackInJam). */
+    private fun backInJam() { groupId?.let { join(Group(it, groupName, people)) } }
+
     fun leave() = scope.launch { try { post("/SyncPlay/Leave", null) } catch (_: Exception) {}; withContext(Dispatchers.Main) { left() } }
 
     private fun left() {
@@ -103,7 +107,9 @@ class Jam(private val app: App) {
                 }
                 "UserJoined" -> d.optString("Data").takeIf { it.isNotBlank() }?.let { n -> people = (people + n).distinct(); toast("$n joined the Jam") }
                 "UserLeft" -> d.optString("Data").takeIf { it.isNotBlank() }?.let { n -> people = people - n; toast("$n left the Jam") }
-                "GroupLeft", "NotInGroup", "GroupDoesNotExist" -> left()
+                "GroupLeft", "NotInGroup" -> left()
+                // it ended while this phone was away, or the invite was old: said, as on the web
+                "GroupDoesNotExist" -> { left(); setStatus("That Jam is over. Start one, or join another.") }
                 "LibraryAccessDenied" -> setStatus("Someone in the Jam can't access these songs in Jellyfin.")
                 "PlayQueue" -> d.optJSONObject("Data")?.let { onPlayQueue(it) }
             }

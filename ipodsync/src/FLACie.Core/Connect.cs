@@ -53,6 +53,8 @@ public sealed class Connect : IDisposable
 
     /// <summary>Another page answers for this account now (a reload, the playing tab closed).</summary>
     public event Action<IPlayerHost>? HostTaken;
+    /// <summary>The live line to Jellyfin is open, the first time and after every break.</summary>
+    public event Action? Linked;
     readonly List<IPlayerHost> pages = [];   // every page open on the account, in the order they came
 
     /// <summary>A page is open: it answers for this account when no other does, or the one that did has lost its line.</summary>
@@ -120,7 +122,7 @@ public sealed class Connect : IDisposable
                     ["SupportsMediaControl"] = true, ["SupportsPersistentIdentifier"] = true,
                 });
                 Interlocked.Increment(ref open);
-                reportedItem = null; SetConnected(true); wasConnected = true; Report(false); _ = LoadSessionsAsync();
+                reportedItem = null; SetConnected(true); wasConnected = true; Report(false); _ = LoadSessionsAsync(); Linked?.Invoke();
                 var buf = new byte[16 * 1024];
                 while (sock.State == WebSocketState.Open && !ct.IsCancellationRequested)
                 {

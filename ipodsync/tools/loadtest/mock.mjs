@@ -310,10 +310,6 @@ http.createServer(async (req, res) => {
     res.on('close', () => clearInterval(timer));
     return;
   }
-  // FLACie Web's remix studio, for "Make a version": a version takes about 5 s to make
-  if (p === '/api/remix/styles') return json(res, 200, { ready: true, styles: ['slowed', 'deeper', 'sped', 'bass'].map((id) => ({ id, name: id, about: '' })) });
-  if (p === '/api/remix' && req.method === 'POST') { stats.remixes = (stats.remixes ?? 0) + 1; remixAt = Date.now(); return json(res, 200, { id: 'r1' }); }
-  if (p === '/api/remix/r1') { const s = (Date.now() - remixAt) / 5000; return json(res, 200, { words: `Making it ${Math.min(99, Math.round(s * 100))}%`, done: s >= 1, failed: false }); }
   mm = /^\/Items\/([^/]+)\/Images\/Primary/.exec(p);
   if (mm) {
     const tag = q.get('tag') || 'tag', etag = `"${mm[1].slice(0, 8)}-${tag}"`;

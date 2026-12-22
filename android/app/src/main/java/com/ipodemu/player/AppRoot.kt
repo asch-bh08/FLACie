@@ -107,8 +107,7 @@ fun AppRoot(activity: MainActivity) {
             // why we are about to ask for a permission (music on this phone, notifications): never before sign-in
             ui.permissionReason?.let { need -> if (ui.loginMode.isNotEmpty()) overlay { PermissionReasonScreen(need) } }
             // first run and after signing out: nothing else until the user signs in or picks guest
-            // (its wall of covers reaches the screen's edges, so it keeps clear of the camera and the bars itself)
-            if (ui.loginMode.isEmpty()) CompositionLocalProvider(LocalStyle provides oStyle, LocalScheme provides if (ui.ipodTheme) LocalScheme.current else remember { buildModernScheme(null) }) { LoginScreen() }
+            if (ui.loginMode.isEmpty()) overlay { LoginScreen() }
         }
     }
 }

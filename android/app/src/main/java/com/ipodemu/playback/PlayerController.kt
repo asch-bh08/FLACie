@@ -148,15 +148,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     @OptIn(UnstableApi::class)
     val live = LiveAudio()
-    /** The bass and the room of a version being tried (3r1); it takes no part in the sound until one is on. */
-    private val versionFx = VersionProcessor()
     @OptIn(UnstableApi::class)
     val exo: ExoPlayer = ExoPlayer.Builder(ctx)
         // the sound passes through a tap that only reads it, for the live graphs on the Info tab
         .setRenderersFactory(object : androidx.media3.exoplayer.DefaultRenderersFactory(ctx) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessorChain(androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(versionFx, androidx.media3.exoplayer.audio.TeeAudioProcessor(live))).build()
+                    .setAudioProcessorChain(androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(androidx.media3.exoplayer.audio.TeeAudioProcessor(live))).build()
         })
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
@@ -1621,35 +1619,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     private fun applySpeed(s: Float) {
         speed = SpeedPolicy.clamp(s)
-        meter.rate(heardSpeed, android.os.SystemClock.elapsedRealtime())
-        exo.playbackParameters = androidx.media3.common.PlaybackParameters(heardSpeed, version?.pitch ?: 1f)
-    }
-
-    /** "Make a version" (3r1): how the song playing is heard just now, null as it was made. Never saved, and gone with the song. */
-    var version: VersionSound? = null; private set
-    private var versionOf: String? = null
-    /** The song's own speed with the version's on top. */
-    val heardSpeed: Float get() = speed * (version?.rate ?: 1f)
-    /** The song playing (it must be [of], when given) turns into [v] at once, or back. The same place is sought again, so the change is heard now and not after
-     *  the half second already on its way to the speaker. Not in a Jam or while another device plays. */
-    fun setVersion(v: VersionSound?, of: Track? = null) {
-        if (v == version || (v != null && interceptor != null)) return
-        val cur = exo.currentMediaItem?.localConfiguration?.tag as? Track
-        if (v != null && of != null && cur?.path != of.path) return
-        val shaped = v?.shaped == true || version?.shaped == true
-        version = v; versionFx.version = v; versionOf = if (v == null) null else cur?.path
-        applySpeed(speed)
-        if (shaped && !liveNow) selfSeekTo(exo.currentMediaItemIndex, exo.currentPosition)
-    }
-
-    /** [t] on now, in the queue there is: it comes on next and the queue goes on after it. */
-    fun playNow(t: Track) {
-        if (!hasQueue) { play(listOf(t), 0, shuffle = false); return }
-        val at = exo.currentMediaItemIndex + 1
-        addNext(t)
-        if (interceptor != null) { next(); return }
-        // (straight to it: with shuffle on, Next may be another song)
-        dropBurst(); ensureService(); ensurePrepared(); exo.seekTo(at, 0L); exo.play()
+        meter.rate(speed, android.os.SystemClock.elapsedRealtime())
+        exo.playbackParameters = androidx.media3.common.PlaybackParameters(speed, 1f)
     }
 
     /** Sets the speed and remembers it for this item (and as the spoken-word default when the item is spoken). */
@@ -1669,7 +1640,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** A new song starts: its remembered speed (else the spoken-word default, else 1x) and, for a long item, where it was left. */
     private fun startedItem(t: Track) {
         loud = levelFor(t); applyOutputVolume()
-        if (version != null && versionOf != t.path) { version = null; versionFx.version = null; versionOf = null }
         val saved = speedMem.get(SpeedPolicy.keyOf(t.path))?.toFloat()
         applySpeed(SpeedPolicy.startSpeed(saved, t.genre, t.durationMs, prefs.spokenSpeed))
         if (!quietTransition && exo.currentPosition < 2_000L) {

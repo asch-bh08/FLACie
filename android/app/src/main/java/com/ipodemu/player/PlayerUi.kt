@@ -204,8 +204,6 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null) {
     /** Whose cover colours the sheet: its own song's, and the same for a menu opened from it; none: the song playing (owner, 15 Dec, 1o1). */
     var colourOf: String? = art?.takeIf { it.isNotEmpty() }
-    /** Opens as tall as it is, not at half the screen: a body whose buttons are at its foot (3r1). */
-    var tall = false
     /** The card's first line in place of "This menu is for": a page's ⋯ says it is for the whole album or list (3l5, [PageMenuFor]). */
     var forWhat: String? = null
     /** The kind's icon on the corner of the menu's cover (3n4 / 3n9: a familiar icon instead of "This menu is for the whole album"). */

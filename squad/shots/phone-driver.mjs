@@ -20,14 +20,12 @@ if (PAGE === 'playlist') {
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
   await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [{ id: 'shot0', n: 'Late night drive', m: Date.now(), jf: null, tracks }] });
 }
-if (PAGE === 'version') await seedProfile(MOCK, { v: 2, updated: Date.now(), services: { flacieweb: { url: `http://10.0.2.2:${PORT}` } }, favorites: [], playlists: [] });
 requireEmulator(); await requireMock(MOCK);
 
 const fail = (m) => { console.log(`not found: ${m}`); process.exit(1); };
 sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000); if (!ui) fail('the sign-in screen');
-if (PAGE === 'signin') { await sleep(2500); shot(path.join(arg('shots', '.'), 'phone.png')); process.exit(0); }
 // (a tap while the first screen is still opening can be lost: tapped again)
 const box = (n) => n.find((x) => /EditText/.test(x.cls)); let field;
 for (let i = 0; i < 4 && !field; i++) {
@@ -35,7 +33,6 @@ for (let i = 0; i < 4 && !field; i++) {
   field = box((await waitUi((n) => !!box(n), 12000, 1000)) || []);
 }
 if (!field) fail('the server box');
-if (PAGE === 'server') { await sleep(1500); shot(path.join(arg('shots', '.'), 'phone.png')); process.exit(0); }
 // (a busy emulator loses letters: read back what is in the box, and typed again when it is not the whole address)
 const URL_ = `http://10.0.2.2:${PORT}`; let typed = '';
 for (let i = 0; i < 4 && typed !== URL_; i++) {
@@ -61,17 +58,6 @@ const go = {
   songs: async () => { await library(); await tap(/^Songs$/, 300, 2050, true); }, albums: async () => { await library(); await tap(/^Albums$/, 300, 2050, true); }, artists: async () => { await library(); await tap(/^Artists$/, 300, 2050, true); },
   album: async () => { await go.albums(); await tap(/Album \d+/, 600); }, artist: async () => { await go.artists(); await tap(/Artist \d+/, 600); },
   playlist: async () => { await library(); await tap(/^Late night drive/, 300); },
-  // Make a version, on the song playing, turned into one of them, kept, and given back as the sheet closes (each step checked by what the player says)
-  version: async () => {
-    const heard = (want) => { const s = sh('dumpsys media_session', { quiet: true }); const at = /state=PlaybackState \{state=(?:PLAYING\()?3\)?[^}]*speed=([\d.]+)/.exec(s)?.[1]; console.log(`${Number(at) === want ? 'ok' : 'NOT ok'}: speed ${at}, wanted ${want}`); };
-    await go.songs(); await tap(/^Song \d+$/, 500, 1850); await sleep(4000); heard(1);
-    const more = dump().find((x) => /^(More|Song menu|More for|Options)/.test(label(x)) && x.cy > 500 && x.cy < 1850); if (!more) fail('a row\'s menu'); tapNode(more); await sleep(2000);
-    await tap(/Make a version/, 0, 1e9, true); await tap(/^Slowed deeper/); await sleep(2500); heard(.85);
-    await tap(/^Slowed \+ reverb/); await sleep(2500); heard(.85); shot(path.join(arg('shots', '.'), 'phone.png'));
-    await tap(/^Sped up/); await sleep(2500); heard(1.25); await tap(/^Bass boosted/); await sleep(2500); heard(1);
-    await tap(/^Keep bass boosted/); await sleep(9000); console.log(`${has(dump(), 'In your library') ? 'ok' : 'NOT ok'}: kept`);
-    await tap(/^Sped up/); key('KEYCODE_BACK'); await sleep(2500); heard(1); console.log('done'); process.exit(0);
-  },
   // a song playing and another album open: the page in its own cover's colour, the bar in the song's
   albumplaying: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await sleep(2500); await go.albums(); sh('input swipe 540 1500 540 700 400'); await sleep(1200); await tap(/Album \d+/, 600, 1700); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },

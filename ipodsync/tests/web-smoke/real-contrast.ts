@@ -54,7 +54,8 @@ async function readsOverFade(page: Page, n: Node): Promise<boolean> {
 /** Waits until nothing on the page has been moving for half a second. One look is not enough: a page just opened starts its landing a moment later. */
 export async function landed(page: Page) {
   await page.evaluate(async () => {
-    const busy = () => document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline);
+    // the first-time hint over the player bar goes by itself after 5 s: judged as it faded, its ink read as too pale
+    const busy = () => !!document.querySelector('.bar-swipe-hint') || document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline);
     for (let still = 0, end = performance.now() + 10_000; still < 500 && performance.now() < end; ) { await new Promise((r) => setTimeout(r, 50)); still = busy() ? 0 : still + 50; }
   });
 }

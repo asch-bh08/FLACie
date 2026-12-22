@@ -2375,6 +2375,18 @@ window.flacie = (() => {
       el._ne = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { el._ne.disconnect(); el._ne = null; ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "800px" });
       el._ne.observe(el);
     },
+    /** A long song list (TrackList, 3y8): [el] stands for the rows not drawn yet. Near the screen, [ref].More(rows) asks for as many as it takes to fill it. */
+    restOfList(el, ref) {
+      const list = el?.parentElement, first = list?.firstElementChild; if (!first || first === el) return;
+      const row = (el.getBoundingClientRect().top - first.getBoundingClientRect().top) / (list.children.length - 1);
+      if (row > 20) list.style.setProperty("--row", row.toFixed(2) + "px");
+      if (list._rest) list._rest.disconnect();
+      const io = list._rest = new IntersectionObserver(es => {
+        if (!es.some(e => e.isIntersecting)) return;
+        io.disconnect(); if (el.isConnected) ref.invokeMethodAsync("More", Math.ceil((innerHeight + 1600 - el.getBoundingClientRect().top) / Math.max(20, row))).catch(() => { });
+      }, { rootMargin: "1200px" });
+      io.observe(el);
+    },
     iosMore(el, ref) {
       if (!touchOs || !el) return;
       if (touchOs.io) touchOs.io.disconnect();

@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 
-// owner, 19-20 Dec (3c9 "…", then 3d2 "…"): a playlist someone made public for everyone sits with your own and counts in "All N"; one shared
+// 3c9 and 3d2 (19-20 Dec): a playlist someone made public for everyone sits with your own and counts in "All N"; one shared
 // with you by name stays apart, under a heading that says what it is and with a "Shared" tag on its cover.
-// And 3c8 ("the playlsit opening animation is slightly not good and doesn't match the other ones and also make sure the colours match"): a playlist
+// 3c8: a playlist
 // opens with its cover flying in as an album's does, and a shared or public playlist's page takes its cover's colours as an album's page does.
 // The mock's /__theirs puts "Dad's mix" (shared with the tester by name) and, with ?public=1, "Paper Planes" (public) into Jellyfin.
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;

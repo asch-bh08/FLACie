@@ -273,6 +273,7 @@ builder.Services.AddSingleton<SignInDevices>();   // the known-device cookie: a 
 // the rate limits at every door (RateLimiting; FLACIE_RATE_* in docs/SELF-HOSTING.md): one table of limits, also used inside the DJ and the Search page
 builder.Services.AddSingleton(new RateLimits(k => builder.Configuration[k]));
 builder.Services.AddSingleton<AlacCache>();
+builder.Services.AddSingleton<ConvertedSongs>();
 // Blazor's own script (_framework/blazor.web.js, 188 KB) comes from inside the framework, not from wwwroot, so it is not among the files published
 // already compressed: it is compressed as it is sent instead (about 50 KB), so a phone on mobile data starts the page sooner. Only that script:
 // pages and API answers stay as they are (a compressed answer that carries private data could leak it, BREACH).

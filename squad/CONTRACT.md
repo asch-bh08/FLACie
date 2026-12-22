@@ -17,7 +17,7 @@ Status = `{id:"a1", label, state, task, item, branch, lastActivity, lastText, us
 - On a limit the runner commits and pushes the account's TRACKED changes to its branch by itself (no model call), then reports `limit` with resetsAt.
 
 Command = `{id, account, type, ...}`
-- `start` / `stop`; `prompt {text}` (queued, sent when the current turn ends); `nudge {text}` (same, from the watchdog)
+- `start` / `stop`; `prompt {text}` (goes in at once, also in the middle of a turn: Claude reads it at its next step); `nudge {text}` (same, from the watchdog)
 - `takeover {from, item, branch, text}`: carry on another account's item from its branch
 - `shot {kind:"web"|"phone", page}`; `board {op, edit:{op:"add"|"edit"|"drop"|"reorder", id, text, before}}` (only to a host whose `can` has "board"; `edit` goes to board-op.mjs as it is, its `id` is the board item)
 
@@ -45,7 +45,7 @@ All of this is Tailscale + full sign-in only, checked on the server.
   shown with a Send button; orders the owner typed or said in plain form go at once and are shown.
   Voice: the page records (push to talk) -> hub -> Whisper `POST {whisperUrl}/asr?task=transcribe&language=en&output=json&encode=true` multipart field `audio_file`, answer `{text}` (starts on demand, up to
   90 s the first time); speech: `POST {kokoroUrl}/tts` JSON `{text, voice, speed}` -> audio/mpeg. Both are loopback on the server. Config: `whisperUrl`, `kokoroUrl`, `jarvisVoice`.
-- **Screens.** Only while someone has the Screens tab open: `/agent/sync` reply gets `watch:["pc","emulator"]` for a host whose `can` has "screens". The runner then sends about one picture every 2 s:
+- **Screens.** Only while someone has the Screens tab open: `/agent/sync` reply gets `watch:["pc","emulator"]` for a host whose `can` has "screens" and that somebody is looking at (one PC, or all). The runner then sends about one picture every 2 s:
   `PUT /agent/screen?kind=pc|emulator` (JPEG, max 1 MB). The hub keeps the newest in memory only, never on disk, and drops it 30 s after the last one or when nobody watches.
 - **Notes.** command `note {edit:{op:"save", path, text, base}}` to the "board" host: only `docs/private/notes/<name>.md`, private to that PC, never in git; `base` = sha256 of the text it was opened with ("" for a new note), refused if it changed since. In the notes payload these have `private:true`.
 - **Mockups.** `POST /agent/mockups` body = `{files:[{path, title, html}]}` (tracked .html under design/ and docs/, never private). Shown in a sandboxed frame without the hub's origin.

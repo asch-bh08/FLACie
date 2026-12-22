@@ -1,6 +1,6 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
 //   node squad/shots/web-shot.mjs --page /albums --size phone|desktop --out file.jpg [--build] [--full]
-// --build: publish this worktree's code again first (needed after a code change). --full: the whole page, not just the screen.
+// It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
 import { spawn, spawnSync } from 'node:child_process';
@@ -69,10 +69,12 @@ await cli(async () => {
 
   await withLock(path.join(run, 'shot.lock'), async () => {
     const smoke = path.join(web, '.pub-smoke');
-    if (flag('build')) build();
-    else if (mtime(path.join(smoke, 'FLACie.Server.dll')) > mtime(dll)) { fs.rmSync(pub, { recursive: true, force: true }); fs.cpSync(smoke, pub, { recursive: true, preserveTimestamps: true, filter: (f) => !path.basename(f).startsWith('.data') }); }
-    else if (!fs.existsSync(dll)) build();
-    if (newestSource(path.join(root, 'ipodsync', 'src')) > mtime(dll)) console.log('note: the build may be older than the code, add --build to see your latest changes');
+    // when each build was made: the DLL's own time stays old when only CSS or JS changed, and a picture of the old look is worse than none
+    const built = path.join(pub, '.built'), when = Math.max(mtime(built), mtime(dll)), code = newestSource(path.join(root, 'ipodsync', 'src')), smokeAt = Math.max(mtime(path.join(smoke, '.code-hash')), mtime(path.join(smoke, 'FLACie.Server.dll')));
+    const make = () => { const t = new Date(); build(); fs.writeFileSync(built, ''); fs.utimesSync(built, t, t); };
+    if (flag('build') || !fs.existsSync(dll) && !smokeAt) make();
+    else if (smokeAt > when && smokeAt >= code) { fs.rmSync(pub, { recursive: true, force: true }); fs.cpSync(smoke, pub, { recursive: true, preserveTimestamps: true, filter: (f) => !path.basename(f).startsWith('.data') }); fs.writeFileSync(built, ''); fs.utimesSync(built, new Date(smokeAt), new Date(smokeAt)); }
+    else if (code > when) make();
 
     const kids = [], data = path.join(run, 'data'), stop = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } };
     process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(1));

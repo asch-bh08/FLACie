@@ -19,6 +19,11 @@ test('first start sends the 1.5 prompt, then a prompt, and keeps the chat', asyn
   assert.match(a.st.lastText, /did: work the board/); assert.equal(a.st.sessionId, 's-1'); assert.equal(a.st.usage.fiveHour, 40);
   a.prompt('hello'); a.prompt('second'); await until(() => /second/.test(a.st.lastText)); await a.stop(); assert.equal(a.st.state, 'stopped'); assert.equal(a.firstPrompt(), 'Carry on with the board.');
 });
+test('a message in the middle of a turn goes in at once, and a turn that starts by itself counts as working', async () => {
+  const { cfg } = setup(); const a = mk(cfg), sent = []; a.child = { stdin: { write: t => sent.push(JSON.parse(t).message.content) } }; a.busy = true; a.prompt('look here first');
+  assert.deepEqual(sent, ['look here first']); assert.equal(a.queue.length, 0); assert.equal(a.chatAll().at(-1).text, 'look here first');
+  a.line(JSON.stringify({ type: 'result', is_error: false, result: 'ok' })); assert.equal(a.busy, false); a.line(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'and this' }] } })); assert.equal(a.busy, true); assert.equal(a.st.state, 'working'); a.child = null;
+});
 test('an item counts only when the claim worked', async () => {
   const { cfg } = setup(); const a = mk(cfg); await a.start('CLAIM 3u7 BAD'); await until(() => a.st.state === 'idle'); assert.equal(a.st.item, null);
   a.prompt('CLAIM 3u7'); await until(() => a.st.item === '3u7'); await a.stop();

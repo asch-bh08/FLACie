@@ -129,7 +129,12 @@ export class Account {
     }
     return read(this.chatFile).map((x, n) => ({ ...x, n }));
   }
-  prompt(text) { this.queue.push(String(text)); this.pump(); }
+  /** In the middle of a turn Claude reads a new message at its next step (tried for real, 22 Dec), so it goes in at once; else it starts a turn. */
+  prompt(text) { if (this.busy && this.child && !this.saving) this.send(String(text)); else { this.queue.push(String(text)); this.pump(); } }
+  send(text) {
+    this.chat([{ who: 'you', text: SECRET_RE.test(text) ? '(hidden: looks like a secret)' : text.slice(0, 8000) }]);
+    this.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
+  }
   open() {
     if (this.child) return;
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', this.a.permissionMode ?? 'auto', '--append-system-prompt', this.rules()];
@@ -158,13 +163,13 @@ export class Account {
     if (this.busy || !this.queue.length || this.saving) return;
     this.open(); const text = this.queue.shift(); this.busy = true; this.turnAt = this.now(); this.retryAt = null; this.idleAt = null;
     this.st.state = 'working'; this.st.lastActivity = iso(this.now()); this.save();
-    this.chat([{ who: 'you', text: SECRET_RE.test(text) ? '(hidden: looks like a secret)' : text.slice(0, 8000) }]);
-    this.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
+    this.send(text);
   }
   line(l) {
     let ev; try { ev = JSON.parse(l); } catch { return; }
     const r = readEvent(this.st, ev, this.now()); this.chat(chatItems(ev));
     if (r === 'limit') return void this.hitLimit();
+    if (ev.type === 'assistant' && !this.busy && this.child) { this.busy = true; this.turnAt = this.now(); this.idleAt = null; this.st.state = 'working'; }   // a message that came just as the turn ended starts one by itself
     if (r === 'turn-end') {
       this.busy = false; this.fails = 0; this.idleAt = this.now(); this.st.state = 'idle';
       this.short = this.now() - this.turnAt < 45000 ? this.short + 1 : 0;   // three quick turns in a row = nothing to do or waiting for the owner: stop asking

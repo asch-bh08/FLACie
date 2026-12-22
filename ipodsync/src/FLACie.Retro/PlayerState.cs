@@ -79,8 +79,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// the same song on another release (same title and lead artist counts as the same song).</summary>
     void RefreshSuggestions()
     {
-        autoplayNext = [];
-        if (!Autoplay || Current is not { } cur || library?.Invoke() is not { } lib) return;
+        if (!Autoplay || Current is not { } cur || library?.Invoke() is not { } lib) { autoplayNext = []; return; }
         var seen = Queue.Select(Matching.MatchKey).ToHashSet();
         seen.Add(Matching.MatchKey(cur)); seen.UnionWith(Never());
         if (session is not null) foreach (var h in session.History.Take(40)) seen.Add(Matching.MatchKey(h.Title, h.Artist));
@@ -108,8 +107,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         Take((related?.Invoke(lead) ?? []).OrderBy(_ => rnd.Next()), 4);
         if (lead.Genre.Length > 0) Take(lib.Songs.Where(t => t.Genre.Equals(lead.Genre, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => rnd.Next()), 4);
         Take(lib.Songs.OrderBy(_ => rnd.Next()), 10);
-        autoplayNext = SpreadArtists(res, cur); autoplayWhy = [];
-        UseEngine(cur, seen);
+        // (the old list stands until the new one is whole: a page or the end of a song on another task found nothing next while it was being made)
+        var (next, why) = UseEngine(cur, seen, SpreadArtists(res, cur));
+        autoplayWhy = why; autoplayNext = next;
     }
 
     /// <summary>The songs (any version: <see cref="Matching.SongKey"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
@@ -180,18 +180,19 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
 
     /// <summary>Swaps the engine's picks in for the list above, but only when nothing the person chose is left to play (at most one song follows the current one).
     /// They are asked for once per song; until they arrive, or if the host has no engine or it fails, the list above stands.</summary>
-    void UseEngine(Track cur, HashSet<string> seen)
+    (List<Track> Next, Dictionary<string, string> Why) UseEngine(Track cur, HashSet<string> seen, List<Track> own)
     {
-        if (RetroHost.RecommendNext is not { } ask || session is not { } s || UpNext(2).Count() > 1) return;
-        if (enginePath != cur.Path) { enginePath = cur.Path; enginePicks = null; _ = AskEngineAsync(ask, s, cur.Path); return; }
-        if (enginePicks is null) return;
-        var fresh = AutoplaySpread.OneVersion(enginePicks.Where(p => !seen.Contains(Matching.MatchKey(p.Track))), p => p.Track.Title, p => p.Track.Artist, HeardSongs(cur)).Take(10).ToList();
-        if (fresh.Count == 0) return;
+        var asIs = (own, new Dictionary<string, string>());
+        if (RetroHost.RecommendNext is not { } ask || session is not { } s || UpNext(2).Count() > 1) return asIs;
+        if (enginePath != cur.Path) { enginePath = cur.Path; enginePicks = null; _ = AskEngineAsync(ask, s, cur.Path); return asIs; }
+        if (enginePicks is not { } engine) return asIs;
+        var fresh = AutoplaySpread.OneVersion(engine.Where(p => !seen.Contains(Matching.MatchKey(p.Track))), p => p.Track.Title, p => p.Track.Artist, HeardSongs(cur)).Take(10).ToList();
+        if (fresh.Count == 0) return asIs;
         // songs fetched just now for this Autoplay stay at the front (they carry their "Recently downloaded" tag), the engine's picks follow
-        var fetched = autoplayNext.Where(t => fetchedKeys.ContainsKey(Matching.MatchKey(t))).ToList();
+        var fetched = own.Where(t => fetchedKeys.ContainsKey(Matching.MatchKey(t))).ToList();
         fresh = fresh.Where(p => !fetched.Any(f => f.Path == p.Track.Path)).ToList();
-        autoplayNext = SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, t => t.Artist, []), cur).Take(10).ToList();
-        autoplayWhy = fresh.ToDictionary(p => p.Track.Path, p => p.Why, StringComparer.Ordinal);
+        return (SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, t => t.Artist, []), cur).Take(10).ToList(),
+            fresh.ToDictionary(p => p.Track.Path, p => p.Why, StringComparer.Ordinal));
     }
 
     async Task AskEngineAsync(Func<UserSession, IReadOnlyList<string>, int, IReadOnlyList<(Track Track, string Why)>?> ask, UserSession s, string path)

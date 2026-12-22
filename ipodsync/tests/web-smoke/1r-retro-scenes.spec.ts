@@ -411,7 +411,8 @@ test.describe.serial('listening scenes', () => {
     // they show the EQ as it is set (a real graphic EQ's sliders show the setting, not the music)
     await expect(faders.nth(0)).toHaveValue('6'); await expect(faders.nth(2)).toHaveValue('0'); await expect(faders.nth(4)).toHaveValue('-6');
     const capY = async (i: number) => (await caps.nth(i).boundingBox())!.y;
-    expect(await capY(0)).toBeLessThan(await capY(2)); expect(await capY(2)).toBeLessThan(await capY(4));
+    // (they glide to their places when the scene opens)
+    await expect(async () => { expect(await capY(0)).toBeLessThan(await capY(2)); expect(await capY(2)).toBeLessThan(await capY(4)); }).toPass({ timeout: 5_000 });
     // a drag on the 1 kHz slider, from the middle to near its top, lifts that band of the music
     const f = (await faders.nth(2).boundingBox())!;
     await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await page.mouse.down();

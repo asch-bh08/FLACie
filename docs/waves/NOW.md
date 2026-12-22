@@ -3,3 +3,4 @@
 
 a2 | 3j9 | phone playlist/album/artist page header (DetailScreen kt); also 3r4/3s6/3s7 landing (Home) | since 22 Dec 11:06
 a1 | 3t1 | Visualizers: viz-more.js, the viz part of flacie.js, TrackInfoPanel/Car, phone InfoPanel/VizMore/CarMode | since 22 Dec 11:40
+a3 | 3u5 | server memory with a big library; 3g1 web: Home/Search drawn, open Now Playing, tap to sound | since 22 Dec 12:12

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 // Radio (owner, 12 Dec, queue 0s): themed stations (from the library here: the tests have no outside playlists) and real live stations from the
 // directory's stand-in in mock-jellyfin.mjs, the device's country first, genre chips, a station playing through the server.
-const MOCK = 'http://127.0.0.1:8196';
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 test.use({ locale: 'en-GB' });
 
 async function signIn(page: Page) {

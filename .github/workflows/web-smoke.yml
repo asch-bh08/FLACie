@@ -14,10 +14,10 @@ on:
 permissions:
   contents: read
 
-# a newer push of the same branch replaces the older run
+# a newer push of a test branch replaces the older run; on the shared branch the running one finishes and only the newest waits
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/test/') }}
 
 jobs:
   build:

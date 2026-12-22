@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process';
-import { Account, Runner, readEvent } from '../runner.mjs';
+import { summary } from '../machine.mjs'; import { chatItems, Account, Runner, readEvent } from '../runner.mjs';
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-claude.mjs');
 const until = async (f, ms = 15000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timed out: ' + f); await new Promise(r => setTimeout(r, 25)); } };
 function setup() {
@@ -79,4 +79,34 @@ test('a weekly pace holds new turns only while ahead of the line', async () => {
   a.st.usage.weekly = null; assert.equal(a.ahead(), false);
   a.st.usage.weekly = 40; await a.tick(); assert.equal(sent.length, 0); assert.equal((await r.command({ type: 'nudge', account: a.a.id, text: 'go' })).ok, true); assert.equal(sent.length, 0);
   now = t0 + 4 * h; await a.tick(); assert.equal(sent.length, 1); now = t0 + 11 * h; a.st.usage.weekly = 99; assert.equal(a.ahead(), false);
+});
+test('an account that hangs for 90 minutes is restarted, a slow build is left alone', async () => {
+  const { cfg } = setup(); const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), t0 = Date.parse('2026-12-22T00:00:00Z'); let now = t0, killed = 0; a.now = () => now; const sent = [];
+  a.prompt = t => sent.push(t); a.kill = async () => { killed++; a.child = null; a.busy = false; }; a.child = {}; a.busy = true; a.turnAt = t0; a.st.wanted = true; a.st.state = 'working'; a.st.lastActivity = new Date(t0).toISOString();
+  now = t0 + 80 * 60000; await a.tick(); assert.equal(killed, 0); now = t0 + 91 * 60000; await a.tick(); assert.equal(killed, 1); assert.match(sent[0], /nothing happened for 90 minutes/);
+});
+test('the chat: says and tools kept in order with numbers, secrets hidden, pages by number', async () => {
+  const { cfg } = setup(); const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), id = a.a.id; const say = t => ({ type: 'assistant', message: { content: [{ type: 'text', text: t }] } });
+  fs.mkdirSync(a.dir, { recursive: true }); fs.writeFileSync(path.join(a.dir, 'log.jsonl'), JSON.stringify(say('from before')) + '\nbroken\n');
+  a.chat(chatItems(say('hello'))); a.chat(chatItems({ type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'x' }, { type: 'tool_use', name: 'Bash', input: { command: 'dotnet test', description: 'Run the tests' } }] } })); a.chat(chatItems(say('key sk-ant-abcdefghijklmnopqrstuvwxyz0123')));
+  const all = a.chatAll(); assert.deepEqual(all.map(x => [x.n, x.who, x.text]), [[0, 'claude', 'from before'], [1, 'claude', 'hello'], [2, 'tool', 'Run the tests'], [3, 'claude', '(hidden: looks like a secret)']]);
+  const sent = []; r.call = async (m, u, b) => { sent.push(JSON.parse(b)); return { ok: true }; };
+  await r.sendChats([{ account: id }]); assert.equal(sent[0].items.length, 4); await r.sendChats([{ account: id, after: 3 }]); assert.equal(sent.length, 1);   // nothing new: nothing sent
+  await r.sendChats([{ account: id, before: 2 }]); assert.deepEqual(sent[1].items.map(x => x.n), [0, 1]); await r.sendChats([{ account: 'nope' }]); assert.equal(sent.length, 2);
+});
+test('helpers and pictures of changes', async () => {
+  const { cfg } = setup(); const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), st = a.st;
+  readEvent(st, { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Task', input: { description: 'Look at Radio' } }] } }); readEvent(st, { type: 'assistant', parent_tool_use_id: 't1', message: { content: [{ type: 'text', text: 'reading' }] } });
+  assert.equal(st.helpers[0].last, 'reading'); assert.equal(st.helpers[0].done, false); readEvent(st, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1' }] } }); assert.equal(st.helpers[0].done, true);
+  const d = path.join(a.dir, 'changes'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, '3u7.web.home.before.jpg'), 'x'); fs.writeFileSync(path.join(d, 'evil..jpg'), 'x'); const urls = []; let ok = false; r.call = async (m, u) => { urls.push(u); return { ok }; };
+  await r.sendChanges(); ok = true; await r.sendChanges(); await r.sendChanges(); assert.equal(urls.length, 2); assert.match(urls[0], /item=3u7&kind=web&name=home&side=before/); assert.ok(fs.existsSync(path.join(d, 'sent', '3u7.web.home.before.jpg')));
+});
+test('machine: each account gets its own programs, names only', () => {
+  const a = [[1, 0, 'init', 5, 10], [10, 1, 'claude', 100, 300], [11, 10, 'java', 50, 2000], [12, 1, 'java', 50, 100]], b = a.map(p => [...p]); b[2][3] = 80;
+  const s = summary(b, a, 10, [['a2', 10]]); assert.deepEqual([s.accounts[0].id, s.accounts[0].memMb, s.accounts[0].procs], ['a2', 2300, 2]); assert.ok(s.accounts[0].cpu > 0); assert.equal(s.top[0].name, 'java'); assert.equal(s.top[0].account, 'a2'); assert.ok(s.top.some(t => t.name === 'java' && t.account === null));
+});
+test('a long chat is closed between items, a short one kept', async () => {
+  const { cfg } = setup(); const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), sent = []; a.prompt = t => sent.push(t); a.kill = async () => {}; a.firstPrompt = () => 'FULL PROMPT'; Object.assign(a.st, { state: 'idle', wanted: true, sessionId: 's', context: 50000, item: null }); a.idleAt = 1; a.short = 0;
+  await a.tick(); assert.match(sent[0], /^Carry on/); a.st.context = 120000; await a.tick(); assert.match(sent[1], /^FULL PROMPT/); assert.equal(a.st.sessionId, null);
+  Object.assign(a.st, { sessionId: 's2', context: 120000, item: '3u7' }); await a.tick(); assert.match(sent[2], /^Carry on/); assert.equal(a.st.sessionId, 's2');
 });

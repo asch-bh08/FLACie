@@ -7,6 +7,7 @@ import net from 'node:net';
 import { spawn, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import readline from 'node:readline';
+import { Machine } from './machine.mjs';
 import { fileURLToPath } from 'node:url';
 
 const WIN = process.platform === 'win32';
@@ -43,11 +44,14 @@ export function readEvent(st, ev, now = Date.now()) {
     if (reset && key === 'fiveHour') st.usage.resetsAt = reset;
     return null;
   }
+  if (ev.type === 'assistant' && ev.parent_tool_use_id) { const h = st.helpers?.find(h => h.id === ev.parent_tool_use_id), t = ev.message?.content?.find(c => c.type === 'text' && c.text?.trim())?.text ?? ev.message?.content?.find(c => c.type === 'tool_use')?.input?.description; if (h) { h.at = iso(now); if (t) h.last = SECRET_RE.test(t) ? '(hidden)' : oneLine(t, 160); } }
   if (ev.type === 'assistant' && !ev.parent_tool_use_id) {
+    const u = ev.message?.usage; if (u) st.context = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
     for (const c of ev.message?.content ?? []) {
       if (c.type === 'text' && c.text?.trim()) { st.lastText = oneLine(c.text); step(st, now, 'say', c.text); }
       if (c.type !== 'tool_use') continue;
       step(st, now, KIND[c.name] ?? 'run', c.input?.description ?? (c.input?.file_path ? path.basename(String(c.input.file_path)) : c.input?.query ?? c.input?.pattern ?? c.name));
+      if (c.name === 'Task' || c.name === 'Agent') st.helpers = [...(st.helpers ?? []), { id: c.id, name: oneLine(c.input?.description ?? 'helper', 60), at: iso(now), last: null, done: false }].slice(-8);
       if (c.name === 'TodoWrite') st.task = oneLine(c.input?.todos?.find(t => t.status === 'in_progress')?.content, 160) || st.task;
       else if (c.input?.description) st.task = oneLine(c.input.description, 160);
       // the account claims through claim.mjs; the item counts only once that command succeeded (its result, below)
@@ -57,6 +61,7 @@ export function readEvent(st, ev, now = Date.now()) {
     if (ev.error === 'rate_limit') return 'limit';
   }
   if (ev.type === 'user') for (const c of Array.isArray(ev.message?.content) ? ev.message.content : []) {
+    if (c.type === 'tool_result') { const h = st.helpers?.find(h => h.id === c.tool_use_id); if (h) { h.done = true; h.at = iso(now); } }
     if (c.type === 'tool_result' && st._claims && c.tool_use_id in st._claims) {
       if (!c.is_error) st.item = st._claims[c.tool_use_id];
       delete st._claims[c.tool_use_id];
@@ -111,10 +116,24 @@ export class Account {
     return fs.readFileSync(f, 'utf8').split(/^---$/m).slice(1).join('---').trim();
   }
   rules() { return fs.readFileSync(path.join(HERE, 'ACCOUNT-RULES.md'), 'utf8').replaceAll('{id}', this.a.id).replaceAll('{area}', this.a.area ?? 'any').replaceAll('{main}', this.cfg.mainRepo ?? 'none on this PC'); }
+  /** The chat as the Hub shows it, kept beside the account's status. */
+  chat(items) {
+    if (!this.chatN) this.chatN = this.chatAll().length;
+    if (items.length) { fs.appendFileSync(this.chatFile, items.map(x => JSON.stringify({ n: this.chatN++, at: iso(this.now()), ...x }) + '\n').join('')); }
+  }
+  chatAll() {
+    this.chatFile ??= path.join(this.dir, 'chat.jsonl');
+    const read = f => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch { return []; } };
+    if (!fs.existsSync(this.chatFile)) {   // the first time: what the log already holds (its lines carry no time)
+      fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(this.chatFile, read(path.join(this.dir, 'log.jsonl')).flatMap(chatItems).map((x, n) => JSON.stringify({ n, at: null, ...x }) + '\n').join(''));
+    }
+    return read(this.chatFile).map((x, n) => ({ ...x, n }));
+  }
   prompt(text) { this.queue.push(String(text)); this.pump(); }
   open() {
     if (this.child) return;
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', this.a.permissionMode ?? 'auto', '--append-system-prompt', this.rules()];
+    args.push('--effort', this.a.effort ?? 'medium', '--disallowedTools', 'AskUserQuestion');   // nobody is there to answer: a question would only be a stop
     if (this.a.model) args.push('--model', this.a.model);
     if (this.st.sessionId) args.push('--resume', this.st.sessionId);
     fs.mkdirSync(path.join(this.dir, 'shots'), { recursive: true });
@@ -139,11 +158,12 @@ export class Account {
     if (this.busy || !this.queue.length || this.saving) return;
     this.open(); const text = this.queue.shift(); this.busy = true; this.turnAt = this.now(); this.retryAt = null; this.idleAt = null;
     this.st.state = 'working'; this.st.lastActivity = iso(this.now()); this.save();
+    this.chat([{ who: 'you', text: SECRET_RE.test(text) ? '(hidden: looks like a secret)' : text.slice(0, 8000) }]);
     this.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
   }
   line(l) {
     let ev; try { ev = JSON.parse(l); } catch { return; }
-    const r = readEvent(this.st, ev, this.now());
+    const r = readEvent(this.st, ev, this.now()); this.chat(chatItems(ev));
     if (r === 'limit') return void this.hitLimit();
     if (r === 'turn-end') {
       this.busy = false; this.fails = 0; this.idleAt = this.now(); this.st.state = 'idle';
@@ -199,9 +219,24 @@ export class Account {
       if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
       else if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.`);
     }
+    // no sign of life for 90 min inside one turn = hung (a long build is under an hour): start that chat again
+    if (this.busy && this.child && now - Math.max(this.turnAt, Date.parse(s.lastActivity ?? 0) || 0) > 5400000) { this.say('hung for 90 minutes: restarted'); this.saving = true; await this.kill(); this.saving = false; this.queue = []; s.state = 'idle'; this.save(); this.prompt('You were restarted because nothing happened for 90 minutes: something you ran was hanging. Check git status, do not run that same command the same way again, and carry on.'); return; }
     if (s.state === 'error' && s.wanted && this.retryAt && now > this.retryAt) { this.retryAt = null; this.prompt('Carry on with the board.'); }
-    if (s.state === 'idle' && s.wanted && !this.busy && this.idleAt && now - this.idleAt > this.continueAfter && this.short < 3 && !this.oneAtATimeHold && !this.ahead()) this.prompt('Carry on with the board. If you wait for the owner on one item, take the next one.');
+    // Every step reads the whole chat again, so between items a long one is closed and the next item gets a new one (the code, the claim and the board hold what matters).
+    if (s.state === 'idle' && s.wanted && !this.busy && !this.queue.length && s.sessionId && (s.context ?? 0) > (s.item ? 220000 : 90000)) { this.saving = true; await this.kill(); this.saving = false; s.state = 'idle'; s.sessionId = null; s.context = 0; this.say('starts a fresh chat to save usage'); this.fresh = true; this.save(); }
+    if (s.state === 'idle' && s.wanted && !this.busy && this.idleAt && now - this.idleAt > this.continueAfter && this.short < 3 && !this.oneAtATimeHold && !this.ahead()) { const text = this.fresh ? `${this.firstPrompt()}\n\nThis is a new chat for the same account: your branch may already hold work${s.item ? `, and you hold item ${s.item}: read its queue line, your last commits and git status, and finish it` : ''}.` : 'Carry on with the board. If you wait for the owner on one item, take the next one.'; this.fresh = false; this.prompt(text); }
   }
+}
+
+/** One line of an account's Claude output -> what its chat shows: [{who: claude|tool, text, more?}]. Thinking and tool results are left out, secrets hidden. */
+export function chatItems(ev) {
+  if (ev.type !== 'assistant' || !Array.isArray(ev.message?.content)) return [];
+  const safe = (t, n) => { const s = String(t ?? '').trim().slice(0, n); return SECRET_RE.test(s) ? '(hidden: looks like a secret)' : s; }, sub = ev.parent_tool_use_id ? { sub: ev.parent_tool_use_id } : {};
+  return ev.message.content.map(c => {
+    if (c.type === 'text' && c.text?.trim()) return { who: 'claude', text: safe(c.text, 8000), ...sub };
+    if (c.type !== 'tool_use') return null;
+    const i = c.input ?? {}, file = i.file_path ? path.basename(String(i.file_path)) : ''; return { who: 'tool', text: safe(i.description || `${c.name} ${file || i.query || i.pattern || ''}`, 200), more: safe(i.command ?? (file ? `${c.name} ${file}` : ''), 1500), ...sub };
+  }).filter(Boolean);
 }
 
 export class Runner {
@@ -216,13 +251,14 @@ export class Runner {
     if (c.type === 'board') {
       return this.tool('board/board-op.mjs', c.edit).then(r => { this.boardAt = 0; return r; });
     }
+    if (c.type === 'pick') return this.tool('board/pick-op.mjs', c.edit).then(r => { this.boardAt = 0; return r; });
     if (c.type === 'note') return this.tool('board/note-op.mjs', c.edit).then(r => { this.notesAt = 0; return r; });
     if (c.type === 'ask') return this.ask(c);
     if (c.type === 'shot' && c.forAccount) return this.shotFor(c);
     const a = this.accounts.get(c.account); if (!a) return { ok: false, out: 'no such account here' };
     if (c.type === 'start') return { ok: await a.start() };
     if (c.type === 'stop') { await a.stop(); return { ok: true }; }
-    if (c.type === 'nudge' && !a.busy && a.st.wanted && a.ahead()) return { ok: true, out: 'pacing its week: carries on by itself' };
+    if (c.type === 'nudge' && !a.busy && a.st.wanted && a.ahead()) { a.short = 0; return { ok: true, out: 'pacing its week: carries on by itself' }; }
     if (c.type === 'prompt' || c.type === 'nudge') { if (!c.text) return { ok: false, out: 'empty' }; return { ok: await a.start(String(c.text)) }; }
     if (c.type === 'takeover') {
       if (!/^[\w-]{1,20}$/.test(c.from) || !/^[\w-]{0,12}$/.test(c.item ?? '') || !/^squad\/[\w-]{1,30}$/.test(c.branch)) return { ok: false, out: 'bad takeover' };
@@ -283,6 +319,15 @@ export class Runner {
       const b = Buffer.from(await r.arrayBuffer()); fs.writeFileSync(`${w.file}.part`, b); fs.renameSync(`${w.file}.part`, w.file); this.shots[w.account] = fs.statSync(w.file).mtimeMs; this.waiting = this.waiting.filter(x => x !== w);
     }
   }
+  /** Chats go out only while someone has one open: the newest page first, then what is new, older pages when asked. want = [{account, after?, before?}] */
+  async sendChats(want) {
+    for (const w of want.slice(0, 5)) {
+      const a = this.accounts.get(w.account); if (!a) continue; const all = a.chatAll(), num = v => Number.isInteger(v) && v >= 0;
+      const items = num(w.before) ? all.slice(Math.max(0, w.before - 100), w.before) : num(w.after) && w.after < all.length ? all.slice(w.after + 1).slice(0, 200) : num(w.after) ? [] : all.slice(-100);
+      const key = `${w.account}:${w.before ?? ''}`; if (!items.length && this.chatTold?.[key] === all.length) continue;
+      if ((await this.call('POST', `/agent/chat?account=${w.account}`, JSON.stringify({ total: all.length, items }))).ok) (this.chatTold ??= {})[key] = all.length;
+    }
+  }
   /** Screens run only while the hub says someone watches. */
   watch(kinds) {
     for (const k of ['pc', 'emulator']) {
@@ -309,13 +354,13 @@ export class Runner {
     const ev = this.events.splice(0, 50), res = this.results.splice(0, 50), ask = this.collect();
     try {
       const accounts = [...this.accounts.values()].map(({ st: { wanted, _claims, ...s } }) => s);
-      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
+      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
-      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []);
+      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : [];
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
       for (const a of this.accounts.values()) a.oneAtATime = j.mode === 'one-at-a-time';
       for (const c of j.commands ?? []) this.take(c);
-      await this.sendShots(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
+      await this.sendChats(this.chats); await this.sendShots(); await this.sendChanges(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
     } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; this.watch([]); }
     finally { this.syncing = false; }
   }
@@ -328,11 +373,23 @@ export class Runner {
       if (r.ok) this.shots[a.a.id] = f.s.mtimeMs;
     }
   }
+  /** Before/after pictures an account saved with squad/shots/change.mjs: <account>/changes/<item>.<kind>.<name>.<side>.jpg. Sent once, then moved to changes/sent. */
+  async sendChanges() {
+    for (const a of this.accounts.values()) {
+      const d = path.join(a.dir, 'changes'); if (!fs.existsSync(d)) continue;
+      for (const f of fs.readdirSync(d).slice(0, 10)) {
+        const m = /^([0-9][a-z][0-9][a-z]?)\.(web|phone)\.([a-z0-9-]{1,40})\.(before|after)\.jpg$/.exec(f); if (!m) continue;
+        const r = await this.call('PUT', `/agent/change?account=${a.a.id}&item=${m[1]}&kind=${m[2]}&name=${m[3]}&side=${m[4]}`, fs.readFileSync(path.join(d, f)), 'image/jpeg');
+        if (r.ok) { fs.mkdirSync(path.join(d, 'sent'), { recursive: true }); fs.renameSync(path.join(d, f), path.join(d, 'sent', f)); }
+      }
+    }
+  }
   /** The list goes out as soon as one of its files changes, so a finished item ticks off on the Hub within seconds. */
   boardMoved() {
-    const at = ['BOARD.md', 'QUEUE-OPEN.md', 'QUEUE-DONE.md'].map(f => { try { return fs.statSync(path.join(this.cfg.mainRepo, 'docs', f)).mtimeMs; } catch { return 0; } }).join();
+    const at = ['BOARD.md', 'QUEUE-OPEN.md', 'QUEUE-DONE.md'].map(f => { try { return fs.statSync(path.join(this.cfg.mainRepo, 'docs', f)).mtimeMs; } catch { return 0; } }).join() + this.picksAt();
     if (at === this.boardFiles && Date.now() - (this.boardAt ?? 0) < 60000) return false; this.boardFiles = at; return true;
   }
+  picksAt() { const d = path.join(this.cfg.mainRepo, 'docs/picks'); try { return fs.readdirSync(d).map(f => f + fs.statSync(path.join(d, f)).mtimeMs).join(); } catch { return ''; } }
   /** Other PCs' pushes reach the main checkout by fast-forward only; anything in the way = left alone. */
   async freshen() { if (!this.cfg.mainRepo) return; const g = (...a) => run('git', a, { cwd: this.cfg.mainRepo }); if ((await g('fetch', '-q')).ok) await g('merge', '-q', '--ff-only', '@{u}'); }
   async sendMockups() {
@@ -357,9 +414,10 @@ export class Runner {
     await new Promise((ok, no) => { this.lock = net.createServer(s => s.destroy()).once('error', () => no(new Error('the runner is already running on this PC'))).listen(this.cfg.lockPort ?? 47615, '127.0.0.1', ok); });
     console.log(`${iso()} runner up: ${[...this.accounts.keys()].join(', ')}`);
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
+    this.machine = new Machine(this.cfg.host, () => [...this.accounts.values()].filter(a => a.child?.pid).map(a => [a.a.id, a.child.pid])); this.machine.start();
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);
     every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
-    const bye = async () => { this.watch([]); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
+    const bye = async () => { this.watch([]); this.machine.stop(); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
     process.on('SIGINT', bye); process.on('SIGTERM', bye);
   }
 }

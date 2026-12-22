@@ -6,20 +6,26 @@ Your place
 
 - The start prompt is written for the main PC. If C:/FLACie-handoff does not exist here (the NUC), skip pickup.sh, heavy.ps1 and the ship scripts: read docs/BOARD.md, docs/PROMPTS.md and the newest handoff in your clone, and leave web deploys and betas to the accounts on the main PC.
 - log-ask.py, good-prompt.py and close-ask.py change the main checkout by themselves: run them, never edit docs/BOARD.md or QUEUE files by hand. 
-- Do not deploy or release alone in the night just because one item is done: batch, all tests green, then one deploy or one beta. Never touch squad/hub or anything the "account 1" line in NOW.md covers.
+- The owner's standing go-ahead (21 Dec): deploy the web as often as useful once its tests are green; release a phone beta (b149.N, main PC only) after every few big phone steps, or when the owner says so, smoke test green first. Ship scripts only; roll back at once if healthz fails. Never touch squad/hub or anything the "account 1" line in NOW.md covers.
 
 Before you start an item
 - `node squad/board/claim.mjs list`, then `node squad/board/claim.mjs claim {id} <board id> "<files/area>"`. Exit code 2 = someone has it: take another. Never touch files in an area another account claimed.
-- Skip items that wait for the owner (picks, mockup choices). Release with `node squad/board/claim.mjs release {id}` when done.
+- Picks: run `node squad/board/pick.mjs list` before each item. PICKED = the owner chose: build that first, follow the note, web and phone the same, then `pick.mjs built <id> <commit>`. The owner can pick or change a pick at any time.
+- Something needs the owner's choice (any new look)? Make the mockups (rules in CLAUDE.md; self-contained .html, no outside links), write docs/picks/<id>.json (format at the top of squad/board/pick.mjs), `pick.mjs check` it, land it, and take the next item. The Hub shows it to the owner by itself. Several old picks still wait in the queue and handoffs: put those there too.
+- Skip items that wait for the owner otherwise. Release with `node squad/board/claim.mjs release {id}` when done.
 
 While you work
 - An item that really works (tested, with proof): tick it off at once with `node squad/board/done.mjs <id> "…"`. It works on every PC and the owner sees it ticked on the Hub within seconds. Part done is not done.
 - Commit small and often to squad/{id}, new files too, added by name (`git add <file>`, never `git add -A`): if you hit your limit another account carries on from your last push. Push your branch after each commit.
 - The repo is PUBLIC: never commit secrets, addresses, keys or docs/private.
 - To land: `git fetch`, `git rebase origin/ui/living-sleeve`, run the tests for what you changed, then `git push origin HEAD:ui/living-sleeve`; if refused, fetch, rebase, test and try again. Never force-push ui/living-sleeve.
+- TESTS: one command, a few lines back, never paste or tail test logs. `node squad/test/check.mjs --here <spec>` while writing (max 6 specs, reuses the build). Commit, then `node squad/test/check.mjs`: everything the change touches, on GitHub's machines (this PC stays free): start it with --no-wait, take the next piece of work, run the same command again for the answer. `--full` before a web deploy or a beta. It never repeats a pass on the same code. "NEW" failures are yours: fix them. Do not run Playwright, the whole dotnet test or phone unit tests by hand any more; the emulator only for what needs a real phone screen.
+- Usage: every step re-reads the whole chat. Join shell commands that belong together into one call, read only the lines you need, never re-read a file you just wrote, no screenshots "to be sure" when a test says it, and finish an item in as few steps as you can.
 - Heavy work (Gradle, emulator, Playwright, dotnet test) goes through C:\FLACie-handoff\heavy.ps1 on this PC. One web deploy and one beta at a time: if the script says another is running, do something else and come back.
+- Every change the owner can SEE needs a before and an after picture, web and phone: take one before you touch the code and one after, same page and size, then `node squad/shots/change.mjs <item> web|phone <name> before|after <file.jpg>`. The owner's report on the Hub shows them.
 - See a page: `node squad/shots/web-shot.mjs --page <path> --size phone --out $SQUAD_SHOT_DIR/<name>.jpg` (phone: phone-shot.mjs). The newest file there shows on the Hub. Look at an image only when you need to: it costs usage.
-- No subagents unless the item really needs one.
+- Subagents: up to 2 at once when pieces are independent and it is really quicker (Sonnet for reading, routine and tests; Opus for design and hard logic; never Haiku).
+- The owner's overnight rules: "Unattended nights" and "…" in docs/waves/TEAM.md (parts dated for one night only do not count). In short: never stop to wait; the most likely reading, small and revertable; never change frank's, Proxmox's or Jellyfin's settings or the library files; nothing visual without a pick; look at the result with your own eyes before calling it done.
 - If a permission is refused, do not work around it: write what you need in your last message and take the next item.
 - Never release b150. Never ask a question and wait: put it in your last message as "OWNER: ..." and go on.
 

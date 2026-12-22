@@ -1,0 +1,99 @@
+// The one test command. Prints a few lines, whatever happens inside.
+//   node squad/test/check.mjs            what this branch changes: on GitHub's machines (nothing runs here), waits for the answer
+//   node squad/test/check.mjs --full     every test there (web, unit, phone unit): before a deploy or a beta
+//   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
+//   --no-wait   start it and come back later: the same command again picks the running one up
+// A pass is remembered by the code itself: the same code is never tested twice. Exit 0 = passed, 1 = failed, 2 = could not run.
+import { createHash } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
+const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), names = args.filter((a) => !a.startsWith('--'));
+const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'me', run = path.join(here, '.run', account);
+const SLUG = 'asch-bh08/FLACie', AREAS = ['ipodsync', 'android', '.github/workflows/web-smoke.yml'];
+const text = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
+
+/** GitHub's public answers; signed in when gh is (more questions an hour), else as anyone. */
+async function api(p) {
+  const g = spawnSync('gh', ['api', p], { encoding: 'utf8', windowsHide: true, maxBuffer: 32 << 20 }); if (g.status === 0) return JSON.parse(g.stdout);
+  const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Refused(`GitHub says ${r.status}`, 2); return r.json();
+}
+async function failures(id) {
+  const jobs = (await api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`)).jobs, out = [], flaky = []; let tests = 0;
+  for (const j of jobs) {
+    const an = await api(`repos/${SLUG}/check-runs/${j.id}/annotations?per_page=50`).catch(() => []);
+    for (const a of an) {
+      const t = text(a.title), m = text(a.message);
+      const n = /(\d+) passed/.exec(m); if (n) tests += Number(n[1]);
+      const fl = /(\d+) flaky/.exec(m); if (fl) flaky.push(m.replace(/^.*?flaky/, '').replace(/\d+ passed.*/, '').trim().slice(0, 200));
+      if (a.annotation_level === 'failure' && !/exit code|Process completed/.test(m)) out.push({ key: t || m.slice(0, 80), line: `${t}: ${m}`.slice(0, 260) });
+    }
+    if (j.conclusion === 'failure' && !an.some((a) => a.annotation_level === 'failure' && !/exit code|Process completed/.test(a.message))) out.push({ key: `${j.name}`, line: `${j.name}: stopped at "${j.steps.find((s) => s.conclusion === 'failure')?.name}" (no test named)` });
+  }
+  const seen = new Set(); return { list: out.filter((x) => !seen.has(x.key) && seen.add(x.key)), flaky, tests, jobs: jobs.length };
+}
+const find = async (branch, sha) => (await api(`repos/${SLUG}/actions/workflows/web-smoke.yml/runs?branch=${encodeURIComponent(branch)}&per_page=10`)).workflow_runs.find((r) => !sha || r.head_sha === sha);
+
+async function onGitHub() {
+  if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
+  const sha = git(['rev-parse', 'HEAD']).out.trim(), kind = flag('full') ? 'full' : 'touched', branch = `test/${account}/${kind}`;
+  const code = createHash('sha256').update(kind + AREAS.map((a) => git(['rev-parse', `HEAD:${a}`], { must: false }).out).join()).digest('hex').slice(0, 24), pass = path.join(run, 'passed.json');
+  const passed = fs.existsSync(pass) ? JSON.parse(fs.readFileSync(pass, 'utf8')) : {}; if (passed[code]) { console.log(`PASSED before on this very code (${passed[code]})`); return 0; }
+  git(['fetch', '-q', 'origin', 'ui/living-sleeve']);
+  if (kind === 'touched' && !git(['diff', '--name-only', 'origin/ui/living-sleeve...HEAD', '--', ...AREAS]).out.trim()) { console.log('nothing in the app changed: nothing to test'); return 0; }
+  let r = await find(branch, sha);
+  if (!r) {
+    git(['push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`]);   // this account's own test branch, nobody works on it
+    for (let i = 0; i < 20 && !r; i++) { await sleep(4000); r = await find(branch, sha); }
+    if (!r) throw new Refused('GitHub did not start the tests (does the push change ipodsync/ or android/?)', 2);
+  }
+  if (flag('no-wait')) { console.log(`running: https://github.com/${SLUG}/actions/runs/${r.id}`); return 0; }
+  for (const end = Date.now() + 50 * 60000; r.status !== 'completed'; ) { if (Date.now() > end) throw new Refused(`still running after 50 min: ${r.html_url}`, 2); await sleep(30000); r = await api(`repos/${SLUG}/actions/runs/${r.id}`); }
+  const f = await failures(r.id), min = Math.round((Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000);
+  if (f.flaky.length) console.log(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
+  if (r.conclusion === 'success') { passed[code] = `${new Date().toISOString().slice(0, 16)}, ${f.tests} browser tests`; fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(pass, JSON.stringify(passed)); console.log(`PASSED ${kind}: ${f.tests} browser tests + unit tests, ${min} min`); return 0; }
+  if (r.conclusion !== 'failure') throw new Refused(`the run was ${r.conclusion}: ${r.html_url}`, 2);
+  // what already fails on the shared branch is said apart, never hidden
+  const main = (await api(`repos/${SLUG}/actions/workflows/web-smoke.yml/runs?branch=ui%2Fliving-sleeve&status=completed&per_page=10`)).workflow_runs.find((x) => ['success', 'failure'].includes(x.conclusion)), old = new Set(main && main.id !== r.id ? (await failures(main.id)).list.map((x) => x.key) : []);
+  const mine = f.list.filter((x) => !old.has(x.key)), known = f.list.length - mine.length;
+  console.log(`FAILED ${kind}: ${mine.length} new, ${known} that already fail on ui/living-sleeve, ${f.tests} passed, ${min} min  ${r.html_url}`);
+  for (const x of mine.slice(0, 12)) console.log(`- ${x.line}`); if (mine.length > 12) console.log(`(+${mine.length - 12} more)`);
+  return mine.length ? 1 : 0;
+}
+
+const port = () => new Promise((ok, no) => { const s = net.createServer(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
+/** The web app's code as it is on disk now, committed or not. */
+function codeHash() {
+  const h = createHash('sha256').update(git(['rev-parse', 'HEAD:ipodsync/src']).out), dirty = git(['status', '--porcelain', '--', 'ipodsync/src']).out; h.update(dirty);
+  for (const l of dirty.split('\n').filter(Boolean)) { const f = path.join(root, l.slice(3).replace(/^"|"$/g, '')); if (fs.existsSync(f) && fs.statSync(f).isFile()) h.update(fs.readFileSync(f)); }
+  return h.digest('hex');
+}
+async function onThisPC() {
+  let specs = names.map((n) => n.endsWith('.spec.ts') ? n : `${n}.spec.ts`);
+  if (!specs.length) specs = spawnSync(process.execPath, [path.join(root, 'ipodsync/tools/fit/affected-specs.mjs')], { cwd: root, encoding: 'utf8' }).stdout.trim().split(' ').filter(Boolean);
+  if (!specs.length) { console.log('no web page touched: nothing to test here'); return 0; }
+  if (specs.length > 6) throw new Refused(`${specs.length} specs: too many for this PC. Commit and run check.mjs without --here`, 2);
+  for (const s of specs) if (!/^[\w.-]+$/.test(s) || !fs.existsSync(path.join(smoke, s))) throw new Refused(`no such spec: ${s}`, 2);
+  return withLock(path.join(git(['rev-parse', '--absolute-git-dir']).out.trim(), 'squad-check.lock'), async () => {
+    const stamp = path.join(smoke, '.pub-smoke', '.code-hash'), code = codeHash(), t0 = Date.now();
+    if (!fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== code) {
+      fs.rmSync(stamp, { force: true }); const b = spawnSync('dotnet', ['publish', '../../src/FLACie.Server', '-c', 'Release', '-o', '.pub-smoke', '--nologo', '-v', 'q'], { cwd: smoke, encoding: 'utf8', windowsHide: true });
+      if (b.status !== 0) { console.log('FAILED to build:'); for (const l of [...new Set(b.stdout.split('\n').filter((l) => /error/.test(l)).map((l) => text(l).replace(/ \[.*$/, '')))].slice(0, 8)) console.log(`- ${l.slice(0, 260)}`); return 1; }
+      fs.writeFileSync(stamp, code);
+    }
+    const built = Date.now() - t0, env = { ...process.env, SMOKE_PREBUILT: '1', MOCK_PORT: String(await port()), WEB_PORT: String(await port()), PLAYWRIGHT_JSON_OUTPUT_NAME: '', FORCE_COLOR: '0' };
+    const p = spawn(process.execPath, [path.join(smoke, 'node_modules/@playwright/test/cli.js'), 'test', ...specs, '--reporter=json', '--retries=0'], { cwd: smoke, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = ''; p.stdout.setEncoding('utf8').on('data', (d) => out += d); p.stderr.setEncoding('utf8').on('data', (d) => err += d); await new Promise((ok) => p.on('close', ok));
+    let j; try { j = JSON.parse(out.slice(out.indexOf('{'))); } catch { throw new Refused(`the tests did not start: ${text(err || out).slice(-400)}`, 2); }
+    const bad = []; const walk = (s, f) => { for (const q of s.specs ?? []) if (!q.ok) bad.push(`${q.file}:${q.line} ${q.title}: ${text(q.tests[0]?.results.at(-1)?.error?.message).slice(0, 260)}`); for (const c of s.suites ?? []) walk(c, f); }; for (const s of j.suites ?? []) walk(s);
+    for (const e of j.errors ?? []) bad.push(text(e.message).slice(0, 300));
+    console.log(`${bad.length ? 'FAILED' : 'PASSED'} here: ${j.stats.expected} passed, ${j.stats.unexpected} failed, ${j.stats.skipped} skipped (${specs.length} specs, ${Math.round((Date.now() - t0) / 1000)} s${built > 2000 ? `, ${Math.round(built / 1000)} s of it building` : ''})`);
+    for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
+  }, 20 * 60000);
+}
+await cli(() => flag('here') ? onThisPC() : onGitHub());

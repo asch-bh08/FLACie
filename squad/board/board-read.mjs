@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPO } from './lib.mjs';
+import { readPicks } from './pick.mjs';
 
 const lines = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/);
 export function readBoard(repo = REPO) {
@@ -21,6 +22,6 @@ export function readBoard(repo = REPO) {
     const id = /^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1], d = /\[DONE: (?:by ([\w-]{1,20}), )?([^\]]*)\]/.exec(l);
     return id && { id, name: l.split('So:').at(-1).replace(/\[DONE:[^\]]*\]/, '').trim().slice(0, 200), where: d?.[2].slice(0, 200) ?? null, by: d?.[1] ?? null };
   }).filter(Boolean);
-  return { groups, open: open.length, done: closed.length, recent };
+  return { groups, open: open.length, done: closed.length, recent, picks: readPicks(repo) };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) console.log(JSON.stringify(readBoard()));

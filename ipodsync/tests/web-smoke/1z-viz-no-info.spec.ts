@@ -3,7 +3,7 @@ import { test, expect, Page } from '@playwright/test';
 // A song whose file details never come (10 Dec, owner's screenshot: Jellyfin busy after the library fixer rewrote ~6,000 files): the Visualisers
 // tab shows its live graphs at once, they need nothing from the file, and the Info tab stops saying "…" after a while.
 // The mock is told never to answer song s1's own record (GET /__item-hang?id=s1), which is what the Info read asks for.
-const MOCK = 'http://127.0.0.1:8196';
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 
 async function signIn(page: Page) {
   await page.goto('/login');

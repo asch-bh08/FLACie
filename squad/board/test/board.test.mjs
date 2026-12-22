@@ -129,6 +129,20 @@ test('done: an account ticks an ask off, with who and where', async () => {
   const add = await op({ op: 'add', text: 'tick me' }), r = await op({ op: 'done', id: add.id, where: 'abc123 [live]', by: 'a1' }); assert.equal(r.ok, true, JSON.stringify(r));
   assert.ok(show('docs/QUEUE-DONE.md').includes(`**${add.id}** [DONE: by a1, abc123 live]`)); assert.equal((await op({ op: 'done', id: '3x1', where: 'x', by: 'a b' })).ok, false); assert.equal((await op({ op: 'done', id: '3x1' })).ok, false);
 });
+test('picks: asked, answered, changed, built, and nothing else gets in', async () => {
+  const repo = p('main'), q = { id: 'song-menu', item: '3x1', title: 'Song menu', question: 'Which?', options: [{ key: 'A', name: 'Sheet', what: 'slides up' }, { key: 'B', name: 'Card', what: 'opens in place' }], recommend: 'B' };
+  fs.mkdirSync(path.join(repo, 'docs/picks'), { recursive: true }); fs.writeFileSync(path.join(repo, 'docs/picks/song-menu.json'), JSON.stringify(q)); fs.writeFileSync(path.join(repo, 'docs/picks/broken.json'), '{');
+  git(repo, 'add', 'docs/picks'); git(repo, 'commit', '-qm', 'a pick');
+  const answer = async (o) => JSON.parse((await node('pick-op.mjs', [], { env: { SQUAD_REPO: repo }, input: JSON.stringify({ op: 'answer', id: 'song-menu', ...o }) })).out);
+  const state = async () => JSON.parse((await node('board-read.mjs', [], { env: { SQUAD_REPO: repo } })).out).picks;
+  assert.deepEqual((await state()).map((x) => x.state), ['waiting']);
+  const r = await answer({ choice: 'A', note: 'smaller\nbuttons' }); assert.equal(r.pushed, true, JSON.stringify(r)); let s = await state(); assert.equal(s[0].state, 'picked'); assert.equal(s[0].answer.note, 'smaller buttons');
+  assert.match((await node('pick.mjs', ['list'], { env: { SQUAD_REPO: repo } })).out, /PICKED song-menu \(3x1\): Song menu -> A \| owner's note: smaller buttons/);
+  await node('pick.mjs', ['built', 'song-menu', 'abc'], { env: { SQUAD_REPO: repo } }); assert.equal((await state())[0].state, 'built');
+  assert.equal((await answer({ choice: 'mix' })).ok, true); s = await state(); assert.equal(s[0].state, 'picked'); assert.equal(s[0].answer.choice, 'mix');
+  for (const bad of [{ choice: 'Z' }, { choice: 'A', id: '../x' }, { choice: 'A', id: 'nope' }, { op: 'rm', choice: 'A' }, { choice: 'A', note: 'x'.repeat(1001) }]) assert.equal((await answer(bad)).ok, false, JSON.stringify(bad));
+  git(repo, 'checkout', '--', 'docs/picks/song-menu.json');
+});
 test('claim: two accounts at once, exactly one wins', async () => {
   for (const item of ['3a1', '3a2', '3a3']) {
     const r = await Promise.all([claim('c1', 'claim', 'a1', item, 'phone/' + item), claim('c2', 'claim', 'a2', item, 'web/' + item)]);

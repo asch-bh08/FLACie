@@ -51,3 +51,9 @@ All of this is Tailscale + full sign-in only, checked on the server.
 - **Mockups.** `POST /agent/mockups` body = `{files:[{path, title, html}]}` (tracked .html under design/ and docs/, never private). Shown in a sandboxed frame without the hub's origin.
 - **Phone shots for any PC.** A `shot {kind:"phone"}` for an account whose host lacks "phone" goes to a host that has it, as `shot {kind:"phone", page, forAccount}`; that host may upload the picture for `forAccount`
   while the command is open. The account's own runner gets it with `GET /agent/shot?account=&kind=phone&since=`. A runner asks for one with `requests:[{type:"shot", account, kind, page}]` in its sync body.
+- **Chats (3x9), Tailscale + full sign-in only.** While someone has an account's chat open the sync reply holds `chats:[{account, after?, before?}]` for its host (`after` = the newest number the hub has, `before` = an older page asked for).
+  The runner answers `POST /agent/chat?account=` `{total, items:[{n, at|null, who:"you"|"claude"|"tool", text, more?, sub?}]}` (up to 200 items, n = its place in the chat, oldest first). Kept in the hub's memory only, dropped 10 min after the last viewer.
+- **Picks (3x8).** Board payload `picks`, command `pick {edit:{op:"answer", id, choice, note}}`: see squad/board/pick.mjs and pick-op.mjs.
+- **Pictures of changes and the morning report (3y3).** A runner sends `PUT /agent/change?account=&item=<board id>&kind=web|phone&name=<a-z0-9-, max 40>&side=before|after` (JPEG/PNG, max 1 MB). Kept on the hub's disk like the
+  account shots (newest 300 pictures, 150 MB in all), shown only on Tailscale + full sign-in. The report = everything since the owner last pressed "Seen": per account what was finished (with where: commit/live/beta), its before/after
+  pictures side by side or with a slider, betas and web deploys, picks waiting, problems and limits, and usage per account; built from the hub's own state, no model call. Kept for 14 days.

@@ -42,3 +42,6 @@ ipodsync/tools/loadtest/.data-devices/
 docs/parity/
 docs/audit/
 docs/screens*/
+
+# check.mjs keeps what passed here
+squad/test/.run/

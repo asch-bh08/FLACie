@@ -721,7 +721,9 @@ else
         if (b is not null && b.Key.Equals(key)) { BuildHeroArt(); BuildGrid(); return; }
         // working them out takes a while with a big library and a long listening log, and ran on the thread that answers clicks: pressing Home kept the
         // album page on screen for ~20 s (owner, 12 Nov). It runs in the background now; the last shelves (or the loading cards) show at once
-        if (building) return;
+        // asked again while still working them out (the library arrived just after the profile): done again as soon as this one is ready. It was marked as
+        // done and forgotten, so Home stayed empty until something else changed
+        if (building) { rebuildAgain = true; return; }
         building = true;
         var lib = Lib; var s = Session; var favs = s.Favorites; var lists = s.Playlists; var stats = s.PlayStats; var h = hits; var log = AppHost.ListenLog(s); var vibe = AppHost.Vibe;
         _ = Task.Run(() =>
@@ -738,13 +740,16 @@ else
             finally { building = false; }
         }).ContinueWith(async t =>
         {
-            if (t.IsFaulted) return;
+            // it went wrong (a list changed while it was read): tried again twice, and the page drawn again either way, or it showed "Loading your music" for ever
+            if (t.IsFaulted) { await InvokeAsync(() => { if (failedBuilds++ < 2) rebuildAgain = true; Again(); StateHasChanged(); }); return; }
             var (fresh, freshMoods, repeat) = t.Result;
-            await InvokeAsync(() => { if (shelves.Count == 0) { shelves = fresh; moods = freshMoods; RepeatArtists = repeat; } BuildHeroArt(); BuildGrid(); StateHasChanged(); });
+            await InvokeAsync(() => { failedBuilds = 0; Again(); if (shelves.Count == 0) { shelves = fresh; moods = freshMoods; RepeatArtists = repeat; } BuildHeroArt(); BuildGrid(); StateHasChanged(); });
         }, TaskScheduler.Default);
         BuildHeroArt(); BuildGrid();
     }
     volatile bool building;
+    bool rebuildAgain; int failedBuilds;
+    void Again() { if (!rebuildAgain) return; rebuildAgain = false; builtSlot = -1; Rebuild(); }
     // the For You mixes, worked out again only when the day, the library or the listening changes (they shuffle the whole library a few times)
     List<ForYouMix> mixes = []; (long, int, long, int) mixesFor;
     List<ForYouMix> Mixes()

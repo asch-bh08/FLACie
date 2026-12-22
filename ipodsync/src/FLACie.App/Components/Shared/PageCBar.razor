@@ -3,7 +3,7 @@
    the same. Hidden (and out of the tab order) until then: flacie.js puts "pc-past" on the page while the big Play is out of sight. *@
 <span class="pc-bar">
     <Cover ArtKey="@ArtKey" Size="64" Class="pc-mini" />
-    <button type="button" class="pc-bar-play" aria-label="Play" title="Play" onclick="document.querySelector('.page-c .pl-play, .page-c .detail-play')?.click()"><Icon Name="play" Size="22" /></button>
+    <button type="button" class="pc-bar-play" aria-label="Play" title="Play" onclick="document.querySelector('.page-c .pb-play, .page-c .pl-play, .page-c .detail-play')?.click()"><Icon Name="play" Size="22" /></button>
 </span>
 @code {
     [Parameter] public string? ArtKey { get; set; }

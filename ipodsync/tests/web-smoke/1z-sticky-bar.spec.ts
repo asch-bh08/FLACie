@@ -9,7 +9,7 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'pc', wi
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/artist/Hires%20Lab');
     await page.getByRole('link', { name: /Lab Album/ }).first().click();
-    const big = page.locator('.detail-head .detail-play');
+    const big = page.locator('.detail-head .pb-play');
     const bar = page.locator('.topbar .pc-bar-play');
     await expect(big).toBeVisible({ timeout: 20_000 });
     await expect(bar).toBeHidden();

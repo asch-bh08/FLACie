@@ -62,7 +62,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   expect(bad.join('\n')).toBe('');
   // Show all opens every song in the page, Show less closes it, another pick starts short again
   await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(500);
-  const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(), total = Number((await page.locator('.htri-list-head').innerText()).replace(/\D+/g, ''));
+  const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(), total = Number(/(\d+) songs/.exec(await page.locator('.htri-sel-text small').innerText())![1]);
   expect(total).toBeGreaterThan(20);
   await all.click(); await expect(rows).toHaveCount(total); await expect(all).toHaveText('Show less');
   await all.click(); await expect(rows).toHaveCount(few);

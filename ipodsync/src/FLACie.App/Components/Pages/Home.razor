@@ -589,7 +589,7 @@ else
                 </div>
             </div>
         </div>
-        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
+        @if (songs.Count > 0) { @ListBar("Songs") <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
         else { <p class="htri-none">No songs in it yet</p> }
     </div>;
 

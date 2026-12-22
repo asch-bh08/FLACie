@@ -24,14 +24,16 @@ html body main.content > .detail-head.page-c .detail-artist { grid-row: 3; }
 html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.content > .detail-head.page-c .detail-facts) { grid-row: 4; display: block !important; margin-top: 4px !important;
   font: 400 14px/1.35 var(--sans) !important; letter-spacing: 0; text-transform: none; color: var(--ink-2, var(--dim)); }
 
-/* its one row of buttons: Shuffle, Share and More as plain icons on the left, Play at the right end where the thumb is */
+/* its one row of buttons: Shuffle, Share and More each in a small faint box (40 drawn, 48 to press) on the left, Play wide at the right end where the
+   thumb is, with clear room between (4a6) */
 .page-c .page-buttons { grid-row: 6; grid-column: 1 / -1 !important; width: auto; max-width: none; padding: 6px 0; gap: 2px; align-items: center; }
-.page-c .page-buttons .pb-sq { width: 48px; height: 48px; border-radius: 16px; background: none; }
-.page-c .page-buttons .pb-sq.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 30%, transparent); }
-.page-c .page-buttons .pb-play { order: 9; flex: none; width: 56px; height: 56px; min-width: 0; margin-left: auto; border-radius: 18px; box-shadow: none; }
+.page-c .page-buttons .pb-sq { width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 16px; background: var(--pb-box, color-mix(in srgb, var(--ink) 8%, transparent)) content-box; }
+.page-c .page-buttons > .pb-play + .pb-sq { margin-left: -4px; }
+.page-c .page-buttons .pb-sq.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 30%, transparent) content-box; }
+.page-c .page-buttons .pb-play { order: 9; flex: none; width: 80px; height: 56px; min-width: 0; margin-left: auto; border-radius: 18px; box-shadow: none; }
 .page-c .page-buttons .pb-more { position: static; }
 .page-c .page-buttons .pb-menu { left: 0; right: auto; top: calc(100% - 2px); }
-@media (hover: hover) { .page-c .page-buttons .pb-sq:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } }
+@media (hover: hover) { .page-c .page-buttons .pb-sq:hover { background: color-mix(in srgb, var(--ink) 18%, transparent) content-box; } }
 /* a phone: straight under the top bar, and an album's formats stay on its rows so the facts keep to one line */
 @media (max-width: 760px) {
   html:not(.old-playlist) body .pl-page.page-c { padding-top: 0; }
@@ -46,8 +48,35 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero :is(.pl-cover, .pl-mosaic), main.content > .detail-head.page-c .cover.detail-cover) { grid-row: 1 / span 6; }
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: 52px !important; line-height: 1 !important; }
   .page-c .page-buttons { grid-row: 5; grid-column: 2 !important; padding: 10px 0 0; gap: 4px; }
-  .page-c .page-buttons .pb-play { order: 0; margin: 0 8px 0 0; }
-  .page-c .page-buttons .pb-menu { left: 64px; top: calc(100% + 6px); }
+  .page-c .page-buttons .pb-play { order: 0; margin: 0 20px 0 0; }
+  .page-c .page-buttons .pb-menu { left: 96px; top: calc(100% + 6px); }
+}
+
+/* a wide PC window (4a4, 4a5, 22 Dec): the covers across the whole top, up behind the search bar, fading down into the page, with a big name, the
+   facts and the buttons on them. No taller than the compact header: the first song starts where it did (288 px down) */
+.pg-band { display: none; }
+@media (min-width: 1200px) and (min-height: 640px) {
+  html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c).banded { --hd: 200px; --side: clamp(16px, 4vw, 44px); isolation: isolate;
+    box-sizing: border-box; min-height: 284px !important; margin: calc(-28px - var(--top)) calc(-1 * var(--side)) 4px !important; padding: calc(var(--top) + 8px) var(--side) 12px !important;
+    grid-template-rows: minmax(0, 1fr) auto auto auto auto 0; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero.band-many { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0 !important; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero.band-many :is(.pl-cover, .pl-mosaic) { display: none !important; }
+  html:not(.old-playlist) body .banded.banded :is(.pl-cover, .cover.detail-cover) { align-self: end; box-shadow: 0 14px 36px #0009 !important; }
+  html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c).banded h1 { font-size: 76px !important; line-height: .98 !important; }
+  html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c).name-l h1 { font-size: 50px !important; }
+  html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c).name-xl h1 { font-size: 36px !important; line-height: 1.04 !important; }
+  .banded :is(.pl-facts, .detail-facts, .detail-artist) { color: var(--ink) !important; }
+  .banded .page-buttons { --pb-box: color-mix(in srgb, var(--ink) 13%, color-mix(in srgb, var(--bg) 62%, transparent)); padding-top: 12px; }
+  .pg-band { display: flex; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(#000 45%, #0000 100%); mask-image: linear-gradient(#000 45%, #0000 100%); }
+  html body .pg-band .cover { flex: 1 1 0; width: 0 !important; height: 100% !important; min-width: 0; max-width: none; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none; }
+  html body .pg-band .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 42%; border-radius: 0 !important; }
+  .pg-band .cover-ph, .pg-band .cover:not(:has(img)) { display: none; }
+  .pg-band[data-n="1"] .cover { filter: blur(26px) saturate(1.25); transform: scale(1.12); }
+  /* dark enough to read on any cover: more on the left where the words are, and at the top under the search bar (light in the light theme) */
+  .pg-band::after { content: ""; position: absolute; inset: 0; z-index: 2; background:
+    linear-gradient(90deg, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 48%, transparent) 45%, color-mix(in srgb, var(--bg) 8%, transparent)),
+    linear-gradient(color-mix(in srgb, var(--bg) 46%, transparent), color-mix(in srgb, var(--bg) 14%, transparent) 32%, color-mix(in srgb, var(--bg) 60%, transparent)); }
 }
 
 /* the songs edge to edge: no box round them */

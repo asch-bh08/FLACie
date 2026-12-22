@@ -1223,7 +1223,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
    on the left, the half circle in the middle. Low enough that the rows below show under it: flacie.js measures where the block starts (--tri-top),
    how many whole rows fit, and adds a little on a low window (--grow). Nothing in it scrolls by itself: Show all opens the whole list in the page */
 @media (min-width: 761px) {
-  .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
+  .home-hero > .home-tri { --h: calc(clamp(364px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 28px; }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
   .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 16px; }
@@ -1235,14 +1235,15 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-tri.whole .htri-sel > ol.tracks { flex: none; }
   .htri-sel-text { align-items: flex-start; text-align: left; padding: 6px 0 4px; }
   .htri-acts { justify-content: flex-start; margin-left: -6px; width: calc(100% + 6px); }
-  .htri-acts .ocap-act { flex-basis: 60px; }
+  .htri-acts .ocap-act { flex: 0 1 auto; min-width: 50px; padding-inline: 6px; }
   .htri-grid { grid-column: 1 / -1; }
   .htri-tiles { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); align-content: space-between; }
 }
 @media (min-width: 1340px) {
-  .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); }
+  .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 520px) minmax(0, 1fr); }
   .htri-dial { grid-column: 2; grid-row: 1; } .htri-mid { grid-column: 3; grid-row: 1; }
   .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
+  .htri-dial .odial-stage { width: min(100%, 520px); }
   .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
 }
 /* the songs in a column a third of the screen wide: the badges and the add button make way for the name (they pushed it to one letter a line);

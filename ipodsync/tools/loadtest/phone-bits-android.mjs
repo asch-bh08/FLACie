@@ -164,7 +164,7 @@ try {
     const b = dump()?.find((x) => /\. Open Now Playing$/.test(label(x))); if (b) tapNode(b); await sleep(4000); S('energy-np');
     await cost('Now Playing in sight');
     key('KEYCODE_SLEEP'); await sleep(6000); await cost('locked, playing'); console.log(`  still playing: ${state()}`);
-    key('KEYCODE_MEDIA_PAUSE'); await sleep(15000); const idle = await cost('locked, paused');
+    key('KEYCODE_MEDIA_PAUSE'); await sleep(3000); const byKey = !state(); if (!byKey) sh('cmd media_session dispatch pause', { quiet: true }); await sleep(12000); console.log(`  paused by the key: ${byKey}, paused now: ${!state()}, ${(sh('dumpsys media_session', { quiet: true }).match(/state=PlaybackState \{state=[^,]*/g) ?? []).join(' ')}`); const idle = await cost('locked, paused');
     const locks = awake(); console.log(`  kept awake by: ${locks.join(' | ') || 'nothing'}`);
     check('3u5 nothing keeps the phone awake once paused', locks.length === 0); check('3u5 locked and paused it rests', idle < 600, `${Math.round(idle)} ms a minute`);
     key('KEYCODE_WAKEUP'); await sleep(800); sh('wm dismiss-keyguard', { quiet: true }); await sleep(1500); key('KEYCODE_BACK'); await sleep(1500);

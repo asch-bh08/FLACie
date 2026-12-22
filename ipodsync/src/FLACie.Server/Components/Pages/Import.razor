@@ -4,6 +4,7 @@
 @inherits UserComponent
 @inject PlaylistLinkReader Links
 @inject IDownloads SongDl
+@inject IConfiguration Conf
 <PageTitle>Import music · FLACie</PageTitle>
 @* F25.2 (owner, 5 Nov: "…"): the new look. One paste box first (the service's mark shows as the link is recognised), a smaller file
    drop second, Replace as a real switch, readable text that wraps at every width, and past imports listed compactly with the old ones folded away. *@
@@ -38,7 +39,7 @@
             <span><b>Or drop a file</b> · iTunes Library.xml, M3U, a Spotify CSV, or text with one “Artist - Title” a line (## starts a playlist)</span>
             @if (busy) { <span class="hint">Reading…</span> }
         </div>
-        @if (!Session.Services.Any) { <p class="imp-text">Downloads aren't set up yet, so only songs you already have are added. Set them up in the <a href="/dashboard#downloads">Server admin</a>.</p> }
+        @if (!Session.Services.Any) { <p class="imp-text">Downloads aren't set up yet, so only songs you already have are added.@if (AdminAccess.Is(Session, Conf)) { <text> Set them up in the <a href="/dashboard#downloads">Server admin</a>.</text> }</p> }
     </section>
 }
 

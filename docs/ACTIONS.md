@@ -2587,7 +2587,7 @@ Part of: Home screen widget
 
 # Gestures and keys in the web's scripts
 
-54 places. "What" is the note the code has above it, cut short.
+55 places. "What" is the note the code has above it, cut short.
 
 ## flacie-pip.js
 
@@ -2610,6 +2610,7 @@ Part of: Home screen widget
 | press or drag | a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already han |
 | keys (Escape) | a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already han |
 | keys | any pop-up or dialog with a "tap outside to close" layer (button.scrim, .modal-scrim: the account menu, More,  |
+| press or drag | the Invite list (jams, live stations) has no layer behind it: a tap outside or Escape presses its own button a |
 | press or drag | the phone player: a sideways swipe moves between Lyrics, the cover, Info and Up next (never skips the song) |
 | press or drag | - |
 | the browser's Back | the player slides away first, then the page changes ; at most 450 ms, then the page changes anyway |

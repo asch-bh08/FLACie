@@ -1326,7 +1326,7 @@ window.flacie = (() => {
     if (Math.abs(d) < 8) return;
     b.classList.toggle("away", d > 0 && y > 160); lastY = y;
   }, { passive: true });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !outside && !document.querySelector(".dj-pop")) window.flacie.npBack(); });   // (an open pop-up closes first: watchOutside)
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !outside && !document.querySelector(".dj-pop, .inv-pop")) window.flacie.npBack(); });   // (an open pop-up closes first: watchOutside)
   // keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while typing and on controls that use the key themselves.
   document.addEventListener("keydown", e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (!audio.src && !pendingLoad)) return;
@@ -1412,9 +1412,12 @@ window.flacie = (() => {
   // open one, as a tap outside it would (the press-everything test found the account menu stayed open over the page, 3 Dec)
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;   // (even when a box used Escape first: an open pop-up is what the person sees)
-    const open = Array.from(document.querySelectorAll("button.scrim, .modal-scrim")).filter(s => s.getClientRects().length > 0);
-    if (open.length) open[open.length - 1].click();
+    const open = Array.from(document.querySelectorAll("button.scrim, .modal-scrim, .shr-back")).filter(s => s.getClientRects().length > 0);
+    if (open.length) open[open.length - 1].click(); else closeInvite();
   });
+  // the Invite list (jams, live stations) has no layer behind it: a tap outside or Escape presses its own button again (3v2, 22 Dec: only that button closed it)
+  const closeInvite = () => document.querySelector(".inv:has(> .inv-pop) > button[aria-expanded=true]")?.click();
+  document.addEventListener("pointerdown", e => { if (!e.target.closest(".inv")) closeInvite(); }, true);
   // a reload keeps the #now-playing in the address but not the player; drop it
   if (location.hash === "#now-playing") history.replaceState(null, "", location.pathname + location.search);
   // ---- mini player (picture in picture): the cover, the title and a few controls in a small window that stays on top when you switch tabs or apps ----
@@ -3069,7 +3072,7 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
 // gets a history entry of its own (the same address); Back pops it and closes the sheet. A sheet closed another way (a tap outside, Escape, a
 // swipe, picking something) drops its entry again, so the next Back leaves the page as before.
 (() => {
-  const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help, .dj-pop";
+  const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help, .dj-pop, .inv-pop";
   let pushed = false, ignore = false, queued = false, closing = 0, leaving = false;
   addEventListener("beforeunload", () => { leaving = true; });
   addEventListener("pageshow", () => { leaving = false; });
@@ -3078,7 +3081,7 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   // open menu's own toggle; Escape only with no player open, as Escape also closes the player
   // one way each (two would toggle a menu shut and open again): the scrim, else the list removed, else the menu's own toggle, else a tap outside
   const close = () => {
-    const scrim = document.querySelector(".top-account .scrim"); if (scrim) { scrim.click(); return; }
+    const scrim = document.querySelector(".top-account .scrim, .shr-back"); if (scrim) { scrim.click(); return; }
     const help = document.getElementById("kb-help"); if (help) { help.remove(); return; }
     const toggle = [...document.querySelectorAll('button[aria-expanded="true"]')].find((b) => b.parentElement?.querySelector(OPEN)); if (toggle) { toggle.click(); return; }
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));

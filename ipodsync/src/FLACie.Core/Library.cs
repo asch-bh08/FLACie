@@ -229,9 +229,35 @@ public sealed class Library
         return copies.Aggregate(main, (best, t) => Said(t) > Said(best) ? t : best);
     }
 
+    /// <summary>A playlist's songs, in its order: by path, else the first song that is the same one by title and artist. The songs are gone through once, and only when a
+    /// path is not found (3y8, 22 Dec: it was the whole library for every such entry).</summary>
+    public static IEnumerable<Track> SongsOf(Playlist p, Func<string, Track?> byPath, IReadOnlyList<Track> songs)
+    {
+        Dictionary<string, Track>? byKey = null;
+        foreach (var e in p.Entries)
+        {
+            var t = byPath(e.Path);
+            if (t is null)
+            {
+                if (byKey is null) { byKey = []; foreach (var x in songs) byKey.TryAdd(Matching.MatchKey(x), x); }
+                t = byKey.GetValueOrDefault(Matching.MatchKey(e.Title, e.Artist));
+            }
+            if (t is not null) yield return t;
+        }
+    }
+
     /// <summary>A song with this title whose credit is missing or the same artist spelled another way (a file with no artist tag), when the exact match finds nothing.</summary>
     Dictionary<string, List<Track>>? byNormTitle;
     public Track? FindLoose(string title, string artist)
+    {
+        // a playlist or chart asks for every song it lacks again at each redraw, and a miss is the dearest answer: kept for as long as this library is (3y8, 22 Dec)
+        if (loose.TryGetValue((title, artist), out var known)) return known;
+        var found = LookLoose(title, artist);
+        if (loose.Count < 20_000) loose[(title, artist)] = found;
+        return found;
+    }
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), Track?> loose = new();
+    Track? LookLoose(string title, string artist)
     {
         var nt = Matching.NormTitle(title); var pa = Matching.PrimaryArtist(artist);
         // the songs grouped by their cleaned title once, not every title cleaned again for each lookup: a playlist with songs not matched by path was slow

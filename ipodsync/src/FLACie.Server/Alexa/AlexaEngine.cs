@@ -203,7 +203,7 @@ public sealed class AlexaEngine(AlexaQueues queues, Func<AlexaConfig> config, Fu
             case FLACie.Core.Group a:
                 paths = a.Tracks.Where(x => x.JellyfinId is not null).OrderBy(x => x.DiscNo).ThenBy(x => x.TrackNo).Select(x => x.Path).ToList(); shuffle = q.Shuffle; say = $"Playing the album {Phonetic.SpeechSafe(a.Name)}."; title = a.Name; break;
             case Playlist p:
-                paths = p.Entries.Select(e => u.Find(e.Path)?.Path ?? u.Songs.FirstOrDefault(x => Matching.MatchKey(x.Title, x.Artist) == Matching.MatchKey(e.Title, e.Artist))?.Path).Where(x => x is not null && u.Find(x)?.JellyfinId is not null).Cast<string>().Distinct().Take(500).ToList();
+                paths = FLACie.Core.Library.SongsOf(p, u.Find, u.Songs).Select(x => x.Path).Where(x => u.Find(x)?.JellyfinId is not null).Distinct().Take(500).ToList();
                 var made = p.Id.StartsWith("voice-", StringComparison.Ordinal);
                 say = made ? $"Playing {Phonetic.SpeechSafe(match.Spoken)}." : $"Playing your {Phonetic.SpeechSafe(p.Name)} playlist."; title = p.Name;
                 if (made) shuffle = true; break;

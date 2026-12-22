@@ -16,11 +16,12 @@ else if (songs.Count == 0) { <EmptyState Glyph="globe" Line="The chart couldn't 
 else
 {
     @* a list of what's popular: the daily download and the Download buttons only appear where the server downloads at all *@
-    <p class="hint">@owned of @songs.Count are in your library.@(!Downloads.Allowed ? "" : State.Charts.Enabled ? " New ones are added to your library every day." : " Daily downloads are off (Server admin > Background downloads).")</p>
+    var mine = songs.Select(s => Lib.Find(s.Title, s.Artist) ?? Lib.FindLoose(s.Title, s.Artist)).ToArray();
+    <p class="hint">@mine.Count(t => t is not null) of @songs.Count are in your library.@(!Downloads.Allowed ? "" : State.Charts.Enabled ? " New ones are added to your library every day." : " Daily downloads are off (Server admin > Background downloads).")</p>
     <ol class="chart-list">
         @for (var i = 0; i < songs.Count; i++)
         {
-            var s = songs[i]; var have = Lib.Find(s.Title, s.Artist) ?? Lib.FindLoose(s.Title, s.Artist); var jb = Downloads.JobFor(Session, s.Artist, s.Title);
+            var s = songs[i]; var have = mine[i]; var jb = Downloads.JobFor(Session, s.Artist, s.Title);
             <li class="chart-row">
                 <span class="rank">@(i + 1)</span>
                 <Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="48" />
@@ -39,7 +40,6 @@ else
     UserState State => States.For(Session);
     int current; bool loading = true; List<CatalogSong> songs = [];
     string current_name => ChartsService.Available.FirstOrDefault(c => c.Id == current).Name ?? "Chart";
-    int owned => songs.Count(s => Lib.Find(s.Title, s.Artist) is not null || Lib.FindLoose(s.Title, s.Artist) is not null);
 
     Action? onJobs;
     protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); onJobs = () => InvokeAsync(StateHasChanged); Downloads.Subscribe(Session, onJobs); await Pick(0); }

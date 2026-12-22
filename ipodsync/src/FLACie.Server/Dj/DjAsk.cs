@@ -1336,8 +1336,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     }
 
     static List<string> PathsOf(IDjAskUser u, Playlist p) =>
-        p.Entries.Select(e => u.Find(e.Path) ?? u.Songs.FirstOrDefault(x => Matching.MatchKey(x.Title, x.Artist) == Matching.MatchKey(e.Title, e.Artist)))
-            .OfType<Track>().Where(Playable).Select(t => t.Path).Distinct().Take(500).ToList();
+        FLACie.Core.Library.SongsOf(p, u.Find, u.Songs).Where(Playable).Select(t => t.Path).Distinct().Take(500).ToList();
 
     static readonly string[] NumberWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
         "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];

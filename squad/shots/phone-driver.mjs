@@ -53,6 +53,8 @@ const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
 const library = () => tap(/^(Library|Explore)$/, 1800);
 const go = {
   home: async () => { }, library,
+  // Home's rows under the picks: down until a shelf's own line is in the upper half
+  shelves: async () => { for (let i = 0; i < 12; i++) { const n = dump()?.find((x) => /^(Mixes for you|Radio)$/.test(label(x)) && x.cy < 1100 && x.cy > 150); if (n) return; sh('input swipe 540 1500 540 1000 500'); await sleep(900); } fail('a shelf on Home'); },
   songs: async () => { await library(); await tap(/^Songs$/, 300, 2050, true); }, albums: async () => { await library(); await tap(/^Albums$/, 300, 2050, true); }, artists: async () => { await library(); await tap(/^Artists$/, 300, 2050, true); },
   album: async () => { await go.albums(); await tap(/Album \d+/, 600); }, artist: async () => { await go.artists(); await tap(/Artist \d+/, 600); },
   playlist: async () => { await library(); await tap(/^Late night drive/, 300); },

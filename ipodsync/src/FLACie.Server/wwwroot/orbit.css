@@ -1297,5 +1297,5 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .shelf > .arrows .ar-l { left: 10px; } .shelf > .arrows .ar-r { right: 10px; }
 .shelf > .arrows .icon-btn:focus-visible { opacity: 1; pointer-events: auto; }
 @media (hover: hover) and (pointer: fine) { .shelf:hover > .arrows .icon-btn { opacity: 1; pointer-events: auto; } }
-.shelf > .arrows .icon-btn:disabled { opacity: 0 !important; pointer-events: none !important; }
+.shelf > .arrows .icon-btn:disabled { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .shelf-head h2 .see-all .ic, .shelf > .arrows .icon-btn { transition: none; } }

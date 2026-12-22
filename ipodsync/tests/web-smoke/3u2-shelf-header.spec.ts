@@ -45,12 +45,12 @@ test('the arrows lie on the covers, only under the mouse, and only where there i
   await expect(right).toHaveCSS('opacity', '0');
   await shelf.locator('h2').hover();
   await expect(right).toHaveCSS('opacity', '1');
-  await expect(left).toHaveCSS('opacity', '0');
+  await expect(left).toBeHidden();
   const on = await shelf.evaluate((s) => { const c = s.querySelector('.radio-cover')!.getBoundingClientRect(), a = s.querySelector('.ar-r')!.getBoundingClientRect(); return Math.abs(c.top + c.height / 2 - a.top - a.height / 2); });
   expect(on, 'px off the covers\' middle').toBeLessThan(6);
   await right.click();
   await expect.poll(() => row.evaluate((r) => r.scrollLeft)).toBeGreaterThan(40);
-  await expect(left).toHaveCSS('opacity', '1');
+  await expect(left).toBeVisible();
 });
 
 test('Play on a shelf plays it and turns into Pause', async ({ page }) => {

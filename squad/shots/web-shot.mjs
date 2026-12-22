@@ -1,6 +1,6 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums --size phone|desktop --out file.jpg [--build] [--full]
-// It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen.
+//   node squad/shots/web-shot.mjs --page /albums --size phone|desktop --out file.jpg [--build] [--full] [--to <css>]
+// It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
 import { spawn, spawnSync } from 'node:child_process';
@@ -106,6 +106,7 @@ await cli(async () => {
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => i.loading !== 'lazy' && !i.complete).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
       await sleep(1500);   // (the page's own opening motion)
+      if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size === 'desktop') { await t.hover(); await p.waitForTimeout(500); } }
       let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }
       if (buf.length >= 1_000_000) throw new Refused('the picture is over 1 MB: leave out --full');
       fs.writeFileSync(out, buf);

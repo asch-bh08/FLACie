@@ -1261,11 +1261,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // covers (four covers, a MIX label, the name over them) with what each is under it; a tap opens the mix's page, as they used to
             if (modern && mood == null && forYou.isNotEmpty()) {
                 item(key = "mix-head", contentType = "shelf-head") {
-                    // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
-                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("Mixes for you", 12.dp) }
-                        SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.MIXES)) })
-                    }
+                    ShelfLine("Mixes for you", "New every day, from what you play", snap.playing && app.player.contextName == "Mixes for you", { nav.push(Screen.HomeAll(HomeAll.MIXES)) }) { playWholeShelf(app, "Mixes for you", forYou.flatMap { it.tracks }) }
                 }
                 item(key = "mix-row", contentType = "mix-row") {
                     SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1286,7 +1282,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // the moods (owner, 12 Nov: "…"): smaller cards in one row that scrolls, each with a fan of covers from its own
             // songs, so you can see what is in it; a card again goes back to everything. As on the web
             if (modern && moodList.isNotEmpty()) {
-                item(key = "mood-head", contentType = "shelf-head") { SectionHeader("Browse by mood", 12.dp) }
+                item(key = "mood-head", contentType = "shelf-head") { ShelfLine("Browse by mood") }
                 item(key = "mood-cards", contentType = "mood-cards") {
                     SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(moodList.size, key = { moodList[it] }) { i ->
@@ -1299,9 +1295,15 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // Radio on Home (owner, 12 Dec, 0s/0t: "…"), as the web's row: station covers, then Live radio; See all opens Radio
             if (modern) {
                 item(key = "radio-head", contentType = "shelf-head") {
-                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("Radio", 12.dp) }
-                        SmallButton("See all", { nav.push(Screen.Radio) })
+                    var started by remember { mutableStateOf<String?>(null) }
+                    val go = androidx.compose.runtime.rememberCoroutineScope()
+                    ShelfLine("Radio", "Endless stations, and DAB radio near you", started != null && snap.playing && app.player.contextName == started, { nav.push(Screen.Radio) }) {
+                        if (started != null && app.player.contextName == started && app.player.hasQueue) app.player.toggle()
+                        else go.launch {
+                            val mine = (SavedStations.list + FrequentStations.list).distinctBy { it.id }.take(6)
+                            val r = radioShelf(app, mine, radioSeeds(app.library.tracks).take(5).map { it.first })
+                            if (r == null) nav.push(Screen.Radio) else { started = r.first; app.player.play(r.second, 0, context = r.first) }
+                        }
                     }
                 }
                 item(key = "radio-row", contentType = "radio-row") {
@@ -1376,11 +1378,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             if (modern && mood == null) {
                 if (reps.isNotEmpty()) {
                     item(key = "repeat-head", contentType = "shelf-head") {
-                    // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
-                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("Artists on repeat", 12.dp) }
-                        SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.ARTISTS)) })
-                    }
+                    ShelfLine("Artists on repeat", "", snap.playing && app.player.contextName == "Artists on repeat", { nav.push(Screen.HomeAll(HomeAll.ARTISTS)) }) { playWholeShelf(app, "Artists on repeat", repeatSongs(app, reps.map { it.first })) }
                 }
                     item(key = "repeat", contentType = "repeat") {
                         SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1409,16 +1407,15 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
                     } else {
                     // as the web's shelf head (parity list 1j): the title, its subtitle under it, and Play all on every song shelf
-                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (modern) ShelfLine(sh.title, sh.subtitle, snap.playing && app.player.contextName == sh.title, { nav.push(Screen.HomeAll(sh.id)) }) { playWholeShelf(app, sh.title, sh.tracks.ifEmpty { sh.albums.flatMap { it.tracks } }) }
+                    else Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             SectionHeader(sh.title, 12.dp)
                             if (sh.subtitle.isNotBlank()) KitTxt(sh.subtitle, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.padding(start = 12.dp, top = 0.dp, bottom = 8.dp).offset(y = (-6).dp))
                         }
                         if (sh.tracks.isNotEmpty()) {
-                            if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }
-                            else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
+                            GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
-                        if (modern) Box(Modifier.padding(start = 8.dp)) { SmallButton("See all", { nav.push(Screen.HomeAll(sh.id)) }) }
                     }
                     SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // keyed by the song, so when the shelf is rebuilt a card stays with its own song and a press lands on the one drawn under the finger

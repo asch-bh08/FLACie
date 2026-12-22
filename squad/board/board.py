@@ -25,6 +25,8 @@ n = 0
 for g, lst in rows.items():
     if not lst: continue
     order = E.get("order", {}).get(re.sub(r"^\d+\. ", "", g), [])   # asks newer than the saved order stay first, as before
+    rank = getattr(bg, "RANK", [])   # 22 Dec: the working order in board-groups.py
+    lst.sort(key=lambda r: rank.index(r[0]) if r[0] in rank else 999)
     lst.sort(key=lambda r: order.index(r[0]) if r[0] in order else -1)
     out += [f"## {g} ({len(lst)})", ""]
     for qid, when, name, mark in lst:

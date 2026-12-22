@@ -506,11 +506,11 @@ export class Squad {
     });
     const ticked = recent.filter((i) => names.has(i.id) && !was.has(i.id));
     this.d.board = {
-      at: this.now(), open: n(b.open), done: n(b.done), recent, late: late && ticked.length > 0,
+      at: this.now(), open: n(b.open), done: n(b.done), goal: b.goal ? { open: n(b.goal.open), done: n(b.goal.done), app: { open: n(b.goal.app?.open), done: n(b.goal.app?.done) } } : null, recent, late: late && ticked.length > 0,
       groups: b.groups.slice(0, 60).map((g) => ({
         name: line(g?.name, 120),
         items: (Array.isArray(g?.items) ? g.items : []).slice(0, 1000).filter((i) => ITEM.test(i?.id ?? ''))
-          .map((i) => ({ id: i.id, name: line(i.name, 600), when: line(i.when, 60), started: i.started === true })),
+          .map((i) => ({ id: i.id, name: line(i.name, 600), when: line(i.when, 60), started: i.started === true, ...(i.parts && { parts: { of: n(i.parts.of), web: n(i.parts.web), phone: n(i.parts.phone) } }) })),
       })),
     };
     for (const i of ticked.reverse()) this.say(i.dropped ? 'dropped' : 'done', i.dropped ? `Dropped: ${i.name}` : `${i.by ? 'finished' : 'Finished:'} ${i.name}`, i.dropped ? null : i.by && this.d.accounts[i.by] ? i.by : null, null, { item: i.id, name: i.name, where: i.where });
@@ -550,7 +550,7 @@ export class Squad {
   view(tailnet = false) {
     const d = this.d;
     return {
-      mode: d.mode, active: d.mode === 'one-at-a-time' ? d.active : null, open: d.board?.open ?? null, done: d.board?.done ?? null,
+      mode: d.mode, active: d.mode === 'one-at-a-time' ? d.active : null, open: d.board?.open ?? null, done: d.board?.done ?? null, goal: d.board?.goal ?? null,
       accounts: this.list.map((a) => ({
         id: a.id, label: a.label, state: a.state, offline: !this.online(a), task: a.task, item: a.item, branch: a.branch,
         lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, ...(tailnet && { shots: a.shots, feed: a.feed ?? [], helpers: a.helpers ?? [], pc: a.host, model: a.model ?? null, queue: d.queue.filter((q) => q.account === a.id).map(({ cmd, account, got, ...q }) => q), phone: !!this.phoneHost(a) }),

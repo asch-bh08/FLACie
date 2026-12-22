@@ -2,7 +2,7 @@ You are squad account {id}, one of several Claude accounts working on FLACie at 
 
 Your place
 - Work ONLY in this folder (your own git worktree or clone) on your own branch squad/{id}. Main checkout on this PC: {main}. Never edit files there.
-- Preferred area: {area}. Take other work only if nothing is open in it.
+- Preferred area: {area}. That is where you look for your next item first; an item itself is always finished on web AND phone, by you.
 
 - The start prompt is written for the main PC. If C:/FLACie-handoff does not exist here (the NUC), skip pickup.sh, heavy.ps1 and the ship scripts: read docs/BOARD.md, ~/squad/PROMPTS.md and the newest handoff in your clone, and leave web deploys and betas to the accounts on the main PC.
 - log-ask.py, good-prompt.py and close-ask.py change the main checkout by themselves: run them, never edit docs/BOARD.md or QUEUE files by hand. 
@@ -15,6 +15,15 @@ Before you start an item
 - Skip items that wait for the owner otherwise. Release with `node squad/board/claim.mjs release {id}` when done.
 
 While you work
+- EVERY TASK, IN THIS ORDER (22 Dec, 3y9):
+  1. Understand: read the whole ask (docs/BOARD.md, the queue line, its pick and note) and use that part of the app as it is now, web and phone.
+  2. `node squad/board/task.mjs start <id> "<part>" "<part>" ...`: every single part that was asked for. Part of a big ask (3r1, 3v2)? List every feature it covers. A found part: `task.mjs add`.
+  3. Build web and phone in the same task. The phone is where the owner uses it most: start there when the look is settled. No emulator on your PC? Do the web and server, push, and name the phone half in your NOW.md line and in the handoff.
+  4. Go one step past the ask, inside the task: the thing the owner would ask for next (a missing state, a quicker way, a clearer word). Not a new look, not a moved control, not another feature: those become a pick or a queue line.
+  5. Prove each part: `task.mjs tick <id> <number> web|phone "<proof>"`: the test, the walk, what you saw. "none: <why>" only where that side truly has no such thing.
+  6. Land it, then `done.mjs`. It refuses while any part on either side is open. Never close an item with close-ask.py to get round it. Commit docs/tasks/<id>.json with the work.
+- One item at a time to the end. Waiting on a test or the emulator is the only reason to begin another, and then at most one.
+- With three phone halves waiting, claim.mjs gives the main PC's accounts only those (`task.mjs waiting` lists them).
 - An item that really works (tested, with proof): tick it off at once with `node squad/board/done.mjs <id> "…"`. It works on every PC and the owner sees it ticked on the Hub within seconds. Part done is not done.
 - Commit small and often to squad/{id}, new files too, added by name (`git add <file>`, never `git add -A`): if you hit your limit another account carries on from your last push. Push your branch after each commit.
 - The repo is PUBLIC: never commit secrets, addresses, keys, docs/private, or the owner's prompts, words, picks or notes to you: a commit, queue line or handoff says what was done, in your own words. The same in code: a comment, test name or test text gives the date and the item, never the owner's words in quotes.

@@ -12,3 +12,4 @@
   account's old one. Works from any worktree or clone and changes nothing in it.
 - Settings: `SQUAD_REPO` (the main checkout, for board-read / board-op), `SQUAD_HANDOFF`, `SQUAD_PYTHON`, `SQUAD_BRANCH`, `SQUAD_WORKTREE` (claim).
 - Tests: `node --test "squad/board/test/*.test.mjs"` (about a minute, on throwaway repos).
+- `task.mjs`: the checklist of a task (docs/tasks/<id>.json), each part on web and phone with its proof. `done.mjs` refuses until all are ticked.

@@ -168,7 +168,8 @@ export class Jarvis {
     const rest = [[at('idle'), 'free'], [at('stopped'), 'stopped'], [at('signed-out'), 'signed out'], [on.length ? all.filter((a) => !s.online(a)) : [], 'offline']].filter(([l]) => l.length).map(([l, w]) => `${L(l)} ${are(l)} ${w}`); if (rest.length) out.push(`${join(rest)}.`);
     const picks = (this.picks?.() ?? []).filter((p) => p.state === 'waiting'); if (picks.length) out.push(`${picks.length === 1 ? 'One choice is' : `${count(picks.length)} choices are`} waiting for you: ${join(picks.slice(0, 3).map((p) => brief(p.title)))}${picks.length > 3 ? ', and more' : ''}.`);
     for (const a of at('error')) out.push(`${called(a.label)} has a problem.`); for (const m of this.busy?.() ?? []) out.push(m);
-    if (d.board) out.push(`In all, ${d.board.done} of your asks ${d.board.done === 1 ? 'is' : 'are'} finished so far, and ${d.board.open} ${d.board.open === 1 ? 'is' : 'are'} still open.`);
+    const g = d.board?.goal; if (g && g.open + g.done) out.push(`Of the new list, since 21 December, ${Math.floor(g.done / (g.open + g.done) * 100)} percent is finished: ${g.done} of ${g.open + g.done}.`);
+    else if (d.board) out.push(`In all, ${d.board.done} of your asks ${d.board.done === 1 ? 'is' : 'are'} finished so far, and ${d.board.open} ${d.board.open === 1 ? 'is' : 'are'} still open.`);
     return out.join(' ');
   }
 
@@ -207,7 +208,7 @@ export class Jarvis {
     return {
       now: new Date(this.now()).toISOString(), mode: d.mode,
       accounts: s.list.map((a) => ({ id: a.id, name: a.label, state: s.online(a) ? a.state : 'PC offline', item: a.item, task: a.task?.slice(0, 160) ?? null, last: a.lastText?.slice(0, 200) ?? null, fiveHour: a.usage.fiveHour, weekly: a.usage.weekly, resetsAt: a.usage.resetsAt })),
-      list: { open: d.board?.open ?? null, done: d.board?.done ?? null, started: groups.flatMap((g) => g.items).filter((i) => i.started).slice(0, 12).map((i) => ({ id: i.id, name: i.name.slice(0, 120) })), next: groups.flatMap((g) => g.items).filter((i) => !i.started).slice(0, 15).map((i) => ({ id: i.id, name: i.name.slice(0, 120) })), finished: (d.board?.recent ?? []).slice(0, 6).map((r) => ({ name: r.name.slice(0, 120), by: r.by, dropped: r.dropped })) },
+      list: { open: d.board?.open ?? null, done: d.board?.done ?? null, newListSince21Dec: d.board?.goal ?? null, started: groups.flatMap((g) => g.items).filter((i) => i.started).slice(0, 12).map((i) => ({ id: i.id, name: i.name.slice(0, 120) })), next: groups.flatMap((g) => g.items).filter((i) => !i.started).slice(0, 15).map((i) => ({ id: i.id, name: i.name.slice(0, 120) })), finished: (d.board?.recent ?? []).slice(0, 6).map((r) => ({ name: r.name.slice(0, 120), by: r.by, dropped: r.dropped })) },
       talkingAbout: this.d.topic && now2 - this.d.topic.at < 2 * HOUR ? { item: this.d.topic.item ?? null, name: this.#things().find((x) => x.id === this.d.topic.item)?.name.slice(0, 160) ?? null, account: this.d.topic.account ?? null } : null, watching: this.d.watches.map((w) => w.words.slice(0, 120)),
       waiting: d.handovers.filter((h) => h.status !== 'taken').slice(0, 5).map((h) => ({ item: h.item, from: h.from, to: h.to })),
     };

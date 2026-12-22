@@ -16,11 +16,12 @@ async function signIn(page: Page) {
   await page.waitForTimeout(800);
 }
 
-test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__item-hang`); });
+test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__item-hang`); await request.get(`${MOCK}/__tunes`); });
 
 test('with no file details the Visualisers draw, and Info shows the song and fills in by itself', async ({ page, request }) => {
   test.setTimeout(150_000);
   await request.get(`${MOCK}/__item-hang?id=s1`);
+  await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s: the usual 3 s one was over before a slow PC could pause it, and the next song's Info was read (22 Dec)
   await signIn(page);
   // song s1 of the mock library, from search's Top result (as 1-pages.spec.ts plays it)
   await expect(async () => {
@@ -28,7 +29,7 @@ test('with no file details the Visualisers draw, and Info shows the song and fil
     await expect(page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' })).toBeVisible({ timeout: 8000 });
   }).toPass({ timeout: 40_000 });
   await page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' }).getByRole('button', { name: /^Play/ }).first().click();
-  // (a play from search opens Now Playing itself; the mock's songs last 3 s, so it is paused on this one)
+  // (a play from search opens Now Playing itself; paused, so it stays this one)
   await expect(page.getByRole('tab', { name: 'Visualisers' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Pause', exact: true }).locator('visible=true').first().click();
   await expect(page.getByText('Velvet 1').first()).toBeVisible();

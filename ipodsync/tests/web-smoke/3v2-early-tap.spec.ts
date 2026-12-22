@@ -55,3 +55,31 @@ test('a playlist name typed before the page is live counts: Create works', async
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page).toHaveURL(/\/playlist\//);
 });
+
+// The old box can be gone a moment before the new one is in: its letters were dropped there, so Create stayed off now and then (22 Dec). The connection is held
+// back here and the boxes are changed by hand, so the gap is always there. Once the page is live a box that goes is really gone: its words never come back.
+test('letters typed before the page is live wait for the new box, and never turn up later', async ({ page }) => {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+
+  await page.route('**/_blazor/negotiate**', () => { });   // never answered: the page stays as the server drew it
+  await page.goto('/playlists', { waitUntil: 'domcontentloaded' });
+  const box = page.getByRole('textbox', { name: 'New playlist name' });
+  const swap = () => box.evaluate(async (el) => {
+    const old = el as HTMLInputElement, next = old.cloneNode() as HTMLInputElement, at = old.parentElement!, before = old.nextSibling; let told = '';
+    next.value = ''; next.addEventListener('input', () => { told = next.value; });
+    old.remove(); await new Promise((r) => setTimeout(r, 150)); at.insertBefore(next, before); await new Promise((r) => setTimeout(r, 150));
+    return { value: next.value, told };
+  });
+  await box.fill('Early');
+  expect(await swap()).toEqual({ value: 'Early', told: 'Early' });
+  expect(await swap()).toEqual({ value: 'Early', told: 'Early' });   // drawn once more
+  await page.evaluate(() => (window as any).flacie.live());
+  await box.evaluate((el) => { const n = el.cloneNode() as HTMLInputElement; n.value = ''; el.replaceWith(n); });
+  await box.fill('Later');
+  expect(await swap()).toEqual({ value: '', told: '' });
+});

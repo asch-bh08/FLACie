@@ -2951,18 +2951,22 @@ window.flacieUi = (() => {
 // search box; its letters, the focus and the caret move to the new box with the same label as soon as it is put in (before the next key), so nothing typed is lost.
 (() => {
   const key = el => el instanceof HTMLInputElement && !el._tb ? el.getAttribute("aria-label") : null;
-  const typed = new Set(); let focused = null;
-  document.addEventListener("input", e => { if (key(e.target)) typed.add(e.target); }, true);
+  // each box typed in, and until when its letters wait for a new box: only those typed before the page is live wait, as the old box can be gone a moment before the new
+  // one is in (its letters were dropped there, 22 Dec). Later a box that goes is really gone, and its words must not turn up in the next page's box
+  const typed = new Map(); let focused = null, telling = false;
+  const early = () => ({ page: location.href, until: "live" in document.documentElement.dataset ? 0 : performance.now() + 15000 });
+  document.addEventListener("input", e => { if (key(e.target) && !telling) typed.set(e.target, early()); }, true);
   document.addEventListener("focusin", e => { focused = e.target; }, true);
   new MutationObserver(() => {
-    for (const old of typed) {
+    for (const [old, waits] of [...typed]) {
       if (old.isConnected) continue;
-      typed.delete(old);
       const label = key(old), now = label && [...document.querySelectorAll("input[aria-label]")].find(n => n !== old && n.getAttribute("aria-label") === label);
+      if (!now && waits.page === location.href && performance.now() < waits.until) continue;
+      typed.delete(old);
       if (!now || now._tb || now.value === old.value) continue;
-      now.value = old.value; now._tbCarried = true;
+      now.value = old.value; now._tbCarried = true; typed.set(now, waits);   // (the page can be drawn once more: then from this one)
       // a plain box (not a TextBox, which asks for itself) only hears of letters through its input event: without it the button beside it stayed grey
-      setTimeout(() => { if (now.isConnected && !now._tb && now.value === old.value) now.dispatchEvent(new Event("input", { bubbles: true })); }, 0);
+      setTimeout(() => { if (now.isConnected && !now._tb && now.value === old.value) { telling = true; try { now.dispatchEvent(new Event("input", { bubbles: true })); } finally { telling = false; } } }, 0);
       if (focused === old && (document.activeElement === document.body || !document.activeElement)) { now.focus(); try { now.setSelectionRange(old.selectionStart, old.selectionEnd); } catch { } }
     }
   }).observe(document.documentElement, { childList: true, subtree: true });

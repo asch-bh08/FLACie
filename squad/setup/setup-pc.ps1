@@ -246,7 +246,8 @@ if (-not (Test-Path $wt) -and (Get-FreeGb 'C:') -lt 20 -and $tools -notmatch '^C
 $id = if (Test-Path "$Bundle\git-identity.json") { Get-Content "$Bundle\git-identity.json" -Raw | ConvertFrom-Json } else { $null }
 if ($id) { & $git -C $repo config user.name $id.name; & $git -C $repo config user.email $id.email }
 & $git -C $repo config core.longpaths true; & $git -C $repo config core.autocrlf true
-& $git -C $repo config --replace-all credential.helper ''; & $git -C $repo config --add credential.helper "!'$(& $fwd $gh)' auth git-credential"
+& $bash -c "git -C '$(& $fwd $repo)' config --replace-all credential.helper ''"   # (through bash: PowerShell drops an empty argument)
+& $git -C $repo config --add credential.helper "!'$(& $fwd $gh)' auth git-credential"
 & $git -C $repo worktree prune
 $cfg = Get-Content "$Bundle\runner.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($a in $cfg.accounts) {
@@ -272,8 +273,8 @@ if ($ok) { Say 'ready' } else { Later 'the test browser did not install; run the
 
 # ---------------------------------------------------------------- the runner
 Step 'The runner (it takes its orders from the Hub)'
-$cfg.claude = & $fwd $claude; $cfg.mainRepo = & $fwd $repo; $cfg.apkDir = & $fwd $hand; $cfg.stateDir = & $fwd "$squad\state"
-$cfg | Add-Member -Force adb (& $fwd "$sdk\platform-tools\adb.exe")
+$here = @{ claude = $claude; mainRepo = $repo; apkDir = $hand; stateDir = "$squad\state"; adb = "$sdk\platform-tools\adb.exe" }
+foreach ($k in $here.Keys) { $cfg | Add-Member -Force $k (& $fwd $here[$k]) }
 foreach ($a in $cfg.accounts) {
   $a.configDir = & $fwd "$squad\accounts\$($a.id)"; $a.worktree = & $fwd "$wt\squad-$($a.id)"; $a.area = "$($a.area)" -replace '\s*\(no phone or emulator work here\)', ''
   if ($a.env -and "$($a.env.PATH)" -match '^/') { $a.PSObject.Properties.Remove('env') }   # paths of a Linux machine

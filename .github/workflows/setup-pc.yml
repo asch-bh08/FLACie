@@ -57,10 +57,11 @@ jobs:
           Check 'the Linux paths are gone' (-not $r.accounts[2].env)
           Check 'the made-up token arrived' ($r.token -eq 'made-up')
           foreach ($t in 'git --version', 'node -v', 'npm -v', 'dotnet --version', 'javac -version', 'python -c "import PIL"', 'gh --version', 'adb version', 'bash -c true') { $o = cmd /c "call C:\FLACie-handoff\env.cmd & cd /d C:\fake & $t 2>&1"; Check "$t ($($o | Select-Object -First 1))" ($LASTEXITCODE -eq 0) }
-          $avds = @(cmd /c "call C:\FLACie-handoff\env.cmd & `"%ANDROID_HOME%\emulator\emulator.exe`" -list-avds") -match '^squad_phone_'
+          $avds = @(cmd /v:on /c "call C:\FLACie-handoff\env.cmd & !ANDROID_HOME!\emulator\emulator.exe -list-avds") -match '^squad_phone_'
           Check "the emulators are made ($($avds -join ', '))" ($avds.Count -eq $pc.phoneSlots)
-          Check 'the browser is there' ([bool](cmd /c "call C:\FLACie-handoff\env.cmd & dir /b `"%PLAYWRIGHT_BROWSERS_PATH%`"" | Select-String chromium))
-          Check 'heavy.ps1 runs a command with quotes' ("$(powershell -NoProfile -ExecutionPolicy Bypass -File C:\FLACie-handoff\heavy.ps1 -Dir C:\fake -Lane main -Cmd 'echo "a b"')" -match 'a b|old heavy')
+          Check 'the browser is there' ([bool](cmd /v:on /c "call C:\FLACie-handoff\env.cmd & dir /b !PLAYWRIGHT_BROWSERS_PATH!" | Select-String chromium))
+          Check 'heavy.ps1 runs a command with quotes' ("$(powershell -NoProfile -ExecutionPolicy Bypass -File C:\FLACie-handoff\heavy.ps1 -Dir C:\fake -Lane main -Cmd 'echo \"a b\"')" -match '"a b"|old heavy')
+          $h = @(cmd /c "call C:\FLACie-handoff\env.cmd & git -C $repo config --local --get-all credential.helper"); Check "only the GitHub tool signs git in ($($h -join ' | '))" ($h.Count -eq 2 -and $h[0] -eq '' -and $h[1] -match 'gh\.exe')
           Check 'private notes are not seen by git' (-not (cmd /c "call C:\FLACie-handoff\env.cmd & git -C $repo status --porcelain"))
           if ($env:KIND -eq 'old') {
             Check 'the old project is as it was' ((Get-Content C:\FLACie\old.txt) -eq 'old' -and @(Get-ChildItem C:\FLACie -Force).Count -eq 1 -and @(Get-ChildItem C:\wt\squad-a1 -Force).Count -eq 1)
@@ -73,4 +74,4 @@ jobs:
           $sw = [Diagnostics.Stopwatch]::StartNew(); $before = Get-Content C:\FLACie-handoff\pc.json -Raw
           cmd /c "C:\unzipped\FLACie-setup-test-pc\setup.cmd -NoSignIn -Branch $($env:GITHUB_REF -replace '^refs/heads/', '') < nul"
           "$([int]$sw.Elapsed.TotalSeconds) s"; $n = ([regex]::Matches((Get-Content C:\FLACie-handoff\setup.log -Raw), '(?m)^READY')).Count
-          if ($n -lt 2 -or (Get-Content C:\FLACie-handoff\pc.json -Raw) -ne $before) { Write-Host "::error title=setup::the second run ($n)"; exit 1 }
+          if ($n -lt 2 -or (Get-Content C:\FLACie-handoff\pc.json -Raw) -ne $before -or @(cmd /c "call C:\FLACie-handoff\env.cmd & git -C $(($before | ConvertFrom-Json).repo) config --local --get-all credential.helper").Count -ne 2) { Write-Host "::error title=setup::the second run ($n)"; exit 1 }

@@ -123,7 +123,7 @@ class ClassicTheme(
             val vw = Gfx.text(c, v, right, y + 17f, 12f, if (sel) 0xFFFFFFFF.toInt() else 0xFF5A5A5F.toInt(), Gfx.SANS, Paint.Align.RIGHT, maxW = w * 0.45f)
             right -= vw + 8f
         }
-        Gfx.text(c, item.title, x, y + 17.5f, 15f, fg, Gfx.SANS, maxW = right - x)
+        Gfx.text(c, item.title, x, y + 17.5f, 15f, fg, Gfx.SANS_MED, maxW = right - x)
     }
 
     override fun listRight(page: ListPage): Float = if (hasArtPane(page)) W * 0.55f else W

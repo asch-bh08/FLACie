@@ -63,7 +63,7 @@ class IpodView(context: Context) : View(context) {
         }
     }
 
-    private var theme: IpodTheme = Themes.create(prefs)
+    private var theme: IpodTheme = newTheme()
     private val menu = MenuBuilder(app) { row -> applyTheme(row) }
     private val nav = Navigator(theme.buildRoot(menu))
 
@@ -185,10 +185,13 @@ class IpodView(context: Context) : View(context) {
         setBrightness(-1f)
     }
 
+    /** The chosen iPod, in its own faces. */
+    private fun newTheme(): IpodTheme { com.ipodemu.theme.Gfx.useFaces(context, Themes.model(prefs.model).family); return Themes.create(prefs) }
+
     /** Rebuilds the skin from prefs and lands back in Settings on the row that was just changed. */
     private fun applyTheme(row: String) {
         app.ui.refreshFromPrefs()
-        theme = Themes.create(prefs)
+        theme = newTheme()
         computeLayout()
         val settings = menu.settingsPage()
         nav.reset(theme.buildRoot(menu), listOf(settings))

@@ -20,10 +20,21 @@ object Gfx {
     private val path = Path()
     private val src = android.graphics.Rect()
 
-    val SANS: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    val SANS_MED: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    val SANS_BOLD: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
-    val MONO_BOLD: Typeface = Typeface.create("monospace", Typeface.BOLD)
+    // The faces of the iPod on screen, the same ones the web's iPods use (owner, 21 Dec, 3v0): Source Sans 3 (Myriad's near cousin) on the video iPods,
+    // Arimo (Helvetica's twin) on the classic and the nanos, Chicago on the black-and-white screens. [useFaces] sets them; until then, Android's own.
+    var SANS: Typeface = Typeface.create("sans-serif", Typeface.NORMAL); private set
+    var SANS_MED: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); private set
+    var SANS_BOLD: Typeface = Typeface.create("sans-serif", Typeface.BOLD); private set
+    var MONO_BOLD: Typeface = Typeface.create("monospace", Typeface.BOLD); private set
+
+    fun useFaces(ctx: android.content.Context, family: Family) {
+        fun face(id: Int, old: Typeface) = try { androidx.core.content.res.ResourcesCompat.getFont(ctx, id) ?: old } catch (_: Exception) { old }
+        val f = com.ipodemu.R.font.ipod_helvetica_bold
+        if (family == Family.VIDEO) {
+            SANS = face(com.ipodemu.R.font.ipod_myriad_regular, SANS); SANS_MED = face(com.ipodemu.R.font.ipod_myriad_semibold, SANS_MED); SANS_BOLD = face(com.ipodemu.R.font.ipod_myriad_bold, SANS_BOLD)
+        } else { SANS = face(com.ipodemu.R.font.ipod_helvetica_regular, SANS); SANS_MED = face(f, SANS_MED); SANS_BOLD = face(f, SANS_BOLD) }
+        if (family == Family.MONO) MONO_BOLD = face(com.ipodemu.R.font.ipod_chicago, MONO_BOLD)
+    }
 
     private fun reset(color: Int, style: Paint.Style = Paint.Style.FILL) {
         p.shader = null; p.color = color; p.style = style; p.strokeWidth = 1f; p.textScaleX = 1f

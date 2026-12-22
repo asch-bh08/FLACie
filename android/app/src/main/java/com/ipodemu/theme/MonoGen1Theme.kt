@@ -35,14 +35,14 @@ class MonoGen1Theme(
     override val cardDim = 0xFF4C5340.toInt()
     override val cardAccent = 0xFF15190F.toInt()
     override val cardOnInk = 0xFFCFD6BE.toInt()
-    override val headerH = 16f
-    override val rowH = 14f
+    override val headerH = 18f
+    override val rowH = 16f
 
     private val W: Float get() = logicalW
     private val H: Float get() = logicalH
     private val LCD = 0xFFCFD6BE.toInt()
     private val INK = 0xFF15190F.toInt()
-    private val FONT = 11f
+    private val FONT = 16f   // Chicago 12 on its own pixels, as on the web
 
     override fun buildRoot(b: MenuBuilder): ListPage = b.rootPage {
         b.statusItems() + listOf(
@@ -96,17 +96,17 @@ class MonoGen1Theme(
         // Time in Title (Settings > Appearance > Display) puts a real clock string ("11:57 AM") in this header; the
         // design width here (160) is a real 1st-4th-gen iPod's, which never had a header clock. Measure it first and
         // shrink the centred title so the two can never collide (was overlapping unreadably).
-        val clockW = ctx.status.clock?.let { Gfx.text(c, it, W - 26f, 12f, FONT, LCD, Gfx.MONO_BOLD, Paint.Align.RIGHT, aa = false) } ?: 0f
+        val clockW = ctx.status.clock?.let { Gfx.text(c, it, W - 26f, 13f, FONT, LCD, Gfx.MONO_BOLD, Paint.Align.RIGHT, aa = false) } ?: 0f
         if (clockW > 0f) {
             // A wide "h:mm a" clock can eat most of this 160px header on its own; keeping the title pinned at the
             // true centre left it nowhere to go. Recentre it in whatever space is actually free of the clock instead.
             val leftBound = 22f; val rightBound = (W - 26f - clockW - 6f).coerceAtLeast(leftBound + 20f)
-            t(c, title, (leftBound + rightBound) / 2, 12f, INK, Paint.Align.CENTER, (rightBound - leftBound).coerceAtLeast(20f))
-        } else t(c, title, W / 2, 12f, INK, Paint.Align.CENTER, 100f)
+            t(c, title, (leftBound + rightBound) / 2, 13f, INK, Paint.Align.CENTER, (rightBound - leftBound).coerceAtLeast(20f))
+        } else t(c, title, W / 2, 13f, INK, Paint.Align.CENTER, 100f)
         Gfx.line(c, 0f, headerH - 1f, W, headerH - 1f, INK, 1f)
         if (ctx.status.playing) Gfx.triangle(c, 4f, headerH / 2 - 0.5f, 7f, INK)
         Gfx.battery(c, W - 3f, headerH / 2 - 0.5f, ctx.status.battery, ctx.status.charging, INK, INK)
-        ctx.status.clock?.let { t(c, it, W - 26f, 12f, INK, Paint.Align.RIGHT) }
+        ctx.status.clock?.let { t(c, it, W - 26f, 13f, INK, Paint.Align.RIGHT) }
     }
 
     private fun drawList(c: Canvas, page: ListPage, ctx: DrawCtx) {
@@ -123,12 +123,12 @@ class MonoGen1Theme(
             val fg = if (sel) LCD else INK
             if (sel) Gfx.rect(c, 0f, y, W - 6f, y + rowH, INK)
             var x = 3f
-            if (item.checked != null) { if (item.checked.invoke()) t(c, "✓", x, y + 11f, fg); x = 12f }
+            if (item.checked != null) { if (item.checked.invoke()) t(c, "✓", x, y + 12f, fg); x = 12f }
             var right = W - 10f
-            if (item.chevron) { t(c, ">", right, y + 11f, fg, Paint.Align.RIGHT); right -= 9f }
+            if (item.chevron) { t(c, ">", right, y + 12f, fg, Paint.Align.RIGHT); right -= 9f }
             val v = item.value?.invoke() ?: if (page.kind == Kind.MEMOS) item.subtitle else null
-            if (v != null) { val vw = t(c, v, right, y + 11f, fg, Paint.Align.RIGHT, 70f); right -= vw + 4f }
-            t(c, item.title, x, y + 11f, fg, maxW = right - x)
+            if (v != null) { val vw = t(c, v, right, y + 12f, fg, Paint.Align.RIGHT, 70f); right -= vw + 4f }
+            t(c, item.title, x, y + 12f, fg, maxW = right - x)
         }
         c.restore()
         // scrollbar
@@ -149,11 +149,11 @@ class MonoGen1Theme(
         val tr = np.track
         val dy = ((H - 128f) / 2f).coerceAtLeast(0f)   // tall screens: centre the block instead of leaving the bottom empty
         if (tr != null) {
-            t(c, tr.title, W / 2, 44f + dy, INK, Paint.Align.CENTER, W - 8f)
-            if (tr.artist.isNotEmpty()) t(c, tr.artist, W / 2, 60f + dy, INK, Paint.Align.CENTER, W - 8f)
-            if (tr.album.isNotEmpty()) t(c, tr.album, W / 2, 76f + dy, INK, Paint.Align.CENTER, W - 8f)
+            t(c, tr.title, W / 2, 47f + dy, INK, Paint.Align.CENTER, W - 8f)
+            if (tr.artist.isNotEmpty()) t(c, tr.artist, W / 2, 63f + dy, INK, Paint.Align.CENTER, W - 8f)
+            if (tr.album.isNotEmpty()) t(c, tr.album, W / 2, 79f + dy, INK, Paint.Align.CENTER, W - 8f)
         }
-        if (np.count > 1) t(c, "${np.index + 1} of ${np.count}", W / 2, 30f + dy, INK, Paint.Align.CENTER)
+        if (np.count > 1) t(c, "${np.index + 1} of ${np.count}", W / 2, 31f + dy, INK, Paint.Align.CENTER)
         val by = 100f + dy
         if (np.hudActive && np.mode == NowPlayingPage.Mode.VOLUME) {
             Gfx.speaker(c, 6f, by + 2f, 10f, INK, false)

@@ -72,6 +72,8 @@ object DesignFonts {
         Font(R.font.archivo_variable, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800))),   // the lyrics (tokens: 800)
     )
     val mono = FontFamily(Font(R.font.dm_mono_regular, FontWeight.Normal), Font(R.font.dm_mono_medium, FontWeight.Medium))
+    /** The iPod skins' face: Arimo, the same as the web's iPods. */
+    val ipod = FontFamily(Font(R.font.ipod_helvetica_regular, FontWeight.Normal), Font(R.font.ipod_helvetica_bold, FontWeight.Bold))
 }
 
 /** A heading in the serif with its last word in italics, the design's signature (the split is SleeveText.split, shared with the player). */

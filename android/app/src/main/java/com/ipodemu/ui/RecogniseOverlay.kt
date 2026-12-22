@@ -176,8 +176,11 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
         addView(content)
     }
 
+    /** FLACie's own faces, as everywhere in the app (3v0). */
+    private fun face(id: Int, old: Typeface): Typeface = try { androidx.core.content.res.ResourcesCompat.getFont(ctx, id) ?: old } catch (_: Exception) { old }
+
     private fun logo() = TextView(ctx).apply {
-        text = "F"; gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 16f; typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        text = "F"; gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 16f; typeface = face(com.ipodemu.R.font.instrument_serif_regular, Typeface.SERIF)
         background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(0xFF, 0x5C, 0x7A), Color.rgb(0x6C, 0x4C, 0xFF))).apply { cornerRadius = 11f * dp }
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -185,8 +188,8 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
     /** A title in FLACie's italic serif over a smaller line; both roll when too long, never cut with "…" (owner, 7 Dec). */
     private fun texts(title: String, line: String, size: Float) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        addView(rolling(title, size, Typeface.create(Typeface.SERIF, Typeface.ITALIC), ink))
-        addView(rolling(line, 12f, Typeface.DEFAULT, Color.argb(0xC0, 0xF4, 0xEF, 0xE6)))
+        addView(rolling(title, size, face(com.ipodemu.R.font.instrument_serif_italic, Typeface.create(Typeface.SERIF, Typeface.ITALIC)), ink))
+        addView(rolling(line, 12f, face(com.ipodemu.R.font.archivo_variable, Typeface.DEFAULT), Color.argb(0xC0, 0xF4, 0xEF, 0xE6)))
     }
 
     private fun rolling(s: String, size: Float, face: Typeface, color: Int) = TextView(ctx).apply {
@@ -195,7 +198,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
     }
 
     private fun button(label: String, main: Boolean, click: () -> Unit) = TextView(ctx).apply {
-        text = label; gravity = Gravity.CENTER; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
+        text = label; gravity = Gravity.CENTER; textSize = 13f; typeface = Typeface.create(face(com.ipodemu.R.font.archivo_variable, Typeface.DEFAULT), 700, false)
         setTextColor(if (main) Color.rgb(0x1A, 0x12, 0x0C) else ink)
         // shrinks a little before it would cut a word, and may take two lines
         maxLines = 2

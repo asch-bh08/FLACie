@@ -26,10 +26,10 @@ class CrashActivity : Activity() {
         window.statusBarColor = ground; window.navigationBarColor = ground
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(ground); setPadding(dp(24), dp(24), dp(24), dp(24))
-            addView(TextView(context).apply { text = "FLACie hit an error."; textSize = 28f; typeface = Typeface.SERIF; setTextColor(ink); gravity = Gravity.CENTER })
-            addView(TextView(context).apply { text = "Your music and playlists are safe."; textSize = 15f; setTextColor(0xFFB8AFA0.toInt()); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(24)) })
+            addView(TextView(context).apply { text = "FLACie hit an error."; textSize = 28f; typeface = face(com.ipodemu.R.font.instrument_serif_regular, Typeface.SERIF); setTextColor(ink); gravity = Gravity.CENTER })
+            addView(TextView(context).apply { text = "Your music and playlists are safe."; textSize = 15f; typeface = face(com.ipodemu.R.font.archivo_variable, Typeface.DEFAULT); setTextColor(0xFFB8AFA0.toInt()); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(24)) })
             addView(Button(context).apply {
-                text = "Go back home"; isAllCaps = false; textSize = 16f; setTextColor(0xFF1A1208.toInt()); minHeight = dp(52); setPadding(dp(24), 0, dp(24), 0); stateListAnimator = null
+                text = "Go back home"; isAllCaps = false; typeface = face(com.ipodemu.R.font.archivo_variable, Typeface.DEFAULT); textSize = 16f; setTextColor(0xFF1A1208.toInt()); minHeight = dp(52); setPadding(dp(24), 0, dp(24), 0); stateListAnimator = null
                 background = GradientDrawable().apply { cornerRadius = 14 * d; setColor(0xFFEC7A4E.toInt()) }
                 setOnClickListener {
                     startActivity(Intent(this@CrashActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); finish()
@@ -37,6 +37,8 @@ class CrashActivity : Activity() {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(52)))
         })
     }
+
+    private fun face(id: Int, old: Typeface): Typeface = try { androidx.core.content.res.ResourcesCompat.getFont(this, id) ?: old } catch (_: Exception) { old }
 
     companion object {
         fun isItsProcess(): Boolean = android.os.Build.VERSION.SDK_INT >= 28 && Application.getProcessName().endsWith(":crash")

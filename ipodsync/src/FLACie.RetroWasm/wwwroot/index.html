@@ -7,10 +7,23 @@
     <base href="/" />
     <title>FLACie Retro</title>
     <!-- FLACie.Server's own styles and scripts (linked into this project: FLACie.RetroWasm.csproj) -->
+    <link rel="stylesheet" href="fonts/ls/fonts.css" />
+    <!-- what the web page has from app.css and the kit, which this page does not load: the letters, the box and the shared colours (3t9) -->
+    <style>
+        :root { --font: "Archivo", system-ui, Roboto, sans-serif; --sans: 'Archivo', system-ui, sans-serif; --mono: 'DM Mono', ui-monospace, monospace; --bg: #101416; --ink: #f4efe6; --dim: #a9a6b3; --faint: #6f6c78; --line: #2a2a33;
+            --surface: #15151a; --surface-2: #1e1e25; --surface-3: #282832; --accent: #ff4d73; --j-spring: cubic-bezier(.34, 1.56, .64, 1); --k-r-btn: 16px; --i-line: #f4efe62a; }
+        * { box-sizing: border-box; }
+        body { color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+        button, input { font: inherit; color: inherit; }
+        .cover { position: relative; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: linear-gradient(135deg, #24242c, #18181e); }
+        .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; pointer-events: none; user-select: none; }
+        .cover-ph { color: var(--faint); display: grid; place-items: center; }
+    </style>
     <link rel="stylesheet" href="ipod.css" />
     <link rel="stylesheet" href="ipod-touch.css" />
     <link rel="stylesheet" href="desk.css" />
     <link rel="stylesheet" href="retro.css" />
+    <link rel="stylesheet" href="design-j-retro.css" />
     <style>html, body { margin: 0; height: 100%; background: #0b0b0e; overflow: hidden; }</style>
     <!-- the desk's spare height (desk.css): registered in FLACie.Server's app.css, which this page does not load -->
     <style>@property --gap { syntax: "<length>"; inherits: true; initial-value: 0px; }</style>

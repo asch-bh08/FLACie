@@ -693,8 +693,14 @@ private fun SettingsIndexRow(glyph: Glyph, name: String, value: String?, onClick
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).lively().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         GlyphIcon(glyph, Modifier.size(22.dp), sc.accent)
-        KitTxt(name, KitStyle.BODY, ipod = 13f, color = sc.onBg, weight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
-        if (value != null) KitTxt(value, KitStyle.SMALL, ipod = 11f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.widthIn(max = 150.dp))
+        // big text on a narrow phone: the value goes under the name, or "Appearance" broke in the middle of the word (S22 at 1.3, 3r7)
+        val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+        val under = value != null && SettingsFit.stack(minOf(cfg.screenWidthDp, 620).toFloat(), cfg.fontScale, value.length, 0, true)
+        Column(Modifier.weight(1f)) {
+            KitTxt(name, KitStyle.BODY, ipod = 13f, color = sc.onBg, weight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2)
+            if (under) KitTxt(value!!, KitStyle.SMALL, ipod = 11f, color = sc.onBgDim, maxLines = 2)
+        }
+        if (value != null && !under) KitTxt(value, KitStyle.SMALL, ipod = 11f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.widthIn(max = 150.dp))
         GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), sc.onBgDim)
     }
 }

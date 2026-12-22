@@ -88,7 +88,8 @@ await sleep(5000);
 
 // a song playing, so the mini player is there: Library > Songs, the first row
 await tapNav('Library'); await sleep(1800);
-{ const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+// (its tile is a scroll or two down)
+for (let i = 0; i < 6; i++) { const chip = (await dumpSure()).find((n) => /^Songs$/.test(label(n)) && n.cy > 300 && n.cy < 2000); if (chip) { tapNode(chip); await sleep(2500); break; } sh('input swipe 540 1600 540 1000 400'); await sleep(1200); }
 { const u = await dumpSure(); const row = u.find((n) => /^Song \d+$/.test(label(n)) && n.cy > 500 && n.cy < 1900); if (row) { tapAt(500, row.cy); await sleep(3000); } else say('-', 'setup', 'broke', 'no song row to play'); }
 
 /** The checks on one screen. */

@@ -267,8 +267,8 @@ object LyricsFit {
     const val PANE_MAX = 40f
     const val CARD_MAX = 32f
 
-    fun sp(big: Boolean, synced: Boolean, fontScale: Float = 1f): Float {
-        val base = if (big) 30f else if (synced) 24f else 20f
+    fun sp(big: Boolean, @Suppress("UNUSED_PARAMETER") synced: Boolean, fontScale: Float = 1f): Float {
+        val base = if (big) 30f else 24f   // words without times are as large as timed ones, as on the web (3l4)
         val cap = if (big) PANE_MAX else CARD_MAX
         return min(base, cap / fontScale.coerceAtLeast(.85f))
     }

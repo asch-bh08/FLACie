@@ -51,6 +51,8 @@ const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); fail(String(re));
 };
 const library = () => tap(/^(Library|Explore)$/, 1800);
+// the thing is found first, then pressed: reading the screen takes longer than the message lasts
+const saying = async (re, press) => { await sleep(1500); const n = (dump() || []).filter((x) => re.test(label(x))).pop(); if (!n) fail(String(re)); press(n); await sleep(500); shot(path.join(arg('shots', '.'), 'phone.png')); console.log('done'); process.exit(0); };
 const go = {
   home: async () => { }, library,
   // Home's rows under the picks: down until a shelf's own line is in the upper half
@@ -62,6 +64,9 @@ const go = {
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   audiotest: async () => { await go.settings(); await tap(/^About/); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 900 540 1500 250'); await tap(/^Audio test/); },
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },
+  // a short message (3s5), pictured while it is on: Now Playing's after a like, the bar's after a long press on its play button
+  'says-chip': async () => { await go.playing(); await saying(/^Like$/, (n) => tapNode(n)); },
+  'says-bar': async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await saying(/^(Pause|Play)$/, (n) => sh(`input swipe ${n.cx} ${n.cy} ${n.cx} ${n.cy} 900`)); },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);
 await go[PAGE](); await sleep(2000);

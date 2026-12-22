@@ -48,8 +48,8 @@ internal fun SaysChip(text: String, glyph: Glyph, bg: Color, fg: Color, end: Str
     Row(Modifier.saysIn(text).clip(RoundedCornerShape(Kit.rFormat)).background(bg).let { if (onClick != null) it.clickable(onClickLabel = does, onClick = onClick).heightIn(min = 44.dp) else it }
         .padding(start = 9.dp, end = if (end != null) 6.dp else 10.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GlyphIcon(glyph, Modifier.size(17.dp), fg)
-        KitTxt(text, KitStyle.SMALL, Modifier.weight(1f, fill = false), ipod = 14f, weight = FontWeight.SemiBold, color = fg, maxLines = 3)
-        if (end != null) KitTxt(end, KitStyle.SMALL, Modifier.clip(RoundedCornerShape(8.dp)).background(fg.copy(alpha = .16f)).padding(horizontal = 10.dp, vertical = 7.dp), ipod = 13f, weight = FontWeight.Bold, color = fg)
+        KitTxt(text, KitStyle.SMALL, modifier = Modifier.weight(1f, fill = false), ipod = 14f, weight = FontWeight.SemiBold, color = fg, maxLines = 3)
+        if (end != null) KitTxt(end, KitStyle.SMALL, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(fg.copy(alpha = .16f)).padding(horizontal = 10.dp, vertical = 7.dp), ipod = 13f, weight = FontWeight.Bold, color = fg)
     }
 
 /** The bar's second line while it says something; a longer message has the title's line too ([lines]), so nothing of it is cut. */
@@ -57,5 +57,5 @@ internal fun SaysChip(text: String, glyph: Glyph, bg: Color, fg: Color, end: Str
 internal fun SaysLine(text: String, glyph: Glyph, colour: Color, modifier: Modifier = Modifier, lines: Int = 1) =
     Row(modifier.saysIn(text), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         GlyphIcon(glyph, Modifier.size(16.dp), colour)
-        KitTxt(text, KitStyle.SMALL, Modifier.weight(1f, fill = false), ipod = 13f, weight = FontWeight.SemiBold, color = colour, maxLines = lines)
+        KitTxt(text, KitStyle.SMALL, modifier = Modifier.weight(1f, fill = false), ipod = 13f, weight = FontWeight.SemiBold, color = colour, maxLines = lines)
     }

@@ -128,7 +128,6 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
                 Txt(t.title, size = 14f, weight = FontWeight.SemiBold)
                 DjCaptionOr(snap.djCaption) { Txt(t.artist.ifEmpty { t.album }, size = 12f, color = sc.onBgDim) }
                 if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 10.5f) else DownloadTagLine(t, size = 10.5f) }
-                }
             }
             // the round buttons stay small in the slim bar, but each takes a 48 dp touch
             snap.dj?.let { on ->
@@ -571,6 +570,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     if (fit.chip && said == null && away == null) FormatChip(remember(t.path) { trackExt(t) })
                 }
                 if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f) else DownloadTagLine(t, size = 11f) }
+                }
             }
             if (fit.devices) IconAction(Glyph.DEVICES, "Devices", { app.ui.devicesOpen = true }, tint = sc.accent)
             // talk to the DJ from anywhere, as the web's player bar (not there without FLACie Web)

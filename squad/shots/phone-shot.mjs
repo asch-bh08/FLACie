@@ -1,5 +1,5 @@
 // A picture of one page of the phone app, on the Android emulator of the Windows PC, against the mock library.
-//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|settings|playing|audiotest --out file.jpg [--apk app.apk]
+//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|settings|playing|audiotest|says-chip|says-bar --out file.jpg [--apk app.apk]
 // Without --apk: the newest one built in this worktree (cd android && ./gradlew.bat :app:assembleRelease -q). Waits its turn in heavy.ps1's phone lane.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
 import { spawnSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { Refused, cli, sleep } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), tools = path.join(root, 'ipodsync', 'tools', 'loadtest');
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
-const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'settings', 'playing', 'audiotest'];
+const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'settings', 'playing', 'audiotest', 'says-chip', 'says-bar'];
 
 /** No emulator here: the runner asks the PC that has one, through the hub, and puts the picture in the shot folder. */
 async function ask(page, out) {

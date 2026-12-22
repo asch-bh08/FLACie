@@ -20,10 +20,9 @@ else
         <Cover ArtKey="@(g.ArtKey)" Class="detail-cover" />
         <div class="detail-text">
             @* each kind of page says what it is, with its own icon (owner, 21 Dec, 3m0: "…") *@
-            <p class="eyebrow k-label page-kind"><Icon Name="albums" Size="15" />Album@(head.Year > 0 ? $" · {head.Year}" : "")</p>
             <h1 class="k-title">@Title(g.Name)</h1>
             <p class="detail-artist"><a href="/artist/@Uri.EscapeDataString(head.AlbumArtist)">@head.AlbumArtist</a></p>
-            <p class="detail-facts">@Facts(g.Tracks, head.Year, rows.Count + waiting.Count)</p>
+            <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(g.Tracks, head.Year, rows.Count + waiting.Count)</p>
             <PageButtons SaveWord="Save album" Songs="g.Tracks" Context="@g.Name" RadioFrom="@head.AlbumArtist" Have="rows.Count" Of="rows.Count + waiting.Count"
                          OnDownload="@(missing > 0 && Downloads.Ready(Session) ? () => { FetchAll(waiting); return Task.CompletedTask; } : null)"
                          After="@([new("-", "-", () => Task.CompletedTask), new("artists", $"Go to {head.AlbumArtist}", () => { Nav.NavigateTo("/artist/" + Uri.EscapeDataString(head.AlbumArtist)); return Task.CompletedTask; })])" />

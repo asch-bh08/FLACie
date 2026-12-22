@@ -438,7 +438,6 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                 val s by animateFloatAsState(if (shownIn) 1f else .82f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "cover")
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true, covers = headCovers)
-                    MonoLabel("RADIO STATION · NEVER ENDS", size = 11f, color = sc.onBgDim)
                     SerifTitle(st.name, maxLines = 3)
                     KitTxt((if (st.lists > 0) "From ${st.lists} playlists" else "From your library") + ", ${st.songs.size} songs. Every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

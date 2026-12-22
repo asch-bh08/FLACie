@@ -213,8 +213,23 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
 /** A page's radio, in its ⋯ with what it does (3m2), the same words as the web's. */
 object PageRadio { const val LABEL = "Start a radio"; const val WHAT = "Plays songs like these from your library, on and on" }
 
-/** The small label over a page's title, saying what kind of page it is: "Album · 2017", "Playlist · by you", "Liked songs" (3m0, the web's). */
+/** What kind of page it is: "Album · 2017", "Playlist · by you", "Liked songs" (3m0, the web's). Shown as its icon in the line of facts under the title,
+ *  never as small words over it (owner, 21 Dec, 3n5); the words are what a screen reader says. */
 object PageKind {
+    fun glyph(kind: String): Glyph = when {
+        kind.startsWith("Album") -> Glyph.ALBUM
+        kind.startsWith("Artist") -> Glyph.ARTIST
+        kind == "Liked songs" -> Glyph.HEART_FILLED
+        kind == "History" -> Glyph.CLOCK
+        kind.startsWith("New in") -> Glyph.DOWNLOADED
+        kind == "Genre" || kind == "Mix" || kind == "Made for you" -> Glyph.NOTE
+        else -> Glyph.LIST
+    }
+    /** The facts with what the kind adds to them ("by you", where a playlist is from), once: an album's year is in its facts already. */
+    fun facts(kind: String, facts: String): String {
+        val more = kind.substringAfter(" · ", "")
+        return if (more.isEmpty() || facts.split(" · ").any { it == more }) facts else listOf(facts, more).filter { it.isNotEmpty() }.joinToString(" · ")
+    }
     fun label(kind: DetailKind, year: Int, mine: Boolean): String = when (kind) {
         DetailKind.ALBUM -> if (year > 0) "Album · $year" else "Album"; DetailKind.ARTIST -> "Artist"; DetailKind.GENRE -> "Genre"
         DetailKind.FOLDER -> "Playlist"; DetailKind.USER -> if (mine) "Playlist · by you" else "Playlist"
@@ -1638,9 +1653,8 @@ private fun HeroButtons(cols: SleeveColours, last: Track?, onShuffleAll: () -> U
         .padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         ArtImage(last.artKey, Modifier.size(60.dp), corner = 12.dp)
         Column(Modifier.weight(1f)) {
-            MonoLabel(if (playingIt) "Playing now" else "Carry on", color = Color(cols.main))
             KitTxt(last.title, KitStyle.BODY, ipod = 18f, weight = FontWeight.Bold, maxLines = 1)
-            KitTxt(last.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
+            KitTxt((if (playingIt) "Playing now · " else "Carry on · ") + last.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
         }
         Box(Modifier.size(48.dp).clip(CircleShape).background(Color(cols.main)), contentAlignment = Alignment.Center) {
             GlyphIcon(if (playingIt) Glyph.PAUSE else Glyph.PLAY, Modifier.size(20.dp), Color(DesignColour.readableOn(cols.main)))
@@ -2524,7 +2538,7 @@ private fun DetailFullPage(
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
-            if (facts.isNotEmpty()) MonoLabel(facts, size = 13f, upper = false, maxLines = 3)
+            KindFacts(kindLabel, facts, size = 13f, upper = false, maxLines = 3)
             // the DJ on this playlist: a chip, its word says its state
             if (userId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, full = true)
             // a playlist from the server keeps itself up to date once kept (the hand-made one has this on its Edit page)
@@ -2754,13 +2768,12 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (kind.isNotEmpty()) MonoLabel(kind)
             SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 3)
             // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
             val artistName = remember(tracks, kind) { if (kind == "Album") tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
             if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
-            if (line2.isNotEmpty()) Label(line2, Modifier.padding(top = 2.dp), maxLines = 2)
+            KindFacts(kind, line2, Modifier.padding(top = 2.dp), size = 13f, upper = false, maxLines = 2)
         }
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings). Icons only, in one row with
         // Share (owner, 28 Nov: "…"), Play the widest; as the web's album, artist and genre pages
@@ -2885,8 +2898,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     }
                 } else ArtImage(art, Modifier.size(side).coverShadow(12.dp, 14.dp), corner = 16.dp)
                 Column(Modifier.widthIn(min = 150.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (kind.isNotEmpty()) PopGroup(kind, look.accent)
                     KitTxt(title, KitStyle.BODY, ipod = if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
+                    KindFacts(kind, "")
                     if (tracks.isNotEmpty()) {
                         IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) },
                             Modifier.fillMaxWidth().then(if (wide) Modifier.widthIn(max = 360.dp) else Modifier), iconSize = 26.dp)
@@ -2936,9 +2949,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         else Row(Modifier.entranceRise(since, 0), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(art, Modifier.size(if (cfg.screenWidthDp >= 600) 160.dp else 104.dp).coverShadow(12.dp, 14.dp), corner = 14.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (kind.isNotEmpty()) MonoLabel(kind)
                 SerifTitle(title, size = minOf(DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), if (title.length > 18) 24f else 30f), maxLines = 3)
-                if (facts.isNotEmpty()) MonoLabel(facts, maxLines = 2)
+                KindFacts(kind, facts, maxLines = 2)
             }
         }
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
@@ -4083,7 +4095,6 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             if (t.artKey == null && fallbackArtUrl != null) RemoteArtImage(fallbackArtUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
             else ArtImage(t.artKey, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MonoLabel("Top result", color = sc.onBg.copy(alpha = .8f))
                 SerifTitle(t.title, size = if (t.title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
                 KitTxt(listOf(t.artist, shownAlbum ?: t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
             }
@@ -4123,10 +4134,9 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
             RemoteArtImage(artUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // one catalog (owner, 10 Dec night: "not 'download'"): a tap plays it whether or not it is in the library, as the web's card
-                // "…" by the label too, as the web's top result (parity list, 11 Dec)
-                MonoLabel(if (owned) "Top result · In your library" else "Top result", color = sc.onBg.copy(alpha = .8f))
                 SerifTitle(title, size = if (title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
-                KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
+                // "In your library" too, as the web's top result (parity list, 11 Dec), after the artist
+                KitTxt(artist + if (owned) " · In your library" else "", KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4684,7 +4694,6 @@ private fun AdminGuideCard(nav: PlayerNav) {
     if (done) return
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x14FFFFFF)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        KitTxt("FOR THE SERVER'S ADMIN", KitStyle.LABEL, ipod = 12f, color = sc.accent)
         SerifTitle("Setting up FLACie", size = 28f, italicWords = 1)
         val steps = listOf(
             Triple("Your music", "Add a NAS or check where songs come from.", "Library settings" to { nav.push(Screen.Settings) }),

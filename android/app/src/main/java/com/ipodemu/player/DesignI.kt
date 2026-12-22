@@ -116,6 +116,17 @@ fun MonoLabel(text: String, modifier: Modifier = Modifier, size: Float = 11f, co
     )
 }
 
+/** The line of facts under a page's title, the page's kind as its icon first (3n5: no small words over a title), as the web's .kind-mark. */
+@Composable
+fun KindFacts(kind: String, facts: String, modifier: Modifier = Modifier, size: Float = 11f, upper: Boolean = true, maxLines: Int = 2) {
+    val words = PageKind.facts(kind, facts)
+    if (kind.isEmpty() && words.isEmpty()) return
+    Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (kind.isNotEmpty()) GlyphIcon(PageKind.glyph(kind), Modifier.padding(top = 1.dp).size((size + 4).dp).semantics { contentDescription = kind.substringBefore(" · ") }, LocalScheme.current.accent)
+        if (words.isNotEmpty()) MonoLabel(words, size = size, upper = upper, maxLines = maxLines)
+    }
+}
+
 /** An outlined chip; the chosen one is filled with the ink (the kit's SmallButton, kept under this name for the screens that use it). */
 @Composable
 fun DesignChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Glyph? = null, padX: Dp = KitTokens.chipPadX, textSp: Float = KitTokens.CHIP_TEXT) =

@@ -56,7 +56,6 @@ fun JamScreen() {
             // what plays, big on its own cover (owner, 30 Nov: "…"; the web's jam-now)
             val snap = rememberSnap(app.player, app.prefs)
             if (snap.track == null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(sc.card).padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                KitTxt(if (jam.inJam) "PLAYING FOR EVERYONE" else "PLAYING NOW", KitStyle.LABEL, ipod = 12f, color = sc.accent)
                 Title("Nothing playing yet", color = Color.White, maxLines = 2)
                 Body("Play a song and it plays for the whole Jam.", color = Color(0xCCFFFFFF), maxLines = 3)
             }
@@ -65,9 +64,8 @@ fun JamScreen() {
                     ArtImage(t.artKey, Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xDD000000))))
                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        KitTxt(if (jam.inJam) "PLAYING FOR EVERYONE" else "PLAYING NOW", KitStyle.LABEL, ipod = 12f, color = sc.accent)
                         Title(t.title, color = Color.White, maxLines = 2)
-                        Body(t.artist, color = Color(0xCCFFFFFF), maxLines = 1)
+                        Body(t.artist + if (jam.inJam) " · playing for everyone" else "", color = Color(0xCCFFFFFF), maxLines = 2)
                     }
                 }
             }

@@ -13,10 +13,9 @@
         <header class="detail-head">
             <Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
-                <p class="eyebrow">@a.Kind · @(allIn ? "in your library" : owned.Count > 0 ? $"{owned.Count} of {tracks!.Count} in your library" : "not in your library")</p>
                 <h1>@a.CleanTitle</h1>
                 <p class="detail-artist">@a.Artist</p>
-                <p class="detail-facts">@Facts(a)</p>
+                <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(a) · @(allIn ? "in your library" : owned.Count > 0 ? $"{owned.Count} of {tracks!.Count} in your library" : "not in your library")</p>
                 @if (ja is not null) { <p class="track-dl @(ja.Stage == DownloadStage.Failed ? "bad" : ja.Stage == DownloadStage.Done ? "ok" : "")"><i aria-hidden="true"></i>@DownloadWords.For(ja.Stage, ja.Message, AdminAccess.Is(Session, Conf))</p> }
                 @if (owned.Count > 0)
                 {
@@ -50,10 +49,9 @@
         <header class="detail-head">
             <Cover ArtKey="@(so.ArtUrl is null ? null : Art.ExternalKey(so.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
-                <p class="eyebrow">Song · @(Lib.Find(so.Title, so.Artist) is not null ? "in your library" : "plays straight away")</p>
                 <h1>@so.Title</h1>
                 <p class="detail-artist">@so.Artist</p>
-                <p class="detail-facts">@(so.Album.Length > 0 ? so.Album + " · " : "")@Time(so.DurationMs)</p>
+                <p class="detail-facts">@(so.Album.Length > 0 ? so.Album + " · " : "")@Time(so.DurationMs) · @(Lib.Find(so.Title, so.Artist) is not null ? "in your library" : "plays straight away")</p>
                 <DownloadTag Session="Session" Artist="@so.Artist" Title="@so.Title" />
                 {
                     <div class="detail-actions">

@@ -245,7 +245,6 @@ internal fun FullPageScaffold(
                         } else ArtImage(art, Modifier.fillMaxSize().then(coverMod), corner = 0.dp, full = true)
                     }
                     Column(Modifier.weight(1f).landsName(since), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (kind.isNotEmpty()) MonoLabel(kind)
                         // wraps to four lines, never "…" (NoCutText shrinks a little last)
                         SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 4)
                         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }

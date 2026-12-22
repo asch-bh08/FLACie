@@ -15,17 +15,36 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 
-test('each kind of page says what it is', async ({ page }) => {
-  test.setTimeout(120_000);
+// 3n5 (21 Dec): no small words over a title. The kind is its icon, first in the line of facts under the title
+test('each kind of page says what it is with its icon, under the title', async ({ page }) => {
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  const look = async (kind: string) => {
+    await expect(page.locator('main h1:visible').first()).toBeVisible({ timeout: 20_000 });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `test-results/kind-${kind.split(' ')[0].toLowerCase()}-${width}.jpg`, type: 'jpeg', quality: 80 });
+    }
+    const mark = page.locator('.kind-mark').first();
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
+      await page.waitForTimeout(300);
+      await expect.soft(mark, `${kind} ${width}`).toHaveAttribute('aria-label', kind, { timeout: 3000 });
+      await expect.soft(page.locator('main .eyebrow'), `${kind} ${width}`).toHaveCount(0, { timeout: 1000 });
+      const m = await mark.boundingBox({ timeout: 1000 }).catch(() => null), h = await page.locator('main h1:visible').first().boundingBox();
+      expect.soft(m?.y ?? 0, `${kind} ${width}: under the title`).toBeGreaterThanOrEqual(h!.y + h!.height - 4);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
   await page.goto('/artist/Hires%20Lab');
-  await expect(page.locator('.page-kind').first()).toHaveText(/^Artist$/i, { timeout: 20_000 });
+  await look('Artist');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
-  await expect(page.locator('.page-kind').first()).toHaveText(/^Album/i);
   await expect(page.locator('.tracks .track-no').first()).toBeVisible();
+  await look('Album');
   await page.goto('/favorites');
-  await expect(page.locator('.page-kind').first()).toHaveText(/Liked songs/i, { timeout: 20_000 });
+  await look('Liked songs');
   await expect(page.locator('.liked-cover')).toBeVisible();
   // the heart sits in the middle of its cover
   const [c, h] = await Promise.all([page.locator('.liked-cover').boundingBox(), page.locator('.liked-cover svg').boundingBox()]);

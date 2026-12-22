@@ -52,7 +52,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     await page.waitForURL(/\/made\//);
     await page.waitForTimeout(800);
     const head = page.locator('.detail-head');
-    await expect(head.locator('.eyebrow')).toHaveText('Made for you');
+    await expect(head.locator('.kind-mark')).toHaveAttribute('aria-label', 'Made for you');
     await expect(head.locator('h1')).toContainText('Aurora');
     await expect(page.locator('.track')).toHaveCount(8);
     expect(await noSideScroll(page)).toBe(true);

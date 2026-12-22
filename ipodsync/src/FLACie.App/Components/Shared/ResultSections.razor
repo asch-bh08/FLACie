@@ -243,9 +243,8 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
             <div class="sr-hero song sr-best sr-tint" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
                 <button class="sr-art sr-cover" aria-label="Play @hs.Title and open the player" @onclick='() => PlayFull([hs], context)' @onclick:stopPropagation><Cover ArtKey="@(Art.KeyFor(hs))" Size="232" Class="square" Eager="true" /></button>
                 <div class="sr-hero-text">
-                    <span class="sr-eyebrow">Song<span aria-hidden="true"> · </span><span class="sr-have">In your library</span></span>
                     <span class="sr-hero-title">@Lead(hs.Title)<i>@Last(hs.Title)</i></span>
-                    <span class="sr-hero-sub"><a href="/artist/@Uri.EscapeDataString(hsArtist)" @onclick="Noop" @onclick:stopPropagation>@hs.Artist</a>@(FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is { } orig ? " · " + orig : hs.Album.Length > 0 ? " · " + hs.Album : "")@(hs.Year > 0 && FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is null ? " · " + hs.Year : "")</span>
+                    <span class="sr-hero-sub"><a href="/artist/@Uri.EscapeDataString(hsArtist)" @onclick="Noop" @onclick:stopPropagation>@hs.Artist</a>@(FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is { } orig ? " · " + orig : hs.Album.Length > 0 ? " · " + hs.Album : "")@(hs.Year > 0 && FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is null ? " · " + hs.Year : "")<span aria-hidden="true"> · </span><span class="sr-have">In your library</span></span>
                     <span class="pills">
                         @if (fmt.Length > 0) { <span class="badge fmt @(fmt == "HI-RES" ? "hires" : FLACie.Core.MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "")">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span> }
                         @if (facts is { Depth: > 0, Rate: > 0 }) { <span class="badge plain">@facts.Depth-bit / @((facts.Rate / 1000.0).ToString("0.#")) kHz</span> }

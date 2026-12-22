@@ -24,10 +24,9 @@ else
     <header class="detail-head" @ref="headEl">
         <Cover ArtKey="@m.ArtKey" Class="detail-cover" />
         <div class="detail-text">
-            <p class="eyebrow k-label">@(web is not null ? "Playlist · " + From(web.Source) : m.Id.StartsWith("foryou:") ? "Mix" : "Made for you")</p>
-            @if (m.Id.StartsWith("foryou:") && m.Subtitle.Length > 0) { <p class="detail-artist made-sub">@m.Subtitle</p> }
             <h1 class="k-title">@Title(m.Name)</h1>
-            <p class="detail-facts">@Facts(songs)</p>
+            @if (m.Id.StartsWith("foryou:") && m.Subtitle.Length > 0) { <p class="detail-artist made-sub">@m.Subtitle</p> }
+            <p class="detail-facts"><KindMark Kind="@(web is not null ? "Playlist" : m.Id.StartsWith("foryou:") ? "Mix" : "Made for you")" Mark="@(web is not null ? "playlists" : "note")" />@Facts(songs)@(web is not null ? " · " + From(web.Source) : "")</p>
             @if (web is not null && web.Tracks.Count > songs.Count)
             {
                 @* F23: the songs the library lacks are fetched as you go (opening the list asks for them, in play order) *@

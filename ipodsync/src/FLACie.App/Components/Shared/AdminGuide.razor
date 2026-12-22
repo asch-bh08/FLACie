@@ -5,7 +5,6 @@
 @if (Session is not null && AdminAccess.Is(Session, Conf) && (Always || (Session.ProfileLoaded && !Session.AdminGuided)))
 {
     <section class="admin-guide" aria-label="Setting up FLACie">
-        <p class="jam-kicker">FOR THE SERVER'S ADMIN</p>
         <h2 class="k-section">Setting up <i>FLACie</i></h2>
         <ol class="guide-steps">
             <li class="@(Session.Jellyfin is not null || Session.Kind == "nas" ? "done" : "")">

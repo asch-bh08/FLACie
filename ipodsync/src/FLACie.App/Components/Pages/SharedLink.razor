@@ -26,10 +26,9 @@ else
     <header class="pl-hero">
         <Cover ArtKey="@(found.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
         <div class="pl-hero-text">
-            <p class="eyebrow">@(sh.Kind == "song" ? "A song" : "A playlist") shared by @sh.By</p>
             @{ var (head, last) = SplitTitle(sh.Name); }
             <h1>@head<i>@last</i></h1>
-            <p class="sub pl-facts">@(sh.Entries.Count == 1 ? "1 song" : sh.Entries.Count + " songs")@(Session.Loading ? " · finding them in your library…" : missing.Count > 0 ? $" · {found.Count} in your library" : "")</p>
+            <p class="sub pl-facts"><KindMark Kind="@(sh.Kind == "song" ? "Song" : "Playlist")" Mark="@(sh.Kind == "song" ? "note" : "playlists")" />Shared by @sh.By · @(sh.Entries.Count == 1 ? "1 song" : sh.Entries.Count + " songs")@(Session.Loading ? " · finding them in your library…" : missing.Count > 0 ? $" · {found.Count} in your library" : "")</p>
             <div class="chips">
                 <button class="btn primary pl-play" @onclick="() => Player.PlayInOrder(found, sh.Name)" disabled="@(found.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
                 @if (found.Count > 1) { <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(found, sh.Name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button> }

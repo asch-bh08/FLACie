@@ -14,9 +14,8 @@ else
 <header class="detail-head" @ref="headEl">
         <Cover ArtKey="@art" Class="detail-cover" />
         <div class="detail-text">
-            <p class="eyebrow k-label">Genre</p>
             <h1 class="k-title">@Title(name)</h1>
-            <p class="detail-facts">@Facts(songs)</p>
+            <p class="detail-facts"><KindMark Kind="Genre" Mark="note" />@Facts(songs)</p>
             <div class="detail-actions">
                 <button class="k-btn primary detail-play" @onclick="() => Player.PlayInOrder(songs, name)" aria-label="Play" title="Play"><Icon Name="play" Size="28" /></button>
                 <button class="k-btn tone detail-shuffle" @onclick="() => Player.ShuffleAll(songs, name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="24" /></button>

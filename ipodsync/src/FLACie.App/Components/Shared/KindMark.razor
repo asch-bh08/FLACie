@@ -1,0 +1,7 @@
+@* What kind of page this is (album, artist, playlist, Liked songs), as its icon at the start of the facts under the title: never small words over the title
+   (owner, 21 Dec, 3n5). The phone's is KindFacts. *@
+<span class="kind-mark" role="img" aria-label="@Kind" title="@Kind"><Icon Name="@Mark" Size="16" /></span>
+@code {
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+    [Parameter, EditorRequired] public string Mark { get; set; } = "";
+}

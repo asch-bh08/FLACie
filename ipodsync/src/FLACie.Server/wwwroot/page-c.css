@@ -151,6 +151,8 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
   html body main.content > .detail-head.page-c .detail-text > * { grid-column: 2; margin-top: 0; margin-bottom: 0; }
   html:not(.old-playlist) body .pl-page.page-c .pl-hero h1, html body main.content > .detail-head.page-c h1 { font-size: 30px !important; line-height: 1.05; margin: 0 !important; overflow-wrap: anywhere; }
   html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-facts { margin: 0 !important; }
+  /* the title first, then the facts: no row kept for the old small words over the title (3n5) */
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero :is(h1, .pl-rename) { grid-row: auto; }
   /* the one row of buttons under the cover and the name */
   html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-hero-text > :is(.page-buttons, .chips, .pl-tools, form),
   html body main.content > .detail-head.page-c .detail-text > :is(.page-buttons, .detail-actions, .chips) { grid-column: 1 / -1 !important; margin-top: 12px !important; }

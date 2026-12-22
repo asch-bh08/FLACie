@@ -34,7 +34,7 @@ for (const [name, w, h] of [['phone', 360, 800], ['PC', 1280, 900]] as const) {
     await tiles.first().click();
     await page.waitForURL(/\/made\/foryou/);
     await expect(page.locator('.detail-head h1')).toHaveText(title, { timeout: 15_000 });
-    await expect(page.locator('.detail-head .eyebrow')).toHaveText('Mix');
+    await expect(page.locator('.detail-head .kind-mark')).toHaveAttribute('aria-label', 'Mix');
     expect(await page.locator('.tracks .track').count()).toBeGreaterThan(0);
     await page.screenshot({ path: `test-results/3d3-mix-${w}.png` });
     await page.locator('.detail-play').click();

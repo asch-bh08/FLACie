@@ -140,7 +140,7 @@ public static class MediaEndpoints
             if (t.Source == TrackSource.Jellyfin && s.Jellyfin is { } a)
             {
                 // formats a browser cannot decode (WMA, APE ...) are converted to MP3 by Jellyfin on the way (no seeking inside them, but they play)
-                var transcode = MediaInfo.NotPlayableInBrowsers.Contains(MediaInfo.FromExtension(t.FilePath ?? ""));
+                var transcode = MediaInfo.Converts(t.FilePath ?? "", ctx.Request.Cookies["flacie.cant"]);
                 // the start of this song was kept by the early read: sent at once, the rest asked of Jellyfin from where it ends
                 if (!transcode && kept is { } head && SongHeadCache.Plan(ctx.Request.Headers.Range.ToString(), head.Bytes.Length, head.Total) is { } plan)
                     return await FromHead(head, plan, () => jf.Authorized(a, jf.StreamUrl(a, t.JellyfinId!)));

@@ -187,6 +187,14 @@ window.flacie = (() => {
   // the EQ (eq(), tone(), bass()): five bands the music goes through (a bass shelf, three peaks, a treble shelf), made the first time one is moved off
   // flat; what was set last time comes back. Once the music goes through them, the analysers tap the same graph (no second copy of the song: buildGraph)
   const EQ_HZ = [100, 400, 1000, 3000, 8000];
+  // a sound graph put to rest is woken: "suspended" everywhere, "interrupted" on an iPhone after a call or Siri (3q8, 22 Dec: only the first was, so
+  // with the equaliser on the music stayed silent after a call)
+  const wake = (c) => { if (c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => { }); };
+  // what this browser cannot play is told to the server, which has it converted on the way (3q8: Safari and Opus or Ogg; MediaEndpoints, "flacie.cant")
+  try {
+    const cant = [["opus", 'audio/ogg; codecs="opus"'], ["ogg", 'audio/ogg; codecs="vorbis"'], ["webm", 'audio/webm; codecs="opus"']].filter(([, t]) => !audio.canPlayType(t)).map(([k]) => k).join(".");
+    document.cookie = `flacie.cant=${cant}; path=/; max-age=${cant ? 31536000 : 0}; samesite=lax`;
+  } catch { }
   let toneCtx = null, eqF = null, eqAn = null, eqL = null, eqR = null, eqGains = [0, 0, 0, 0, 0], mega = false, toneRateHint = 0;
   try {
     const e = (localStorage.getItem("flacie.eq") || "").split(",").map(Number);
@@ -216,7 +224,7 @@ window.flacie = (() => {
   let onPlaybackGraph = null;   // (set below: the twin is let go once the music itself can be read)
   const toneApply = () => {
     if (!eqF) return;
-    if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { });
+    wake(toneCtx);
     eqF.forEach((f, i) => f.gain.setTargetAtTime(eqGains[i] + (i === 0 && mega ? 9 : 0), toneCtx.currentTime, 0.04));
   };
   // "Make a version" heard at once on the song playing (3r1, 22 Dec): the speed on top of the song's own, the pitch kept or let go, and for the two that
@@ -247,7 +255,7 @@ window.flacie = (() => {
     ver = v;
     audio.defaultPlaybackRate = audio.playbackRate = base * (v ? v.r : 1); keepPitch(v ? v.keep : true);
     if (v && (v.bass || v.wet) && verGraph()) {
-      if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { });
+      wake(toneCtx);
       const t = toneCtx.currentTime, to = (p, x) => p.setTargetAtTime(x, t, 0.07);
       // (turned down by about what the lift adds, so a bigger bass is not only a louder song)
       to(verFx.shelf.gain, v.bass); to(verFx.dry.gain, (1 - v.wet * 0.45) * 10 ** (-v.bass / 34)); to(verFx.wet.gain, v.wet * 0.5); verPlug(true);
@@ -256,7 +264,7 @@ window.flacie = (() => {
   };
   const eqSave = () => { try { localStorage.setItem("flacie.eq", eqGains.join(",")); localStorage.removeItem("flacie.tone"); } catch { } };
   // an EQ kept from last time is put back as the music starts (a page can only start its audio after a click or a key)
-  audio.addEventListener("play", () => { if (eqF) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); } else if (!eqFlat() && toneGraph()) toneApply(); });
+  audio.addEventListener("play", () => { if (eqF) { wake(toneCtx); } else if (!eqFlat() && toneGraph()) toneApply(); });
   let dotnet = null, lastSent = 0;
   const send = (m, ...a) => dotnet && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
   audio.addEventListener("timeupdate", () => {
@@ -438,7 +446,7 @@ window.flacie = (() => {
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
       if (!djCtx) djCtx = new AC();
-      if (djCtx.state === "suspended") djCtx.resume().catch(() => { });
+      wake(djCtx);
       return djCtx.state === "running" ? djCtx : null;
     } catch { return null; }
   };
@@ -647,7 +655,7 @@ window.flacie = (() => {
       const l = actx.createAnalyser(), r = actx.createAnalyser(); l.fftSize = r.fftSize = 2048; l.smoothingTimeConstant = r.smoothingTimeConstant = 0;
       src.connect(up); up.connect(split); split.connect(l, 0); split.connect(r, 1); l.connect(sink); r.connect(sink);
       an = a; anL = l; anR = r; ctxKey = key;
-      if (actx.state === "suspended") actx.resume().catch(() => { });
+      wake(actx);
       syncTwin(); warmTwin();
       return true;
     } catch { closeGraph(); return false; }
@@ -1620,7 +1628,7 @@ window.flacie = (() => {
       // (opened at the file's own rate when it is known, so the spectrum reaches half of it: 48 kHz for a 96 kHz file)
       if (!buildGraph(toneRateHint) || !an) return null;
       // a context opened before any click (a reload in the Desk look) stays suspended: ask again once the song plays, which a click started
-      if (actx.state === "suspended" && !audio.paused) actx.resume().catch(() => { });
+      if (!audio.paused) wake(actx);
       const now = performance.now(); if (now - deskSync > 500) { deskSync = now; syncTwin(); }
       if (!deskFrame || deskFrame.freq.length !== an.frequencyBinCount) deskFrame = { freq: new Uint8Array(an.frequencyBinCount), playing: false };
       an.getByteFrequencyData(deskFrame.freq); deskFrame.playing = !audio.paused; deskFrame.rate = actx.sampleRate; deskFrame.fileRate = toneRateHint;
@@ -2029,7 +2037,7 @@ window.flacie = (() => {
         // (the lyrics page only: elsewhere the song stays off Web Audio unless the EQ is on, and the Visualisers read their own copy read ahead;
         // listening on every tab put every PC's playback through Web Audio for good, 10 Dec evening, 1z-graph-ahead / 1p-mobile-data)
         if (eqAn || !root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
-        if (toneGraph()) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); toneApply(); }
+        if (toneGraph()) { wake(toneCtx); toneApply(); }
       };
       // the cover breathes with the kick (--np-kick on the player; the finished look, 10 Dec night): set by the page-wide glows only
       const breath = el.matches(".ls-fields");

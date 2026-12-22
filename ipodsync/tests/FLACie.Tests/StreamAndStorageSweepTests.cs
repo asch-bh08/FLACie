@@ -71,6 +71,11 @@ public class StreamAndStorageSweepTests : IDisposable
     public void A_format_no_browser_plays_is_converted_and_the_others_are_sent_as_they_are(string file, bool converted) =>
         Assert.Equal(converted, MediaInfo.NotPlayableInBrowsers.Contains(MediaInfo.FromExtension(file)));
 
+    [Theory]
+    [InlineData("Song.opus", "opus.webm", true)] [InlineData("Song.ogg", "opus.webm", false)] [InlineData("Song.oga", "opus.ogg.webm", true)] [InlineData("Song.opus", "", false)] [InlineData("Song.opus", null, false)]
+    [InlineData("Song.flac", "flac.opus", false)] [InlineData("Song.wma", null, true)]
+    public void A_format_this_browser_says_it_cannot_play_is_converted_too(string file, string? cant, bool converted) => Assert.Equal(converted, MediaInfo.Converts(file, cant));
+
     [Fact]
     public void A_station_without_a_logo_is_never_looked_up_as_a_song()
     {

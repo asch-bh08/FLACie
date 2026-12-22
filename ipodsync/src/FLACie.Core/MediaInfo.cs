@@ -7,6 +7,15 @@ public sealed record MediaInfo(string Container, string Codec, int BitrateKbps, 
 {
     /// <summary>Containers and codecs a browser cannot decode; Jellyfin converts them for playback.</summary>
     public static readonly HashSet<string> NotPlayableInBrowsers = ["wma", "asf", "ape", "wv", "tta", "aif", "aiff", "aifc", "dsf", "dff", "mpc"];
+    /// <summary>Is this file converted on the way? Always for what no browser plays, and for what this one said it cannot ([cant]: "opus.ogg.webm", from its
+    /// "flacie.cant" cookie; 3q8, Safari). Only those three can be asked for: anything else in the cookie is ignored.</summary>
+    public static bool Converts(string path, string? cant)
+    {
+        var e = FromExtension(path);
+        if (NotPlayableInBrowsers.Contains(e)) return true;
+        var kind = e == "oga" ? "ogg" : e;
+        return kind is "opus" or "ogg" or "webm" && !string.IsNullOrEmpty(cant) && cant.Split('.').Contains(kind);
+    }
     public static readonly HashSet<string> LosslessCodecs = ["flac", "alac", "wav", "pcm", "aiff", "ape", "wavpack", "wv", "dsd", "tta", "pcm_s16le", "pcm_s24le", "pcm_s32le"];
     public bool Lossless => LosslessCodecs.Contains(Codec.ToLowerInvariant()) || LosslessCodecs.Contains(Container.ToLowerInvariant());
     /// <summary>Hi-Res: lossless at more than CD quality (more than 16 bits, or above 44.1 kHz).</summary>

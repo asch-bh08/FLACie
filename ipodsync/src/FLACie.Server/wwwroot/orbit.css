@@ -1029,7 +1029,10 @@ body:has(.player.docked) .content { padding-bottom: calc(var(--tabs) + 100px); }
    page takes the bar's room: the side menu's foot, Home's three columns and the dial, the A-Z rail, the notes and pop-ups all reach down into it.
    The bar itself and Now Playing keep its real height (--bar-up), so the fold and the player look as before */
 :root { --bar-up: var(--bar); }
-body:has(.player.docked), body:not(:has(.player)) { --bar: 0px; }
+/* (html.bar-shown is set by flacie.js while there is a bar that is not folded away. As body:not(:has(.player)) this made the browser restyle every
+   element of the page for any small change in it, a song starting for one) */
+body { --bar: 0px; }
+html.bar-shown body { --bar: var(--bar-up); }
 .player, .np { --bar: var(--bar-up); }
 /* (a PC's Now Playing stops above the bar: down to the foot with the bar folded away. A phone-width one already fills the screen: left alone, it
    stopped short and the page showed under it, owner 7 Dec) */

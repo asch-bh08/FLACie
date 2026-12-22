@@ -85,7 +85,7 @@ a.detail-shuffle { text-decoration: none; }
 @media (max-width:360px){.page-buttons{gap:6px}.pb-sq{width:44px;height:46px}.pb-play{height:46px;min-width:84px}}
 /* the open card sits over the songs and covers under the header, not beneath them: lift the row and whatever header holds it */
 .page-buttons{position:relative;z-index:40}
-header:has(.pb-menu),.detail-text:has(.pb-menu),.pl-hero:has(.pb-menu) *:has(> .page-buttons){position:relative;z-index:50}
+header:has(.pb-menu),.detail-text:has(.pb-menu),.pl-hero:has(.pb-menu) .pl-hero-text{position:relative;z-index:50}
 header:has(.pb-menu){isolation:auto}
 .pb-menu{background-color:#1d2024!important;isolation:isolate}
 /* "Got all" is news, not a switched-off button */

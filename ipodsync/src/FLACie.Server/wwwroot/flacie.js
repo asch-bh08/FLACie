@@ -13,6 +13,20 @@ window.flacie = (() => {
     document.addEventListener('scroll', () => requestAnimationFrame(check), { capture: true, passive: true });
     setInterval(check, 1000);
   }
+  // "bar-shown" on the page while the player bar is there and not folded away: the page keeps the bar's room free (orbit.css, --bar). Run before
+  // anything is drawn, so the page never jumps; the bar itself is the only element whose class is followed
+  {
+    const root = document.documentElement, bars = document.getElementsByClassName('player');
+    let bar = null;
+    const sync = () => {
+      if (bars[0] !== bar) { bar = bars[0] ?? null; fold.disconnect(); if (bar) fold.observe(bar, { attributes: true, attributeFilter: ['class'] }); }
+      const on = !!bar && !bar.classList.contains('docked');
+      if (root.classList.contains('bar-shown') !== on) root.classList.toggle('bar-shown', on);
+    };
+    const fold = new MutationObserver(sync);
+    new MutationObserver(sync).observe(root, { childList: true, subtree: true });
+    sync();
+  }
   const audio = new Audio();
   // the text colour that reads on a colour ("rgb(r, g, b)" or "#rrggbb"): near-black when the colour is light, white when it is dark
   const accentFg = (c) => {

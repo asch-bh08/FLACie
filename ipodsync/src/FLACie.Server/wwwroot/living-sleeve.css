@@ -124,7 +124,7 @@
 .ls-src { font-size: var(--k-type-meta); color: var(--ink-3); margin-top: 24px; }
 /* the lyrics' timing: Lyrics early / Lyrics late, the shift, another version's timing (6 Dec) */
 /* what doesn't fit beside the two buttons goes above them: they stay under the finger when it comes and goes (3z5) */
-.ls-sync { flex: none; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 8px; padding-top: 10px; }
+.ls-sync { flex: none; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 8px; padding: 10px 0; }
 .ls-sync-b { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink);
   font: inherit; font-size: var(--k-type-meta); cursor: pointer; }
 .ls-sync-b:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }

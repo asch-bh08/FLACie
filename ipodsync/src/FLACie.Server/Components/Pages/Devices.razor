@@ -85,7 +85,7 @@
                 else { <p class="dv-note">Nothing playing.</p> }
                 <div class="dv-actions">
                     @if (playing) { <button class="dv-btn primary" @onclick="() => live.Connect.TakeOverAsync(s)" aria-label="Play here: take over @name's song"><Icon Name="play" Size="16" /><span>Play here</span></button> }
-                    @if (Player.Current?.JellyfinId is not null && s.Controllable) { <button class="dv-btn" @onclick="() => live.Connect.SendToAsync(s)" aria-label="Send to @name: play this device's song there"><Icon Name="share" Size="16" /><span>Send to @Short(name)</span></button> }
+                    @if (Player.Current?.JellyfinId is not null && s.Controllable) { <button class="dv-btn" @onclick="() => Send(live, s, name)" aria-label="Send to @name: play this device's song there"><Icon Name="share" Size="16" /><span>Send to @Short(name)</span></button> }
                     @if (playing && s.Controllable)
                     {
                         <span class="dv-remote" role="group" aria-label="Remote control of @name">
@@ -184,6 +184,8 @@
     protected override bool FollowsTime => true;
     IReadOnlyList<WhereDevice> devices = [];
     string? filter; string? status;
+
+    async Task Send(Live live, ConnectSession s, string name) => status = await live.Connect.SendToAsync(s) ? null : $"Couldn’t reach {name}. It’s still playing here.";
     readonly HashSet<string> expanded = [];
     Timer? poll;
     static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

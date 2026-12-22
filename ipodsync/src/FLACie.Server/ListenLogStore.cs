@@ -71,8 +71,17 @@ public sealed class ListenLogStore(DataPaths paths)
             var fresh = events.Where(e => !string.IsNullOrEmpty(e.Id) && !(quiet && e.Kind == ListenKind.Play) && ids.Add(e.Id)).ToList();
             if (fresh.Count == 0) return 0;
             var file = FileOf(s);
-            if (EndsMidLine(file)) File.AppendAllText(file, "\n");   // a torn last line must not swallow the next event
-            File.AppendAllLines(file, fresh.Select(e => JsonSerializer.Serialize(e, Json)));
+            try
+            {
+                if (EndsMidLine(file)) File.AppendAllText(file, "\n");   // a torn last line must not swallow the next event
+                File.AppendAllLines(file, fresh.Select(e => JsonSerializer.Serialize(e, Json)));
+            }
+            catch
+            {
+                // not kept (a full disk): sent again, they are new again. What did get written is told apart when the file is next read
+                log.Ids = null; log.Events = null;
+                throw;
+            }
             // a new array, so a list already handed out stays as it was
             log.Events = EventsOf(log, s).Concat(fresh).OrderBy(e => e.At).ToArray();
             return fresh.Count;

@@ -363,7 +363,7 @@
 
   // ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change ----
   // (3e8: the Sound pop-up and the DJ panel too, so they grow out of the button pressed like the song menu)
-  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop";
+  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop:not(.shr)";   // (the last three just vanished when they closed: 3f7, 22 Dec)
   const LIST = ".upnext, .tracks:not(.virtual), .grid, .row-scroll, .pl-list, .pe-list, .imp-dl-list, .dl-sec";
   let pressed = null, pressedAt = 0, snap = null;
   // (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new row and faded in again)
@@ -561,7 +561,7 @@
 (() => {
   let tap = null;
   addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY, at: performance.now() }; }, true);
-  const MENUS = '.account-menu, .menu, .dd-menu, .dl-menu, .pb-menu, .song-menu, .k-sheet';
+  const MENUS = '.account-menu, .menu, .dd-menu, .dl-menu, .pb-menu, .song-menu, .k-sheet, .inv-pop:not(.shr)';
   const grow = (el) => {
     if (!tap || performance.now() - tap.at > 1500 || el.dataset.grown) return;
     el.dataset.grown = '1';

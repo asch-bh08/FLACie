@@ -101,10 +101,11 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
             }
             return await res.Content.ReadAsStringAsync(c);
         }
-        // every request waits its turn at the gate; only reads are retried, and identical reads in flight at the same moment are one request
+        var door = Gate.For(Route(url));
+        // every request waits its turn at the gate (each server has its own); only reads are retried, and identical reads in flight at the same moment are one request
         var text = method == HttpMethod.Get
-            ? await Gate.RunSharedAsync($"GET {url}|{token}", JellyfinGate.Current, Once, ct, slowMs)
-            : await Gate.RunAsync(JellyfinGate.Current, Once, ct, maxRetries: 0, slowMs: slowMs);
+            ? await door.RunSharedAsync($"GET {url}|{token}", JellyfinGate.Current, Once, ct, slowMs)
+            : await door.RunAsync(JellyfinGate.Current, Once, ct, maxRetries: 0, slowMs: slowMs);
         return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
     }
 

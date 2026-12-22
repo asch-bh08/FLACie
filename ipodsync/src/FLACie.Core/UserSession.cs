@@ -134,7 +134,7 @@ public sealed class UserSession
             if (Nas is null && Profile["services"]?["nas"] is JsonObject ns && ns["host"]?.GetValue<string>() is { Length: > 0 } host)
                 Nas = new NasAccount(host, S(ns, "share"), S(ns, "folder"), S(ns, "user"), S(ns, "pass"), S(ns, "domain"));
 
-            List<Track> jfTracks = [], nasTracks = [];
+            List<Track> jfTracks = [], nasTracks = []; bool jfFailed = false, nasFailed = false;
             Problem = profileProblem;
             if (Jellyfin is { } ja)
                 try
@@ -158,17 +158,25 @@ public sealed class UserSession
                     }
                 }
                 catch (UnauthorizedAccessException) { if (Kind == "nas") Jellyfin = null; else throw; }
-                catch (Exception e) { Problem = $"Jellyfin: {e.Message}"; }
+                catch (Exception e) { Problem = $"Jellyfin: {e.Message}"; jfFailed = true; }
             if (Nas is { } na)
                 try { nasTracks = await Task.Run(() => NasClient.Scan(na), ct); }
-                catch (Exception e) { Problem = (Problem is null ? "" : Problem + " · ") + $"NAS: {e.Message}"; }
+                catch (Exception e) { Problem = (Problem is null ? "" : Problem + " · ") + $"NAS: {e.Message}"; nasFailed = true; }
             // a failed fetch must not replace the library kept from last time with nothing
-            if (!(jfTracks.Count == 0 && nasTracks.Count == 0 && Problem is not null && Library.Songs.Count > 0)) Rebuild(_ => Library.Merge(jfTracks, nasTracks));
+            if (!(jfTracks.Count == 0 && nasTracks.Count == 0 && Problem is not null && Library.Songs.Count > 0)) Rebuild(old => Fresh(old, jfTracks, jfFailed, nasTracks, nasFailed));
             LoadedAt = DateTime.UtcNow; SaveCache();
             // (the play counts for the Quick picks are read by the Home page when it is opened, not here: two big requests nobody may ever need)
             if (StripQualityTags()) try { await SaveAsync(jf, ct); } catch (Exception) { }
         }
         finally { Loading = false; gate.Release(); Changed?.Invoke(); }
+    }
+
+    /// <summary>The library after a load. A source that could not be read just now keeps the songs it had: with Jellyfin and the music drive both, one of them
+    /// away for a minute took all its songs out of the library (and the import sweep would fetch them again as missing).</summary>
+    public static Library Fresh(Library old, IReadOnlyList<Track> jellyfin, bool jellyfinFailed, IReadOnlyList<Track> nas, bool nasFailed)
+    {
+        List<Track> Kept(TrackSource source) => old.All.Where(t => t.Source == source).ToList();
+        return Library.Merge(jellyfinFailed ? Kept(TrackSource.Jellyfin) : jellyfin, nasFailed ? Kept(TrackSource.Nas) : nas);
     }
 
     /// <summary>Where each song's real audio facts (from the library listing) are handed to, normally the server's format index.</summary>

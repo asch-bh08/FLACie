@@ -92,4 +92,35 @@ public class SafeStateTests : IDisposable
         Assert.Equal(sent, await c.SendToAsync(new ConnectSession("s2", "Phone", "FLACie", "Dad", false, true, null, "", "", 0, 0, true, [])));
         Assert.Equal(!sent, p.Playing);
     }
+
+    // ---- one of two music sources away while the library loads ----
+
+    static Track Of(TrackSource src, string title) => new(src == TrackSource.Nas ? $"smb://nas/{title}.flac" : $"http://jf.test/Audio/{title}/stream", title, "Artist", "Album", "Artist", 1, 1, 200_000, 0, null, 0, src,
+        JellyfinId: src == TrackSource.Jellyfin ? title : null);
+
+    [Fact]
+    public void A_source_that_is_away_keeps_its_songs_and_one_that_answers_is_believed()
+    {
+        var old = new Library([Of(TrackSource.Jellyfin, "J"), Of(TrackSource.Nas, "N")]);
+        string[] Titles(Library l) => [.. l.Songs.Select(t => t.Title).Order()];
+        Assert.Equal(["J", "N2"], Titles(UserSession.Fresh(old, [], true, [Of(TrackSource.Nas, "N2")], false)));
+        Assert.Equal(["J2", "N"], Titles(UserSession.Fresh(old, [Of(TrackSource.Jellyfin, "J2")], false, [], true)));
+        Assert.Equal(["N"], Titles(UserSession.Fresh(old, [], false, [Of(TrackSource.Nas, "N")], false)));   // Jellyfin answered, and has none
+    }
+
+    [Fact]
+    public async Task The_music_drive_away_while_the_library_loads_leaves_its_songs_there()
+    {
+        var cache = Path.Combine(dir, "lib.json");
+        File.WriteAllText(cache, System.Text.Json.JsonSerializer.Serialize(new[] { Of(TrackSource.Jellyfin, "J"), Of(TrackSource.Nas, "N") }));
+        var user = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), new NasAccount("127.0.0.1", "music", "", "", "", "")) { Id = "u1", CachePath = cache };
+        await user.LoadAsync(new JellyfinClient(new HttpClient(new OneSong()), "dev"));
+        Assert.Contains("NAS", user.Problem);
+        Assert.Equal(["J", "N"], user.Library.Songs.Select(t => t.Title).Order());
+    }
+    sealed class OneSong : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent(r.RequestUri!.AbsolutePath.EndsWith("/Items") ? """{"Items":[{"Id":"J","Name":"J","Type":"Audio","Artists":["Artist"],"Album":"Album","RunTimeTicks":2000000000}],"TotalRecordCount":1}""" : "{}") });
+    }
 }

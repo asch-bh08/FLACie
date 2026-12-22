@@ -57,10 +57,18 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of APKS) {
   const mini = (dump() ?? []).filter((q) => /^Song \d+$/.test(label(q)) && q.cy > 1850 && q.cy < 2150)[0]; tapAt(400, mini.cy); await sleep(8000);
   say('Now Playing', await measure(SECS)); shot(path.join(SHOTS, `np-${name}-${r + 1}.png`));
   // Next, twenty times: what every new song costs
+  sh('logcat -c', { quiet: true }); await fetch(`http://127.0.0.1:${PORT}/__reset`);
   for (let i = 0; i < 20; i++) { key('KEYCODE_MEDIA_NEXT'); await sleep(700); }
+  // and how long until the last one is heard: its place moves on
+  { const t0 = Date.now(), at = () => Number(/state=PlaybackState \{state=[^,]*, position=(\d+)/.exec(/package=app\.flacie[\s\S]{0,2500}/.exec(sh('dumpsys media_session', { quiet: true }))?.[0] ?? '')?.[1] ?? -1);
+    let ready = null; while (Date.now() - t0 < 90000 && ready === null) { if (mediaSession().state === 3 && at() >= 0) ready = Date.now() - t0; else await sleep(500); }
+    const q = await (await fetch(`http://127.0.0.1:${PORT}/__stats`)).json(); (all[name] ??= {}); (all[name].ready ??= []).push(ready);
+    console.log(`${name} round ${r + 1} the song after 20 skips plays: ${ready === null ? 'NOT within 90 s' : ready + ' ms'} (state ${mediaSession().state}, streams ${q.streamsOpened} opened, ${q.streamsAborted} aborted)`);
+    if (ready === null || ready > 5000) { fs.writeFileSync(path.join(SHOTS, `skips-${name}-${r + 1}.txt`), sh('logcat -d -v time', { quiet: true }).split('\n').filter((l) => /flacie|FLACie|Exo|MediaCodec|AudioTrack|ActivityManager/i.test(l)).slice(-900).join('\n')); shot(path.join(SHOTS, `skips-${name}-${r + 1}.png`)); } }
   say('after 20 skips', await measure(SECS)); key('KEYCODE_MEDIA_PAUSE'); await sleep(3000);
   say('paused', await measure(SECS / 2)); console.log(`  playing at the end: ${mediaSession().description}`);
 }
 console.log('\nmean over the rounds, % of a core (frames/s)');
+console.log('ready after 20 skips, ms: ' + Object.keys(all).map((n) => `${n}: ${(all[n].ready ?? []).join(', ')}`).join('   '));
 for (const s of ['list, playing', 'Now Playing', 'after 20 skips', 'paused']) console.log(`${s.padEnd(16)} ${Object.keys(all).map((n) => { const l = all[n][s] ?? [], m = (k) => l.reduce((q, x) => q + x[k], 0) / (l.length || 1); return `${n}: ${m('all').toFixed(1)} (${m('fps').toFixed(1)})`; }).join('   ')}`);
 process.exit(0);

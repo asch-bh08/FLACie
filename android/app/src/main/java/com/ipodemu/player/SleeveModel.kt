@@ -212,7 +212,7 @@ object RingSeek {
     fun isPlayed(i: Int, n: Int, played: Float): Boolean = (i + .5f) / n <= played
 
     /** How many steps the bar being played fills in: too small to see one, and only that bar is drawn again for it. */
-    const val STEPS = 24
+    const val STEPS = 12
 
     /** How far the next bar after the played ones is filled, 0..1 in [STEPS] steps: 1 is where it becomes a played one ([isPlayed]). */
     fun filling(n: Int, played: Float): Float = (played * n + .5f).let { val f = it - kotlin.math.floor(it); kotlin.math.floor(f * STEPS) / STEPS }

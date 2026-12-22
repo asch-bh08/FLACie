@@ -15,8 +15,8 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 360, 760]] as const) {
     const menu = page.locator('.menu.nps:not(.m-ghost)').first();
     await expect(menu).toBeVisible();
     const now = () => menu.evaluate((el) => ({ name: getComputedStyle(el).animationName, up: el.classList.contains('m-up') }));
-    // a phone width gets a sheet, which comes up from the foot of the screen
-    expect((await now()).name).toBe(name === 'PC' ? 'm-unfold' : 'k-sheet-in');
+    // on a PC it grows out of the button that was pressed (owner's pick, 21 Dec, 3m1); a phone width gets a sheet, which comes up from the foot of the screen
+    expect((await now()).name).toBe(name === 'PC' ? 'k-from-tap' : 'k-sheet-in');
     await page.waitForTimeout(120);
     await page.screenshot({ path: `test-results/unfold-${name}-mid.png` });
     await page.waitForTimeout(500);

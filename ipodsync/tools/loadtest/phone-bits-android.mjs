@@ -171,6 +171,19 @@ try {
     for (let k = 0; k < 3; k++) for (const t of ['Home', 'Search', 'Library']) { await tab(t); sh('input swipe 540 1700 540 600 250'); await sleep(900); sh('input swipe 540 1700 540 600 250'); await sleep(900); }
     mem('after three rounds of the tabs');
   }
+  // the smoke's own processor check (top, as it reads it) beside the kernel's count over whole minutes, to compare two builds with nothing else running
+  if (PARTS.includes('npcpu')) {
+    const pid = () => sh(`pidof ${PKG}`, { quiet: true }).trim().split(' ')[0];
+    const ticks = () => { const f = sh(`cat /proc/${pid()}/stat`, { quiet: true }).replace(/^.*\) /s, '').split(' '); return Number(f[11]) + Number(f[12]); };
+    await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(3500);
+    const b = dump()?.find((x) => /\. Open Now Playing$/.test(label(x))); if (b) tapNode(b); check('npcpu Now Playing is open', !!b); await sleep(20000); S('npcpu');
+    const mins = []; for (let k = 0; k < 4; k++) { const a = ticks(), t = Date.now(); await sleep(30000); mins.push(Math.round((ticks() - a) * 1000 / (Date.now() - t))); }
+    const top = []; for (let i = 0; i < 15; i++) { const t = sh('top -b -n 1 -o %CPU,ARGS', { quiet: true }).split('\n').find((l) => l.includes(PKG) && !l.includes(':')); if (t) top.push(Number(t.trim().split(/\s+/)[0]) || 0); await sleep(1000); }
+    console.log(`  npcpu steady ${mins.join(', ')} % of a core; top ${[...top].sort((x, y) => x - y)[Math.floor(top.length / 2)]} % median of ${top.join(', ')}`);
+    const rows = sh(`top -H -b -n 2 -d 10 -p ${pid()} -o %CPU,TID,CMD`, { quiet: true }).split('\n').map((l) => l.trim()).filter((l) => /^[\d.]+\s+\d+\s+\S/.test(l));
+    console.log('  threads: ' + rows.slice(Math.floor(rows.length / 2)).sort((x, y) => parseFloat(y) - parseFloat(x)).slice(0, 7).join(' | '));
+  }
 } catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
 console.log(bad ? `${bad} failed` : 'all passed');
 process.exit(bad ? 1 : 0);

@@ -48,7 +48,7 @@ test('a weak guess listens again; the same song twice is found', async ({ page }
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 780 }); await page.waitForTimeout(900);
     await page.screenshot({ path: `test-results/carried-${w}.png` });
     const b = (await page.locator('.np-carried').boundingBox())!;
-    const chip = await page.locator('.np .ls-from').first().boundingBox(), heart = await page.locator('.np .ls-title .ls-heart').first().boundingBox();
+    const chip = await page.locator('.np .ls-chips .ls-chip').first().boundingBox(), heart = await page.locator('.np .ls-title .ls-heart').first().boundingBox();
     if (chip && heart && chip.y + chip.height > heart.y && chip.y < heart.y + heart.height) expect(chip.x + chip.width).toBeLessThanOrEqual(heart.x + 1);
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(w);
   }

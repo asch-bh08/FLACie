@@ -650,31 +650,27 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // on a short screen the title is smaller, then one line (NowPlayingFit), so the controls below stay on screen
             val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
             SText(title, family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(fit.layout == NowPlayingFit.Layout.WIDE, screenH, t.title), fit.titleSp, if (fit.layout == NowPlayingFit.Layout.WIDE) 52f else 34f), weight = FontWeight.Normal, maxLines = if (t.title.length > SleeveText.LONG_TITLE) maxOf(fit.titleLines, 3) else fit.titleLines, spacing = -.01f, lineHeight = .98f)
-            // the chips wrap under the artist on a narrow screen rather than squeezing the name down to a few letters; on a short screen only the
-            // artist is here (the format is in Song info, the download in More)
-            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically).lively().clickable(enabled = t.artist.isNotEmpty()) {
-                    nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
-                }, size = 15.5f, weight = FontWeight.Bold)
-                // on a wide screen (the Fold open, a tablet) they sit on the artist's own line and cost no height: always shown there (owner, 3 Dec:
-                // "…" on the Fold)
-                val wideRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+            // the artist has this line to itself (owner, 21 Dec, 3t2)
+            SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
+                nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
+            }, size = 15.5f, weight = FontWeight.Bold)
+            // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it). On a
+            // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
+            // "…"). While the signal's chip shows, that one says the quality.
+            val wide = fit.layout == NowPlayingFit.Layout.WIDE
+            if (live) {
                 // live: the station's quality ("AAC 127 kbps"), never a file's format or "Streaming"
-                if (live) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q ->
-                    Row(Modifier.align(Alignment.CenterVertically)) { SleeveChip(q, p.tone.value, p.toneFg.value) }
-                }
-                // each tag whole or not at all (big text squeezed "JELLYFIN" to "J": fit check, 21 Dec)
-                if (!live && (fit.chips && station == null || wideRow)) WholeRow(Modifier.align(Alignment.CenterVertically), gap = 8.dp) {
-                    // the web's chips: Streaming in blue for a cloud song, the format with its sampling dimmed, and where a library song plays from
-                    val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
-                    if (cloud) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
+                if (fit.chips || wide) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q -> QualityMark(AnnotatedString(q), p.tone.value, p.toneFg.value) }
+            } else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
+                // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
+                WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
+                    // Streaming in blue for a song that isn't in the library yet
+                    if (t.source == com.ipodemu.library.TrackSource.CLOUD) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
                     if (main.isNotEmpty()) {
                         val fg = if (ai.hiRes) Color(DesignColour.readableOn(p.main.value.toArgb())) else p.toneFg.value
-                        SleeveChip(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, if (ai.hiRes) p.main.value else p.tone.value, fg)
+                        QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, if (ai.hiRes) p.main.value else p.tone.value, fg)
                     }
-                    if (!cloud) SleeveChip(com.ipodemu.library.SourceLabel.line(t.source), Color(0x3D000000), Ink)
                 }
             }
             if (station != null) StationStrip(Ink)
@@ -696,8 +692,6 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
     }
 }
 
-/** A small chip: the file's format, or where it plays from. The web's look, small square-cornered mono capitals ("HI-RES 24-BIT / 48 KHZ", "JELLYFIN";
- *  owner, 26 Nov: the web's Now Playing looked better than the round pills). */
 /** A row that shows its items in order, each at its own width, and leaves out whole those that no longer fit (never cut: owner's rule). */
 object WholeRow {
     /** How many of [widths] fit in [max] with [gap] between them, from the first. */
@@ -723,11 +717,17 @@ private fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.uni
         }
     }
 
+/** A small chip in the web's look, small square-cornered mono capitals (owner, 26 Nov: the web's Now Playing looked better than the round pills). */
 @Composable
-private fun SleeveChip(text: String, bg: Color, fg: Color) = SleeveChip(AnnotatedString(text), bg, fg)
+private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
+/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, with the sound wave before the words, as on the web. */
 @Composable
-private fun SleeveChip(text: AnnotatedString, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
+private fun QualityMark(text: AnnotatedString, bg: Color, fg: Color) =
+    Row(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }, verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(Glyph.WAVE, Modifier.padding(start = 7.dp).size(13.dp), fg)
+        FormatTag(text, bg = Color.Transparent, fg = fg)
+    }
 
 // ---- the ring: the song's loudness round the play button -----------------------------------------------------------------
 

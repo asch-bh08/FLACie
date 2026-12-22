@@ -106,7 +106,6 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-fmt.hires, .badge.fmt.hires, .ls-chip.hires { background: #ffc857; color: var(--k-amber-fg); }
 .k-fmt-dim { opacity: .8; font-variant-numeric: tabular-nums; }
 .badge.cloud.ls-chip, .ls-chip.cloud { background: #12233bcc; color: #6db3ff; }
-.ls-chip.ls-from { background: #0000003d; color: var(--ink); }
 
 /* ---------------------------------------------------------------- card and list row */
 .k-card { border: 1px solid var(--k-rim); border-radius: var(--k-r-card); background: var(--k-glass); }

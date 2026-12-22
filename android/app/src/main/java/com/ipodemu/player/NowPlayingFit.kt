@@ -2,7 +2,6 @@ package com.ipodemu.player
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -34,7 +33,7 @@ object NowPlayingFit {
         val compactBand: Boolean,
         val titleSp: Float,
         val titleLines: Int,
-        /** the format and source chips and the download line under the artist */
+        /** the quality's chip and the download line under the artist */
         val chips: Boolean,
         /** the first-run "swipe sideways" tip */
         val tip: Boolean,
@@ -167,17 +166,14 @@ object NowPlayingFit {
 
     fun tipHeight(fs: Float): Float = 2 * line(12.5f, fs) + 16f
 
-    /** The title, the artist (with its chips) and the download line beside the 52 dp favourite button. */
-    fun titleBlock(width: Float, fs: Float, sp: Float, lines: Int, chips: Boolean): Float {
+    /** The title, the artist, the quality's chip on the line under it (3t2) and the download line, beside the 52 dp favourite button.
+     *  [chip]: the chip without the download line (a wide screen always shows it). */
+    fun titleBlock(width: Float, fs: Float, sp: Float, lines: Int, chips: Boolean, chip: Boolean = chips): Float {
         var col = lines * sp * .98f * fs
         val artist = line(17f, fs)
-        col += 8f + if (chips) {
-            val chip = line(12f, fs) + 8f
-            // the artist and two chips wrap onto more rows when they do not fit beside each other
-            val room = max(1f, width - 44f - 64f)
-            val rows = min(3f, ceil((140f + 110f + 90f) * fs / room)).coerceAtLeast(1f)
-            rows * max(artist, chip) + (rows - 1) * 6f + 8f + line(13f, fs)
-        } else artist
+        col += 8f + artist
+        if (chip) col += 8f + line(12f, fs) + 8f
+        if (chips) col += 8f + line(13f, fs)
         return max(col, 52f)
     }
 
@@ -262,7 +258,7 @@ object NowPlayingFit {
         val w = min(width * 5f / 9f, 640f)
         val actions = (if (height < 700f) 8f else 14f) + (if (s.actions == Actions.FULL) SLOT_H else 44f)
         // (the foot keeps only the gesture bar's room: the 92 dp held back for a mini player left empty space under the buttons; owner, 4 Dec)
-        val fixed = top + 60f + 4f + timeRowHeight(fs) + gaps(height) + titleBlock(w, fs, s.titleSp, s.titleLines, s.chips) + controlsHeight(w, s.big) + 12f + actions + max(20f, bottom + 12f)
+        val fixed = top + 60f + 4f + timeRowHeight(fs) + gaps(height) + titleBlock(w, fs, s.titleSp, s.titleLines, s.chips, chip = true) + controlsHeight(w, s.big) + 12f + actions + max(20f, bottom + 12f)
         return make(Layout.WIDE, frameSide(w, height - fixed), s, fixed, height)
     }
 

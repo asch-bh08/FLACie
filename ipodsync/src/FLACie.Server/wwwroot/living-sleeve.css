@@ -60,8 +60,8 @@
 .ls-names h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 52px; line-height: .95; letter-spacing: -.01em; overflow-wrap: anywhere; padding-bottom: .14em; margin-bottom: -.14em; }
 .ls-names h2 i { font-style: italic; }
 .ls-names h2.long { font-size: 40px; }
-.ls-byline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; }
-.ls-artist { margin: 0; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.ls-byline { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.ls-artist { margin: 0; min-width: 0; max-width: 100%; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .ls-artist a { color: inherit; text-decoration: none; } .ls-artist a:hover { text-decoration: underline; }
 .ls-album { font-weight: 500; color: var(--ink-2); }
 .ls-chips { display: inline-flex; gap: 6px; }
@@ -314,8 +314,6 @@
 .info-file .info-stats .stat small { font-size: var(--k-type-label); white-space: nowrap; }
 .ls-info .info > .kv-sec { padding: 14px 16px; }
 @supports (selector(:has(*))) { .ls-info .info:has(> .kv-sec + .kv-sec) { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } .ls-info .info > :not(.kv-sec) { grid-column: 1 / -1; } }
-/* where the song plays from, as a small chip beside the format */
-.ls-chip.ls-from { background: #0000003d; color: var(--ink); }
 
 /* ---- phones, as on a PC: the cover is a card framed by the seek bar (the song's shape, flacie.npWave draws the frame wherever it is on screen); the time sits
    right under the frame; the play button is a plain rounded square between the pills; the full-width cover stays behind as a soft wash of its colours ---- */

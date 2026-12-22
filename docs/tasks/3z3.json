@@ -1,0 +1,74 @@
+{
+ "parts": [
+  {
+   "name": "One double click sets a PC up: looks first, installs only what is missing",
+   "web": "GitHub run 51168105844, 7968aa9c4: a machine without tools and one with some both reach READY, every tool answers, a second run takes 5 to 9 s",
+   "phone": "same run: the SDK and the emulator squad_phone_1 are made and may run at full speed"
+  },
+  {
+   "name": "Old emulators, SDKs, keys and projects stay as they were",
+   "web": "GitHub run 51168105844, 7968aa9c4, job old: the older project, working folder and script are as they were",
+   "phone": "same job: the older signing key and emulator are as they were"
+  },
+  {
+   "name": "Free space checked per drive; big folders elsewhere if C: is short",
+   "web": "GitHub run 51168105844, 7968aa9c4: C: was short, the big folders went to D:, room said before each big download",
+   "phone": "same run: SDK and emulator on D:"
+  },
+  {
+   "name": "Private bundle outside the repo, no logins or ssh keys, checked",
+   "web": "both zips opened: 528 files, right PC in each; make-bundle stops at keys, logins, tokens or a missing file",
+   "phone": "the signing key is in the bundle and kept apart from the PC's own"
+  },
+  {
+   "name": "Several emulators per PC, each run closes only its own",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One beta at a time across PCs",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Proof from nothing on GitHub",
+   "web": "GitHub run 51168105844, 7968aa9c4, both jobs green",
+   "phone": "same run; two emulators side by side are part 5"
+  },
+  {
+   "name": "The normal smoke still green on this PC",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

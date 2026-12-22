@@ -678,7 +678,7 @@ window.flacie = (() => {
       g.textAlign = left ? "right" : "left"; g.fillStyle = c.ink; g.fillText(words, left ? x - 6 * dpr : x + 6 * dpr, top + 8 * dpr);
     }
     const pts = [];
-    for (let i = 0; i < use; i++) { const v = data[i] / 255; cp[i] = Math.max(v, cp[i] - 0.004); pts.push([i / (use - 1) * w, bottom - Math.pow(v, 1.15) * span]); }
+    for (let i = 0; i < use; i++) { const v = data[i] / 255; cp[i] = Math.max(v, cp[i] - 0.004 * f.k); pts.push([i / (use - 1) * w, bottom - Math.pow(v, 1.15) * span]); }
     const path = (p) => { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) { const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2; g.quadraticCurveTo(p[i][0], p[i][1], mx, my); } };
     const grad = g.createLinearGradient(0, top, 0, bottom); grad.addColorStop(0, rgba(c.accent, .55)); grad.addColorStop(1, rgba(c.accent, 0));
     g.beginPath(); path(pts); g.lineTo(w, bottom); g.lineTo(0, bottom); g.closePath(); g.fillStyle = grad; g.fill();
@@ -702,7 +702,7 @@ window.flacie = (() => {
       const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * bins));
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.5) * (1 + 0.7 * i / N)); // the highs carry less energy in real music, so they are lifted a little
-      vh[i] = Math.max(v, vh[i] - 0.035); vp[i] = Math.max(vh[i], vp[i] - 0.008);
+      vh[i] = Math.max(v, vh[i] - 0.035 * f.k); vp[i] = Math.max(vh[i], vp[i] - 0.008 * f.k);
       const x = i * slot + (slot - bw) / 2, bh = Math.max(bw, vh[i] * half);
       g.fillStyle = rgba(c.ink, .06); g.beginPath(); g.roundRect(x, mid - half, bw, half * 2, bw / 2); g.fill();
       g.fillStyle = grad; g.beginPath(); g.roundRect(x, mid - bh, bw, bh * 2, bw / 2); g.fill();
@@ -749,7 +749,7 @@ window.flacie = (() => {
     an.getFloatTimeDomainData(buf);
     let pk = 0, sq = 0; for (let i = 0; i < buf.length; i++) { const v = buf[i]; if (Math.abs(v) > pk) pk = Math.abs(v); sq += v * v; }
     const rdb = db(Math.sqrt(sq / buf.length)), pdb = db(pk);
-    vs.r = vs.r === undefined ? rdb : vs.r + (rdb - vs.r) * 0.25; vs.ph = Math.max(pdb, (vs.ph ?? -90) - 0.4);
+    vs.r = vs.r === undefined ? rdb : vs.r + (rdb - vs.r) * (1 - Math.pow(.75, f.k)); vs.ph = Math.max(pdb, (vs.ph ?? -90) - 0.4 * f.k);
     const hist = vs.hist || (vs.hist = []);
     if (f.playing && (!vs.lh || f.ts - vs.lh > 33)) { vs.lh = f.ts; hist.push(rdb); if (hist.length > 300) hist.shift(); }
     const lo = -60, X = (d) => Math.max(0, Math.min(1, (d - lo) / -lo));
@@ -786,7 +786,7 @@ window.flacie = (() => {
     for (let i = 0; i < bl.length; i++) { const l = bl[i], r = br[i]; sl += l * l; sr += r * r; slr += l * r; if (Math.abs(l) > pl) pl = Math.abs(l); if (Math.abs(r) > pr) pr = Math.abs(r); }
     const rl = db(Math.sqrt(sl / bl.length)), rr = db(Math.sqrt(sr / br.length)), corr = sl + sr > 1e-9 ? slr / Math.sqrt(Math.max(1e-12, sl * sr)) : 0;
     vs.sm = vs.sm || [rl, rr, pl, pr]; vs.sm[0] += (rl - vs.sm[0]) * 0.25; vs.sm[1] += (rr - vs.sm[1]) * 0.25;
-    vs.pk = vs.pk || [-90, -90]; vs.pk[0] = Math.max(db(pl), vs.pk[0] - 0.4); vs.pk[1] = Math.max(db(pr), vs.pk[1] - 0.4);
+    vs.pk = vs.pk || [-90, -90]; vs.pk[0] = Math.max(db(pl), vs.pk[0] - 0.4 * f.k); vs.pk[1] = Math.max(db(pr), vs.pk[1] - 0.4 * f.k);
     vs.cor = vs.cor === undefined ? corr : vs.cor + (corr - vs.cor) * 0.1;
     const s = Math.min(h - 6 * dpr, Math.floor(w * 0.52)), cx = s / 2, cy = h / 2, R = s / 2 - 6 * dpr;
     if (!vs.sc || vs.sc.width !== s || vs.sc.height !== s) { vs.sc = document.createElement("canvas"); vs.sc.width = s; vs.sc.height = s; }
@@ -796,7 +796,7 @@ window.flacie = (() => {
     // 2e9 (owner, 18 Dec: "…"): the cloud is scaled to the song's own level (its recent peak), so it fills the disc whatever the
     // volume; it was drawn at the raw level and shrank to a small blob in the middle
     let peak = 0; for (let i = 0; i < bl.length; i++) { const m = Math.max(Math.abs(bl[i]), Math.abs(br[i])); if (m > peak) peak = m; }
-    vs.amp = Math.max(peak, (vs.amp || 0) * 0.985, 0.003);
+    vs.amp = Math.max(peak, (vs.amp || 0) * Math.pow(.985, f.k), 0.003);
     const k = (R * 0.92) / (vs.amp * 1.4142); let far = 0;   // (left and right both at the peak, together or apart, land just inside the rim)
     if (f.playing) { sg.fillStyle = c.accent; sg.globalAlpha = .8;
       for (let i = 0; i < bl.length; i += 2) { const l = bl[i], r = br[i]; let dx = (r - l) * 0.7071 * k, dy = -(l + r) * 0.7071 * k; const d = Math.hypot(dx, dy);
@@ -831,7 +831,7 @@ window.flacie = (() => {
     g.clearRect(0, 0, w, h);
     const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.24, room = Math.min(w, h) * 0.24;
     let bass = 0; for (let k = 0; k < Math.max(2, Math.floor(150 / nyq * bins)); k++) bass = Math.max(bass, data[k]); bass /= 255;
-    vs.b = Math.max(bass, (vs.b || 0) - 0.03);
+    vs.b = Math.max(bass, (vs.b || 0) - 0.03 * f.k);
     const r0 = R * (1 + 0.12 * Math.pow(vs.b, 2));
     const glow = g.createRadialGradient(cx, cy, r0 * 0.2, cx, cy, r0 * 1.15); glow.addColorStop(0, rgba(c.accent, 0.28 + 0.3 * vs.b)); glow.addColorStop(1, rgba(c.accent, 0));
     g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, r0 * 1.15, 0, 7); g.fill();
@@ -842,7 +842,7 @@ window.flacie = (() => {
       const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * bins));
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.6) * (1 + 0.8 * i / N));
-      vh[i] = Math.max(v, vh[i] - 0.04); vp[i] = Math.max(vh[i], vp[i] - 0.01);
+      vh[i] = Math.max(v, vh[i] - 0.04 * f.k); vp[i] = Math.max(vh[i], vp[i] - 0.01 * f.k);
       const len = 3 * dpr + vh[i] * room;
       for (const side of [1, -1]) {
         const a = -Math.PI / 2 + side * (i + 0.5) / N * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
@@ -890,11 +890,11 @@ window.flacie = (() => {
     const bands = [[30, 160], [160, 2000], [2000, 12000]], lift = [1, 1.5, 2.6];
     for (let i = 0; i < 3; i++) {
       const e = Math.min(1, Math.pow(bandOf(data, nyq, bands[i][0], bands[i][1]), 1.2) * lift[i]);
-      vs.e[i] = Math.max(e, vs.e[i] - 0.025); const v = vs.e[i];
+      vs.e[i] = Math.max(e, vs.e[i] - 0.025 * f.k); const v = vs.e[i];
       const r = base * (0.34 + 0.3 * i) * (1 + 0.1 * v);
       g.lineWidth = (6 + 14 * v) * dpr; g.strokeStyle = rgba(c.accent, 0.08 + 0.12 * v); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
       g.lineWidth = (1.5 + 3 * v) * dpr; g.strokeStyle = i === 1 ? rgba(c.ink, 0.35 + 0.6 * v) : rgba(c.accent, 0.35 + 0.65 * v); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
-      if (f.playing) vs.a[i] += (0.004 + 0.06 * v) * (i === 1 ? -1 : 1);
+      if (f.playing) vs.a[i] += (0.004 + 0.06 * v) * f.k * (i === 1 ? -1 : 1);
       g.fillStyle = i === 1 ? c.accent : c.ink;
       for (let k = 0; k < 3; k++) { const an2 = vs.a[i] + k * 2.0944; g.beginPath(); g.arc(cx + Math.cos(an2) * r, cy + Math.sin(an2) * r, (2.5 + 4 * v) * dpr, 0, 7); g.fill(); }
     }
@@ -916,7 +916,7 @@ window.flacie = (() => {
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.6) * (1 + 0.8 * j / half));
       for (const i of [half - 1 - j, half + j]) {
-        vh[i] = Math.max(v, vh[i] - 0.03); vp[i] = Math.max(vh[i], vp[i] - 0.006);
+        vh[i] = Math.max(v, vh[i] - 0.03 * f.k); vp[i] = Math.max(vh[i], vp[i] - 0.006 * f.k);
         const x = i * slot + (slot - bw) / 2, bh = Math.max(2 * dpr, vh[i] * top);
         g.fillStyle = grad; g.beginPath(); g.roundRect(x, base - bh, bw, bh, [bw / 2, bw / 2, 0, 0]); g.fill();
         g.fillStyle = rgba(c.accent, 0.18); g.fillRect(x, base + 2 * dpr, bw, bh * 0.35);
@@ -957,7 +957,7 @@ window.flacie = (() => {
     const n = an.fftSize, d = waveData();
     let sq = 0; for (let i = 0; i < n; i++) { const x = (d[i] - 128) / 128; sq += x * x; }
     // measured against the loudest of the last while, so the cloud fills its space whatever the volume (owner, 17 Dec, 1x0: "…": turned down, or on a quiet station, it was a thin line across the middle)
-    const rms = Math.sqrt(sq / n); if (!audio.paused) vs.loud = Math.max(rms, (vs.loud || rms) * .9985);
+    const rms = Math.sqrt(sq / n); if (!audio.paused) vs.loud = Math.max(rms, (vs.loud || rms) * Math.pow(.9985, f.k));
     const level = rms < .0008 ? 0 : .42 + .58 * Math.pow(Math.min(1, rms / Math.max(vs.loud || 0, .0008)), 1.3);
     const now = performance.now(), dt = Math.min(100, now - dustT), t = now / 1000; dustT = now;
     if (!audio.paused) dustAcc += dt / (wide ? 7000 : 4000) * cols;
@@ -992,7 +992,7 @@ window.flacie = (() => {
       const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * bins));
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.5) * (1 + 0.7 * i / N));
-      vh[i] = Math.max(v, vh[i] - 0.03); vp[i] = Math.max(vh[i], vp[i] - 0.005);
+      vh[i] = Math.max(v, vh[i] - 0.03 * f.k); vp[i] = Math.max(vh[i], vp[i] - 0.005 * f.k);
       const x = i * slot + (slot - bw) / 2, bh = Math.max(2 * dpr, vh[i] * top);
       g.fillStyle = rgba(c.ink, .05); g.beginPath(); g.roundRect(x, floor - top, bw, top, bw / 3); g.fill();
       g.fillStyle = grad; g.beginPath(); g.roundRect(x, floor - bh, bw, bh, [bw / 3, bw / 3, 2 * dpr, 2 * dpr]); g.fill();
@@ -1005,8 +1005,8 @@ window.flacie = (() => {
     const { g, w, h, dpr, c } = f, data = freqData(), nyq = actx.sampleRate / 2;
     if (!vs.e) vs.e = [0, 0, 0];
     const parts = [[30, 160, 1], [160, 2000, 1.5], [2000, 12000, 2.6]];
-    for (let i = 0; i < 3; i++) { const e = Math.min(1, Math.pow(bandOf(data, nyq, parts[i][0], parts[i][1]), 1.2) * parts[i][2]); vs.e[i] = Math.max(e, vs.e[i] - 0.02); }
-    vs.t = (vs.t || 0) + (f.playing ? 0.006 + 0.02 * vs.e[1] : 0);
+    for (let i = 0; i < 3; i++) { const e = Math.min(1, Math.pow(bandOf(data, nyq, parts[i][0], parts[i][1]), 1.2) * parts[i][2]); vs.e[i] = Math.max(e, vs.e[i] - 0.02 * f.k); }
+    vs.t = (vs.t || 0) + (f.playing ? (0.006 + 0.02 * vs.e[1]) * f.k : 0);
     g.clearRect(0, 0, w, h);
     g.save(); g.globalCompositeOperation = "lighter";
     const blob = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -1022,8 +1022,116 @@ window.flacie = (() => {
     labelFont(f); g.textAlign = "left"; g.fillText("BASS BELOW, MIDS LEFT, HIGHS RIGHT", 7 * dpr, h - 3 * dpr);
   };
 
-  const views = { curve: drawCurve, leds: drawLeds, wall: drawWall, loud: drawLoud, stereo: drawStereo, ring: drawRing, scope: drawScope, orbit: drawOrbit, skyline: drawSkyline, dust: drawDust, bars: drawBars, aura: drawAura };
+  // ---- the five picked on 22 Dec (3t1), the main one first: the cover breathing with the beat, ribbons, bars round the cover, hills and drops. They move by the
+  // clock, not by the frame, so they look the same at 30, 60 and 120 frames a second. The phone's are the same (VizPicks.kt) ----
+  // what they all listen to: e the beat (up at once, down slowly), low the bass, t their own clock (stands still while paused), hit true on the frame a beat lands
+  const pulse = (f) => {
+    const data = freqData(), nyq = actx.sampleRate / 2, dt = Math.min(.1, Math.max(0, (f.ts - (vs.at ?? f.ts)) / 1000)); vs.at = f.ts;
+    const low = bandOf(data, nyq, 30, 160), all = bandOf(data, nyq, 160, 8000);
+    vs.avg = vs.avg === undefined ? low : vs.avg + (low - vs.avg) * Math.min(1, dt * 1.6);
+    const kick = Math.min(1, Math.max(0, (low - vs.avg) * 5) + low * .35); vs.e = vs.e || 0;
+    vs.e += (kick - vs.e) * Math.min(1, dt * (kick > vs.e ? 26 : 5)); vs.all = (vs.all || 0) + (all - (vs.all || 0)) * Math.min(1, dt * 6);
+    vs.t = (vs.t || 0) + (f.playing ? dt : 0); vs.rest = (vs.rest || 0) - dt;
+    vs.hit = f.playing && low - vs.avg > .07 && vs.rest <= 0; if (vs.hit) vs.rest = .26;
+    return { e: vs.e, all: vs.all, t: vs.t, dt, data, nyq, calm: still() };
+  };
+  const mixed = (a, b, k) => { const x = rgbArr(a), y = rgbArr(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(",")})`; };
+  // three colours of the cover that show on the dark ground: the main one, its next one, and the main one lightened (a dark one is lifted)
+  const threeOf = (c) => {
+    if (c.three) return c.three;
+    const lift = (s) => { for (let i = 0; i < 8 && rgbArr(s).reduce((n, v, k) => n + v * [.2126, .7152, .0722][k], 0) < 92; i++) s = mixed(s, "#ffffff", .16); return s; };
+    const far = (s) => rgbArr(s).reduce((n, v, k) => n + Math.abs(v - rgbArr(c.accent)[k]), 0) > 90;
+    return c.three = [lift(c.accent), lift((c.pal || []).find((p) => p && far(p)) || mixed(c.accent, c.tone, .5)), mixed(lift(c.accent), "#ffffff", .45)];
+  };
+  // the playing song's cover (the page's own picture of it, so nothing is fetched twice), or null until it is there
+  let vizImg = null, vizImgUrl = "";
+  const vizCover = () => { const u = document.documentElement._accUrl || ""; if (u !== vizImgUrl) { vizImgUrl = u; vizImg = null; if (u) { const i = new Image(); i.onload = () => { if (u === vizImgUrl) vizImg = i; }; i.src = u; } } return vizImg; };
+  const coverAt = (f, cx, cy, s, r) => {
+    const { g, c } = f, img = vizCover(); g.save(); g.beginPath(); g.roundRect(cx - s / 2, cy - s / 2, s, s, r); g.clip();
+    if (img) { const k = Math.min(img.naturalWidth, img.naturalHeight); g.imageSmoothingQuality = "high"; g.drawImage(img, (img.naturalWidth - k) / 2, (img.naturalHeight - k) / 2, k, k, cx - s / 2, cy - s / 2, s, s); }
+    else { g.fillStyle = c.tone; g.fillRect(cx - s / 2, cy - s / 2, s, s); }
+    g.restore();
+  };
+  const drawBreath = (f) => {
+    const { g, w, h, c, dpr } = f, p = pulse(f), [a, b] = threeOf(c), cx = w / 2, cy = h / 2, s = Math.min(w, h) * .54 * (p.calm ? 1 : 1 + p.e * .045);
+    g.clearRect(0, 0, w, h);
+    for (const [col, q, o] of [[b, 1.9, .42], [a, 1.4, .7]]) {
+      // (gone before the graph's own edges, wide or tall, so it is never cut off by them)
+      const R = s * q * (.8 + p.e * .3), k = o * (.32 + p.e * .68), gr = g.createRadialGradient(0, 0, .25, 0, 0, 1);
+      gr.addColorStop(0, rgba(col, k)); gr.addColorStop(.55, rgba(col, k * .34)); gr.addColorStop(1, rgba(col, 0));
+      g.save(); g.translate(cx, cy); g.scale(Math.min(cx, R), Math.min(cy, R)); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.restore();
+    }
+    coverAt(f, cx, cy, s, Math.min(22 * dpr, s * .09));
+  };
+  const drawRibbons = (f) => {
+    const { g, w, h, c } = f, p = pulse(f), cols = threeOf(c), cy = h / 2, n = 56;
+    g.clearRect(0, 0, w, h);
+    for (let r = 0; r < 3; r++) {
+      const a = h * (.06 + p.all * .1 + p.e * .2 * (1 - r * .22) + r * .02) * (p.calm ? .4 : 1), mid = cy + (r - 1) * h * .065;
+      const y = (k, add) => mid + (Math.sin(k * 5.2 + p.t * (1.1 + r * .35) + r * 1.9 + add) * a + Math.sin(k * 11 - p.t * 1.7 + r) * a * .28) * Math.sin(k * Math.PI);
+      g.beginPath(); for (let i = 0; i <= n; i++) { const k = i / n; if (i) g.lineTo(k * w, y(k, 0)); else g.moveTo(0, y(0, 0)); }
+      for (let i = n; i >= 0; i--) { const k = i / n; g.lineTo(k * w, y(k, .5) + h * (.008 + .055 * Math.sin(k * Math.PI))); } g.closePath();
+      const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, rgba(cols[r], 0)); gr.addColorStop(.5, rgba(cols[r], .82)); gr.addColorStop(1, rgba(cols[r], 0)); g.fillStyle = gr; g.fill();
+    }
+  };
+  // how loud each of n steps from deep to high is, 0..1, rising quickly and falling smoothly
+  const steps = (p, n) => {
+    if (!vh || vh.length !== n) vh = new Float32Array(n);
+    const bins = p.data.length, hi = Math.min(p.nyq, 15000);
+    for (let i = 0; i < n; i++) {
+      const f0 = 35 * Math.pow(hi / 35, i / n) / p.nyq * bins, f1 = 35 * Math.pow(hi / 35, (i + 1) / n) / p.nyq * bins;
+      let m = 0;
+      // (several deep steps share one slice of the analysis: read between two slices, so they lean into each other instead of standing as one block)
+      if (f1 - f0 < 1) { const b = Math.floor(f0), k = f0 - b; m = p.data[b] * (1 - k) + (p.data[b + 1] || 0) * k; } else for (let k = Math.floor(f0); k < f1 && k < bins; k++) m = Math.max(m, p.data[k]);
+      const v = Math.min(1, Math.pow(m / 255, 1.7) * (1 + .8 * i / n)); vh[i] += (v - vh[i]) * Math.min(1, p.dt * (v > vh[i] ? 30 : 7));
+    }
+    return vh;
+  };
+  const drawRound = (f) => {
+    const { g, w, h, c, dpr } = f, p = pulse(f), [a, , b] = threeOf(c), m = Math.min(w, h), s = m * .4, R = s * .79, half = 48, v = steps(p, half), cx = w / 2, cy = h / 2;
+    g.clearRect(0, 0, w, h); coverAt(f, cx, cy, s, Math.min(22 * dpr, s * .12));
+    g.lineCap = "round"; g.lineWidth = Math.max(1.5 * dpr, 2 * Math.PI * R / (half * 2) * .46);
+    for (let i = 0; i < half * 2; i++) {
+      const k = i < half ? i : half * 2 - 1 - i, an2 = (i + .5) / half * Math.PI + Math.PI / 2, l = m * (.012 + v[k] * .15), x = Math.cos(an2), y = Math.sin(an2);
+      g.strokeStyle = mixed(a, b, k / half); g.beginPath(); g.moveTo(cx + x * R, cy + y * R); g.lineTo(cx + x * (R + l), cy + y * (R + l)); g.stroke();
+    }
+  };
+  const drawHills = (f) => {
+    const { g, w, h, c, dpr } = f, p = pulse(f), [a, , b] = threeOf(c), N = 34, ROWS = 26, v = steps(p, N / 2);
+    if (!vs.rows) { vs.rows = Array.from({ length: ROWS + 1 }, () => new Float32Array(N)); vs.go = 0; }
+    vs.go += f.playing ? p.dt * 9 : 0;
+    while (vs.go >= 1) { vs.go--; const row = vs.rows.pop(); for (let i = 0; i < N; i++) row[i] = v[Math.min(N / 2 - 1, Math.floor(Math.abs(i - (N - 1) / 2)))] * (.62 + .38 * Math.sin(i * 1.7 + p.t * 5) ** 2); vs.rows.unshift(row); }
+    g.clearRect(0, 0, w, h);
+    for (let r = ROWS; r >= 0; r--) {
+      const d = Math.min(1, (r + vs.go) / ROWS), z = Math.pow(1 - d, 1.7), y = h * (.3 + z * .64), wide = w * (.5 + z * .75), row = vs.rows[r];
+      g.beginPath(); g.moveTo(w / 2 - wide / 2, y);
+      for (let i = 0; i < N; i++) g.lineTo(w / 2 - wide / 2 + i / (N - 1) * wide, y - row[i] * h * .3 * (.25 + z * .75) * Math.sin(i / (N - 1) * Math.PI));
+      g.lineTo(w / 2 + wide / 2, y); g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fill(); g.globalCompositeOperation = "source-over";   // a hill hides those behind it, the page shows through
+      g.strokeStyle = rgba(mixed(a, b, d), .12 + z * .88); g.lineWidth = (.8 + z * 1.4) * dpr; g.stroke();
+    }
+  };
+  const drawDrops = (f) => {
+    const { g, w, h, c, dpr } = f, p = pulse(f), cols = threeOf(c);
+    vs.rings = vs.rings || []; vs.n = vs.n || 0;
+    if (vs.hit && vs.rings.length < 9) { const b = vs.n++; vs.rings.push({ x: .5 + Math.sin(b * 2.4) * .26, y: .5 + Math.cos(b * 1.7) * .24, a: 0, k: .45 + Math.min(.55, p.e * .7) }); }
+    g.clearRect(0, 0, w, h);
+    vs.rings = vs.rings.filter((r) => (r.a += f.playing ? p.dt : 0) < 4.2);
+    for (const r of vs.rings) for (let j = 0; j < 3; j++) {
+      const q = r.a - j * .28; if (q <= 0) continue;
+      const R = q * Math.max(w * .2, h * .22), o = Math.max(0, 1 - q / 3.6) * (1 - j * .28) * r.k;
+      g.strokeStyle = rgba(cols[j ? j - 1 : 2], o); g.lineWidth = (2.6 - j * .6) * dpr; g.beginPath(); g.ellipse(r.x * w, r.y * h, R, R * .42, 0, 0, 7); g.stroke();
+    }
+  };
+
+  const views = { breath: drawBreath, ribbons: drawRibbons, round: drawRound, hills: drawHills, drops: drawDrops, curve: drawCurve, leds: drawLeds, wall: drawWall, loud: drawLoud, stereo: drawStereo, ring: drawRing, scope: drawScope, orbit: drawOrbit, skyline: drawSkyline, dust: drawDust, bars: drawBars, aura: drawAura };
   let lastSync = 0;
+  // how many sixtieths of a second since this graph was last drawn (f.k): everything that falls or turns goes by it, so a graph falls as fast on a 120 Hz
+  // screen, and on the wall (thirty a second), as on a 60 Hz one
+  const pace = (f) => { f.k = Math.min(6, Math.max(0, vs.kt === undefined ? 1 : (f.ts - vs.kt) / 16.667)); vs.kt = f.ts; return f; };
+  const vizColours = (el) => {
+    const css = getComputedStyle(el), v = (n, d) => css.getPropertyValue(n).trim() || d;
+    return { accent: v("--accent", "#ff4d8d"), dim: v("--ink-2", "") || v("--faint", "#8a8a94"), ink: v("--ink", "#f4f3f7"), tone: v("--tone", "#2a2a33"), ground: v("--ground", "#0b0b0e"), pal: [1, 2, 3, 4, 5, 6].map((k) => v("--pal-" + k, "")) };
+  };
   const vizDraw = (ts) => {
     if (!vizOn) return;
     requestAnimationFrame(vizDraw);
@@ -1059,12 +1167,11 @@ window.flacie = (() => {
     // the colours are read off the graph itself, so inside the player they are the cover's (accent, tone, ground): twice a second, not every frame (each
     // read made the browser work out the page's styles again)
     if (!vizCol || ts - vizColAt > 500 || ts < vizColAt) {
-      vizColAt = ts; const css = getComputedStyle(cv), v = (n, d) => css.getPropertyValue(n).trim() || d;
-      vizCol = { accent: v("--accent", "#ff4d8d"), dim: v("--ink-2", "") || v("--faint", "#8a8a94"), ink: v("--ink", "#f4f3f7"), tone: v("--tone", "#2a2a33"), ground: v("--ground", "#0b0b0e") };
+      vizColAt = ts; vizCol = vizColours(cv);
     }
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
-    views[vizStyle](vizF);
+    views[vizStyle](pace(vizF));
   };
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
@@ -1078,8 +1185,7 @@ window.flacie = (() => {
     if (ts - lastSync > 200) { lastSync = ts; syncTwin(); wallFind(); }
     if (!wallTiles.length) return;
     if (!wallCol || ts - wallColAt > 500 || ts < wallColAt) {
-      wallColAt = ts; const css = getComputedStyle(wallTiles[0].cv), v = (n, d) => css.getPropertyValue(n).trim() || d;
-      wallCol = { accent: v("--accent", "#ff4d8d"), dim: v("--ink-2", "") || v("--faint", "#8a8a94"), ink: v("--ink", "#f4f3f7"), tone: v("--tone", "#2a2a33"), ground: v("--ground", "#0b0b0e") };
+      wallColAt = ts; wallCol = vizColours(wallTiles[0].cv);
     }
     wallTurn ^= 1;
     const keep = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT, vizCut], dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1090,7 +1196,7 @@ window.flacie = (() => {
       if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; t.mem = null; }
       [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT] = t.mem || [{}, null, null, null, null, 0, 0, performance.now()];
       wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused; wallF.c = wallCol;
-      try { views[t.id](wallF); } catch { }
+      try { views[t.id](pace(wallF)); } catch { }
       t.mem = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT];
     });
     [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT, vizCut] = keep;

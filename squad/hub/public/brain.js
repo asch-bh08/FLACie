@@ -14,8 +14,8 @@ const kind = (p) => KINDS.find((k) => k[2](p)), colour = (p) => kind(p)[1];
 export const noteKind = (p) => { const [label, tint] = kind(p); return { kind: label, colour: tint }; };
 
 // The flat map: only when the 3D brain cannot run.
-export function brain({ api, goTo, can, toast, loaded }) {
-  let index = null, loading = null, wanted = 0, find = () => null, open = null, shown = false, timer = null, working = new Map(), seen = '', only = null;
+export function brain({ api, goTo, can, toast, loaded, marks = () => {} }) {
+  let index = null, loading = null, wanted = 0, find = () => null, open = null, shown = false, timer = null, working = new Map(), seen = '', only = null, among = null;
   const graph = new Graph($('#graph'), { colour, pick: (p) => goTo(p), calm });
   const near = new Graph($('#near'), { colour, pick: (p) => goTo(p), calm, small: true });
   const map = $('#nearbox');
@@ -51,17 +51,17 @@ export function brain({ api, goTo, can, toast, loaded }) {
     b.firstChild.style.setProperty('--c', colour(n.path)); return el('li', {}, b);
   };
   async function search(quiet) {
-    const q = $('#q').value.trim(), fits = (n) => !only || kind(n.path)[0] === only;
+    const q = $('#q').value.trim(), fits = (n) => (!only || kind(n.path)[0] === only) && (!among || among.ids.has(n.path)), part = among?.name ?? only;
     if (!index) return;
     if (!q) {
-      if (quiet !== true || graph.found) graph.find(null);
+      if (quiet !== true || graph.found) { graph.find(null); marks(null); }
       const all = index.notes.filter(fits); $('#notes').replaceChildren(...all.map((n) => row(n)));
-      return text($('#count'), index.notes.length ? `${all.length} note${all.length === 1 ? '' : 's'}${only ? ` in ${only}` : ''}, newest first${index.left && !only ? `. ${index.left} more did not fit` : ''}` : 'The notes show up when their PC is on.');
+      return text($('#count'), index.notes.length ? `${all.length} note${all.length === 1 ? '' : 's'}${part ? ` in ${part}` : ''}, newest first${index.left && !part ? `. ${index.left} more did not fit` : ''}` : 'The notes show up when their PC is on.');
     }
     const r = await api(`notes/search?q=${encodeURIComponent(q)}`);
     if (r.error || q !== $('#q').value.trim()) return;
     const by = new Map(index.notes.map((n) => [n.path, n])), hits = r.hits.filter((h) => by.has(h.path) && fits(by.get(h.path)));
-    if (!open) graph.find(hits.map((h) => h.path)); else graph.found = new Set(hits.map((h) => h.path));
+    if (!open) graph.find(hits.map((h) => h.path)); else graph.found = new Set(hits.map((h) => h.path)); marks(r.hits.map((h) => h.path));
     $('#notes').replaceChildren(...hits.map((h) => row(by.get(h.path), h.bit)));
     text($('#count'), hits.length ? `${hits.length} found` : 'Nothing found. Try another word.');
   }
@@ -125,7 +125,9 @@ export function brain({ api, goTo, can, toast, loaded }) {
     fresh(at) { wanted = at; if (shown && index && index.at !== at) refresh(); },
     working(l) { working = new Map(l.map(([c, feed]) => [c, feed.slice(-3).flatMap((f) => f.text.match(/[\w./-]+\.md\b/gi) ?? [])])); glow(); },
     now: () => (index?.notes ?? []).map((n) => ({ ...n, ...noteKind(n.path) })),
+    // The brain shows one group, or one note and its links: the list does too.
+    only(name, ids) { among = name === null ? null : { name, ids: new Set(ids) }; search(true); },
     flat(on) { $('#flat').hidden = !on; graph.show(on && shown); },
-    clear() { index = null; open = null; note = null; write.hide(); $('#notes').replaceChildren(); $('#reader').hidden = true; $('#rbody').replaceChildren(); graph.set([]); near.set([]); },
+    clear() { index = null; among = null; open = null; note = null; write.hide(); $('#notes').replaceChildren(); $('#reader').hidden = true; $('#rbody').replaceChildren(); graph.set([]); near.set([]); },
   };
 }

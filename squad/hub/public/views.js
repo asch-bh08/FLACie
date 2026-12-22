@@ -1,40 +1,51 @@
 // Three small pages and sheets: Screens (live pictures), Mockups, and the choice of page for a screenshot.
+import { bySubject } from './links.js';
 import { $, EASE, ago, btn, calm, el, icon, iconBtn, text } from './ui.js';
 
-// ---------- Screens. The PC only sends pictures while this tab is open and visible.
-const SCREENS = [['pc', 'The PC', 'pc', 'No PC is sharing its screen right now.'], ['emulator', 'Phone emulator', 'phone', 'The emulator is not running right now.']];
+// ---------- Screens. A PC only sends pictures while this tab is open, visible and looking at it.
 export function screens({ api, zoom, accounts, name, colour }) {
-  let on = false, beat = null, since = 0, at = {}, picKey = '';
-  const tiles = new Map(SCREENS.map(([k, label, pic, none]) => {
-    const t = { img: el('img', { alt: `${label}, live`, hidden: true }), pill: el('span', { className: 'pill' }), none: el('p', {}, icon(pic), el('span', {})), label, words: none };
-    t.b = el('button', { type: 'button', className: `screen ${k}`, disabled: true, onclick: () => { zoom(t.img.src, t.b, `${label}, live`); $('#big').dataset.live = k; } }, t.img, t.none);
-    $('#tiles').append(el('div', { className: 'tile' }, el('div', { className: 'top' }, el('h3', {}, label), t.pill), t.b)); return [k, t];
-  }));
-  const say = async (v) => { const r = await api('watch', { on: v }); if (r.screens) take(r.screens); };
+  let on = false, beat = null, since = 0, pcs = [], only = null, picKey = '', chipKey = '';
+  const tiles = new Map(), chips = $('#pcs');
+  const say = async (v) => { const r = await api('watch', { on: v, ...(only && { host: only }) }); if (r.screens) take(r.screens); };
   function watch() {
     const want = on && !document.hidden;
     if (want === !!beat) return;
-    if (want) { since = Date.now(); say(true); beat = setInterval(() => say(true), 4000); } else { clearInterval(beat); beat = null; at = {}; say(false); }
+    if (want) { since = Date.now(); say(true); beat = setInterval(() => say(true), 4000); } else { clearInterval(beat); beat = null; for (const t of tiles.values()) drop(t); say(false); }
     draw();
   }
   document.addEventListener('visibilitychange', watch);
   addEventListener('pagehide', () => { if (beat) fetch('/hub/api/watch', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Hub': '1' }, body: '{"on":false}' }).catch(() => {}); });
+  const drop = (t) => { t.at = null; t.ok = false; t.img.removeAttribute('src'); };
+  function make(p, k) {
+    const label = k === 'pc' ? p.name : 'Phone emulator', t = { host: p.host, k, at: null, ok: false, h: el('h3', {}, label), img: el('img', { alt: `${label}, live`, hidden: true }), pill: el('span', { className: 'pill' }), none: el('p', {}, icon(k === 'pc' ? 'pc' : 'phone'), el('span', {})) }, key = `${p.host} ${k}`;
+    t.b = el('button', { type: 'button', className: `screen ${k}`, disabled: true, onclick: () => { zoom(t.img.src, t.b, `${label}, live`); $('#big').dataset.live = key; } }, t.img, t.none);
+    t.root = el('div', { className: 'tile' }, el('div', { className: 'top' }, t.h, t.pill), t.b); tiles.set(key, t); return t;
+  }
+  // Why there is no picture, in plain words.
+  const why = (p, k) => (!p.on ? 'This PC is off, or its helper program has stopped.' : !p.share ? 'This PC is not set up to show its screen.' : k === 'pc' ? 'No picture is coming from this PC. Its screen may be locked or asleep.' : 'The emulator is not running right now. It starts by itself when somebody asks for a phone picture.');
   function draw() {
-    for (const [k, t] of tiles) {
-      const live = !!at[k], wait = !live && Date.now() - since < 15000;
-      text(t.pill, live ? 'Live' : wait ? 'Connecting' : 'Nothing running'); t.pill.className = `pill ${live ? 'live2' : ''}`; t.b.disabled = !live; t.img.hidden = !live || !t.img.src; t.none.hidden = !t.img.hidden; text(t.none.lastChild, wait || live ? 'One moment' : t.words);
-      if (!live) t.img.removeAttribute('src');
+    const show = pcs.filter((p) => !only || p.host === only), keep = new Set(), key = JSON.stringify([only, pcs.map((p) => [p.host, p.name])]);
+    if (key !== chipKey) { chipKey = key; chips.hidden = pcs.length < 2; chips.replaceChildren(...[[null, 'All PCs'], ...pcs.map((p) => [p.host, p.name])].map(([h, w]) => { const b = el('button', { type: 'button', onclick: () => { location.hash = h ? `screens/${encodeURIComponent(h)}` : 'screens'; } }, w); b.setAttribute('aria-pressed', String(h === only)); return b; })); }
+    $('#nopcs').hidden = pcs.length > 0;
+    for (const p of show) {
+      let row = [...$('#tiles').children].find((x) => x.dataset.host === p.host); if (!row) { row = el('div', { className: 'pcrow' }); row.dataset.host = p.host; $('#tiles').append(row); }
+      for (const k of p.phone ? ['pc', 'emulator'] : ['pc']) {
+        const id = `${p.host} ${k}`, t = tiles.get(id) ?? make(p, k); keep.add(id); if (t.root.parentNode !== row) row.append(t.root); if (k === 'pc') text(t.h, p.name);
+        const live = p.on && t.ok && !!t.at, wait = !live && p.on && p.share && Date.now() - since < 15000;
+        text(t.pill, live ? 'Live' : wait ? 'Connecting' : p.on ? 'No picture' : 'Off'); t.pill.className = `pill ${live ? 'live2' : ''}`; t.b.disabled = !live; t.img.hidden = !live; t.none.hidden = live; text(t.none.lastChild, wait ? 'One moment' : why(p, k));
+      }
     }
+    for (const [id, t] of tiles) if (!keep.has(id)) { t.root.remove(); tiles.delete(id); }
+    for (const r of [...$('#tiles').children]) if (!r.children.length) r.remove();
   }
   function take(v) {
-    $('#sharing').hidden = !v.watched || on;
-    if (!beat) return;
-    for (const [k, t] of tiles) {
-      if (v[k] && v[k] !== at[k]) {
-        const n = new Image(), src = `/hub/api/screen/${k}?v=${v[k]}`; n.src = src; // swapped in once it is ready, so it never blinks
-        n.decode().then(() => { if (!beat || !at[k]) return; t.img.src = src; const d = $('#big'); if (d.open && d.dataset.live === k) $('img', d).src = src; draw(); }, () => {});
-      }
-      at[k] = v[k];
+    $('#sharing').hidden = !v.watched || on; pcs = v.pcs ?? [];
+    if (!beat) return; draw();
+    for (const p of pcs) for (const k of ['pc', 'emulator']) {
+      const id = `${p.host} ${k}`, t = tiles.get(id); if (!t || p[k] === t.at) continue;
+      if (!p[k]) { drop(t); continue; }
+      const n = new Image(), src = `/hub/api/screen/${encodeURIComponent(p.host)}/${k}?v=${p[k]}`; t.at = p[k]; n.src = src; // swapped in once it is ready, so it never blinks
+      n.decode().then(() => { if (!beat || !t.at || tiles.get(id) !== t) return; t.img.src = src; t.ok = true; const d = $('#big'); if (d.open && d.dataset.live === id) $('img', d).src = src; draw(); }, () => {});
     }
     draw();
   }
@@ -44,7 +55,7 @@ export function screens({ api, zoom, accounts, name, colour }) {
     $('#pics').replaceChildren(...list.map((p) => { const src = `/hub/api/shot/${p.id}/${p.kind}?v=${p.at}`, b = el('button', { type: 'button', className: p.kind, onclick: () => zoom(src, b, `${name(p.id)}: ${p.kind} screenshot`) }, el('img', { src, alt: '', loading: 'lazy' }), el('span', {}, el('b', {}, name(p.id)), ` ${p.kind === 'web' ? 'Web' : 'Phone'}, ${ago(new Date(p.at).toISOString())}`)); b.style.setProperty('--c', colour(p.id)); return b; }));
   }
   setInterval(() => { if (beat) draw(); }, 3000);
-  return { show(v) { on = v; if (v) { $('#sharing').hidden = true; pics(); } watch(); }, take, fresh() { if (on) pics(); }, clear() { on = false; clearInterval(beat); beat = null; at = {}; picKey = ''; } };
+  return { show(v, host = null) { on = v; if (v) { $('#sharing').hidden = true; pics(); if (host !== only) { only = host; since = Date.now(); if (beat) say(true); draw(); } } watch(); }, take, fresh() { if (on) pics(); }, clear() { on = false; clearInterval(beat); beat = null; pcs = []; only = null; tiles.clear(); $('#tiles').replaceChildren(); picKey = chipKey = ''; } };
 }
 
 // ---------- Mockups. Each runs in a frame with no rights: it cannot see the Hub, its sign-in or the network.
@@ -72,8 +83,9 @@ export function mockups({ api, repo }) {
   const link = (f) => { const r = repo(); return r && el('a', { className: 'btn', href: `${r.url}/blob/${r.branch}/${f.path.split('/').map(encodeURIComponent).join('/')}`, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), 'In the repo'); };
   async function load() {
     const r = await api('mockups'); if (r.error) return text($('#mcount'), r.error);
-    at = wanted = r.at; text($('#mcount'), r.files.length ? `${r.files.length} mockup${r.files.length === 1 ? '' : 's'}, newest first${r.left ? `. ${r.left} more only open in the repo` : ''}` : 'The mockups show up when their PC is on.');
-    box.replaceChildren(...r.files.map((f, n) => el('button', { type: 'button', onclick: (e) => viewer(r.files, n, { from: e.currentTarget, link }) }, thumb(f), el('b', {}, f.title), el('small', {}, f.path))));
+    at = wanted = r.at; text($('#mcount'), r.files.length ? `${r.files.length} mockup${r.files.length === 1 ? '' : 's'}, newest first. Tap one to see it full size${r.left ? `. ${r.left} more only open in the repo` : ''}` : 'The mockups show up when their PC is on.');
+    box.replaceChildren(...bySubject(r.files).map(({ subject, files }) => el('section', {}, el('h2', { className: 'section' }, subject, el('small', {}, `${files.length} ${subject === 'Other pages' ? `page${files.length === 1 ? '' : 's'}` : 'versions'}`)),
+      el('div', { className: 'mocks' }, ...files.map((f, n) => el('button', { type: 'button', onclick: (e) => viewer(files.map((x) => ({ ...x, title: subject === 'Other pages' ? x.name : `${subject} ${x.name}` })), n, { from: e.currentTarget, link }) }, thumb(f), el('b', {}, f.name)))))));
   }
   return { show(v) { shown = v; if (v && (at < 0 || at !== wanted)) load(); }, fresh(t) { wanted = t; if (shown && t !== at) load(); }, clear() { at = -1; box.replaceChildren(); $('#mock').close(); } };
 }

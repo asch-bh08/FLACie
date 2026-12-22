@@ -44,7 +44,8 @@ const letter = (name) => (/\d+/.exec(name)?.[0] ?? name[0] ?? '?').slice(0, 2).t
 // Shorter without dots at the end: it stops where a part of the sentence ends, else after a whole word.
 const brief = (t, n) => {
   t = String(t ?? '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const c = t.slice(0, n + 1), at = Math.max(...['. ', '; ', ': ', ', ', ' (', ' - ', ' because ', ' so ', ' and ', ' which ', ' then '].map((x) => c.lastIndexOf(x)));
-  return (at > n * 0.4 ? c.slice(0, at) : c.slice(0, Math.max(c.lastIndexOf(' '), 1))).replace(/[\s,;:.(-]+$/, '');
+  let s = at > n * 0.4 ? c.slice(0, at) : c.slice(0, Math.max(c.lastIndexOf(' '), 1)); const o = s.lastIndexOf('('); if (o > 6 && s.indexOf(')', o) < 0) s = s.slice(0, o); // never half a bracket
+  return s.replace(/[\s,;:.(-]+$/, '');
 };
 const ago = (at) => { const m = (Date.now() - Date.parse(at)) / 60000; return !Number.isFinite(m) ? '' : m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : Math.round(m / 1440) === 1 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
 const left = (at) => { const m = Math.max(0, (Date.parse(at) - Date.now()) / 60000); return m < 60 ? `${Math.ceil(m)} min` : `${Math.floor(m / 60)}\u00a0h\u00a0${Math.floor(m % 60)}\u00a0min`; };
@@ -203,7 +204,7 @@ export function mountBrain(host, api) {
   }, (e) => { console.warn(String(e.message ?? e)); });
 
   // ---------- both worlds: nodes {id, kind, p (where it is drawn), x y z (where it wants to be), r, c, glyph, form} and links {a, b}
-  let mode = 'agents', how2 = 'web', query = '', hits = null, only = null, group = null, hot = null, chosen = null, notesKey = '', agentsKey = '';
+  let mode = 'agents', how2 = 'web', query = '', hits = null, marked = null, told = '', only = null, group = null, hot = null, chosen = null, notesKey = '', agentsKey = '';
   const A = { nodes: [], links: [], by: new Map(), sim: null }, N = { nodes: [], links: [], by: new Map(), sim: null, groups: [], folders: [], treeLinks: [] };
   const world = () => (mode === 'agents' ? A : N), accounts = () => api.getState?.()?.accounts ?? [], rawNotes = () => { const n = api.getNotes?.(); return Array.isArray(n) ? n : n?.notes ?? []; };
   const least = (r, px) => Math.max(r, px / Math.max(1, unitPx)); let unitPx = 300; // so a dot never gets too small to see or tap
@@ -292,7 +293,7 @@ export function mountBrain(host, api) {
   }
   const focus = () => world().by.get(hot ?? chosen) ?? null;
   function found() {
-    hits = query ? new Set((N.notes ?? []).filter((n) => { const s = `${n.name} ${n.id} ${n.n.first ?? n.n.bit ?? ''}`.toLowerCase(); return query.split(/\s+/).every((w) => s.includes(w)); }).map((n) => n.id)) : null;
+    hits = marked ? new Set((N.notes ?? []).filter((n) => marked.has(n.id)).map((n) => n.id)) : query ? new Set((N.notes ?? []).filter((n) => { const s = `${n.name} ${n.id} ${n.n.first ?? n.n.bit ?? ''}`.toLowerCase(); return query.split(/\s+/).every((w) => s.includes(w)); }).map((n) => n.id)) : null;
     if (mode === 'notes') { drawList(); if (hits?.size && hits.size < 40) { const c = [0, 1, 2].map((i) => [...hits].reduce((s, id) => s + (N.by.get(id).p ?? [0, 0, 0])[i], 0) / hits.size); if (len(c) > 0.1) fly(c, 0.92, 0.35); } } wake(1.5);
   }
 
@@ -301,7 +302,7 @@ export function mountBrain(host, api) {
   function frameBox() {
     if (!W || !H) return centre;
     const box = stage.getBoundingClientRect(), rel = (e) => { const r = e.getBoundingClientRect(); return [r.left - box.left, r.top - box.top, r.right - box.left, r.bottom - box.top]; };
-    blocks = [...top.children, ...legend.children, how].filter((e) => e.offsetParent).map(rel); if (!card.hidden) blocks.push(rel(card)); const t = rel(top), f = rel(foot); let l = 0, r = 0, b = H - f[1]; if (!card.hidden) { const c = rel(card); if (small()) b = Math.max(b, H - c[1]); else r = W - c[0]; }
+    blocks = [...top.children, ...legend.children, how].filter((e) => e.offsetParent).map(rel); if (card.offsetWidth) blocks.push(rel(card)); const t = rel(top), f = rel(foot); let l = 0, r = 0, b = H - f[1]; if (card.offsetWidth) { const c = rel(card); if (small()) b = Math.max(b, H - c[1]); else r = W - c[0]; }
     if (!small() && f[2] < W * 0.4) b = Math.min(b, 70); inset = [t[3], r, b, l]; const pad = mode === 'agents' ? (small() ? [96, 0, 84, 0] : [40, 150, 34, 150]) : small() ? [62, 0, 30, 0] : [26, 60, 26, 60];
     const w = Math.max(120, W - inset[1] - inset[3] - pad[1] - pad[3]), h = Math.max(120, H - inset[0] - inset[2] - pad[0] - pad[2]), tan = Math.tan((camera.fov * Math.PI) / 360); fit = Math.max((1.03 * H) / h, (1.08 * H) / w) / tan; uiDirty = false;
     const was = unitPx; unitPx = H / 2 / tan / fit; if (Math.abs(was / unitPx - 1) > 0.2) { layAgents(); layNotes(); } turn.minDistance = 1.5; turn.maxDistance = fit * 1.7;
@@ -314,7 +315,7 @@ export function mountBrain(host, api) {
     tween = { t: calm() ? 1 : 0, secs, a: turn.target.clone(), b: target.clone(), from, to: [dist, to[1], to[2]] }; turn.enabled = false; wake(secs + 0.5);
   }
   function fly(p, close, lean = 0.45) { const d = unit([p[0] + Math.sign(p[0] || 1) * 0.35, p[1] * 0.6 + 0.12, p[2]]); moveTo(MID.clone().lerp(new Vector3(...p), lean), d, fit * close, 1.05); }
-  function reset() { only = group = null; search.value = query = ''; hits = null; choose(null, false); drawLegend(); drawList(); moveTo(MID, HOME[mode], fit, 1); }
+  function reset() { only = group = null; search.value = query = ''; marked = hits = null; choose(null, false); drawLegend(); drawList(); moveTo(MID, HOME[mode], fit, 1); }
 
   function choose(id, go = true) {
     chosen = id && world().by.has(id) ? id : null; hot = null; const n = world().by.get(chosen); drawCard(); uiDirty = true; for (const b of list.querySelectorAll('[data-id]')) b.setAttribute('aria-pressed', String(b.dataset.id === chosen));
@@ -354,7 +355,10 @@ export function mountBrain(host, api) {
   }
   const item = (n, i, a, b, cls = '') => { const e = el('button', { type: 'button', className: `b3-it ${cls}`, onclick: () => choose(n.id), onfocus: () => { hot = n.id; wake(0.6); }, onblur: () => { hot = null; wake(0.6); } }, i, el('span', {}, el('b', {}, a), b && el('small', {}, b))); e.dataset.id = n.id; e.style.setProperty('--c', `rgb(${n.c.map((v) => Math.round(v * 255)).join(' ')})`); e.setAttribute('aria-pressed', String(n.id === chosen)); return e; };
   const more = new Set();
+  // The page's own list of notes follows what is shown here.
+  function tell() { const o = mode === 'notes' && only ? N.by.get(only) : null, name = mode !== 'notes' ? null : o ? o.name : group, key = `${name}`; if (key === told) return; told = key; api.onShow?.(name, name === null ? null : (N.notes ?? []).filter(visible).map((n) => n.id)); }
   function drawList() {
+    tell();
     const at = list.contains(document.activeElement) ? document.activeElement.dataset.id : null, y = side.scrollTop; let kids;
     if (mode === 'agents') { kids = A.nodes.filter((n) => n.kind === 'account').map((n) => el('li', {}, item(n, el('i', { className: 'b3-dot', c: STATES[n.st][1] }), n.name, `${STATES[n.st][0]}. ${n.st === 'working' ? doing(n.a, 80) : ''}`.trim()), el('ul', {}, ...A.nodes.filter((h) => h.kind === 'helper' && h.a.id === n.a.id).map((h) => el('li', {}, item(h, icon(h.h.done ? 'done' : 'spark'), h.name, brief(h.h.last, 70), 'sub')))))); if (!kids.length) kids = [el('li', { className: 'b3-soft' }, 'No account has reported yet.')]; }
     else {
@@ -370,9 +374,9 @@ export function mountBrain(host, api) {
   const snug = (e) => { const s = [...e.querySelectorAll('span')].filter((x) => !x.childElementCount).at(-1); if (!s) return; const g = document.createRange(); g.selectNodeContents(s); const w = g.getBoundingClientRect().width; if (w) s.style.width = `${Math.ceil(w) + 1}px`; s.style.display = 'block'; }; // a wrapped line leaves an empty edge: take it off
   const tags = {
     all: new Map(), clear() { for (const t of this.all.values()) { t.e.remove(); t.w?.remove(); } this.all.clear(); },
-    place(want) {
+    place(want, big = []) {
       const kept = [], legs = [], live = new Set(), cut = (l, r) => { for (let i = 1; i < 12; i++) { const x = l[0] + ((l[2] - l[0]) * i) / 12, y = l[1] + ((l[3] - l[1]) * i) / 12; if (x > r[0] && x < r[2] && y > r[1] && y < r[3]) return true; } return false; }, cross = (a, b) => { const s = (p, q, x, y) => Math.sign((a_(q, p, 0)) * (y - p[1]) - (a_(q, p, 1)) * (x - p[0])), a_ = (q, p, i) => q[i] - p[i], A1 = [a[0], a[1]], A2 = [a[2], a[3]], B1 = [b[0], b[1]], B2 = [b[2], b[3]]; return s(A1, A2, ...B1) !== s(A1, A2, ...B2) && s(B1, B2, ...A1) !== s(B1, B2, ...A2); }, hit = (r) => kept.some((k) => r[0] < k[2] && r[2] > k[0] && r[1] < k[3] && r[3] > k[1]) || blocks.some((k) => r[0] < k[2] + 5 && r[2] > k[0] - 5 && r[1] < k[3] + 5 && r[3] > k[1] - 5), round = (r) => { const k = 0.94 * unitZoom(), y = camera.position.clone().sub(turn.target).normalize(), rx = k * Math.hypot(1.02 * y.x, 0.8 * y.z), ry = k * 0.78, x = clamp(centre[0], r[0], r[2]) - centre[0], q = clamp(centre[1] - 12, r[1], r[3]) - centre[1] + 12; return (x / rx) ** 2 + (q / ry) ** 2 < 1; }, out = (r) => r[0] < 6 || r[1] < (small() ? inset[0] + 4 : 6) || r[2] > W - 6 || r[3] > H - 6;
-      const discs = want.filter((w) => w.solid).map((w) => [w.x - w.r, w.y - w.r, w.x + w.r, w.y + w.r, w.id]), over = (r, id) => discs.some((k) => k[4] !== id && r[0] < k[2] && r[2] > k[0] && r[1] < k[3] && r[3] > k[1]);
+      const discs = [...want.filter((w) => w.solid), ...big].map((w) => [w.x - w.r, w.y - w.r, w.x + w.r, w.y + w.r, w.id]), over = (r, id) => discs.some((k) => k[4] !== id && r[0] < k[2] && r[2] > k[0] && r[1] < k[3] && r[3] > k[1]);
       for (const w of want) {
         let t = this.all.get(w.id); if (!t || t.key !== w.key) { t?.e.remove(); t?.w?.remove(); const e = w.make(); e.className = `b3-tag ${w.cls}`; e.style.setProperty('--c', w.c); labels.append(e); t = { e, key: w.key, w: w.lead ? svg('path') : null, slot: null, h1: 0, bw: 0, bh: 0, side: 0, op: -1 }; if (t.w) { t.w.style.setProperty('--c', w.c); wires.append(t.w); } this.all.set(w.id, t); snug(e); t.bw = Math.ceil(e.offsetWidth); t.bh = Math.ceil(e.offsetHeight); t.h1 = e.firstChild.offsetHeight ?? 0; e.style.opacity = 0; on(e, 'click', () => choose(w.id)); }
         if (!t.bw) continue; let ox = w.x - centre[0], oy = w.y - centre[1]; if (!t.side || Math.abs(ox) > 26) t.side = ox < 0 ? -1 : 1;
@@ -393,19 +397,20 @@ export function mountBrain(host, api) {
     },
   };
   function names(see) {
-    const want = [], f = focus();
+    const want = [], big = [], f = focus();
     if (mode === 'agents') for (const n of A.nodes) {
       const s = n.s; if (!s) continue; const big = n.kind === 'account', helper = n.kind === 'helper', mine = f && f.a.id === n.a.id, close = camera.position.distanceTo(turn.target) < fit * 0.75; if (!big && !helper && n !== f && !(mine && chosen && !small()) && !close) { if (n.kind !== 'item' || small()) continue; } if (chosen && !big && !mine) continue;
       if (small() && helper && f && !mine) continue; const line = big ? doing(n.a, small() ? 46 : 74) : helper ? brief(n.h.done ? 'Finished' : n.h.last || 'Helper', small() ? 26 : 44) : n.kind === 'item' ? '' : brief(n.f.text, 46);
       want.push({ id: n.id, key: `${n.name}|${line}|${n.st}`, cls: big ? 'big' : helper ? 'mid' : 'low', c: `rgb(${n.c.map((v) => Math.round(v * 255)).join(' ')})`, x: s[0], y: s[1], r: Math.max(5, s[3]), solid: big || helper, lead: true, outer: big || helper, must: big, light: (f && !mine ? 0.35 : 1) * mix(big ? 0.9 : 0.7, 1, s[2]), pri: (n === f ? 1e4 : 0) + (big ? 1e3 : helper ? 1e2 : n.kind === 'item' ? 50 : 10) + s[2] * 5, make: () => el('div', {}, el('b', {}, n.name), line && el('span', { className: 'b3-box' }, big && el('i', { className: 'b3-dot', c: STATES[n.st][1] }), el('span', {}, line))) });
     } else {
-      const room = small() ? 9 : 22, zoomed = fit / camera.position.distanceTo(turn.target);
-      if (!f && !only && how2 === 'web') for (const g of N.groups) { if (group && g.k.name !== group) continue; const p = all.on(g.k.at, 1.0), s = see(p); want.push({ id: `group:${g.k.name}`, key: `${g.nodes.length}`, cls: 'region', outer: true, c: g.k.colour, x: s[0], y: s[1], r: 4, lead: true, must: false, light: (hits ? 0.4 : 1) * mix(0.75, 1, s[2]), pri: 500 + s[2] * 100, make: () => el('div', {}, el('b', {}, icon(g.k.icon), g.k.name), !small() && el('span', { className: 'b3-box' }, el('span', {}, many(g.nodes.length, 'note')))) }); }
+      const room = small() ? 4 : 8, zoomed = fit / camera.position.distanceTo(turn.target);
+      if (!f && !only && how2 === 'web' && zoomed < 1.3) for (const g of N.groups) { if (group && g.k.name !== group) continue; const p = all.on(g.k.at, 1.0), s = see(p); want.push({ id: `group:${g.k.name}`, key: `${g.nodes.length}`, cls: 'region', outer: true, c: g.k.colour, x: s[0], y: s[1], r: 4, lead: true, must: false, light: (hits ? 0.4 : 1) * mix(0.75, 1, s[2]), pri: 500 + s[2] * 100, make: () => el('div', {}, el('b', {}, icon(g.k.icon), g.k.name), !small() && el('span', { className: 'b3-box' }, el('span', {}, many(g.nodes.length, 'note')))) }); }
       const near = f && nearOf(f), pool = [];
-      for (const n of N.nodes) { const s = n.s; if (!s || !visible(n) || n.lit < 0.3) continue; const must = n === f, part = near?.has(n) || f?.near.has(n), hit = hits?.has(n.id); if (f && !must && !part) continue; const v = (must ? 1e5 : 0) + (hit ? 1e3 : 0) + (n.kind === 'folder' ? 300 - n.deep * 20 : 0) + (n.deg ?? 0) * 6 * (0.4 + 0.6 * s[2]) + s[2] * 10; if (!f && !hit && n.kind !== 'folder' && (v < (small() ? 62 : 44) / zoomed || s[2] < 0.35)) continue; pool.push([v, n, s]); }
-      pool.sort((a, b) => b[0] - a[0]); for (const [v, n, s] of pool.slice(0, f || hits ? room * 1.6 : room * Math.min(3, zoomed))) { const full = n === f, name = full ? n.name : brief(n.name, 40); want.push({ id: n.id, key: `${full}|${name}`, cls: `note ${full ? 'on' : ''}`, c: `rgb(${n.c.map((x) => Math.round(x * 255)).join(' ')})`, x: s[0], y: s[1], r: Math.max(4, s[3]), solid: full, lead: false, must: false, light: mix(0.72, 1, s[2]), pri: v, make: () => el('div', {}, el('span', {}, name)) }); }
+      for (const n of N.nodes) { const s = n.s; if (!s || !visible(n) || n.lit < 0.3) continue; const must = n === f, part = near?.has(n) || f?.near.has(n), hit = hits?.has(n.id); if (f && !must && !part) continue; const v = (must ? 1e5 : 0) + (hit ? 1e3 : 0) + (n.kind === 'folder' ? 300 - n.deep * 20 : 0) + (n.deg ?? 0) * 6 * (0.4 + 0.6 * s[2]) + s[2] * 10; if (!f && !hit && n.kind !== 'folder' && (v < (small() ? 62 : 44) / zoomed ** 2 || s[2] < 0.35)) continue; pool.push([v, n, s]); }
+      for (const n of N.nodes) if (n.s && n.s[3] > 7 && n.s[2] > 0.2 && n.lit > 0.3) big.push({ id: n.id, x: n.s[0], y: n.s[1], r: n.s[3] }); // a name never lies on another big dot
+      big.sort((a, b) => b.r - a.r).splice(60); pool.sort((a, b) => b[0] - a[0]); for (const [v, n, s] of pool.slice(0, f || hits ? room * 1.6 : room * clamp(zoomed ** 2, 1, 5))) { const full = n === f, name = brief(n.name, small() ? 28 : full ? 44 : 38); want.push({ id: n.id, key: `${full}|${name}`, cls: `note ${full ? 'on' : ''}`, c: `rgb(${n.c.map((x) => Math.round(x * 255)).join(' ')})`, x: s[0], y: s[1], r: Math.max(4, s[3]), solid: full, lead: false, must: false, light: mix(0.72, 1, s[2]), pri: v, make: () => el('div', {}, el('span', {}, name)) }); }
     }
-    want.sort((a, b) => b.pri - a.pri); tags.place(want);
+    want.sort((a, b) => b.pri - a.pri); tags.place(want, big);
   }
 
   // ---------- one frame
@@ -471,14 +476,14 @@ export function mountBrain(host, api) {
     e.preventDefault(); touched = clock; const [r, p, y] = ball(V.copy(camera.position).sub(turn.target)), th = y + step[0], ph = clamp(p + step[1], 0.4, 2.5); moveTo(turn.target.clone(), [Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)], clamp(r * step[2], turn.minDistance, turn.maxDistance), 0.3);
   });
   on(document, 'visibilitychange', () => wake(1)); on(calmQ, 'change', () => wake(1)); on(canvas, 'webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(frame); frame = 0; }); on(canvas, 'webglcontextrestored', () => wake(1));
-  const size = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === W && h === H)) return; const first = !W; W = w; H = h; camera.aspect = W / H; camera.updateProjectionMatrix(); wires.setAttribute('viewBox', `0 0 ${W} ${H}`); quality(); centre = frameBox(); if (first) { shift = [centre[0] - W / 2, centre[1] - H / 2]; camera.position.set(...unit(HOME[mode])).multiplyScalar(fit * (calm() ? 1 : 1.5)).add(MID); turn.target.copy(MID); moveTo(MID, HOME[mode], fit, 1.6); } else if (!chosen && !hits) moveTo(MID, V.copy(camera.position).sub(turn.target).toArray(), fit, 0.4); wake(3); };
+  const size = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === W && h === H)) return; const first = !W; W = w; H = h; camera.aspect = W / H; camera.updateProjectionMatrix(); wires.setAttribute('viewBox', `0 0 ${W} ${H}`); quality(); centre = frameBox(); if (first) { shift = [centre[0] - W / 2, centre[1] - H / 2]; camera.position.set(...unit(HOME[mode])).multiplyScalar(fit * (calm() ? 1 : 1.5)).add(MID); turn.target.copy(MID); moveTo(MID, HOME[mode], fit, 1.6); } else if (chosen) choose(chosen); else if (!hits) moveTo(MID, V.copy(camera.position).sub(turn.target).toArray(), fit, 0.4); wake(3); };
   const ro = new ResizeObserver(size); ro.observe(stage); const ui = new ResizeObserver(() => { uiDirty = true; wake(0.3); }); for (const e of [top, foot, card]) ui.observe(e);
   const io = new IntersectionObserver((es) => { seenOn = es.at(-1).isIntersecting; if (seenOn) wake(0.5); }); io.observe(stage);
 
   function update() { if (dead) return; readAgents(); readNotes(); wake(0.5); }
   setShape('web'); setMode('agents'); update(); size();
   return {
-    update, setMode, select(id) { if (dead) return; if (!id) return choose(null); update(); const m = A.by.has(id) ? 'agents' : N.by.has(id) ? 'notes' : null; if (!m) return; if (m !== mode) setMode(m, id); else choose(id); },
+    update, setMode, mark(ids) { if (dead) return; marked = ids && new Set(ids); found(); }, select(id) { if (dead) return; if (!id) return choose(null); if (id === chosen) return; update(); const m = A.by.has(id) ? 'agents' : N.by.has(id) ? 'notes' : null; if (!m) return; if (m !== mode) setMode(m, id); else choose(id); },
     unmount() {
       if (dead) return; dead = true; cancelAnimationFrame(frame); off.abort(); ro.disconnect(); ui.disconnect(); io.disconnect(); A.sim?.stop(); N.sim?.stop(); turn.dispose(); tags.clear();
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); sheet.t.dispose(); composer?.passes.forEach((p) => p.dispose?.()); composer?.dispose(); gl.dispose(); gl.forceContextLoss(); root.remove();

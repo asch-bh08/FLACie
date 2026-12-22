@@ -18,7 +18,7 @@ function kindOf(x) {
   if (/^(?:Bash|PowerShell)$/.test(t) || x.more) return 'run'; return x.tool || /^mcp__/.test(x.text) ? 'other' : 'agent';
 }
 
-export function chat({ api, act, toast, state, colour, go, can, share, shoot, said, stamp: pics0 }) {
+export function chat({ api, act, toast, state, colour, go, can, share, shoot, screen, said, stamp: pics0 }) {
   const root = $('#chat'), box = $('#clog'), roll = $('#cscroller'), older = $('#colder'), jump = $('#cnew'), find = $('#cfind'), live = $('#cbusy'), form = $('#cform'), words = $('#cform textarea');
   let shown = false, id = null, sub = null, gen = null, items = [], total = null, full = false, stamp = '', busy = false, again = false, timer = null, wantOld = false, olding = false, hits = [], hit = 0, unread = 0, headKey = '', queueKey = '', subs = new Map(), pics = [], picsOf = null, lastTurn = null; const drafts = new Map(), openRows = new Set();
   const all = () => state()?.accounts ?? [], acc = () => all().find((a) => a.id === id), at = (x) => all().findIndex((a) => a.id === x), helper = () => acc()?.helpers?.find((h) => h.id === sub);
@@ -159,7 +159,7 @@ export function chat({ api, act, toast, state, colour, go, can, share, shoot, sa
     const power = $('#cpower'); power.hidden = !!h || a.state === 'signed-out'; const stops = up || a.state === 'limit'; power.replaceChildren(icon(stops ? 'stop' : 'play'), el('span', {}, stops ? 'Stop' : 'Start')); power.onclick = () => act(stops ? 'stop' : 'start', { accounts: [id] }, stops ? 'Stopping.' : 'Starting.');
     const facts = [['Email', mail], ['PC', a.pc], ['Model', a.model], ['Uses now', share(id)], ['Branch', a.branch]].filter(([, v]) => v);
     $('#cinfo').replaceChildren(el('div', {}, a.item && el('span', { className: 'tagm' }, a.item), ' ', a.task ?? 'No task yet'), el('div', { className: 'mts' }, meter('5 hours', a.usage.fiveHour), meter('This week', a.usage.weekly)), a.usage.resetsAt && el('p', {}, `${a.state === 'limit' ? 'Back' : 'The 5 hours start again'} in ${left(a.usage.resetsAt)}`), el('dl', {}, ...facts.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
-      el('div', { className: 'row' }, btn('camera', 'Take a picture', () => shoot(a)), a.item && btn('swap', 'Hand over', () => act('handover', { account: id }))));
+      el('div', { className: 'row' }, btn('camera', 'Take a picture', () => shoot(a)), btn('eye', 'See its screen', () => screen(id)), a.item && btn('swap', 'Hand over', () => act('handover', { account: id }))));
     words.placeholder = h ? `Ask ${n} about this helper` : `Message ${n}`; words.setAttribute('aria-label', words.placeholder);
     const stick = low(); text($('#chint'), a.offline ? 'Its PC is off. Your message is kept and goes in when it is back.' : a.state === 'limit' ? 'It is resting. Your message is kept and goes in when it is back.' : a.state === 'stopped' ? 'It is stopped. Your message is kept until you start it.' : a.state === 'signed-out' ? 'It is signed out on its PC.' : a.state === 'working' ? 'It is busy: it reads your message when it finishes what it is doing.' : ''); $('#chint').hidden = !$('#chint').textContent; if (stick) down();
   }

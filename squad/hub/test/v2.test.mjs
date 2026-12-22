@@ -7,7 +7,7 @@ import path from 'node:path';
 import { MIN, PUBLIC, T0, TAIL, TOKENS, tmp, web } from './helpers.mjs';
 import { account, order } from '../lib/orders.mjs';
 import { firstLine, hash, mine } from '../lib/notes.mjs';
-import { short } from '../public/links.js';
+import { bySubject, halves, program, programs, short } from '../public/links.js';
 import { ask as knows, match, whereWords } from '../lib/know.mjs';
 
 const JPG = Buffer.concat([Buffer.from([255, 216, 255, 224]), Buffer.from('LIVE-PICTURE-BYTES'), Buffer.alloc(80)]);
@@ -30,7 +30,7 @@ test('every new control needs Tailscale, a full sign-in and our own page', async
   const all = { 'note-save': { path: N, text: 'x', base: '' }, 'note-forget': { path: N }, ask: { text: 'stop all' }, order: { id, n: 0 }, forget: {}, watch: { on: true }, say: { id }, hear: { audio: 'x' }, shot: { account: 'a1', kind: 'phone', page: 'home' } };
   for (const [name, body] of Object.entries(all)) for (const [why, h, c] of [['signed out', TAIL, ''], ['public', PUBLIC, w.sid], ['public with a made-up login', { ...TAIL, ...PUBLIC }, w.sid], ['no proxy', {}, w.sid], ['other page', { ...TAIL, Origin: 'https://evil.example' }, w.sid], ['no header', { ...TAIL, 'X-Hub': '' }, w.sid], ['cross-site', { ...TAIL, 'Sec-Fetch-Site': 'cross-site' }, w.sid]]) assert.ok([401, 403].includes((await w.do(name, body, h, c)).status), `${name}: ${why}`);
   assert.equal(JSON.stringify([w.hub.squad.d.commands, w.talk(), w.hub.notes.full.index.notes, w.hub.screens.watched]), was, 'nothing changed');
-  for (const p of ['mockups', `mockup/${w.hub.squad.d.board ?? 'x'}`, 'screen/pc', 'screen/emulator']) { for (const h of [PUBLIC, {}, { ...TAIL, ...PUBLIC }]) assert.equal((await w.get(p, h)).status, 403, p); assert.equal((await w.get(p, TAIL, '')).status, 401, p); }
+  for (const p of ['mockups', `mockup/${w.hub.squad.d.board ?? 'x'}`, 'screen/pc1/pc', 'screen/pc1/emulator']) { for (const h of [PUBLIC, {}, { ...TAIL, ...PUBLIC }]) assert.equal((await w.get(p, h)).status, 403, p); assert.equal((await w.get(p, TAIL, '')).status, 401, p); }
 });
 test('the public side never hears about Jarvis, screens, mockups or unsaved notes', async (t) => {
   const w = await ready(t); await w.do('ask', { text: 'sit rep' }); await w.do('watch', { on: true }); await w.do('note-save', { path: N, text: 'HALF-DONE', base: '' });
@@ -92,7 +92,7 @@ test('voice: sound in, words out, nothing kept, one at a time', async (t) => {
   assert.equal((await hear(Buffer.alloc(2 * 1024 * 1024 + 1))).status, 413); for (const type of ['text/html', 'application/json', 'video/mp4']) assert.equal((await hear(Buffer.from('x'), type)).status, 415);
   w.hub.tick(); assert.deepEqual(onDisk(w.dir, 'RECORDED-SOUND'), []); assert.ok(!w.logs.join().includes('sit rep'));
   await w.do('ask', { text: 'sit rep' }); const r = await w.do('say', { id: w.talk().at(-1).id }); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'audio/mpeg'); assert.equal(r.txt, 'MP3');
-  const j = JSON.parse(v.seen.at(-1)[2]); assert.equal(j.text, w.talk().at(-1).text); assert.equal(j.voice, 'am_test'); assert.equal((await w.do('say', { id: w.talk()[0].id })).status, 409, "only Jarvis's own words"); assert.equal((await w.do('say', { id: 999 })).status, 409);
+  const j = JSON.parse(v.seen.at(-1)[2]); assert.equal(j.text, w.talk().at(-1).text); assert.equal(j.voice, 'am_test'); const all = w.talk().at(-1), cut = halves(all.text); assert.equal(cut.length, 2); for (const part of [0, 1]) { await w.do('say', { id: all.id, part }); assert.equal(JSON.parse(v.seen.at(-1)[2]).text, cut[part]); } assert.equal((await w.do('say', { id: w.talk()[0].id })).status, 409, "only Jarvis's own words"); assert.equal((await w.do('say', { id: 999 })).status, 409);
 });
 test('voice: off or broken says so; only this computer is called', async (t) => {
   const w = await ready(t); assert.deepEqual([(await w.get('state')).json.jarvis.listen, (await w.get('state')).json.jarvis.speak], [false, false]);
@@ -105,11 +105,11 @@ test('screens: only while watched, from one PC, in memory only', async (t) => {
   assert.ok(!('watch' in await w.sync('pc1'))); assert.equal((await show()).status, 409);
   await w.do('watch', { on: true }); assert.deepEqual((await w.sync('pc1')).watch, ['pc', 'emulator']); assert.ok(!('watch' in await w.sync('pc2')), 'a PC that cannot is not asked');
   assert.equal((await show('pc2')).status, 409); assert.equal((await show('pc1', 'secrets')).status, 409); assert.equal((await show('pc1', 'pc', Buffer.from('<svg>'))).status, 415); assert.equal((await show('pc1', 'pc', Buffer.concat([JPG, Buffer.alloc(1024 * 1024)]))).status, 413);
-  assert.equal((await show()).status, 200); const r = await w.get('screen/pc'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.equal((await w.get('screen/emulator')).status, 404);
+  assert.equal((await show()).status, 200); const r = await w.get('screen/pc1/pc'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.equal((await w.get('screen/pc1/emulator')).status, 404);
   w.hub.tick(); assert.deepEqual(onDisk(w.dir, 'LIVE-PICTURE-BYTES'), []);
-  await w.do('watch', { on: false }); assert.equal((await w.get('screen/pc')).status, 404, 'gone the moment nobody watches'); assert.ok(!('watch' in await w.sync('pc1'))); assert.equal((await show()).status, 409);
-  await w.do('watch', { on: true }); await show(); w.clock.t += 13_000; assert.equal((await w.get('screen/pc')).status, 404, 'a page that went quiet does not count');
-  await w.do('watch', { on: true }); await show(); for (let i = 0; i < 4; i++) { w.clock.t += 8000; await w.do('watch', { on: true }); } assert.equal((await w.get('screen/pc')).status, 404, 'old after 30 seconds');
+  await w.do('watch', { on: false }); assert.equal((await w.get('screen/pc1/pc')).status, 404, 'gone the moment nobody watches'); assert.ok(!('watch' in await w.sync('pc1'))); assert.equal((await show()).status, 409);
+  await w.do('watch', { on: true }); await show(); w.clock.t += 13_000; assert.equal((await w.get('screen/pc1/pc')).status, 404, 'a page that went quiet does not count');
+  await w.do('watch', { on: true }); await show(); for (let i = 0; i < 4; i++) { w.clock.t += 8000; await w.do('watch', { on: true }); } assert.equal((await w.get('screen/pc1/pc')).status, 404, 'old after 30 seconds');
   await show(); await w.do('logout', {}); assert.equal(w.hub.screens.watched, false); assert.equal(w.hub.screens.pics.size, 0);
 });
 
@@ -317,4 +317,35 @@ test('Jarvis: watches are capped, survive a restart, and never reach the public 
 test('the first line of a note says what it is', () => {
   for (const [md, want] of [['# Title\n\nWhat it **is** about.\nMore', 'What it is about.'], ['---\na: 1\n---\n# T\n- [ ] do [this](x.md)', 'do this'], ['```\ncode\n```\n> said', 'said'], ['# Only a title', ''], ['| a | b |\n|---|---|\nafter [[x|the list]]', 'after the list'], ['', '']]) assert.equal(firstLine(md), want, md);
   const l = firstLine('word '.repeat(100)); assert.ok(l.length <= 160 && l.endsWith('word'));
+});
+
+test('screens: every PC, or only the one that is looked at', async (t) => {
+  const w = await ready(t), both = { can: ['claude', 'screens'] }, show = (host, img = JPG) => w.put(host, 'screen?kind=pc', img), view = async () => (await w.get('state')).json.screens.pcs;
+  await w.sync('pc2'); assert.deepEqual((await view()).map((p) => [p.host, p.on, p.share, p.phone, p.pc]), [['pc1', true, true, true, null], ['pc2', true, false, false, null]], 'a PC that shares nothing is named, so the page can say so');
+  await w.do('watch', { on: true }); assert.ok((await w.sync('pc1')).watch && (await w.sync('pc2', both)).watch); assert.equal((await show('pc1')).status, 200); assert.equal((await show('pc2', Buffer.concat([JPG, Buffer.from('TWO')]))).status, 200);
+  assert.equal((await w.get('screen/pc2/pc')).status, 200); assert.ok((await view()).every((p) => p.pc));
+  await w.do('watch', { on: true, host: 'pc2' }); assert.ok(!('watch' in await w.sync('pc1')), 'the other PC stops sending'); assert.ok((await w.sync('pc2', both)).watch); assert.equal((await show('pc1')).status, 409); assert.equal((await w.get('screen/pc1/pc')).status, 404); assert.equal((await w.get('screen/nobody/pc')).status, 404); assert.equal((await w.get('screen/pc2/pc', PUBLIC)).status, 403);
+  w.clock.t += 61_000; assert.equal((await view()).find((p) => p.host === 'pc2').on, false);
+});
+test('a phone picture the whole way: two PCs, one with an emulator', async (t) => {
+  const w = await ready(t), mine = Buffer.concat([JPG, Buffer.from('PHONE-OF-B2')]), at = w.clock.t, get = () => fetch(`${w.base}/agent/shot?account=b2&kind=phone&since=${at}`, { headers: { Authorization: `Bearer ${TOKENS.pc2}` } });
+  await w.sync('pc2', { requests: [{ type: 'shot', account: 'b2', kind: 'phone', page: 'library' }] }); assert.equal((await get()).status, 404, 'not made yet');
+  const [c] = (await w.sync('pc1')).commands; assert.deepEqual([c.kind, c.page, c.forAccount], ['phone', 'library', 'b2']); assert.equal((await w.sync('pc2')).commands.length, 0, 'the PC without an emulator is not asked');
+  w.clock.t += 3 * MIN; await w.sync('pc1'); assert.equal((await w.put('pc1', 'shot?account=b2&kind=phone', mine)).status, 200); await w.sync('pc1', { results: [{ id: c.id, ok: true, out: 'sent' }] });
+  const r = await get(); assert.equal(r.status, 200); assert.ok(Buffer.from(await r.arrayBuffer()).equals(mine), 'the asker gets that very picture'); await w.sync('pc2');
+  const a = (await w.get('state')).json.state.accounts.find((x) => x.id === 'b2'); assert.ok(a.shots.phone && !a.waiting.includes('shot')); assert.equal((await w.get('shot/b2/phone')).status, 200, 'and the page shows it');
+  await w.sync('pc2', { requests: [{ type: 'shot', account: 'b2', kind: 'phone', page: 'home' }] }); const d = (await w.sync('pc1')).commands.at(-1); await w.sync('pc1', { results: [{ id: d.id, ok: false, out: 'no app built here yet' }] });
+  assert.ok(!(await w.get('state')).json.state.accounts.find((x) => x.id === 'b2').waiting.includes('shot'), 'one that failed does not hang'); assert.ok(w.hub.squad.d.room.some((x) => /A screenshot did not go through/.test(x.text)));
+});
+test('mockups stand together by subject; programs have plain names; the first sentence comes first', () => {
+  const f = (path, title) => ({ id: path, path, title }), g = bySubject([f('docs/m/playlist-page/b.html', 'Playlist B: Centred cover'), f('docs/m/playlist-page/a.html', 'Playlist A: Cover first'), f('docs/m/dj-button/a.html', 'DJ button A: Edge tab'), f('docs/m/dj-button/b.html', 'DJ button B: A dot'), f('docs/m/x/index.html', 'FLACie: hold the bar (1z1)'), f('docs/m/alone/a.html', 'Alone A: Just one')]);
+  assert.deepEqual(g.map((s) => [s.subject, s.files.map((x) => x.name)]), [['Playlist page', ['A: Cover first', 'B: Centred cover']], ['DJ button', ['A: Edge tab', 'B: A dot']], ['Other pages', ['Hold the bar', 'Alone A: Just one']]]);
+  assert.deepEqual(['claude.exe', 'MsMpEng', 'qemu-system-x86_64', 'java', 'headless_shell', 'SomeTool.exe'].map(program), ['Claude', 'Windows Defender', 'Emulator', 'Phone build', 'Tests', 'SomeTool']);
+  assert.deepEqual(programs([{ name: 'claude', cpu: 2, memMb: 10, account: 'a' }, { name: 'claude.exe', cpu: null, memMb: 5, account: 'a' }, { name: 'claude', cpu: 1, memMb: 1, account: 'b' }]).map((p) => [p.name, p.cpu, p.memMb, p.account]), [['Claude', 2, 15, 'a'], ['Claude', 1, 1, 'b']]);
+  assert.deepEqual(halves('All three are working. Two items are done. One waits.'), ['All three are working.', 'Two items are done. One waits.']); assert.deepEqual(halves('Yes. It is done.'), ['Yes. It is done.']); assert.deepEqual(halves('No dot at all'), ['No dot at all']);
+});
+test('a voice that is missing is logged once, with the real reason', async (t) => {
+  const w = await ready(t, { kokoroUrl: 'http://127.0.0.1:1' }), said = []; w.hub.jarvis.log = (m) => said.push(m); await w.do('ask', { text: 'sit rep' }); const id = w.talk().at(-1).id;
+  for (let i = 0; i < 3; i++) assert.equal((await w.do('say', { id, part: 0 })).status, 409);
+  assert.equal(said.length, 1); assert.match(said[0], /voice does not work: .*(ECONNREFUSED|bad port)/); assert.ok(!said[0].includes('TypeError'));
 });

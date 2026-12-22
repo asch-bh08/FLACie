@@ -2,7 +2,7 @@
 import { Refused, line, para } from './squad.mjs';
 import { JsonFile } from './store.mjs';
 import { account, order } from './orders.mjs';
-import { short, who } from '../public/links.js';
+import { halves, short, who } from '../public/links.js';
 import { ask as knows, match, whereWords } from './know.mjs';
 
 const MIN = 60_000, HOUR = 60 * MIN, PER_HOUR = 30, WAIT = 2 * MIN, WATCHES = 20;
@@ -17,7 +17,7 @@ const no = (m) => { throw new Refused(m); };
 const called = (label) => who(label)[0]; // an email is no fun to listen to
 export class Jarvis {
   constructor({ squad, dataDir, whisperUrl, kokoroUrl, voice, now = Date.now, log = () => {} }) {
-    Object.assign(this, { squad, now, log, voice: typeof voice === 'string' && voice ? voice : 'am_liam' });
+    this.bad = new Map(); Object.assign(this, { squad, now, log, voice: typeof voice === 'string' && voice ? voice : 'am_liam' });
     for (const [k, u] of Object.entries({ whisperUrl, kokoroUrl })) {
       if (u && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(u).hostname)) throw new Error(`${k} must be on this computer`);
       this[k] = u ? u.replace(/\/+$/, '') : null;
@@ -260,21 +260,28 @@ export class Jarvis {
       const f = new FormData(); f.append('audio_file', new Blob([audio], { type }), `say.${type.split('/')[1].replace('mpeg', 'mp3')}`);
       const r = await fetch(`${this.whisperUrl}/asr?task=transcribe&language=en&output=json&encode=true`, { method: 'POST', body: f, redirect: 'error', signal: AbortSignal.timeout(100_000) });
       if (!r.ok) throw new Error(`answered ${r.status}`);
-      return { text: para((await r.json()).text, 2000) };
-    } catch (e) { this.log(`whisper: ${e.name} ${e.cause?.code ?? ''}`); no('I could not hear that: the listening service did not answer. Try again, or type it.'); } finally { this.listening = false; }
+      const text = para((await r.json()).text, 2000); this.bad.delete('listening'); return { text };
+    } catch (e) { this.#trouble('listening', e); no('I could not hear that: the listening service did not answer. Try again, or type it.'); } finally { this.listening = false; }
   }
-  async say(id) {
+  // Logged once with the real reason, and again only when the reason changes or it broke anew.
+  #trouble(what, e) {
+    const c = e.cause, why = [e.name === 'TypeError' ? '' : e.name, e.message, c?.code ?? c?.message].filter(Boolean).join(', ').replace(/https?:\/\/\S+/g, 'its address').slice(0, 200);
+    if (this.bad.get(what) === why) return; this.bad.set(what, why); this.log(`${what} does not work: ${why}`);
+  }
+  // part 0 is the first sentence, part 1 the rest: he can start on the first while the rest is made. Without a part it is all of it.
+  async say(id, part) {
     const e = this.d.talk.find((x) => x.id === id && x.who === 'jarvis' && x.text);
     if (!e) no('There is nothing to say.');
+    const text = part === undefined ? e.text : halves(e.text)[part]; if (!text) no('There is nothing to say.');
     if (!this.kokoroUrl) no('The voice is not set up here.');
     if (this.speaking >= 2) no('Still speaking.');
     this.speaking++;
     try {
-      const r = await fetch(`${this.kokoroUrl}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: e.text, voice: this.voice, speed: 1 }), redirect: 'error', signal: AbortSignal.timeout(60_000) });
+      const r = await fetch(`${this.kokoroUrl}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: this.voice, speed: 1 }), redirect: 'error', signal: AbortSignal.timeout(60_000) });
       if (!r.ok) throw new Error(`answered ${r.status}`);
       const b = Buffer.from(await r.arrayBuffer());
       if (!b.length || b.length > 8 << 20) throw new Error('odd size');
-      return b;
-    } catch (x) { this.log(`voice: ${x.name} ${x.cause?.code ?? ''}`); no('The voice did not answer, so here it is in writing.'); } finally { this.speaking--; }
+      this.bad.delete('the voice'); return b;
+    } catch (x) { this.#trouble('the voice', x); no('The voice did not answer, so here it is in writing.'); } finally { this.speaking--; }
   }
 }

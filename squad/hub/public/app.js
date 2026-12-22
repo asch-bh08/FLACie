@@ -166,7 +166,8 @@ function makeCard(id) {
     c.start = btn('play', 'Start', () => act('start', { accounts: [id] })); c.stop = btn('stop', 'Stop', () => act('stop', { accounts: [id] }));
     c.hand = iconBtn('swap', 'Hand its task over', () => act('handover', { account: id }));
     c.web = iconBtn('camera', 'Take a screenshot', () => pickShot(state.accounts.find((a) => a.id === id)));
-    c.root.append(el('div', { className: 'acts' }, btn('say', 'Chat', () => openChat(id), 'chatb'), c.start, c.stop, c.hand, c.web));
+    c.look = iconBtn('eye', "See its PC's screen live", () => seeScreen(id));
+    c.root.append(el('div', { className: 'acts' }, btn('say', 'Chat', () => openChat(id), 'chatb'), c.start, c.stop, c.hand, c.look, c.web));
   }
   return c;
 }
@@ -446,23 +447,24 @@ let tab = 'home', mind = null, mounting = 0;
 const goTo = (p) => { const h = p ? `brain/${encodeURI(p)}` : 'brain'; if (location.hash.slice(1) !== h) location.hash = h; };
 const openChat = (id, sub, quiet) => { const h = id ? `#chat/${id}${sub ? `/${sub}` : ''}` : '#chat'; if (quiet) { history.replaceState(null, '', h); route(); } else location.hash = h; };
 const pcs = machines({ accounts: () => state?.accounts ?? [], colour }), share = pcs.share;
-const notes = brain({ api, goTo, can: () => !!me.control, toast, loaded: () => mind?.update?.() });
+const notes = brain({ api, goTo, can: () => !!me.control, toast, loaded: () => mind?.update?.(), marks: (ids) => mind?.mark?.(ids) });
 // The brain is its own part (brain3d.js): it asks for what it shows, and says what was tapped.
 async function brainOn(on) {
   const my = ++mounting; if (!on) { try { mind?.unmount?.(); } catch { /* it is going anyway */ } mind = null; return; } if (mind) return;
   try {
     const { mountBrain } = await import('./brain3d.js'); if (my !== mounting) return;
-    const m = await mountBrain($('#brain'), { getState: () => state && { ...state, accounts: state.accounts.map((a) => ({ ...a, name: called(a), email: split(a.label)[1], colour: colour(a.id), use: share(a.id) })) }, getNotes: () => notes.now(), openNote: goTo, ...(me.control && { openAccount: (id) => openChat(id), openHelper: (id, helper) => openChat(id, helper), send: (id, text) => act('tell', { account: id, text }, 'Sent. It shows in the chat.') }) });
-    if (my !== mounting) return m?.unmount?.(); mind = m ?? {}; notes.flat(false);
+    const m = await mountBrain($('#brain'), { getState: () => state && { ...state, accounts: state.accounts.map((a) => ({ ...a, name: called(a), email: split(a.label)[1], colour: colour(a.id), use: share(a.id) })) }, getNotes: () => notes.now(), openNote: goTo, onShow: (name, ids) => notes.only(name, ids), ...(me.control && { openAccount: (id) => openChat(id), openHelper: (id, helper) => openChat(id, helper), send: (id, text) => act('tell', { account: id, text }, 'Sent. It shows in the chat.') }) });
+    if (my !== mounting) return m?.unmount?.(); mind = m ?? {}; notes.flat(false); if (location.hash.startsWith('#brain/')) mind.select?.(decodeURIComponent(location.hash.slice(7)));
   } catch (e) { if (my === mounting) { console.info('The flat map stands in for the 3D brain:', e.message); $('#brain').replaceChildren(); notes.flat(true); } }
 }
 const talk = jarvis({ api, say: sayForm, toast, name, colour, state: () => state, board: () => board, goChat: openChat, at: () => tab });
 const screen = screens({ api, zoom, accounts: () => state?.accounts ?? [], name, colour });
 const mocks = mockups({ api, repo: () => (/^https:\/\//.test(me.repo ?? '') ? { url: me.repo.replace(/\/+$/, ''), branch: me.branch ?? 'HEAD' } : null) });
 const choices = picks({ api, act, toast, covered: () => away.done() });
-const talkTo = chat({ api, act, toast, state: () => state, colour, go: openChat, can: () => !!me.control, share, shoot: (a) => pickShot(a), said: () => talk.said(), stamp: () => away.stamp() });
+const talkTo = chat({ api, act, toast, state: () => state, colour, go: openChat, can: () => !!me.control, share, shoot: (a) => pickShot(a), screen: (id) => seeScreen(id), said: () => talk.said(), stamp: () => away.stamp() });
 const away = report({ api, toast, name, colour, picksLeft: () => choices.waiting(), goList: () => { location.hash = 'list'; }, drawn: () => { doneKey = ''; drawDone([]); choices.badge(); } });
 const pickShot = shoot({ act });
+function seeScreen(id) { const pc = state?.accounts.find((a) => a.id === id)?.pc; location.hash = pc ? `screens/${encodeURIComponent(pc)}` : 'screens'; }
 // Phones show five pages below; the rest are one tap away in here.
 $('#tomore').addEventListener('click', () => {
   const d = $('#more'), go = (f) => () => { d.close(); f(); }, far = [...document.querySelectorAll('nav .far')].filter((b) => !b.hidden);
@@ -482,8 +484,8 @@ function route() {
   if (tab === 'home') { for (const x of document.querySelectorAll('#finished .fresh')) x.classList.remove('fresh'); }
   if (!me.signedIn) return;
   const on = (t) => tab === t && !!me.control; if (['chat', 'screens', 'mockups', 'picks', 'machines'].includes(tab) && !me.control) { location.hash = 'home'; return; }
-  talk.show(tab === 'jarvis', !!me.control); screen.show(on('screens')); mocks.show(on('mockups')); choices.show(on('picks')); pcs.show(on('machines')); away.show(on('home'));
-  notes.show(tab === 'brain', tab === 'brain' && rest.length ? rest.join('/') : null); brainOn(tab === 'brain');
+  talk.show(tab === 'jarvis', !!me.control); screen.show(on('screens'), rest[0] ? decodeURIComponent(rest[0]) : null); mocks.show(on('mockups')); choices.show(on('picks')); pcs.show(on('machines')); away.show(on('home'));
+  notes.show(tab === 'brain', tab === 'brain' && rest.length ? rest.join('/') : null); brainOn(tab === 'brain'); if (tab === 'brain' && rest.length) mind?.select?.(rest.join('/'));
   talkTo.show(on('chat'), rest[0] || null, rest[1] || null);
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { location.hash = b.dataset.go; });

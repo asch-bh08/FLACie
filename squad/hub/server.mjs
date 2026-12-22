@@ -49,6 +49,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   jarvis.newest = (id) => chats.open.get(id)?.items.findLast((x) => x.who === 'claude' && !x.sub)?.text;
   jarvis.busy = () => machines.view().filter((m) => !m.off).flatMap((m) => m.warn.map((w) => `${m.name}: ${w}`));
   const sharers = () => Object.entries(squad.d.hosts).filter(([, h]) => h.can.includes('screens') && now() - h.seen < 60_000).map(([k]) => k);
+  const pcs = () => Object.entries(squad.d.hosts).map(([host, h]) => ({ host, name: machines.all.get(host)?.v.name ?? host, on: now() - h.seen < 60_000, share: h.can.includes('screens'), phone: h.can.includes('phone') }));
   const shots = path.join(cfg.dataDir, 'shots');
   fs.mkdirSync(shots, { recursive: true, mode: 0o700 });
   const has = (f) => fs.existsSync(path.join(HERE, 'public', f)), extra = ['brain3d.js', 'brain3d.css', ...(has('vendor') ? fs.readdirSync(path.join(HERE, 'public', 'vendor')).filter((f) => /^[\w.-]+\.(js|bin)$/.test(f)).map((f) => `vendor/${f}`) : [])].filter(has); // the 3D brain and its library: the page does without when they are missing
@@ -64,7 +65,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.stamp }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['screens', screens.view()], ['chats', chats.view()], ['machines', machines.view()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -125,8 +126,8 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/ask': (b) => jarvis.ask(b.text),
     '/api/order': (b) => jarvis.sendOrder(b.id, b.n),
     '/api/forget': () => jarvis.clear(),
-    '/api/watch': (b, sid) => { screens.watch(sid, b.on === true); return { screens: screens.view() }; },
-    '/api/say': async (b) => ({ raw: await jarvis.say(b.id), type: 'audio/mpeg' }),
+    '/api/watch': (b, sid) => { screens.watch(sid, b.on === true, typeof b.host === 'string' && Object.hasOwn(squad.d.hosts, b.host) ? b.host : null); return { screens: screens.view(pcs()) }; },
+    '/api/say': async (b) => ({ raw: await jarvis.say(b.id, b.part === 0 || b.part === 1 ? b.part : undefined), type: 'audio/mpeg' }),
     '/api/hear': (b) => jarvis.hear(b.audio, b.type),
   };
   const BODY = { '/api/note-save': 1300 * KB, '/api/pick': 64 * KB, '/api/pick-draft': 64 * KB }; // 200 KB of text can be longer once it is written as JSON
@@ -250,7 +251,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
         if (!tailnet) throw new Http(403, 'This shows with Tailscale on.');
         if (p === '/api/mockups') return send(res, 200, mockups.d, renew);
         const at = p.lastIndexOf('/') + 1, what = p.slice(at), screen = p.startsWith('/api/screen/');
-        const body = screen ? KINDS.includes(what) && screens.get(what)?.img : mockups.read(what);
+        const body = screen ? KINDS.includes(what) && screens.get(p.slice('/api/screen/'.length, at - 1), what)?.img : mockups.read(what);
         if (!body) throw new Http(404, 'Nothing here right now.');
         if (screen) return send(res, 200, body, { 'Content-Type': 'image/jpeg' });
         res.writeHead(200, { ...MOCKUP, 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length });

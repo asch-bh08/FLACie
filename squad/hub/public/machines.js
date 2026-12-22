@@ -1,5 +1,6 @@
 // The PCs: how busy they are, what is using them, and each account's share.
 import { $, ago, el, icon, ring, svg, text } from './ui.js';
+import { programs } from './links.js';
 import { letter, sign, who } from './people.js';
 
 const gb = (mb) => (mb >= 10240 ? `${Math.round(mb / 1024)} GB` : mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`), tone = (v) => (v === null ? 'none' : v >= 95 ? 'bad' : v >= 85 ? 'warn' : '');
@@ -29,7 +30,7 @@ export function machines({ accounts, colour }) {
       c.chart.replaceChildren(...(m.past.length > 1 ? [chart(m.past)] : []));
       c.disks.replaceChildren(...m.disks.map((d) => { const p = d.usedGb / d.totalGb, bar = el('i'); bar.style.transform = `scaleX(${Math.min(1, p)})`; return el('div', { className: tone(Math.round(p * 100)) }, el('span', {}, `Storage ${d.name}`), el('b', {}, `${Math.round(d.totalGb - d.usedGb)} GB free of ${Math.round(d.totalGb)} GB`), el('div', { className: 'bar' }, bar)); }));
       c.acc.replaceChildren(...m.accounts.map((a) => { const x = accounts()[at(a.id)], bar = el('i'), e = el('div', {}, badge(a.id), el('b', {}, x ? who(x.label)[0] : a.id), el('span', {}, share(a.id) ?? ''), el('div', { className: 'bar' }, bar)); bar.style.transform = `scaleX(${Math.min(1, (a.cpu ?? 0) / 100)})`; e.style.setProperty('--c', colour(a.id)); return e; }));
-      c.top.replaceChildren(...m.top.map((p) => el('li', {}, badge(p.account) ?? el('i'), el('b', {}, p.name), el('span', {}, p.cpu === null ? '' : `${Math.round(p.cpu)}%`), el('span', {}, p.memMb === null ? '' : gb(p.memMb)))));
+      c.top.replaceChildren(...programs(m.top).map((p) => el('li', {}, badge(p.account) ?? el('i'), el('b', {}, p.name), el('span', {}, p.cpu === null ? '' : `${Math.round(p.cpu)}%`), el('span', {}, p.memMb === null ? '' : gb(p.memMb)))));
     }
   }
   // One line per PC for Home.

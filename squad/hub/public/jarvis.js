@@ -1,6 +1,6 @@
 // Jarvis: hold the orb and talk, or type. The Hub answers sit reps and plain orders itself; a model may only suggest orders, and those wait for a Send tap.
 import { $, EASE, ago, btn, calm, clock, el, icon, left, ring, text } from './ui.js';
-import { short } from './links.js';
+import { halves, short } from './links.js';
 import { compare } from './report.js';
 
 const QUICK = ['Sit rep', 'Start all', 'What next?', 'Stop all'];
@@ -60,13 +60,14 @@ export function jarvis({ api, say: tell, toast, name, colour, state, board, goCh
     if (news && ctx?.state !== 'running') return; 
     caption(e.text);
     try {
-      const r = await fetch('/hub/api/say', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub': '1' }, body: JSON.stringify({ id: e.id }) });
-      if (!r.ok) { const j = await r.json().catch(() => ({})); if (mode === 'think') be('idle'); return toast(j.error ?? 'The voice did not answer.', true); }
-      const x = audio(), buf = await x.decodeAudioData(await r.arrayBuffer()); if (!(shown || news) || (rec && !rec.free) || playing) return;
-      const src = x.createBufferSource(); src.buffer = buf; ears = x.createAnalyser(); ears.fftSize = 128; src.connect(ears); ears.connect(x.destination);
-      const me = playing = { src, end: caption(e.text, buf.duration) }; src.onended = () => { me.end(); if (playing === me) { playing = null; ears = null; if (mode === 'speak') be('idle'); again(); } };
-      be('speak'); src.start();
-    } catch { be('idle'); toast('This browser could not play the voice.', true); }
+      const parts = halves(e.text), x = audio();
+      const voiceOf = async (part) => { const r = await fetch('/hub/api/say', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub': '1' }, body: JSON.stringify({ id: e.id, part }) }); if (!r.ok) throw Object.assign(new Error(), { words: (await r.json().catch(() => ({}))).error ?? 'The voice did not answer.' }); return x.decodeAudioData(await r.arrayBuffer()); };
+      const buf = await voiceOf(0), rest = parts[1] ? voiceOf(1).catch(() => null) : null; if (!(shown || news) || (rec && !rec.free) || playing) return;
+      ears = x.createAnalyser(); ears.fftSize = 128; ears.connect(x.destination); const me = playing = {};
+      const over = () => { if (playing === me) { playing = null; ears = null; if (mode === 'speak') be('idle'); again(); } };
+      const play = (b, words, then) => { me.src = x.createBufferSource(); me.src.buffer = b; me.src.connect(ears); const end = caption(words, b.duration); me.end = end; me.src.onended = () => { end(); if (playing === me) then(); }; me.src.start(); };
+      be('speak'); play(buf, parts[0], async () => { const more = await rest; if (playing !== me) return; if (more) play(more, parts[1], over); else { caption(e.text); over(); } });
+    } catch (err) { if (mode === 'think' || !err.words) be('idle'); if (err.words) return toast(err.words, true); toast('This browser could not play the voice.', true); }
   }
 
   // ---------- listening: hold and let go, or tap to start and tap to stop
@@ -85,7 +86,7 @@ export function jarvis({ api, say: tell, toast, name, colour, state, board, goCh
     m.onstop = async () => {
       clearTimeout(mine.max); done(); rec = null; const type = (m.mimeType || 'audio/webm').split(';')[0], b = new Blob(bits, { type });
       if (mine.drop) { be('idle'); return mine.next && again(); } if (performance.now() - from < 500 || !b.size) { be('idle'); return toast('That was very short. Hold the button while you talk.'); }
-      be('hear'); slow = setTimeout(() => be('hear', 'The listening service is starting up. The first time can take a minute and a half.'), 5000);
+      be('hear'); slow = setTimeout(() => { caption('Working out what you said'); be('hear', 'The first time after a while takes a bit longer.'); }, 3000);
       let r; try { const q = await fetch('/hub/api/hear', { method: 'POST', headers: { 'Content-Type': type, 'X-Hub': '1' }, body: b }); r = await q.json(); } catch { r = { error: 'No connection. Try again.' }; }
       if (r.error) { be('idle'); setFree(false); return toast(r.error, true); }
       if (!r.text) { be('idle'); if (mine.free) return again(); return toast('I heard nothing. Try again a bit closer.'); }

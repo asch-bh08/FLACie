@@ -38,11 +38,13 @@ public sealed class StationPlayer : IPlayInterceptor
     /// <summary>Seconds until the asker may go ahead; -1 while the others' devices have not had the request (or someone said no).</summary>
     public int OverrideIn => Now?.Ask is not { OverrideInS: >= 0 } a ? -1 : Math.Max(0, a.OverrideInS - (int)((Clock() - seenAt) / 1000));
 
-    public async Task JoinAsync(UserSession s, string id, bool alone = false)
+    /// <summary>False when that station isn't on (any more).</summary>
+    public async Task<bool> JoinAsync(UserSession s, string id, bool alone = false)
     {
         var shared = Stations.Get(ServerOf(s), s.Library, id, Clock());
-        if (shared is null) { Notice?.Invoke("That station isn't on just now"); return; }
+        if (shared is null) { Notice?.Invoke("That station isn't on just now"); return false; }
         await JoinAsync(s, alone ? shared.PrivateCopy(Clock()) : shared);
+        return true;
     }
 
     async Task JoinAsync(UserSession s, LiveStation to)
@@ -89,7 +91,7 @@ public sealed class StationPlayer : IPlayInterceptor
     {
         if (station is not { } st) return;
         station = null; Now = null; run?.Cancel(); st.Moved -= Wake; player.Changed -= PlayerChanged;
-        if (session is { } was) OnNow.Clear(was.Id, "station");
+        if (session is { } was) OnNow.Clear(was.Id, "station", st.Def.Id);
         if (ReferenceEquals(player.Interceptor, this)) { player.Interceptor = null; player.OnAutoAdvance = null; }
         player.OnStation = false; player.StationAsk = null;
         st.Leave(Me, Clock());

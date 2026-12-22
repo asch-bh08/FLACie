@@ -69,7 +69,12 @@ public sealed class Jam : IPlayInterceptor
         try { await Send("/SyncPlay/SetNewQueue", new JsonObject { ["PlayingQueue"] = new JsonArray(q.Select(x => (JsonNode)x).ToArray()), ["PlayingItemPosition"] = idx, ["StartPositionTicks"] = p.PositionMs * 10_000 }); } catch { }
     }
 
-    public async Task JoinAsync(JamGroup g) { try { await Send("/SyncPlay/Join", new JsonObject { ["GroupId"] = g.Id }); } catch (Exception e) { SetStatus(Problem(e)); } }
+    /// <summary>Asks to be let in; false when that could not be asked ([Status] says why).</summary>
+    public async Task<bool> JoinAsync(JamGroup g)
+    {
+        Status = null;
+        try { await Send("/SyncPlay/Join", new JsonObject { ["GroupId"] = g.Id }); return true; } catch (Exception e) { SetStatus(Problem(e)); return false; }
+    }
 
     public async Task LeaveAsync() { try { await Send("/SyncPlay/Leave", null); } catch { } Left(); }
 
@@ -105,7 +110,9 @@ public sealed class Jam : IPlayInterceptor
                 break;
             case "UserJoined": if (data is JsonValue j1 && j1.TryGetValue<string>(out var n1) && n1.Length > 0) { People = People.Append(n1).Distinct().ToList(); Notice?.Invoke($"{n1} joined the Jam"); Changed?.Invoke(); } break;
             case "UserLeft": if (data is JsonValue j2 && j2.TryGetValue<string>(out var n2) && n2.Length > 0) { People = People.Where(x => x != n2).ToList(); Notice?.Invoke($"{n2} left the Jam"); Changed?.Invoke(); } break;
-            case "GroupLeft": case "NotInGroup": case "GroupDoesNotExist": Left(); break;
+            case "GroupLeft": case "NotInGroup": Left(); break;
+            // joined from an invite or a list a while old: said, else the page only showed "Start a Jam"
+            case "GroupDoesNotExist": Left(); SetStatus("That Jam is over. Start one, or join another."); break;
             case "LibraryAccessDenied": SetStatus("Someone in the Jam can't access these songs in Jellyfin."); break;
             case "PlayQueue": if (data is JsonObject q) _ = OnPlayQueue(q); break;
         }

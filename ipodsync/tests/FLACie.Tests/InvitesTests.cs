@@ -67,4 +67,22 @@ public class InvitesTests
         // nothing new: the list as it is, when the time is up
         Assert.Equal(2, (await book.WaitAsync(Dad.Id, b.Id, () => 3, TimeSpan.FromMilliseconds(50))).Count);
     }
+
+    [Fact] public void Handled_on_one_page_is_told_to_the_others_and_not_to_the_phones_line()
+    {
+        var book = new InviteBook(); var handled = new List<string>(); var sent = 0; book.Handled += handled.Add; book.Sent += _ => sent++;
+        var a = book.Send(Mum.Id, "Mum", Dad.Id, "jam", "g", "J", at: 1); var b = book.Send(Mum.Id, "Mum", Dad.Id, "station", "s", "S", at: 2);
+        book.Seen(Dad.Id, a.Id); book.Seen(Dad.Id, a.Id);
+        Assert.True(book.Dismiss(Dad.Id, b.Id)); Assert.False(book.Dismiss(Dad.Id, b.Id));
+        Assert.Equal([Dad.Id, Dad.Id], handled); Assert.Equal(2, sent);
+        Assert.Null(book.Notice(Dad.Id, 3));
+    }
+
+    [Fact] public void Leaving_one_station_does_not_forget_another_joined_since()
+    {
+        var me = "on-" + Guid.NewGuid();
+        OnNow.Set(me, "station", "backroads", "Backroads", 1);
+        OnNow.Clear(me, "station", "y2k"); Assert.Equal("backroads", OnNow.Of(me, 2)?.What);
+        OnNow.Clear(me, "station", "backroads"); Assert.Null(OnNow.Of(me, 2));
+    }
 }

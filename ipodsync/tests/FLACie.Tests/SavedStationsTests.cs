@@ -26,4 +26,30 @@ public class SavedStationsTests
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
+
+    [Fact]
+    public void A_file_that_cannot_be_read_just_now_is_never_taken_for_an_empty_one()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "flacie-saved-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var s = new SavedStations(Path.Combine(dir, "s")); s.Set("acc1", St("a"), true);
+            var plays = new StationPlays(Path.Combine(dir, "p")); plays.Played("acc1", St("a"), DateTime.UtcNow);
+            var made = new MadeStations(Path.Combine(dir, "made.json")); made.Make("srv", "u1", "Dad", "Mine", []);
+            var again = new MadeStations(Path.Combine(dir, "made.json"));
+            FileStream Hold(string f) => new(Path.Combine(dir, f), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            using (Hold("s/acc1.json")) using (Hold("p/acc1.json")) using (Hold("made.json"))
+            {
+                Assert.ThrowsAny<IOException>(() => s.Set("acc1", St("b"), true));
+                Assert.ThrowsAny<IOException>(() => plays.Played("acc1", St("b"), DateTime.UtcNow));
+                Assert.ThrowsAny<IOException>(() => again.Make("srv", "u2", "Mum", "Hers", []));
+            }
+            s.Set("acc1", St("b"), true); plays.Played("acc1", St("b"), DateTime.UtcNow); again.Make("srv", "u2", "Mum", "Hers", []);
+            Assert.Equal(2, s.For("acc1").Count); Assert.Equal(2, plays.Top("acc1", 9).Count); Assert.Equal(2, again.For("srv").Count);
+            // damaged: started afresh, the old file kept beside it
+            File.WriteAllText(Path.Combine(dir, "s", "acc1.json"), "[{\"Id\":"); s.Set("acc1", St("c"), true);
+            Assert.Single(s.For("acc1")); Assert.True(File.Exists(Path.Combine(dir, "s", "acc1.json.damaged")));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
 }

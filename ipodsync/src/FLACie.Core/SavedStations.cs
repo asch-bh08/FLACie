@@ -25,12 +25,10 @@ public sealed class SavedStations(string dir)
     {
         lock (gate)
         {
-            var list = For(account).Where(s => s.Id != st.Id).ToList();
+            var list = (SafeFile.ReadToChange<List<LiveRadio.Station>>(File(account)) ?? []).Where(s => s.Id != st.Id).ToList();
             if (on) list.Insert(0, st);
             Directory.CreateDirectory(dir);
-            var tmp = File(account) + ".tmp";
-            System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(list));
-            System.IO.File.Move(tmp, File(account), true);
+            SafeFile.Write(File(account), JsonSerializer.Serialize(list));
         }
     }
 }

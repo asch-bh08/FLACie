@@ -46,6 +46,7 @@
     </div>
 }
 @code {
+    [Inject] Toasts Toast { get; set; } = default!;
     bool open; Timer? poll; DotNetObjectReference<DevicePicker>? self;
     void Toggle()
     {
@@ -58,6 +59,6 @@
     async Task TakeOver(Live l, ConnectSession s) { open = false; await l.Connect.TakeOverAsync(s); }
     /// <summary>The Echo keeps playing until someone tells it to stop (a skill cannot stop an Echo by itself).</summary>
     async Task TakeOverAlexa(FLACie.Server.Alexa.AlexaDevice e) { open = false; if (e.Queue.Count > 0) await Player.PlayFromAsync(e.Queue, e.Index, e.PositionMs, false); }
-    async Task Send(Live l, ConnectSession s) { open = false; await l.Connect.SendToAsync(s); }
+    async Task Send(Live l, ConnectSession s) { open = false; if (!await l.Connect.SendToAsync(s)) Toast.Show($"Couldn’t reach {s.Device}. It’s still playing here.", warn: true); }
     public override void Dispose() { poll?.Dispose(); self?.Dispose(); try { _ = Js.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { } base.Dispose(); }
 }

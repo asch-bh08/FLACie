@@ -60,7 +60,12 @@ public static class MadeEndpoints
             var s = await ApiEndpoints.CallerAsync(ctx, store, jf);
             var lists = Lists(s, log);
             // an outside list is kept as the songs the library has, in its order
-            if (s is not null && lists is not null && Web(id) is { } wl) lists = [.. lists, WebListsApi.AsMade(s, wl)];
+            if (s is not null && lists is not null && Web(id) is { } wl)
+            {
+                // one known by name only (saved from its card, never opened) has its songs read first: it became an empty playlist
+                if (wl.Tracks.Count == 0) try { wl = await AppHost.WebPlaylists!.FillAsync(s, wl, ctx.RequestAborted); } catch (Exception e) when (e is not OperationCanceledException) { }
+                lists = [.. lists, WebListsApi.AsMade(s, wl)];
+            }
             var r = MadeApi.Save(s, lists, id, out var saved);
             // written to the account at once, so the phone's next sync (and the web's playlist list) has it
             if (saved) try { await s!.SaveAsync(jf, ctx.RequestAborted); } catch (Exception e) when (e is not OperationCanceledException) { }

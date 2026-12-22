@@ -131,6 +131,25 @@ public sealed class ArtistResolveTests : IDisposable
         Assert.Equal("Goldfrapp", jf.Titles[song.JellyfinId!]); Assert.Equal(["ooh la la"], jf.Items[song.JellyfinId!].Artists);
     }
 
+    sealed class LostHalfWay(Jellyfin jf, int after) : IArtistWriter
+    {
+        public Task<(IReadOnlyList<string> Artists, string AlbumArtist, string Title)?> ReadAsync(string id, CancellationToken ct) =>
+            jf.Writes.Count >= after ? throw new HttpRequestException("gone") : jf.ReadAsync(id, ct);
+        public Task<bool> WriteAsync(string id, IReadOnlyList<string> artists, string albumArtist, string? title, CancellationToken ct) => jf.WriteAsync(id, artists, albumArtist, title, ct);
+    }
+
+    [Fact]
+    public async Task Jellyfin_lost_half_way_through_the_list_leaves_a_way_back_for_what_was_written()
+    {
+        var lib = Library(); var jf = new Jellyfin();
+        foreach (var t in lib) jf.Items[t.JellyfinId!] = ([t.Artist], t.AlbumArtist);
+        var file = Path.Combine(dir, "half.json");
+        var svc = new ArtistResolveService(file, () => DateTime.UtcNow);
+        await svc.PlanAsync(lib, (title, _, _) => Task.FromResult<bool?>(title == "Out of Space"), default);
+        await Assert.ThrowsAsync<HttpRequestException>(() => svc.ApproveAsync(new LostHalfWay(jf, 2), default));
+        Assert.Equal(2, new ArtistResolveService(file, () => DateTime.UtcNow).Done.Count);
+    }
+
     [Fact]
     public async Task Nothing_is_written_before_approval_then_written_with_a_backup_and_undoable()
     {

@@ -41,6 +41,8 @@ public sealed class WhereStore(DataPaths paths)
     public static readonly long KeepMs = (long)TimeSpan.FromHours(24).TotalMilliseconds;
     /// <summary>A state while the same song plays on: once a minute.</summary>
     public static readonly long SampleMs = 60_000;
+    /// <summary>A paused song moved further than this was dragged to another place.</summary>
+    public static readonly long MovedMs = 3_000;
     /// <summary>Inside a song the device has moved on from, states this far apart are still kept (a long mix keeps more than its last minute).</summary>
     public static readonly long SpacingMs = 10 * 60_000;
 
@@ -66,8 +68,10 @@ public sealed class WhereStore(DataPaths paths)
             {
                 if (s.At < last.At) return false;   // arrived late: a newer one is already kept
                 var same = last.SongKey == s.SongKey && last.Paused == s.Paused;
-                // the same song, still paused: nothing new. Still playing: once a minute.
-                if (same && (s.Paused || s.At - last.At < SampleMs)) return false;
+                // the same song, still paused: nothing new, unless it was moved to another place in the song. Still playing: once a minute.
+                if (same && (s.Paused ? Math.Abs(s.PositionMs - last.PositionMs) < MovedMs : s.At - last.At < SampleMs)) return false;
+                // the same queue as a minute ago is kept once, not 200 ids again for every state
+                if (last.Queue.Count == s.Queue.Count && last.Queue.SequenceEqual(s.Queue)) s = s with { Queue = last.Queue };
             }
             list.Add(s);
             a.States = Compact(list, now);

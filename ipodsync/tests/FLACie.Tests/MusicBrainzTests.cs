@@ -84,6 +84,14 @@ public class MusicBrainzTests
         Assert.Equal("FLACie/1.0-test ( https://github.com/asch-bh08/FLACie )", string.Join(" ", f.Seen[0].Headers.GetValues("User-Agent")));
     }
 
+    [Fact] public async Task NothingOnTheAlbumItHas_ThePersonIsShownTheSongOnOtherAlbums()
+    {
+        var f = new Fake(r => Ok(Uri.UnescapeDataString(r.RequestUri!.Query).Contains("release:") ? """{"recordings":[]}""" : Json));
+        Assert.Equal(3, (await Client(f, new Clock()).SearchRecordingAsync(T())).Count);
+        Assert.Equal(2, f.Seen.Count);
+        Assert.Empty(await Client(f, new Clock()).SearchRecordingAsync(T(), interactive: false));   // nobody looking: no guess at another album
+    }
+
     [Fact] public async Task RequestsAreSpacedAtLeastTheGapApart()
     {
         var f = new Fake(_ => Ok()); var c = new Clock(); var client = Client(f, c);
@@ -174,8 +182,8 @@ public class MusicBrainzTests
         try
         {
             var f = new Fake(_ => Ok("""{"recordings":[]}""")); var c = new Clock(); var client = Client(f, c, dir);
-            Assert.Empty(await client.SearchRecordingAsync(T())); Assert.Empty(await client.SearchRecordingAsync(T())); Assert.Single(f.Seen);
-            c.Now = c.Now.AddDays(8); await Client(f, c, dir).SearchRecordingAsync(T()); Assert.Equal(2, f.Seen.Count);
+            Assert.Empty(await client.SearchRecordingAsync(T(), false)); Assert.Empty(await client.SearchRecordingAsync(T(), false)); Assert.Single(f.Seen);
+            c.Now = c.Now.AddDays(8); await Client(f, c, dir).SearchRecordingAsync(T(), false); Assert.Equal(2, f.Seen.Count);
         }
         finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
     }

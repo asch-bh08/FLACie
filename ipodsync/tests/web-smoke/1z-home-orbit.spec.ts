@@ -74,14 +74,17 @@ test('the half circle slides with a sideways drag, and the switch jumps to the p
   await stage.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
   const picked = page.locator('.htri-mid .htri-title');
   await dial.locator('.odial-item[data-i="0"]').click();
-  const before = (await picked.textContent())!;
+  // (which cover is chosen, not its name: two songs can share one, and the name is a moment behind the tap)
+  const chosen = dial.locator('.odial-item[aria-pressed="true"]');
+  await expect(chosen).toHaveAttribute('data-i', '0');
   // a sideways drag over the big cover: two covers on, and it is a slide, not a press on play
   const b = (await stage.boundingBox())!;
   const x = b.x + b.width / 2, y = b.y + b.height * .6;
   await page.mouse.move(x, y); await page.mouse.down();
   for (let i = 1; i <= 10; i++) { await page.mouse.move(x - i * 15, y); await page.waitForTimeout(20); }
   await page.waitForTimeout(150); await page.mouse.up();
-  await expect(picked).not.toHaveText(before, { timeout: 5000 });
+  await expect(chosen).not.toHaveAttribute('data-i', '0', { timeout: 5000 });
+  await expect(picked).not.toBeEmpty();
   expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(false);
   // the tabs over the dial (since 12 Dec): the other set, and the middle says which it is
   const tabs = page.locator('.htri-tabs [role=tab]:not([disabled])');

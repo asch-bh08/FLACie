@@ -139,6 +139,19 @@ test('picks: asked, answered from the Hub (never in git), changed, built', async
   const b = JSON.parse((await node('board-read.mjs', [], { env: { SQUAD_REPO: repo } })).out).picks; assert.equal(b.length, 1); assert.equal(b[0].built.commit, 'abc'); assert.equal(b[0].answer, undefined);
   assert.equal((await node('pick.mjs', ['check', f], { env: { SQUAD_REPO: repo } })).code, 0); fs.rmSync(path.join(repo, 'docs/picks/broken.json')); land();
 });
+test('mockups show what differs on the picture, or they are refused; answered in a chat closes the pick', async () => {
+  const repo = p('main'), env = { SQUAD_REPO: repo }, d = path.join(repo, 'docs/mockups/m'), f = path.join(repo, 'docs/picks/m-look.json'), run = (...a) => node('pick.mjs', a, { env }); fs.mkdirSync(d, { recursive: true });
+  for (const k of ['a', 'b']) fs.writeFileSync(path.join(d, `${k}.html`), `<html><body><i${k === 'a' ? ' data-diff="Round"' : ''}>x</i></body></html>`);
+  fs.writeFileSync(f, JSON.stringify({ id: 'm-look', title: 'M', question: 'Which?', options: ['a', 'b'].map((k) => ({ key: k.toUpperCase(), name: k, what: 'One of two', mockup: `docs/mockups/m/${k}.html` })) }));
+  await run('mark', path.join(d, 'a.html'), path.join(d, 'b.html')); await run('mark', path.join(d, 'a.html')); assert.equal(fs.readFileSync(path.join(d, 'a.html'), 'utf8').match(/callouts:/g).length, 1, 'once only');
+  const r = await run('check', f); assert.notEqual(r.code, 0); assert.match(r.out + (r.err ?? ''), /b\.html does not show/);
+  assert.notEqual((await run('answered', 'm-look', 'Q')).code, 0); assert.equal((await run('answered', 'm-look', 'A')).code, 0); assert.equal((await run('check', f)).code, 0); assert.equal(JSON.parse(fs.readFileSync(f, 'utf8')).answered.choice, 'A'); fs.rmSync(f); fs.rmSync(d, { recursive: true });
+});
+test('said: what the owner said reaches a chat with the picks, and a chat passes it on', async () => {
+  const st = p('st'), shots = path.join(st, 'a1/shots'), env = { SQUAD_REPO: p('main'), SQUAD_SHOT_DIR: shots, SQUAD_ACCOUNT: 'a1' }; fs.mkdirSync(shots, { recursive: true });
+  fs.writeFileSync(path.join(st, 'said.json'), JSON.stringify([{ at: Date.now(), where: 'the Hub', to: 'a2', item: '3x1', text: 'less blue', means: 'Calmer colour' }])); assert.match((await node('pick.mjs', ['list'], { env })).out, /3x1 \(the Hub, to a2\): Calmer colour \| in the owner's words: less blue/);
+  assert.equal((await node('said.mjs', ['add', '3x1', 'more red'], { env })).code, 0); const o = fs.readdirSync(path.join(st, 'said-out')); assert.equal(JSON.parse(fs.readFileSync(path.join(st, 'said-out', o[0]), 'utf8')).text, 'more red'); assert.notEqual((await node('said.mjs', ['add', 'zz', 'x'], { env })).code, 0);
+});
 test('claim: two accounts at once, exactly one wins', async () => {
   for (const item of ['3a1', '3a2', '3a3']) {
     const r = await Promise.all([claim('c1', 'claim', 'a1', item, 'phone/' + item), claim('c2', 'claim', 'a2', item, 'web/' + item)]);

@@ -57,9 +57,9 @@ em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}.peek{di
 .duo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:44px}.duo .pw{grid-template-columns:repeat(3,1fr)}.hero{margin-top:4px}.duo .words{grid-template-columns:1fr 1fr}.duo .txt b{font-size:27px}
 .shelf{margin:0;padding:0}.shelf .pl{width:248px}.list2{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}.lp{min-height:84px}.lp b{font-size:32px}.lp .cv{width:56px}}
 </style></head><body>
-<div class="about"><div><b>G. The wall plus an All page</b>The words on top from the first round’s A stay. All shows full covers for playlists, one line of small covers for Liked, Albums and Artists, and only words for the rest.</div><div class="seg dev"><button data-d="ph" class="on">Phone</button><button data-d="pc">PC</button></div><div class="seg"><button data-e="" class="on">Full library</button><button data-e="1">Empty library</button></div></div>
+<div class="about"><div><b>G. The wall plus an All page</b></div><div class="seg dev"><button data-d="ph" class="on">Phone</button><button data-d="pc">PC</button></div><div class="seg"><button data-e="" class="on">Full library</button><button data-e="1">Empty library</button></div></div>
 <div class="show"><div class="fr ph" id="phf"></div><div class="pcbox" id="pcb"><div class="fr pc" id="pcf"></div></div></div>
-<script>const K='g';
+<script>window.DIFFS = {"#pcf .chips|.chips": "Tabs on top", "#pcf .grid.pw|.grid.pw": "Playlists", "#pcf .strip2|.strip2": "Rows of small covers"}; const K='g';
 // Made-up cover art, drawn here so the page needs nothing from outside. Every cover is a picture of its own: C[i], artists P[i].
 const svg = (b, s = 100) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}">${b}</svg>`)}")`;
 const lg = (id, a, b, x = 0, y = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x}" y2="${y}"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
@@ -233,4 +233,29 @@ V.j = { draw: () => `${plHead}<div class="shelf">${range(12, (i) => PL(i))}</div
 document.head.append(Object.assign(document.createElement('style'),{textContent:C.map((u,i)=>'.k'+i+'{background-image:'+u+'}').join('')+P.map((u,i)=>'.q'+i+'{background-image:'+u+'}').join('')}));
 const $=i=>document.getElementById(i),fr=[mount($('phf'),false),mount($('pcf'),true)];let dev='ph';
 const fit=()=>{const w=document.documentElement.clientWidth,wide=w>=1100,z=wide?Math.min(1,(w-28-390-22)/1360):Math.max(.6,(w-28)/1360);$('phf').hidden=!wide&&dev!=='ph';$('pcb').hidden=!wide&&dev!=='pc';$('pcf').style.transform='scale('+z+')';$('pcb').style.width=Math.min(1360*z,w-28)+'px';$('pcb').style.height=850*z+'px'};
-document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.d){dev=b.dataset.d;fit()}else fr.forEach(f=>f.empty(!!b.dataset.e))});onresize=fit;fit();</script></body></html>
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.d){dev=b.dataset.d;fit()}else fr.forEach(f=>f.empty(!!b.dataset.e))});onresize=fit;fit();</script>
+<script>/* callouts: what is different in this version, shown on the picture itself. Put data-diff="Two or three words" on each thing that differs from the other versions. */
+(() => {
+  const NS = 'http://www.w3.org/2000/svg', INK = '#ffd23f', box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none';
+  const mk = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  // The part of it that can really be seen: not what is scrolled away inside a frame.
+  const seen = (e) => { let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflow === 'visible') continue; const r = p.getBoundingClientRect(); left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom); } return { left, top, right, bottom, width: right - left, height: bottom - top }; };
+  let first = true;
+  function draw() {
+    const W = innerWidth, H = innerHeight, small = W === 1100 && H === 757, px = small ? 34 : W < 700 ? 13 : 17; // 1100 by 757 is the Hub's small preview: it is shrunk to a third
+    for (const [s, words] of Object.entries(window.DIFFS ?? {})) { const e = s.split('|').flatMap((q) => [...document.querySelectorAll(q)]).find((y) => y.getClientRects().length); document.querySelectorAll('[data-diff]').forEach((y) => { if (y !== e && y.dataset.diff === words) delete y.dataset.diff; }); if (e) e.dataset.diff = words; }
+    const all = [...document.querySelectorAll('[data-diff]')].filter((e) => e.getClientRects().length);
+    if (first && all.length) { first = false; const r = all[0].getBoundingClientRect(); if (r.bottom > H * .92 || r.top < 0) scrollBy(0, r.top - H * .35); }
+    const svg = mk('svg', { width: W, height: H, style: `all:initial;position:absolute;left:0;top:0;width:${W}px;height:${H}px;max-width:none;overflow:visible` }), free = { l: 8, r: 8 }; box.replaceChildren(svg);
+    for (const e of all.map((x) => [x, seen(x)]).filter(([, r]) => r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < H).sort((a, b) => a[1].top - b[1].top)) {
+      const [x, r] = e, left = r.left + r.width / 2 < W / 2, t = document.createElement('b'); t.textContent = x.dataset.diff;
+      t.style.cssText = `position:absolute;${left ? 'left' : 'right'}:8px;max-width:${small ? 270 : Math.max(96, Math.min(230, W * .3))}px;padding:.3em .55em;border-radius:.6em;background:${INK};color:#16130a;font:700 ${px}px/1.15 system-ui,sans-serif;box-shadow:0 2px 14px #0009`;
+      box.append(t); const s = left ? 'l' : 'r', h = t.offsetHeight, y = Math.max(free[s], Math.min(H - h - 8, r.top + r.height / 2 - h / 2)); t.style.top = `${y}px`; free[s] = y + h + 8;
+      svg.append(mk('rect', { x: r.left - 3, y: r.top - 3, width: r.width + 6, height: r.height + 6, rx: 12, style: `fill:none;stroke:${INK};stroke-width:${small ? 5 : 3}` }));
+      const b = t.getBoundingClientRect(), x1 = left ? b.right : b.left, y1 = y + h / 2, far = small ? 60 : 30, x2 = left ? Math.max(r.left - 5, Math.min(x1 + far, r.right - 8)) : Math.min(r.right + 5, Math.max(x1 - far, r.left + 8)), y2 = Math.max(r.top + 8, Math.min(r.bottom - 8, y1));
+      const a = Math.atan2(y2 - y1, x2 - x1), k = small ? 22 : 11, p = (d) => `${x2 - k * Math.cos(a + d)},${y2 - k * Math.sin(a + d)}`;
+      svg.append(mk('line', { x1, y1, x2, y2, style: `stroke:${INK};stroke-width:${small ? 6 : 3}` }), mk('polygon', { points: `${x2},${y2} ${p(.5)} ${p(-.5)}`, style: `fill:${INK}` }));
+    }
+  }
+  addEventListener('load', () => { document.body.append(box); draw(); setTimeout(draw, 400); setTimeout(draw, 1500); }); addEventListener('resize', draw); addEventListener('scroll', draw, { capture: true, passive: true }); addEventListener('click', () => { setTimeout(draw, 60); setTimeout(draw, 700); });
+})();</script></body></html>

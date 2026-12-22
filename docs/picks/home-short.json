@@ -35,5 +35,9 @@
    "mockup": "docs/mockups/home-short/e.html"
   }
  ],
- "recommend": "A"
+ "recommend": "A",
+ "answered": {
+  "choice": "C",
+  "at": "2026-12-22T23:15:57.450Z"
+ }
 }

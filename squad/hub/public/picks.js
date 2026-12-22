@@ -46,7 +46,8 @@ export function picks({ api, act, toast, covered }) {
       const more = btn('pencil', 'Add a note', () => { note.hidden = !note.hidden; if (!note.hidden) note.focus(); }, 'quiet');
       const pic = el('button', { type: 'button', className: 'shot', 'aria-label': `See ${o.key} in full size`, onclick: (e) => open(n, e.currentTarget) }, o.mock ? thumb({ id: o.mock, part: o.part, title: o.name }) : el('div', { className: 'thumb none' }, el('b', {}, o.key), el('small', {}, o.soon ? 'The picture is on its way' : 'No picture')));
       const tags = [p.recommend === o.key && el('span', { className: 'rec' }, 'Recommended'), on && el('span', { className: 'mine' }, icon('check'), 'Your pick')].filter(Boolean);
-      return el('div', { className: `opt ${on ? 'on' : ''}` }, pic, el('div', { className: 'owords' }, tags.length > 0 && el('div', { className: 'tags' }, ...tags), el('h3', {}, el('span', {}, o.key), o.name), o.what && el('p', {}, o.what)), el('div', { className: 'okeys' }, btn('check', on ? 'Picked' : 'Pick this', () => choose(p, o.key), on ? '' : 'main'), more), note);
+      return el('div', { className: `opt ${on ? 'on' : ''}` }, pic, el('div', { className: 'owords' }, tags.length > 0 && el('div', { className: 'tags' }, ...tags), el('h3', {}, el('span', {}, o.key), o.name), o.what && !o.mock && el('p', {}, o.what)), // the labels and arrows are on the picture
+        el('div', { className: 'okeys' }, btn('check', on ? 'Picked' : 'Pick this', () => choose(p, o.key), on ? '' : 'main'), more), note);
     }));
     const slide = (d) => row.scrollBy({ left: d * (row.firstChild.offsetWidth + 14), behavior: calm() ? 'auto' : 'smooth' });
     const again = btn('up', 'Send the new note', () => choose(p, p.answer.choice)); again.className = 'btn main again';

@@ -67,7 +67,7 @@ a.detail-shuffle { text-decoration: none; }
  background:color-mix(in srgb,var(--ink) 12%,transparent);border:0;transition:transform .12s,background .2s}   /* (3u7: the phone's RoundButton: plain, no cover tint or rim) */
 .pb-sq:active{transform: scale(var(--k-press))}
 .pb-sq.on{background:color-mix(in srgb,var(--np-accent,var(--accent)) 30%,transparent)}
-.pb-sq > i{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font:600 10.5px/1.2 var(--sans);font-style:normal;color:var(--fg-dim,#a7a39b);white-space:nowrap;pointer-events:none}
+.pb-sq > i{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font:600 11px/1.2 var(--sans);font-style:normal;color:var(--fg-dim,#a7a39b);white-space:nowrap;pointer-events:none}
 .pb-dl.done{color:var(--np-accent,var(--accent))}
 .pb-ring{position:absolute;inset:7px;width:calc(100% - 14px);height:calc(100% - 14px);transform:rotate(-90deg)}
 .pb-ring circle{fill:none;stroke-width:2.6}.pb-ring .bg{stroke:rgba(255,255,255,.12)}.pb-ring .fg{stroke:var(--np-accent,var(--accent));stroke-linecap:round}
@@ -77,12 +77,12 @@ a.detail-shuffle { text-decoration: none; }
  background:#1d2024;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;
  animation:pb-pop .16s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes pb-pop{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
-.pb-menu button{display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:10px;background:none;color:var(--fg,#f3efe8);font:500 14.5px var(--sans);text-align:left;white-space:normal}
+.pb-menu button{display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:10px;background:none;color:var(--fg,#f3efe8);font:500 15px var(--sans);text-align:left;white-space:normal}
 .pb-menu button:hover{background:rgba(255,255,255,.06)}
 .pb-menu button svg{color:var(--fg-dim,#a7a39b);flex:none}
 .pb-menu button.danger,.pb-menu button.danger svg{color:#ff6b6b}
 .pb-menu hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:4px 8px}
-.pb-ask{margin:6px 10px 4px;font:600 13.5px var(--sans);color:var(--fg,#f3efe8)}
+.pb-ask{margin:6px 10px 4px;font:600 13px var(--sans);color:var(--fg,#f3efe8)}
 @media (max-width:360px){.page-buttons{gap:6px}.pb-sq{width:44px;height:46px}.pb-play{height:46px;min-width:84px}}
 /* the open card sits over the songs and covers under the header, not beneath them: lift the row and whatever header holds it */
 .page-buttons{position:relative;z-index:40}

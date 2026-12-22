@@ -155,8 +155,8 @@
 .login-src .src.on .src-ic { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--accent); }
 .login-src .src-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .login-src .src-text b { font: 700 var(--k-type-item, 15px)/1.2 var(--k-type-body-family, sans-serif); }
-.login-src .src-text small { font-size: 12.5px; color: var(--dim); }
-.login .login-how { margin: -4px 2px 0; font-size: 12.5px; color: var(--dim); }
+.login-src .src-text small { font-size: 13px; color: var(--dim); }
+.login .login-how { margin: -4px 2px 0; font-size: 13px; color: var(--dim); }
 .login input { min-height: 48px; border-radius: 14px !important; }
 
 /* The administrator's first run (AdminGuide.razor; owner, 30 Nov) */
@@ -1054,7 +1054,7 @@ body:has(.player.docked) .toast { bottom: calc(var(--tabs, 0px) + 18px); }
 /* the one-time word on the swipe, just over the bar (flacie.barSwipe): wraps rather than cut, gone after a few seconds */
 .bar-swipe-hint { position: fixed; z-index: 37; left: 50%; translate: -50% 0; bottom: calc(var(--tabs, 0px) + var(--bar, 80px) + 22px + env(safe-area-inset-bottom, 0px));
   max-width: min(420px, calc(100vw - 32px)); padding: 9px 16px; border-radius: 14px; background: #f4efe6; color: #101416; text-align: center;
-  font: 600 13.5px/1.35 var(--k-sans, system-ui, sans-serif); box-shadow: 0 8px 24px #0006; pointer-events: none; animation: chip-in .45s cubic-bezier(.3, 1.5, .5, 1) both;
+  font: 600 13px/1.35 var(--k-sans, system-ui, sans-serif); box-shadow: 0 8px 24px #0006; pointer-events: none; animation: chip-in .45s cubic-bezier(.3, 1.5, .5, 1) both;
   transition: opacity .35s; }
 .bar-swipe-hint.going { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .bar-swipe-hint { animation: none; } }
@@ -1065,7 +1065,7 @@ body:has(.player.docked) .toast { bottom: calc(var(--tabs, 0px) + 18px); }
   /* the phone app's ChipFit: the chip and the search box share the row, the search box giving way three times as fast */
   width: clamp(40px, calc(57px + 18.9vw), 140px); container-type: inline-size; touch-action: manipulation;
   background: linear-gradient(90deg, color-mix(in srgb, var(--np-accent, var(--accent)) 35%, var(--surface-2)), var(--surface-2)); box-shadow: inset 0 0 0 1.5px var(--np-accent, var(--accent));
-  color: var(--ink, #f4efe6); font: 600 12.5px var(--k-sans, system-ui, sans-serif); animation: chip-in .45s cubic-bezier(.3, 1.5, .5, 1) both; }
+  color: var(--ink, #f4efe6); font: 600 13px var(--k-sans, system-ui, sans-serif); animation: chip-in .45s cubic-bezier(.3, 1.5, .5, 1) both; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .top-chip { width: 220px; } }
 /* on a phone-width window the logo steps aside for it: the search box keeps its room */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { body:has(.top-chip) .topbar .top-brand { display: none; } }
@@ -1100,7 +1100,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .account-menu.am-more .am-toggle { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 0; border-radius: 16px;
   background: color-mix(in srgb, var(--ink, #f4efe6) 6%, transparent); color: inherit; text-align: left; cursor: pointer; font: inherit; }
 .am-toggle > span:not(.switch) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.am-toggle small { opacity: .7; font-size: 12.5px; }
+.am-toggle small { opacity: .7; font-size: 13px; }
 .switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(18px); }
 
@@ -1290,7 +1290,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   transform-origin: top right; animation: m-pop .42s cubic-bezier(.2,1.3,.3,1) both; }
 .inv-pop.up { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; transform-origin: bottom left; }
 .inv-h { margin: 0 0 2px; font: 600 17px/1.2 var(--k-serif, Georgia, serif); }
-.inv-hs { margin: 0 0 10px; font-size: 12.5px; opacity: .7; }
+.inv-hs { margin: 0 0 10px; font-size: 13px; opacity: .7; }
 .inv-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 4px; animation: m-rise .4s cubic-bezier(.2,1.4,.3,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
 .inv-row b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .inv-row .avatar, .inv-note .avatar { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--k-accent, #c58cff); color: #120c18; font-weight: 700; }

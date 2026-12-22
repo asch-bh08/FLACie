@@ -101,7 +101,7 @@
 
 /* the pages that never got much attention (owner, 7 Nov): Devices' and Jam's sentences read in the app's own sans, not the typewriter face kept for
    short captions; the Headphone test's spectrum takes less room on a phone while nothing plays */
-.sp > .hint, .sp .panel p { font-family: var(--sans); font-size: 14.5px; line-height: 1.55; letter-spacing: 0; }
+.sp > .hint, .sp .panel p { font-family: var(--sans); font-size: 15px; line-height: 1.55; letter-spacing: 0; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .hp-scope { height: 96px; } }
 
 /* ONE APP 1h: on a big screen a short Account page shares its spare height out between its parts rather than ending in one empty band */

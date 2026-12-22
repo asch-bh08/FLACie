@@ -28,6 +28,20 @@ public partial class OneTypeSystemTests
         Assert.True(bad.Count == 0, "use var(--k-sans), var(--k-serif) or var(--k-mono):\n" + string.Join("\n", bad));
     }
 
+    // half sizes (10.5, 12.5 ...) are near misses of the shared sizes 11, 13 and 15 (design/tokens.json "type"; 3t3)
+    [GeneratedRegex(@"font(?:-size)?:(?![^;}]*clamp)[^;}]*?\b1[0-4]\.5px[^;}]*")]
+    private static partial Regex HalfSize();
+    [Fact]
+    public void No_text_is_half_a_size_off_the_shared_ones()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "FLACie.Server", "wwwroot"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var bad = Directory.GetFiles(Path.Combine(dir!.FullName, "src", "FLACie.Server", "wwwroot"), "*.css").Where(f => !Retro.Contains(Path.GetFileName(f)))
+            .SelectMany(f => HalfSize().Matches(Comment().Replace(File.ReadAllText(f), "")).Select(m => $"{Path.GetFileName(f)}: {m.Value}")).ToList();
+        Assert.True(bad.Count == 0, "use var(--k-type-label), var(--k-type-meta) or var(--k-type-body):\n" + string.Join("\n", bad));
+    }
+
     [Theory]
     [InlineData("font: 14px system-ui, sans-serif", true)]
     [InlineData("font-family: Arial", true)]

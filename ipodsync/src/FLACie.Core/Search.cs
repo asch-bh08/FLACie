@@ -18,10 +18,20 @@ public static class SearchRank
     {
         public readonly string[] Title, Artist, Album;
         public readonly string TitleGlue, ArtistGlue, AlbumGlue, All;
-        public Doc(string title, string artist, string album)
+        public Doc(string title, string artist, string album) : this(title, artist, album, null) { }
+
+        /// <summary>[names] holds the words of the artists and albums met so far, for a whole library's songs: a name on 200 songs is worked out and kept once.</summary>
+        public Doc(string title, string artist, string album, Dictionary<string, (string[] Words, string Glue)>? names)
         {
-            Title = Words(title); Artist = Words(artist); Album = Words(album);
-            TitleGlue = string.Concat(Title); ArtistGlue = string.Concat(Artist); AlbumGlue = string.Concat(Album);
+            (string[], string) Of(string s)
+            {
+                if (names is not null && names.TryGetValue(s, out var had)) return had;
+                var w = Words(s); var r = (w, string.Concat(w));
+                if (names is not null) names[s] = r;
+                return r;
+            }
+            Title = Words(title); TitleGlue = string.Concat(Title);
+            (Artist, ArtistGlue) = Of(artist); (Album, AlbumGlue) = Of(album);
             All = TitleGlue + ArtistGlue + AlbumGlue;
         }
     }

@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4a5** (owner, 22 Dec ~21:32): So: Playlist page on wide windows: the old look with four covers across the top comes back, as a short band with the title and buttons on it, so it takes no more height than the compact header does now (with 4a4)
 - [ ] **4a4** (owner, 22 Dec ~21:32): So: Where there is room, use it: the before and after pictures on the Hub are bigger on a PC, and the album and playlist header (cover, title) is bigger on wide PC windows while phones and small windows stay compact
 - [ ] **4a3** (owner, 22 Dec ~21:30): So: The Library page is ugly and repetitive (rows of identical boxes that repeat the side menu): new mockups for web and phone to pick from, with the playlists as big covers
 - [ ] **4a2** (owner, 22 Dec ~21:30): So: The profile menu gets its shortcuts back, but fewer and nicer, on web and phone: one row of Radio, Jam and Car mode; the ones with a tab or a place of their own stay out

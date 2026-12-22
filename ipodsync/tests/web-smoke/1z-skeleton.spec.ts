@@ -22,8 +22,13 @@ test('Home shows placeholder covers while the profile loads, then the real page'
     await expect(skel).toHaveAttribute('role', 'status');
     await expect(skel).toContainText('Loading your music');
     expect(await skel.locator('.skel-card').count()).toBeGreaterThanOrEqual(4);
-    // still: nothing in it animates for ever
-    expect(await skel.evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity).length)).toBe(0);
+    // still: nothing in it animates for ever but the circle of covers that spins while it waits (8F, the owner's pick of 17 Dec) ...
+    const endless = (but: string) => skel.evaluate((e, but) => e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity && !(but && ((a.effect as KeyframeEffect).target as Element).matches(but))).length, but);
+    expect(await endless('.skel-dial i')).toBe(0);
+    // ... and that is still too for someone who asked for less motion
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await endless('')).toBe(0);
+    await page.emulateMedia({ reducedMotion: null });
     await page.screenshot({ path: 'test-results/skeleton-home.png' });
     await expect(skel).toBeHidden({ timeout: 20_000 });
     await expect(page.getByRole('group', { name: 'Moods' })).toBeVisible();

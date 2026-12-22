@@ -60,7 +60,7 @@
 
 <section class="lib-section">
 @* everything lives in the Library, each saying what it is (owner, 21 Dec, 3m4: "…"): Radio split into the real stations on air and the endless ones FLACie makes from your songs *@
-<section class="lib-more" aria-label="Radio and together">
+<section class="lib-more lib-section" aria-label="Radio, together, sound and players">
     <h2 class="k-section">Radio</h2>
     <div class="lib-tiles lib-explained">
         <a class="lib-tile k-card" href="/stations" data-testid="lib-live-radio"><span class="lib-glyph"><Icon Name="radio" Size="22" /></span><span class="lib-tile-text"><b>Live radio</b><small>Real stations on air now, like a car radio</small></span></a>
@@ -70,6 +70,12 @@
     <div class="lib-tiles lib-explained">
         <a class="lib-tile k-card" href="/together" data-help="together"><span class="lib-glyph"><Icon Name="jam" Size="22" />@if (waiting > 0) { <i class="tg-dot" aria-hidden="true"></i> }</span><span class="lib-tile-text"><b>Jams</b><small>@(waiting > 0 ? Count(waiting, "invite") + " waiting" : "Listen at the same time with friends")</small></span></a>
         <a class="lib-tile k-card" href="/devices"><span class="lib-glyph"><Icon Name="devices" Size="22" /></span><span class="lib-tile-text"><b>Devices</b><small>Move the music between phone, PC and speakers</small></span></a>
+    </div>
+    @* 3h9: they were only in the profile menu *@
+    <h2 class="k-section">Sound and players</h2>
+    <div class="lib-tiles lib-explained">
+        <a class="lib-tile k-card" href="/headphones" data-testid="lib-audio-test"><span class="lib-glyph"><Icon Name="headphones" Size="22" /></span><span class="lib-tile-text"><b>Audio test</b><small>Check your headphones and speakers</small></span></a>
+        <a class="lib-tile k-card" href="/retro" data-testid="lib-retro"><span class="lib-glyph"><Icon Name="retro" Size="22" /></span><span class="lib-tile-text"><b>Retro</b><small>Play on a classic iPod, a boombox or a desk</small></span></a>
     </div>
 </section>
 

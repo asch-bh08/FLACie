@@ -185,6 +185,25 @@ try {
     console.log('  threads: ' + rows.slice(Math.floor(rows.length / 2)).sort((x, y) => parseFloat(y) - parseFloat(x)).slice(0, 7).join(' | '));
   }
   // the buttons of headphones, a car or a watch, with the screen on, off, and off for a while
+  // 3h9: the audio test and Retro have tiles in Library, whole at this width (--parts library; the pictures are for the before and after)
+  if (PARTS.includes('library')) {
+    await tab('Library'); let u = dump(); for (let i = 0; i < 5 && !has(u, 'Browse'); i++) { sh('input swipe 540 1700 540 1100 500'); await sleep(1200); u = dump(); } S('library');
+    const t = find(u, /^Audio test$/); check('3h9 Library has Audio test and Retro', !!t && has(u, 'Retro'));
+    if (t) { tapNode(t); await sleep(2500); check('3h9 the tile opens the audio test', has(dump(), 'Audio test') && !has(dump(), 'Your library')); key('KEYCODE_BACK'); await sleep(1200); }
+  }
+  // 3t9: the iPod in Retro: the kept lists, the lyrics as the middle button's fourth stop (they come over the phone's own bridge)
+  if (PARTS.includes('retro')) {
+    await fetch(`${MOCK}/__lyrics?on=1`);
+    await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(5000);
+    await tab('Home'); const b = accountAt(); tapAt(b.cx, b.cy); await sleep(1200); const go = find(dump(), /^Retro/); check('3t9 the profile menu has Retro', !!go); tapNode(go);
+    await waitUi((u) => u.some((x) => /Center|Select|Middle|MENU/i.test(label(x))), 40000, 2000); await sleep(3000); S('retro-1');
+    const say = () => (dump() ?? []).map(label).filter(Boolean).join(' | ');
+    console.log(`  on the screen: ${say().slice(0, 1500)}`);
+    const press = async (...ks) => { for (const k of ks) { key('KEYCODE_' + k); await sleep(500); } };
+    await press('ENTER'); await sleep(800); S('retro-2'); console.log(`  after Enter: ${say().slice(0, 700)}`);
+    await press('ENTER'); await sleep(800); S('retro-3'); console.log(`  after Enter: ${say().slice(0, 700)}`);
+  }
   if (PARTS.includes('keys')) {
     const st = () => Number(sh('dumpsys media_session', { quiet: true }).match(/package=app\.flacie[\s\S]*?state=PlaybackState \{state=[A-Z_]*\(?(\d)/)?.[1] ?? -1);
     await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }

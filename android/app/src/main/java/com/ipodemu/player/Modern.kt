@@ -319,6 +319,14 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Jams", Glyph.JAM, app.invites.waiting.let { if (it > 0) "$it ${if (it == 1) "invite" else "invites"} waiting" else LibMore.JAMS }, dot = app.invites.waiting > 0) { nav.push(Screen.Together()) },
                     LibTile("Devices", Glyph.DEVICES, LibMore.DEVICES) { nav.push(Screen.Devices) }))
             }
+            // the two that only the profile menu had (3h9): hard to find there
+            item(key = "sound-head") { Section("Sound and players", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+            item(key = "sound") {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                LibTiles(since, 9, listOf(
+                    LibTile("Audio test", Glyph.HEADPHONES, LibMore.TEST) { app.ui.headphonesOpen = true },
+                    LibTile("Retro", Glyph.CASSETTE, LibMore.RETRO) { openRetro(ctx) }))
+            }
             item(key = "browse-head") { Section("Browse", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "browse") {
                 LibTiles(since, 10, listOf(
@@ -453,4 +461,6 @@ object LibMore {
     const val JAMS = "Listen at the same time with friends"
     const val DEVICES = "Move the music between phone, PC and speakers"
     const val MIXES = "Made for you each day"
+    const val TEST = "Check your headphones and speakers"
+    const val RETRO = "Play on a classic iPod, a boombox or a desk"
 }

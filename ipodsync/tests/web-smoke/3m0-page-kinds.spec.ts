@@ -80,6 +80,8 @@ test('the Library holds Radio, Jams and Mixes, each saying what it is', async ({
   await expect(page.getByTestId('lib-made-radio')).toContainText('Not live');
   await expect(page.locator('.lib-tile', { hasText: 'Jams' })).toContainText('Listen at the same time');
   await expect(page.locator('.lib-tile', { hasText: 'Mixes' })).toBeVisible();
+  await expect(page.getByTestId('lib-audio-test')).toHaveAttribute('href', '/headphones');   // (3h9: only the profile menu had these two)
+  await expect(page.getByTestId('lib-retro')).toHaveAttribute('href', '/retro');
   const cut = await page.locator('.lib-more').evaluate((el) => [...el.querySelectorAll('b, small')].filter((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').map((e) => e.textContent));
   expect(cut).toEqual([]);
   await page.getByTestId('lib-made-radio').click();

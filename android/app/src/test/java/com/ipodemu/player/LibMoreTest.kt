@@ -9,4 +9,6 @@ class LibMoreTest {
     @Test fun liveRadioSaysItIsReal() = assertTrue(LibMore.LIVE.startsWith("Real stations") && "LibTile(\"Live radio\", Glyph.RADIO, LibMore.LIVE)" in src)
     @Test fun madeRadioSaysItIsNotLive() = assertTrue(LibMore.MADE.startsWith("Not live") && "LibTile(\"Stations from your music\", Glyph.WAVE, LibMore.MADE)" in src)
     @Test fun jamsAndMixesAreThere() = assertTrue("LibTile(\"Jams\", Glyph.JAM" in src && "LibTile(\"Mixes\", Glyph.NOTE, LibMore.MIXES)" in src)
+    /** 3h9: they were only in the profile menu. */
+    @Test fun audioTestAndRetroAreThere() = assertTrue("LibTile(\"Audio test\", Glyph.HEADPHONES, LibMore.TEST)" in src && "LibTile(\"Retro\", Glyph.CASSETTE, LibMore.RETRO)" in src)
 }

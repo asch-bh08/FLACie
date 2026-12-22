@@ -80,15 +80,21 @@ public sealed class LibraryCleanupRun(Func<UserSession, (long Free, long Total)?
         var fm = mover(s);
         if (!await fm.CanRetireAsync(ct)) return 0;
         await fm.PurgeHeldAsync(HoldDays, ct);
-        var reachable = songs.Where(t => MoverPath(t) is not null).ToList();
+        // one file listed twice (two music folders that overlap, an old list) is one copy, not a spare
+        var reachable = songs.Where(t => MoverPath(t) is not null).DistinctBy(MoverPath).ToList();
         // only the songs with more than one copy are looked at closely (each probe reads a file)
         var copies = LibraryCleanup.Plan(reachable, _ => false).Select(m => Matching.MatchKey(m.Track)).ToHashSet();
         var close = reachable.Where(t => copies.Contains(Matching.MatchKey(t))).ToList();
-        var broken = new HashSet<Track>();
+        var broken = new HashSet<Track>(); var gone = new HashSet<Track>(); var unsure = new HashSet<string>();
         foreach (var t in close)
-            if (await fm.ProbeAsync(MoverPath(t)!, ct) is { Gone: false } f && (f.Codec.Length == 0 || f.DurationMs <= 0)) broken.Add(t);
+            switch (await fm.ProbeAsync(MoverPath(t)!, ct))
+            {
+                case null: unsure.Add(Matching.MatchKey(t)); break;   // could not be read just now: this song's copies wait for the next round
+                case { Gone: true }: gone.Add(t); break;              // no longer on the disk: not a copy, and never the one to keep
+                case { } f when f.Codec.Length == 0 || f.DurationMs <= 0: broken.Add(t); break;
+            }
         var n = 0;
-        foreach (var (t, why) in LibraryCleanup.Plan(close, broken.Contains))
+        foreach (var (t, why) in LibraryCleanup.Plan(close.Where(t => !gone.Contains(t) && !unsure.Contains(Matching.MatchKey(t))), broken.Contains))
         {
             if (!await fm.RetireAsync(MoverPath(t)!, ct)) continue;
             n++;
@@ -101,7 +107,7 @@ public sealed class LibraryCleanupRun(Func<UserSession, (long Free, long Total)?
     void Save()
     {
         if (logFile is null) return;
-        try { Directory.CreateDirectory(Path.GetDirectoryName(logFile)!); lock (moved) File.WriteAllText(logFile, System.Text.Json.JsonSerializer.Serialize(moved)); } catch (IOException) { }
+        try { Directory.CreateDirectory(Path.GetDirectoryName(logFile)!); lock (moved) SafeFile.Write(logFile, System.Text.Json.JsonSerializer.Serialize(moved)); } catch (IOException) { }
     }
 
     static List<CleanupRecord> Load(string? file)

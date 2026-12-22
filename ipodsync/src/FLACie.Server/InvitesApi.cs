@@ -73,17 +73,7 @@ public static class InvitesApi
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             ctx.Response.Headers.CacheControl = "no-store";
-            var list = book.For(s.Id, Now());
-            if ((list.FirstOrDefault()?.Id ?? "") == (seen ?? ""))
-            {
-                var got = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                void On(string to) { if (to == s.Id) got.TrySetResult(); }
-                book.Sent += On;
-                try { await Task.WhenAny(got.Task, Task.Delay(TimeSpan.FromSeconds(25), ctx.RequestAborted)); }
-                catch (OperationCanceledException) { }
-                finally { book.Sent -= On; }
-                list = book.For(s.Id, Now());
-            }
+            var list = await book.WaitAsync(s.Id, seen ?? "", Now, TimeSpan.FromSeconds(25), ctx.RequestAborted);
             return Results.Json(new { invites = list.Select(Shape) });
         });
     }

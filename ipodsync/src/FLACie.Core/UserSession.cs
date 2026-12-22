@@ -87,7 +87,7 @@ public sealed class UserSession
             File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(Library.All.Where(t => t.Source != TrackSource.Cloud).ToList()));
             File.Move(tmp, CachePath, true);
             // the cursor and the set of Jellyfin ids it covers travel with the library: after a restart only what changed since is asked for
-            if (SyncCursor is { } cur && CursorFile is { } cfile) File.WriteAllText(cfile, cur);
+            if (SyncCursor is { } cur && CursorFile is { } cfile) SafeFile.Write(cfile, cur);
             if (knownIds is { } ids && IdsFile is { } ifile) { File.WriteAllLines(ifile + ".tmp", ids); File.Move(ifile + ".tmp", ifile, true); }
         }
         catch (Exception) { }

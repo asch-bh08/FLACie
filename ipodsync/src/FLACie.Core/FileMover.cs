@@ -36,6 +36,8 @@ public interface IFileMover
     Task<SpectrumVerdict?> SpectrumAsync(string path, CancellationToken ct = default) => Task.FromResult<SpectrumVerdict?>(null);
     /// <summary>Why the last tag carry or retire failed, in the helper's own words (13 Dec: 46 upgrades failed and nothing said why); null after a success.</summary>
     string? LastError => null;
+    /// <summary>The last retire got no answer (a timeout, a dropped connection): it may have been done all the same.</summary>
+    bool Unanswered => false;
 }
 
 /// <summary>The real file mover (ipodsync/tools/filemove/server.py), at the address and key in the person's download services.</summary>
@@ -97,15 +99,17 @@ public sealed class FileMoverClient(HttpClient http, string url, string key) : I
     {
         try
         {
+            Unanswered = false;
             using var req = Req(HttpMethod.Post, "/retire", new JsonObject { ["path"] = path });
             using var res = await http.SendAsync(req, ct);
             return await Kept(res, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception e) { LastError = e.Message; return false; }
+        catch (Exception e) { LastError = e.Message; Unanswered = true; return false; }
     }
 
     public string? LastError { get; private set; }
+    public bool Unanswered { get; private set; }
 
     // a refusal keeps the helper's reason ({"error": ...}) with its status; a success clears it
     async Task<bool> Kept(HttpResponseMessage res, CancellationToken ct)

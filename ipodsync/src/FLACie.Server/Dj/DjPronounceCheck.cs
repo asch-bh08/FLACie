@@ -196,7 +196,7 @@ public sealed class DjPronounceCheck
     void Save()
     {
         string json; lock (gate) json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
-        try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, json); } catch (Exception e) { log.LogWarning("Saving the DJ's pronunciation checks failed: {Kind}", e.GetType().Name); }
+        try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); SafeFile.Write(file, json); } catch (Exception e) { log.LogWarning("Saving the DJ's pronunciation checks failed: {Kind}", e.GetType().Name); }
     }
 
     /// <summary>The checked table for [voice] as <see cref="DjPronounce"/> takes it: the written name → the respelling kept, or null to say it as written.

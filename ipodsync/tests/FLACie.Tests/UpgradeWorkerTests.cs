@@ -26,7 +26,18 @@ public class UpgradeWorkerTests : IDisposable
         public Task<bool> CanRetireAsync(CancellationToken ct = default) => Task.FromResult(HasRetire);
         public Task<bool> CanCarryTagsAsync(CancellationToken ct = default) => Task.FromResult(HasCarry);
         public Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default) { lock (Calls) Calls.Add($"carry {from} -> {to}"); return Task.FromResult(CarryWorks); }
-        public Task<bool> RetireAsync(string path, CancellationToken ct = default) { lock (Calls) Calls.Add("retire " + path); return Task.FromResult(Files.Remove(path)); }
+        public bool Unanswered { get; private set; }
+        public string? Slow;            // moving this file takes longer than the request waits: no answer, and [SlowDone] says whether it was moved all the same
+        public bool SlowDone = true;
+        public TimeSpan Takes;          // how long a move takes
+        public async Task<bool> RetireAsync(string path, CancellationToken ct = default)
+        {
+            lock (Calls) Calls.Add("retire " + path);
+            await Task.Delay(Takes, ct);
+            Unanswered = path == Slow;
+            if (Unanswered) { if (SlowDone) Files.Remove(path); return false; }
+            return Files.Remove(path);
+        }
         public Task<ProbeFacts?> ProbeAsync(string path, CancellationToken ct = default)
         {
             lock (Calls) Calls.Add("probe " + path);
@@ -350,6 +361,36 @@ public class UpgradeWorkerTests : IDisposable
         r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), "Artist/Artist - Song.flac", 30_000_000) : null;
         await r.Worker.RunOnceAsync(default);
         Assert.Equal("carry-tags: 500 bad header", Assert.Single(r.Store.All()).LastError);
+    }
+
+    // 3s4: the file mover's request waits 30 s and a drive waking up takes longer. The old file was moved, the answer never came, and the new copy was then
+    // moved aside as well: the song was gone from the library
+    [Fact]
+    public async Task An_old_file_moved_without_an_answer_counts_as_moved()
+    {
+        var r = Make(); r.Mover.Slow = Old;
+        r.Answer = _ => Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), "Artist/Artist - Song.flac", 30_000_000);
+        Assert.StartsWith("swapped", await r.Worker.RunOnceAsync(default));
+        Assert.Equal(["Artist/Artist - Song.flac"], r.Mover.Files.Keys);
+    }
+
+    [Fact]
+    public async Task With_no_answer_and_the_old_file_still_there_the_new_copy_stays_too()
+    {
+        var r = Make(); r.Mover.Slow = Old; r.Mover.SlowDone = false;
+        r.Answer = _ => Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), "Artist/Artist - Song.flac", 30_000_000);
+        await r.Worker.RunOnceAsync(default);
+        Assert.Contains(Old, r.Mover.Files.Keys); Assert.Contains("Artist/Artist - Song.flac", r.Mover.Files.Keys);
+        Assert.Contains("could not be moved aside", Assert.Single(r.Store.All()).LastNote);
+    }
+
+    [Fact]
+    public async Task A_song_s_time_limit_never_cuts_a_swap_in_half()
+    {
+        var r = Make(); r.Mover.Takes = TimeSpan.FromMilliseconds(600);   // longer than this rig's limit of 300 ms for a song
+        r.Answer = _ => Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), "Artist/Artist - Song.flac", 30_000_000);
+        Assert.StartsWith("swapped", await r.Worker.RunOnceAsync(default));
+        Assert.Equal(["Artist/Artist - Song.flac"], r.Mover.Files.Keys);
     }
 
     // 10 Dec: five upgrades ended "the new copy could not be read back" just after the copy arrived; the mover reads it a moment later

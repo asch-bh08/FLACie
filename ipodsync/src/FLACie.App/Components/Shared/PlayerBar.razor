@@ -275,7 +275,8 @@
                 if (DjControls.Device(can, x => x.Device + " " + x.Client, arg) is not { } to)
                     return can.Count == 0 ? "I can’t see any other devices just now. Open FLACie on it first." : $"I can’t see {arg}. There’s {string.Join(" and ", can.Select(x => x.Device).Distinct().Take(3))}.";
                 if (cur is null || live) return "Play one of your songs first, then I can move it.";
-                await lv.Connect.SendToAsync(to); Player.MovedAway = true; return $"Playing on {to.Device}.";
+                if (!await lv.Connect.SendToAsync(to)) return $"I couldn’t reach {to.Device}, so it’s still playing here.";
+                Player.MovedAway = true; return $"Playing on {to.Device}.";
         }
         return "I can’t do that one here.";
     }

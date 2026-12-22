@@ -34,7 +34,7 @@ public sealed class QuietHabit
             if (!quiets.TryGetValue(id, out var l)) quiets[id] = l = [];
             l.Add(Math.Round(song ? -secs : secs, 1));
             if (l.Count > Kept) l.RemoveAt(0);
-            try { if (file is not null) File.WriteAllText(file, JsonSerializer.Serialize(quiets)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try { if (file is not null) SafeFile.Write(file, JsonSerializer.Serialize(quiets)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
 

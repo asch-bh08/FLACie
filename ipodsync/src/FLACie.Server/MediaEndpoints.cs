@@ -194,26 +194,24 @@ public static class MediaEndpoints
                 if (ctx.RequestAborted.IsCancellationRequested) break;
                 try
                 {
-                    Stream? from = null; HttpResponseMessage? res = null;
-                    if (t.Source == TrackSource.Jellyfin && s.Jellyfin is { } a && t.JellyfinId is { } id)
+                    // the file is asked for before its place in the zip is made: one that isn't there leaves no empty file behind
+                    Stream Entry() => zip.CreateEntry(SaveLinks.EntryName(n, songs.Count, t), System.IO.Compression.CompressionLevel.NoCompression).Open();
+                    if (SaveLinks.RequestFor(s, t, jf) is { } ask)
                     {
-                        res = await hf.CreateClient("media").SendAsync(jf.Authorized(a, jf.StreamUrl(a, id)), HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
-                        if (res.IsSuccessStatusCode) from = await res.Content.ReadAsStreamAsync(ctx.RequestAborted);
+                        using var res = await hf.CreateClient("media").SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
+                        if (!res.IsSuccessStatusCode) { missed.Add($"{t.Artist} - {t.Title}"); continue; }
+                        await using var from = await res.Content.ReadAsStreamAsync(ctx.RequestAborted);
+                        await using var to = Entry();
+                        await from.CopyToAsync(to, ctx.RequestAborted);
                     }
                     else if (t.Source == TrackSource.Nas && s.Nas is { } nas)
                     {
                         var rel = NasClient.RelPath(nas, t.Path);
                         var size = await Task.Run(() => NasClient.Size(nas, rel));
-                        var mem = new MemoryStream();
-                        await NasClient.CopyRangeAsync(nas, rel, 0, size, mem, ctx.RequestAborted); mem.Position = 0; from = mem;
+                        await using var to = Entry();   // straight into the zip: a Hi-Res song is hundreds of megabytes
+                        await NasClient.CopyRangeAsync(nas, rel, 0, size, to, ctx.RequestAborted);
                     }
-                    if (from is null) { missed.Add($"{t.Artist} - {t.Title}"); res?.Dispose(); continue; }
-                    using (res) await using (from)
-                    {
-                        var entry = zip.CreateEntry(SaveLinks.EntryName(n, songs.Count, t), System.IO.Compression.CompressionLevel.NoCompression);
-                        await using var to = entry.Open();
-                        await from.CopyToAsync(to, ctx.RequestAborted);
-                    }
+                    else missed.Add($"{t.Artist} - {t.Title}");
                 }
                 catch (OperationCanceledException) { break; }
                 catch (Exception) { missed.Add($"{t.Artist} - {t.Title}"); }

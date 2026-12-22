@@ -38,6 +38,41 @@ public static class IpodContent
     public static IReadOnlyList<Group> Genres(Library lib) => lib.Songs.GroupBy(t => string.IsNullOrWhiteSpace(t.Genre) ? "Unknown" : t.Genre.Trim(), StringComparer.OrdinalIgnoreCase)
         .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).Select(g => new Group(g.Key, g.ToList(), g.Select(t => t.ArtKey).FirstOrDefault(a => a is not null))).ToList();
 
+    /// <summary>The Playlists menu: the lists FLACie keeps by itself first, as an iPod's own smart playlists were (liked songs, the newest songs, the last played; an
+    /// empty one is left out), then the person's playlists.</summary>
+    public static IReadOnlyList<Group> PlaylistGroups(UserSession s)
+    {
+        var made = new List<Group>();
+        void Add(string name, IEnumerable<Track> songs)
+        {
+            var ts = songs.DistinctBy(t => t.Path).Take(SmartMost).ToList();
+            if (ts.Count > 0) made.Add(Of(name, ts));
+        }
+        Add("Liked songs", s.Resolve(s.Favorites));
+        Add("Recently added", s.Library.Songs.Where(t => t.AddedMs > 0).OrderByDescending(t => t.AddedMs));
+        Add("Recently played", s.Resolve(s.History.OrderByDescending(h => h.At).Take(4 * SmartMost).Select(h => new PlaylistEntry(h.Path, h.Title, h.Artist)).ToList()));
+        made.AddRange(s.Playlists.Select(p => Of(p.Name, s.Resolve(p.Entries))));
+        return made;
+        static Group Of(string name, IReadOnlyList<Track> ts) => new(name, ts, ts.Select(t => t.ArtKey).FirstOrDefault(a => a is not null));
+    }
+    public const int SmartMost = 100;
+
+    /// <summary>The lyrics on Now Playing: the line sung at <paramref name="posMs"/> (-1 before the first, and always for lyrics without times).</summary>
+    public static int LyricAt(Lyrics l, double posMs)
+    {
+        if (!l.Synced) return -1;
+        var at = -1;
+        for (var i = 0; i < l.Lines.Count && l.Lines[i].TimeMs <= posMs; i++) at = i;
+        return at;
+    }
+
+    /// <summary>The big letter shown while the wheel runs through a long list: a name's first letter, "#" for a digit; null when there is none.</summary>
+    public static string? Letter(string label)
+    {
+        foreach (var c in label) { if (char.IsLetter(c)) return char.ToUpperInvariant(c).ToString(); if (char.IsDigit(c)) return "#"; }
+        return null;
+    }
+
     static IpodLevel Groups(string title, IReadOnlyList<Group> gs, string prefix, bool artistSub, IpodKind kind) =>
         new(title, gs.Count == 0 ? [new IpodRow("None", "m:none", false)] : GroupRows(gs, prefix, artistSub), gs.Count == 0 && kind == IpodKind.CoverFlow ? IpodKind.Menu : kind, null, gs);
 

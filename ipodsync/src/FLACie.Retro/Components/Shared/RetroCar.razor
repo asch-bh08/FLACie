@@ -32,7 +32,7 @@
                     @for (var i = 0; i < Presets.Count; i++)
                     {
                         var p = Presets[i]; var n = i + 1;
-                        <button type="button" class="cu-pre @(p.Station is { } ps && Player.Context == Ctx(ps) ? "on" : "")" data-preset="@n" data-media="@(p.Station is null ? "album" : "genre")" data-album="@p.Album?.Album" aria-label="@($"Preset {n}: {p.Title}")" title="@p.Title" @onclick="() => PlayPreset(p)"><b>@n</b><small>@p.Name</small></button>
+                        <button type="button" class="cu-pre @(p.Station is { } ps && Player.Context == Ctx(ps) ? "on" : "")" data-preset="@n" data-media="@(p.Station is null ? "album" : "genre")" data-album="@p.Album?.Album" aria-label="@($"Preset {n}: {p.Title}")" title="@p.Title" @onclick="() => PlayPreset(p)"><b>@n</b><small class="rt-mq">@p.Name</small></button>
                     }
                     @for (var i = Presets.Count; i < 6; i++) { <button type="button" class="cu-pre" disabled><b>@(i + 1)</b><small>—</small></button> }
                 </div>

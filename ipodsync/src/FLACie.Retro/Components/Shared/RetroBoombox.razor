@@ -9,7 +9,7 @@
     <div class="bb-bench" aria-hidden="true"><i class="battery"></i><i class="battery b2"></i><i class="battery b3"></i></div>
     <div class="bb-unit" data-testid="retro-unit">
         <div class="bb-handle" aria-hidden="true"></div>
-        <div class="bb-tape" data-testid="retro-title"><span class="hand">@(Now is { } n ? $"{n.Title} — {n.Artist}" : "nothing in the deck")</span></div>
+        <div class="bb-tape" data-testid="retro-title"><span class="hand rt-mq">@(Now is { } n ? $"{n.Title} — {n.Artist}" : "nothing in the deck")</span></div>
         <div class="bb-body">
             <div class="bb-spk l" data-viz aria-hidden="true"><i class="woofer"></i><i class="tweeter"></i></div>
             <div class="bb-mid">
@@ -19,7 +19,7 @@
                         <small>DECK A · PLAY</small>
                         <small class="bb-fmt rt-mq" data-testid="retro-format">@(Now is null ? "NO TAPE" : Format)</small>
                         <div class="bb-cass">
-                            <span class="hand">@(NowAlbum?.Album ?? "—")</span>
+                            <span class="hand rt-mq">@(NowAlbum?.Album ?? "—")</span>
                             <div class="bb-win"><i class="reel @(Playing && !open ? "" : "paused")" data-spin="164"></i><i class="ribbon"></i><i class="reel @(Playing && !open ? "" : "paused")" data-spin="164"></i></div>
                         </div>
                         <i class="bb-door" aria-hidden="true"></i>
@@ -29,7 +29,7 @@
                         @if (DeckB is { } b)
                         {
                             <button type="button" class="bb-cass" data-media="@(b.Album is null ? "playlist" : "album")" data-album="@b.Album?.Album" aria-label="@($"Play {b.Name}")" @onclick="() => PlayB(b)">
-                                <span class="hand">@b.Name</span>
+                                <span class="hand rt-mq">@b.Name</span>
                                 <div class="bb-win"><i class="reel paused"></i><i class="ribbon"></i><i class="reel paused"></i></div>
                             </button>
                         }

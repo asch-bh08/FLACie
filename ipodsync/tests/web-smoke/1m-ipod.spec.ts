@@ -411,7 +411,7 @@ test.describe.serial('ipod mode', () => {
       await expect(page.getByTestId('ipod-tool-time')).toHaveText('00:00.00');
       await page.keyboard.press('Escape'); await expect(title(page)).toHaveText('Extras');
       await page.keyboard.press('Escape');
-      // Now Playing: the middle button goes volume -> scrub -> stars -> volume; the wheel sets the stars
+      // Now Playing: the middle button goes volume -> scrub -> stars -> lyrics -> volume; the wheel sets the stars
       await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
       await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
       await expect(sel(page)).toContainText('Shuffle Songs'); await page.keyboard.press('Enter');
@@ -425,6 +425,7 @@ test.describe.serial('ipod mode', () => {
       await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('ipod-rating')).toContainText('★★★☆☆');
       await page.keyboard.press('ArrowUp'); await expect(page.getByTestId('ipod-rating')).toContainText('★★☆☆☆');
+      await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-lyrics')).toContainText('mock lyric');
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-volume')).toBeVisible();
     }
   });

@@ -115,8 +115,8 @@
 .desk-np .np-art .desk-art { filter: saturate(.85) sepia(.1) contrast(.96); }
 .desk-np .np-text { display: grid; gap: .15cqh; margin-top: .8cqh; min-width: 0; }
 .desk-np small { font: 800 .95cqh/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #9a7b55; }
-.desk-np b { font-size: 2.3cqh; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.desk-np span { font: 500 1.15cqh/1.3 "Helvetica Neue", Arial, sans-serif; color: #55607a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-np b { font-size: 2.3cqh; line-height: 1.1; overflow-wrap: anywhere; }
+.desk-np span { font: 500 1.15cqh/1.3 "Helvetica Neue", Arial, sans-serif; color: #55607a; overflow-wrap: anywhere; }
 .desk-np .np-format { margin-top: .5cqh; padding-top: .45cqh; border-top: .12cqh dashed rgba(60,70,100,.35); font: 500 1.05cqh/1.3 "IBM Plex Mono", "Consolas", monospace; color: #3a4258; white-space: normal; }
 .desk-np .np-format b { font: 700 1.05cqh/1.3 "IBM Plex Mono", "Consolas", monospace; color: var(--ink-accent, #c0392b); }
 

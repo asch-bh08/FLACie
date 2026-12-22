@@ -517,7 +517,7 @@
         return new Lv(IpodContent.Level(id, Lib, Playlists) ?? new IpodLevel("", [], IpodKind.Menu));
     }
 
-    IReadOnlyList<Group> Playlists() => Session.Playlists.Select(p => { var ts = Session.Resolve(p.Entries); return new Group(p.Name, ts, ts.Select(x => x.ArtKey).FirstOrDefault(a => a is not null)); }).ToList();
+    IReadOnlyList<Group> Playlists() => IpodContent.PlaylistGroups(Session);
 
     string BackLabel => levels.Count > 1 ? levels[^2].L.Title : levels.Count == 1 ? (rootOverride ?? Root(Os == "nano6" ? -1 : Tab)).L.Title : Os == "classic" ? Root(Tab).L.Title : "";
     static string Pc(double v) => (Math.Clamp(v, 0, 1) * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);

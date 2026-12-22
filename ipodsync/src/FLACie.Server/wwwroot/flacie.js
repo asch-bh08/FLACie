@@ -27,6 +27,12 @@ window.flacie = (() => {
     new MutationObserver(sync).observe(root, { childList: true, subtree: true });
     sync();
   }
+  // the page behind the full-screen player is out of reach while it is covered: Tab and a screen reader stay in the player
+  {
+    const cover = () => { const m = document.querySelector('main.content'), on = document.body.classList.contains('np-open'); if (m && m.inert !== on) m.inert = on; };
+    const follow = () => { new MutationObserver(cover).observe(document.body, { attributes: true, attributeFilter: ['class'] }); cover(); };
+    if (document.body) follow(); else document.addEventListener('DOMContentLoaded', follow);
+  }
   const audio = new Audio();
   // the text colour that reads on a colour ("rgb(r, g, b)" or "#rrggbb"): near-black when the colour is light, white when it is dark
   const accentFg = (c) => {

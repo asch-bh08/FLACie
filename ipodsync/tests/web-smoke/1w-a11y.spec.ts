@@ -46,6 +46,9 @@ async function live(page: Page, url: string) {
 const scan = async (page: Page) => {
   // a line that appeared late is still fading in (page-in, a third of a second): its colours are only judged once it has landed
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline).map((a) => a.finished.catch(() => null))));
+  // a row the screen's edge cuts through is still fading in with the scroll (moves.js), and the ones below it are see-through, so nobody judged them:
+  // every one is put where it lands once scrolled to, and judged there
+  await page.evaluate(() => { for (const a of document.getAnimations()) if (a.timeline && !(a.timeline instanceof DocumentTimeline)) a.cancel(); });
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   return r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× e.g. ${v.nodes[0]?.target.join(" ")}: ${v.nodes[0]?.any[0]?.message ?? ""}`);
 };
@@ -85,6 +88,8 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await page.waitForTimeout(2500);
+    // the covered page can't be tabbed into
+    expect(await page.locator('main.content').evaluate((m) => (m as HTMLElement).inert)).toBe(true);
     expect(await scan(page)).toEqual([]);
   });
 }

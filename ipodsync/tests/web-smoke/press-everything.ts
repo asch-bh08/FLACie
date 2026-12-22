@@ -43,7 +43,7 @@ async function buttonNames(page: Page): Promise<string[]> {
   });
 }
 
-const blazorBroke = (page: Page) => page.evaluate(() => { const e = document.getElementById('blazor-error-ui'); return !!e && getComputedStyle(e).display !== 'none'; });
+const blazorBroke = (page: Page) => page.evaluate(() => { const e = document.getElementById('blazor-error-ui'); return !!e && getComputedStyle(e).display !== 'none' || !!(window as any).__pageBroke; });
 
 type Press = { name: string; ms: number | null; went: boolean };
 /** Notes, for each press, how long until the page first changed (anything drawn, ticked or said). Set again after a page load. */

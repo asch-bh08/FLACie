@@ -30,6 +30,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
       // still live: the page answers a navigation inside it (Blazor's own router), not just a full reload
       await page.evaluate(() => (window as any).Blazor?.navigateTo('/library'));
       await expect(page.locator('main.content')).toContainText(/\S/, { timeout: 10_000 });
+      if (await page.evaluate(() => (window as any).__pageBroke)) broken.push(`${url}: the page broke and was put back`);
     }
     // the search box, typed into the way a person does, query after query (the results change under it each time)
     await page.goto('/search'); await page.waitForTimeout(1200);

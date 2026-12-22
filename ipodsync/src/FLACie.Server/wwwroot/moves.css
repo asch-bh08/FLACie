@@ -72,7 +72,7 @@
     :root:not(.pref-calm) .track .cover { transition: scale .34s var(--mv-spring), rotate .34s var(--mv-spring); }
     :root:not(.pref-calm) .track .track-text { transition: translate .34s var(--mv-out); }
     :root:not(.pref-calm) .tracks > .track { transition: opacity .25s, background-color .25s; }
-    :root:not(.pref-calm) .tracks:hover > .track:not(:hover):not(:focus-within) { opacity: .86; }   /* (.74 took their small text under the 4.5:1 it needs to be read) */
+    :root:not(.pref-calm) .tracks:hover > .track:not(:hover):not(:focus-within) { opacity: .93; }   /* (.86 left the quality tags at 4.0:1 in the light look, 4.2 in the dark; they need 4.5) */
     :root:not(.pref-calm) .track:hover .cover { scale: 1.13; rotate: -2.5deg; }
     :root:not(.pref-calm) .track:hover .track-text { translate: 5px 0; }
     @keyframes mv-btn { from { opacity: .2; transform: translateX(18px) scale(.6); } }

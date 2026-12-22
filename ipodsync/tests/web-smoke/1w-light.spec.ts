@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 // (named 1w- so it runs before 2-login, whose wrong-password tests lock this address out of signing in for 15 minutes)
 import AxeBuilder from '@axe-core/playwright';
-import { judgeFades } from './real-contrast';
+import { judgeFades, landed } from './real-contrast';
 
 // The light theme (the 1.0 plan: light, dark and system themes everywhere, as the phone has): Settings → Appearance → Theme picks Dark, Light
 // or System (follows the computer). It is set on the page before it is first drawn, so a light page never flashes dark. Every main page
@@ -48,7 +48,7 @@ const bgLuminance = (page: Page) => page.evaluate(() => {
 const scan = async (page: Page, behind?: string) => {
   // cards further down fade in as they're scrolled to; judge them as they look once there
   await page.evaluate(() => document.getAnimations().filter((a) => a.timeline && !(a.timeline instanceof DocumentTimeline)).forEach((a) => a.cancel()));
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline).map((a) => a.finished.catch(() => null))));
+  await landed(page);
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   if (behind) axe.exclude(behind);   // covered by what is open on top, and dimmed under it
   const r = await axe.analyze();

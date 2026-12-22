@@ -50,3 +50,11 @@ async function readsOverFade(page: Page, n: Node): Promise<boolean> {
   n.any[0].message += ` (measured over the fade: ${worst.toFixed(2)})`;
   return worst >= parseFloat(d.expectedContrastRatio);
 }
+
+/** Waits until nothing on the page has been moving for half a second. One look is not enough: a page just opened starts its landing a moment later. */
+export async function landed(page: Page) {
+  await page.evaluate(async () => {
+    const busy = () => document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline);
+    for (let still = 0, end = performance.now() + 10_000; still < 500 && performance.now() < end; ) { await new Promise((r) => setTimeout(r, 50)); still = busy() ? 0 : still + 50; }
+  });
+}

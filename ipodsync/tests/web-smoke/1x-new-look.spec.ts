@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { landed } from './real-contrast';
 
 // the visualisers sit under the song's details since 9 Dec: scrolled to, as a person would, then wholly on screen. The test songs are 3 s long and
 // each new one rebuilds the panel (and its scroll), so this scrolls and looks again until it holds
@@ -192,6 +193,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await expect.poll(() => page.locator('#viz').evaluate((c) => c.getBoundingClientRect().height)).toBeGreaterThan(page.viewportSize()!.height * .5);
       await page.screenshot({ path: `test-results/graph-full-${page.viewportSize()!.width}.png` });
       // the tabs are never cut off at the bottom (owner, 12 Nov)
+      await landed(page);   // (the graph is still growing to the whole screen)
       const tr = (await page.locator('.graph-box .graph-tabs').boundingBox())!, tb = (await page.locator('.graph-box .gtab').first().boundingBox())!;
       expect(tb.y + tb.height).toBeLessThanOrEqual(tr.y + tr.height + 0.5);
       await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrum' }).click();
@@ -391,6 +393,7 @@ test.describe('the full-screen player bar on a PC', () => {
     const more = page.locator('.ls-dock .np-more button').first();
     const mb = (await more.boundingBox())!;
     await more.click();
+    await expect(page.locator('.ls-dock .np-menu')).toBeVisible(); await landed(page);   // (it grows out of its button, 3m1)
     const menu = (await page.locator('.ls-dock .np-menu').boundingBox())!;
     // above its button, fully on screen
     expect(menu.y).toBeGreaterThanOrEqual(0); expect(menu.y + menu.height).toBeLessThanOrEqual(mb.y + 1);

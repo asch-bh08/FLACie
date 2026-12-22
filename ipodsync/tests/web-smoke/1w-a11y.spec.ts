@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 // (named 1w- so it runs before 2-login, whose wrong-password tests lock this address out of signing in for 15 minutes)
 import AxeBuilder from '@axe-core/playwright';
-import { judgeFades } from './real-contrast';
+import { judgeFades, landed } from './real-contrast';
 
 // Accessibility (the 1.0 bar): every main page passes axe's WCAG 2 A and AA checks, on a phone and on a PC.
 
@@ -48,7 +48,7 @@ const scan = async (page: Page, behind?: string) => {
   // rows and cards further down fade in as they're scrolled to: judged as they look once there
   await page.evaluate(() => document.getAnimations().filter((a) => a.timeline && !(a.timeline instanceof DocumentTimeline)).forEach((a) => a.cancel()));
   // a line that appeared late is still fading in (page-in, a third of a second): its colours are only judged once it has landed
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline).map((a) => a.finished.catch(() => null))));
+  await landed(page);
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   if (behind) axe.exclude(behind);   // covered by what is open on top, and dimmed under it
   const r = await axe.analyze();

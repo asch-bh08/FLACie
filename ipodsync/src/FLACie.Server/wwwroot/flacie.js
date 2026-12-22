@@ -1453,6 +1453,13 @@ window.flacie = (() => {
     },
     vizRelease() { if (!vizOn) closeGraph(); },
     // the song's own clock, read in the page (the iPod desk's journal times its lyrics with it): [position s, length s, paused], the same array each time
+    // where the sound is now, for a Jam to line devices up by: the audio clock moves in steps (up to 170 ms), so it is read just as it steps. In ms, with how
+    // long that took; [-1, 0] when no sound is moving just now
+    async placeNow() {
+      const from = performance.now(), was = audio.currentTime;
+      while (!audio.paused && audio.currentTime === was && performance.now() - from < 400) await new Promise((r) => setTimeout(r, 8));
+      return audio.paused || audio.seeking || audio.readyState < 3 || audio.currentTime === was ? [-1, 0] : [audio.currentTime * 1000, performance.now() - from];
+    },
     clock() { clockOut[0] = audio.currentTime || 0; clockOut[1] = isFinite(audio.duration) ? audio.duration : 0; clockOut[2] = audio.paused; return clockOut; },
     // mobile data (or Data Saver): the graphs' second copy of the song is not fetched without asking. Chrome on Android says so; elsewhere nothing is reported (not metered)
     metered() { const c = navigator.connection; return !!c && (c.saveData === true || c.type === "cellular"); },

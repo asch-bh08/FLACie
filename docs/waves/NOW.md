@@ -3,4 +3,4 @@
 
 a2 | 3r4 | Home page phone and web: PlayerUi Home + HomeTop, Home.razor, OrbitDial, orbit.css home rules; also 3s7 and 3s6 | since 22 Dec 09:04
 a1 | 3u0 | phone half of pick audio-test D: the phone's headphones/audio test screen only | since 22 Dec 09:14
-a3 | 3g7 | web half: ipodsync/tools/fit (tool + baseline) and the web problems it lists outside Home; 3t1 web done, being tested | since 22 Dec 10:00
+a3 | 3j9 | web playlist/album/artist page header (Playlist.razor, PageButtons, page-c.css); also 3g7: fit tool + baseline, web problems outside Home | since 22 Dec 10:07

@@ -70,8 +70,8 @@ test('a menu springs open, and settles with no transform left', async ({ page })
   await page.getByRole('button', { name: 'More player options' }).click();
   const menu = page.locator('.player .bar-menu');
   await expect(menu).toBeVisible();
-  const anim = await menu.evaluate((m) => m.getAnimations().map((a) => (a as CSSAnimation).animationName));
-  expect(anim).toContain('m-unfold-up');
+  const anim = await menu.evaluate((m) => getComputedStyle(m).animationName);   // (its style, not what is running: on a slow machine it has finished by now)
+  expect(anim).toContain('k-from-tap');   // it grows out of the button pressed (3m1)
   await page.waitForTimeout(500);
   expect(await menu.evaluate((m) => getComputedStyle(m).transform)).toBe('none');
   expect(await leftovers(page)).toEqual([]);

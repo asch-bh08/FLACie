@@ -7,7 +7,7 @@ body .content:has(.hp.at) { padding-bottom: calc(var(--bar) + var(--tabs) + env(
 /* the four lines */
 .at-rep { display: grid; gap: 8px; }
 .at-rep button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--k-glass); color: var(--ink); text-align: left; font: 16px/1.35 var(--k-sans); cursor: pointer; }
-.at-rep button:active { transform: scale(.985); }
+.at-rep button:active { transform: scale(var(--k-press)); }
 .at-rep span { flex: 1; min-width: 0; } .at-rep b { font-weight: 600; } .at-rep em { display: block; font-style: normal; font-size: 14px; color: var(--dim); overflow-wrap: break-word; }
 .at-rep i { display: flex; color: var(--accent); } .at-rep u { display: flex; color: var(--dim); text-decoration: none; }
 .at-ok, .at-warn, .good .at-go, .bad .at-go { display: none; }
@@ -44,7 +44,7 @@ body .content:has(.hp.at) { padding-bottom: calc(var(--bar) + var(--tabs) + env(
 .at-wave { display: flex; align-items: center; justify-content: center; gap: 9px; height: 130px; } .at-wave i { width: 9px; height: 26px; border-radius: 5px; background: var(--accent); }
 .at-ans { display: flex; gap: 8px; }
 .at-ans button { flex: 1; min-width: 0; height: 64px; border: 0; border-radius: 18px; background: var(--k-glass); box-shadow: inset 0 0 0 1px var(--k-rim); color: var(--ink); font: 600 16px/1 var(--k-sans); cursor: pointer; }
-.at-ans button:active { transform: scale(.97); }
+.at-ans button:active { transform: scale(var(--k-press)); }
 @media (max-height: 520px) { .at-wave { display: none; } .at-lvl { height: 56px; } .at-sheet { padding-bottom: 84px; } }
 
 @media (prefers-reduced-motion: no-preference) {

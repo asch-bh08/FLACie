@@ -61,9 +61,8 @@ export default defineConfig({
         FLACIE_DOWNLOADS: process.env.FLACIE_DOWNLOADS || 'on',
         // the public music catalogs are asked at the stand-in inside 1i-download-tags.spec.ts (127.0.0.1:8197) instead of the internet: refused outside that spec
         FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${FM}`,
-        // the remix studio is set up, as on a real server, with nobody at its address: menus and refusals are what 1z-remix-studio.spec.ts looks at (the
-        // mock's songs are under /music). Naming a hummed song would use the same key: off, so nothing outside this machine is ever asked
-        FLACIE_REMIX_URL: 'http://127.0.0.1:8499', FLACIE_REMIX_KEY: 'test-remix-key', FLACIE_CLEANUP_ROOT: '/', FLACIE_HUM_URL: 'off',
+        // naming a hummed song would use the remix studio's key: off, so nothing outside this machine is ever asked
+        FLACIE_HUM_URL: 'off',
         // the cover cache only evicts when the disk is nearly full: a small test disk must not empty it in the middle of a run
         FLACIE_CACHE_MIN_FREE_MB: '1',
         FLACIE_CACHE_MIN_FREE_PERCENT: '0',

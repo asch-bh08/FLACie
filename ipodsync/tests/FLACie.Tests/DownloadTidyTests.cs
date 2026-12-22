@@ -81,17 +81,17 @@ public class DownloadTidyTests : IDisposable
     {
         var net = new YouTube(); var (m, s) = Rig(net);
         for (var i = 1; i <= 12; i++) m.Song(s, Song($"List {i}"), kind: "Playlist");
-        await Until(() => net.Now == 3 && Waiting(m, s) == 9, "three running, nine waiting");
+        await Until(() => net.Now == 2 && Waiting(m, s) == 9, "three running (two at YouTube, one place kept free), nine waiting");
         Assert.Equal(12, m.JobsOf(s).Count);                 // all are shown at once
         m.Song(s, Song("List 12"));                          // tapped: it is on the list, and does not wait for it
-        await Until(() => Waiting(m, s) == 8, "the tapped song started");
+        await Until(() => Waiting(m, s) == 8 && net.Now == 3, "the tapped song started");   // really asked for, though the list holds every place it may
         Assert.Equal(12, m.JobsOf(s).Count);
         net.Go.Release(100);
         await Until(() => m.JobsOf(s).All(j => j.Finished), "the list done");
         Assert.All(m.JobsOf(s), j => Assert.Equal(DownloadStage.Done, j.Stage));
         Assert.Equal(12, net.Asked.Count);
         Assert.Equal(12, net.Asked.Distinct().Count());
-        Assert.Contains("List 12", net.Asked.Take(4));
+        Assert.Equal("List 12", net.Asked.ElementAt(2));
     }
 
     [Fact]

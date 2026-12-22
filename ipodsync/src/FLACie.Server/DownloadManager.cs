@@ -378,16 +378,6 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     }
     static readonly TimeSpan FailedFor = TimeSpan.FromHours(6);
 
-    /// <summary>Waits for a turn (true: give it back) or until someone wants this song on its own (false: it goes at once, beside the list).</summary>
-    async Task<bool> TurnOrHurry(Task hurry, CancellationToken ct)
-    {
-        using var over = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var turn = listTurn.WaitAsync(over.Token);
-        if (await Task.WhenAny(turn, hurry) != turn) over.Cancel();
-        try { await turn; return true; }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return false; }
-    }
-
     /// <summary>Fetches one song for [kind] and tells when it is done. A song already on its way is shared, not fetched twice.</summary>
     Task IDownloads.FetchSongAsync(UserSession s, string kind, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct) => FetchAsync(s, kind, artist, title, album, artUrl, durationMs, ct);
 
@@ -422,16 +412,17 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
             // the job is there before this returns, so whoever started it can follow it by id at once
             var job = Add(s, $"{title} · {artist}", artUrl, kind, artist, title, album, durationMs);
             var flight = new Flight(job);
-            flight.Task = Task.Run(() => FetchCore(s, j, job, artist, title, album, artUrl, durationMs, flight.Stop.Token, mode, inTurn ? flight.Hurry.Task : null));
+            flight.Task = Task.Run(() => FetchCore(s, j, job, artist, title, album, artUrl, durationMs, flight.Stop.Token, mode, inTurn, flight.Hurry.Task));
             j.InFlight[key] = flight;
             _ = flight.Task.ContinueWith(_ => { lock (j.InFlight) if (j.InFlight.TryGetValue(key, out var now) && now == flight) j.InFlight.Remove(key); });
             return (flight.Join(j, ct), job);
         }
     }
 
-    async Task<DownloadResult> FetchCore(UserSession s, Jobs jobs, DownloadJob job, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct, DownloadMode mode, Task? hurry)
+    async Task<DownloadResult> FetchCore(UserSession s, Jobs jobs, DownloadJob job, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct, DownloadMode mode, bool inTurn, Task hurry)
     {
-        var coordinator = new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long"));
+        // (a list, an import, the charts, the fetch ahead: nobody waits for it, so it leaves room at each source for a song somebody does)
+        var coordinator = new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long"), wanted: inTurn || mode == DownloadMode.HiRes ? hurry : null);
         var got = new List<Track>(); string last = ""; var turn = false;
         // how long each step takes, in the log (owner, 8 Dec: "…": where it goes, not guessed)
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -444,7 +435,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
                 if (st.NewTracks is { Count: > 0 } t) { got.AddRange(t); s.AddDownloaded(t); NoteDone(jobs, t); }
                 jobs.Raise();
             }
-            if (hurry is not null) { job.Apply(new(DownloadStage.Requested, WaitingTurn)); jobs.Raise(); turn = await TurnOrHurry(hurry, ct); }
+            if (inTurn) { job.Apply(new(DownloadStage.Requested, WaitingTurn)); jobs.Raise(); turn = await SourceTurns.OrHurry(listTurn, hurry, ct); }
             if (mode == DownloadMode.HiRes) await coordinator.DownloadHiResAsync(artist, title, album, artUrl, durationMs, On, ct);
             else await coordinator.DownloadAsync(artist, title, album, artUrl, durationMs, On, ct);
         }

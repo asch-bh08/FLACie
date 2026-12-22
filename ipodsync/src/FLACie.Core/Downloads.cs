@@ -48,7 +48,8 @@ public sealed record DownloadServices(string SlskdUrl, string SlskdKey, string S
 /// (a Hi-Res copy only a few seconds behind still wins, see <see cref="DownloadRace"/>). Lidarr's indexer search is the fallback when none of them has
 /// it. A Soulseek file is moved by the file mover into the folder Jellyfin scans (<c>Artist/Artist - Title.ext</c>, <c>Artist/Artist - Title [Hi-Res].ext</c>
 /// for a Hi-Res copy, or <c>Artist/Album/NN - Title.ext</c> for an album).</summary>
-public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, DownloadServices cfg, HttpClient? longHttp = null, IFileMover? fileMover = null)
+/// <param name="wanted">For a song nobody waits for yet: ends when somebody does (<see cref="SourceTurns"/>). Null: it is wanted now.</param>
+public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, DownloadServices cfg, HttpClient? longHttp = null, IFileMover? fileMover = null, Task? wanted = null)
 {
     SlskdClient Slskd => new(http, cfg.SlskdUrl, cfg.SlskdKey);
     IFileMover Mover => fileMover ??= new FileMoverClient(http, cfg.FileMoverUrl, cfg.FileMoverKey);
@@ -240,8 +241,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         if (cfg.FileMoverUrl.Length == 0) { on(new(DownloadStage.Failed, "Song links need FLACie's download services (the file mover) set up in Server admin")); return; }
         var tag = link.Service == "SoundCloud" ? SoundCloud.Id : "ytdl";
         on(new(DownloadStage.Searching, $"Waiting for {link.Service}'s turn…", tag));
-        var turn = TurnOf(link.Service == "SoundCloud");
-        await turn.WaitAsync(ct);
+        var turn = await TurnOf(link.Service == "SoundCloud").TakeAsync(wanted, ct);
         try
         {
             on(new(DownloadStage.Downloading, $"Getting it from {link.Service}…", tag));
@@ -266,7 +266,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { on(new(DownloadStage.Failed, link.Service + " took too long")); }
             catch (HttpRequestException e) { on(new(DownloadStage.Failed, link.Service + " service unreachable: " + e.Message)); }
         }
-        finally { turn.Release(); }
+        finally { turn.Dispose(); }
     }
 
     Track OpenTrack(string dest, string title, string artist, string album, string? artUrl, long durationMs) =>
@@ -279,8 +279,8 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     // waiting its turn is not counted as a failure, and the time limit only starts when it is actually being fetched
     // (9 Dec: one lane of two for both was the 5 s wait of a 2nd song: a song races YouTube and SoundCloud, so one song took both places.
     // Each has its own three now; the yt-dlp service takes six downloads at once.)
-    static readonly SemaphoreSlim YtdlTurn = new(3), SoundCloudTurn = new(3);
-    static SemaphoreSlim TurnOf(bool soundCloud) => soundCloud ? SoundCloudTurn : YtdlTurn;
+    static readonly SourceTurns YtdlTurn = new(3), SoundCloudTurn = new(3);
+    static SourceTurns TurnOf(bool soundCloud) => soundCloud ? SoundCloudTurn : YtdlTurn;
 
     async Task<bool> TryYtdl(string artist, string title, string album, string? artUrl, long durationMs, Action<DownloadStatus> on, CancellationToken ct)
     {
@@ -298,7 +298,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         try
         {
             on(new(DownloadStage.Searching, $"Waiting for {name}'s turn…", tag));
-            await TurnOf(sc).WaitAsync(before);
+            var turn = await TurnOf(sc).TakeAsync(wanted, before);
             try
             {
                 if (before.IsCancellationRequested) return null;
@@ -337,7 +337,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                     await Task.Delay(3_000, ct);
                 }
             }
-            finally { TurnOf(sc).Release(); }
+            finally { turn.Dispose(); }
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception) { }

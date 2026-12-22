@@ -157,6 +157,7 @@
     const bar = npHome();
     if (!visible(bar)) return;
     const np = document.querySelector(".np"), r = bar.getBoundingClientRect();
+    if (!np) return;   // (asked for one frame ago: a page that moved on in between has already taken the player away)
     root.classList.add("np-into"); setTimeout(() => root.classList.remove("np-into"), 600);
     np.animate([{ transform: "none", borderRadius: "0px", opacity: 1 }, { opacity: 1, offset: .6 }, { transform: into(r, innerWidth, innerHeight, 1), borderRadius: "60px", opacity: 0 }],
       { duration: 360, easing: "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });

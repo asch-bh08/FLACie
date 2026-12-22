@@ -1,0 +1,39 @@
+{
+ "id": "status",
+ "item": "3s5",
+ "title": "Telling you what is going on",
+ "question": "One way for every short message: ad break, weak signal, a better copy, a finished download, another device, a new station. Tap the six buttons under the phone, in Now Playing and on another page.",
+ "options": [
+  {
+   "key": "A",
+   "name": "The quality chip speaks",
+   "what": "The chip under the artist turns into the message and turns back when it is over. On other pages the second line of the bar does the same. Nothing new appears on the screen.",
+   "mockup": "docs/mockups/status/a.html"
+  },
+  {
+   "key": "B",
+   "name": "A pill from the top",
+   "what": "Every message drops in as the same small pill, stays three seconds and leaves. Something that lasts, like an ad break, stays behind as a small round icon you can tap.",
+   "mockup": "docs/mockups/status/b.html"
+  },
+  {
+   "key": "C",
+   "name": "A line on the cover",
+   "what": "A dark line along the bottom of the cover says it in full, where you are looking already. On other pages the same line sits on top of the bar.",
+   "mockup": "docs/mockups/status/c.html"
+  },
+  {
+   "key": "D",
+   "name": "The bar grows",
+   "what": "The message gets its own line in the player: the bar grows by one row, on every page, and in Now Playing the same row opens above the buttons.",
+   "mockup": "docs/mockups/status/d.html"
+  },
+  {
+   "key": "E",
+   "name": "A quiet list",
+   "what": "Only a dot on a bell. Tap it to read what happened, newest first. Things that last also colour the bell.",
+   "mockup": "docs/mockups/status/e.html"
+  }
+ ],
+ "recommend": "A"
+}

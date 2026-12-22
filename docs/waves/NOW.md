@@ -3,4 +3,4 @@
 
 a3 | 3q8 | Web on iPhone/iPad (step 1): flacie.js sound and lock screen, manifest, App.razor head, safe areas; also still 3y8 web speed | since 22 Dec 17:11
 a1 | 3r1 | Make a version + sign-in, phone. ALSO BUILT AND TESTED on squad/a1, landing now, do not build again: 3t1 (all visualisers web and phone, lyrics word by word phone), 3u0 phone half, 3s5 | since 22 Dec 18:17
-a2 | 3t3 | Button names on the phone (built, landing), and 3u8 phone theme colour (built, landing) | since 22 Dec 18:25
+a2 | 3t3 | Landing 3t3 and 3u8 (phone); BUG a tap just after a page loads is undone: App.razor BODY tag only, new spec 3v2-early-tap | since 22 Dec 18:34

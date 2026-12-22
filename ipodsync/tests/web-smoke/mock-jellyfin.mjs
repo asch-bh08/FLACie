@@ -139,7 +139,7 @@ let noLyrics = new Set();
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
 const wordless = 's40';
 const streamLog = [];
-const counts = { usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
+const counts = { sessions: 0, usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
 const images = new Map();
 // GET /__stream?delay=ms makes the song streams slow (ms between chunks), so a stream the server drops half way is visible as streamAborted
@@ -346,7 +346,7 @@ http
     if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { sessionAsks.push(p.split('/').pop()); return json(res, 204, null); }
     // the music sent there from FLACie (1z-devices.spec.ts)
     if (m === 'POST' && p === '/Sessions/sess-phone/Playing') { sessionAsks.push('PlayNow'); return json(res, 204, null); }
-    if (p === '/Sessions' && m === 'GET') {
+    if (p === '/Sessions' && m === 'GET') { counts.sessions++;
       if (!phoneSession) return json(res, 200, []);
       // ?on=film: the phone plays a film in Jellyfin's own player, which is not music (3m5)
       const np = filmSession ? { Id: 'f1', Name: 'Test Film', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 90_000_000_000 } : songs.find((x) => x.Id === 's6');

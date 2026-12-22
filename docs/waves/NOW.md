@@ -3,4 +3,4 @@
 
 a2 | 3r4 | Home page phone and web: PlayerUi Home + HomeTop, Home.razor, OrbitDial, orbit.css home rules; also 3s7 and 3s6 | since 22 Dec 09:04
 a3 | 3y7 | web speed: ipodsync/tools/perf, flacie.js + css loading, server start; 3j9 web and 3g7 web done, landing | since 22 Dec 10:46
-a1 | 3h2 | Jam pause/resume line-up: JamHub/Jam*.cs, jam js, phone Jam*.kt | since 22 Dec 10:48
+a1 | 3t1 | Lyrics line movement: web lyrics view (razor/css/js) and phone Lyrics*.kt | since 22 Dec 11:00

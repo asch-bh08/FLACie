@@ -348,6 +348,19 @@ class Prefs(ctx: Context) {
     var welcomed: Boolean
         get() = sp.getBoolean("welcomed", false)
         set(v) = sp.edit().putBoolean("welcomed", v).apply()
+    /** The DJ button (3s6): off for good, hidden until a time (ms), on the left side, its first-time note shown. */
+    var djOff: Boolean
+        get() = sp.getBoolean("djoff", false)
+        set(v) = sp.edit().putBoolean("djoff", v).apply()
+    var djHiddenUntil: Long
+        get() = sp.getLong("djuntil", 0L)
+        set(v) = sp.edit().putLong("djuntil", v).apply()
+    var djLeft: Boolean
+        get() = sp.getBoolean("djleft", false)
+        set(v) = sp.edit().putBoolean("djleft", v).apply()
+    var djTipSeen: Boolean
+        get() = sp.getBoolean("djtip", false)
+        set(v) = sp.edit().putBoolean("djtip", v).apply()
     /** The server admin's setup guide on Home was put away with Done (item 39). */
     var adminGuided: Boolean
         get() = sp.getBoolean("adminGuided", false)

@@ -8,6 +8,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +57,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -115,8 +121,40 @@ object DjSpot {
     /** Room left at the end of a long page so its last rows scroll clear of the DJ helper button (3n2: it covered Settings' "Fetch ahead" switch
      *  and the Devices words): the button's 52 dp and its gap. */
     const val CLEAR_DP = 76
+
+    // ---- quiet, moved or hidden (3s6, 22 Dec, mockup B; the web's flacie.djBtn) ----
+    /** Changes when a choice about the button does, so what draws it reads it again. */
+    private var rev by androidx.compose.runtime.mutableIntStateOf(0)
+    /** When a page last scrolled (uptime ms): the button goes quiet at once. */
+    var scrolledAt by androidx.compose.runtime.mutableLongStateOf(0L)
+    val watch = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+            val now = android.os.SystemClock.uptimeMillis(); if (now - scrolledAt > 200) scrolledAt = now   // (not on every frame of a fling)
+            return Offset.Zero
+        }
+    }
+    fun visible(off: Boolean, until: Long, now: Long) = !off && until <= now
+    fun shown(p: com.ipodemu.Prefs): Boolean { rev; return visible(p.djOff, p.djHiddenUntil, System.currentTimeMillis()) }
+    fun left(p: com.ipodemu.Prefs): Boolean { rev; return p.djLeft }
+    fun turn(p: com.ipodemu.Prefs, on: Boolean) { p.djOff = !on; if (on) p.djHiddenUntil = 0L; rev++ }
+    fun hideToday(p: com.ipodemu.Prefs) { p.djHiddenUntil = tomorrow(System.currentTimeMillis()); rev++ }
+    fun otherSide(p: com.ipodemu.Prefs) { p.djLeft = !p.djLeft; rev++ }
+    /** The next midnight here. */
+    fun tomorrow(now: Long): Long = java.util.Calendar.getInstance().apply {
+        timeInMillis = now; add(java.util.Calendar.DAY_OF_YEAR, 1)
+        for (f in listOf(java.util.Calendar.HOUR_OF_DAY, java.util.Calendar.MINUTE, java.util.Calendar.SECOND, java.util.Calendar.MILLISECOND)) set(f, 0)
+    }.timeInMillis
 }
 
+/** One of the button's options. */
+@Composable
+private fun DjOption(word: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).semantics { role = androidx.compose.ui.semantics.Role.Button }.padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+        KitTxt(word, KitStyle.BODY, ipod = 15f, weight = FontWeight.Medium, color = LocalScheme.current.onBg, maxLines = 2)
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     val app = LocalApp.current
@@ -130,6 +168,17 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     var label by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<Rect?>(null) }
     var btnRect by remember { mutableStateOf<Rect?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    val shown = DjSpot.shown(app.prefs); val left = DjSpot.left(app.prefs)
+    var tip by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) { if (!shown) DjSpot.top = Float.NaN else if (!app.prefs.djTipSeen) { app.prefs.djTipSeen = true; tip = true; delay(7000); tip = false } }
+    // awake when touched, quiet 2.5 s after that and at once when the page scrolls
+    var touched by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var quiet by remember { mutableStateOf(false) }
+    LaunchedEffect(touched, open, menu) { quiet = false; if (!open && !menu) { delay(2500); quiet = true } }
+    LaunchedEffect(DjSpot.scrolledAt) { if (DjSpot.scrolledAt > 0L && !open && !menu) quiet = true }
+    val awake by animateFloatAsState(if (quiet) 0f else 1f, if (Tweaks.motion) tween(320, easing = OutEase) else androidx.compose.animation.core.snap(), label = "dj")
+    androidx.activity.compose.BackHandler(menu) { menu = false }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val where = nav.top to nav.nowPlaying
     var shownAt by remember { mutableStateOf<Any?>(null) }
@@ -194,7 +243,19 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 Box(Modifier.offset { IntOffset(lx.toInt(), ly.toInt()) }) { KitTxt(label!!, KitStyle.SMALL, ipod = 15f, weight = FontWeight.Bold, color = Color.White, modifier = m, maxLines = 3) }
             }
         }
-        if (!nav.nowPlaying || open) Column(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = if (barUp) 168.dp else 92.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (menu) Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { menu = false })
+        if ((shown && !nav.nowPlaying) || open) Column(Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = if (barUp) 168.dp else 92.dp), horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (tip && !open && !menu) Column(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                KitTxt("This is your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))
+                KitTxt("Ask it how to do anything in FLACie. Hold it to move or hide it.", KitStyle.SMALL, ipod = 14f, color = Color(0xFF17171E), maxLines = 4)
+            }
+            if (menu) Column(Modifier.widthIn(max = 280.dp).fillMaxWidth(.8f).clip(RoundedCornerShape(18.dp)).background(Color(0xF517171E)).border(1.dp, Kit.glassRim, RoundedCornerShape(18.dp)).padding(14.dp)) {
+                SerifTitle("Your DJ", Modifier.padding(start = 10.dp, bottom = 6.dp), size = 24f, maxLines = 1, italicWords = 1)
+                DjOption("Hide it for now") { menu = false; DjSpot.hideToday(app.prefs); app.ui.say("DJ hidden until tomorrow", "Undo") { DjSpot.turn(app.prefs, true) } }
+                DjOption("Move it to the other side") { menu = false; DjSpot.otherSide(app.prefs) }
+                DjOption("What can it do?") { menu = false; open = true; answer = GuideAnswer("It finds any page or button, changes small settings, and talks between songs.", null, null, null, null) }
+                DjOption("Turn it off") { menu = false; DjSpot.turn(app.prefs, false); app.ui.say("DJ off. It is in Settings", "Undo") { DjSpot.turn(app.prefs, true) } }
+            }
             if (open) Column(
                 Modifier.widthIn(max = 340.dp).fillMaxWidth(.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xF517171E)).border(1.dp, Kit.glassRim, RoundedCornerShape(18.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -220,12 +281,18 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 }
             }
             Box(
-                Modifier.size(52.dp).onGloballyPositioned { btnRect = it.boundsInWindow().translate(-origin.x, -origin.y); DjSpot.top = it.boundsInWindow().top }.clip(RoundedCornerShape(16.dp))
-                    .background(if (open) Color(0xFF23232C) else sc.accent.copy(alpha = .22f).compositeOver(Color(0xFF15151C))).border(1.dp, Kit.glassRim, RoundedCornerShape(16.dp))
-                    .semantics { contentDescription = if (open) "Close the DJ helper" else "Ask the DJ how" }.lively()
-                    .clickable { open = !open; if (!open) { answer = null; doIt = null; spot = null; target = null; label = null } },
+                Modifier.size(48.dp).onGloballyPositioned { btnRect = it.boundsInWindow().translate(-origin.x, -origin.y); DjSpot.top = if (left) Float.NaN else it.boundsInWindow().top }
+                    // (its touch area stays 48 dp while it is drawn small)
+                    .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched++; tip = false } }
+                    .combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClickLabel = "Move or hide the DJ", onLongClick = { open = false; menu = true }) {
+                        if (menu) menu = false
+                        else { open = !open; if (!open) { answer = null; doIt = null; spot = null; target = null; label = null } }
+                    }
+                    .semantics { contentDescription = if (open || menu) "Close the DJ helper" else "Ask the DJ how" }
+                    .graphicsLayer { val s = .72f + .28f * awake; scaleX = s; scaleY = s; alpha = .38f + .62f * awake }.clip(RoundedCornerShape(16.dp))
+                    .background(if (open || menu) Color(0xFF23232C) else sc.accent.copy(alpha = .22f).compositeOver(Color(0xFF15151C))).border(1.dp, Kit.glassRim, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
-            ) { GlyphIcon(if (open) Glyph.CLOSE else Glyph.DJ, Modifier.size(24.dp), Color.White) }
+            ) { GlyphIcon(if (open || menu) Glyph.CLOSE else Glyph.DJ, Modifier.size(22.dp), Color.White) }
         }
     }
 }

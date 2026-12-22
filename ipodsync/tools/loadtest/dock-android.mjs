@@ -103,7 +103,7 @@ u = dump();
 check('another song picked brings the bar back', !!hideBtn(u) && !cover(u));
 shot(path.join(SHOTS, '4-back.png'));
 // the Home dial (owner, 7 Dec: "…"): a finger down the ring's right side turns it like a
-// wheel (the page doesn't scroll); after songs have played, so Home has Quick picks, the middle follows; a sideways swipe on the middle swaps the set when there are playlists
+// wheel (the page doesn't scroll); after songs have played, so Home has Quick picks, the middle follows
 {
   // Home works out Quick picks as the app starts: started again now that songs have played, so the dial has them
   sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(8000);
@@ -126,19 +126,12 @@ shot(path.join(SHOTS, '4-back.png'));
   for (let i = 0; i < 3 && !mid; i++) { sh('input swipe 540 1500 540 1100 300'); await sleep(1000); h = await dumpSure(); mid = findMid(h); }
   if (mid) {
     const before = mid.desc;
-    const ringX = Math.min(1040, mid.cx + Math.round(mid.w * 0.95));
-    sh(`input swipe ${ringX} ${mid.cy - 220} ${ringX} ${mid.cy + 220} 400`); await sleep(1800);
+    sh(`input swipe ${mid.cx + 100} ${mid.cy} ${mid.cx - 280} ${mid.cy} 900`); await sleep(1800);
     h = await dumpSure();
     const after = findMid(h) || {};
-    check('dial: a finger down the ring turns it, the middle follows', !!after.cy && after.desc !== before, `${before} -> ${after.desc}`);
+    check('dial: a sideways drag slides it, the middle follows', !!after.cy && after.desc !== before, `${before} -> ${after.desc}`);
     check('dial: ...and the page did not scroll', !!after.cy && Math.abs(after.cy - mid.cy) < 40, `${mid.cy} -> ${after.cy}`);
     shot(path.join(SHOTS, '0-dial.png'));
-    const lists = h.some((x) => label(x) === 'Your playlists');
-    if (lists) {
-      sh(`input swipe ${after.cx + 150} ${after.cy} ${after.cx - 150} ${after.cy} 200`); await sleep(1500);
-      h = await dumpSure();
-      check('dial: a sideways swipe on the middle swaps to the playlists', h.some((x) => /Your playlists  \d/.test(label(x))));
-    }
   } else { shot(path.join(SHOTS, '0-dial-missing.png')); console.log('dial: none on this Home (no playlists here; dial-android.mjs tests it): ' + h.filter((x) => x.desc).map((x) => x.desc).slice(0, 12).join(' | ')); }
 }
 

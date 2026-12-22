@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Every scene fits every size, small phones too",
-   "web": null,
+   "web": "all six scenes measured at five sizes, 3t9-scenes-drawn.spec.ts and 1r-retro-scenes.spec.ts (fits, 768 to 1920, 390, 844x390) pass",
    "phone": null
   },
   {
    "name": "FLACie's own lists, lyrics and the big letter can be reached on the iPods",
-   "web": null,
+   "web": "3t9-ipod-more.spec.ts: kept lists, lyrics on Now Playing and the big letter on ipod4, classic6 and nano4",
    "phone": null
   },
   {
    "name": "Every control takes a real press at every size",
-   "web": null,
+   "web": "1r-retro-scenes.spec.ts: every control takes a real click at every size, 38 tests pass here 22 Dec",
    "phone": null
   },
   {
    "name": "Long titles are never cut; reduced motion holds still",
-   "web": null,
+   "web": "1r-retro-scenes.spec.ts: long title from its first letter, reduced motion holds each scene still",
    "phone": null
   },
   {
@@ -47,7 +47,7 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "helper went through 18 pictures; five drawing faults fixed (3t9-scenes-drawn.spec.ts); START over the record stays: it needs its touch size",
    "phone": null
   }
  ]

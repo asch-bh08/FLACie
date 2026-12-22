@@ -2119,11 +2119,26 @@ window.flacie = (() => {
     // Settings' search box: keeps the groups (.set) whose text has every typed word, hides the rest, and says so when none does
     settingsFind(q) {
       const words = (q || "").toLowerCase().split(/\s+/).filter(Boolean);
+      const all = (els) => { const t = els.map((e) => e.textContent).join(" ").toLowerCase(); return words.every((w) => t.includes(w)); };
+      // each group's settings: a row is one; a small heading and what follows it, up to the next row or heading, is one
+      const secs = [...document.querySelectorAll("section.set")].map((sec) => {
+        const head = sec.querySelector(":scope > .set-head h2"), sets = []; let open = null;
+        for (const el of sec.children) {
+          if (el.classList.contains("set-head")) continue;
+          if (el.matches(".switch-row, .set-row, .form, .dj-level")) { sets.push([el]); open = null; }
+          else if (el.tagName === "H3") sets.push(open = [el]);
+          else if (open) open.push(el); else sets.push([el]);
+        }
+        return { sec, sets, whole: !!head && all([head]) };
+      });
+      const one = words.length > 0 && secs.some((s) => s.whole || s.sets.some(all));   // words that only meet across a group: that group stays whole, as before
       let shown = 0;
-      for (const sec of document.querySelectorAll("section.set")) {
-        const hit = words.every((w) => sec.textContent.toLowerCase().includes(w));
+      for (const { sec, sets, whole } of secs) {
+        const hits = one && !whole ? sets.filter(all) : sets, hit = one ? whole || hits.length > 0 : all([sec]);
         sec.hidden = !hit; if (hit) shown++;
+        for (const set of sets) for (const el of set) el.classList.toggle("find-off", one && !hits.includes(set));
       }
+      document.querySelector(".set-find")?.previousElementSibling?.classList.toggle("find-off", words.length > 0);   // the list of groups: what was found comes first
       const none = document.querySelector(".set-none"); if (none) none.hidden = shown > 0;
     },
     // Share on a detail page: the device's share sheet ("shared"), else the link copied ("copied"); "" when neither worked, "cancelled" when the person closed the sheet

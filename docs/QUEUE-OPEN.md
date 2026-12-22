@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4a7** (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)
 - [ ] **4a6** (owner, 22 Dec ~21:33): So: Album and playlist buttons: keep the new small look, but give shuffle, share and more a small faint box each, and make Play slightly bigger with space still left round it (phone and web)
 - [ ] **4a5** (owner, 22 Dec ~21:32): So: Playlist page on wide windows: the old look with four covers across the top comes back, as a short band with the title and buttons on it, so it takes no more height than the compact header does now (with 4a4)
 - [ ] **4a4** (owner, 22 Dec ~21:32): So: Where there is room, use it: the before and after pictures on the Hub are bigger on a PC, and the album and playlist header (cover, title) is bigger on wide PC windows while phones and small windows stay compact

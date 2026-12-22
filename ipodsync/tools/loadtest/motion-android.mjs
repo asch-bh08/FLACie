@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn as spawnP, spawnSync } from 'node:child_process';
 import { adb, requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -25,27 +26,7 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`motion: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 
-requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-}
-key('KEYCODE_BACK'); await sleep(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
-check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
+await requireMock(MOCK); await signIn(DEVICE_MOCK); check('signed in', true); let ui;
 await sleep(5000);
 { const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 
@@ -59,7 +40,8 @@ const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
 const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  // (below the first screen since the Library's Radio and Together come before Browse)
+  { let chip = null; for (let i = 0; i < 6 && !(chip = find(dump() || [], /^Songs$/)); i++) { sh('input swipe 500 1600 500 900 300'); await sleep(700); } if (chip) { tapNode(chip); await sleep(2500); } }
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);
@@ -68,7 +50,7 @@ async function playSong(nth) {
 const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
 const finger = (what, x, y) => sh(`input motionevent ${what} ${x} ${y}`);
 await playSong(0);
-const bar = hideBtn(await dumpSure());
+let bar = null; for (let i = 0; i < 8 && !(bar = hideBtn(await dumpSure())); i++) await sleep(1500);
 check('the bar shows', !!bar); if (!bar) done();
 tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
 { const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }

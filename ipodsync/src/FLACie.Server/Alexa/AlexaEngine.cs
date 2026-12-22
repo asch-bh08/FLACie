@@ -23,6 +23,8 @@ public interface IAlexaUser
     Track? FindSong(string artist, string title);
     Task RateAsync(Track t, int stars);
     UserSession.PlaylistAdd AddToPlaylist(string playlistName, Track t, out string playlistUsed);
+    /// <summary>The match keys of the songs they said never to pick: those play when asked for by name, never when Alexa chooses.</summary>
+    IReadOnlySet<string> Never => System.Collections.Immutable.ImmutableHashSet<string>.Empty;
     /// <summary>Songs that sound like this artist's (same genres), best first.</summary>
     IReadOnlyList<Track> SimilarTo(FLACie.Core.Group artist, int take);
     /// <summary>Looks the words up in the public catalog and starts downloading the best match; null when nothing matches.</summary>
@@ -184,14 +186,16 @@ public sealed class AlexaEngine(AlexaQueues queues, Func<AlexaConfig> config, Fu
             case Track { JellyfinId: null } nt:
                 return Reply.Say($"{Phonetic.SpeechSafe(Phonetic.CleanTitle(nt.Title))} is on its way into the library. Jellyfin hasn't added it yet.");
             case Track t:
-                var others = u.Songs.Where(x => x.Path != t.Path && x.JellyfinId is not null && Matching.PrimaryArtist(x.Artist) == Matching.PrimaryArtist(t.Artist)).OrderBy(_ => Random.Shared.Next()).Take(25).Select(x => x.Path);
+                var never = u.Never;
+                var others = u.Songs.Where(x => x.Path != t.Path && x.JellyfinId is not null && Matching.PrimaryArtist(x.Artist) == Matching.PrimaryArtist(t.Artist) && May(never, x)).OrderBy(_ => Random.Shared.Next()).Take(25).Select(x => x.Path);
                 paths = [t.Path, .. others]; shuffle = false; say = $"Playing {Phonetic.SpeechSafe(Phonetic.CleanTitle(t.Title))} by {Phonetic.SpeechSafe(t.Artist)}."; title = t.Title; break;
             case FLACie.Core.Group g when match.Kind == MatchKind.Artist:
                 var songs = g.Tracks.Where(x => x.JellyfinId is not null).ToList();
                 if (query.SimilarTo is not null)
                 {
-                    var like = u.SimilarTo(g, 60).Where(x => x.JellyfinId is not null).ToList();
-                    songs = [.. songs.OrderBy(_ => Random.Shared.Next()).Take(8), .. like];
+                    var no = u.Never;
+                    var like = u.SimilarTo(g, 60).Where(x => x.JellyfinId is not null && May(no, x)).ToList();
+                    songs = [.. songs.Where(x => May(no, x)).OrderBy(_ => Random.Shared.Next()).Take(8), .. like];
                     songs = songs.DistinctBy(x => x.Path).ToList(); say = $"Playing music like {Phonetic.SpeechSafe(g.Name)}."; shuffle = false;
                 }
                 else { say = $"Playing {Phonetic.SpeechSafe(g.Name)}."; shuffle = true; }
@@ -279,7 +283,8 @@ public sealed class AlexaEngine(AlexaQueues queues, Func<AlexaConfig> config, Fu
     // ---- shortcuts ----
 
     public Reply PlayRecent(IAlexaUser u, string linkId) => PlayList(u, linkId, u.Songs.Where(s => s.JellyfinId is not null).OrderByDescending(s => s.AddedMs).Take(50).ToList(), "your recently added music", false);
-    public Reply PlayLibrary(IAlexaUser u, string linkId) => PlayList(u, linkId, u.Songs.Where(s => s.JellyfinId is not null).OrderBy(_ => Random.Shared.Next()).Take(500).ToList(), "your library", true);
+    static bool May(IReadOnlySet<string> never, Track t) => never.Count == 0 || !never.Contains(Matching.MatchKey(t));
+    public Reply PlayLibrary(IAlexaUser u, string linkId) { var never = u.Never; return PlayList(u, linkId, u.Songs.Where(s => s.JellyfinId is not null && May(never, s)).OrderBy(_ => Random.Shared.Next()).Take(500).ToList(), "your library", true); }
 
     Reply PlayList(IAlexaUser u, string linkId, List<Track> tracks, string what, bool shuffle)
     {

@@ -189,7 +189,9 @@ async function main() {
   log('2a3:', JSON.stringify(backUi)?.slice(0, 900));
   check('2a3: going back during the adverts says Ad break and gives the song back', !!backUi && /LAB DANCE/.test(backUi.desc) && backUi.station.some((x) => /^Ad break/.test(x)) && /^Song \d+/.test(backUi.after ?? ''),
     backUi ? `station: ${backUi.desc.slice(0, 60)}; song again: ${(backUi.after ?? 'no button').slice(0, 40)}` : 'not reached');
-  check('one of your songs covers it', after.length > 0 && !/LAB DANCE|Ad break/.test(after[0].d), after[0]?.d ?? 'nothing');
+  // (the names are not sampled while the way back and forth is tried, 2a3: the song it came back to is the one covering the adverts)
+  { const cover = [after[0]?.d, backUi?.after].find((d) => d && !/LAB DANCE|Ad break/.test(d));
+    check('one of your songs covers it', !!cover, cover ?? after[0]?.d ?? 'nothing'); }
   check('the station comes back', after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
   // 1h3 (owner, 14 Dec: "…"): the song on air wears its own cover (the mock's songs have red covers; a station with no song shows its
   // dark teal tile with the radio mark), read from the middle of the cover in the Now Playing shot

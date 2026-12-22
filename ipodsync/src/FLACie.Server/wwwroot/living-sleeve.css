@@ -1371,6 +1371,8 @@ body.np-open .dj-bar { display: none; }
 .graph-box.gs .graph-head .tag { margin-left: auto; }
 /* on a phone the full-screen button fell onto a row of its own: "Live" gives it the room (the phone app has no such word here either) */
 @media (max-width: 760px) { .graph-box.gs .graph-head .tag.live { display: none; } .graph-box.gs .graph-head .graph-full-btn { margin-left: auto; } }
+/* full screen: the X clear of the screen's edge, also while it grows a little under the mouse */
+.graph-box.gs:is(:fullscreen, .full) .graph-head { padding-inline: 8px; }
 .graph-box.gs .gs-strip { position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .graph-box.gs .gs-strip::-webkit-scrollbar { display: none; }
@@ -1389,6 +1391,7 @@ body.np-open .dj-bar { display: none; }
 .ls.viz-tab .ls-panel { display: flex; flex-direction: column; padding-bottom: 28px; }
 .ls.viz-tab .ls-viz, .ls.viz-tab .ls-viz > .info, .ls.viz-tab .ls-viz .viz-sec { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .ls.viz-tab .graph-box.gs { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 0; background: none; border: 0; }
+@media (max-height: 560px) { .ls.viz-tab .graph-box.gs { gap: 8px; } }   /* a short window: the graph stays clear of the panel's faded top when its words are scrolled to */
 /* the canvas sits in a box that takes the room, so its own pixel size never feeds back into the layout (a sharp graph, 1z-np-fits-all) */
 .graph-box .gs-graph { display: contents; }
 .ls.viz-tab .graph-box.gs .gs-graph { display: block; position: relative; flex: 1 1 0; min-height: 120px; }

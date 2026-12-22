@@ -1586,7 +1586,7 @@ internal object LyricLook {
 internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier, levels: FloatArray? = null, tick: State<Int>? = null) {
     val time = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val moving = playing && Tweaks.motion
-    SeenEffect(moving, n) {
+    SeenEffect(moving) {
         if (!moving) return@SeenEffect
         // 20 steps a second by a timer: a frame loop here asked for 60 frames a second the whole time a song played (owner, 16 Dec)
         var last = System.nanoTime()

@@ -1,0 +1,77 @@
+import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
+
+// 4a1 (22 Dec): Home's top on a wide window: the random picks on the left, the half circle in the middle, the pick's title, buttons and songs on the
+// right, all ending on one line (3z8), low enough that Home's rows show under it; narrower: the half circle and the songs side by side, the picks under.
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
+async function seed() {
+  const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: AUTH })).json()).Items as any[];
+  const song = (i: number) => ({ p: `${MOCK}/Audio/${items[i].Id}/stream?static=true`, t: items[i].Name, a: items[i].Artists?.[0] ?? items[i].AlbumArtist });
+  const pl = (id: string, n: string, from: number, k: number) => ({ id, n, m: Date.now(), jf: null, tracks: Array.from({ length: k }, (_, i) => song(from + i)) });
+  const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [pl('tw1', 'Late Night Drive', 0, 30), pl('tw2', 'Gym Mix', 12, 26), pl('tw3', 'Sunday', 4, 25), pl('tw4', 'Throwbacks', 2, 27)], adminGuided: true, welcomed: true };
+  const r = await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
+  expect(r.ok).toBeTruthy();
+}
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForLoadState('load'); await page.waitForTimeout(1500);
+  if (new URL(page.url()).pathname === '/') await setupDone(page);
+}
+const look = (page: Page) => page.evaluate(() => {
+  const q = (s: string) => document.querySelector(s) as HTMLElement, box = (e: Element) => e.getBoundingClientRect(), seen = (e: Element) => (e as HTMLElement).offsetParent !== null;
+  const ol = q('.htri-sel > ol.tracks'), rows = ([...ol.querySelectorAll('li.track')] as HTMLElement[]).filter(seen), acts = [...document.querySelectorAll('.htri-acts > *')];
+  // (their places without the motion they come in with)
+  const tiles = ([...document.querySelectorAll('.htri-tile')] as HTMLElement[]).filter(seen), g0 = q('.htri-tiles'), up = tiles[0].offsetParent === g0 ? 0 : g0.offsetTop;
+  const x = (s: string) => Math.round(box(q(s)).left), end = (e: HTMLElement) => e.offsetTop + e.offsetHeight;
+  const bar = document.querySelector('.player') ? box(q('.player')).top : innerHeight, shelf = document.querySelector('.home-hero ~ .shelf');
+  return { songs: Math.round(box(ol).top + end(rows.at(-1)!) - (rows[0].offsetParent === ol ? 0 : ol.offsetTop)), tiles: Math.round(box(g0).top + Math.max(...tiles.map((t) => end(t) - up))), tri: Math.round(box(q('.home-tri')).bottom),
+    rows: rows.length, spread: Math.max(...rows.map((r) => r.offsetHeight)) - Math.min(...rows.map((r) => r.offsetHeight)), high: rows[0].offsetHeight, actRows: new Set(acts.map((a) => Math.round(box(a).top))).size, actsOver: acts.some((a) => a.scrollWidth > a.clientWidth + 1),
+    boxes: [...document.querySelectorAll('.home-tri, .home-tri *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && seen(e)).map((e) => e.className),
+    n: tiles.length, cols: new Set(tiles.map((t) => t.offsetLeft)).size, cards: x('.htri-grid'), dial: x('.htri-dial'), mid: x('.htri-mid'), below: shelf ? Math.round(bar - box(shelf).top) : -1, page: document.documentElement.scrollWidth <= innerWidth + 1 };
+});
+
+test('4a1: cards, half circle and songs side by side, level, no scroll boxes, rows of Home showing under them', async ({ page }) => {
+  test.setTimeout(180_000);
+  await seed(); await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
+  await page.goto('/playlist/tw1'); await page.locator('.tracks .track-main').first().click();
+  await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
+  await page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().evaluate((b) => (b as HTMLElement).click()).catch(() => { });
+  await page.waitForTimeout(2500);   // (the place in the queue is kept a moment later)
+  await page.goto('/'); await setupDone(page);
+  await expect(page.locator('.player')).toBeVisible({ timeout: 20_000 });
+  await page.locator('.htri-dial .odial-item').nth(1).click();
+  await expect(page.locator('.htri-acts > *')).toHaveCount(5, { timeout: 10_000 });   // Play, Shuffle, Spin, See all, Playing now
+  await page.mouse.move(5, 400); const bad: string[] = [];
+  for (const [w, h] of [[2560, 1300], [1920, 950], [1500, 900], [1440, 900], [1366, 768], [1280, 720], [1100, 800], [1024, 768], [768, 1024]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(900);
+    const a = await look(page); console.log(`${w}x${h}`, JSON.stringify(a));
+    await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
+    if (w >= 1340 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
+    if (w >= 1340 && (Math.abs(a.songs - a.tri) > 14 || Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
+    if (w >= 1340 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
+    if (a.spread > 1 || a.high < 53 || a.high > 70 || a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);
+    if (a.actRows !== 1 || a.actsOver) bad.push(`${w}: buttons`);
+    if (a.boxes.length || !a.page) bad.push(`${w}: scroll boxes ${a.boxes}`);
+    if (a.n % a.cols) bad.push(`${w}: ${a.n} cards in ${a.cols} columns`);
+  }
+  expect(bad.join('\n')).toBe('');
+  // Show all opens every song in the page, Show less closes it, another pick starts short again
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(500);
+  const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(), total = Number((await page.locator('.htri-list-head').innerText()).replace(/\D+/g, ''));
+  expect(total).toBeGreaterThan(20);
+  await all.click(); await expect(rows).toHaveCount(total); await expect(all).toHaveText('Show less');
+  await all.click(); await expect(rows).toHaveCount(few);
+  await all.click(); await page.locator('.htri-tile').first().click(); await expect(all).not.toHaveText('Show less');
+  // a narrow window: one column, one row of buttons, twelve picks at most
+  for (const w of [390, 360, 320]) {
+    await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(700);
+    const a = await look(page); console.log(w, JSON.stringify(a));
+    expect([w, a.actRows, a.actsOver, a.page, a.spread <= 1, a.boxes.length, a.cards === a.dial]).toEqual([w, 1, false, true, true, 0, true]); expect(a.n).toBeLessThanOrEqual(12);
+    await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
+  }
+});

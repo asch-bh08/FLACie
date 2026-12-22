@@ -36,7 +36,7 @@ else
         var qItems = qp is null ? new List<Orbit.Item>() : QuickItems(qp); var pItems = PlaylistItems();
         var lists = pItems.Count > 0 && (tab == "lists" || qItems.Count == 0);
         var dialItems = lists ? pItems : qItems; listsShown = lists;
-        <section class="home-tri" aria-label="Pick something to play">
+        <section class="home-tri @(wholeList ? "whole" : "")" aria-label="Pick something to play">
             <div class="htri-col htri-dial" @onpointerdown="SwipeStart" @onpointerup="SwipeEnd">
                 <div class="htri-tabs" role="tablist" aria-label="Show">
                     <button type="button" role="tab" class="@(lists ? "on" : "")" aria-selected="@(lists ? "true" : "false")" disabled="@(pItems.Count == 0)" @onclick='() => Tab("lists")'>Playlists</button>
@@ -512,6 +512,7 @@ else
     RenderFragment MidView(List<Orbit.Item> qItems, List<Orbit.Item> pItems) => b =>
     {
         var nowT = Player.Current ?? LastPlayed;
+        var at = sel?.Key ?? dialSel?.Key; if (at != wholeFor) { wholeFor = at; wholeList = false; }
         var m = sel ?? (nowT is null ? dialSel ?? grid.FirstOrDefault() : null);
         b.AddContent(0, m is null && nowT is not null ? NowView(nowT) : m is not null ? SelView(m, (tab == "lists" ? pItems : qItems).Count > 1) : null);
     };
@@ -532,11 +533,11 @@ else
         @if (inPlayer)
         {
             var up = Player.UpNext(40).ToList();
-            @* every song, the card scrolls (owner, 15 Dec: "…"); nothing queued after this song (one from
+            @* the songs that fit, every one behind Show all (4a1, 22 Dec); nothing queued after this song (one from
                Search, an album's last), then what Autoplay plays next, as Now Playing lists it ("…") *@
             @if (up.Count > 0)
             {
-                <h3 class="htri-list-head">Up next · @up.Count</h3>
+                @ListBar($"Up next · {up.Count}")
                 <ol class="tracks htri-queue">
                     @foreach (var (qi, u) in up)
                     {
@@ -547,7 +548,7 @@ else
             }
             else if (Player.Autoplay && Player.AutoplayNext.Count > 0)
             {
-                <h3 class="htri-list-head">Autoplay · up next after this</h3>
+                @ListBar("Autoplay · up next after this")
                 <ol class="tracks htri-queue">
                     @foreach (var u in Player.AutoplayNext)
                     {
@@ -558,7 +559,7 @@ else
         }
         else if (Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey) is { } al && t.Album.Length > 0)
         {
-            <h3 class="htri-list-head">From @al.Name</h3>
+            @ListBar("From " + al.Name)
             <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" />
         }
     </div>;
@@ -567,6 +568,10 @@ else
     Track Shown(Track t) => LiveRadio.IsLive(t) && Player.Current?.Path == t.Path && Player.Air is { ArtKey: not null } a ? a : t;
     string NowLine(Track t) => LiveRadio.IsLive(t) ? Shown(t) is { } s && s.Path != t.Path ? (s.Artist.Length > 0 ? s.Artist + " · " : "") + LiveRadio.SpokenName(t.Title) + ", live" : t.Artist
         : Player.BreakOn is { } st && Player.Current?.Path == t.Path ? $"{t.Artist} · {LiveRadio.SpokenName(st.Title)} is on an ad break" : t.Artist + (t.Album.Length > 0 ? " · " + t.Album : "");
+    // the line over the songs: what they are, and Show all when more are there than fit (flacie.js: data-cut); it goes back to a few for the next pick
+    bool wholeList; string? wholeFor;
+    RenderFragment ListBar(string text) => @<div class="htri-list-bar"><h3 class="htri-list-head">@text</h3>
+        <button type="button" class="htri-all" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList">@(wholeList ? "Show less" : "Show all")</button></div>;
     Task OpenPlayer() { Player.RequestFullScreen(); return Task.CompletedTask; }
 
     RenderFragment SelView(Sel m, bool canSpin) => @<div class="htri-sel" @key="m.Key">
@@ -584,7 +589,8 @@ else
                 </div>
             </div>
         </div>
-        @if (songs.Count > 0) { <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
+        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
+        else { <p class="htri-none">No songs in it yet</p> }
     </div>;
 
     // ---- the grid: random picks of every kind, labelled (owner, 12 Dec: "…") ----
@@ -661,6 +667,7 @@ else
     {
         // the radio row's stations are made ahead, so they open at once and their covers fill in (owner, 13 Dec: "…")
         if (firstRender) try { AppHost.Radio?.Warm(Session, Lib, RadioSeeds()); } catch (Exception) { }
+        try { await Js.InvokeVoidAsync("flacie.homeLevel"); } catch (Exception) { }   // the top block's columns end level (4a1)
         if (!below && shelves.Count > 0) { await Task.Delay(120); below = true; StateHasChanged(); return; }
         if (Session is null) return;
         // the hero takes its colours from that cover, once per cover

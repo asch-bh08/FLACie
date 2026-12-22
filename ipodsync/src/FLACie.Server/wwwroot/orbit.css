@@ -1173,7 +1173,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-sel { display: flex; flex-direction: column; gap: 12px; min-width: 0; animation: htri-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes htri-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
 :root.pref-calm .htri-sel { animation: none; }
-.htri-sel-text { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+/* (the title keeps room round it: the cover behind fades out there, 3z7) */
+.htri-sel-text { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 14px 0 6px; text-align: center; }
 .htri-kind { color: var(--accent-text, var(--accent)); }   /* after the name, in the same line: no small words above big ones */
 .htri-title { margin: 0; max-width: 100%; font: 400 clamp(28px, 2.1vw, 34px)/1.08 var(--serif, serif); overflow-wrap: anywhere; }
 .htri-sel-text small { font-size: 14px; color: var(--dim); overflow-wrap: anywhere; }
@@ -1218,29 +1219,38 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-hero ~ .shelf > .row-scroll { gap: 8px; margin-inline: 0; padding-inline: 12px; scroll-padding-inline: 12px; }
   .home-hero ~ .shelf > .pick-grid { padding-inline: 12px; }
 }
-/* wider: the half circle with the pick and its songs on the left, the random picks fill the rest; as tall as the first screen. Both columns
-   end on the same line (3z8): whole rows of covers, and whole rows of songs that scroll without a bar, a fade at the foot while there are more. They end just above the bar, wherever they start: flacie.js measures that (--tri-top) */
+/* wider (4a1): the half circle and beside it the pick, its buttons and first songs; the random picks in one row under them. From 1340 px the picks stand
+   on the left, the half circle in the middle. Low enough that the rows below show under it: flacie.js measures where the block starts (--tri-top),
+   how many whole rows fit, and adds a little on a low window (--grow). Nothing in it scrolls by itself: Show all opens the whole list in the page */
 @media (min-width: 761px) {
-  .home-hero > .home-tri { grid-template: auto minmax(0, 1fr) / minmax(320px, 420px) minmax(0, 1fr); gap: 12px 28px; align-items: stretch;
-    height: clamp(520px, calc(100vh - var(--tri-top, 88px) - var(--bar, 96px) - var(--tabs, 0px) - env(safe-area-inset-bottom, 0px) - 16px), 1100px); }
-  .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 40px); }
-  .htri-grid { grid-column: 2; grid-row: 1 / -1; }
-  .htri-mid { min-height: 0; }
+  .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 28px; }
+  .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
+  .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 16px; }
+  .htri-mid { height: var(--h); }
+  .home-tri.whole .htri-mid { height: auto; min-height: var(--h); }
   .htri-sel { height: 100%; }
   .htri-sel > :not(ol) { flex: none; }
-  .htri-sel > ol.tracks { flex: 1 1 0; min-height: 0; overflow: hidden auto; scroll-snap-type: y proximity; scrollbar-width: none; }
-  .htri-sel > ol.tracks::-webkit-scrollbar { display: none; }
-  .htri-sel > ol.tracks > .track { scroll-snap-align: start; }
-  .htri-sel > ol.tracks[data-more] { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), #0004); mask-image: linear-gradient(#000 calc(100% - 36px), #0004); }
-  .htri-grid { min-height: 0; }
-  .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); align-content: space-between; }
+  .htri-sel > ol.tracks { flex: 1 1 0; min-height: 0; overflow: visible; }
+  .home-tri.whole .htri-sel > ol.tracks { flex: none; }
+  .htri-sel-text { align-items: flex-start; text-align: left; padding: 6px 0 4px; }
+  .htri-acts { justify-content: flex-start; margin-left: -6px; width: calc(100% + 6px); }
+  .htri-acts .ocap-act { flex-basis: 60px; }
+  .htri-grid { grid-column: 1 / -1; }
+  .htri-tiles { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); align-content: space-between; }
+}
+@media (min-width: 1340px) {
+  .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); }
+  .htri-dial { grid-column: 2; grid-row: 1; } .htri-mid { grid-column: 3; grid-row: 1; }
+  .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
+  .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
 }
 /* the songs in a column a third of the screen wide: the badges and the add button make way for the name (they pushed it to one letter a line);
    the heart and the menu stay */
-.htri-col .track { padding: 0 4px; gap: 4px; min-height: var(--row, 62px); box-sizing: border-box; }
+.htri-col .track { padding: 0 6px; margin-inline: -6px; gap: 4px; min-height: var(--row, 62px); box-sizing: border-box; }
 /* every row the same height: a name takes two lines at most, who sings it one (the album is in the heading, or a tap away) */
-.htri-col .track-main { padding-block: 3px; }
-.htri-col .track-title { font-size: 14px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.htri-col .track-main { padding: 3px 4px 3px 0; }
+.htri-col .track-title { font-size: 14px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
 .htri-col .track-sub { line-height: 1.25; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); padding-right: 16px; }
 .htri-col .track-sub :is(.ts-album, .ts-year, .track-src) { display: none; }
 /* a download on its way takes the artist's line, one that is done says nothing here */
@@ -1248,9 +1258,14 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-col .track .dl-tag { margin-top: 0; white-space: nowrap; overflow: hidden; }
 .htri-col .track .pills, .htri-col .track .k-plus { display: none; }
 .htri-col .track-main { gap: 10px; }
-/* Home's Up next: every song, scrolling inside its card (owner, 15 Dec: "…"). A PC's column already scrolls on
-   its own; stacked on a phone or tablet the list keeps to about half the screen and scrolls there */
-@media (max-width: 760px) { .htri-queue { max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; } }
+/* the songs that fit; Show all beside the heading opens the rest in the page (flacie.js marks them, 4a1) */
+.htri-sel > ol.tracks > [data-over] { display: none; }
+.htri-list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: -10px; }
+.htri-list-bar .htri-list-head { margin: 0; }
+.htri-none { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+.htri-all { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text, var(--accent)); font: 600 13px var(--k-sans, system-ui, sans-serif); cursor: pointer; }
+.home-tri:not([data-cut]):not(.whole) .htri-all { display: none; }
+.htri-all:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
 
 /* Invites to a jam or a live station (owner, 17 Dec, 2c6): the people list unrolls from its button, each row rising in turn; a sent invite pops green.
    The notice for the person invited drops in under the top bar. */

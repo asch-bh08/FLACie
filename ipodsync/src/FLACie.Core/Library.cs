@@ -78,7 +78,15 @@ public sealed class Library
         ByPath(path) ?? (Matching.JellyfinIdIn(path) is { } id ? ByJellyfinId(id) : null) ?? byMatch.GetValueOrDefault(Matching.MatchKey(title, artist))
         ?? (byOrigTitle.GetValueOrDefault(Matching.NormTitle(title)) is { } o && (artist.Length == 0 || Matching.PrimaryArtist(artist) == Matching.PrimaryArtist(o.Artist)) ? o : null); // saved under the file name it showed before TrackTitles
 
-    public IReadOnlyList<Group> RecentAlbums(int n = 24) => Albums.OrderByDescending(g => g.Tracks.Max(t => t.AddedMs)).Take(n).ToList();
+    public IReadOnlyList<Group> RecentAlbums(int n = 24) => (recentAlbums ??= Albums.OrderByDescending(g => g.Tracks.Max(t => t.AddedMs)).ToArray()).Take(n).ToList();
+    // a library never changes once made (a change makes a new one), so what pages ask of the whole of it at every redraw is worked out once (3y8, 22 Dec)
+    /// <summary>The songs, the newest first (60).</summary>
+    public IReadOnlyList<Track> NewestSongs => newest ??= Songs.OrderByDescending(t => t.AddedMs).Take(60).ToArray();
+    /// <summary>The artists with the most songs (24).</summary>
+    public IReadOnlyList<Group> BiggestArtists => biggest ??= Artists.OrderByDescending(g => g.Tracks.Count).Take(24).ToArray();
+    /// <summary>Every genre by itself (a tag can hold several), the commonest first.</summary>
+    public IReadOnlyList<string> GenreNames => genreNames ??= Songs.SelectMany(t => GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key).ToArray();
+    Group[]? recentAlbums, biggest; Track[]? newest; string[]? genreNames;
 
     /// <summary>Songs matching every word of the query (punctuation-blind), best first.</summary>
     /// <summary>The library's results for [q]; two or more words are also tried joined, after them (owner, 30 Nov: "bubble gum" missed "Bubblegum Bitch").</summary>

@@ -35,6 +35,16 @@ public class OncePerLibraryTests
     }
 
     [Fact]
+    public void What_search_shows_with_nothing_typed_is_worked_out_once()
+    {
+        var lib = Make(500);
+        Assert.Equal(lib.Songs.OrderByDescending(t => t.AddedMs).Take(60), lib.NewestSongs); Assert.Same(lib.NewestSongs, lib.NewestSongs);
+        Assert.Equal(lib.Artists.OrderByDescending(g => g.Tracks.Count).Take(24), lib.BiggestArtists); Assert.Same(lib.BiggestArtists, lib.BiggestArtists);
+        Assert.Equal(lib.Songs.SelectMany(t => GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key), lib.GenreNames);
+        Assert.Equal(lib.Albums.OrderByDescending(g => g.Tracks.Max(t => t.AddedMs)).Take(5), lib.RecentAlbums(5));
+    }
+
+    [Fact]
     public void A_moods_songs_are_the_ones_whose_genre_fits()
     {
         var lib = Make(500); var now = new DateTime(2026, 12, 22, 9, 0, 0, DateTimeKind.Utc);

@@ -25,9 +25,9 @@
     }
     else
     {
-        songsAll = Lib.Songs.Where(X.Allows).OrderByDescending(t => t.AddedMs).Take(60).ToList();
+        songsAll = X.AnyFilter || X.Filtering ? Lib.Songs.Where(X.Allows).OrderByDescending(t => t.AddedMs).Take(60).ToList() : Lib.NewestSongs;
         albumsAll = Lib.RecentAlbums(60);
-        artistsAll = Lib.Artists.OrderByDescending(g => g.Tracks.Count).Take(24).ToList();
+        artistsAll = Lib.BiggestArtists;
     }
     var songs = Sorted(songsAll.Where(X.Allows).ToList());
     var albums = SortedAlbums(albumsAll.Where(g => g.Tracks.Any(X.Allows)).ToList());
@@ -545,9 +545,11 @@ else
     string PlaylistSub(FLACie.Core.Playlist p) =>
         playlistHolds.TryGetValue(p.Id, out var holds) ? "Yours · " + holds : $"Yours · {p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}";
     // each genre on its own (a tag can hold several: "Europop;Pop;Eurodance"), the commonest first with nothing typed
-    List<string> FindGenres(IReadOnlyList<string> words) =>
-        words.Count == 0
-            ? Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(12).Select(g => g.Key).ToList()
-            : Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).Where(g => FLACie.Core.Matching.SearchHit(words, g))
-                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(g => g).Take(12).ToList();
+    List<string> FindGenres(IReadOnlyList<string> words)
+    {
+        var all = X.AnyFilter || X.Filtering
+            ? Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key)
+            : Lib.GenreNames;
+        return (words.Count == 0 ? all : all.Where(g => FLACie.Core.Matching.SearchHit(words, g)).OrderBy(g => g)).Take(12).ToList();
+    }
 }

@@ -54,7 +54,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
 
 /* a wide PC window (4a4, 4a5, 22 Dec): the covers across the whole top, up behind the search bar, fading down into the page, with a big name, the
    facts and the buttons on them. No taller than the compact header: the first song starts where it did (288 px down) */
-.pg-band { display: none; }
+html body .pg-band.pg-band { display: none; }   /* (twice the class: app.css shows every block in an album's header) */
 @media (min-width: 1200px) and (min-height: 640px) {
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c).banded { --hd: 200px; --side: clamp(16px, 4vw, 44px); isolation: isolate;
     box-sizing: border-box; min-height: 284px !important; margin: calc(-28px - var(--top)) calc(-1 * var(--side)) 4px !important; padding: calc(var(--top) + 8px) var(--side) 12px !important;
@@ -67,7 +67,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c).name-xl h1 { font-size: 36px !important; line-height: 1.04 !important; }
   .banded :is(.pl-facts, .detail-facts, .detail-artist) { color: var(--ink) !important; }
   .banded .page-buttons { --pb-box: color-mix(in srgb, var(--ink) 13%, color-mix(in srgb, var(--bg) 62%, transparent)); padding-top: 12px; }
-  .pg-band { display: flex; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  html body .pg-band.pg-band { display: flex; flex-direction: row; gap: 0; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
     -webkit-mask-image: linear-gradient(#000 45%, #0000 100%); mask-image: linear-gradient(#000 45%, #0000 100%); }
   html body .pg-band .cover { flex: 1 1 0; width: 0 !important; height: 100% !important; min-width: 0; max-width: none; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none; }
   html body .pg-band .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 42%; border-radius: 0 !important; }

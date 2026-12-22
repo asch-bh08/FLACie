@@ -54,11 +54,11 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   const boxes = await cols.evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
   const triBox = (await tri.boundingBox())!;
   console.log('COLS', JSON.stringify(boxes), 'TRI', JSON.stringify(triBox));
-  // the pick under the half circle, the grid beside both and wider (3s7, 22 Dec)
-  expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].y + boxes[0].h - 1); expect(Math.abs(boxes[1].x - boxes[0].x)).toBeLessThan(2);
-  expect(boxes[2].x).toBeGreaterThan(boxes[0].x + boxes[0].w); expect(boxes[2].w).toBeGreaterThan(boxes[0].w);
-  // and most of the first screen's height
-  expect(Math.max(...boxes.map((b) => b.h))).toBeGreaterThan(900 * 0.55);
+  // the random picks on the left, the half circle in the middle, the pick with its buttons and songs on the right, all from the same height (4a1, 22 Dec)
+  expect(boxes[2].x + boxes[2].w).toBeLessThanOrEqual(boxes[0].x + 1); expect(boxes[0].x + boxes[0].w).toBeLessThanOrEqual(boxes[1].x + 1);
+  expect(Math.max(...boxes.map((b) => b.y)) - Math.min(...boxes.map((b) => b.y))).toBeLessThan(24);
+  // low enough that the rows of Home show under it
+  expect(triBox.y + triBox.height).toBeLessThan(900 * 0.8);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: 'test-results/home-three-1600.png' });
 

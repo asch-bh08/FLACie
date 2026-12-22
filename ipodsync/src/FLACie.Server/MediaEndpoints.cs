@@ -339,10 +339,12 @@ public static class MediaEndpoints
             var words = worded?.Lines.Select((x, i) => new { t = x.TimeMs, text = x.Text, w = worded.Words![i] });
             // timed for another version and lined up to this one by ear (3l3): every line, as the made ones (the phone shows them as they are)
             if (sync.Wrong(t) && sync.Fitted(s, t, l) is { } fit)
-                return Results.Json(new { @checked = true, offset = 0L, made = true, lines = fit.Lines.Select(x => new { t = x.TimeMs, text = x.Text }), words });
+                return Results.Json(new { @checked = true, offset = 0L, made = true, again = sync.Stale(t), moved = sync.MovedAt(t), lines = fit.Lines.Select(x => new { t = x.TimeMs, text = x.Text }), words });
             return Results.Json(new
             {
                 @checked = sync.Known(t) is not null, offset, wrong = sync.Wrong(t),
+                // judged by an older rule and being heard again: worth asking again; and when its lines were moved, so a nudge from before that goes (3z5)
+                again = sync.Stale(t), moved = sync.MovedAt(t),
                 lines = l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).Take(40).Select(x => new { t = x.TimeMs, text = x.Text }), words,
             });
         }).RateLimited("wave");

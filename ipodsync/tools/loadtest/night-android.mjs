@@ -8,7 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,7 +69,7 @@ const go = async (name) => { for (let i = 0; i < 6; i++) { if (tapNav(name)) { a
 const bar = (u) => u?.find((x) => /Open Now Playing$/.test(x.desc || '') && x.w > W * .6 && x.cy > H * .6);
 async function playSong(nth) {
   await go('Library');
-  { const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  await openSongs();
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < H - 500); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);

@@ -5,7 +5,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot as shot0, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot as shot0, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,7 +61,7 @@ const finger = (what, x, y) => sh(`input motionevent ${what} ${x} ${y}`);
 const snap = (name) => { const f = path.join(SHOTS, name + '.png'); shot(f); return f; };
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  await openSongs();
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);
@@ -85,7 +85,7 @@ for (const n of [0, 1, 2]) await playSong(n);
     check(`S21 ${where}: the Hi-Res tag is never over the artist line`, tags.length > 0 && over.length === 0, `${tags.length} tags; ${over.slice(0, 3).join(' | ')}`);
     check(`S21 ${where}: no song name cut with "…"`, cut.length === 0, cut.slice(0, 3).join(' | '));
   };
-  await go('Library'); { const u = dump(); const c = u && find(u, /^Songs$/); if (c) { tapNode(c); await sleep(2500); } }
+  await go('Library'); await openSongs();
   // (the mock's 24-bit songs are Song 6, 16, 26 ... and 7, 17 ...: the list searched for them)
   { const u = await dumpSure(); const f = u.find((x) => /^Search songs by/.test(label(x)) || (/EditText/.test(x.cls) && x.cy < 1000)); if (f) { tapNode(f); await sleep(700); typeText('Song 6'); await sleep(1500); key('KEYCODE_BACK'); await sleep(1200); } }
   rowsCheck(await dumpSure(), 'Library songs'); snap('s21-library-rows');

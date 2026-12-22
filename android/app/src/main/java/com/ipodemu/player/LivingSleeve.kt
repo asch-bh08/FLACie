@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.AnimatedVisibility
@@ -1394,9 +1395,10 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 if (live || !s.lyrics.synced) return@LaunchedEffect
                 repeat(4) { n ->
                     val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverTiming(t, s.lyrics) }
-                    if (o != null) { auto = o.first; wrongTiming = o.second; fitted = o.third
+                    if (o != null) { auto = o.offsetMs; wrongTiming = o.wrong; fitted = o.lines
+                        if (app.lyrics.dropOldNudge(t, o.movedAt)) nudge = 0L
                         // still being lined up by ear: asked again, as the server may still be listening
-                        if (!o.second) return@LaunchedEffect }
+                        if (!o.wrong && !o.again) return@LaunchedEffect }
                     kotlinx.coroutines.delay(60_000L * (n + 1))
                 }
             }
@@ -1446,7 +1448,8 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 }
             }
             // owner, 12 Dec: "…": the lines fade into both edges instead of being sliced
-            LazyColumn(Modifier.fillMaxSize()
+            Column(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -1483,26 +1486,33 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         color = color, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
                 }
-                // the timing check (owner, 6 Dec: Gold Dust "…"): nudge them half a second at a time,
-                // or take another version's timing (LyricsTiming); as on the web
-                if (l.synced) item {
-                    fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(if (live) t0 else t, ms) }
-                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later") { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
-                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner") { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
-                            if (nudge != 0L) {
-                                KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim)
-                                LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
-                            } else if (auto != 0L) KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim)
-                        }
-                        if (auto == 0L) for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
+                item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
+            }
+            // the timing check, under the words and never scrolled away with them (22 Dec, 3z5; as on the web): a tenth of a second at a time, held down
+            // it keeps going; or another version's timing (LyricsTiming)
+            if (l.synced) {
+                fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(if (live) t0 else t, ms) }
+                // what the two buttons did goes beside them, or above them on a narrow screen: they stay under the finger when it comes and goes
+                val said: (@Composable () -> Unit)? = if (nudge != 0L) ({
+                    KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim)
+                    LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
+                }) else if (auto != 0L) ({ KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim) }) else null
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    val beside = maxWidth >= 460.dp * LocalDensity.current.fontScale
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (auto == 0L && fitted == null) for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
                             KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
                             LyricsSyncButton("Use it", "Show the lyrics ${com.ipodemu.library.LyricsTiming.describe(alt)}") { set(alt) }
                         }
+                        if (!beside && said != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { said() }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later", held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
+                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner", held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
+                            if (beside && said != null) said()
+                        }
                     }
                 }
-                item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
+            }
             }
         }
     }
@@ -1649,10 +1659,23 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
 
 /** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b). */
 @Composable
-private fun LyricsSyncButton(word: String, description: String, onClick: () -> Unit) {
+private fun LyricsSyncButton(word: String, description: String, held: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
+    val press by androidx.compose.runtime.rememberUpdatedState(onClick)
+    val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // held down: more steps until let go; the click that ends a hold is not one more
+    var many by remember { mutableStateOf(false) }
+    if (held) LaunchedEffect(touch) {
+        touch.interactions.collectLatest { i ->
+            if (i is androidx.compose.foundation.interaction.PressInteraction.Press) {
+                many = false; kotlinx.coroutines.delay(450); many = true
+                while (true) { press(); kotlinx.coroutines.delay(110) }
+            } else if (i is androidx.compose.foundation.interaction.PressInteraction.Cancel) many = false   // no click comes after this one
+        }
+    }
     Box(Modifier.lively().heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
-        .semantics { contentDescription = "$word. $description"; role = Role.Button }.clickable(onClick = onClick).padding(horizontal = 16.dp),
+        .semantics { contentDescription = "$word. $description"; role = Role.Button }
+        .clickable(touch, androidx.compose.foundation.LocalIndication.current) { if (!many) press(); many = false }.padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center) { KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink) }
 }
 

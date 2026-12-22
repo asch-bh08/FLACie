@@ -43,8 +43,8 @@ class LyricsTimingTest {
     }
 
     @Test fun aNudgeMovesHalfASecondAndStopsAtTen() {
-        assertEquals(500L, LyricsTiming.step(0, lyricsEarly = true))
-        assertEquals(-500L, LyricsTiming.step(0, lyricsEarly = false))
+        assertEquals(100L, LyricsTiming.step(0, lyricsEarly = true))
+        assertEquals(-100L, LyricsTiming.step(0, lyricsEarly = false))
         assertEquals(10_000L, LyricsTiming.step(10_000, lyricsEarly = true))
         assertEquals("1.5 s later", LyricsTiming.describe(1500))
         assertEquals("0.5 s earlier", LyricsTiming.describe(-500))

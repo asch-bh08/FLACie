@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -57,7 +57,7 @@ const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
 const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  await openSongs();
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);
@@ -71,7 +71,7 @@ check('Settings has Download quality', !!row); snapAt('1-settings'); if (!row) d
 tapNode(row); await sleep(1500); snapAt('2-choices');
 { const u = await dumpSure(); const c = u.find((x) => label(x) === 'Space saver'); check('the choices, smallest first', !!c && has(u, 'Ultra space saver')); if (c) tapNode(c); await sleep(1500); snapAt('3-picked'); }
 tapNav('Library'); await sleep(1800);
-{ const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+await openSongs();
 { const u = await dumpSure(); const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1900); check('a song has a More', !!more); if (more) tapNode(more); await sleep(1500); }
 { const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (s) tapNode(s); await sleep(1500); }
 // 2e1 (owner, 18 Dec: "…"): it asks, Space saver (picked in Settings) is the one ticked

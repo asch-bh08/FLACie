@@ -277,7 +277,8 @@ test.describe('touch: sizes and no selecting', () => {
       const small = all.filter((t) => Math.min(t.w, t.h) < 44);
       expect(small, JSON.stringify(small)).toEqual([]);
       // and nothing lies over a control: a tap in its middle lands on it
-      expect(all.filter((t) => t.covered).map((t) => t.name)).toEqual([]);
+      // (once the scene's own opening moves are over)
+      await expect.poll(async () => (await targets(page)).filter((t) => t.covered).map((t) => t.name), { timeout: 4_000 }).toEqual([]);
       // controls do not select text or wait for a double tap
       const bad = await page.evaluate(() => {
         // (touch-action is not inherited, but a parent's value limits its children: the first one set on the way up is the one that counts)

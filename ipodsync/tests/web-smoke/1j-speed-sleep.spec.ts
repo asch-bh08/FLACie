@@ -38,8 +38,11 @@ async function openMore(page: Page) {
   await expect(menu(page)).toBeVisible();
 }
 const says = async (page: Page, label: string, value: string | RegExp) => {
-  await openMore(page);
-  await expect(pill(page, label).locator('.menu-val')).toHaveText(typeof value === 'string' ? value : new RegExp('^' + value.source), { timeout: 15_000 });
+  // (a choice just made may still be closing the menu: then it is opened again)
+  await expect(async () => {
+    await openMore(page);
+    await expect(pill(page, label).locator('.menu-val')).toHaveText(typeof value === 'string' ? value : new RegExp('^' + value.source), { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await closeMore(page);
 };
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -130,7 +130,24 @@ if (both) {
   check('the title opens the list', !!t && !h.some((x) => /^(Play|Pause) (Radio|Mixes for you)$/.test(x.desc || ''))); shot(S('9-shelf-open'));
   sh('input keyevent KEYCODE_BACK'); await sleep(1500); for (let i = 0; i < 10; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
-// 10. narrow phones
+// 10. where everything lives (3r8): the picture opens only your account; Import is in the Library, Jam and Car mode in Devices, the rest in Settings
+{
+  const names = () => h.map((x) => label(x) || x.desc || '');
+  const has = (re) => names().some((n) => re.test(n));
+  tapNode(h.find((x) => /^Account/.test(x.desc || label(x) || '') && x.cy < 500) ?? (h = await dumpSure()).find((x) => /^Account/.test(x.desc || label(x) || '') && x.cy < 500)); await sleep(2000); h = await dumpSure();
+  check('the picture opens your account only', has(/^Private session/) && has(/^Sign out/) && !has(/^(Car mode|Retro|Audio test|Import music|Server admin)$/)); shot(S('10-account'));
+  sh('input keyevent KEYCODE_BACK'); await sleep(1200);
+  const go = async (tab, row, opened) => {
+    h = await dumpSure(); const t = h.find((x) => label(x) === tab && x.cy > 2050); if (t) { tapNode(t); await sleep(2500); }
+    let r = null; for (let i = 0; i < 9 && !r; i++) { h = await dumpSure(); r = h.find((x) => label(x).split(',')[0].startsWith(row) && x.cy > 250 && x.cy < 1950); if (!r) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
+    if (r) { tapNode(r); await sleep(3000); h = await dumpSure(); }
+    check(`${tab}: ${row} opens`, !!r && has(opened) && !h.some((x) => label(x) === tab && x.cy < 300), names().filter(Boolean).slice(0, 5).join(' | ')); shot(S('10-' + row.replace(/\W/g, '')));
+    sh('input keyevent KEYCODE_BACK'); await sleep(1800);
+  };
+  await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /./); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
+  h = await dumpSure(); const home = h.find((x) => label(x) === 'Home' && x.cy > 2050); check('back in the app', !!home); if (home) { tapNode(home); await sleep(2500); } for (let i = 0; i < 6; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
+}
+// 11. narrow phones
 {
   const dens = Number((/(\d+)/.exec(sh('wm density', { quiet: true }) || '') || [0, 420])[1]);
   for (const dp of [360, 320]) {

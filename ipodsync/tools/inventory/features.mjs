@@ -122,7 +122,7 @@ export const FEATURES = {
     ['Lossless upgrades', 'Old lossy songs replaced at night, a few a day', 'Admin:lossless + job:LibraryUpgradePass', null, 'by design: the server does it; set in Server admin'],
   ],
   'Extras': [
-    ['Versions of a song', 'Slowed, sped up and more, made for you', 'MakeVersionSheet:Pick a version + api:/api/remix + api:/api/remixes', 'RemixUi:"Make it'],
+    ['Versions of a song', 'Slowed, sped up and more, made for you', 'MakeVersionSheet:Pick a version + api:/api/remix + api:/api/remixes', 'MakeVersionUi:"Pick a version'],
     ['Audio test', 'Left and right, tones, sweep, for headphones', 'page:/headphones', 'screen:Headphones'],
     ['Retro', 'Classic players: iPod, hi-fi, boombox, car, MiniDisc and the desk', 'page:/retro + page:/ipod + RetroBoombox: + RetroCar: + RetroDiscman: + RetroHifi: + RetroMinidisc: + api:/desk', 'RetroActivity: + IpodPicker:"Modern theme'],
   ],

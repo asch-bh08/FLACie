@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**833 controls on the web, 856 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**827 controls on the web, 862 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 63 % on the web, 58 % on the phone.
 
@@ -130,6 +130,7 @@ Part of: Library page
 | New songs … added | open | 1w-library |
 | Mixes Made for you each day | open | - |
 | song (2 places) | open | common word |
+| Import music Playlist links and files | open | - |
 | All / New playlist | open | 1q-dj |
 | Shared … / song | open | 1z-share |
 | Live radio Real stations on air now, like a car radio | open | 3m0-page-kinds |
@@ -532,7 +533,7 @@ Part of: Play, pause, next, previous, Seek, Full player, Lyrics, Up next, One or
 | Close Now Playing | tap | 1d-g2 |
 | DJ (3 places) | tap | common word |
 | Swap sides | tap | 1z-np-curve |
-| Retro | open | 1q-dj |
+| Retro | open | 1-pages |
 | Settings | tap | common word |
 | no words: Press (2 places) | press or drag | - |
 | Pause / Play (3 places) | tap | common word |
@@ -659,7 +660,7 @@ Part of: Play, pause, next, previous, Seek, Shuffle, Repeat all or one, Mini pla
 | DJ | tap | common word |
 | Remove from liked songs / Add to liked songs | tap | 1z-clear-buttons |
 | More player options | tap | 1-pages |
-| Retro | tap | 1q-dj |
+| Retro | tap | 1-pages |
 | Stop playing and close the player | tap | 1z-song-start |
 | Mini player (picture in picture) | tap | - |
 | Full screen player | tap | 1z-bar |
@@ -915,20 +916,10 @@ Part of: Player at the top, Private session
 | Shuffle | tap | 1c-api |
 | Repeat | tap | 1w-np-1g2 |
 | Stop, Stop playing | tap | - |
-| Account: | tap | 1i-download-tags |
+| Account: | tap | 1z-early-tap |
 | Close menu | tap | - |
 | Close | tap | common word |
-| Account | tap | 1-pages |
-| Settings | tap | common word |
-| Radio | tap | 1r-search-artist |
-| Devices | tap | 1-pages |
-| Jam | tap | common word |
-| Import music | tap | 1w-frame |
-| Car mode | tap | 1y-home |
-| Audio test | tap | 1-pages |
-| Retro | tap | 1q-dj |
-| Server admin | tap | 1-pages |
-| Downloads, … coming in / Downloads | tap | 1i-download-tags |
+| Account Your details, password and devices | tap | - |
 | Player at the top … / A small chip by your account, no bar / Off: the bar; swipe it away for the chip | tap | 1z-bar-dock |
 | Private session … / On: what you play stays out of your history / Off: what you play shapes your mixes | tap | - |
 | Sign out | tap | 1w-menus |
@@ -1114,7 +1105,8 @@ Part of: Devices, Carry on
 | no words: Device Id | tap | - |
 | Carry on from … at …, …, … | tap | 1z-devices |
 | Show fewer / Show all d.States.Count | tap | - |
-| Jam together | open | - |
+| Jam Everyone hears the same song | open | - |
+| Car mode Big buttons for the road | open | - |
 
 ## Downloads.razor
 
@@ -1182,7 +1174,9 @@ Part of: Fade between songs, Look and feel, Bring your listening, Library kept u
 | Alexa | open | 1c-api |
 | Account | open | 1w-settings |
 | About | open | 1z-settings-find |
-| Download log | open | 1z-downloads-switch |
+| Audio test | open | 1-pages |
+| Retro | open | 1z-np-settings |
+| Downloads … / dlNow coming in | open | 1w-settings |
 | Server admin | open | 1z-settings |
 | no words: Player (2 places) | change | - |
 | no words: State | change | - |
@@ -1446,7 +1440,7 @@ Part of: Account
 | Control | How | Test |
 |---|---|---|
 | Settings | tap | common word |
-| Sign out (2 places) | tap | AccountMenuTest |
+| Sign out (2 places) | tap | dial-android |
 | Manage / Add | tap | BareScreen |
 | Syncing… / Sync now | tap | SyncRetryTest |
 | Sign in | tap | RecogniseTest |
@@ -1519,7 +1513,6 @@ Part of: Carry on
 | Carry on here | tap | - |
 | All devices | tap | - |
 | Show fewer / Show all … | tap | ListStepsTest |
-| Jam together | tap | - |
 
 ## DjHelperUi.kt
 
@@ -1909,7 +1902,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Never pick this song | tap | - |
 | Rate… | tap | JellyfinGateTest |
 | The DJ and this song… | tap | - |
-| Make a version… | tap | RemixItemTest |
+| Make a version | tap | VersionSoundTest |
 | ✦ Hi-Res version… | tap | - |
 | Fix the match… | tap | SongMenuGroupsTest |
 | Volume… | tap | LevelDefaultTest |
@@ -1921,7 +1914,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Stop playing | tap | HoldBarTest |
 | In a Jam / Jam | tap | - |
 | Devices (2 places) | tap | PhoneFitTest |
-| Car mode | tap | night-android |
+| Car mode | tap | AccountMenuTest |
 | Play next | tap | smoke-android |
 | Add to queue | tap | - |
 | Remove from liked songs / Add to liked songs (2 places) | tap | WordsTest |
@@ -1958,11 +1951,25 @@ Part of: Sign in
 
 | Control | How | Test |
 |---|---|---|
-| Back (3 places) | tap | common word |
-| Allow access and start | tap | - |
-| Start without access | tap | - |
-| Checking… / Sign in | tap | RecogniseTest |
-| no words: LoginChoice | tap | - |
+| Sign in with a NAS | tap | - |
+| Music on this phone | tap | - |
+| Its address / Or type its address | type | - |
+| Address (2 places) | type | JellyfinDiscoveryTest |
+| Username (2 places) | type | - |
+| Password (2 places) | type | - |
+| Shared folder | type | - |
+| Folder inside it, if there is one | type | - |
+| Back | tap | common word |
+| no words: siPress | tap | - |
+
+## MakeVersionUi.kt
+
+Part of: Versions of a song
+
+| Control | How | Test |
+|---|---|---|
+| Pause / Play | tap | common word |
+| no words: keep (2 places) | tap | - |
 
 ## MiniDock.kt
 
@@ -1987,12 +1994,13 @@ Part of: Library page
 | Offline | tap | LikedOfflineDefaultTest |
 | Offline music | tap | DownloadsViewTest |
 | New songs | tap | - |
+| Import music | tap | AccountMenuTest |
 | All … / New playlist | tap | dj-helper-android |
 | Live radio | tap | CarTextTest |
 | Stations from your music | tap | LibMoreTest |
 | Jams | tap | LibMoreTest |
 | Devices | tap | PhoneFitTest |
-| Audio test | tap | AudioChecksTest |
+| Audio test | tap | AccountMenuTest |
 | Retro | tap | PhoneFitTest |
 | Artists | tap | JellyfinListingTest |
 | Albums | tap | AutoplaySourceTest |
@@ -2122,7 +2130,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Rate… | tap | JellyfinGateTest |
 | The DJ and this song… | tap | - |
 | ✦ Hi-Res version… (2 places) | tap | - |
-| Make a version… | tap | RemixItemTest |
+| Make a version | tap | VersionSoundTest |
 | Fix the match… | tap | SongMenuGroupsTest |
 | Get Hi-Res (2 places) | tap | - |
 | Cancel (5 places) | tap | common word |
@@ -2186,7 +2194,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Move up (2 places) | tap | SongMenuGroupsTest |
 | Move down (2 places) | tap | smoke-android |
 | Remove from the queue | tap | smoke-android |
-| Sign out | tap | AccountMenuTest |
+| Sign out | tap | dial-android |
 | Move to top | tap | - |
 | Overview | tap | DownloadsViewTest |
 | Explore | tap | ExploreChipsTest |
@@ -2229,6 +2237,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | no words: ShowMoreRow | tap | - |
 | no words: QueueScreen (2 places) | tap | - |
 | Account: … / Account / Menu open | tap | PhoneFitTest |
+| Account | tap | PhoneFitTest |
 | Player as a chip at the top, ${if (coverOnly) / else | tap | CarListsTest |
 | Private session, ${if (priv) / else | tap | CarListsTest |
 | Clear recent searches | tap | - |
@@ -2312,16 +2321,6 @@ Part of: What's this song?
 | no words: OtherVersions | tap | - |
 | no words: Guesses | tap | - |
 
-## RemixUi.kt
-
-Part of: Versions of a song
-
-| Control | How | Test |
-|---|---|---|
-| Close (2 places) | tap | common word |
-| Preview (10 seconds) | tap | - |
-| Make it | tap | - |
-
 ## RemoteUi.kt
 
 Part of: Remote control
@@ -2386,7 +2385,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Sharing playlists | tap | - |
 | Choose file | tap | pages-android |
 | Download log (2 places) | tap | phone |
-| Audio test | tap | AudioChecksTest |
+| Audio test | tap | AccountMenuTest |
 | Alexa | tap | - |
 | iPod sync | tap | TrademarkLabelsTest |
 | … (since …) | tap | common word |
@@ -2400,7 +2399,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Animations | tap | MotionFollowsSystemTest |
 | Reset look and feel | tap | - |
 | Mode | tap | PermissionPlanTest |
-| Modern | tap | CoverAccentTest |
+| Modern | tap | AccountMenuTest |
 | Classic (skins and wheel) | tap | - |
 | Sync mode (edit a connected iPod) | tap | - |
 | Retro (classic players, the desk and listening scenes) | tap | - |
@@ -2411,7 +2410,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | from ${com.ipodemu.library.OpenSourceNames.of(src).let { if (src == / else if (src == / else it }} | tap | - |
 | Download services | tap | - |
 | Web dashboard | tap | - |
-| Import music | tap | pages-android |
+| Import music | tap | AccountMenuTest |
 | Keep free space | tap | - |
 | Daily charts | tap | - |
 | Charts to follow | tap | - |

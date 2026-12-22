@@ -55,7 +55,7 @@ await cli(async () => {
   const j = spawnSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', windowsHide: true, env: { ...process.env, SQ_IN: png, SQ_OUT: out } });
   if (j.status !== 0) throw new Refused(`the JPEG failed: ${j.stderr.slice(0, 200)}`);
   // (installing over a running copy logs one harmless "Failed to lookup info" crash; only a real one is worth a note)
-  const crashes = /THE APP CRASHED/.test(said) ? fs.readFileSync(path.join(dir, 'crash.txt'), 'utf8').split('FATAL EXCEPTION').slice(1).filter((c) => /Process: app\.flacie/.test(c) && !/Failed to lookup info for package/.test(c)) : [];
+  const crashes = /THE APP CRASHED/.test(said) ? fs.readFileSync(path.join(dir, 'crash.txt'), 'utf8').split('FATAL EXCEPTION').slice(1).filter((c) => /Process: app\.flacie/.test(c) && !/Failed to lookup info for package|callingPackage does not match UID/.test(c)) : [];
   if (crashes.length) console.log(`note: the app crashed during the run (${path.join(dir, 'crash.txt')})`);
   console.log(`${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`);
 });

@@ -599,11 +599,11 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
 
 /** A [SheetRise] for a sheet in a box [maxHeight] tall, fresh for each [key] (each menu opens at half height again). */
 @Composable
-fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, onDismiss: () -> Unit): SheetRise {
+fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, open: Float = .55f, onDismiss: () -> Unit): SheetRise {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
     return remember(key, maxHeight, density) {
-        with(density) { SheetRise((maxHeight * .55f).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density) { dismiss() } }
+        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density) { dismiss() } }
     }
 }
 
@@ -662,7 +662,7 @@ fun Sheet(
             s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss)
+            val rise = rememberSheetRise(s, maxHeight, .9f, if (s.bare) .9f else .55f, onDismiss)   // (its own controls, all in sight at once)
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
                     .unfold(s, unfolded)

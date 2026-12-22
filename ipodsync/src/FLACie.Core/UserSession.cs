@@ -164,8 +164,9 @@ public sealed class UserSession
                 {
                     // a first sync (nothing saved from last time) shows songs as the pages arrive; a refresh waits and swaps in the whole list
                     var firstSync = Library.Songs.Count == 0; var published = 0;
-                    // listing the library is background work (it is held while a song is being served or Jellyfin is slow); the songs show as pages arrive
-                    using var listingPrio = JellyfinGate.Use(GatePriority.Background);
+                    // a refresh is background work (held while a song is being served or Jellyfin is slow). A first listing is what the person is looking at: held,
+                    // Home stayed without songs for as long as anybody on the server was listening (3w6)
+                    using var listingPrio = JellyfinGate.Use(firstSync ? GatePriority.Visible : GatePriority.Background);
                     // a library kept from last time with a cursor: ask only for what changed since, and trust it when the ids still add up to Jellyfin's count
                     var merged = firstSync ? null : await TryDeltaAsync(jf, ja, ct);
                     if (merged is not null) jfTracks = merged;

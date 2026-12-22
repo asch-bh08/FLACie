@@ -33,7 +33,7 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
     // yours, the radio, listening together and devices (3m4), browse; then where the music is, a tile per source (owner, 5 Dec): the mock library is all Jellyfin
     expect(names).toEqual(['Liked songs', 'Playlists', 'New songs', 'Mixes', 'Recently played', 'Import music', 'Live radio', 'Stations from your music', 'Jams', 'Devices', 'Audio test', 'Retro', 'Artists', 'Albums', 'Songs', 'Genres', 'Jellyfin']);
     const hrefs = await page.locator('.lib-tile').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-    expect(hrefs).toEqual(['/favorites', '/playlists', '/songs?sort=new', '/all/mixes', '/recent', '/stations', '/radio', '/together', '/devices', '/headphones', '/retro', '/artists', '/albums', '/songs', '/genres', '/songs?source=jellyfin']);
+    expect(hrefs).toEqual(['/favorites', '/playlists', '/songs?sort=new', '/all/mixes', '/recent', '/import', '/stations', '/radio', '/together', '/devices', '/headphones', '/retro', '/artists', '/albums', '/songs', '/genres', '/songs?source=jellyfin']);
     const tile = await page.locator('.lib-tile').first().boundingBox();
     expect(tile!.height).toBeGreaterThanOrEqual(63.5);
     await expect(page.locator('.lib-section-head .k-btn-sm')).toBeVisible();

@@ -59,10 +59,9 @@ test.describe.serial('Retro', () => {
       await expect(page.getByTestId('ipod-panel').locator('h2')).toHaveText('Retro');
       await expect(page.getByTestId('ipod-panel')).toHaveAttribute('aria-label', 'Retro panel');
     }
-    await page.goto('/');
-    const item = page.getByRole('menuitem', { name: 'Retro' });
-    await expect(async () => { if (!(await item.isVisible())) await page.getByRole('button', { name: /^Account/ }).click(); await expect(item).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 20_000 });
-    await expect(page.getByRole('menuitem', { name: /iPod mode/ })).toHaveCount(0);
+    await page.goto('/settings');   // (3r8: it was in the profile menu)
+    const item = page.locator('.set-index').getByRole('link', { name: 'Retro' });
+    await expect(item).toBeVisible({ timeout: 20_000 });
     await page.screenshot({ path: 'test-results/retro-account-1600.png' });
     await item.click();
     await expect(page).toHaveURL(/\/retro$/);
@@ -76,7 +75,7 @@ test.describe.serial('Retro', () => {
     await expect(page.locator('.player')).toBeVisible({ timeout: 20_000 });
   }
   for (const [w, h] of [[1600, 900], [390, 844]]) {
-    test(`Retro is reachable from the player bar, the full-screen player and the account menu at ${w}x${h}`, async ({ page }) => {
+    test(`Retro is reachable from the player bar, the full-screen player and Settings at ${w}x${h}`, async ({ page }) => {
       await signIn(page);
       // the player bar (on a PC: design I's phone bar is the mini player, play and next, so a phone reaches Retro from the full-screen player and the menu)
       await play(page, w, h);
@@ -99,10 +98,10 @@ test.describe.serial('Retro', () => {
       await page.getByTestId('np-retro').click();
       await expect(page).toHaveURL(/\/retro$/);
       await expect(page.getByTestId('ipod')).toBeVisible({ timeout: 20_000 });
-      // the account menu
-      await page.goto('/');
-      const item = page.getByRole('menuitem', { name: 'Retro' });
-      await expect(async () => { if (!(await item.isVisible())) await page.getByRole('button', { name: /^Account/ }).click(); await expect(item).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 20_000 });
+      // Settings (3r8: it was in the account menu)
+      await page.goto('/settings');
+      const item = page.locator('.set-index').getByRole('link', { name: 'Retro' });
+      await expect(item).toBeVisible({ timeout: 20_000 });
       await page.screenshot({ path: `test-results/retro-account-${w}.png` });
       await item.click();
       await expect(page).toHaveURL(/\/retro$/);

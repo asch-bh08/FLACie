@@ -1007,6 +1007,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (i + 1 < fadeIn.size) handler.postDelayed({ rampIn(i + 1) }, 10) else { swapFade = 1f; applyOutputVolume() }
             }
             rampIn(0); fire()
+            App.of(ctx).ui.say("Now lossless: a better copy came in")
         }
         if (!exo.isPlaying) { swapNow(); return }
         fun rampOut(i: Int) {

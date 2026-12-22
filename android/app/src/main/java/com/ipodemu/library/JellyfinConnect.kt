@@ -192,8 +192,9 @@ class JellyfinConnect(private val app: App) {
         val from = (all.indexOf(cur).coerceAtLeast(0) - 5).coerceAtLeast(0)
         val ids = all.drop(from).take(100)
         val pos = withContext(Dispatchers.Main) { p.positionMs }
-        post("/Sessions/${s.id}/Playing?PlayCommand=PlayNow&ItemIds=${ids.joinToString(",")}&StartIndex=${ids.indexOf(cur).coerceAtLeast(0)}&StartPositionTicks=${pos * 10_000}", null)
-        withContext(Dispatchers.Main) { p.pause() }
+        val sent = postNow("/Sessions/${s.id}/Playing?PlayCommand=PlayNow&ItemIds=${ids.joinToString(",")}&StartIndex=${ids.indexOf(cur).coerceAtLeast(0)}&StartPositionTicks=${pos * 10_000}", null)
+        // it stops here only once the other device has it, as on the web
+        withContext(Dispatchers.Main) { if (sent) { p.pause(); app.ui.say("Playing on ${s.device}") } else app.ui.say("Couldn't reach ${s.device}. It's still playing here.", warn = true) }
         delay(1200); loadSessions()
     }
 
@@ -294,12 +295,16 @@ class JellyfinConnect(private val app: App) {
         if (!r.ok) throw java.io.IOException("HTTP ${r.code}"); return r.text
     }
 
-    fun post(path: String, body: JSONObject?) = scope.launch {
+    fun post(path: String, body: JSONObject?) = scope.launch { postNow(path, body) }
+
+    /** True when the server took it. */
+    private suspend fun postNow(path: String, body: JSONObject?): Boolean {
         try {
             val r = JellyfinNet.send("POST", prefs.accountServer.trimEnd('/') + path, mapOf("Authorization" to auth()), (body?.toString() ?: "").toByteArray(), "application/json", Priority.VISIBLE, "report")
             if (!r.ok) android.util.Log.d("FLACieConnect", "post ${path.take(40)} -> HTTP ${r.code}")
+            return r.ok
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: Exception) { android.util.Log.d("FLACieConnect", "post $path failed: ${e.message}") }
+        catch (e: Exception) { android.util.Log.d("FLACieConnect", "post $path failed: ${e.message}"); return false }
     }
 }
 

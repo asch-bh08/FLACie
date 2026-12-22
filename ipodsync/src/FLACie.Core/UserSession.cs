@@ -348,6 +348,12 @@ public sealed class UserSession
         Changed?.Invoke();
     }
 
+    /// <summary>Something finished in the background that this person should hear about in a few words (3s5): the open pages say it (<c>PlayerBar</c>).</summary>
+    public event Action<News>? NewsCame;
+    /// <param name="SongKey">Only told where this song (<see cref="Matching.MatchKey(Track)"/>) is playing; null for everywhere.</param>
+    public sealed record News(string Text, string Icon, string? SongKey = null);
+    public void Tell(News n) { try { NewsCame?.Invoke(n); } catch (Exception) { } }   // a page that is going away must not fail the work that is telling it
+
     /// <summary>A download's file was swapped for a better copy (the upgrade worker): the song plays from the new file at once, before Jellyfin has
     /// looked again. [oldFile] is the old path under the file mover's root; a song that was not a new download here (Jellyfin has it) is left alone.</summary>
     public void ReplaceDownloaded(string oldFile, Track now)

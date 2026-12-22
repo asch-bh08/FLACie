@@ -57,6 +57,7 @@ public sealed class StationPlayer : IPlayInterceptor
         Seen(to.Beat(Me, Name, Clock()));
         OnNow.Set(s.Id, "station", to.Def.Id, to.Def.Name, Clock());   // for the DJ's "invite Dad" (2c6)
         await SyncAsync();
+        Notice?.Invoke($"{to.Def.Name} is on");
         _ = Task.Run(() => LoopAsync(to, cts.Token));
     }
 

@@ -267,6 +267,13 @@ object OfflineMath {
     /** "1 song", "3 songs". */
     fun songs(n: Int): String = if (n == 1) "1 song" else "$n songs"
 
+    /** The short message when the downloads are done; a very long title is left out, so the chip or the bar can still say it. */
+    fun savedWords(n: Int, title: String): String? = when {
+        n <= 0 -> null
+        n == 1 && title.length in 1..60 -> "Saved “$title” offline"
+        else -> "Saved ${songs(n)} offline"
+    }
+
     /** The second line of a song's row in Offline music: the artist (else the album), or for a failed song why it failed, so the one-line row can't cut the reason off. */
     fun rowDetail(state: OfflineState, artist: String, album: String, error: String?): String =
         if (state == OfflineState.FAILED) whyFailed(error) ?: "Could not download" else artist.ifEmpty { album }

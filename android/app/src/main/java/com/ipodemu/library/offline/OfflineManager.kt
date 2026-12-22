@@ -83,6 +83,10 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     @Volatile var yieldTo: () -> Boolean = { false }
     /** A song finished downloading (called on the worker's thread with its path): the player swaps it into the queue as a file. */
     @Volatile var onDone: ((String) -> Unit)? = null
+    /** The line of downloads is empty: what to say about it (3s5). Songs saved because they were liked come down by themselves and are not said. */
+    @Volatile var onAllSaved: ((String) -> Unit)? = null
+    @Volatile private var saved = 0
+    @Volatile private var savedTitle = ""
 
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
@@ -290,6 +294,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         startService()
         try {
             var idleChecks = 0
+            saved = 0
             while (scope.isActive) {
                 val first = synchronized(lock) { index.next() } ?: break
                 val reason = waitReason()
@@ -339,7 +344,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
             }
         } finally {
             statusLine = ""
-            if (synchronized(lock) { index.pendingCount } == 0) dataOnce = false
+            if (synchronized(lock) { index.pendingCount } == 0) { dataOnce = false; OfflineMath.savedWords(saved, savedTitle)?.let { w -> try { onAllSaved?.invoke(w) } catch (_: Exception) { } } }
+            saved = 0
             stopService()
             try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTE_ID) } catch (_: Exception) {}
             changed()
@@ -436,6 +442,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
             save()
         }
         failures.remove(e.key)
+        if (e.reason != OfflineReason.FAVORITE) { saved++; savedTitle = e.title }
         changed()
         try { onDone?.invoke(e.path) } catch (_: Exception) { }
     }

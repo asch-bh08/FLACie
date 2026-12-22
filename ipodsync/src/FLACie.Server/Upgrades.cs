@@ -469,6 +469,7 @@ public sealed class UpgradeWorker(
         // the song plays from the new file at once (before Jellyfin has looked again), and FLACie playlists find it by title and artist
         s.ReplaceDownloaded(e.File, copy.Track);
         s.RepointPlaylists(copy.Track, e.File);
+        if (!copy.BetterLossy) s.Tell(new("A lossless copy of this song came in. It plays next time", "check", Matching.MatchKey(e.Title, e.Artist)));
         try { await rescan(s, e.File); } catch (Exception) { }   // only the song's own folder is looked at again
         if (copy.BetterLossy)
         {

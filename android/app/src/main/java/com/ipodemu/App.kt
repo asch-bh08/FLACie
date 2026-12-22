@@ -79,6 +79,7 @@ class App : Application() {
             // its Song info comes with it, for when there is no signal (owner, 16 Dec, 1p3)
             bg.launch { library.byPath()[path]?.let { com.ipodemu.library.SongTagsStore.get(this@App, it) } }
         }
+        offline.onAllSaved = { words -> android.os.Handler(android.os.Looper.getMainLooper()).post { ui.say(words) } }
         mb = com.ipodemu.library.mb.MbService(this, prefs, art)
         Boot.span("restoreQueue") { player.restoreQueue(); player.restoreSleepTimer() }
         userData = com.ipodemu.library.UserData(this)

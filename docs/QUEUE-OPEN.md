@@ -7,7 +7,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 
 ## Queue (owner's order; ✔ = done, with where)
 - [ ] **4c2** (owner, 22 Dec ~23:12): So: Mockups may differ slightly when labels and arrows on the picture show what is different, not text; and whatever the owner says anywhere reaches the Hub and every account
-- [ ] **4c1** (owner, 22 Dec ~23:11): So: Mockups to pick from must look clearly different at a glance; the phone Home set all looked the same, and a set already picked should leave the page
 - [ ] **4b9** (owner, 22 Dec ~22:54): So: Once a day each account looks at where time and usage went and builds the tool or automation that saves the most
 - [ ] **4b8** (owner, 22 Dec ~22:48): So: Phone emulators when the fast PCs are off: GitHub's machines first, and the home server, NUC and main PC between midnight and 7 when nobody uses them
 - [ ] **4b7** (owner, 22 Dec ~22:42): So: Every account builds and tests on the same version of the code and tools; old builds are cleared by themselves so every machine keeps space free

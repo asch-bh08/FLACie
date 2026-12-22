@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4c1** [DONE: be9bfdc6d, labels and arrows on the mockups, a set without them is refused; the answered Home set left the pick page] (owner, 22 Dec ~23:11): So: Mockups to pick from must look clearly different at a glance; the phone Home set all looked the same, and a set already picked should leave the page
 - [x] **4c0** [DONE: bb80e3636, both picture tools close the first visit's boxes and refuse a picture with one; real pictures taken on web and phone] (owner, 22 Dec ~23:10): So: Pictures for the before and after pages never show the welcome, setup guide, tips or prompts; before and after show the same page in the same state
 - [x] **4b0** [DONE: Short codes for chats and helpers, live on the Hub] (owner, 22 Dec ~21:44): So: Hub names: each chat shows as Account 1 (a1) with its PC, and its helpers under it as Agent 1 (ag1), Agent 2 (ag2); no helpers, just the chat
 - [x] **4a9** [DONE: Live page rebuilt, live on the Hub] (owner, 22 Dec ~21:42): So: The Hub's Live page is ugly: names broken mid-word, cramped columns and rows of meaningless tool names; make it readable and good looking

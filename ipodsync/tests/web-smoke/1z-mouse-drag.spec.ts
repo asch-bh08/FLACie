@@ -30,7 +30,8 @@ test('a mouse drag scrolls a sideways row and opens nothing', async ({ page }) =
       }
       return null;
     });
-    if (found) break;
+    // still the same row, as long, a moment later (Home's rows of loading cards make way for the real ones)
+    if (found) { await page.waitForTimeout(1500); if (await page.locator('[data-drag-test="1"]').evaluateAll((l) => l.length === 1 && l[0].scrollWidth > l[0].clientWidth + 350)) break; found = null; }
   }
   expect(found, 'a sideways row on one of the pages').not.toBeNull();
   const row = page.locator('[data-drag-test="1"]');

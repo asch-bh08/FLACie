@@ -89,4 +89,26 @@ public class LinkImportTests
     [Fact]
     public void A_person_who_may_not_import_is_a_403() =>
         Assert.Equal((403, new ImportNotAllowedException().Message), LinkImport.Describe(new ImportNotAllowedException()));
+
+    [Fact]
+    public async Task A_short_link_from_an_apps_share_is_read_where_it_leads_and_only_on_a_music_service()
+    {
+        static HttpResponseMessage To(string at) { var r = new HttpResponseMessage(HttpStatusCode.Found); r.Headers.Location = new Uri(at); return r; }
+        var reader = new PlaylistLinkReader(new Factory(new Stub(u => To(u.EndsWith("/good") ? "https://www.deezer.com/en/playlist/123456" : "https://elsewhere.test/x"))));
+        Assert.Equal("https://www.deezer.com/en/playlist/123456", await reader.FollowAsync("https://link.deezer.com/s/good"));
+        Assert.Equal("https://link.deezer.com/s/bad", await reader.FollowAsync("https://link.deezer.com/s/bad"));
+        Assert.Equal("https://tidal.com/x", await reader.FollowAsync("https://tidal.com/x"));
+    }
+
+    [Fact]
+    public async Task A_long_deezer_playlist_is_never_cut_short_when_deezer_is_busy()
+    {
+        const string first = """{"title":"Long","tracks":{"data":[{"title":"One","artist":{"name":"A"}}],"next":"https://api.deezer.com/playlist/123456/tracks?index=25"}}""";
+        const string busy = """{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}""";
+        var n = 0; var always = false;
+        var reader = new PlaylistLinkReader(new Factory(new Stub(u => Ok(!u.Contains("index=") ? first : always || n++ == 0 ? busy : """{"data":[{"title":"Two","artist":{"name":"B"}}]}""")))) { DeezerWait = TimeSpan.Zero };
+        Assert.Equal(["One", "Two"], (await reader.ReadAsync("https://www.deezer.com/playlist/123456")).Tracks.Select(t => t.Title));
+        always = true;
+        Assert.Contains("busy", (await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadAsync("https://www.deezer.com/playlist/123456"))).Message);
+    }
 }

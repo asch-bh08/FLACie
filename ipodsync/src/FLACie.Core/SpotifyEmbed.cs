@@ -74,7 +74,9 @@ public static partial class SpotifyEmbed
         return null;
     }
 
-    static string LeadArtist(string s) => s.Split([",", " ", " & "], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+    /// <summary>The first of a song's artists. Spotify puts a comma and a no-break space between two of them; a comma and a plain space, or "&amp;", is part
+    /// of one name ("Earth, Wind &amp; Fire", "Tyler, The Creator" were read as Earth and Tyler).</summary>
+    internal static string LeadArtist(string s) => s.Split([",\u00a0", ",&nbsp;"], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
 }
 
 /// <summary>

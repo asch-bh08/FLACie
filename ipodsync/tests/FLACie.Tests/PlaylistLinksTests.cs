@@ -25,10 +25,10 @@ public class PlaylistLinksTests
     [Fact]
     public void A_spotify_embed_page_gives_the_name_and_each_songs_lead_artist()
     {
-        const string html = """<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"type":"playlist","name":"Today's Top Hits","trackList":[{"title":"Loser","subtitle":"Tame Impala"},{"title":"Die With A Smile","subtitle":"Lady Gaga, Bruno Mars"},{"title":"","subtitle":"x"}]}}}}}}</script></html>""";
+        const string html = """<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"type":"playlist","name":"Today's Top Hits","trackList":[{"title":"Loser","subtitle":"Tame Impala"},{"title":"Die With A Smile","subtitle":"Lady Gaga,\u00a0Bruno Mars"},{"title":"September","subtitle":"Earth, Wind & Fire,\u00a0The Emotions"},{"title":"","subtitle":"x"}]}}}}}}</script></html>""";
         var p = PlaylistLinks.FromSpotifyEmbed(html)!;
         Assert.Equal("Today's Top Hits", p.Name);
-        Assert.Equal([new ImportedTrack("Tame Impala", "Loser"), new ImportedTrack("Lady Gaga", "Die With A Smile")], p.Tracks);
+        Assert.Equal([new ImportedTrack("Tame Impala", "Loser"), new ImportedTrack("Lady Gaga", "Die With A Smile"), new ImportedTrack("Earth, Wind & Fire", "September")], p.Tracks);
     }
 
     [Fact]
@@ -59,6 +59,9 @@ public class PlaylistLinksTests
     [InlineData("https://www.youtube.com/watch?v=abc&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", PlaylistLinks.Service.YouTube, "playlist", "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG")]
     [InlineData("https://soundcloud.com/the-prodigy/sets/the-fat-of-the-land-6?si=1", PlaylistLinks.Service.SoundCloud, "set", "the-prodigy/sets/the-fat-of-the-land-6")]
     [InlineData("https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb", PlaylistLinks.Service.Apple, "playlist", "us/pl.f4d106fed2bd41149aaacabb233eb5eb")]
+    [InlineData("https://music.apple.com/gb/playlist/road-trip/pl.u-8aAVZAPTaVLMgdV?ls=1", PlaylistLinks.Service.Apple, "playlist", "gb/pl.u-8aAVZAPTaVLMgdV")]   // a person's own
+    [InlineData("https://open.spotify.com/intl-pt-br/playlist/37i9dQZF1DXcBWIGoYBM5M", PlaylistLinks.Service.Spotify, "playlist", "37i9dQZF1DXcBWIGoYBM5M")]
+    [InlineData("https://soundcloud.com/some-dj/sets/only-with-the-link/s-AbC123xyz?si=1", PlaylistLinks.Service.SoundCloud, "set", "some-dj/sets/only-with-the-link/s-AbC123xyz")]
     [InlineData("https://music.apple.com/gb/album/the-fat-of-the-land/1443117453", PlaylistLinks.Service.Apple, "album", "gb/1443117453")]
     public void YouTube_SoundCloud_and_Apple_Music_links_are_recognised(string url, PlaylistLinks.Service service, string kind, string id) =>
         Assert.Equal(new PlaylistLinks.Link(service, kind, id), PlaylistLinks.Recognise(url));

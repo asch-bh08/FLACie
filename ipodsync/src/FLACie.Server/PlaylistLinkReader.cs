@@ -9,6 +9,46 @@ namespace FLACie.Server;
 public sealed class PlaylistLinkReader(IHttpClientFactory http)
 {
     const int DeezerMax = 2000;
+    /// <summary>The wait before a page Deezer was too busy for is asked for again (50 questions in 5 seconds is its limit; a long list is up to 80).</summary>
+    public TimeSpan DeezerWait { get; init; } = TimeSpan.FromSeconds(2.5);
+
+    /// <summary>A short share link (what the Spotify, Deezer and SoundCloud apps copy) as the address it leads to; any other text as it is. Followed one
+    /// hop at a time, and only on to another short link or a music service's own host (LinkSongs.MusicHost).</summary>
+    public async Task<string> FollowAsync(string url, CancellationToken ct = default) =>
+        LinkSongs.RecogniseOther(url) is { Is: LinkSongs.What.Short } o ? await LeadsToAsync(o.FetchUrl, ct) ?? url : url;
+
+    /// <summary>Where a short link leads, or null when it leads nowhere FLACie reads or can't be reached.</summary>
+    public async Task<string?> LeadsToAsync(string at, CancellationToken ct = default)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct); cts.CancelAfter(8000);
+            var hops = http.CreateClient("linkhops");   // follows nothing by itself (Program.cs)
+            for (var hop = 0; hop < 4; hop++)
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, at);
+                using var res = await hops.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                if (res.Headers.Location is not { } loc) return null;
+                at = new Uri(new Uri(at), loc).ToString();
+                if (LinkSongs.MusicHost(at)) return at;
+                if (LinkSongs.RecogniseOther(at) is not { Is: LinkSongs.What.Short }) return null;
+            }
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is (HttpRequestException or TaskCanceledException or InvalidOperationException or UriFormatException)) { }
+        return null;
+    }
+
+    async Task<string> DeezerPageAsync(HttpClient c, string url, CancellationToken ct)
+    {
+        for (var again = 0; ; again++)
+        {
+            string? body = null;
+            try { body = await c.GetStringAsync(url, ct); } catch (HttpRequestException) when (again < 3) { }
+            if (body is not null && !PlaylistLinks.DeezerBusy(body)) return body;
+            if (again == 3) throw new InvalidDataException("Deezer is too busy to answer. Try again in a minute.");   // never half a playlist as if it were all of it
+            await Task.Delay(DeezerWait, ct);
+        }
+    }
 
     /// <summary>The playlist behind [url]. Throws an InvalidDataException that says what went wrong, in words for the page. YouTube and SoundCloud
     /// links are read by flacie-ytdl through the person's file mover ([services]); Apple Music from its public page (F25.1).</summary>
@@ -25,14 +65,14 @@ public sealed class PlaylistLinkReader(IHttpClientFactory http)
             return AppleMusicPage.Parse(page) ?? throw new InvalidDataException("No songs found at that link. Is the playlist public?");
         }
         string body;
-        try { body = await c.GetStringAsync(PlaylistLinks.FetchUrl(link), ct); }
+        try { body = link.Service == PlaylistLinks.Service.Deezer ? await DeezerPageAsync(c, PlaylistLinks.FetchUrl(link), ct) : await c.GetStringAsync(PlaylistLinks.FetchUrl(link), ct); }
         catch (HttpRequestException) { throw new InvalidDataException($"Couldn't reach {link.Service}. Try again in a minute."); }
         if (link.Service == PlaylistLinks.Service.Spotify)
             return PlaylistLinks.FromSpotifyEmbed(body) ?? throw new InvalidDataException("No songs found at that link. Is the playlist public?");
         var list = PlaylistLinks.FromDeezer(body, out var next) ?? throw new InvalidDataException("No songs found at that link. Is the playlist public?");
         while (next is not null && list.Tracks.Count < DeezerMax)
         {
-            var more = PlaylistLinks.FromDeezerPage(await c.GetStringAsync(next, ct), out next);
+            var more = PlaylistLinks.FromDeezerPage(await DeezerPageAsync(c, next, ct), out next);
             if (more.Count == 0) break;
             list.Tracks.AddRange(more);
         }

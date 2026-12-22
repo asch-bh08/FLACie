@@ -250,7 +250,7 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 /* the theme colour (3u8, pick B): a soft light in the page's colour behind the title, fading into the plain ground; it scrolls away with the page */
 @property --glow-now { syntax: '<color>'; inherits: false; initial-value: transparent; }
 .app { position: relative; }
-.app::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: min(460px, 60vh); z-index: -1; pointer-events: none;
+.app::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 460px; z-index: -1; pointer-events: none;
   --glow-now: var(--glow, transparent); transition: --glow-now .4s ease; background: radial-gradient(120% 100% at 50% 0, var(--glow-now), transparent); }
 :root[data-theme="light"] .app::before { --glow-now: var(--glow-light, transparent); }
 :root.pref-calm .app::before { transition: none; }

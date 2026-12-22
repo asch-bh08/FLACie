@@ -29,7 +29,9 @@ try {
     if (apk && apk !== last) { const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
     await signIn(DEVICE_MOCK); await sleep(20000);   // the library is in and saved
     for (const mode of MODES) {
-      sh(mode === 'profile' ? `cmd package compile -m speed-profile -f ${PKG}` : `cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
+      sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
+      // the reset throws the app's own profile away too: put back the way the app does it itself in its first minute, then compiled
+      if (mode === 'profile') { sh(`am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE ${PKG}/androidx.profileinstaller.ProfileInstallReceiver`, { quiet: true }); await sleep(3000); sh(`am force-stop ${PKG}`, { quiet: true }); sh(`cmd package compile -m speed-profile -f ${PKG}`, { quiet: true, timeout: 180000 }); }
       const runs = [];
       for (let k = 0; k < STARTS + 1; k++) {
         sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh('logcat -c', { quiet: true });

@@ -609,14 +609,32 @@ class Library(ctx: Context, val art: ArtCache) {
     )
     @Volatile private var derived = Derived(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
 
+    /** The list about to be shown, its views made already: whoever asks in the moment between the two assignments of [show] gets them. */
+    @Volatile private var incoming: List<Track>? = null
+
+    /**
+     * Shows [list] as the library, its sorted views made first, on the thread this is called from (never the main one). The saved library used to be shown
+     * without them, so on every start the main thread sorted all of it while Home was being drawn: about 0.3 s with 10,000 songs (3y8, 22 Dec).
+     */
+    private fun show(list: List<Track>) { val d = views(list, LibraryFixes.version); incoming = list; derived = d; tracks = list }
+
+    /** The server's fixes were read, off the main thread: the views are made again with them, if they say anything new. */
+    @Synchronized fun fixesCame() { if (tracks.isNotEmpty() && derived.fixVer != LibraryFixes.version) { show(tracks); notifyChange() } }
+
     private fun derive(): Derived {
         val src = tracks
         val d0 = derived
         val fv = LibraryFixes.version
-        if (d0.src === src && d0.fixVer == fv) return d0
+        // new fixes from the server: the main thread keeps the views it has until [fixesCame] has made the new ones
+        if ((d0.src === src || d0.src === incoming) && (d0.fixVer == fv || android.os.Looper.myLooper() === android.os.Looper.getMainLooper())) return d0
+        return views(src, fv).also { derived = it }
+    }
+
+    private fun views(src: List<Track>, fv: Int): Derived {
+        val keys = SortKeys(); val trackOrder = keys.trackOrder; val albumOrder = keys.albumOrder
         // the server's fixes over the tags (version names, songs' own albums), and one copy of a recording in the song lists (LibraryFixes)
         val m = LibraryFixes.apply(src.filter { it.isMusic })
-        val songs = m.filterNot { LibraryFixes.isHidden(it) }.sortedBy { sortKey(it.title) }
+        val songs = m.filterNot { LibraryFixes.isHidden(it) }.sortedBy { keys.of(it.title) }
         // "Various Artists", "VA", "Unknown Artist" and blank are never an artist (owner, 11 Dec): a compilation's songs go under their own track
         // artist, a song with no real artist under none. Asked once per distinct name.
         val noName = HashMap<String, Boolean>()
@@ -624,17 +642,15 @@ class Library(ctx: Context, val art: ArtCache) {
         val artists = m.mapNotNull { t -> (if (!none(t.albumArtist)) t.albumArtist else t.artist).takeUnless { none(it) }?.let { it to t } }
             .groupBy({ it.first }, { it.second }).map { (k, v) ->
             Group(k, v.sortedWith(albumOrder), v.firstNotNullOfOrNull { it.artKey })
-        }.sortedBy { sortKey(it.name) }
+        }.sortedBy { keys.of(it.name) }
         val albums = m.groupBy { it.albumKey }.map { (_, v) ->
             Group(v[0].album.ifBlank { "Unknown Album" }, v.sortedWith(trackOrder), v.firstNotNullOfOrNull { it.artKey })
-        }.sortedBy { sortKey(it.name) }
+        }.sortedBy { keys.of(it.name) }
         // Genres differing only by case ("HoodTrap" / "hoodtrap") are one genre.
         val genres = m.filter { it.genre.isNotEmpty() }.groupBy { it.genre.lowercase() }.map { (_, v) ->
             Group(v.groupingBy { it.genre }.eachCount().maxByOrNull { it.value }!!.key, v.sortedWith(albumOrder), v.firstNotNullOfOrNull { it.artKey })
-        }.sortedBy { sortKey(it.name) }
-        val d = Derived(src, songs, artists, albums, genres, buildPlaylists(m), m.associateBy { it.path }, fv)
-        derived = d
-        return d
+        }.sortedBy { keys.of(it.name) }
+        return Derived(src, songs, artists, albums, genres, buildPlaylists(m), m.associateBy { it.path }, fv)
     }
 
     /** Each top-level folder under Music/ is a playlist ("pop(FLAC)" -> "pop"); .m3u files add more.
@@ -1082,8 +1098,7 @@ class Library(ctx: Context, val art: ArtCache) {
         // NAS rows are checked against every Jellyfin file (nasOnlyTracks), not just the Jellyfin rows that survived its own
         // de-dup: a NAS FLAC whose Jellyfin twin lost to a stray .m4a copy of the same song used to show up as a NAS extra
         for (s in listOf(jellyfinTracks, plexTracks, nasOnlyTracks().filterNot { it.fileKey in dlFiles }, downloaded)) acc = merged(acc, s)
-        tracks = acc
-        derive(); notifyChange(); saveMergedSoon()
+        show(acc); notifyChange(); saveMergedSoon()
     }
 
     /** [base] plus the songs of [extraSource] it doesn't already have. */
@@ -1239,8 +1254,7 @@ class Library(ctx: Context, val art: ArtCache) {
             val out = ArrayList<Track>()
             android.util.JsonReader(mergedFile.bufferedReader(Charsets.UTF_8, 1 shl 16)).use { r -> r.beginArray(); while (r.hasNext()) out += readTrack(r); r.endArray() }
             if (out.isEmpty()) return
-            tracks = out
-            notifyChange()
+            show(out); notifyChange()
         } catch (_: Exception) {}
     }
 
@@ -1268,8 +1282,6 @@ class Library(ctx: Context, val art: ArtCache) {
         /** Covers FLACie Web holds for us: looked-up ones ("it") and a downloaded song's own from the web ("ex", which the phone never asked for: a blank note, 15 Dec). */
         fun fromWeb(key: String) = key.startsWith("it") || key.startsWith("ex")
         private val REMOTE_KEYS = setOf("jf", "px", "nas", "dl")
-        val trackOrder = compareBy<Track>({ it.discNo }, { it.trackNo }, { sortKey(it.title) })
-        val albumOrder = compareBy<Track>({ sortKey(it.album) }, { it.discNo }, { it.trackNo }, { sortKey(it.title) })
         private val QUALITY_TAG = Regex("\\s*[(\\[]\\s*(flac|mp3|wav|m4a|aac|ogg|opus|alac|lossless)\\s*[)\\]]\\s*$", RegexOption.IGNORE_CASE)
     }
 }

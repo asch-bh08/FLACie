@@ -270,7 +270,7 @@ fun MainButton(
     val fg = ink ?: Color(DesignColour.readableOn(bg.toArgbInt()))
     val shape = RoundedCornerShape(buttonCorner())
     Row(
-        modifier.lively().height(kitSizes().main).clip(shape).background(bg).graphicsLayer { alpha = if (enabled) 1f else .45f }
+        modifier.lively().height(kitSizes().main).clip(shape).background(bg).graphicsLayer { alpha = if (enabled) 1f else KitTokens.DISABLED }
             .semantics { role = Role.Button }.focusRing(shape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
@@ -298,7 +298,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         modifier.lively().pickPop(selected).heightIn(min = Kit.touch).clip(shape)
             .semantics { role = Role.Button; this.selected = selected }
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
-            .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else .45f }
+            .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else KitTokens.DISABLED }
             .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, ink.copy(alpha = (if (tint != null) .55f else .28f) * (1f - k)), shape)
             .padding(horizontal = padX),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,

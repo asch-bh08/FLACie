@@ -18,7 +18,7 @@
 /* the count beside a Downloads tab stays a small number in the mono face */
 .sp .subnav a b { margin-left: 2px; font-family: var(--mono); font-size: var(--k-type-meta); font-weight: 500; color: var(--dim); }
 /* a press gives a small shrink, so the tap is felt without anything else moving */
-.sp .subnav a:active, .sp .seg button:active, .login .tab:active, .hp .hp-tabs button:active, .sp .btn:active, .login .btn:active, .sp .check-chip:active span { transform: scale(.96); }
+.sp .subnav a:active, .sp .seg button:active, .login .tab:active, .hp .hp-tabs button:active, .sp .btn:active, .login .btn:active, .sp .check-chip:active span { transform: scale(var(--k-press)); }
 .sp .seg { gap: 8px; }
 /* the DJ's "where" choices: the filled pill already says it is on, so the tick beside the word goes */
 .sp .dj-set .seg button svg { display: none; }

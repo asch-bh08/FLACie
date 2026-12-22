@@ -10,6 +10,9 @@ class TransportSizes(val toggleW: Dp, val toggleH: Dp, val skipW: Dp, val skipH:
 object KitTokens {
     val rButton = 16.dp; val rButtonSmall = 16.dp; val rSlot = 18.dp; val rCard = 22.dp; val rFormat = 5.dp; val rCover = 10.dp; val rInCard = 11.dp; val rCoverInRow = 8.dp
     val touch = 48.dp
+    const val PRESS = 0.94f
+    const val PRESS_ICON = 0.9f
+    const val DISABLED = 0.45f
     const val TIGHT_BELOW_W = 360f; const val TIGHT_BELOW_H = 640f
     val big = KitSizes(main = 56.dp, small = 44.dp, slot = 60.dp, icon = 52.dp, row = 72.dp, cover = 52.dp, coverR = 8.dp)
     val tight = KitSizes(main = 52.dp, small = 40.dp, slot = 52.dp, icon = 48.dp, row = 64.dp, cover = 44.dp, coverR = 8.dp)

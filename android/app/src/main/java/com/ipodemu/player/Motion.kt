@@ -105,7 +105,7 @@ fun Modifier.cascadeIn(index: Int, menu: Any?, down: Boolean = false): Modifier 
 
 /** A press makes the thing dip and spring back. */
 @Composable
-fun Modifier.pressSpring(pressed: Boolean, to: Float = 0.94f): Modifier {
+fun Modifier.pressSpring(pressed: Boolean, to: Float = KitTokens.PRESS): Modifier {
     if (!Tweaks.motion) return this
     val s by animateFloatAsState(if (pressed) to else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "press")
     return this.graphicsLayer { scaleX = s; scaleY = s }

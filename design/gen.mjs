@@ -29,7 +29,7 @@ function css() {
     `  --k-r-btn: ${r.button}px; --k-r-btn-sm: ${r.buttonSmall}px; --k-r-slot: ${r.slot}px; --k-r-card: ${r.card}px; --k-r-fmt: ${r.format}px; --k-r-cover: ${r.cover}px; --k-r-in-card: ${r.inCard}px; --k-r-cover-in-row: ${r.coverInRow}px;`,
     `  ${typeVars('web')}`,
     `  --k-space-page: ${all.space.page.web}px; --k-space-section: ${all.space.section.web}px; --k-space-card: ${all.space.card}px; ${all.space.gaps.map((v, i) => `--k-gap-${i + 1}: ${v}px;`).join(' ')}`,
-    `  --k-touch: ${t.touch}px; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
+    `  --k-touch: ${t.touch}px; --k-press: ${t.state.press}; --k-press-icon: ${t.state.pressIcon}; --k-disabled: ${t.state.disabled}; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
     `  --k-chip-px: ${t.chip.padX}px; --k-chip-gap: ${t.chip.gap}px; --k-chip-text: ${t.chip.text}px; --k-chip-icon: ${t.chip.icon}px; --k-row-gap: ${t.row.gap}px; --k-r-row: ${t.row.radius}px; --k-row-px: ${t.row.padX}px; --k-glass: ${t.glass.fill}; --k-rim: ${t.glass.rim};`,
     `  --k-fmt-hires: ${all.formatColour.hires}; --k-fmt-lossless: ${all.formatColour.lossless}; --k-fmt-lossy: ${all.formatColour.lossy};`,
     `  --t-r-toggle: ${tr.toggle}px; --t-r-skip: ${tr.skip}px; --t-r-play: ${tr.play}px; --t-on-tint: ${Math.round(t.transport.onTint * 100)}%;`,
@@ -63,6 +63,9 @@ class TransportSizes(val toggleW: Dp, val toggleH: Dp, val skipW: Dp, val skipH:
 object KitTokens {
     val rButton = ${r.button}.dp; val rButtonSmall = ${r.buttonSmall}.dp; val rSlot = ${r.slot}.dp; val rCard = ${r.card}.dp; val rFormat = ${r.format}.dp; val rCover = ${r.cover}.dp; val rInCard = ${r.inCard}.dp; val rCoverInRow = ${r.coverInRow}.dp
     val touch = ${t.touch}.dp
+    const val PRESS = ${t.state.press}f
+    const val PRESS_ICON = ${t.state.pressIcon}f
+    const val DISABLED = ${t.state.disabled}f
     const val TIGHT_BELOW_W = ${t.tight.belowWidth}f; const val TIGHT_BELOW_H = ${t.tight.belowHeight}f
     val big = ${sz(t.sizes.big)}
     val tight = ${sz(t.sizes.tight)}

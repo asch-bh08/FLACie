@@ -54,7 +54,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .btn.primary:hover { background: var(--accent-2); }
 .btn.ghost { background: transparent; color: var(--dim); }
 .btn.danger { background: #3a1820; color: var(--danger); }
-.btn:disabled, .chip:disabled { opacity: .45; cursor: default; }
+.btn:disabled, .chip:disabled { opacity: var(--k-disabled); cursor: default; }
 .search { flex: 1 1 320px; max-width: 560px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 12px 20px; }
 .search:focus { outline: none; border-color: var(--accent); }
 /* the page's kind as its icon, first in the facts under the title (3n5) */
@@ -312,7 +312,7 @@ button.q-row:hover { background: #ffffff12; }
 .q-edit { display: flex; flex: none; }
 .upnext .q-edit button { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 8px; color: var(--dim); }
 .upnext .q-edit button:hover:not(:disabled), .upnext .q-edit button:focus-visible { color: inherit; background: #ffffff1c; }
-.upnext .q-edit button:disabled { opacity: .3; cursor: default; }
+.upnext .q-edit button:disabled { opacity: var(--k-disabled); cursor: default; }
 .q-divider { margin: 16px 8px 6px; font-size: var(--k-type-meta); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; margin-right: 6px; }
 .eq i { width: 3px; height: 4px; background: var(--accent); border-radius: 1px; }
@@ -696,7 +696,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 .src-row .switch-row span { flex: 1; min-width: 0; }
 .src-move { display: flex; flex-direction: column; gap: 2px; }
 .src-move .btn.icon { padding: 0 8px; min-width: 32px; height: 22px; line-height: 1; font-size: 11px; }
-.src-move .btn.icon:disabled { opacity: .3; }
+.src-move .btn.icon:disabled { opacity: var(--k-disabled); }
 
 /* Full-screen player: the top bar takes the player's own background (the blurred cover) instead of sitting black above it */
 body.np-open .topbar { background: transparent; border-bottom-color: transparent; }
@@ -824,7 +824,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .dl-menu { position: absolute; right: 0; top: 40px; z-index: 51; min-width: 210px; display: flex; flex-direction: column; padding: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px #000a; }
 .dl-menu button, .dl-menu a { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
 .dl-menu button:hover:not(:disabled), .dl-menu a:hover { background: var(--surface-3); }
-.dl-menu button:disabled { opacity: .45; cursor: default; }
+.dl-menu button:disabled { opacity: var(--k-disabled); cursor: default; }
 .dl-menu .hi { color: #ffc857; }
 
 /* ---- Explore uses the whole window: the side menu slides in from a hamburger ---- */
@@ -878,7 +878,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .card .cover { transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s; }
 .card:hover .cover { transform: translateY(-3px) scale(1.025); box-shadow: 0 16px 34px #0009; }
 .btn, .icon-btn, .play, .badge, .chip, .fact { transition: transform .12s ease, background-color .15s, color .15s, box-shadow .15s; }
-.btn:active, .icon-btn:active, .play:active, .fact:active { transform: scale(.93); }
+.btn:active, .icon-btn:active, .play:active, .fact:active { transform: scale(var(--k-press)); }
 .track { transition: background-color .15s; }
 .toast { animation-duration: .28s; }
 .x-bar, .az-rail { animation: fade-in .3s ease-out backwards; }
@@ -1513,9 +1513,9 @@ body .topbar:has(.chm) { z-index: 9000; backdrop-filter: none !important; -webki
 .chm-grid button { height: 66px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, .08); color: #fff; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 4px; font: 600 12px/1.1 var(--k-sans); cursor: pointer; animation: chm-drop .34s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.12s + var(--i) * .05s); }
 .chm-grid button:hover { background: rgba(255, 255, 255, .14); }
-.chm-grid button:active { transform: scale(.94); }
+.chm-grid button:active { transform: scale(var(--k-press)); }
 .chm-grid button.on { background: var(--accent, #ff4d6d); color: #111; }
-.chm-grid button:disabled { opacity: .55; cursor: default; }
+.chm-grid button:disabled { opacity: var(--k-disabled); cursor: default; }
 .chm-stop { width: 17px; height: 17px; border-radius: 4px; background: currentColor; display: block; }
 @keyframes chm-grow { from { transform: scale(.2, .18); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes chm-drop { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }

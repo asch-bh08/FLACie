@@ -32,8 +32,8 @@ main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards
 
 /* ---- every button gives a little when pressed (round ones a touch more), then springs back ---- */
 .btn, .icon-btn, .mood, .chip, .pill-btn, .play, .shuffle-all, .rail a, .q-row, .track-main { transition: transform .18s var(--j-spring), background-color .18s, color .18s, border-color .18s; }
-.btn:active, .mood:active, .chip:active, .pill-btn:active, .shuffle-all:active, .rail a:active { transform: scale(.97); }
-.icon-btn:active, .play:active { transform: scale(.92); }
+.btn:active, .mood:active, .chip:active, .pill-btn:active, .shuffle-all:active, .rail a:active { transform: scale(var(--k-press)); }
+.icon-btn:active, .play:active { transform: scale(var(--k-press-icon)); }
 .track-main:active, .q-row:active { transform: scale(.99); }
 
 /* ---- the side menu: words in the sans (no typewriter captions), the page you are on a soft pill, folding to icons smoothly ---- */
@@ -109,7 +109,7 @@ main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards
 /* equal shares: flex shares the room after padding, so the mic (a span, its own padding) came out 12 px narrower (1z-align, 2 Dec) */
 .car-extras > * { flex: 1 1 0; min-width: 0; padding-inline: 0; box-sizing: border-box; }
 .car-btn { display: grid; place-items: center; height: 88px; border: 0; border-radius: 28px; background: var(--tone, #24525a); color: inherit; cursor: pointer; transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), filter .15s; }
-.car-btn:active { transform: scale(.93); }
+.car-btn:active { transform: scale(var(--k-press)); }
 .car-btn:hover { filter: brightness(1.12); }
 .car-btn.car-play { background: var(--accent); color: var(--accent-fg, #1a120c); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 45%, transparent); }
 .car-btn.small { height: 72px; background: #ffffff1f; }

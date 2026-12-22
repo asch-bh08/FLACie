@@ -456,7 +456,7 @@ fun GlossButton(
     else Brush.verticalGradient(listOf(Color(0x59FFFFFF), Color(0x1FFFFFFF)))
     val body = Modifier
         .size(size)
-        .pressSpring(pressed, 0.88f).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+        .pressSpring(pressed, KitTokens.PRESS_ICON).graphicsLayer { alpha = if (enabled) 1f else KitTokens.DISABLED }
         .clip(CircleShape)
         .background(brush)
         .then(if (modern && !focused) (if (primary) Modifier else Modifier.border(1.dp, Palette.line, CircleShape)) else Modifier.border(if (focused) 2.5.dp else 1.dp, if (focused) Color.White else Color(0x40FFFFFF), CircleShape))
@@ -504,7 +504,7 @@ fun GlossPill(
     Row(
         modifier
             .height(maxOf(height, 44.dp))   // a touch target of at least 44 dp
-            .pressSpring(pressed, 0.92f)
+            .pressSpring(pressed)
             .clip(shape).background(brush)
             .then(if (modern && !focused) (if (primary) Modifier else Modifier.border(1.dp, sc.onBg.copy(alpha = .28f), shape)) else Modifier.border(if (focused) 2.5.dp else 1.dp, if (focused) Color.White else Color(0x40FFFFFF), shape))
             .drawBehind {

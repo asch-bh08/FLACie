@@ -58,15 +58,15 @@
 /* ---- the player: buttons give under a finger and spring back; the big cover too (the seek frame round it is left alone: it follows the finger) ---- */
 .ls-play, .ls-pillbtn, .ls-plain, .ls-icon, .ls-heart, .ls-slot, .ls-seg button, .q-save, .q-edit button, .bar-song, .ls-cover {
   transition: transform .22s var(--m-spring), background-color .18s, color .18s, border-color .18s, opacity .18s; }
-.ls-play:active, .ls-icon:active, .ls-heart:active, .q-edit button:active { transform: scale(.9); }
-.ls-pillbtn:active, .ls-plain:active, .ls-slot:active, .ls-seg button:active, .q-save:active { transform: scale(.94); }
+.ls-play:active, .ls-icon:active, .ls-heart:active, .q-edit button:active { transform: scale(var(--k-press-icon)); }
+.ls-pillbtn:active, .ls-plain:active, .ls-slot:active, .ls-seg button:active, .q-save:active { transform: scale(var(--k-press)); }
 .bar-song:active { transform: scale(.98); }
 .ls-cover:active { transform: scale(.975); }
 
 /* ---- hover and press, the same everywhere: links in the side menu, chips, cards and picks lift or give the same way ---- */
 .chip, .mood, .pick, .card, .ipod-chip, .seg button, .sr-kinds button, .hp-tabs button, .graph-tabs button, .dock-seg button, .menu [role=menuitem] {
   transition: transform .2s var(--m-spring), background-color .16s, color .16s, border-color .16s; }
-.pick:active, .ipod-chip:active, .seg button:active, .sr-kinds button:active, .hp-tabs button:active, .graph-tabs button:active, .dock-seg button:active { transform: scale(.96); }
+.pick:active, .ipod-chip:active, .seg button:active, .sr-kinds button:active, .hp-tabs button:active, .graph-tabs button:active, .dock-seg button:active { transform: scale(var(--k-press)); }
 .menu [role=menuitem]:active { transform: scale(.985); }
 @media (hover: hover) and (pointer: fine) {
   .pick:hover .cover { transform: scale(1.04); }
@@ -342,7 +342,7 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
 @keyframes m-rise { from { opacity: 0; transform: translateY(10px); } }
 /* a press gives way a little */
 .btn, .chip, .ls-dbtn, .ls-icon, .sr-play { transition: transform .16s var(--m-ease); }
-.btn:active, .chip:active, .ls-dbtn:active, .ls-icon:active, .sr-play:active { transform: scale(.95); }
+.btn:active, .chip:active, .ls-dbtn:active, .sr-play:active { transform: scale(var(--k-press)); }
 @media (prefers-reduced-motion: reduce) {
   .ls-panel > *, .row-scroll > .card, .grid > .card, .home-plgrid > *, .home-picklist > li, .mood-cards > *, ol.tracks > li { animation: none !important; }
   .btn:active, .chip:active, .ls-dbtn:active, .ls-icon:active, .sr-play:active { transform: none; }

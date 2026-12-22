@@ -206,7 +206,7 @@ fun CarScreen(onExit: () -> Unit) {
 private fun CarButton(label: String, modifier: Modifier, height: Dp, bg: Color, ink: Color, on: Boolean? = null, onClick: () -> Unit = {}, icon: @Composable () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) .93f else 1f, spring(.55f, 700f), label = "carBtn")
+    val s by animateFloatAsState(if (pressed) KitTokens.PRESS else 1f, spring(.55f, 700f), label = "carBtn")
     Box(
         modifier.lively().height(height).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(28.dp)).background(bg)
             .semantics { contentDescription = label; role = Role.Button; if (on != null) stateDescription = if (on) "On" else "Off" }

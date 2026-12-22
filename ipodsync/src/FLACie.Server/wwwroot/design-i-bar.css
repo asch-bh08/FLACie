@@ -208,4 +208,4 @@ body.np-open .dl-activity { display: none; }
 .player .bar-controls .buttons > :is([data-pip="shuffle"], [data-pip="repeat"]):not(.on) { background: var(--k-glass, #ffffff0f); color: var(--ink-2, var(--ink)); }
 .player .bar-controls .buttons > :is([data-pip="shuffle"], [data-pip="repeat"]):not(.on):hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
 .player .bar-controls .buttons > :is(.icon-btn, .play) { transition: transform .12s, background-color .15s, filter .15s; }
-.player .bar-controls .buttons > :is(.icon-btn, .play):active { transform: scale(.92); filter: brightness(1.2); }
+.player .bar-controls .buttons > :is(.icon-btn, .play):active { transform: scale(var(--k-press-icon)); filter: brightness(1.2); }

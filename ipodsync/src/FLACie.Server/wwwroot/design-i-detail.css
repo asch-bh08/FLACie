@@ -58,14 +58,14 @@ a.detail-shuffle { text-decoration: none; }
    button. Play alone wears the cover's colour (--np-accent from the header). */
 .page-buttons{display:flex;gap:8px;align-items:flex-start;margin:14px 0 4px;padding-bottom:20px;width:100%;max-width:520px}
 .page-buttons button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.page-buttons button:disabled{cursor:default;opacity:.55}
+.page-buttons button:disabled{cursor:default;opacity: var(--k-disabled)}
 .pb-play{flex:1 1 auto;min-width:96px;max-width:170px;height:50px;border:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
  background:var(--np-accent,var(--accent));color:var(--np-accent-fg,#140d0a);font-weight:700!important;font-size:16px!important;
  box-shadow:0 8px 22px color-mix(in srgb,var(--np-accent,var(--accent)) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .12s}
-.pb-play:active{transform:scale(.97)}
+.pb-play:active{transform: scale(var(--k-press))}
 .pb-sq{position:relative;flex:none;width:50px;height:50px;border-radius:14px;display:grid;place-items:center;color:var(--ink);
  background:color-mix(in srgb,var(--ink) 12%,transparent);border:0;transition:transform .12s,background .2s}   /* (3u7: the phone's RoundButton: plain, no cover tint or rim) */
-.pb-sq:active{transform:scale(.94)}
+.pb-sq:active{transform: scale(var(--k-press))}
 .pb-sq.on{background:color-mix(in srgb,var(--np-accent,var(--accent)) 30%,transparent)}
 .pb-sq > i{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font:600 10.5px/1.2 var(--sans);font-style:normal;color:var(--fg-dim,#a7a39b);white-space:nowrap;pointer-events:none}
 .pb-dl.done{color:var(--np-accent,var(--accent))}

@@ -130,7 +130,7 @@ public class DjHomeTests : IDisposable
         Assert.False(first.Enabled);
         Assert.Equal(new DjHome("http://home.test:8080", null, "", false), r.Dj.Where(r.Me));
         answer.SetResult();
-        await Until(() => r.Dj.Where(r.Me)?.Reachable == true);
+        await Until(() => r.Dj.Where(r.Me)?.Reachable == true && Volatile.Read(ref changed) > 0);   // (the word that it changed comes last)
         var st = r.Dj.Settings(r.Me);
         Assert.True(st.Enabled); Assert.Equal(DjChatty.Rare, st.Chatty); Assert.False(st.Playlists["jf-pl"]);
         Assert.True(r.Dj.VoiceReadyFor(r.Me)); Assert.True(r.Dj.VoiceReady);   // the home server's Cloudflare, not this PC's (none here)

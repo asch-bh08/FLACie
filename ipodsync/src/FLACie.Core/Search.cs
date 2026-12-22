@@ -82,13 +82,15 @@ public static class SearchRank
         // "will i am": no single word, but the typed letters run on through a dotted name
         if (total < 0 && q.Glued.Length >= 4 && (Runs(d.Artist, q.Glued) || Runs(d.Title, q.Glued) || Runs(d.Album, q.Glued))) total = 6 * q.Tokens.Length;
         if (total <= 0) return 0;
-        var title = d.TitleGlue; var both = d.ArtistGlue + d.TitleGlue; var both2 = d.TitleGlue + d.ArtistGlue;
+        var title = d.TitleGlue;
         if (title == q.Glued) total += 60;
-        else if (both == q.Glued || both2 == q.Glued) total += 50;
+        else if (Joined(d.ArtistGlue, title, q.Glued) || Joined(title, d.ArtistGlue, q.Glued)) total += 50;
         else if (title.StartsWith(q.Glued, StringComparison.Ordinal)) total += 25;
         else if (d.ArtistGlue == q.Glued) total += 20;
         return total;
     }
+
+    static bool Joined(string a, string b, string glued) => a.Length + b.Length == glued.Length && glued.StartsWith(a, StringComparison.Ordinal) && glued.EndsWith(b, StringComparison.Ordinal);
 
     /// <summary>Some run of whole words, written together, spells [glued] ("will" "i" "am" against the words of "Will I Am").</summary>
     static bool Runs(string[] words, string glued)
@@ -129,14 +131,16 @@ public static class SearchRank
         if (a[0] != b[0]) return false; // slips of the finger rarely change the first letter
         var max = a.Length >= 9 ? 2 : 1;
         if (Math.Abs(a.Length - b.Length) <= max && Distance(a, b, max) <= max) return true;
-        return b.Length > a.Length && Distance(a, b[..a.Length], max) <= max;
+        return b.Length > a.Length && Distance(a, b.AsSpan(0, a.Length), max) <= max;
     }
 
     /// <summary>Damerau-Levenshtein distance, giving up once it passes [limit].</summary>
-    public static int Distance(string a, string b, int limit)
+    public static int Distance(ReadOnlySpan<char> a, ReadOnlySpan<char> b, int limit)
     {
         if (Math.Abs(a.Length - b.Length) > limit) return limit + 1;
-        var prev2 = new int[b.Length + 1]; var prev = new int[b.Length + 1]; var cur = new int[b.Length + 1];
+        // (thousands of words are compared for one search with a typo in it: no memory taken for any of them)
+        var w = b.Length + 1; Span<int> rows = w <= 64 ? stackalloc int[3 * w] : new int[3 * w];
+        var prev2 = rows[..w]; var prev = rows.Slice(w, w); var cur = rows[(2 * w)..];
         for (var j = 0; j <= b.Length; j++) prev[j] = j;
         for (var i = 1; i <= a.Length; i++)
         {
@@ -149,7 +153,7 @@ public static class SearchRank
                 cur[j] = v; if (v < rowMin) rowMin = v;
             }
             if (rowMin > limit) return limit + 1;
-            (prev2, prev, cur) = (prev, cur, prev2);
+            var t = prev2; prev2 = prev; prev = cur; cur = t;
         }
         return prev[b.Length];
     }
@@ -159,22 +163,39 @@ public static class SearchRank
     /// among close matches (owner, 3 Dec: "golddust" gave Danny Brown's "Golddust" above their own favourite "Gold Dust" by DJ Fresh).</summary>
     public static List<T> Rank<T>(IEnumerable<T> items, Func<T, Doc> doc, string query, int take, int enough = 4, Func<T, int>? boost = null)
     {
+        var list = items as IList<T> ?? items.ToList();
+        return Best(Hits(list, doc, query, enough), take, boost == null ? null : i => boost(list[i])).Select(i => list[i]).ToList();
+    }
+
+    /// <summary>Where in [list] the matches are, and how good each is: the part of a search that looks at everything (<see cref="Library"/> keeps it).</summary>
+    public static (int At, int Score)[] Hits<T>(IList<T> list, Func<T, Doc> doc, string query, int enough = 4)
+    {
         var q = new Query(query);
         if (q.Empty) return [];
-        var list = items as IList<T> ?? items.ToList();
         var hits = Run(list, doc, q, false);
-        if (hits.Count < enough) hits = Run(list, doc, q, true);
-        if (boost != null) hits = hits.Select(h => (h.item, h.score + Math.Clamp(boost(h.item), 0, MaxBoost))).ToList();
-        return hits.OrderByDescending(h => h.score).Take(take).Select(h => h.item).ToList();
+        return [.. hits.Count < enough ? Run(list, doc, q, true) : hits];
+    }
+
+    /// <summary>The best [take] of <see cref="Hits"/>, best first, each lifted by its [boost].</summary>
+    public static List<int> Best((int At, int Score)[] hits, int take, Func<int, int>? boost = null)
+    {
+        IEnumerable<(int At, int Score)> h = hits;
+        if (boost != null)
+        {
+            // only a song that the most it can be lifted would bring among the best is asked about ("song" matches a whole library)
+            var least = hits.Length <= take ? 0 : hits.Select(x => x.Score).OrderDescending().ElementAt(take - 1) - MaxBoost;
+            h = hits.Where(x => x.Score >= least).Select(x => (x.At, x.Score + Math.Clamp(boost(x.At), 0, MaxBoost)));
+        }
+        return h.OrderByDescending(x => x.Score).Take(take).Select(x => x.At).ToList();
     }
 
     /// <summary>The most a person's own song is lifted: enough to pass a slightly better match by a stranger, not an exact title over a word start.</summary>
     public const int MaxBoost = 40;
 
-    static List<(T item, int score)> Run<T>(IList<T> list, Func<T, Doc> doc, Query q, bool fuzzy)
+    static List<(int, int)> Run<T>(IList<T> list, Func<T, Doc> doc, Query q, bool fuzzy)
     {
-        var res = new List<(T, int)>();
-        foreach (var it in list) { var s = Score(q, doc(it), fuzzy); if (s > 0) res.Add((it, s)); }
+        var res = new List<(int, int)>();
+        for (var i = 0; i < list.Count; i++) { var s = Score(q, doc(list[i]), fuzzy); if (s > 0) res.Add((i, s)); }
         return res;
     }
 

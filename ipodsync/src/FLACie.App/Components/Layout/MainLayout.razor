@@ -5,7 +5,7 @@
 @inject PageFrame Frame
 @* the Explore pages keep the side menu like every other page (owner, overhaul 9 Nov: one frame everywhere); the ☰ folds it to icons there too *@
 @* ONE APP 1k: the one frame. The page says its type (Frame.razor); a Full screen page has none of the bars *@
-<div class="app @(collapsed ? "collapsed" : "") frame-@(Frame.Type.ToString().ToLowerInvariant())">
+<div class="app @(collapsed ? "collapsed" : "") @(AtHome ? "at-home" : "") frame-@(Frame.Type.ToString().ToLowerInvariant())">
     <TopBar Full="false" MenuOpen="false" OnMenu="Burger" />
     <nav class="rail" aria-label="Main" id="main-rail">
         @* design I: a short menu. Search holds what Explore was (browse when nothing is typed), Import is on Playlists, Downloads is in the Dashboard (administrators) *@
@@ -38,6 +38,7 @@
     <DjBar />
     <DjHelper />
     <PlayerBar />
+    <MakeVersionSheet />
     <ToastHost />
     <InviteNotice />
 </div>
@@ -52,6 +53,8 @@
         // Server admin were both lit); the phone's bottom bar, which has no More, still lights the tab (kit.css)
         return Extras.Any(x => path.StartsWith(x, StringComparison.OrdinalIgnoreCase)) ? "active via-extra" : "active";
     }
+    // Home itself, not its tab: a class here is far cheaper than asking the whole page with :has() at every style pass (3g1, 22 Dec)
+    bool AtHome => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Length == 0;
     static readonly string[] Extras = ["/dashboard", "/admin", "/headphones", "/import", "/car", "/radio"];
     // on a PC the ☰ folds the side menu down to its icons (and back), on every page; the choice is kept in this browser
     bool collapsed;

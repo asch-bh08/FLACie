@@ -33,15 +33,17 @@ public static class LiveFeed
             }
             using (now.Owner)
             {
-                IcyMetaReader? body = null; List<(long At, string Meta)>? early = lost is null ? null : []; var held = new MemoryStream();
+                IcyMetaReader? body = null; List<(long At, string Meta)>? early = lost is null ? null : []; var held = new MemoryStream(); DateTime? since = null;
                 body = new IcyMetaReader(now.Body, now.MetaInt, t => onTitle(t, body!.LastUrl), m => { if (early is not null) early.Add((body!.AudioBytes, m)); else tape.Say(m); });
                 try
                 {
                     while (true)
                     {
                         var read = body.ReadAsync(buf, ct).AsTask();
-                        // while the old stretch comes in, a short pause says it is all here
-                        if (await Task.WhenAny(read, Task.Delay(early is null || held.Length == 0 ? limit : LiveEdge.Quiet, ct)) != read)
+                        // while the old stretch comes in, a short pause says it is all here, or the time a first listener waits for it: a station that
+                        // sends its pieces close together never pauses, and the sound stayed away for 15 s with 10 in hand (22 Dec, 2c9)
+                        var left = since is { } s0 ? s0 + LiveEdge.Longest - DateTime.UtcNow : TimeSpan.Zero;
+                        if (await Task.WhenAny(read, Task.Delay(early is null || held.Length == 0 ? limit : left < TimeSpan.Zero ? TimeSpan.Zero : left < LiveEdge.Quiet ? left : LiveEdge.Quiet, ct)) != read)
                         {
                             _ = read.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
                             ct.ThrowIfCancellationRequested();
@@ -53,8 +55,9 @@ public static class LiveFeed
                         var n = await read;
                         if (n <= 0) break;
                         if (early is null) { tape.Add(buf.AsSpan(0, n)); continue; }
-                        held.Write(buf, 0, n);
-                        if (held.Length > 25 * tape.PerSec) { Join(held, early); early = null; if (over) return; }
+                        held.Write(buf, 0, n); since ??= DateTime.UtcNow;
+                        // the very place is in it already: on from there at once
+                        if (held.Length > 25 * tape.PerSec || tape.Follows(held.ToArray()) is not null) { Join(held, early); early = null; if (over) return; }
                     }
                     if (early is not null && held.Length > 0) Join(held, early);
                 }

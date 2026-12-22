@@ -298,7 +298,7 @@
                         <ol class="upnext">
                             <li class="q-divider q-now-head">Now playing</li>
                             <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span><em class="eq @(Player.Playing ? "on" : "")" role="img" aria-label="Now playing"><i></i><i></i><i></i></em></div></li>
-                            @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : 300).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; }
+                            @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : queueShown).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; var moreComing = !queueAll && upTotal > upNext.Count && queueShown < QueueRows; queueMarked = moreComing; }
                             @if (upTotal > 0 && !(Player.AutoplayFrom >= 0 && upNext.Count > 0 && upNext[0].Item1 >= Player.AutoplayFrom)) { <li class="q-divider q-next-head">Up next · @upTotal @(upTotal == 1 ? "song" : "songs")</li> }
                             @for (var k = 0; k < upNext.Count; k++)
                             {
@@ -321,7 +321,8 @@
                                     }
                                 </li>
                             }
-                            @if (upTotal > upNext.Count) { <li class="q-more"><button class="btn ghost" @onclick="() => queueAll = true">Show all @upTotal songs still to come</button></li> }
+                            @if (moreComing) { <li class="q-mark" aria-hidden="true" @key="@("mark" + queueShown)" @ref="queueMark"></li> }
+                            @if (upTotal > upNext.Count && !moreComing) { <li class="q-more"><button class="btn ghost" @onclick="() => queueAll = true">Show all @upTotal songs still to come</button></li> }
                             @if (shownAuto)
                             {
                                 @* the autoplay part of the queue: songs being fetched for it are listed under the ones already there *@
@@ -341,6 +342,7 @@
                             }
                             @* the songs already played (owner, 12 Nov: the whole playlist; 10 Dec: "…"): after what is to come, the latest first, dimmed; a tap plays from there *@
                             @{ var before = Player.PlayedBefore().Reverse().ToList(); }
+                            @if (moreComing) { before = []; }
                             @if (before.Count > 0) { <li class="q-divider q-played-head">Played · @before.Count @(before.Count == 1 ? "song" : "songs")</li> }
                             @foreach (var (bi, b) in before)
                             {
@@ -538,10 +540,11 @@
     }
 
     // the "..." menu: closes on a click anywhere outside it or Escape (flacie.watchOutside calls Dismiss)
-    bool more, plOpen, nopeOpen, djOpen, remixOpen, opts, soundOpen, eqOpen; string moreAt = "w";
+    [Inject] MakeVersion Versions { get; set; } = default!;
+    bool more, plOpen, nopeOpen, djOpen, opts, soundOpen, eqOpen; string moreAt = "w";
     // one sub-menu open at a time, so the menu never grows past the screen
     bool rateOpen, speedOpen, sleepOpen;
-    void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = remixOpen = rateOpen = speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
+    void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
     async Task Sleep(Task work) { await work; CloseMore(); }
     [Inject] JellyfinClient RateJf { get; set; } = default!;
     // as RatingMenu: kept in the profile and written to Jellyfin when the song is a Jellyfin one (best effort)
@@ -553,7 +556,7 @@
     [JSInvokable] public void Dismiss() => InvokeAsync(() => { CloseMore(); StateHasChanged(); });
     async Task ToggleMore(string at)
     {
-        more = !(more && moreAt == at); moreAt = at; plOpen = nopeOpen = djOpen = remixOpen = rateOpen = speedOpen = sleepOpen = false;
+        more = !(more && moreAt == at); moreAt = at; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = false;
         if (more && self is not null) { try { await Js.InvokeVoidAsync("flacie.watchOutside", ".np-more." + at, self); } catch (Exception) { } }
         else { try { await Js.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { } }
     }
@@ -586,7 +589,7 @@
         try { await Js.InvokeVoidAsync("flacie.npGo", "/car"); } catch (Exception) { await OnClose.InvokeAsync(); Nav.NavigateTo("/car"); }
     }
     string newName = "";
-    // New playlist from More's Add to playlist… (as on the phone: named here, made with this song in it)
+    // New playlist from More's Add to playlist (as on the phone: named here, made with this song in it)
     void NewPlaylist(Track t)
     {
         if (string.IsNullOrWhiteSpace(newName)) return;
@@ -687,7 +690,7 @@
                     <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button>
                     @{ var plSong = LiveRadio.SongOf(t, onAir, Lib); }
                     @if (plSong is not null) {
-                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
+                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist" title="Add to playlist"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
                     }
                 </div>
                 @if (plOpen && LiveRadio.SongOf(t, onAir, Lib) is { } plTo)
@@ -732,8 +735,7 @@
                 @* the remix studio, as in a song row's menu (owner, 13 Dec, 1b0: "…") *@
                 @if (Services.GetService(typeof(IRemix)) is IRemix rx && rx.CanMake(Session, t))
                 {
-                    <button role="menuitem" class="has-sub" aria-expanded="@(remixOpen ? "true" : "false")" @onclick="() => Sub(ref remixOpen)"><Icon Name="sliders" Size="20" />Make a version… <span aria-hidden="true" class="chev">›</span></button>
-                    @if (remixOpen) { <RemixMenu Remix="rx" Session="Session" Player="Player" Song="t" OnDone="CloseMore" /> }
+                    <button role="menuitem" @onclick="() => { CloseMore(); Versions.Open(t); }"><Icon Name="sliders" Size="20" />Make a version</button>
                 }
                 <small class="nps-label">Playback</small>
                 <button role="menuitem" class="has-sub" aria-expanded="@(speedOpen ? "true" : "false")" @onclick="() => Sub(ref speedOpen)"><Icon Name="gauge" Size="20" />Speed <small class="menu-val">@SpeedPolicy.Label(Player.Speed)</small> <span aria-hidden="true" class="chev">›</span></button>
@@ -821,6 +823,11 @@
     void PeekKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") OpenQueue(); }
     bool panelOpen;
     string? tabSaved;
+    // the player opens with the rows that can be seen, and the next ones are put in as the list is scrolled towards them, up to 300; then "Show all" asks
+    // for the rest (22 Dec, 3g1: 300 rows at once kept the player from being drawn for most of a second)
+    const int QueueRows = 300, QueueStep = 40; int queueShown = QueueStep;
+    ElementReference queueMark; bool queueMarked; int queueWatched;
+    [JSInvokable] public Task More() => InvokeAsync(() => { if (queueShown >= QueueRows) return; queueShown += QueueStep; StateHasChanged(); });
     bool queueAll;
     // Swap sides, remembered in the browser and, for this sign-in, on the server too: the player is drawn on the right side from its first frame
     // (it used to open the other way round and jump; owner's recording, 13 Nov)
@@ -856,6 +863,8 @@
             tabSaved = panelOpen ? tab : "";
         }
         else if ((panelOpen ? tab : "") is var nowTab && nowTab != tabSaved) { tabSaved = nowTab; try { await Js.InvokeVoidAsync("flacie.stash", "flacie.nptab", nowTab); } catch (Exception) { } }
+        if (!queueMarked || tab != "queue") queueWatched = 0;
+        else if (queueWatched != queueShown && self is not null) { queueWatched = queueShown; try { await Js.InvokeVoidAsync("flacie.nearEnd", queueMark, self); } catch (Exception) { } }
         if (shownTab != tab) { shownTab = tab; try { await Js.InvokeVoidAsync("flacie.panelTop"); } catch (Exception) { } }
         if (Player.Current is not { } t) return;
         // the player's colour comes from the cover: read once per cover in the browser (flacie.js npAccent)

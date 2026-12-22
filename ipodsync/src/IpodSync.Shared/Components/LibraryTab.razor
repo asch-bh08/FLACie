@@ -70,7 +70,7 @@
                             <td class="tight">
                                 @if (State.CanWrite)
                                 {
-                                    <button class="rowbtn" title="Add to a playlist" @onclick:stopPropagation="true" @onclick="() => { Select(t); _showPlaylistPick = true; }"><Icon Name="playlists" Size="15" /></button>
+                                    <button class="rowbtn" title="Add to playlist" @onclick:stopPropagation="true" @onclick="() => { Select(t); _showPlaylistPick = true; }"><Icon Name="playlists" Size="15" /></button>
                                 }
                             </td>
                         </tr>
@@ -94,7 +94,7 @@
                         <button class="btn primary" @onclick="() => Play(t)"><Icon Name="play" Size="15" /> @(Player.IsCurrent(t) && Player.Player.IsPlaying ? "Playing" : "Play")</button>
                         @if (State.CanWrite && !removing)
                         {
-                            <button class="btn" title="Add to a playlist" @onclick="() => _showPlaylistPick = !_showPlaylistPick"><Icon Name="playlists" Size="15" /></button>
+                            <button class="btn" title="Add to playlist" @onclick="() => _showPlaylistPick = !_showPlaylistPick"><Icon Name="playlists" Size="15" /></button>
                         }
                     </div>
                 </div>
@@ -124,7 +124,7 @@
                         <button class="btn small primary" @onclick="SaveFields" disabled="@(!FieldsChanged(t))">Queue edit</button>
                         @if (State.PendingFields(t.Id) is not null)
                         {
-                            <button class="linkish" @onclick="() => UndoFields(t)">undo</button>
+                            <button class="linkish" @onclick="() => UndoFields(t)">Undo</button>
                         }
                     </div>
 

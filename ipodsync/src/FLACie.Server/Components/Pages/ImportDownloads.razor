@@ -37,7 +37,7 @@ else
                     <Cover ArtKey="@(t?.ArtKey)" Size="48" />
                     <span class="imp-dl-song"><b>@s.Title</b><small>@s.Artist@(j?.Source is { Length: > 0 } src ? " · " + src : "")</small>@if (failed && (s.Message ?? j?.Message) is { } why) { <small class="imp-dl-why">@why</small> }</span>
                     <span class="imp-dl-chip @(failed ? "bad" : s.State is "owned" or "done" ? "ok" : "")">@s.Says(j)</span>
-                    @if (failed) { <button class="k-btn-sm" @onclick="() => Retry(song)">Retry</button> }
+                    @if (failed) { <button class="k-btn-sm" @onclick="() => Retry(song)">Try again</button> }
                 </li>
             }
         }

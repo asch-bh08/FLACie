@@ -47,7 +47,7 @@ test('S10: on live radio, Add to playlist puts in the song on air, not the stati
   await page.getByRole('button', { name: 'More options' }).first().click();
   const menu = page.getByRole('menu', { name: 'More for this song' });
   await expect(menu).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'Add to playlist…' }).click();
+  await menu.getByRole('menuitem', { name: 'Add to playlist' }).click();
   // the choice: a new playlist by name, or one of the account's own
   const name = 'Sweep S10 ' + Date.now().toString(36);
   await menu.getByRole('textbox', { name: 'New playlist name' }).fill(name);

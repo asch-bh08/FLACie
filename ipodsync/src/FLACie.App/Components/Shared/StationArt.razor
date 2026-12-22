@@ -26,6 +26,8 @@
     {
         arts = Pick(Songs ?? AppHost.Radio?.Peek(Query)?.FirstOrDefault()?.Songs);
         if (arts.Count >= 4 || Songs is not null || AppHost.Radio is not { } r || Query.Length == 0) return;
+        // (the page as the server first draws it never waits: making one asks for lists online, up to 40 seconds, 22 Dec, 3g1)
+        if (!RendererInfo.IsInteractive) return;
         // not made yet: wait for it (Warm has started it) and fill in
         try
         {

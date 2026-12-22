@@ -72,12 +72,15 @@
   const ITEM = [{ opacity: 0, transform: "translateY(10px) scale(.86)" }, { opacity: 1, transform: "scale(1.018)", offset: .6 }, { opacity: 1, transform: "none" }];
   let arriveAt = 0;
   M.arrivals = 0; M.units = [];
-  const choreo = () => {
+  // [gone]: how long ago (ms) this same page began to arrive: its new copy goes on from there
+  const choreo = (gone = 0) => {
     arriveAt = 0;
     if (!on()) return;
     const main = document.querySelector("main.content");
     if (!main || retro(location.pathname) || main.querySelector(":scope > .home-hero, :scope > .home")) return;
-    if (M.land?.(main)) { M.arrivals++; return; }   // (a page with a big cover: moves.js lands its name, buttons and songs)
+    if (gone) for (const a of main.getAnimations({ subtree: true })) if (a.animationName && ENTER.test(a.animationName)) a.cancel();
+    if (gone && landed) return;
+    if (landed = !!M.land?.(main)) { M.arrivals++; return; }   // (a page with a big cover: moves.js lands its name, buttons and songs)
     const units = [], walked = [];
     const walk = (el, depth) => {
       const kids = [...el.children].filter(c => !c.matches("script, style, template, link, .m-ghost, .m-pill"));
@@ -98,13 +101,20 @@
     let t = 0;
     for (const [el, item] of shown) {
       quiet(el);
-      el.animate(M.dir && item ? [{ transform: `translateX(${M.dir * Math.min(innerWidth * .5, 90 + t * 1.6)}px)` }, { transform: "none" }] : item ? ITEM : PART, { duration: item ? 560 : 520, delay: Math.min(t, 350), easing: ease, fill: "backwards" }).id = "m-in";
+      const len = (item ? 560 : 520) + Math.min(t, 350); if (gone >= len) { t += item ? 18 : 60; continue; }
+      const a = el.animate(M.dir && item ? [{ transform: `translateX(${M.dir * Math.min(innerWidth * .5, 90 + t * 1.6)}px)` }, { transform: "none" }] : item ? ITEM : PART, { duration: item ? 560 : 520, delay: Math.min(t, 350), easing: ease, fill: "backwards" });
+      a.id = "m-in";
+      if (gone) a.currentTime = gone;
       t += item ? 18 : 60;
     }
-    M.arrivals++; M.units = shown.map(([el]) => el);
+    if (!gone) M.arrivals++; M.units = shown.map(([el]) => el);
   };
-  // the first page of a visit: Blazor puts the page in afresh as it starts (over the copy drawn by the server), and that is when it arrives
-  let firstUntil = performance.now() + 15000;
+  // the first page of a visit: it arrives as the server drew it, and when Blazor puts it in afresh a moment later the arrival goes on from where it was
+  // (it began again: a page already there went away and came back half a second later, 22 Dec, 3g1). A page that was still empty arrives then.
+  let firstUntil = performance.now() + 15000, firstAt = 0, firstText = 0, landed = false;
+  const textOf = () => document.querySelector("main.content")?.textContent.trim().length ?? 0;
+  const first = () => { if (!firstUntil || firstAt || !(firstText = textOf())) return; firstAt = performance.now(); choreo(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", first); else first();
 
   // ---- page changes: around every change of address (a link, NavigationManager, Back / Forward), not the #now-playing that only opens the player ----
   let path = location.pathname, heroFrom = null, heroAt = 0;
@@ -533,7 +543,7 @@
     }
     if (arrive) {
       const now = performance.now();
-      if (firstUntil && now < firstUntil) { firstUntil = 0; choreo(); }
+      if (firstUntil && now < firstUntil) { firstUntil = 0; choreo(firstAt && textOf() < firstText * 1.5 ? now - firstAt : 0); }
       else if (arriveAt && now - arriveAt < 1500) choreo();
     }
     if (firstUntil && performance.now() > firstUntil) firstUntil = 0;

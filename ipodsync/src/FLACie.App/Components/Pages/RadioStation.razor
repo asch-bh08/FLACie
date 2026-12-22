@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits UserComponent
 @inject IDownloads Downloads
+@inject IJSRuntime Js
 @using FLACie.Core
 @* One themed station (owner, 12 Dec: the canvas's page 3, approved): the cover, "…", Play, Save as playlist,
    Only songs I have, then what's coming up. Your library's songs play from the file; the rest stream and save in lossless where this server downloads. *@
@@ -16,7 +17,7 @@
     else
     {
         var have = st.Songs.Count(w => Lib.Find(w.Title, w.Artist) is not null);
-        <header class="radio-station-head">
+        <header class="radio-station-head" @ref="headEl">
             <StationArt Query="@Seed" Name="@st.Name" Songs="st.Songs" Big="true" />
             <div class="radio-station-text">
                 <h1 class="k-title">@st.Name</h1>
@@ -60,6 +61,17 @@
         if (AppHost.Radio?.Peek(Uri.UnescapeDataString(Seed)) is { Count: > 0 } kept) { stations = kept; st = kept[0]; return; }
         stations = AppHost.Radio is { } r ? await r.Themed(Session, Lib, Uri.UnescapeDataString(Seed), CancellationToken.None) : [];
         st = stations.FirstOrDefault();
+    }
+
+    // the page wears the station's colour: its first cover's, as an album's page does (3u8)
+    ElementReference headEl; string? headFor;
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (st is null || headFor == st.Id) return;
+        headFor = st.Id;
+        var w = RadioStations.CoverPicks(st.Songs, 4).FirstOrDefault();
+        if (w is null || ((Lib.Find(w.Title, w.Artist) is { } t ? Art.KeyFor(t) : null) ?? Art.LookupKey(w.Artist, "", w.Title)) is not { } key) return;
+        try { await Js.InvokeVoidAsync("flacie.npAccent", headEl, "/art/" + Uri.EscapeDataString(CoverOverrides.Map(key) ?? key)); } catch (Exception) { }
     }
 
     bool Playing => st is not null && Player.Context == st.Name && Player.Playing;

@@ -19,6 +19,7 @@ const { chromium } = createRequire(path.join(smoke, 'package.json'))('@playwrigh
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const pub = path.resolve(arg('pub', path.join(smoke, '.pub-smoke'))), CPU = +arg('cpu', 4), phone = arg('size', 'desktop') === 'phone';
 const PAGES = arg('pages', '/,/library,/songs,/albums,/artists,/artist/Hires%20Lab,/favorites,/recent,/radio,/devices,/settings').split(',').map((p) => p.replace(/^[A-Z]:.*?\/Git\//i, '/'));   // (Git Bash turns / into its own folder)
+//   --anims: also which style animations run while the page scrolls (how many, name, where, tied to time or to scrolling)
 const rules = process.argv.includes('--rules');
 const port = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const M = await port(), W = await port(), X = await port(), mock = `http://127.0.0.1:${M}`, base = `http://127.0.0.1:${W}`, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-scroll-'));
@@ -51,6 +52,7 @@ for (const p of PAGES) {
     for (const s of document.styleSheets) try { walk(s); } catch { } return n; }, arg('drop'));
   await page.waitForTimeout(400);
   const tall = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  if (process.argv.includes('--anims')) for (const l of await page.evaluate(() => { const m = {}; for (const a of document.getAnimations()) { if (a.playState !== 'running') continue; const t = a.effect?.target, n = `${a.animationName || a.transitionProperty || 'script'} on ${a.effect?.pseudoElement ?? ''}${t?.tagName.toLowerCase()}.${String(t?.getAttribute?.('class') ?? '').split(' ').slice(0, 2).join('.')} (${a.timeline instanceof DocumentTimeline ? 'time' : 'scroll'}: ${[...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !/^(offset|easing|composite|computedOffset)$/.test(k)).join(' ')})`; m[n] = (m[n] ?? 0) + 1; } return Object.entries(m).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `   ${v} x ${k}`); })) console.log(l);
   if (tall < 100) { console.log(`${p.padEnd(22)}nothing to scroll`); continue; }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
   await page.evaluate(() => { const g = (window.__g = { f: [], l: 0, on: true }); let t = performance.now(); const tick = (n) => { g.f.push(n - t); t = n; if (g.on) requestAnimationFrame(tick); }; requestAnimationFrame((n) => { t = n; requestAnimationFrame(tick); });

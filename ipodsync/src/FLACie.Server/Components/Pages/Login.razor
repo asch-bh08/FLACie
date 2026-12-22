@@ -5,103 +5,94 @@
 
 <PageTitle>Sign in · FLACie</PageTitle>
 
-<main class="login">
-    <div class="login-card">
-        <div class="brand"><Logo Size="46" Class="big" /></div>
-        @* the new look (owner, 30 Nov: "…"): a title in the type roles, the card frosted over slow colour *@
-        <h1 class="login-title">Your music, <i>everywhere</i></h1>
-        <p class="lede">FLACie plays the music on your Jellyfin server@(AllowNas ? " or your NAS" : ""). Sign in once: your playlists and settings follow you to the FLACie app on your phone and PC.</p>
-
-        @if (!string.IsNullOrEmpty(Error))
+@* Signing in (3r2, mockup D, picked 22 Dec): coloured covers drift behind (drawn, never the library's own: nobody is signed in yet) and the ways in rise
+   from the bottom; each step after that is one clean page. data-step says which one shows (signin.css): start, server (only where the server isn't
+   fixed), code, and the NAS form; the password step is the form's own <details>, so it opens without any script. *@
+<main class="si" id="si" data-step="@(Tab == "nas" && AllowNas ? "nas" : "start")">
+    <div class="si-wall" aria-hidden="true"><div>@for (var half = 0; half < 2; half++) { <div>@for (var i = 0; i < 48; i++) { <i style="@Tile(i)"></i> }</div> }</div></div>
+    <section class="si-sheet">
+        @if (Tab == "nas" && AllowNas)
         {
-            <p class="form-error" role="alert">@Error</p>
-        }
-
-        @* where the music is, named (owner, 5 Dec: "…": Jellyfin is what the app is). One card per way in, with its icon and what it is;
-           with no NAS sign-in on this server the Jellyfin card stands alone and says so *@
-        <div class="login-src" role="@(AllowNas ? "tablist" : null)" aria-label="Where your music is">
-            <a href="/login" class="src @(Tab != "nas" ? "on" : "")" role="@(AllowNas ? "tab" : null)" aria-selected="@(AllowNas ? (Tab != "nas").ToString().ToLowerInvariant() : null)">
-                <span class="src-ic"><Icon Name="jellyfin" Size="24" /></span><span class="src-text"><b>Jellyfin</b><small>Your music server</small></span>
-            </a>
-            @if (AllowNas)
-            {
-                <a href="/login?tab=nas" class="src @(Tab == "nas" ? "on" : "")" role="tab" aria-selected="@((Tab == "nas").ToString().ToLowerInvariant())">
-                    <span class="src-ic"><Icon Name="folder" Size="24" /></span><span class="src-text"><b>NAS</b><small>Music on a network drive</small></span>
-                </a>
-            }
-        </div>
-
-        @if (Tab != "nas")
-        {
-            <section id="qc" class="qc" hidden>
-                <p>Enter this code in a Jellyfin app you're signed in to (Settings &gt; Quick Connect):</p>
-                <p class="qc-code" id="qc-code"></p>
-                <button type="button" class="btn ghost" id="qc-cancel">Cancel</button>
-            </section>
-            <form method="post" action="/auth/jellyfin" class="form" id="jf-form">
+            <a class="si-back" href="@Here("")" aria-label="Back" title="Back"><Icon Name="back" Size="24" /></a>
+            <h1>Your <i>NAS</i></h1>
+            @Refused
+            <form method="post" action="/auth/nas">
                 <input type="hidden" name="return" value="@Back" />
-                @if (FixedServer is null)
-                {
-                    <label for="server">Jellyfin server</label>
-                    <input id="server" name="server" type="url" inputmode="url" autocomplete="url" placeholder="https://jellyfin.example.com" required />
-                }
-                <button type="button" class="btn primary" id="qc-start"><Icon Name="jellyfin" Size="20" />Sign in with Jellyfin</button>
-                <p class="hint login-how">Quick Connect: you get a code to approve in any Jellyfin app you're signed in to. No password typed here.</p>
-                <details>
-                    @* a quiet button with the icon set's chevron (turned when open), not the browser's triangle (item 38) *@
-                    <summary class="login-more"><Icon Name="chevron-down" Size="18" />Use your Jellyfin username and password</summary>
-                    <label for="user">Username</label>
-                    <input id="user" name="user" autocomplete="username" autocapitalize="off" />
-                    <label for="password">Password</label>
-                    <input id="password" name="password" type="password" autocomplete="current-password" />
-                    <button type="submit" class="btn">Sign in</button>
-                </details>
-                <p class="form-error" id="qc-error" role="alert" hidden></p>
+                <label>Address<input name="host" placeholder="nas.local" required autocapitalize="off" /></label>
+                <label>Shared folder<input name="share" placeholder="Music" required autocapitalize="off" /></label>
+                <label><span>Folder inside it <small>if there is one</small></span><input name="folder" autocapitalize="off" /></label>
+                <label>Username<input name="user" autocomplete="username" autocapitalize="off" /></label>
+                <label>Password<input name="password" type="password" autocomplete="current-password" /></label>
+                <button type="submit" class="si-main">Sign in</button>
             </form>
-            <script>
-                (() => {
-                    const fixed = @((MarkupString)(FixedServer is null ? "null" : System.Text.Json.JsonSerializer.Serialize(FixedServer)));
-                    const $ = id => document.getElementById(id);
-                    let timer = null;
-                    const fail = m => { const e = $("qc-error"); e.textContent = m; e.hidden = false; $("qc").hidden = true; $("jf-form").hidden = false; };
-                    $("qc-start").addEventListener("click", async () => {
-                        const server = fixed ?? $("server").value.trim();
-                        if (!server) { $("server").focus(); return; }
-                        const r = await fetch("/auth/qc/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ server }) });
-                        const j = await r.json();
-                        if (!r.ok) return fail(j.error);
-                        $("qc-code").textContent = j.code.replace(/(\d{3})(\d{3})/, "$1 $2");
-                        $("qc").hidden = false; $("jf-form").hidden = true;
-                        timer = setInterval(async () => {
-                            const p = await fetch("/auth/qc/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ server: j.server, secret: j.secret }) });
-                            const q = await p.json();
-                            if (!p.ok) { clearInterval(timer); return fail(q.error); }
-                            if (q.done) { clearInterval(timer); location.href = @((MarkupString)System.Text.Json.JsonSerializer.Serialize(Back)); }
-                        }, 2500);
-                    });
-                    $("qc-cancel").addEventListener("click", () => { clearInterval(timer); $("qc").hidden = true; $("jf-form").hidden = false; });
-                })();
-            </script>
         }
         else
         {
-            <form method="post" action="/auth/nas" class="form">
+            <button type="button" class="si-back" id="si-back" aria-label="Back" title="Back"><Icon Name="back" Size="24" /></button>
+            <h1 class="on-start">Your music, <i>everywhere</i></h1>
+            <h1 class="on-server">Your Jellyfin <i>server</i></h1>
+            <h1 class="on-pass">Your <i>account</i></h1>
+            <h1 class="on-code">Enter this <i>code</i></h1>
+            @Refused
+            <p class="si-bad" id="qc-error" role="alert" hidden></p>
+            <div class="on-code" id="qc">
+                <p class="si-code" id="qc-code"></p>
+                <p>In a Jellyfin app you're signed in to: Settings, then Quick Connect.</p>
+                <p class="si-wait" role="status">Waiting for you</p>
+            </div>
+            <form method="post" action="/auth/jellyfin" id="jf-form">
                 <input type="hidden" name="return" value="@Back" />
-                <label for="host">NAS address</label>
-                <input id="host" name="host" placeholder="nas.local or the NAS address" required autocapitalize="off" />
-                <label for="share">Share</label>
-                <input id="share" name="share" placeholder="Music" required autocapitalize="off" />
-                <label for="folder">Music folder in the share <span class="opt">(optional)</span></label>
-                <input id="folder" name="folder" autocapitalize="off" />
-                <label for="nuser">Username</label>
-                <input id="nuser" name="user" autocomplete="username" autocapitalize="off" />
-                <label for="npass">Password</label>
-                <input id="npass" name="password" type="password" autocomplete="current-password" />
-                <button type="submit" class="btn primary">Sign in</button>
-                <p class="hint">Your profile is kept in a <code>.flacie</code> folder on the share.</p>
+                @if (FixedServer is null)
+                {
+                    <label class="on-server on-pass">Address<input id="server" name="server" type="url" inputmode="url" autocomplete="url" placeholder="https://jellyfin.example.com" required /></label>
+                }
+                <button type="button" class="si-main on-start on-server" id="qc-start">Sign in with Jellyfin</button>
+                <details open="@(Tab == "password")">
+                    <summary class="si-row"><Icon Name="artists" Size="24" />Username and password</summary>
+                    <label>Username<input id="user" name="user" autocomplete="username" autocapitalize="off" /></label>
+                    <label>Password<input id="password" name="password" type="password" autocomplete="current-password" /></label>
+                    <button type="submit" class="si-main">Sign in</button>
+                </details>
             </form>
+            @if (AllowNas) { <a class="si-row on-start" href="@Here("nas")"><Icon Name="folder" Size="24" />Music on a NAS</a> }
+            <button type="button" class="si-link on-code" id="si-pass">Use a password instead</button>
+            <button type="button" class="si-link on-pass" id="si-code">Use a code instead</button>
+            <script>
+                (() => {
+                    const fixed = @((MarkupString)(FixedServer is null ? "null" : System.Text.Json.JsonSerializer.Serialize(FixedServer)));
+                    const $ = id => document.getElementById(id), page = $("si"), typed = document.querySelector("#jf-form details");
+                    let timer = null, asked = 0;
+                    const fail = m => { const e = $("qc-error"); e.textContent = m; e.hidden = false; };
+                    const step = s => { asked++; clearInterval(timer); $("qc-error").hidden = true; typed.open = s === "pass"; page.dataset.step = s === "pass" ? "start" : s; };
+                    const code = async () => {
+                        const server = fixed ?? $("server").value.trim();
+                        if (!server) { step("server"); $("server").focus(); return; }
+                        const mine = ++asked; $("qc-start").disabled = $("si-code").disabled = true;
+                        try {
+                            const r = await fetch("/auth/qc/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ server }) }), j = await r.json();
+                            if (mine !== asked) return;
+                            if (!r.ok) return fail(j.error);
+                            step("code"); $("qc-code").textContent = j.code.replace(/(\d{3})(\d{3})/, "$1 $2");
+                            timer = setInterval(async () => {
+                                try {
+                                    const p = await fetch("/auth/qc/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ server: j.server, secret: j.secret }) }), q = await p.json();
+                                    if (page.dataset.step !== "code") return;
+                                    if (!p.ok) { step("start"); return fail(q.error); }
+                                    if (q.done) { clearInterval(timer); location.href = @((MarkupString)System.Text.Json.JsonSerializer.Serialize(Back)); }
+                                } catch { }   // (no network for a moment: the next one asks again)
+                            }, 2500);
+                        } catch { if (mine === asked) fail("FLACie can't be reached. Check your connection and try again."); }
+                        finally { $("qc-start").disabled = $("si-code").disabled = false; }
+                    };
+                    $("qc-start").addEventListener("click", code); $("si-code").addEventListener("click", code);
+                    $("si-back").addEventListener("click", () => step("start"));
+                    $("si-pass").addEventListener("click", () => { step("pass"); $("user").focus(); });
+                    typed.addEventListener("toggle", () => { if (typed.open && document.activeElement?.tagName !== "INPUT") $("user").focus(); });
+                    $("server")?.addEventListener("keydown", e => { if (e.key === "Enter" && !typed.open) { e.preventDefault(); code(); } });
+                })();
+            </script>
         }
-    </div>
+    </section>
 </main>
 
 @code {
@@ -112,4 +103,8 @@
     string Back => AuthEndpoints.LocalReturn(ReturnUrl);
     string? FixedServer => Config["FLACIE_JELLYFIN_URL"] is { Length: > 0 } s ? s : null;
     bool AllowNas => Config.GetValue("FLACIE_ALLOW_NAS_LOGIN", false);
+    string Here(string tab) => "/login" + (tab.Length > 0 || Back != "/" ? "?" : "") + string.Join('&', new[] { tab.Length > 0 ? "tab=" + tab : "", Back != "/" ? "returnUrl=" + Uri.EscapeDataString(Back) : "" }.Where(x => x.Length > 0));
+    RenderFragment? Refused => string.IsNullOrEmpty(Error) ? null : @<p class="si-bad" role="alert">@Error</p>;
+    static readonly int[] Hues = [8, 190, 262, 34, 150, 330, 215, 96], Shades = [34, 150, 330, 215, 96, 8, 190, 262];
+    static string Tile(int i) => $"background:linear-gradient({110 + i * 41 % 360}deg,hsl({Hues[(i * 5 + i / 8) % 8]} 55% 46%),hsl({Shades[(i * 3 + i / 8) % 8]} 48% 18%))";
 }

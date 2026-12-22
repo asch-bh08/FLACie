@@ -75,6 +75,34 @@ public class LiveEarTests
         public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false; public override long Length => 0; public override long Position { get; set; }
         public override void Flush() { } public override int Read(byte[] b, int o, int c) => throw new NotSupportedException(); public override long Seek(long o, SeekOrigin s) => 0; public override void SetLength(long v) { } public override void Write(byte[] b, int o, int c) { }
     }
+    // ten seconds at once, then a piece every 0.3 s and never a longer pause (22 Dec, 2c9: a frozen line of 3 s became 8 s of silence)
+    sealed class Steady(byte[] all, int atOnce) : Stream
+    {
+        int at;
+        public override async ValueTask<int> ReadAsync(Memory<byte> to, CancellationToken ct = default)
+        {
+            var most = 1000; if (at >= atOnce) { await Task.Delay(300, ct); most = 300; }
+            var n = Math.Min(Math.Min(to.Length, most), all.Length - at); all.AsMemory(at, n).CopyTo(to); at += n; return n;
+        }
+        public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false; public override long Length => 0; public override long Position { get; set; }
+        public override void Flush() { } public override int Read(byte[] b, int o, int c) => throw new NotSupportedException(); public override long Seek(long o, SeekOrigin s) => 0; public override void SetLength(long v) { } public override void Write(byte[] b, int o, int c) { }
+    }
+    [Theory]
+    [InlineData(12_000)]   // the new connection's old sound holds the place it stopped at
+    [InlineData(40_000)]   // it doesn't: the line was away for longer than that
+    public async Task A_station_that_never_pauses_is_heard_again_at_once(int from)
+    {
+        var all = new byte[90_000]; new Random(5).NextBytes(all);
+        var tape = new LiveTape(1000, "audio/mpeg", _ => ""); using var stop = new CancellationTokenSource(); DateTime? opened = null;
+        var run = LiveFeed.RunAsync(tape, new(new Source(all, 20_000), "audio/mpeg", 0, new MemoryStream()), _ =>
+        {
+            opened ??= DateTime.UtcNow;
+            return Task.FromResult<IcyStream.Opened?>(new(new Steady(all[from..], 10_000), "audio/mpeg", 0, new MemoryStream()));
+        }, (_, _) => { }, null, stop.Token, TimeSpan.FromMilliseconds(400));
+        for (var i = 0; i < 200 && tape.Secs <= 20; i++) await Task.Delay(50);
+        var after = (DateTime.UtcNow - opened!.Value).TotalSeconds; stop.Cancel(); try { await run; } catch (OperationCanceledException) { }
+        Assert.True(tape.Secs > 20 && after < 4, $"sound again {after:0.0} s after the station answered");
+    }
     [Fact]
     public async Task A_station_that_freezes_is_taken_up_again_at_the_very_place()
     {

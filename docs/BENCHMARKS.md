@@ -29,6 +29,36 @@ restart was read once only.
 Memory 3.4 GB, as on 16 Dec (3.37 GB). Processor about 1 % of a core with nothing playing. The same app holds 0.3 to 0.5 GB in the test, so the rest comes
 from what only the live server has: not found yet (3u5).
 
+**Found, 22 Dec 13:00 (3u5):** rebuilding the song recognition index packed all of it in memory. In a copy with 14,400 songs: 0.19 to 4.0 GB, and it stayed. Now
+it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server a day after the next web deploy.
+
+## Web, later on 22 Dec: what was slower (3g1, 3u5)
+The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Compare the columns, not the numbers above: another machine.
+
+| What | 16 Dec | Now | What it was |
+|---|---|---|---|
+| Open Now Playing | 1,082 ms | **377 ms** | 300 rows of Up next were built first: now 40, more as the list is scrolled |
+| Now Playing open: browser busy | 79 % | **9 %** | three little bars changed height on every frame, and the page was laid out again each time |
+| Home drawn | 942 ms | **688 to 762 ms** | |
+| Search: the server answers | 508 ms | **294 ms** | one search was worked out three times a page |
+| Search: results seen, 800 songs | 892 ms | **806 ms** | they came, went and came again as the page went live |
+| Radio: the server answers | 107 ms | **5 ms** (it was 296 on 22 Dec) | the first drawing waited for mixes to be made |
+| Tap a song to sound, timed inside the page | first 185 ms, later 133 ms | first 185 ms, later **105 ms** | not slower: the test's own press from outside takes 3 to 10 ms longer |
+
+"Search drawn" still reads higher (848 to 1,264 ms): it is the time of the last text a little bigger than the one before, not of the results.
+
+### Scrolling, 22 Dec, this version only
+`scroll-walk.mjs`, NUC without a graphics card, processor slowed four times; frames over 25 ms. Two runs of the same build differ by up to 15 points, so only large gaps mean anything.
+
+| Page | Now | Without the frosted glass | Without any animation |
+|---|---|---|---|
+| Home | 100 % | 100 % | 97 % |
+| Songs | 61 to 84 % | **21 %** | 62 % |
+
+- What holds Songs back here is painting the glass behind the bars, which a graphics card normally does. It is part of the chosen look, so it stays.
+- Animations are more than half of the style time on Songs (209 to 82 ms a second), but taking them out does not save frames. What moves off the screen is already held still.
+- Home, Albums and Artists cost the same or less than before the theme colour. `--anims` lists what moves on a page.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.

@@ -1,6 +1,6 @@
 @inherits UserComponent
 @* The song menu, the one every song list uses (TrackList, Songs). Items and words are the phone's (openTrackSheet) and docs/plans/one-app-words.md:
-   Play next · Add to queue · Add to playlist… · Add to / Remove from liked songs · Go to artist · Go to album · Share · Download ·
+   Play next · Add to queue · Add to playlist · Add to / Remove from liked songs · Go to artist · Go to album · Share · Download ·
    (on a playlist: Move up, Move down, Remove from playlist) · Not for me… · Rate… · The DJ and this song… · ✦ Hi-Res version… · Fix the match….
    "Remove download" is the phone's: a browser keeps nothing offline, so the web only ever has Download. *@
 @* one menu for a song everywhere (owner, 28 Nov: "ONE APP"): the phone's sheet, the same as Now Playing's More: the song at the top, four tiles for
@@ -12,7 +12,7 @@
         <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="22" /><span>Play next</span></button>
         <button role="menuitem" class="nps-tile" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="22" /><span>Add to queue</span></button>
         <button role="menuitem" class="nps-tile @(Session.IsFavorite(Song) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(Session.IsFavorite(Song) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(Song) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(Song) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button>
-        <button role="menuitem" class="nps-tile has-sub @(sub == "pl" ? "on" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")' aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
+        <button role="menuitem" class="nps-tile has-sub @(sub == "pl" ? "on" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")' aria-label="Add to playlist" title="Add to playlist"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
     </div>
     @if (sub == "pl")
     {
@@ -44,11 +44,10 @@
     <button role="menuitem" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
     @* "Save the file", not "Download": Download means getting a song for the library (item 37, owner: two names for two jobs) *@
     <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" title="Save this song's file to this computer" @onclick="Close"><Icon Name="download" Size="20" />Save the file</a>
-    @* the remix studio: FLACie's own versions of the song (bass boosted, slowed, sped up), each heard as a preview first *@
+    @* the remix studio: FLACie's own versions of the song (bass boosted, slowed, sped up), heard at once on the song itself (3r1) *@
     @if (Remixer is { } rx && rx.CanMake(Session, Song))
     {
-        <button role="menuitem" class="has-sub" aria-expanded="@(sub == "remix" ? "true" : "false")" @onclick='() => Sub("remix")'><Icon Name="sliders" Size="20" />Make a version… <span aria-hidden="true" class="chev">›</span></button>
-        @if (sub == "remix") { <RemixMenu Remix="rx" Session="Session" Player="Player" Song="Song" OnDone="Close" /> }
+        <button role="menuitem" @onclick="async () => { await Close(); Versions.Open(Song); }"><Icon Name="sliders" Size="20" />Make a version</button>
     }
     @if (OnMove is not null)
     {
@@ -123,6 +122,7 @@
     }
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] Toasts Toast { get; set; } = default!;
+    [Inject] MakeVersion Versions { get; set; } = default!;
     [Inject] Sharing Sharing { get; set; } = default!;
     [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] IConfiguration Conf { get; set; } = default!;

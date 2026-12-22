@@ -413,6 +413,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             if (!fresh) _ = Remake(s, lib, query, key);
             return Task.FromResult(kept);
         }
+        // looked a moment ago in this same library: nothing for it (every page asked again)
+        if (nothing.TryGetValue((key, lib.Songs.Count), out var at) && DateTime.UtcNow - at < NothingFor) return Task.FromResult<IReadOnlyList<RadioStations.Station>>([]);
         return Remake(s, lib, query, key);
     }
 
@@ -430,6 +432,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             if (Peek(q) is null) _ = Themed(s, lib, q, CancellationToken.None);
     }
 
+    static readonly TimeSpan NothingFor = TimeSpan.FromMinutes(10);
+    readonly ConcurrentDictionary<(string Key, int Songs), DateTime> nothing = new();
     Task<IReadOnlyList<RadioStations.Station>> Remake(UserSession s, Library lib, string query, string key)
     {
         if (themed.TryGetValue(key, out var c) && !c.T.IsCompleted) return c.T;   // already being made
@@ -440,6 +444,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             {
                 var got = await Build(s, lib, query);
                 Made.Put(key, got, DateTime.UtcNow);
+                if (got.Count == 0) { if (nothing.Count > 500) nothing.Clear(); nothing[(key, lib.Songs.Count)] = DateTime.UtcNow; }
                 return got;
             }
             finally { building.Release(); }

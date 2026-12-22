@@ -16,7 +16,7 @@ public sealed class LookBundles
     public static readonly string[] Before = ["app.css", "fonts/ls/fonts.css", "design-i.css", "design-i-bar.css", "design-i-library.css", "design-i-detail.css", "design-i-playlists.css", "design-i-settings.css",
         "design-i-polish.css", "design-i-light.css", "design-j.css", "design-j-settings.css", "living-sleeve.css"];
     public static readonly string[] After = ["design-j-music.css", "design-j-motion.css", "devices.css", "design-i-search.css", "radio.css", "orbit.css", "kit.css", "design-k-motion.css", "page-c.css", "audio-test.css",
-        "lyrics-words.css", "moves.css"];
+        "lyrics-words.css", "make-version.css", "signin.css", "moves.css"];
 
     sealed record Made(string Path, byte[] Plain, byte[] Gzip, byte[] Brotli);
     readonly Made? before, after;

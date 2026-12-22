@@ -403,12 +403,12 @@ else
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var hiKey = FLACie.Core.Matching.MatchKey(s.Title, s.Artist);
         var inLib = Lib.Find(s.Title, s.Artist) is not null;
         return @<text>
-            @* no "+" on the row since 21 Dec (owner, 3l2): Add to playlist… is in the ⋯ menu *@
+            @* no "+" on the row since 21 Dec (owner, 3l2): Add to playlist is in the ⋯ menu *@
             <span class="dl-more">
                 @if (plMenu == hiKey)
                 {
                     <button class="scrim" aria-label="Close" @onclick="() => plMenu = null"></button>
-                    <div class="dl-menu" role="menu" aria-label="Add to a playlist">
+                    <div class="dl-menu" role="menu" aria-label="Add to playlist">
                         @if (Session.Playlists.Count == 0) { <span class="hint">No playlists yet</span> }
                         @foreach (var pl in Session.Playlists) { <button role="menuitem" @onclick="() => ToList(s, pl.Id, pl.Name)">@pl.Name</button> }
                     </div>
@@ -420,7 +420,7 @@ else
                     <div class="dl-menu" role="menu">
                         @* the heart and + here too: a narrow list hides them from the row *@
                         <button role="menuitem" @onclick="() => { dlMenu = null; Heart(s); }">@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")</button>
-                        <button role="menuitem" @onclick="() => { dlMenu = null; plMenu = hiKey; }">Add to playlist…</button>
+                        <button role="menuitem" @onclick="() => { dlMenu = null; plMenu = hiKey; }">Add to playlist</button>
                         @* (no Download here: a tap plays it and saves it to the library as it plays; owner, 10 Dec night: "not 'download'") *@
                         @if (isAdmin && Downloads.Allowed && Session.Services.SoulseekReady) { <button role="menuitem" class="hi" disabled="@(jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; hiAsk = hiKey; }"><span aria-hidden="true">✦</span> ✦ Hi-Res version…</button> }
                         <a role="menuitem" href="https://www.youtube.com/results?search_query=@Uri.EscapeDataString(s.Artist + " " + s.Title)" target="_blank" rel="noopener" @onclick="() => dlMenu = null">Find on YouTube</a>

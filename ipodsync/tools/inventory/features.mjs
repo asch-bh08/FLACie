@@ -150,7 +150,7 @@ export const PARTS = {
   LiveStationCard: 'Live radio', MusicTabs: 'Library page', NotFoundPanel: 'Error pages', OrbitCaption: 'The carousel', OrbitPair: 'The carousel', PageButtons: 'shared', ResultSections: 'Search', Slot: 'shared',
   StationStrip: 'Stations from your music', StationTile: 'Stations from your music', ToastHost: 'shared', VolumeControl: 'Volume dial', App: 'Error pages', CacheLine: 'Settings', ServerSettings: 'Server admin', DeskCds: 'Retro',
   DeskPreamp: 'Retro', IpodTouchOs: 'Retro',
-  AccountUi: 'Account', DesignI: 'shared', DeviceFrame: 'Retro', DownloadsUi: 'Fetch missing music', ExploreChips: 'Explore', Focus: 'shared', FullPageUi: 'shared', Gestures: 'Swipes', HeadphoneTestUi: 'Audio test', HoldBar: 'Player at the top',
+  AccountUi: 'Account', AccountCatcher: 'Account', DesignI: 'shared', DeviceFrame: 'Retro', DownloadsUi: 'Fetch missing music', ExploreChips: 'Explore', Focus: 'shared', FullPageUi: 'shared', Gestures: 'Swipes', HeadphoneTestUi: 'Audio test', HoldBar: 'Player at the top',
   HomeAllUi: 'See all of a row', JamUi: 'Jam', Kit: 'shared', LidarrSetup: 'Fetch missing music', Modern: 'Library page', PermissionUi: 'Sign in', PlaylistLookUi: 'Playlists', PopLook: 'shared', RadioUi: 'Live radio',
   SleepTimerUi: 'Sleep timer', Snack: 'shared', SureTap: 'shared', SyncSetup: 'iPod sync', TogetherUi: 'Together',
 };

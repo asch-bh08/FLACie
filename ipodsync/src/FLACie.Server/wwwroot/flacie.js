@@ -3771,7 +3771,8 @@ window.flacie.recogniseLive = async (net, tab) => {
   const soon = () => { if (!timer) timer = setTimeout(() => { timer = 0; look(); }, 250); };
   new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   addEventListener("resize", soon);
-  document.fonts?.ready.then(soon);
+  // (asked once the page is in: asking for the fonts while it still loads makes the browser lay the half-read page out on the spot, 3y7)
+  addEventListener("load", () => document.fonts?.ready.then(soon));
   soon();
 })();
 

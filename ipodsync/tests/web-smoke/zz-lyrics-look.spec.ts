@@ -40,7 +40,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.waitForTimeout(2500);
     const font = await page.locator('.ls-lyrics li.cur').first().evaluate((li) => getComputedStyle(li).fontFamily);
     expect(font).toContain('Archivo');
-    expect(await page.locator('.ls-lyrics li.cur').first().evaluate((li) => getComputedStyle(li).fontWeight)).toBe('800');
+    expect(await page.locator('.ls-lyrics li.cur').first().evaluate((li) => getComputedStyle(li).fontWeight)).toBe(name === 'PC' ? '700' : '800');   // (the large lines beside the cover are a step lighter, 10 Dec)
     // the background: six glows, one per colour of the cover, drifting (CSS animations)
     const aura = page.locator('.ls-aura:visible').first();
     expect(await aura.locator('i').count()).toBe(6);
@@ -51,12 +51,13 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     if (name === 'PC') expect(await page.locator('.ls-side').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     await page.screenshot({ path: `test-results-look/lyrics-${name}.png` });
     // the visualisers: their own tab
-    await page.locator('.ls-side .ls-seg [role=tab][aria-label="Visualisers"]').click();
+    await page.locator(name === 'PC' ? '[aria-label="Visualisers"]:visible' : '.ls-side [aria-label="Visualisers"]:visible').first().click({ timeout: 10_000 });
+    await page.locator('.viz-tile[data-viz="curve"]').click({ timeout: 10_000 });   // (the wall of every graph first, 2a5)
     await expect(page.locator('.ls-viz .graph-box').first()).toBeVisible({ timeout: 10000 });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `test-results-look/viz-${name}.png` });
     // Info: the song's details and its file, no graphs
-    await page.locator('.ls-side .ls-seg [role=tab][aria-label="Info"]').click();
+    await page.locator(name === 'PC' ? '[aria-label="Info"]:visible' : '.ls-side [aria-label="Info"]:visible').first().click({ timeout: 10_000 });
     await expect(page.locator('.info .kv-sec').first()).toBeVisible({ timeout: 10000 });
     expect(await page.locator('.ls-info .graph-box').count()).toBe(0);
     await page.waitForTimeout(800);

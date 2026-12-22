@@ -77,8 +77,8 @@ test.describe('phone only', () => {
     await expect(row.locator('.pills .badge:not(.fmt)')).toBeHidden();
     const title = (await row.locator('.track-title').boundingBox())!;
     await expect(row.locator('.track-time')).toBeHidden();   // (nor the time)
-    const tag = (await row.locator('.pills .badge.fmt').first().boundingBox())!;
-    expect(tag.x - (title.x + title.width)).toBeLessThan(30);
+    const col = (await row.locator('.track-main').boundingBox())!;
+    expect(col.x + col.width - (title.x + title.width)).toBeLessThan(30);
     await page.screenshot({ path: 'test-results/shots/polish-songs-390.png' });
   });
 

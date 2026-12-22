@@ -19,6 +19,7 @@ const anim = (v) => { for (const k of ['window_animation_scale', 'transition_ani
 anim(1); process.on('exit', () => { try { anim(0); } catch { } });
 
 // --parts profile,search,device,cover: only these
+const PKG = 'app.flacie';
 const PARTS = arg('parts', 'profile,search,device,cover').split(',');
 let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); };
@@ -114,6 +115,29 @@ try {
     await go(/^Save 1 song$/); await sleep(9000);
     key('KEYCODE_BACK'); await sleep(1500); await tab('Library'); const tile = await down(/^Offline( music)?$/); S('offline-tile');
     check('3g9 Library has the Offline tile', !!tile); check('3g9 and it counts the song', !!find(dump(), /^1 song(,|$)/));
+  }
+  // 3f5: the bar is carried anywhere by the finger and is the chip on the way; let go near home it is the bar, far away it is the chip at the top
+  if (PARTS.includes('bar')) {
+    const seen = (re) => dump()?.find((n) => re.test(label(n)));
+    const BAR = /\. Open Now Playing$/, CHIP = /Hold for the song menu/;
+    if (!seen(BAR)) {
+      await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+      tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(3500);
+    }
+    const b = seen(BAR), x = 330, y = b.cy;
+    // one shell for the whole pull: a call per step would take half a second each
+    const pull = (pts, up) => sh([`input motionevent DOWN ${x} ${y}`, ...pts.map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`), ...(up ? [`input motionevent UP ${x + pts.at(-1)[0]} ${y + pts.at(-1)[1]}`] : [])].join('; '));
+    pull([[0, -40], [10, -90], [30, -220], [40, -300]]); await sleep(400); S('bar-half');
+    sh([[120, -500], [260, -900]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`).join('; ')); await sleep(400); S('bar-carried');
+    sh([[60, -300], [10, -60], [4, -20]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`).join('; ')); await sleep(500); sh(`input motionevent UP ${x + 4} ${y - 20}`); await sleep(1300); S('bar-home');
+    const h = seen(BAR); check('3f5 carried home it is the bar again', !!h && Math.abs(h.cy - y) < 6 && !seen(CHIP));
+    // how even it is under the finger: five slow circles' worth of pulls, frames counted by Android itself
+    sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
+    for (let i = 0; i < 5; i++) { sh(`input swipe ${x} ${y} ${x + 60} ${y - 330} 900`); await sleep(900); if (seen(CHIP)) break; }
+    const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }), num = (re) => Number(g.match(re)?.[1] ?? NaN);
+    console.log(`bar drag: ${num(/Total frames rendered: (\d+)/)} frames, janky ${g.match(/Janky frames: \d+ \(([\d.]+%)\)/)?.[1]}, 50th ${num(/50th percentile: (\d+)ms/)} ms, 90th ${num(/90th percentile: (\d+)ms/)} ms, 95th ${num(/95th percentile: (\d+)ms/)} ms`);
+    if (!seen(CHIP)) { sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); }
+    await sleep(1500); S('bar-chip'); const c = seen(CHIP); check('3f5 let go far away it is the chip at the top', !!c && c.cy < 420 && !seen(BAR), c ? `at ${c.cx},${c.cy}` : 'no chip');
   }
 } catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
 console.log(bad ? `${bad} failed` : 'all passed');

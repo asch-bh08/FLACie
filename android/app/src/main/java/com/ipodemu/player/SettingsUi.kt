@@ -52,7 +52,7 @@ private val VIEW_NAMES = listOf("Modern Player", "Device", "Wheel Fullscreen", "
 fun SettingsScreen(nav: PlayerNav, dashboard: Boolean = false) {
     // Settings is drawn on the flat dark palette in every mode, so its text must come from that palette too (the light iPod Player skin has dark ink: unreadable on these cards)
     // its panels come in one after another as it opens (the overhaul, 10 Dec; SetPanel takes its place from LocalEntrance)
-    androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides remember { buildModernScheme(null) }, LocalEntrance provides rememberScreenEntrance()) { SettingsBody(nav, dashboard) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides if (LocalStyle.current.modern) LocalScheme.current else remember { buildModernScheme(null) }, LocalEntrance provides rememberScreenEntrance()) { SettingsBody(nav, dashboard) }
 }
 
 @Composable
@@ -127,7 +127,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
     }
     val canAdmin = !ui.guest && (isAdmin || !adminWeb.available)
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize().pageGround()) {
         TopBar(if (dashboard) "Server admin" else "Settings", nav, showBack = true)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val list = androidx.compose.foundation.lazy.rememberLazyListState()

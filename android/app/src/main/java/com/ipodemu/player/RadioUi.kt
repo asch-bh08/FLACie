@@ -428,6 +428,7 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
         }
         val have = remember(st) { st.songs.count { app.library.findSong(it.title, it.artist) != null } }
         val headCovers = remember(st, app.library.tracks.size) { stationCovers(app, st.songs) }
+        BackdropArt(nav, headCovers.firstOrNull())
         val playing = snap.playing && app.player.contextName == st.name
         // full width: the song rows are the app's own (search's), which carry their own side padding
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 140.dp),

@@ -447,7 +447,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
     // design I (the web's bar-phone): the bar is tinted with the cover's tone, the title is serif with its last word in italics, a mono
     // format chip under the artist, play in the cover's colour; it stays where the mini player always was, just above the navigation
-    val cols = rememberCoverColours(t.artKey)
+    val cols = ThemeColour.bar(nav.pageLook, rememberCoverColours(t.artKey))
     val tone = Color(cols.tone); val main = Color(cols.main)
     val shape = RoundedCornerShape(18.dp); val whole = shape
     // instant way to the Devices screen (hand this song to another device, or take over theirs) while other devices are signed in

@@ -23,8 +23,8 @@ class LivingSleeveTest {
         val c = SleeveColours.extract(IntArray(24 * 24) { argb(200, 20, 20) })
         assertTrue(c.fromCover)
         assertTrue("red leads", r(c.main) > g(c.main) + 40 && r(c.main) > b(c.main) + 40)
-        // the main colour is lifted to about 66% lightness so dark text on it reads
-        assertEquals(0.66, light(c.main), 0.03)
+        // the main colour is light, so dark text on it reads (one lightness for every cover: ThemeColourTest)
+        assertTrue("light", light(c.main) > .6)
     }
 
     @Test fun theSecondColourIsTheNextHueAndMuchDarker() {

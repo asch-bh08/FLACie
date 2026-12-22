@@ -65,7 +65,7 @@ fun OfflineScreen(nav: PlayerNav) {
     var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") tick
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize().pageGround()) {
         TopBar("Offline and storage", nav, showBack = true)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
@@ -246,7 +246,7 @@ fun DownloadsScreen(nav: PlayerNav) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize().pageGround()) {
         TopBar("Offline music", nav, showBack = true) { TopAction(Glyph.GEAR, "Offline music settings") { nav.push(Screen.Offline) } }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {

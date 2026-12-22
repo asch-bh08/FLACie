@@ -157,22 +157,25 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
     }
     // the playing song's colour as the accent on every page, not only in Now Playing (owner, 13 Dec, queue 1b4: "…"): the same colour Now Playing reads (CoverColourMemo), worked out
     // off the main thread once per song, so the screen recomposes once when it changes, not every frame of the fade
-    val playingArt = snap.track?.artKey
-    var coverAccent by remember { mutableStateOf<androidx.compose.ui.graphics.Color?>(null) }
-    LaunchedEffect(playingArt, ui.dynamicColor, modern) {
-        coverAccent = if (!ui.dynamicColor || !modern || playingArt == null) null
-        else (CoverColourMemo.shared[playingArt]?.first ?: app.art.load(playingArt, thumb = true)?.let { b ->
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { coverReading(playingArt, b) }.first
-        })?.takeIf { it.fromCover }?.let { androidx.compose.ui.graphics.Color(it.main) }
-    }
+    // 3u8 (22 Dec): a page with a cover of its own wears that cover's; the others the song's, or with nothing playing what Home shows
+    val worn = ui.dynamicColor && modern
+    val songArt = snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } ?: ui.homePickArt
+    val songLook = coverColoursOrNull(if (worn) songArt else null)
+    val pageLook = coverColoursOrNull(if (worn) nav.overrideArt else null)
+    androidx.compose.runtime.SideEffect { nav.pageLook = pageLook }
+    val look = (if (nav.nowPlaying) null else pageLook) ?: songLook
+    val coverAccent = look?.let { androidx.compose.ui.graphics.Color(it.main) }
+    val glow = androidx.compose.animation.animateColorAsState(
+        if (look == null || nav.nowPlaying || nav.top == Screen.Home) androidx.compose.ui.graphics.Color.Transparent else androidx.compose.ui.graphics.Color(look.glow).copy(alpha = .75f),
+        androidx.compose.animation.core.tween(if (Tweaks.motion) 400 else 0), label = "pageGlow")
     val dark = when (app.prefs.appearance) { 0 -> true; 1 -> false; else -> isSystemInDarkTheme() }
     val scheme = animatedScheme(if (modern) buildModernScheme(if (ui.dynamicColor && nav.nowPlaying) artColors else null, coverAccent) else buildScheme(style, artColors, if (style.mono) false else dark, ui.dynamicColor))
 
-    CompositionLocalProvider(LocalStyle provides style, LocalScheme provides scheme, LocalHardware provides (mode == 1)) {
+    CompositionLocalProvider(LocalStyle provides style, LocalScheme provides scheme, LocalHardware provides (mode == 1), LocalPageGlow provides glow) {
         // (movableContentOf here left a frozen, unresponsive copy of the screen after switching modes, so the UI is simply rebuilt)
         val content: @Composable (@Composable () -> Unit) -> Unit = { it() }
         val body: @Composable () -> Unit = {
-            Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(scheme.top, scheme.bottom), endY = if (modern) size.height * 0.55f else Float.POSITIVE_INFINITY)) }.let { if (mode == 1) it else it.safeArea() }) {
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(scheme.top, scheme.bottom), endY = if (modern) size.height * 0.55f else Float.POSITIVE_INFINITY)); if (modern) drawPageGlow(glow.value, androidx.compose.ui.geometry.Offset.Zero, size.width) }.let { if (mode == 1) it else it.safeArea() }) {
                 CompositionLocalProvider(LocalPlayerNav provides nav) { PlayerHost(nav) }
                 StationAskCard(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
                 SnackHost(ui, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp))

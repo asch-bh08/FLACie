@@ -296,6 +296,8 @@ class PlayerNav {
     var nameDialogRename by mutableStateOf<String?>(null)
     /** Cover whose colours should tint the background (set by detail screens); null = the playing track's cover. */
     var overrideArt by mutableStateOf<String?>(null)
+    /** The colours of the cover of the page on screen (null: it has none of its own), for the bar and the chip (3u8). */
+    internal var pageLook by mutableStateOf<SleeveColours?>(null)
 
     fun push(s: Screen) { if (stack.lastOrNull() != s) stack.add(s) }
     /** The queue was opened from the full-screen player: going back from it returns there, not to the screen under it. */
@@ -494,7 +496,7 @@ fun PlayerHost(nav: PlayerNav) {
         // behind the player bar: the page's own colour, as the tab bar under it (it showed the plain dark as a band round the bar, owner 18 Dec, 2h3)
         val plainFoot = modern && !rail
         Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }
-            .then(if (plainFoot) Modifier.drawBehind { drawRect(Palette.bg) } else Modifier)) {
+            .then(if (plainFoot) Modifier.pageGround() else Modifier)) {
             Box(Modifier.weight(1f).onPlaced { Lively.foot = it.rootRect().bottom; ChipPullTarget.width = it.size.width.toFloat() }) {
                 // going from one tab to another the pages slide past each other, the way the tabs are laid out (owner, 17 Dec, pick 3A; the web's moves.js):
                 // the page left stays on screen until it has gone. Every other change as before:
@@ -1027,8 +1029,8 @@ fun BackdropArt(nav: PlayerNav, artKey: String?) {
     DisposableEffect(artKey) { nav.overrideArt = artKey; onDispose { if (nav.overrideArt == artKey) nav.overrideArt = null } }
 }
 
-/** A page with its cover's main colour as the accent, on the app's plain dark ground (3j9, 22 Dec, as the web's: the cover colours Play, the marks and
- *  what is on, never the page behind them). */
+/** A page with its cover's main colour as the accent, on the app's plain dark ground with the page's glow at the top (3j9 and 3u8, 22 Dec, as
+ *  the web's: the cover colours Play, the marks and what is on). */
 @Composable
 fun CoverColoured(art: String?, content: @Composable () -> Unit) {
     val p = rememberSleevePalette(art)
@@ -1037,7 +1039,7 @@ fun CoverColoured(art: String?, content: @Composable () -> Unit) {
         Scheme(mutableStateOf(Palette.bg), mutableStateOf(Palette.bg), p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
             androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Palette.bg) }) {
+    Box(Modifier.fillMaxSize().pageGround()) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) { content() }
     }
 }
@@ -4717,7 +4719,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
             if (a >= 0 && b >= 0) ud.move(id, a, b)
         }
     }
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize().pageGround()) {
         TopBar("Edit playlist", nav, showBack = true) { TopAction(Glyph.CHECK, "Done") { nav.pop() } }
         if (pl == null) { EmptyState("This playlist isn't there any more.", glyph = Glyph.LIST, detail = "It may have been deleted on another device."); return@Column }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, bottom = 24.dp)) {

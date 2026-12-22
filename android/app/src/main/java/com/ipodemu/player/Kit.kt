@@ -520,7 +520,9 @@ class SheetColours(
 fun popupColours(of: String? = null): SheetColours {
     if (!Looks.on("popups")) return plainSheetColours()
     val app = LocalApp.current
-    val art = of ?: remember { app.player.current?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } }
+    val nav = LocalPlayerNav.current
+    // a menu on a page with a cover of its own wears the page's colour (3u8)
+    val art = of ?: nav?.overrideArt?.takeIf { !nav.nowPlaying && nav.pageLook != null } ?: remember { app.player.current?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } }
     if (art == null) return plainSheetColours()
     val p = rememberSleevePalette(art)
     return remember(p) { SheetColours({ popGround(p.ground.value) }, { popGround(p.ground.value) }, { p.main.value }, Ink, InkDim, InkFaint, Line) }

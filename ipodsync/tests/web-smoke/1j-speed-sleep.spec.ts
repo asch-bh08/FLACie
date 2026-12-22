@@ -161,7 +161,7 @@ test.describe.serial('speed and sleep', () => {
     await expect.poll(gain, { timeout: 5_000 }).toBe(1);   // off by default: no fade
     await open(page, 'Sound');
     await menu(page).locator('.seg.sub button').filter({ hasText: /^4 s$/ }).click();
-    await says(page, 'Sound', 'fade 4 s');
+    await says(page, 'Sound', 'even out, fade 4 s');
     await page.evaluate(() => (window as any).flacie.seek(0.4));
     await expect.poll(gain, { timeout: 10_000 }).toBeLessThan(0.9);   // the first track of an album fades in
     await page.evaluate(() => (window as any).flacie.seek(2));

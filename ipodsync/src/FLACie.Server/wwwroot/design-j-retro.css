@@ -31,6 +31,9 @@
   background: var(--surface); color: var(--ink); border-left: 1px solid var(--line);
   font: 15px/1.45 var(--sans); padding: 16px 18px 28px; scrollbar-width: thin;
 }
+/* until the page knows how wide it is the panel counts as open; on a screen with no room beside the scene (flacie.wideScreen: under 860 px) it lay over the
+   scene's controls for the best part of a second and then went */
+@media (max-width: 859.98px) { .ipod-stage.dock-wait > .ipod-dock { visibility: hidden; transition: none; } }
 .ipod-dock h2 { margin: 6px 96px 16px 0; font: 700 22px/1.2 var(--sans); letter-spacing: -.01em; }
 /* the section names are short labels: small mono capitals, like the app's other labels */
 .ipod-dock h3 { margin: 22px 0 10px; font: 500 11px/1.2 var(--mono); letter-spacing: .12em; color: var(--dim); }

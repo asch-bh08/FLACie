@@ -8,13 +8,13 @@ import java.io.File
 /** 3n5: no small words over a title; the page's kind is its icon in the facts under it (the web's 3m0-page-kinds.spec.ts). */
 class KindFactsTest {
     @Test fun anAlbumsYearIsSaidOnce() = assertEquals("2017 · 12 songs", PageKind.facts("Album · 2017", "2017 · 12 songs"))
-    @Test fun whoseAPlaylistIsComesAfterItsFacts() = assertEquals("12 songs · 45 min · by you", PageKind.facts("Playlist · by you", "12 songs · 45 min"))
+    @Test fun whoseAPlaylistIsComesAfterItsFacts() = assertEquals("12 songs · 45 min · from Files", PageKind.facts("Playlist · from Files", "12 songs · 45 min"))
     @Test fun aPlainKindAddsNothing() = assertEquals("3 albums", PageKind.facts("Artist", "3 albums"))
-    @Test fun withNoFactsYetWhatTheKindAddsStands() = assertEquals("by you", PageKind.facts("Playlist · by you", ""))
+    @Test fun withNoFactsYetWhatTheKindAddsStands() = assertEquals("from Files", PageKind.facts("Playlist · from Files", ""))
 
     @Test fun eachKindHasItsOwnIcon() {
         assertEquals(listOf(Glyph.ALBUM, Glyph.ARTIST, Glyph.LIST, Glyph.HEART_FILLED, Glyph.CLOCK),
-            listOf("Album · 2017", "Artist", "Playlist · by you", "Liked songs", "History").map { PageKind.glyph(it) })
+            listOf("Album · 2017", "Artist", "Playlist · from Files", "Liked songs", "History").map { PageKind.glyph(it) })
     }
 
     @Test fun noPageDrawsItsKindOverItsTitle() {

@@ -214,7 +214,7 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
 /** A page's radio, in its ⋯ with what it does (3m2), the same words as the web's. */
 object PageRadio { const val LABEL = "Start a radio"; const val WHAT = "Plays songs like these from your library, on and on" }
 
-/** What kind of page it is: "Album · 2017", "Playlist · by you", "Liked songs" (3m0, the web's). Shown as its icon in the line of facts under the title,
+/** What kind of page it is: "Album · 2017", "Playlist", "Liked songs" (3m0, the web's). Shown as its icon in the line of facts under the title,
  *  never as small words over it (owner, 21 Dec, 3n5); the words are what a screen reader says. */
 object PageKind {
     fun glyph(kind: String): Glyph = when {
@@ -226,14 +226,14 @@ object PageKind {
         kind == "Genre" || kind == "Mix" || kind == "Made for you" -> Glyph.NOTE
         else -> Glyph.LIST
     }
-    /** The facts with what the kind adds to them ("by you", where a playlist is from), once: an album's year is in its facts already. */
+    /** The facts with what the kind adds to them (where a playlist is from), once: an album's year is in its facts already. */
     fun facts(kind: String, facts: String): String {
         val more = kind.substringAfter(" · ", "")
         return if (more.isEmpty() || facts.split(" · ").any { it == more }) facts else listOf(facts, more).filter { it.isNotEmpty() }.joinToString(" · ")
     }
-    fun label(kind: DetailKind, year: Int, mine: Boolean): String = when (kind) {
+    fun label(kind: DetailKind, year: Int): String = when (kind) {
         DetailKind.ALBUM -> if (year > 0) "Album · $year" else "Album"; DetailKind.ARTIST -> "Artist"; DetailKind.GENRE -> "Genre"
-        DetailKind.FOLDER -> "Playlist"; DetailKind.USER -> if (mine) "Playlist · by you" else "Playlist"
+        DetailKind.FOLDER -> "Playlist"; DetailKind.USER -> "Playlist"
         DetailKind.FAVORITES -> "Liked songs"; DetailKind.RECENT -> "History"; DetailKind.DOWNLOADS -> "New in your library"; DetailKind.MIX -> "Mix"
     }
 }
@@ -2287,7 +2287,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     BackdropArt(nav, art)
     // the small mono label over the serif title (design I), saying what kind of page this is
     // each kind says what it is (owner, 21 Dec, 3m0: albums, playlists, artists and Liked songs easy to tell apart; the web's .page-kind)
-    val kindLabel = PageKind.label(d.kind, tracks.firstOrNull()?.year ?: 0, d.kind == DetailKind.USER)
+    val kindLabel = PageKind.label(d.kind, tracks.firstOrNull()?.year ?: 0)
     val total = tracks.sumOf { it.durationMs }
     // the web's facts line: the year (an album's), how many songs, how long, and the file formats in it ("2020 · 8 songs · 16 min · FLAC / MP3")
     val info = if (d.kind == DetailKind.ARTIST) DetailFacts.artist(tracks.map { it.albumKey }.distinct().size, tracks.size, total)

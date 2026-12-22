@@ -59,6 +59,21 @@ The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Comp
 - Animations are more than half of the style time on Songs (209 to 82 ms a second), but taking them out does not save frames. What moves off the screen is already held still.
 - Home, Albums and Artists cost the same or less than before the theme colour. `--anims` lists what moves on a page.
 
+### Going to another page, 22 Dec (3y8)
+How long the old page is held once the browser has its picture of it, before the new one moves in. NUC, no graphics card, 13,000 songs, the old and the new
+`motion.js` in turns on one server, 6 times each, middle value.
+
+| To | Before | Now |
+|---|---|---|
+| Home | 160 ms | **50 ms** |
+| Library | 168 ms | **104 ms** |
+| Settings | 119 ms | **96 ms** |
+| Search | 324 ms | 305 ms: within the spread, no answer (measured before its row of albums was shortened) |
+
+- What it was: the new page was already in when the wait for it began, so the wait ran to its end for nothing.
+- The server is not what makes Search slow to open: 11 ms (16 Dec: 123 ms). Memory settings (three tried) make no difference either.
+- `/charts` reads 130 to 245 ms in the test only: the test has no internet, and each visit tries again.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.

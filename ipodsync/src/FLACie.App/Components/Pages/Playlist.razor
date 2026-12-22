@@ -78,7 +78,7 @@ else
     </header>
     <div class="pl-main">
     @if (tracks.Count == 0 && waiting is not { Count: > 0 }) { <EmptyState Glyph="playlists" Line="Nothing in this playlist yet." Sub="Use the ⋯ menu on any song and pick “Add to playlist”."><a class="btn" href="/songs">Find songs to add</a></EmptyState> }
-    <TrackList Tracks="tracks" Waiting="waiting" OnRetry="Retry" PlayContext="@p.Name" PlayContextId="@DjSwitches.KeyOf(p)" OnRemove="i => Remove(p, tracks, i)" OnMove="(a, b) => Move(p, tracks, a, b)" />
+    <TrackList Tracks="tracks" Waiting="waiting" OnRetry="TryAgain" PlayContext="@p.Name" PlayContextId="@DjSwitches.KeyOf(p)" OnRemove="i => Remove(p, tracks, i)" OnMove="(a, b) => Move(p, tracks, a, b)" />
     @{ var missing = imp is not null || Session.Loading || Lib.Songs.Count == 0 ? [] : p.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList(); }
     @if (missing.Count > 0)
     {
@@ -153,7 +153,7 @@ else
     }
     readonly HashSet<string> asked = [];
     // a failed song of the import is tried again; its row follows the new job
-    void Retry(WaitingSong w) { Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, 0, 0, 0), kind: "Import"); StateHasChanged(); }
+    void TryAgain(WaitingSong w) { Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, 0, 0, 0), kind: "Import"); StateHasChanged(); }
     protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); Downloads.Subscribe(Session, OnJobs); }
     void OnJobs() => InvokeAsync(StateHasChanged);
     public override void Dispose() { self?.Dispose(); if (Session is not null) Downloads.Unsubscribe(Session, OnJobs); base.Dispose(); }

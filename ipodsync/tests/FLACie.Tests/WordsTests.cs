@@ -38,6 +38,11 @@ public class WordsTests
         ("straight double quotes (use curly “ ”)", new("\\\\\"|&quot;|\"")),
         ("Favorite (user text says Favourites)", new(@"(?<![\w./@#-])[Ff]avorites?\b|\b[Uu]nfavorite")),
         ("\"for offline\" (it is just Download)", new("for offline", RegexOptions.IgnoreCase)),
+        // one action, one name (3t3, 22 Dec)
+        ("a way home by another name (it is Go home)", new(@"^\s*(Go Home|(Go )?[Bb]ack (to )?[Hh]ome)\s*$")),
+        ("Retry (it is Try again, and Try all again)", new(@"^\s*Retry(ing…| all| again)?\s*$", RegexOptions.IgnoreCase)),
+        ("Add to playlist with a or … (it is Add to playlist)", new(@"^\s*Add to (a playlist…?|playlist…)\s*$")),
+        ("a button that starts small (Clear all, Undo)", new(@"^\s*(clear all|undo)\s*$")),
     ];
 
     /// <summary>The banned spellings in one piece of user text.</summary>

@@ -24,7 +24,7 @@
             <button class="btn" disabled="@State.Busy" @onclick="DryRun">Check changes</button>
             <button class="btn primary" disabled="@(State.Busy || !State.DryRunPassed)" @onclick="() => _confirm = true"
                     title="@(State.DryRunPassed ? "" : "Check these exact changes first")">Write to iPod</button>
-            <button class="linkish" disabled="@State.Busy" @onclick="() => { State.ClearPending(); _confirm = false; }">clear all</button>
+            <button class="linkish" disabled="@State.Busy" @onclick="() => { State.ClearPending(); _confirm = false; }">Clear all</button>
         </div>
         @if (!State.DryRunPassed && !State.Busy)
         {

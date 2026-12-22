@@ -249,7 +249,7 @@ test('a song Top result has the heart and ⋯ of every song row', async ({ page 
   await expect(card.getByRole('button', { name: /to a playlist/ })).toHaveCount(0);
   const more = card.getByRole('button', { name: /^More/ });
   await more.click();
-  await expect(card.getByRole('menuitem', { name: 'Add to playlist…' })).toBeVisible();
+  await expect(card.getByRole('menuitem', { name: 'Add to playlist' })).toBeVisible();
   await expect(card.getByRole('menuitem', { name: 'Find on YouTube' })).toBeVisible();
 });
 

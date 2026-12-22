@@ -98,7 +98,7 @@ else
     }
 
     RenderFragment Section(string id, string title, List<DownloadRecord> rows, string empty, bool bad) => @<section class="panel wide dl-sec" id="@id">
-        <h2>@title <small>@rows.Count</small>@if (bad && rows.Any(DownloadManager.CanRetry)) { <button class="btn ghost dl-retry-all" @onclick="RetryAll">Retry all</button> }</h2>
+        <h2>@title <small>@rows.Count</small>@if (bad && rows.Any(DownloadManager.CanRetry)) { <button class="btn ghost dl-retry-all" @onclick="RetryAll">Try all again</button> }</h2>
         @if (retryNote is { Length: > 0 } && bad) { <p class="hint" role="status">@retryNote</p> }
         @if (rows.Count == 0) { <p class="hint">@empty</p> }
         @foreach (var r in rows.Take(shown.GetValueOrDefault(id, Page)))
@@ -128,7 +128,7 @@ else
             @if (r.Source is null && DownloadManager.CanRetry(r) && !everyone)
             {
                 var again = Manager.JobFor(Session, r.Artist, r.Title) is { Finished: false };
-                <button class="btn ghost dl-retry" disabled="@again" @onclick="() => Retry(r)">@(again ? "Retrying…" : "Retry")</button>
+                <button class="btn ghost dl-retry" disabled="@again" @onclick="() => Retry(r)">@(again ? "Trying…" : "Try again")</button>
             }
             </div>
         }

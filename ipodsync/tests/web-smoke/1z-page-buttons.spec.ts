@@ -48,7 +48,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
     const pages: [string, string, string[]][] = [
-      ['album', await firstLink(page, '/albums', '/album/'), ['Add to a playlist', 'Go to ']],
+      ['album', await firstLink(page, '/albums', '/album/'), ['Add to playlist', 'Go to ']],
       ['artist', await firstLink(page, '/artists', '/artist/'), ['Play next']],
       ['playlist', await newPlaylist(page, `Buttons ${w}`), ['Edit', 'Rename', 'Delete playlist']],
       ['favourites', '/favorites', ['Play next']],

@@ -27,7 +27,7 @@
                 }
                 else if (picking)
                 {
-                    <button role="menuitem" @onclick="() => picking = false"><Icon Name="back" Size="18" />Add to a playlist</button>
+                    <button role="menuitem" @onclick="() => picking = false"><Icon Name="back" Size="18" />Add to playlist</button>
                     @foreach (var p in Session.Playlists.Where(p => p.Id != NotInto))
                     {
                         <button role="menuitem" @onclick="() => AddAll(p)"><Icon Name="playlists" Size="18" />@p.Name</button>
@@ -51,7 +51,7 @@
                     @if (!Plain && RadioFrom.Length > 0) { <button role="menuitem" class="pb-explained" @onclick="() => Close(Radio)" disabled="@busy"><Icon Name="radio" Size="18" /><span>Start a radio<small>Plays songs like these from your library, on and on</small></span></button> }
                     <button role="menuitem" @onclick="PlayNext"><Icon Name="queue" Size="18" />Play next</button>
                     <button role="menuitem" @onclick="AddLast"><Icon Name="plus" Size="18" />Add to queue</button>
-                    @if (Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to a playlist</button> }
+                    @if (Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to playlist</button> }
                     @* 2e5: every song here to this computer, one zip of the original files (one song: "Save the file" in its own menu) *@
                     @if (Songs.Count > 0) { <button role="menuitem" @onclick="() => Close(SaveAll)" title="Save every song's file to this computer, as one zip"><Icon Name="download" Size="18" />@SaveWord</button> }
                     @foreach (var it in After)
@@ -98,7 +98,7 @@
     [Parameter] public IReadOnlyList<Item> Items { get; set; } = [];
     /// <summary>The page's own choices at the bottom of More, under a line (Rename, Delete, Go to the artist, Follow).</summary>
     [Parameter] public IReadOnlyList<Item> After { get; set; } = [];
-    /// <summary>A playlist's own id, so Add to a playlist doesn't offer the playlist itself.</summary>
+    /// <summary>A playlist's own id, so Add to playlist doesn't offer the playlist itself.</summary>
     [Parameter] public string? NotInto { get; set; }
 
     bool open, picking, busy;

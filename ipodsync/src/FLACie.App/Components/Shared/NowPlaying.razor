@@ -589,7 +589,7 @@
         try { await Js.InvokeVoidAsync("flacie.npGo", "/car"); } catch (Exception) { await OnClose.InvokeAsync(); Nav.NavigateTo("/car"); }
     }
     string newName = "";
-    // New playlist from More's Add to playlist… (as on the phone: named here, made with this song in it)
+    // New playlist from More's Add to playlist (as on the phone: named here, made with this song in it)
     void NewPlaylist(Track t)
     {
         if (string.IsNullOrWhiteSpace(newName)) return;
@@ -690,7 +690,7 @@
                     <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button>
                     @{ var plSong = LiveRadio.SongOf(t, onAir, Lib); }
                     @if (plSong is not null) {
-                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
+                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist" title="Add to playlist"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
                     }
                 </div>
                 @if (plOpen && LiveRadio.SongOf(t, onAir, Lib) is { } plTo)

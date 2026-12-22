@@ -311,13 +311,17 @@ public static class MediaEndpoints
                 return Results.Json(new { @checked = false, offset = 0L, lines = Array.Empty<object>() });
             }
             var offset = sync.OffsetFor(s, t, l, played: true);
+            // every word's own moment, heard to be right in this recording (3t1): whole lines in the song's own time, no offset to add; "w" is start, end,
+            // start, end ... of the words between spaces, or null for a line that lights up whole. Null until they are found, or when there are none
+            var worded = sync.Worded(s, t, l);
+            var words = worded?.Lines.Select((x, i) => new { t = x.TimeMs, text = x.Text, w = worded.Words![i] });
             // timed for another version and lined up to this one by ear (3l3): every line, as the made ones (the phone shows them as they are)
             if (sync.Wrong(t) && sync.Fitted(s, t, l) is { } fit)
-                return Results.Json(new { @checked = true, offset = 0L, made = true, lines = fit.Lines.Select(x => new { t = x.TimeMs, text = x.Text }) });
+                return Results.Json(new { @checked = true, offset = 0L, made = true, lines = fit.Lines.Select(x => new { t = x.TimeMs, text = x.Text }), words });
             return Results.Json(new
             {
                 @checked = sync.Known(t) is not null, offset, wrong = sync.Wrong(t),
-                lines = l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).Take(40).Select(x => new { t = x.TimeMs, text = x.Text }),
+                lines = l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).Take(40).Select(x => new { t = x.TimeMs, text = x.Text }), words,
             });
         }).RateLimited("wave");
 

@@ -35,6 +35,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
   await page.setViewportSize(size); await signIn(page);
   await open(page, 'Static 38');
   await expect(page.locator('#lyrics')).not.toHaveClass(/worded/);   // nothing known about its words: whole lines
+  await page.evaluate(() => { (window as any).heard.currentTime = 1.4; }); await page.waitForTimeout(1200);
+  await page.screenshot({ path: `test-results/shots/lyrics-lines-${size.width}.png` });
   const lines = await page.locator('#lyrics li').allInnerTexts();
   // the server's own name for the song is the one it kept its lyrics under
   const kept = fs.readdirSync(lyricsDir).find((f) => f.endsWith('.lrc') && fs.readFileSync(path.join(lyricsDir, f), 'utf8').includes(lines[0].trim() + '\n'))!;
@@ -46,6 +48,12 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
   try {
     await page.reload(); await page.waitForTimeout(1000); await open(page, 'Static 38');
     await expect(page.locator('#lyrics')).toHaveClass(/worded/);
+    // the phone gets the same times
+    const p = await page.evaluate(() => new URL((window as any).heard.currentSrc).searchParams.get('p'));
+    if (p) {
+      const told = await (await page.request.get('/api/lyrics-sync?p=' + encodeURIComponent(p))).json();
+      expect(told.words).toHaveLength(lines.length); expect(told.words[2].t).toBe(1200); expect(told.words[2].w.slice(0, 3)).toEqual([1200, 1280, 1280]);
+    }
     const words = lines[2].trim().split(/\s+/).length;
     const at = async (s: number) => {
       await page.evaluate((s) => { (window as any).heard.currentTime = s; }, s);

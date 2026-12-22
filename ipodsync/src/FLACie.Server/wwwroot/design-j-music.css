@@ -102,7 +102,7 @@ main.content .detail-actions > .detail-icon { background: color-mix(in srgb, var
   main.content .detail-actions > .detail-play { flex: 1.6 1 0; width: auto; }
   main.content .detail-actions > .detail-shuffle, main.content .detail-actions > .detail-icon { flex: 1 1 0; width: auto; }
 }
-.detail-slots:not(:has(*)) { display: none; }
+.detail-slots:not(:has(.k-slot)) { display: none; }
 /* Favourites, a playlist, a shared link: Play / Shuffle / Share / Edit as icons in one row (owner, 28 Nov), Play the biggest; the row with words
    (the DJ, More, Clear all, an import's downloads) stays under it */
 main.content .pl-hero .pl-play, main.content .pl-hero .pl-shuffle, main.content .pl-hero .pl-icon { display: inline-flex; align-items: center; justify-content: center; height: 52px; padding: 0; }

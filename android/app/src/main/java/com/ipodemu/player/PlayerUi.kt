@@ -601,7 +601,9 @@ fun PlayerHost(nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
         // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
-        if (modern && !AudioFoot.busy) Box(Modifier.padding(bottom = AudioFoot.lift)) { DjHelperLayer(nav, barUp = snap.track != null) }
+        // (above another device's strip too: with no song on this phone it lay on the strip's Next, 22 Dec 3k1)
+        val strip by remember { androidx.compose.runtime.derivedStateOf { app.connect.remoteNow() != null } }
+        if (modern && !AudioFoot.busy) Box(Modifier.padding(bottom = AudioFoot.lift)) { DjHelperLayer(nav, barUp = snap.track != null || strip) }
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
         if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.classic ?: (s.tiles + s.items), spec = s) { nav.sheet = null } }
         nav.nameDialog?.let { done -> NameDialog(done, nav.nameDialogRename) { nav.nameDialog = null; nav.nameDialogRename = null } }

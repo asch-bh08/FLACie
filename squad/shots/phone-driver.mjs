@@ -130,6 +130,7 @@ const go = {
     const inLine = async (from) => { let off = NaN; const t0 = Date.now(); await until(() => !Number.isNaN(here())); await sleep(2500); off = here() - (from.at + (Date.now() - from.when) / 1000); return { off, took: Date.now() - t0 }; };
     // 1. it shows above the bar, and Play here
     await other('?play=song&at=60'); const strip = await waitUi((x) => x.some((y) => /^Listening on Chrome$/.test(label(y))), 60000, 800); check('the other device shows above the bar', !!strip); pic('phone'); pic('strip');
+    { const all = dump() || [], dj = all.find((x) => /^Ask the DJ how$/.test(label(x))), nx = all.find((x) => /^Next on Chrome$/.test(label(x))); check('the DJ button is clear of its Next', !!nx && (!dj || nx.cy - dj.cy > 130), `${dj?.cx},${dj?.cy} and ${nx?.cx},${nx?.cy}`); }
     await tap(/^Devices$/, 1800); const s1 = { ...(await other()), when: Date.now() }; await press(/^Play here$/); const a = await inLine(s1);
     check('Play here goes on from its second', Math.abs(a.off) < 2, `${a.off.toFixed(2)} s from where it was`); check('and stops it', (await other()).sent.includes('Stop'), (await other()).sent.join());
     // 2. Carry on from its moment while it plays: from now, not from the saved second (20 s back), and paused there

@@ -3,13 +3,13 @@ import { signIn } from './sharp-helpers';
 
 // Owner, 13 Dec (queue 1a7, 0z): "…". Once an album's (or playlist's, or artist's) own Play has scrolled away, a small cover
 // and a round Play come into the top bar beside the title, as the phone app's full pages do; that Play starts the album like the big one.
-for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'pc', width: 1440, height: 700 }]) {
+for (const size of [{ name: 'phone', width: 390, height: 640 }, { name: 'pc', width: 1440, height: 700 }]) {
   test(`${size.name}: the top bar's Play comes in once the album's Play has scrolled away`, async ({ page }) => {
     await signIn(page);
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/artist/Hires%20Lab');
     await page.getByRole('link', { name: /Lab Album/ }).first().click();
-    const big = page.locator('.detail-head .detail-play');
+    const big = page.locator('.detail-head .pb-play');
     const bar = page.locator('.topbar .pc-bar-play');
     await expect(big).toBeVisible({ timeout: 20_000 });
     await expect(bar).toBeHidden();

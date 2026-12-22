@@ -11,7 +11,8 @@ async function signIn(page: Page) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.waitForTimeout(1200);
 }
-const swipe = (page: Page, dx: number, dy = 0, letGo = true) => page.evaluate(([dx, dy, letGo]) => {
+// (the row is back in its place first: a finger put down where a sliding row was is off the screen's edge, and is not a swipe)
+const swipe = async (page: Page, dx: number, dy = 0, letGo = true) => { await expect(page.locator('.row-swiping')).toHaveCount(0); return page.evaluate(([dx, dy, letGo]) => {
   const row = document.querySelectorAll('.tracks .track[data-song]')[1] as HTMLElement; const on = row.querySelector('.track-text') as HTMLElement; const r = on.getBoundingClientRect();
   const x = r.left + 30, y = r.top + r.height / 2;
   const ev = (type: string, k: number) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x + (dx as number) * k, clientY: y + (dy as number) * k }));
@@ -19,7 +20,7 @@ const swipe = (page: Page, dx: number, dy = 0, letGo = true) => page.evaluate(([
   const seen = { label: row.querySelector('.row-act')?.textContent?.trim() ?? '', armed: !!row.querySelector('.row-act.armed'), x: new DOMMatrix(getComputedStyle(row).translate === 'none' ? '' : `translate(${getComputedStyle(row).translate.split(' ')[0]})`).e };
   if (letGo) ev('pointerup', 1);
   return seen;
-}, [dx, dy, letGo] as const);
+}, [dx, dy, letGo] as const); };
 
 test('a song swiped right or left does what Settings says; off until then', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
@@ -44,11 +45,11 @@ test('a song swiped right or left does what Settings says; off until then', asyn
   expect((await swipe(page, 30, 120)).label).toBe('');
   const heart = page.locator('.tracks .track[data-song]').nth(1).getByRole('button', { name: /liked songs/ });
   const was = await heart.getAttribute('aria-label');
-  // a swipe that does something throws the 5A sparks (owner, 17 Dec, 2d8: "…"); the near one above threw none
+  // (no sparks from a swipe or a button since 21 Dec, 3o5)
   const bursts = () => page.evaluate(() => (window as any).flacieMotion?.bursts ?? 0);
   const before = await bursts();
   const far = await swipe(page, -130); expect(far.armed).toBe(true); expect(far.label).toBe(was);
-  expect(await bursts(), 'the swipe that did something sparked').toBe(before + 1);
+  expect(await bursts(), 'no sparks').toBe(before);
   await expect(heart).not.toHaveAttribute('aria-label', was!);
   await swipe(page, -130); await expect(heart).toHaveAttribute('aria-label', was!);
   expect((await swipe(page, 130)).armed).toBe(true);

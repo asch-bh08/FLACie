@@ -6,7 +6,7 @@ window.flacie = (() => {
   {
     let past = false;
     const check = () => {
-      const play = document.querySelector('.page-c .pl-play, .page-c .detail-play');
+      const play = document.querySelector('.page-c .pb-play, .page-c .pl-play, .page-c .detail-play');
       const now = !!play && play.getBoundingClientRect().top < ((document.querySelector('.topbar')?.getBoundingClientRect().bottom) ?? 64);
       if (now !== past) { past = now; document.documentElement.classList.toggle('pc-past', now); }
     };

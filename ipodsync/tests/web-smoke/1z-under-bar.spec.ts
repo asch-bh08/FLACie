@@ -44,6 +44,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
         // the last visible things that can be read or tapped, outside the bar and fixed layers
         const items = [...document.querySelectorAll('main a, main button, main p, main li, main h2, main input')].filter((e) => {
           const b = e.getBoundingClientRect(); if (b.width === 0 || b.height === 0) return false;
+          if (!(e as HTMLElement).checkVisibility()) return false;   // (what is in a closed “Add a NAS” has a box, and is not drawn)
           for (let p: Element | null = e; p; p = p.parentElement) { const st = getComputedStyle(p); if (st.position === 'fixed' || st.visibility === 'hidden') return false; if (p.matches('[role=dialog], .row-scroll')) break; }
           return true;
         });

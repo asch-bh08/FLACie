@@ -21,9 +21,9 @@ test('Settings → Playback sets Even out volume and Fade between songs, and kee
   await page.waitForTimeout(2500);
   const playback = page.locator('#playback');
   const level = playback.getByRole('switch', { name: /Even out volume/ });
-  await expect(level).not.toBeChecked();
+  await expect(level).toBeChecked();   // on unless switched off (21 Dec, 3m9)
   await level.click();
-  await expect(level).toBeChecked();
+  await expect(level).not.toBeChecked();
   const fade = playback.getByRole('group', { name: 'Fade between songs' });
   await expect(fade.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   await fade.getByRole('button', { name: '4 s' }).click();
@@ -32,7 +32,7 @@ test('Settings → Playback sets Even out volume and Fade between songs, and kee
   // kept in this browser: a fresh page shows both as chosen before any song has played
   await page.reload();
   await page.waitForTimeout(2500);
-  await expect(page.locator('#playback').getByRole('switch', { name: /Even out volume/ })).toBeChecked();
+  await expect(page.locator('#playback').getByRole('switch', { name: /Even out volume/ })).not.toBeChecked();
   await expect(page.locator('#playback').getByRole('group', { name: 'Fade between songs' }).getByRole('button', { name: '4 s' })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#playback').screenshot({ path: 'test-results/settings-sound.png' });
 
@@ -40,11 +40,11 @@ test('Settings → Playback sets Even out volume and Fade between songs, and kee
   await page.getByRole('searchbox', { name: 'Find a setting' }).fill('fade');
   await expect(page.getByRole('heading', { name: 'Playback', exact: true })).toBeVisible();
 
-  // back to the defaults, so later specs start from Off
+  // back to the defaults, so later specs start from them
   await page.getByRole('searchbox', { name: 'Find a setting' }).fill('');
   await page.locator('#playback').getByRole('switch', { name: /Even out volume/ }).click();
   await page.locator('#playback').getByRole('group', { name: 'Fade between songs' }).getByRole('button', { name: 'Off' }).click();
-  await expect(page.locator('#playback').getByRole('switch', { name: /Even out volume/ })).not.toBeChecked();
+  await expect(page.locator('#playback').getByRole('switch', { name: /Even out volume/ })).toBeChecked();
 });
 
 // the phone's "Volume limit" on the web too (owner, 7 Nov: everything on the phone on the web): the player never goes above it, and it is kept

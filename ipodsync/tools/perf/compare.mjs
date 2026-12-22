@@ -3,7 +3,7 @@
 //   node tools/perf/compare.mjs --old <folder> --new <folder> [--names "11 Nov,today"] [--rounds 3] [--songs 14000] [--json out.json]
 // Prints one line a measure: old, new, how many times better or worse. Only ever talks to its own servers on 127.0.0.1. About a minute a round.
 //   server: started = ready to answer; memory = with the library read, after the walk; processor = its own seconds for the whole walk
-//   page: from asking for it (signed in, files cached) until its songs, covers or cards are on screen; first Home = the first sign-in on an empty server
+//   page: from asking for it (signed in, files cached) until the first frame with its songs, covers or cards; first Home = the first sign-in on an empty server
 //   browser: files and size of a first visit, the page's memory after the walk
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -41,6 +41,12 @@ async function round(pub) {
     browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL: base });
     await ctx.route((u) => u.hostname !== '127.0.0.1' && /^https?:$/.test(u.protocol), (r) => r.abort());
+    // the page keeps the time itself: the first frame drawn with its songs, covers or cards in it (asking from outside adds its own waiting)
+    await ctx.addInitScript((list) => {
+      const sel = list.find((x) => x[1] === location.pathname)?.[2]; if (!sel) return;
+      const look = () => { for (const e of document.querySelectorAll(sel)) if (e.getClientRects().length) { requestAnimationFrame(() => { window.__seen = performance.now(); }); return; } requestAnimationFrame(look); };
+      requestAnimationFrame(look);
+    }, PAGES);
     const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable');
     let bytes = 0, files = 0; cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; files++; });
     const see = (sel) => page.locator(sel).filter({ visible: true }).first().waitFor({ timeout: 60000 });
@@ -52,7 +58,7 @@ async function round(pub) {
     const before = usage(srv.pid);
     for (const [name, url, sel] of PAGES) {
       const ts = [];
-      for (let i = 0; i < 3; i++) { await page.goto('about:blank'); await wait(150); const a = performance.now(); await page.goto(url, { waitUntil: 'commit' }); await see(sel); ts.push(performance.now() - a); }
+      for (let i = 0; i < 5; i++) { await page.goto('about:blank'); await wait(150); await page.goto(url, { waitUntil: 'commit' }); await see(sel); ts.push(await (await page.waitForFunction(() => window.__seen, null, { timeout: 60000 })).jsonValue()); await wait(700); }
       out[`${name} (ms)`] = mid(ts);
     }
     const after = usage(srv.pid); out['Server processor for the walk (s)'] = after.cpu - before.cpu; out['Server memory (MB)'] = after.mb;

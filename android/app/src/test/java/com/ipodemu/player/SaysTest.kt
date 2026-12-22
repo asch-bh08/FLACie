@@ -13,5 +13,11 @@ class SaysTest {
         org.junit.Assert.assertNull(w(0, "Harbour 19")); org.junit.Assert.assertEquals("Saved “Harbour 19” offline", w(1, "Harbour 19"))
         org.junit.Assert.assertEquals("Saved 11 songs offline", w(11, "Harbour 19")); org.junit.Assert.assertEquals("Saved 1 song offline", w(1, "x".repeat(90)))
     }
+    @Test fun theBarTakesOnlyWhatFitsItOnANarrowPhone() {
+        val on = Speakers(); val bar = Any(); val chip = Any()
+        on.set(bar, true, Snack.BAR); assertTrue(on.fits(45)); assertFalse(on.fits(46))
+        on.set(chip, true, Snack.MOST); assertTrue(on.fits(80)); on.set(chip, false, Snack.MOST); assertFalse(on.fits(80)); assertTrue(on.fits(45))
+        assertTrue(Snack("Saved “Harbour 19” offline").fitsBar); assertFalse(Snack("x".repeat(46)).fitsBar)
+    }
     @Test fun aLongOneNeedsThePopUp() = assertFalse(Snack("x".repeat(81)).quiet)
 }

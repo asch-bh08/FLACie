@@ -554,8 +554,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             // (no ✕: owner, 7 Dec and again 14 Dec "…"; TalkBack gets "…" as an action of the bar instead)
             ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null && !nav.npPulling).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             // a short message is said here, on the second line; a longer one has the title's line too (3s5 A). Not under Now Playing: its own chip says it there
-            val said = app.ui.snack?.takeIf { it.quiet }; val long = said != null && said.text.length > 30
-            SayingSpot(!nav.nowPlaying)
+            val said = app.ui.snack?.takeIf { it.fitsBar }; val long = said != null && said.text.length > 30
+            SayingSpot(!nav.nowPlaying, Snack.BAR)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 if (said != null && long) SaysLine(said.text, said.glyph, if (said.warn) Kit.amber else main, lines = 3)
                 else {

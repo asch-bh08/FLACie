@@ -28,7 +28,10 @@ import kotlinx.coroutines.delay
 class Snack(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null, val warn: Boolean = false) {
     /** Short and with nothing to press: Now Playing's chip or the bar's second line says it, with no pop-up (3s5 A). */
     internal val glyph get() = if (warn) Glyph.INFO else Glyph.CHECK
-    val quiet get() = actionLabel == null && text.length <= 80
+    val quiet get() = actionLabel == null && text.length <= MOST
+    /** The bar has three lines for it, some 17 letters each on a narrow phone; a longer one is the pop-up's, where nothing is cut. */
+    internal val fitsBar get() = quiet && text.length <= BAR
+    internal companion object { const val MOST = 80; const val BAR = 45 }
 }
 
 @Composable
@@ -37,7 +40,7 @@ fun SnackHost(ui: UiState, modifier: Modifier = Modifier, covered: Boolean = fal
     // short and out of the way: a plain note goes in 2.5 s, one with Undo stays 5 s so there's time to reach it; a tap sends it away (owner, 26 Nov)
     LaunchedEffect(s) { delay(Kit.toastMs(s.actionLabel != null)); if (ui.snack === s) ui.snack = null }
     // said by the chip or the bar already: read aloud here, not drawn
-    if (s.quiet && ui.speakerShown && !covered) { Box(modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = s.text }); return }
+    if (s.quiet && ui.speakers.fits(s.text.length) && !covered) { Box(modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = s.text }); return }
     Box(modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.BottomCenter) {
         // slides up with a little spring each time a new message arrives
         androidx.compose.animation.AnimatedVisibility(

@@ -28,9 +28,7 @@ class UiState(private val prefs: Prefs) {
     private val headerChips = androidx.compose.runtime.mutableStateListOf<Any>()
     fun headerChip(owner: Any, shown: Boolean) { if (shown) { if (owner !in headerChips) headerChips.add(owner) } else headerChips.remove(owner) }
     // the places on screen that can say a short message themselves (Now Playing's chip, the bar's second line: Says.kt), by owner, as the header chips above
-    private val speakers = androidx.compose.runtime.mutableStateListOf<Any>()
-    val speakerShown: Boolean get() = speakers.isNotEmpty()
-    fun speaker(owner: Any, shown: Boolean) { if (shown) { if (owner !in speakers) speakers.add(owner) } else speakers.remove(owner) }
+    internal val speakers = com.ipodemu.player.Speakers()
     var miniTucked by mutableStateOf(false)
         private set
     /** True once the bar has been folded away: its next coming back grows out of the cover in the tabs instead of sliding up. */

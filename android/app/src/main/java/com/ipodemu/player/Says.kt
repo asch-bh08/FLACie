@@ -27,11 +27,18 @@ import androidx.compose.ui.unit.dp
  * message while neither place is on screen.
  */
 
+/** The places on screen that can say a message, each with how many letters fit there on a narrow phone. */
+internal class Speakers {
+    private val on = androidx.compose.runtime.mutableStateMapOf<Any, Int>()
+    fun fits(letters: Int): Boolean = on.values.any { letters <= it }
+    fun set(owner: Any, shown: Boolean, most: Int) { if (shown) on[owner] = most else on.remove(owner) }
+}
+
 /** Says that this place can speak while it is on screen. */
 @Composable
-internal fun SayingSpot(shown: Boolean = true) {
+internal fun SayingSpot(shown: Boolean = true, most: Int = Snack.MOST) {
     val ui = LocalApp.current.ui; val me = remember { Any() }
-    DisposableEffect(shown) { ui.speaker(me, shown); onDispose { ui.speaker(me, false) } }
+    DisposableEffect(shown, most) { ui.speakers.set(me, shown, most); onDispose { ui.speakers.set(me, false, most) } }
 }
 
 /** Comes up from just below, a fifth of a second; at once with Animations off. */

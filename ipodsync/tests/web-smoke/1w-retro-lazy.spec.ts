@@ -25,6 +25,6 @@ test('Home does not load the Retro theme; /retro does, and a Retro link from the
   await page.waitForFunction(() => !!(window as any).retro && !!(window as any).desk, null, { timeout: 20_000 });
   expect(asked.length).toBeGreaterThanOrEqual(7);
   expect(await page.evaluate(() => (window as any).__samePage === true)).toBe(true);
-  // the stylesheets went back where they stood: before design-j-music.css, so the cascade is as it was
-  expect(await page.evaluate(() => { const l = [...document.querySelectorAll('link[rel=stylesheet]')].map((x) => x.getAttribute('href') || ''); return l.findIndex((h) => /retro\./.test(h)) < l.findIndex((h) => /design-j-music/.test(h)); })).toBe(true);
+  // the stylesheets went back where they stood: between the two halves of the look, so the cascade is as it was
+  expect(await page.evaluate(() => { const l = [...document.querySelectorAll('link[rel=stylesheet]')].map((x) => x.getAttribute('href') || ''); return l.findIndex((h) => /retro\./.test(h)) < l.findIndex((h) => /look-b\./.test(h)); })).toBe(true);
 });

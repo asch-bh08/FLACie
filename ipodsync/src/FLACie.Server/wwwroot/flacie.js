@@ -2953,13 +2953,13 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
 })();
 
 // the Retro / iPod theme's files are only on /retro and /ipod (App.razor). Moving there from the app loads them first: the stylesheets where they
-// stood in the page (before design-j-music.css, so the cascade is as it was), then the scripts in order; then the move goes on in place (no reload,
+// stood in the page (between the two halves of the look, App.razor, so the cascade is as it was), then the scripts in order; then the move goes on in place (no reload,
 // the music keeps playing). (A Blazor location-changing handler did this first; … moved: 1d-g2.)
 window.flacieHasRetro = () => !!window.retro && !!window.desk;
 window.flacieLoadRetro = (css, js) => {
   if (window.flacieHasRetro()) return Promise.resolve();
   if (window._flacieRetroLoading) return window._flacieRetroLoading;
-  const before = [...document.querySelectorAll('link[rel=stylesheet]')].find((l) => /design-j-music/.test(l.getAttribute("href") || ""));
+  const before = document.querySelector('link[rel=stylesheet][data-after-retro]');
   const loaded = (el) => new Promise((ok) => { el.onload = ok; el.onerror = ok; });
   const sheets = css.map((href) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; const p = loaded(l); before ? before.before(l) : document.head.append(l); return p; });
   window._flacieRetroLoading = Promise.all(sheets).then(async () => {

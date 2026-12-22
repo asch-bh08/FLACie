@@ -276,6 +276,7 @@ builder.Services.AddSingleton<AlacCache>();
 // Blazor's own script (_framework/blazor.web.js, 188 KB) comes from inside the framework, not from wwwroot, so it is not among the files published
 // already compressed: it is compressed as it is sent instead (about 50 KB), so a phone on mobile data starts the page sooner. Only that script:
 // pages and API answers stay as they are (a compressed answer that carries private data could leak it, BREACH).
+builder.Services.AddSingleton<LookBundles>();
 builder.Services.AddResponseCompression(o =>
 {
     o.EnableForHttps = true;
@@ -387,6 +388,7 @@ app.UseRateLimits();
 app.UseAuthorization();
 app.UseAntiforgery();
 app.MapStaticAssets();
+LookBundles.Map(app);
 app.MapAuth();
 app.MapMedia(dataDir);
 StreamLinks.Map(app);

@@ -1,4 +1,5 @@
 @inject NavigationManager Nav
+@inject LookBundles Look
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -22,39 +23,14 @@
     <link rel="manifest" href="manifest.webmanifest" />
     @* the Retro / iPod theme's styles and scripts (about 30% of the page's bytes) only where it is shown, /retro and /ipod; a move into it from
        the app fetches them first, in these same places (flacie.js: a Retro link, or Blazor.navigateTo), then moves in place, so the music keeps playing *@
-    <link rel="stylesheet" href="@Assets["app.css"]" />
-    <link rel="stylesheet" href="@Assets["fonts/ls/fonts.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-bar.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-library.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-detail.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-playlists.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-settings.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-polish.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-light.css"]" />
-    <link rel="stylesheet" href="@Assets["design-j.css"]" />
-    <link rel="stylesheet" href="@Assets["design-j-settings.css"]" />
-    <link rel="stylesheet" href="@Assets["living-sleeve.css"]" />
+    @* the stylesheets, joined (LookBundles: the files and their order are listed there), Retro's own between the two halves *@
+    @if (Look.BeforeRetro is { } la) { <link rel="stylesheet" href="@la" /> } else { foreach (var f in LookBundles.Before) { <link rel="stylesheet" href="@Assets[f]" /> } }
     @if (Retro) { <link rel="stylesheet" href="@Assets["ipod.css"]" /> }
     @if (Retro) { <link rel="stylesheet" href="@Assets["ipod-touch.css"]" /> }
     @if (Retro) { <link rel="stylesheet" href="@Assets["desk.css"]" /> }
     @if (Retro) { <link rel="stylesheet" href="@Assets["retro.css"]" /> }
     @if (Retro) { <link rel="stylesheet" href="@Assets["design-j-retro.css"]" /> }
-    <link rel="stylesheet" href="@Assets["design-j-music.css"]" />
-    <link rel="stylesheet" href="@Assets["design-j-motion.css"]" />
-    <link rel="stylesheet" href="@Assets["devices.css"]" />
-    <link rel="stylesheet" href="@Assets["design-i-search.css"]" />
-    <link rel="stylesheet" href="@Assets["radio.css"]" />
-    @* the ONE APP kit last: its pieces and the old classes mapped onto them win on equal specificity *@
-    <link rel="stylesheet" href="@Assets["orbit.css"]" />
-    <link rel="stylesheet" href="@Assets["kit.css"]" />
-    @* motion, part two (10 Dec night): after the kit, so its entrances win over the older ones *@
-    <link rel="stylesheet" href="@Assets["design-k-motion.css"]" />
-    @* option C pages (queue 1b1): last, so it wins on the pages that opt in with .page-c *@
-    <link rel="stylesheet" href="@Assets["page-c.css"]" />
-    <link rel="stylesheet" href="@Assets["audio-test.css"]" />
-    <link rel="stylesheet" href="@Assets["lyrics-words.css"]" />
-    <link rel="stylesheet" href="@Assets["moves.css"]" />
+    @if (Look.AfterRetro is { } lb) { <link rel="stylesheet" href="@lb" data-after-retro /> } else { foreach (var f in LookBundles.After) { <link rel="stylesheet" href="@Assets[f]" data-after-retro="@(f == LookBundles.After[0])" /> } }
     <HeadOutlet @rendermode="PageMode" />
 </head>
 <body>

@@ -58,7 +58,6 @@ html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips > .btn:not(.pl-play
 
 /* ---- the album page (and any .detail-head that opts in): the same option C ---- */
 html body main.content:has(> .detail-head.page-c) { display: block !important; }
-html body main.content:has(> .detail-head.page-c) > * { grid-column: auto !important; }
 html body main.content > .detail-head.page-c { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; position: relative !important;
   min-height: 0 !important; margin: 0 0 16px !important; padding: 0 0 8px !important; overflow: visible !important; grid-row: auto !important; }
 html body main.content > .detail-head.page-c .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

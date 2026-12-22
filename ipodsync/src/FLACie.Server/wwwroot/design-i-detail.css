@@ -35,7 +35,8 @@ a.detail-shuffle { text-decoration: none; }
    page: the cover and its header stand in a column of their own on the left, as tall as the window and staying put, the songs on the right */
 @media (min-width: 1600px) and (min-height: 700px) {
   main.content:has(> .detail-head) { display: grid; grid-template-columns: minmax(420px, 32%) minmax(0, 1fr); column-gap: 48px; align-items: start; }
-  main.content:has(> .detail-head) > * { grid-column: 2; min-width: 0; }
+  /* (not ":has(...) > *": the browser then looked at every element of every page each time a song started; 1z-fast-load) */
+  main.content > .detail-head ~ * { grid-column: 2; min-width: 0; }
   main.content:has(> .detail-head) > .detail-head {
     grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 16px; box-sizing: border-box; min-height: calc(100dvh - var(--top, 64px) - 40px);
     flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; margin: 0; padding: 32px; border-radius: 28px;

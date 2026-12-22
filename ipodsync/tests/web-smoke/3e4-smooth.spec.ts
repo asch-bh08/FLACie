@@ -88,6 +88,7 @@ test('3e8: the Sound pop-up and the DJ panel spring out of their buttons', async
     const { name, o } = await p.evaluate((el) => ({ name: getComputedStyle(el).animationName, o: getComputedStyle(el).transformOrigin }));
     console.log(`3e8 ${pop}: opened in ${ms} ms, animation ${name}, from ${o}`);
     expect(name).toBe('m-pop');
+    expect(ms, `${pop} opens without a wait you can feel`).toBeLessThan(process.env.CI ? 1200 : 300);   // (GitHub draws without a graphics card: 548 and 328 ms on 22 Dec)
     const [ox, oy] = o.split(' ').map((v) => parseFloat(v));
     // the spring point is the button's middle (in the pop-up's own box, kept inside it)
     expect(Math.abs(r.x + ox - Math.max(r.x, Math.min(r.x + r.width, b.x + b.width / 2)))).toBeLessThan(6);

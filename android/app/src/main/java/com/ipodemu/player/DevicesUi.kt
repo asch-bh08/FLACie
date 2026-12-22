@@ -183,7 +183,11 @@ fun DevicesScreen() {
                                     MonoLabel("${d.moments.size} ${if (d.moments.size == 1) "moment" else "moments"} · last ${WhereYouWere.ago(d.lastSeen, now)}", size = 10.5f, color = dim)
                                 }
                             }
-                            for (m in if (open) d.moments else d.moments.take(5)) MomentRow(m, artOf(app, m), now) { carryOn(m) }
+                            for (m in if (open) d.moments else d.moments.take(5)) {
+                                // the newest one of a device that still plays that song: where it is now, as that is where Carry on starts (22 Dec, 3k1)
+                                val on = com.ipodemu.library.Handover.stillPlaying(c.sessions, d.deviceId)?.takeIf { it.itemId == m.itemId && d.moments.maxByOrNull { x -> x.at }?.id == m.id }
+                                MomentRow(m, artOf(app, m), now, on?.let { com.ipodemu.library.Handover.carryOnAt(m.positionMs, m.itemId, true, it, now) }) { carryOn(m) }
+                            }
                             if (d.moments.size > 5) GlossPill(if (open) "Show fewer" else "Show all ${d.moments.size}", { if (!expanded.remove(d.deviceId)) expanded.add(d.deviceId) }, height = 36.dp)
                         }
                     }
@@ -292,18 +296,18 @@ private fun DeviceCard(
 
 /** One moment in "Where you were": when (relative, then the clock), the cover, the song and where in it, and Carry on. */
 @Composable
-private fun MomentRow(m: WhereYouWere.Moment, art: String?, now: Long, onCarryOn: () -> Unit) {
+private fun MomentRow(m: WhereYouWere.Moment, art: String?, now: Long, live: Long?, onCarryOn: () -> Unit) {
     val sc = LocalScheme.current
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.width(64.dp)) {
-                Label(WhereYouWere.ago(m.at, now), color = sc.accent, maxLines = 2)
+                Label(if (live != null) "Now" else WhereYouWere.ago(m.at, now), color = sc.accent, maxLines = 2)
                 MonoLabel(java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(m.at)), size = 10.5f, color = Color(0x99FFFFFF), upper = false)
             }
             ArtImage(art, Modifier.size(44.dp), thumb = true, corner = 8.dp)
             Column(Modifier.weight(1f)) {
                 Body(m.title, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-                KitTxt(m.artist + " · " + WhereYouWere.where(m.positionMs, m.context) + if (m.paused) " · paused" else "", KitStyle.SMALL, ipod = 12.5f, color = Color(0x99FFFFFF), maxLines = 2)
+                KitTxt(m.artist + " · " + WhereYouWere.where(live ?: m.positionMs, m.context) + if (m.paused && live == null) " · paused" else "", KitStyle.SMALL, ipod = 12.5f, color = Color(0x99FFFFFF), maxLines = 2)
             }
             // Carry on: a play button at the row's end (its name is its description), as the web
             IconButton(Glyph.PLAY, "Carry on from ${m.title}", onCarryOn)

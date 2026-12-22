@@ -53,3 +53,16 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const)
     }
     expect(errors).toEqual([]);
   });
+
+// 22 Dec (3t1): the landscape kept its place under the name the shared step uses for its clock, so each drawing made thousands of hills
+test('the landscape rolls about six hills a second, however long the page has been open', async ({ page }) => {
+  await open(page);
+  await page.waitForFunction(() => !!(window as any).flacieViews);
+  const made = await page.evaluate(() => {
+    const views = (window as any).flacieViews({ freq: () => new Uint8Array(1024).fill(120), nyq: () => 22050, bandOf: () => .5, rgba: () => '#fff', hueSteps: (_: unknown, n: number) => Array(n).fill('#fff'), still: () => false, art: () => '' });
+    const g = document.createElement('canvas').getContext('2d'), m: any = {}, c = { pal: ['#fff', '#fff', '#fff'], ground: '#000' };
+    for (let i = 0; i < 60; i++) { m.at = 3_600_000 + i * 16.7; views.hills({ g, w: 300, h: 300, dpr: 1, k: 1, m, c, playing: true, ts: m.at }); }
+    return m.n;
+  });
+  expect(made).toBeGreaterThanOrEqual(6); expect(made).toBeLessThanOrEqual(7);
+});

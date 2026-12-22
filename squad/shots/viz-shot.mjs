@@ -17,6 +17,8 @@ const { chromium } = createRequire(path.join(fs.existsSync(path.join(web, 'node_
 const port = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const up = async (u) => { for (let i = 0; i < 200; i++) { try { if ((await fetch(u)).ok) return; } catch { } await new Promise((r) => setTimeout(r, 200)); } throw new Error('did not start: ' + u); };
 
+const COVER = '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#1b2a6b"/><stop offset=".55" stop-color="#c2417c"/><stop offset="1" stop-color="#f59a3c"/></linearGradient></defs><rect width="500" height="500" fill="url(#s)"/><circle cx="250" cy="270" r="95" fill="#ffd36b"/><path d="M0 360 130 260 240 370 350 250 500 380V500H0Z" fill="#152046"/></svg>';
+
 if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const kids = [], data = fs.mkdtempSync(path.join(os.tmpdir(), 'viz-shot-')); process.on('exit', () => kids.forEach((k) => { try { k.kill('SIGKILL'); } catch { } }));
   const M = await port(), W = await port(), shut = await port(), mock = `http://127.0.0.1:${M}`, base = `http://127.0.0.1:${W}`; fs.mkdirSync(out, { recursive: true });
@@ -26,6 +28,8 @@ if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await (await browser.newContext({ baseURL: base, ...(size === 'phone' ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } }) })).newPage();
   p.on('pageerror', (e) => console.log('page error:', e.message)); await p.addInitScript(beatSound);
+  // the mock library's covers are one see-through dot, which reads as grey: a cover with colours instead
+  await p.route(/\/art\//, (r) => r.fulfill({ contentType: 'image/svg+xml', body: COVER }));
   await p.goto('/login'); await p.locator('#jf-form summary').click(); await p.locator('#user').fill('tester'); await p.locator('#password').fill('pw'); await p.locator('#jf-form button[type="submit"]').click();
   await p.waitForURL((u) => !u.pathname.startsWith('/login')); await p.goto('/songs'); await p.locator('.track').first().locator('button.track-main').click(); await p.getByRole('button', { name: 'Open Now Playing' }).click(); await p.waitForTimeout(1200);
   // the mock's songs last three seconds: the same one again and again, so its cover and colours have settled

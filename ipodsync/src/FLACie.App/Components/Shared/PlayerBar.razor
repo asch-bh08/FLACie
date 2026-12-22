@@ -262,7 +262,9 @@
             case "jam":
                 if (Live is not { } l) return "Jams need a Jellyfin account.";
                 if (arg == "leave") { await l.Jam.LeaveAsync(); return null; }
-                await l.Jam.StartAsync(); To("/jam"); return null;
+                // "open the jam" while in one: shown, not left for a new one of your own
+                if (!l.Jam.InJam) await l.Jam.StartAsync();
+                To("/jam"); return null;
             case "device":
                 if (Live is not { } lv) return "That needs a Jellyfin account.";
                 await lv.Connect.LoadSessionsAsync(); var others = lv.Connect.Sessions.Where(x => !x.IsSelf).ToList();

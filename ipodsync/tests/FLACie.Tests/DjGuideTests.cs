@@ -23,6 +23,14 @@ public class DjGuideTests
     [InlineData("how do I import music", "import", "import")]
     [InlineData("test my headphones", "headphones", "headphones")]
     [InlineData("set a sleep timer", "nowplaying", "more")]
+    [InlineData("how do I add songs to a playlist", "playlists", "new-playlist")]   // was sent to Import music
+    [InlineData("put this song in my playlist", "playlists", "new-playlist")]
+    [InlineData("add songs", "import", "import")]
+    [InlineData("share a song with a friend", "nowplaying", "more")]
+    [InlineData("how do I turn up the bass", "nowplaying", "more")]
+    [InlineData("where is the equaliser", "nowplaying", "more")]
+    [InlineData("play this faster", "nowplaying", "more")]
+    [InlineData("play music on the tv", "devices", "devices")]
     public void An_ask_goes_to_its_page_and_button(string ask, string page, string spot)
     {
         var g = DjGuide.Find(ask);
@@ -39,6 +47,29 @@ public class DjGuideTests
         Assert.Null(DjGuide.Find("what is the meaning of life"));
         Assert.Contains("make a playlist", DjGuide.Unknown);
     }
+
+    [Fact]
+    public void Every_button_it_shows_is_in_the_web_app_and_every_page_it_opens_is_a_page()
+    {
+        var src = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(src, "src", "FLACie.App"))) src = Path.GetDirectoryName(src)!;
+        var razor = string.Join('\n', Directory.EnumerateFiles(Path.Combine(src, "src"), "*.razor", SearchOption.AllDirectories).Where(f => !f.Contains("/obj/") && !f.Contains("\\obj\\")).Select(File.ReadAllText));
+        foreach (var g in DjGuide.All)
+        {
+            Assert.Matches($"data-help=\"[^\"]*{g.Spot}", razor);
+            Assert.True(g.Page is "home" or "nowplaying" || razor.Contains($"@page \"/{g.Page}\""), g.Page);
+        }
+        // what the DJ says it opens, asked in words
+        foreach (var p in new[] { "settings", "library", "playlists", "albums", "artists", "songs", "genres", "devices", "downloads", "history", "search", "live stations", "radio", "charts", "account", "imports", "headphones", "car mode" })
+        {
+            var c = DjControls.Read("open " + p); Assert.True(c is { What: "open" }, p);
+            Assert.True(razor.Contains($"@page \"/{c!.Arg}\""), p + " opens /" + c.Arg);
+        }
+    }
+
+    [Theory]
+    [InlineData("how do I play a song on repeat")]
+    [InlineData("play on shuffle")]
+    public void Repeat_and_shuffle_are_not_a_speaker(string ask) => Assert.NotEqual("devices", DjGuide.Find(ask)?.Page);
 
     [Fact]
     public void Do_it_is_offered_only_for_small_safe_things()

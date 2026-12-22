@@ -1326,7 +1326,7 @@ window.flacie = (() => {
     if (Math.abs(d) < 8) return;
     b.classList.toggle("away", d > 0 && y > 160); lastY = y;
   }, { passive: true });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !document.querySelector(".dj-pop")) window.flacie.npBack(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !outside && !document.querySelector(".dj-pop")) window.flacie.npBack(); });   // (an open pop-up closes first: watchOutside)
   // keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while typing and on controls that use the key themselves.
   document.addEventListener("keydown", e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (!audio.src && !pendingLoad)) return;

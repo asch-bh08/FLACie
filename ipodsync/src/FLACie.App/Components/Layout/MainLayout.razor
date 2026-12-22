@@ -63,6 +63,8 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        // the buttons work from here: one pressed a moment too early is pressed now (flacie.js)
+        try { await Js.InvokeVoidAsync("flacie.live"); } catch (Exception) { }
         try { if (await Js.InvokeAsync<string?>("flacie.unstash", "flacie.rail") == "1") { collapsed = true; StateHasChanged(); } } catch (Exception) { }
     }
     protected override void OnInitialized() { Nav.LocationChanged += Moved; Frame.Changed += Redraw; }

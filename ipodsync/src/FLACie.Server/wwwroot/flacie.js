@@ -3791,6 +3791,34 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
   addEventListener("click", (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
 })();
 
+// A button pressed before the page is live (the server draws the page first, its buttons work once the connection is up: a moment here, seconds on a
+// weak signal) did nothing, so the profile button "sometimes doesn't work" (3t8). The last such press is kept and done as soon as the page is live
+// (MainLayout says so), on the same button, once, and only on the page it was pressed on. Links and forms work without the connection and are left alone.
+(() => {
+  let live = false, early = null;
+  const name = (b) => (b.getAttribute("aria-label") || b.textContent || "").replace(/\s+/g, " ").trim();
+  const same = (n) => [...document.querySelectorAll("button")].filter((b) => name(b) === n);
+  addEventListener("click", (e) => {
+    if (live || !e.isTrusted) return;
+    const b = e.target.closest?.("button"); early = null;
+    if (!b || b.disabled || b.hasAttribute("onclick") || b.type === "submit" && b.form || !name(b)) return;
+    early = { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href };
+  }, true);
+  window.flacie.live = () => {
+    if (live) return; live = true;
+    const p = early, until = performance.now() + 3000; early = null;
+    if (!p || performance.now() - p.when > 15000) return;
+    // (the page's own part can come a moment after the frame round it)
+    let done = false; addEventListener("pointerdown", () => { done = true; }, { capture: true, once: true });
+    const press = () => {
+      if (done || location.href !== p.page) return;
+      const b = same(p.name)[p.at];
+      if (b && !b.disabled) b.click(); else if (performance.now() < until) setTimeout(press, 100);
+    };
+    press();
+  };
+})();
+
 // 2e5: a page's songs saved to this computer: the browser downloads the zip the server sends (GET /api/save/{token}), the page stays as it is
 window.flacieSaveFile = (url) => { const a = document.createElement('a'); a.href = url; a.download = ''; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); };
 

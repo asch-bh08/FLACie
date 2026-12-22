@@ -114,7 +114,8 @@ for (const [name, w, h, dpr] of sizes) {
         ...(phone ? ['.ls-actions > button', '.ls-actions .ls-more-btn'] : ['.ls-dock-l > button', '.ls-dock .ls-more-btn', '.ls-tiles .ls-tile', '.ls-tile-eq .chipbtn', '.ls-volpill-bar', '.ls-volpill-mute', '.ls-volpill .snd-speaker', '.ls-volpill-more'])];
       const np = await check(page, main, upright ? 90 : 0, [['.ls-frame', '.ls-times']]);
       problems.push(...np.problems.map((p) => 'Now Playing: ' + p));
-      for (const need of ['Previous', 'Next', 'Pause']) if (!np.names.includes(need)) problems.push(`Now Playing: no ${need} on screen`);
+      // (the test songs last three seconds: between two of them the button may say Play)
+      for (const need of ['Previous', 'Next', 'Pause']) if (!np.names.includes(need) && !(need === 'Pause' && np.names.includes('Play'))) problems.push(`Now Playing: no ${need} on screen`);
       if (upright) {
         // the arrangement (1g-2, layout B "mode slots"): Shuffle and Repeat are slots in the row of quiet actions, previous / play / next alone and big,
         // no Up next slot

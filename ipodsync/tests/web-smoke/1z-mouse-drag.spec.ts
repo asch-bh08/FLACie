@@ -20,7 +20,7 @@ test('a mouse drag scrolls a sideways row and opens nothing', async ({ page }) =
     found = await page.evaluate(() => {
       for (const el of document.querySelectorAll('main *')) {
         const e = el as HTMLElement, cs = getComputedStyle(e);
-        if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && e.scrollWidth > e.clientWidth + 100 && e.offsetParent) {
+        if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && e.scrollWidth > e.clientWidth + 350 && e.offsetParent) {
           const r = e.getBoundingClientRect();
           if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'center' }); }
           const r2 = e.getBoundingClientRect();

@@ -101,7 +101,7 @@ internal object RemixUi {
 
     fun open(app: App, nav: PlayerNav, t: Track) {
         val item = itemOf(t) { ti, ar -> app.library.findSong(ti, ar) } ?: return
-        nav.sheet = SheetSpec("Make a version", null, emptyList(), icon = Glyph.EQ, body = { c -> Body(app, nav, t, item, c) }).also { it.colourOf = t.artKey }
+        nav.sheet = SheetSpec("Make a version", null, emptyList(), icon = Glyph.EQ, body = { c -> Body(app, nav, t, item, c) }).also { it.colourOf = t.artKey; it.tall = true }
     }
 
     /** The versions asked for: false while one is being made, true once it is in the library; [how]: how it is getting on. */

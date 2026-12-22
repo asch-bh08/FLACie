@@ -4,13 +4,14 @@ import { brain } from './brain.js';
 import { jarvis } from './jarvis.js';
 import { mockups, screens, shoot } from './views.js';
 import { chat } from './chat.js';
-import { letter, sign, who as split } from './people.js';
+import { letter, sign, who as split, coded, tale } from './people.js';
 import { machines } from './machines.js';
 import { report } from './report.js';
+import { review } from './review.js';
 import { picks } from './picks.js';
 import { short } from './links.js';
 
-const TABS = { home: 'Hub', chat: 'Chat', live: 'Live now', list: 'Open list', brain: 'The brain', room: 'The room', picks: 'Picks', jarvis: 'Jarvis', screens: 'Screens', machines: 'Machines', mockups: 'Mockups' };
+const TABS = { home: 'Hub', chat: 'Chat', live: 'Live now', list: 'Open list', brain: 'The brain', room: 'The room', picks: 'Picks', review: 'Review', jarvis: 'Jarvis', screens: 'Screens', machines: 'Machines', mockups: 'Mockups' };
 const COLOURS = ['#e8774f', '#4fc3b8', '#b48cf2', '#ffc857', '#6db3ff', '#ff7fa3', '#9bd36a'];
 let me = {}, state = null, board = null, seq = 0, source = null, poll = null, who = null, hold = false, drawn = '';
 const colour = (id) => COLOURS[Math.max(0, state?.accounts.findIndex((a) => a.id === id) ?? 0) % COLOURS.length];
@@ -26,7 +27,7 @@ async function api(path, body) {
   if (r.status === 401 && !['login', 'code'].includes(path)) boot();
   return j;
 }
-let toastTimer;
+let toastTimer, same = '';
 function toast(msg, bad) {
   const t = $('#toast'); t.textContent = msg; t.className = bad ? 'on bad' : 'on';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, 2500 + msg.length * 40);
@@ -42,13 +43,15 @@ async function boot() {
   source?.close(); source = null; clearInterval(poll); poll = null;
   me = await api('me');
   if (me.error) { toast(me.error, true); return setTimeout(boot, 5000); }
+  if (me.signedIn && state && same === `${me.user}|${me.control}`) return follow(); // only the line dropped: stay exactly where you are
+  same = `${me.user}|${me.control}`; if (!me.signedIn) state = null;
   $('#signin').hidden = me.signedIn; $('#app').hidden = !me.signedIn;
   if (!me.signedIn) return showStep(me);
   $('#readonly').hidden = me.control;
   for (const e of document.querySelectorAll('.ctl')) e.hidden = !me.control;
   for (const b of document.querySelectorAll('[data-mode]')) b.disabled = !me.control;
   for (const m of [cards, streams]) { for (const c of m.values()) c.root.remove(); m.clear(); }
-  state = board = null; seq = 0; drawn = ''; $('#feed').replaceChildren(); $('#sharing').hidden = true; for (const x of [notes, talk, screen, mocks, choices, talkTo, pcs, away]) x.clear();
+  state = board = null; seq = 0; drawn = ''; $('#feed').replaceChildren(); $('#sharing').hidden = true; for (const x of [notes, talk, screen, mocks, choices, looks, talkTo, pcs, away]) x.clear();
   for (const x of document.querySelectorAll('dialog[open]')) x.close();
   scrollTo(0, 0); follow(); route();
 }
@@ -82,7 +85,7 @@ $('#f-code').addEventListener('submit', async (e) => {
   if (r) { $('#secret').textContent = ''; $('#qr').replaceChildren(); $('#otp').removeAttribute('href'); boot(); }
 });
 $('#again').addEventListener('click', () => { text($('#oops'), ''); showStep({}); });
-$('#logout').addEventListener('click', async () => { await api('logout', {}); boot(); });
+$('#logout').addEventListener('click', async () => { await api('logout', {}); state = null; boot(); });
 
 // ---------- live
 function online(on) { const l = $('#live'); l.classList.toggle('off', !on); text(l, on ? 'Live' : 'Reconnecting'); }
@@ -90,7 +93,7 @@ let downAt = null, calmUntil = 0, ran = Date.now(); // away for over a minute: w
 setInterval(() => { if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000; ran = Date.now(); }, 5000);
 function take(p) {
   if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000;
-  if (p.state) { const first = !state; state = p.state; notes.fresh(state.notesAt); drawHome(); if (first && tab === 'chat') route(); if (board && !('board' in p)) drawList(); } // first: the room uses its names
+  if (p.state) { const first = !state; state = { ...p.state, accounts: coded(p.state.accounts) }; notes.fresh(state.notesAt); drawHome(); if (first && tab === 'chat') route(); if (board && !('board' in p)) drawList(); } // first: the room uses its names
   if (p.room) { seq = Math.max(seq, p.room.at(-1).seq); drawRoom(p.room); }
   if ('board' in p) { const old = board; board = p.board; const news = finished(old); drawDone(news); if (news.length && tab === 'list' && !hold) tickOff(news); else drawList(); }
   if (p.machines) { pcs.take(p.machines); pcs.strip($('#strip')); talkTo.fresh(); }
@@ -98,6 +101,7 @@ function take(p) {
   if (p.chats) talkTo.take(p.chats);
   if (p.jarvis) talk.take(p.jarvis); else if (p.state || 'board' in p) talk.fresh();
   if (p.picks) choices.take(p.picks);
+  if (p.review) looks.take(p.review);
   if (p.screens) screen.take(p.screens);
   if (p.state) screen.fresh();
   if (p.mockups !== undefined) mocks.fresh(p.mockups);
@@ -177,8 +181,8 @@ function drawArt(c, a) {
   c.pics.replaceChildren(...Object.entries(a.shots ?? {}).sort((x, y) => y[1].at - x[1].at).slice(0, 1).map(([kind, v]) => { const src = `/hub/api/shot/${a.id}/${kind}?v=${v.at}`, b = el('button', { type: 'button', className: kind, 'aria-label': `Open the ${kind} screenshot`, onclick: () => zoom(src, b, `${called(a)}: ${kind} screenshot`) }, el('img', { src, alt: '' })); return b; }));
 }
 function drawLast(c, a) {
-  const f = (a.feed ?? []).at(-1), key = f ? `${f.at}|${f.text}` : a.lastText ?? ''; if (key === c.lastKey) return; const first = c.lastKey === null; c.lastKey = key; c.last.hidden = !key; if (!key) return;
-  c.last.replaceChildren(icon(f ? STEP[f.kind] : 'say'), el('span', {}, short(f?.text ?? a.lastText, 120))); if (!first && !calm()) c.last.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE });
+  const f = tale(a.feed ?? []).at(-1), key = f ? `${f.at}|${f.text}` : a.lastText ?? ''; if (key === c.lastKey) return; const first = c.lastKey === null; c.lastKey = key; c.last.hidden = !key; if (!key) return;
+  c.last.replaceChildren(icon(!f || f.say ? 'say' : f.end ? 'check' : 'run'), el('span', {}, short(f?.text ?? a.lastText, 120))); if (!first && !calm()) c.last.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE });
 }
 function meter(m, v) { text(m.v, v === null ? 'Not known' : `${v}%`); m.box.className = `mtr ${v === null ? '' : v >= 95 ? 'bad' : v >= 80 ? 'warn' : ''}`; m.i.style.transform = `scaleX(${Math.min(1, (v ?? 0) / 100)})`; }
 
@@ -206,10 +210,10 @@ function drawHome() {
   for (const a of s.accounts) {
     let c = cards.get(a.id);
     if (!c) { c = makeCard(a.id); cards.set(a.id, c); $('#cards').append(c.root); }
-    text(c.name, called(a)); text(c.mail, split(a.label)[1]); c.state.set(a); drawArt(c, a);
+    text(c.name, a.short); text(c.mail, [a.place, split(a.label)[1]].filter(Boolean).join(' \u00b7 ')); c.state.set(a); drawArt(c, a);
     c.root.classList.toggle('on', !a.offline && a.state === 'working'); c.root.classList.toggle('off', a.offline || ['stopped', 'signed-out'].includes(a.state)); drawLast(c, a);
     c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
-    const busy = (a.helpers ?? []).filter((h) => !h.done).length; c.help.hidden = !busy; text(c.help, busy === 1 ? '1 helper is working too' : `${busy} helpers are working too`);
+    const busy = (a.helpers ?? []).filter((h) => !h.done); c.help.hidden = !busy.length; text(c.help, busy.map((h) => h.code).join(', ')); c.help.title = busy.map((h) => `${h.code}: ${h.name}`).join('\n');
     meter(c.five, a.usage.fiveHour); meter(c.week, a.usage.weekly);
     text(c.reset, a.usage.resetsAt ? (a.state === 'limit' ? `Back in ${left(a.usage.resetsAt)}` : `The 5 hours start again in ${left(a.usage.resetsAt)}`) : ''); c.reset.hidden = !a.usage.resetsAt; c.reset.title = a.usage.resetsAt ? clock(a.usage.resetsAt) : '';
     const w = a.waiting.map((x) => WAIT[x]).filter(Boolean); text(c.wait, w.join('. ')); c.wait.hidden = !w.length;
@@ -223,8 +227,8 @@ function drawHome() {
   notes.working(s.accounts.filter((a) => a.state === 'working' && !a.offline).map((a) => [colour(a.id), a.feed ?? []]));
 }
 // Always say what is counted: the owner's asks, not steps or files.
-const share = (g) => `${Math.floor(100 * g.done / Math.max(1, g.done + g.open))}%`;
-const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${share(s.goal.app)}, the Hub and setup ${share({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
+const portion = (g) => `${Math.floor(100 * g.done / Math.max(1, g.done + g.open))}%`;
+const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${portion(s.goal.app)}, the Hub and setup ${portion({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
 let part = null, partKey = '';
 function drawParts() {
   const g = (board?.groups ?? []).map((x) => ({ name: x.name, n: x.items.length })).filter((x) => x.n), key = JSON.stringify([g, part]); if (key === partKey) return; partKey = key;
@@ -311,19 +315,26 @@ function drawLive() {
   for (const a of state.accounts) {
     let c = streams.get(a.id);
     if (!c) {
-      c = { name: el('h3'), state: stateChip(), chip: el('span', { className: 'chip' }), task: el('span'), ava: el('span', { className: 'ava' }), help: el('ul', { className: 'shelp' }), ul: el('ul'), none: el('p', { className: 'none' }, 'Nothing yet. Each step shows up here as it works.'), first: true };
-      c.box = el('div', { className: 'steps', tabIndex: 0, role: 'log', 'aria-label': `What ${a.label} is doing` }, c.none, c.ul);
-      c.root = tint(el('article', { className: 'stream' }, el('div', { className: 'top' }, c.ava, c.name, c.state.root), el('p', { className: 'task' }, c.chip, c.task), c.help, c.box, btn('say', 'Open the chat', () => openChat(a.id))), a.id);
+      c = { name: el('h3'), pc: el('span', { className: 'mail' }), state: stateChip(), chip: el('span', { className: 'chip' }), task: el('span'), ava: el('span', { className: 'ava' }), help: el('ul', { className: 'shelp' }), now: el('p', { className: 'snow' }), when: el('time'), ul: el('ul', { className: 'tale' }) };
+      c.box = el('div', { className: 'told2', role: 'log', 'aria-label': `What ${a.label} is doing` }, c.now, c.when, c.ul);
+      c.root = tint(el('article', { className: 'stream' }, el('div', { className: 'top' }, c.ava, el('div', {}, c.name, c.pc), c.state.root), el('p', { className: 'task' }, c.chip, c.task), c.box, c.help, btn('say', 'Open the chat', () => openChat(a.id))), a.id);
       streams.set(a.id, c); $('#streams').append(c.root);
     }
-    text(c.name, called(a)); c.state.set(a); c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
-    const n = state.accounts.indexOf(a), hk = JSON.stringify([n, called(a), a.helpers]); if (c.hk !== hk) { c.hk = hk; c.ava.replaceChildren(sign(n, letter(called(a)))); c.help.replaceChildren(...(a.helpers ?? []).filter((h) => !h.done).map((h) => el('li', {}, el('a', { href: `#chat/${a.id}/${h.id}` }, el('i', { className: 'spin' }), el('span', {}, el('b', {}, short(h.name, 70)), h.last && el('small', {}, short(h.last, 80))))))); }
-    c.none.hidden = a.feed.length > 0;
-    const low = c.first || c.box.scrollHeight - c.box.scrollTop - c.box.clientHeight < 60;
-    if (steps(c.ul, a.feed, c.first, false) && low) c.box.scrollTop = c.box.scrollHeight;
-    c.first = false;
+    const job = a.item && itemName(a.item); text(c.name, a.short); text(c.pc, a.place); c.state.set(a);
+    c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, short(job ?? a.task ?? (a.item ? '' : 'No task yet'), 110));
+    const n = state.accounts.indexOf(a), hk = JSON.stringify([n, a.short, a.helpers]);
+    if (c.hk !== hk) {
+      c.hk = hk; c.ava.replaceChildren(sign(n, letter(a.short))); const on = (a.helpers ?? []).filter((h) => !h.done), more = on.length - 2;
+      c.help.replaceChildren(...on.slice(0, 2).map((h) => el('li', {}, el('a', { href: `#chat/${a.id}/${h.id}` }, el('i', { className: 'spin' }), el('span', {}, el('b', {}, h.code), el('small', {}, short(h.name, 70)))))), ...(more > 0 ? [el('li', { className: 'soft' }, `and ${more} more ${more === 1 ? 'helper' : 'helpers'}`)] : []));
+    }
+    const rows = tale(a.feed), last = rows.findLast((r) => r.say), rk = JSON.stringify([rows, a.task]); if (c.rk === rk) continue;
+    const moved = c.rk && c.said !== last?.text; c.rk = rk; c.said = last?.text;
+    text(c.now, last?.text ?? a.task ?? 'Nothing yet. What it says shows up here as it works.'); c.when.hidden = !last; text(c.when, last ? clock(last.at) : '');
+    c.ul.replaceChildren(...rows.filter((r) => r !== last).slice(-7).reverse().map((r) => el('li', { className: r.say ? 'say' : '' }, el('span', {}, r.text), el('time', {}, clock(r.at)))));
+    if (moved && !calm()) c.now.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: EASE });
   }
 }
+const itemName = (id) => { for (const g of board?.groups ?? []) for (const i of g.items) if (i.id === id) return i.name; return null; };
 function drawWho() {
   if (who && !state.accounts.some((a) => a.id === who)) who = null;
   const key = JSON.stringify([who, state.accounts.map((a) => a.label)]);
@@ -462,6 +473,7 @@ const talk = jarvis({ api, say: sayForm, toast, name, colour, state: () => state
 const screen = screens({ api, zoom, accounts: () => state?.accounts ?? [], name, colour });
 const mocks = mockups({ api, repo: () => (/^https:\/\//.test(me.repo ?? '') ? { url: me.repo.replace(/\/+$/, ''), branch: me.branch ?? 'HEAD' } : null) });
 const choices = picks({ api, act, toast, covered: () => away.done() });
+const looks = review({ api, toast, name, colour, accounts: () => state?.accounts ?? [] });
 const talkTo = chat({ api, act, toast, state: () => state, colour, go: openChat, can: () => !!me.control, share, shoot: (a) => pickShot(a), screen: (id) => seeScreen(id), said: () => talk.said(), stamp: () => away.stamp() });
 const away = report({ api, toast, name, colour, picksLeft: () => choices.waiting(), goList: () => { location.hash = 'list'; }, drawn: () => { doneKey = ''; drawDone([]); choices.badge(); } });
 const pickShot = shoot({ act });
@@ -484,8 +496,8 @@ function route() {
   if (state) { if (tab === 'live') drawLive(); if (tab === 'home') drawHome(); }
   if (tab === 'home') { for (const x of document.querySelectorAll('#finished .fresh')) x.classList.remove('fresh'); }
   if (!me.signedIn) return;
-  const on = (t) => tab === t && !!me.control; if (['chat', 'screens', 'mockups', 'picks', 'machines'].includes(tab) && !me.control) { location.hash = 'home'; return; }
-  talk.show(tab === 'jarvis', !!me.control); screen.show(on('screens'), rest[0] ? decodeURIComponent(rest[0]) : null); mocks.show(on('mockups')); choices.show(on('picks')); pcs.show(on('machines')); away.show(on('home'));
+  const on = (t) => tab === t && !!me.control; if (['chat', 'screens', 'mockups', 'picks', 'review', 'machines'].includes(tab) && !me.control) { location.hash = 'home'; return; }
+  talk.show(tab === 'jarvis', !!me.control); screen.show(on('screens'), rest[0] ? decodeURIComponent(rest[0]) : null); mocks.show(on('mockups')); choices.show(on('picks')); looks.show(on('review'), rest[0]); pcs.show(on('machines')); away.show(on('home'));
   notes.show(tab === 'brain', tab === 'brain' && rest.length ? rest.join('/') : null); brainOn(tab === 'brain'); if (tab === 'brain' && rest.length) mind?.select?.(rest.join('/'));
   talkTo.show(on('chat'), rest[0] || null, rest[1] || null);
 }

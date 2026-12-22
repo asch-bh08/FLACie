@@ -6,6 +6,18 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4b2** (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose
+- [ ] **4b1** (owner, 22 Dec ~21:47): So: Phone Home, picked: the version with two short song lines. Changes: no Play button, a tap on the big cover plays what is on it; Shuffle goes where Spin was; Spin is a double tap on the same cover; nothing crowds the cover
+- [ ] **4b0** (owner, 22 Dec ~21:44): So: Hub names: each chat shows as Account 1 (a1) with its PC, and its helpers under it as Agent 1 (ag1), Agent 2 (ag2); no helpers, just the chat
+- [ ] **4a9** (owner, 22 Dec ~21:42): So: The Hub's Live page is ugly: names broken mid-word, cramped columns and rows of meaningless tool names; make it readable and good looking
+- [ ] **4a8** (owner, 22 Dec ~21:38): So: Hub: a Review page with the before and after pictures big, one at a time, saying which screen, what for, and phone or web; answer each like a decision with a what-would-you-change box that reaches the right chat; the page never moves you off the one you are on
+- [ ] **4a7** (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)
+- [ ] **4a6** (owner, 22 Dec ~21:33): So: Album and playlist buttons: keep the new small look, but give shuffle, share and more a small faint box each, and make Play slightly bigger with space still left round it (phone and web)
+- [ ] **4a5** (owner, 22 Dec ~21:32): So: Playlist page on wide windows: the old look with four covers across the top comes back, as a short band with the title and buttons on it, so it takes no more height than the compact header does now (with 4a4)
+- [ ] **4a4** (owner, 22 Dec ~21:32): So: Where there is room, use it: the before and after pictures on the Hub are bigger on a PC, and the album and playlist header (cover, title) is bigger on wide PC windows while phones and small windows stay compact
+- [ ] **4a3** (owner, 22 Dec ~21:30): So: The Library page is ugly and repetitive (rows of identical boxes that repeat the side menu): new mockups for web and phone to pick from, with the playlists as big covers
+- [ ] **4a2** (owner, 22 Dec ~21:30): So: The profile menu gets its shortcuts back, but fewer and nicer, on web and phone: one row of Radio, Jam and Car mode; the ones with a tab or a place of their own stay out
+- [ ] **4a1** (owner, 22 Dec ~21:24): So: Home on the web: cards on the left (fewer, so it is less tall and rows fit under it), the circle selector in the middle, its title, buttons and songs on the right; the cover art fades into the background and the title gets room for that
 - [ ] **4a0** (owner, 22 Dec ~21:09): So: Extra chats on the same accounts: account 1 stays on HS-1, account 3 on the NUC, two chats with helpers on the gaming PC and one on the streaming PC, all at the same time
 - [ ] **3z9** (owner, 22 Dec ~20:58): So: The PC setup finds old phone emulators and Android tools, shows their sizes and removes them after one Y, so only the new tools are left
 - [ ] **3z8** (owner, 22 Dec ~20:49): So: Home on the web: the half-circle selector's list of songs sits awkwardly, uneven with the rest and wasting space (its own scroll bars, buttons on two rows, rows of different heights)

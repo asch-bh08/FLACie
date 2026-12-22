@@ -4,7 +4,7 @@ import { signIn } from './sharp-helpers';
 // The remix studio (docs/PLAN-2026-12-10-remix-studio.md): "Make a version…" in a song's menu, a sheet of styles each with Preview and Make, and the
 // API behind it, which only takes songs of the caller's own library. The mock has no remix helper, so this checks the menu, the sheet and the
 // refusals; the helper itself is tested in tools/remix (pytest) and end to end on frank.
-// Run on its own server with the helper's settings (nothing listens at FLACIE_REMIX_URL):
+// The helper's settings are in playwright.config.ts (nothing listens at FLACIE_REMIX_URL):
 //   FLACIE_REMIX_URL=http://127.0.0.1:8499 FLACIE_REMIX_KEY=test-remix-key FLACIE_CLEANUP_ROOT=/ (the mock's songs are under /music)
 
 test.describe('remix studio', () => {

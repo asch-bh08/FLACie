@@ -44,6 +44,8 @@ export default defineConfig({
         FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${MOCK}/__radio`,
         // lyrics made by ear and their timing ask Whisper here: a stand-in that only 1z-made-lyrics.spec.ts runs (elsewhere nothing answers: no lyrics made)
         FLACIE_WHISPER_URL: 'http://127.0.0.1:8201',
+        // the remix studio set up, with nothing listening at its helper's address: its menu, its sheet and its refusals (1z-remix-studio.spec.ts)
+        FLACIE_REMIX_URL: 'http://127.0.0.1:8499', FLACIE_REMIX_KEY: 'test-remix-key', FLACIE_CLEANUP_ROOT: '/',
         // a fresh install has downloads off; the specs that look at download buttons, tags and imports need them on. 1z-downloads-switch.spec.ts has a
         // block for a server started with FLACIE_DOWNLOADS=off (run it on its own ports, as that spec's header says)
         FLACIE_DOWNLOADS: process.env.FLACIE_DOWNLOADS || 'on',

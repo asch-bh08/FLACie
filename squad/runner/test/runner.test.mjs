@@ -24,6 +24,9 @@ test('a message in the middle of a turn goes in at once, and a turn that starts 
   assert.deepEqual(sent, ['look here first']); assert.equal(a.queue.length, 0); assert.equal(a.chatAll().at(-1).text, 'look here first');
   a.line(JSON.stringify({ type: 'result', is_error: false, result: 'ok' })); assert.equal(a.busy, false); a.line(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'and this' }] } })); assert.equal(a.busy, true); assert.equal(a.st.state, 'working'); a.child = null;
 });
+test('an item id has no leftovers of the command around it', () => {
+  const st = { usage: {} }; readEvent(st, { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'c', name: 'Bash', input: { command: 'node squad/board/claim.mjs takeover a1 a3 3l3; git fetch' } }] } }); readEvent(st, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'c', is_error: false }] } }); assert.equal(st.item, '3l3');
+});
 test('an item counts only when the claim worked', async () => {
   const { cfg } = setup(); const a = mk(cfg); await a.start('CLAIM 3u7 BAD'); await until(() => a.st.state === 'idle'); assert.equal(a.st.item, null);
   a.prompt('CLAIM 3u7'); await until(() => a.st.item === '3u7'); await a.stop();

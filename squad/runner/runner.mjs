@@ -56,7 +56,7 @@ export function readEvent(st, ev, now = Date.now()) {
       else if (c.input?.description) st.task = oneLine(c.input.description, 160);
       // the account claims through claim.mjs; the item counts only once that command succeeded (its result, below)
       const m = /claim\.mjs["']?\s+(claim|release|takeover)\s+(\S+)(?:\s+(\S+))?(?:\s+(\S+))?/.exec(c.input?.command ?? '');
-      if (m) (st._claims ??= {})[c.id] = m[1] === 'release' ? null : (m[1] === 'takeover' ? m[4] : m[3])?.replace(/["']/g, '') ?? null;
+      if (m) (st._claims ??= {})[c.id] = m[1] === 'release' ? null : (m[1] === 'takeover' ? m[4] : m[3])?.replace(/["']/g, '').replace(/[^\w-].*$/, '') || null;   // "3l3;" when more commands follow
     }
     if (ev.error === 'rate_limit') return 'limit';
   }

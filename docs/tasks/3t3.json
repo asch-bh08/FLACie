@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Buttons press and fade the same everywhere",
-   "web": null,
+   "web": "ButtonsAnswerTests: one press size and one faint look from the shared tokens, others refused",
    "phone": null
   },
   {
    "name": "One name for one action",
-   "web": null,
-   "phone": null
+   "web": "WordsTests refuses any other spelling",
+   "phone": "WordsTest over every phone file, green on GitHub 22 Dec 19:17"
   },
   {
    "name": "Texts half a pixel off use the shared sizes",
-   "web": null,
+   "web": "OneTypeSystemTests refuses new half sizes",
    "phone": null
   },
   {

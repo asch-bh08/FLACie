@@ -113,7 +113,7 @@ class MenuBuilder(private val app: App, private val onThemeChosen: (String) -> U
         if (albums.size <= 1) songsPage(g.name, g.tracks)
         else ListPage(g.name, Kind.ALBUMS) {
             val all = Item("All Songs", artKey = g.artKey, detail = songCount(g.tracks.size), chevron = true) { nav -> nav.push(songsPage(g.name, g.tracks)) }
-            val rest = albums.map { a -> Item(a.name, artKey = a.artKey, detail = songCount(a.tracks.size)) { nav -> nav.push(songsPage(a.name, a.tracks.sortedWith(Library.trackOrder))) } }
+            val rest = albums.map { a -> Item(a.name, artKey = a.artKey, detail = songCount(a.tracks.size)) { nav -> nav.push(songsPage(a.name, a.tracks.sortedWith(com.ipodemu.library.SortKeys().trackOrder))) } }
             ListSourceOf(listOf(all) + rest)
         }
     }

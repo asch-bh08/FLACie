@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "A page takes the colour of its cover",
-   "web": null,
+   "web": "3u8-theme-colour.spec: an album wears its own colour",
    "phone": null
   },
   {
    "name": "Home follows Now Playing; plain pages the last cover",
-   "web": null,
+   "web": "3u8-theme-colour.spec: Settings goes back to the song's colour",
    "phone": null
   },
   {
    "name": "The bar keeps the song's colour and never clashes",
-   "web": null,
+   "web": "3u8-theme-colour.spec: the bar keeps the song's, two near colours become one, all equally light",
    "phone": null
   },
   {

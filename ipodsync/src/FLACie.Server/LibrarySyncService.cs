@@ -101,7 +101,15 @@ public sealed class LibrarySyncService(SessionStore sessions, JellyfinClient jf,
                         Interlocked.Exchange(ref st.DirtySince, 0);
                         var removed = new List<string>(); while (st.Removed.TryTake(out var id)) removed.Add(id);
                         st.LastDelta = now;
-                        var n = await s.SyncDeltaAsync(jf, removed, ct);
+                        int n;
+                        try { n = await s.SyncDeltaAsync(jf, removed, ct); }
+                        catch (Exception)
+                        {
+                            // Jellyfin did not answer: what it told us is not forgotten, the next round asks again (after LibrarySyncPlan.MinGap)
+                            foreach (var id in removed) st.Removed.Add(id);
+                            Interlocked.CompareExchange(ref st.DirtySince, now.Ticks, 0);
+                            throw;
+                        }
                         if (n > 0) log.LogInformation("library of {user}: {n} songs changed", s.DisplayName, n);
                         continue;
                     }

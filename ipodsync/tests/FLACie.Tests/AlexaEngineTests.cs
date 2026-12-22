@@ -17,6 +17,8 @@ sealed class FakeUser : IAlexaUser
     public List<AlexaDownload> DownloadList = [];
     public AlexaRequested? NextRequest = new("The Weeknd", "Blinding Lights");
     public List<string> Requests = [];
+    public HashSet<string> No = [];
+    public IReadOnlySet<string> Never => No;
     public List<(string, int)> Ratings = [];
     public Track? Find(string path) => Songs.FirstOrDefault(s => s.Path == path);
     public Track? FindSong(string artist, string title) => Songs.FirstOrDefault(s => Matching.MatchKey(s) == Matching.MatchKey(title, artist));
@@ -358,6 +360,14 @@ public class AlexaEngineTests
         Assert.Equal("Playing your library.", r.Engine.PlayLibrary(r.U, "L").Speech);
         Assert.Equal(7, r.Q.Order.Count);
         using var empty = new Rig(); Assert.Contains("nothing to play", empty.Engine.PlayLibrary(empty.U, "L").Speech, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact] public async Task ASongNeverToBePickedPlaysOnlyWhenAskedFor()
+    {
+        using var r = Standard(); var creep = r.U.Songs.First(t => t.Title == "Creep"); r.U.No.Add(Matching.MatchKey(creep));
+        r.Engine.PlayLibrary(r.U, "L"); Assert.Equal(6, r.Q.Order.Count); Assert.DoesNotContain(creep.Path, r.Q.Order);
+        await r.Engine.PlayAsync(r.U, "L", VoiceParser.FromRaw("play karma police")); Assert.DoesNotContain(creep.Path, r.Q.Order);   // the songs after it by the same artist
+        Assert.Equal("Creep", (await r.Engine.PlayAsync(r.U, "L", VoiceParser.FromRaw("play creep"))).Play!.Track.Title);
     }
 
     [Fact] public async Task SomethingLikeStartsWithTheArtistThenOthers()

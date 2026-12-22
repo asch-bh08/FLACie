@@ -123,4 +123,16 @@ public class SafeStateTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             { Content = new StringContent(r.RequestUri!.AbsolutePath.EndsWith("/Items") ? """{"Items":[{"Id":"J","Name":"J","Type":"Audio","Artists":["Artist"],"Album":"Album","RunTimeTicks":2000000000}],"TotalRecordCount":1}""" : "{}") });
     }
+
+    [Fact]
+    public void Listening_that_could_not_be_written_is_taken_when_it_is_sent_again()
+    {
+        var store = new ListenLogStore(new DataPaths(dir)); var s = Dad();
+        store.Start(s);
+        var play = new ListenEvent("e1", ListenKind.Play, 1, "p", "Song", "Artist");
+        using (new FileStream(Path.Combine(dir, "listen", "dad.jsonl"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => store.Append(s, [play]));
+        Assert.Equal(1, store.Append(s, [play]));
+        Assert.Equal("e1", Assert.Single(new ListenLogStore(new DataPaths(dir)).Read(s)).Id);
+    }
 }

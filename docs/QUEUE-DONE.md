@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3j9** [DONE: by a2, The playlist page, web live, phone in the next beta] (owner, 20 Dec ~22:47): So: (with screenshots of FLACie's 80s-90s playlist vs SoundCloud's) the playlist header is too tall (full-width cover grid, big title, DJ chip, labelled buttons) so only 3 songs show; make it compact like SoundCloud (a centred cover, one short header) so more songs show without scrolling, and rows less crowded; pages keep the plain app background, with only buttons/accents coloured from the album art. Redo the 3j8 mockups that way.
 - [x] **3s6** [DONE: by a2, The DJ button's new look, web live, phone in the next beta] (owner, 21 Dec ~21:00): So: Floating DJ helper: improve it a lot, … there and easy; press-and-hold for options including turning it off.
 - [x] **3s7** [DONE: by a2, Home uses the whole screen, web live, phone in the next beta] (owner, 21 Dec ~21:00): So: Home: improve it; use space better: the app feels like it isn't full screen (wasted space), 'like a phone in GTA, not real life'.
 - [x] **3r4** [DONE: by a2, Home's half circle of picks is live on the web and in the phone app (next beta)] (owner, 21 Dec ~20:56): So: Home's circle selector (dial) needs a big rethink (needn't be a circle); phone doesn't fit, Home is wasted on it, hard to just play music; keep it simple; no small text above big text.

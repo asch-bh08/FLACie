@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **3z6** (owner, 22 Dec ~20:35): So: Account 1 keeps about 20% of every 5-hour limit free for the managing chat; its weekly limit may be used up, the owner resets it
 - [ ] **3z5** (owner, 22 Dec ~20:34): So: Lyric timing: the early/late buttons scroll out of reach before the next line, the 0.5 s step is too coarse, and synced lyrics should be right without any nudging. Web and phone.
 - [ ] **3z4** (owner, 22 Dec ~20:29): So: The gaming PC and the streaming PC carry the heavy work (about 5 phone emulators between them, web tests, many helpers); a local watchdog restarts accounts at every reset, checks which PCs are on first and decides from that; every 5-hour limit gets used fully
 - [ ] **3z3** (owner, 22 Dec ~20:26): So: The Hub can move an account to another PC, or have one account set up on two PCs with one active at a time; the gaming PC and the streaming PC join (not while the owner is gaming); frank only at night, if at all

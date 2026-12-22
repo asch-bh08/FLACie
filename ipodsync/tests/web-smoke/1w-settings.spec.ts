@@ -23,20 +23,22 @@ async function open(page: Page, url: string) {
   await page.goto(url); await ws; await page.waitForTimeout(1200);
 }
 
+// inside a rounded card a button follows the card's curve: 11 px (3a3, kit.css)
+const card = '.k-card, .panel, .admin-block, .stat, .dv-card';
 for (const [w, h] of [[390, 844], [1366, 900]]) {
   test(`settings family at ${w}x${h}: kit buttons, choices and headings`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await open(page, '/settings');
-    const btn = await page.locator('.sp .btn').first().evaluate((e) => { const s = getComputedStyle(e); return { h: e.getBoundingClientRect().height, r: s.borderTopLeftRadius, f: s.fontWeight }; });
-    expect(btn.h).toBeGreaterThanOrEqual(43.5); expect(btn.r).toBe('16px'); expect(btn.f).toBe('600');
-    const seg = await page.locator('.sp .seg button').first().evaluate((e) => ({ h: e.getBoundingClientRect().height, r: getComputedStyle(e).borderTopLeftRadius }));
-    expect(seg.h).toBeGreaterThanOrEqual(43.5); expect(seg.r).toBe('16px');
+    const btn = await page.locator('.sp .btn').first().evaluate((e, card) => { const s = getComputedStyle(e); return { h: e.getBoundingClientRect().height, r: s.borderTopLeftRadius, f: s.fontWeight, card: !!e.closest(card) }; }, card);
+    expect(btn.h).toBeGreaterThanOrEqual(43.5); expect(btn.r).toBe(btn.card ? '11px' : '16px'); expect(btn.f).toBe('600');
+    const seg = await page.locator('.sp .seg button').first().evaluate((e, card) => ({ h: e.getBoundingClientRect().height, r: getComputedStyle(e).borderTopLeftRadius, card: !!e.closest(card) }), card);
+    expect(seg.h).toBeGreaterThanOrEqual(43.5); expect(seg.r).toBe(seg.card ? '11px' : '16px');
     expect(await page.locator('.sp .set-head h2').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('26px');   // the web's section role (tokens type.section.web)
     expect(await page.locator('.topbar .frame-title').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('24px');   // the frame's title (ONE APP 1k)
     for (const url of ['/account', '/downloads']) {
       await open(page, url);
-      const r = await page.locator('.sp .btn').first().evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
-      expect(r, url).toBe('16px');
+      const r = await page.locator('.sp .btn').first().evaluate((e, card) => getComputedStyle(e).borderTopLeftRadius === (e.closest(card) ? '11px' : '16px'), card);
+      expect(r, url).toBe(true);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });

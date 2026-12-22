@@ -134,6 +134,8 @@ object NpReveal {
 /** A cover flying from where it was tapped to the page it opens (owner, 13 Dec, motion pick 2B). */
 object CoverFly {
     const val MS = 650
+    /** The small cover growing back into Now Playing's big one: about as long as the pages take to slide (3t4). */
+    const val PLAYER_MS = 380
     /** A flight nothing lands within this long is dropped (the page has no cover to land on). */
     const val GIVE_UP_MS = 500L
     /**

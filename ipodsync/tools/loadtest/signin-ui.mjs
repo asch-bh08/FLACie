@@ -1,0 +1,32 @@
+// Signs the app on the emulator in to the mock Jellyfin with Quick Connect, from a freshly cleared app. The address is typed, read back, and typed
+// again until it is right: a busy emulator drops letters (22 Dec: "ht" was all that arrived, and the run waited at the sign-in for ever).
+import { sh, sleep, has, find, tapNode, tapAt, typeText, key, waitUi, dump } from './adbui.mjs';
+
+const PKG = 'app.flacie';
+
+export async function signIn(server) {
+  sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1500);
+  if (!ui) throw new Error('the sign-in screen never came');
+  tapNode(find(ui, 'Sign in with Jellyfin'));
+  const field = (n) => n?.find((x) => /EditText/.test(x.cls));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') && field(n), 30000, 1000);
+  if (!ui) throw new Error('the server address box never came');
+  for (let i = 0; ; i++) {
+    const f = field(ui); tapAt(f.cx, f.cy); await sleep(700);
+    key('KEYCODE_MOVE_END'); sh(`input keyevent ${Array((f.text || '').length + 4).fill('KEYCODE_DEL').join(' ')}`);
+    typeText(server); await sleep(900);
+    ui = dump() ?? ui;
+    if (field(ui)?.text === server) break;
+    if (i >= 5) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
+    console.log(`typed "${field(ui)?.text}", again`);
+  }
+  if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  tapNode(find(ui, 'Sign in with Quick Connect'));
+  const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 60000, 1500);
+  if (!inside) throw new Error('not signed in after a minute');
+  await sleep(3000);
+}

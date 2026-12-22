@@ -304,6 +304,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                 }
             } }
         }
+        CoverFlightLayer(CoverFlights.PLAYER)   // the small cover growing back into the big one (3t4)
         // the DJ's words while it talks, over the top of the cover (faded in and out)
         DjCaptionCard(snap.djCaption, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 72.dp, start = 24.dp, end = 24.dp))
         // when the row under the controls is just More, its sheet lists Lyrics, Up next and Song info too
@@ -489,7 +490,10 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             if (card != null) Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 // on the lyrics page the cover is bigger and glows in its own colour (the web's lyrics cover)
                 val big = card == "lyrics"
-                ArtImage(t.artKey, Modifier.size(if (big) 56.dp else 40.dp).then(if (big) Modifier.drawBehind {
+                // a tap on it goes back to the big cover, which it grows into (owner, 21 Dec, 3t4; the web's does the same)
+                val small = rememberSpot()
+                ArtImage(t.artKey, Modifier.lively().spot(small).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { CoverFlights.toPlayer(t.artKey, small); onOpen(card) }
+                    .semantics { contentDescription = "Back to the cover"; role = Role.Button }.size(if (big) 56.dp else 40.dp).then(if (big) Modifier.drawBehind {
                     drawCircle(Brush.radialGradient(listOf(p.main.value.copy(alpha = .55f), Color.Transparent)), radius = size.maxDimension * .95f)
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
@@ -1031,7 +1035,7 @@ private fun CoverFrame(
         ArtImage(
             artKey,
             // the cover that opened the player (the mini player's, or a row's) flies into this one and back (SharedCover.kt)
-            Modifier.size(cover).then(if (shared) Modifier.sharedCover(LocalPlayerNav.current?.npPulling != true) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            Modifier.size(cover).coverFlightEnd(artKey, home = false, into = CoverFlights.PLAYER).then(if (shared) Modifier.sharedCover(LocalPlayerNav.current?.npPulling != true) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )

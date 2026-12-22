@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.setValue
@@ -27,8 +28,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 fun Modifier.popIn(key: Any?, from: Float = 0.86f): Modifier {
     if (!Tweaks.motion) return this
     val a = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) { a.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
-    return this.graphicsLayer { val s = from + (1f - from) * a.value; scaleX = s; scaleY = s; alpha = (a.value * 2f).coerceIn(0f, 1f) }
+    // a row in a list can be built before it is scrolled to (3g0): it moves when it first comes onto the screen, not while nobody sees it
+    val seen = remember(key) { kotlinx.coroutines.CompletableDeferred<Unit>() }
+    LaunchedEffect(key) { seen.await(); a.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
+    return this.onPlaced { seen.complete(Unit) }.graphicsLayer { val s = from + (1f - from) * a.value; scaleX = s; scaleY = s; alpha = (a.value * 2f).coerceIn(0f, 1f) }
 }
 
 /** Slides up a little and fades in when it first appears; [delayMs] staggers a few of these one after another; [riseDp] is how far it comes up from. */
@@ -36,8 +39,9 @@ fun Modifier.popIn(key: Any?, from: Float = 0.86f): Modifier {
 fun Modifier.riseIn(delayMs: Int = 0, key: Any? = Unit, riseDp: Float = 28f): Modifier {
     if (!Tweaks.motion) return this
     val a = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) { a.animateTo(1f, tween(420, delayMs, FastOutSlowInEasing)) }
-    return this.graphicsLayer { translationY = (1f - a.value) * riseDp * density; alpha = a.value }
+    val seen = remember(key) { kotlinx.coroutines.CompletableDeferred<Unit>() }   // as popIn: from when it is first on the screen
+    LaunchedEffect(key) { seen.await(); a.animateTo(1f, tween(420, delayMs, FastOutSlowInEasing)) }
+    return this.onPlaced { seen.complete(Unit) }.graphicsLayer { translationY = (1f - a.value) * riseDp * density; alpha = a.value }
 }
 
 /** When a list or grid screen first showed: its rows rise in only then, not every time one scrolls back into view (that would flicker), and not

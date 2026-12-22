@@ -54,6 +54,8 @@ private object HomeTopState {
     val grid = mutableStateOf<List<HomeTop.Tile>>(emptyList())
     val arts = mutableStateOf<Map<String, String?>>(emptyMap())
     var gridFor = -1
+    /** How many tiles sit side by side, from the width the grid's heading was given. */
+    val cols = androidx.compose.runtime.mutableIntStateOf(2)
 }
 
 /** A song list worked out once, the first time it is asked for. */
@@ -256,9 +258,33 @@ private fun Stepped(total: Int, key: String, head: String?, row: @Composable (In
 /**
  * The grid of random picks of every kind under the dial (owner, 12 Dec: "…"), two
  * columns on a phone, each labelled with its kind, the words under the cover, never on it ("…"). A tap makes it the pick in the middle; New picks deals again.
+ *
+ * The heading and each row of tiles are items of Home's list of their own (owner, 20 Dec, 3g0: Home's scrolling was laggy): as one item the whole
+ * grid, a dozen covers and their words, was built in the one frame its first edge came into view.
  */
+internal fun androidx.compose.foundation.lazy.LazyListScope.homePicks(shelves: List<HomeShelf>, moods: List<String>, artists: List<Pair<String, String?>>,
+                                                                      playlists: List<UserPlaylist>, onPicked: () -> Unit) {
+    item(key = HomePicks.KEY, contentType = HomePicks.KEY) { HomePicksHead(shelves, moods, artists, playlists) }
+    val cols = HomeTopState.cols.intValue
+    val rows = HomeTopState.grid.value.chunked(cols)
+    items(rows.size, key = { HomePicks.rowKey(it) }, contentType = { "home-grid-row" }) { r -> HomePicksRow(rows[r], cols, r, onPicked) }
+}
+
+/** The grid's places in Home's list, for finding the dial above it again. Pure, unit-tested. */
+internal object HomePicks {
+    const val KEY = "home-grid"
+    fun rowKey(row: Int) = "$KEY-$row"
+    /** The dial's place in the list, worked out from any item of the grid that is on screen ([key] at [index]); null for another item. */
+    fun dialIndex(key: Any, index: Int): Int? = when {
+        key == KEY -> index - 1
+        key is String && key.startsWith("$KEY-") -> key.removePrefix("$KEY-").toIntOrNull()?.let { index - it - 2 }
+        else -> null
+    }?.takeIf { it >= 0 }
+}
+
+/** The grid's heading with New picks; it deals the tiles too, when the library or the shelves have changed. */
 @Composable
-internal fun HomePicksGrid(shelves: List<HomeShelf>, moods: List<String>, artists: List<Pair<String, String?>>, playlists: List<UserPlaylist>, onPicked: () -> Unit) {
+private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists: List<Pair<String, String?>>, playlists: List<UserPlaylist>) {
     val app = LocalApp.current
     val lib = app.library
     val libRev = LocalLibRev.current
@@ -296,25 +322,25 @@ internal fun HomePicksGrid(shelves: List<HomeShelf>, moods: List<String>, artist
         HomeTopState.gridFor = stamp; HomeTopState.grid.value = g; HomeTopState.arts.value = arts
     }
     val grid by HomeTopState.grid
+    if (grid.isEmpty()) return
+    Row(Modifier.fillMaxWidth().layout { m, c ->
+        // the tiles' room: the page less its 16 dp each side
+        HomeTop.columns(c.maxWidth / density - 32f).let { if (it != HomeTopState.cols.intValue) HomeTopState.cols.intValue = it }
+        val p = m.measure(c); layout(p.width, p.height) { p.place(0, 0) }
+    }.padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { SectionHeader("Random picks") }
+        SmallButton("New picks", { deal++ })
+    }
+}
+
+/** One row of the grid, 16 dp under the one before. */
+@Composable
+private fun HomePicksRow(row: List<HomeTop.Tile>, cols: Int, index: Int, onPicked: () -> Unit) {
     val arts by HomeTopState.arts
     var picked by HomeTopState.picked
-    if (grid.isEmpty()) return
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SectionHeader("Random picks") }
-            SmallButton("New picks", { deal++ })
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            val cols = HomeTop.columns(maxWidth.value)
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                grid.chunked(cols).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { p -> PickTile(p, arts[p.key], picked?.key == p.key, Modifier.weight(1f)) { picked = p; onPicked() } }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (index == 0) 0.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        row.forEach { p -> PickTile(p, arts[p.key], picked?.key == p.key, Modifier.weight(1f)) { picked = p; onPicked() } }
+        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 

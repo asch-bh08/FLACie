@@ -115,6 +115,7 @@ const newStats = () => ({ total: 0, byKind: {}, inFlight: 0, peakInFlight: 0, pe
 const stats = newStats();
 const imageSeen = new Map();   // url -> times asked
 const perSec = new Map();
+let otherPlays = '';   // what the account's other device plays (/__session)
 const kindOf = (p) => (p === '/Users/Me' ? 'users/me' : /^\/Items\/[^/]+\/Images\//.test(p) ? 'image' : /^\/Audio\//.test(p) ? 'stream' : /^\/Users\/[^/]+\/Items\/[^/]+$/.test(p) ? 'info' : /^\/Users\/[^/]+\/Items$/.test(p) ? 'items' : 'other');
 const resetStats = () => { Object.assign(stats, newStats(), { inFlight: stats.inFlight }); perSec.clear(); imageSeen.clear(); };
 const note = (kind) => {
@@ -177,6 +178,15 @@ http.createServer(async (req, res) => {
     const id = 'pl' + (jfLists.size + 1), pub = q.get('public') === '1', from = Number(q.get('from') || 0), n = Number(q.get('n') || 3);
     jfLists.set(id, { Id: id, Name: q.get('name') || "Dad's mix", IsPublic: pub, Owner: 'u2', Users: pub ? [] : [{ UserId: 'u1', CanEdit: false }], Ids: songs.slice(from, from + n).map((x) => x.Id), writes: 0 });
     return json(res, 200, { id });
+  }
+  // another device of this account: /__session?play=film|song|none ("Chrome" in Jellyfin's own player); /Sessions lists it
+  if (p === '/__session') { otherPlays = q.get('play') || 'none'; return json(res, 200, { play: otherPlays }); }
+  if (p === '/Sessions' && m === 'GET') {
+    if (!otherPlays) return json(res, 200, []);
+    const item = otherPlays === 'film' ? { Id: 'film1', Name: 'Endless Voyage', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 89570000000 }
+      : otherPlays === 'song' ? { Id: songs[4].Id, Name: songs[4].Name, Type: 'Audio', MediaType: 'Audio', Artists: songs[4].Artists, RunTimeTicks: songs[4].RunTimeTicks } : null;
+    return json(res, 200, [{ Id: 'other1', UserId: me.Id, UserName: me.Name, DeviceName: 'Chrome', Client: 'Jellyfin Web', DeviceId: 'dev-chrome', SupportsRemoteControl: true,
+      LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: 80880000000 * (otherPlays === 'song' ? 0.001 : 1), IsPaused: false }, ...(item ? { NowPlayingItem: item } : {}) }]);
   }
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }

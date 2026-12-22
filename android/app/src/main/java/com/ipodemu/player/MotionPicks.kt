@@ -148,7 +148,9 @@ fun NpScrim(p: State<Float>) {
 // ---- 2B: covers fly between pages -------------------------------------------------------------------------------------
 
 /** One cover in flight: from [from] (in the root) to whatever claims it ([target]), forward to an album's page or [back] to the card it left. */
-class CoverFlight(val art: String, val from: Rect, val back: Boolean) {
+class CoverFlight(val art: String, val from: Rect, val back: Boolean,
+                  /** the one place this flight may land ([PLAYER]: Now Playing's big cover); null: the page's or the card's cover, as before */
+                  val into: String? = null, val ms: Int = CoverFly.MS) {
     var target by mutableStateOf<LayoutCoordinates?>(null)
     /** A playlist page's four covers (its collage): the card's one cover turns into them as it flies up, and back into one on the way home (3c8). */
     var mosaic by mutableStateOf<List<String>>(emptyList())
@@ -173,7 +175,15 @@ object CoverFlights {
         now = CoverFlight(art, from, back = true).also { it.mosaic = mosaic }
     }
 
-    fun flying(art: String?, back: Boolean): Boolean { val f = now; return f != null && f.art == art && f.back == back && !f.landed }
+    /** Now Playing's small cover, tapped on Visualisers, Info or Lyrics: it grows back into the big one (owner, 21 Dec, 3t4). */
+    fun toPlayer(art: String?, from: Spot) {
+        if (!Tweaks.motion || art == null) return
+        val r = from.rect() ?: return
+        now = CoverFlight(art, r, back = false, into = PLAYER, ms = CoverFly.PLAYER_MS)
+    }
+    const val PLAYER = "player"
+
+    fun flying(art: String?, back: Boolean, into: String? = null): Boolean { val f = now; return f != null && f.art == art && f.back == back && f.into == into && !f.landed }
 }
 
 /**
@@ -181,10 +191,10 @@ object CoverFlights {
  * ([home]). It stays hidden until the flying one is on it, so there is only ever one.
  */
 @Composable
-fun Modifier.coverFlightEnd(art: String?, home: Boolean, mosaic: List<String> = emptyList()): Modifier {
+fun Modifier.coverFlightEnd(art: String?, home: Boolean, mosaic: List<String> = emptyList(), into: String? = null): Modifier {
     if (!Tweaks.motion || art == null) return this
-    return this.onPlaced { c -> val f = CoverFlights.now; if (f != null && f.art == art && f.back == home && f.target == null) { f.target = c; if (!home && mosaic.size == 4) f.mosaic = mosaic } }
-        .graphicsLayer { alpha = if (CoverFlights.flying(art, home)) 0f else 1f }
+    return this.onPlaced { c -> val f = CoverFlights.now; if (f != null && f.art == art && f.back == home && f.into == into && f.target == null) { f.target = c; if (!home && mosaic.size == 4) f.mosaic = mosaic } }
+        .graphicsLayer { alpha = if (CoverFlights.flying(art, home, into)) 0f else 1f }
 }
 
 /**
@@ -203,12 +213,12 @@ fun Modifier.albumHeaderCover(art: String?, nav: PlayerNav, mosaic: List<String>
 
 /** Draws the cover in flight over the pages, from where it was to where it lands, with the open curve; gives up if nothing claims it soon. */
 @Composable
-fun CoverFlightLayer() {
-    val f = CoverFlights.now ?: return
+fun CoverFlightLayer(into: String? = null) {
+    val f = CoverFlights.now?.takeIf { it.into == into } ?: return
     LaunchedEffect(f) { kotlinx.coroutines.delay(CoverFly.GIVE_UP_MS); if (f.target == null && CoverFlights.now === f) CoverFlights.now = null }
     val target = f.target ?: return
     LaunchedEffect(f, target) {
-        f.p.animateTo(1f, tween(CoverFly.MS, easing = OpenEase))
+        f.p.animateTo(1f, tween(f.ms, easing = OpenEase))
         f.landed = true
         if (CoverFlights.now === f) CoverFlights.now = null
     }

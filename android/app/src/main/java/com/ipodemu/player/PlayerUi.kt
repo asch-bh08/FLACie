@@ -1177,9 +1177,11 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             TopAction(Glyph.GEAR, "Settings") { nav.push(Screen.Settings) }
         }
         // (no glow drawn over the list: it sat still while the list scrolled and left a red patch with an edge: owner, 12 Nov "hard bars")
-        val homeList = androidx.compose.foundation.lazy.rememberLazyListState()
+        // its next few items are built before they are scrolled to (3g0)
+        val homeList = rememberAheadListState()
+        val homeScope = androidx.compose.runtime.rememberCoroutineScope()
         LazyColumn(Modifier.fillMaxSize(), state = homeList, contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (modern) item(key = "hero") {
+            if (modern) item(key = "hero", contentType = "hero") {
                 val last = snap.track ?: recentsKey?.let { lib.byPath()[it] ?: lib.resolve(it, app.userData.meta[it]) }
                 // the covers behind the greeting crossfade through what you play most and Quick picks (owner, 12 Nov; as the web's hero)
                 // the song playing now is the backdrop, panning slowly (owner, 12 Nov); with nothing playing the covers you play most take turns
@@ -1216,7 +1218,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
             val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
-            if (modern && mood == null && (qp != null || lists.isNotEmpty())) item(key = "infinity") {
+            if (modern && mood == null && (qp != null || lists.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
+                KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
                 val songsOf = remember(libRev) { lib.songs() }
                 // worked out once per library, history or playlist change, not on every redraw (Home redraws as the song plays: resolving the
@@ -1239,25 +1242,22 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 Box(Modifier.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
-            if (modern && mood == null && (qp != null || lists.isNotEmpty())) item(key = "home-grid") {
-                val scope = androidx.compose.runtime.rememberCoroutineScope()
-                HomePicksGrid(shelves, moodList, reps, lists) {
-                    val at = homeList.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "infinity" }?.index
-                        ?: homeList.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "home-grid" }?.index?.minus(1)
-                    if (at != null && at >= 0) scope.launch { homeList.animateScrollToItem(at) }
-                }
+            if (modern && mood == null && (qp != null || lists.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
+                val seen = homeList.layoutInfo.visibleItemsInfo
+                val at = seen.firstOrNull { it.key == "infinity" }?.index ?: seen.firstNotNullOfOrNull { HomePicks.dialIndex(it.key, it.index) }
+                if (at != null) homeScope.launch { homeList.animateScrollToItem(at) }
             }
             // the For You mixes (owner, 19-20 Dec, 3d3: "…"): right after the dial's pick and the picks grid, drawn as the Radio row's
             // covers (four covers, a MIX label, the name over them) with what each is under it; a tap opens the mix's page, as they used to
             if (modern && mood == null && forYou.isNotEmpty()) {
-                item(key = "mix-head") {
+                item(key = "mix-head", contentType = "shelf-head") {
                     // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
                     Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SectionHeader("Mixes for you") }
                         SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.MIXES)) })
                     }
                 }
-                item(key = "mix-row") {
+                item(key = "mix-row", contentType = "mix-row") {
                     SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(forYou.size, key = { "mix-" + forYou[it].id }) { i ->
                             val m = forYou[i]
@@ -1275,8 +1275,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // the moods (owner, 12 Nov: "…"): smaller cards in one row that scrolls, each with a fan of covers from its own
             // songs, so you can see what is in it; a card again goes back to everything. As on the web
             if (modern && moodList.isNotEmpty()) {
-                item(key = "mood-head") { SectionHeader("Browse by mood") }
-                item(key = "mood-cards") {
+                item(key = "mood-head", contentType = "shelf-head") { SectionHeader("Browse by mood") }
+                item(key = "mood-cards", contentType = "mood-cards") {
                     SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(moodList.size, key = { moodList[it] }) { i ->
                             val m = moodList[i]
@@ -1287,13 +1287,13 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             }
             // Radio on Home (owner, 12 Dec, 0s/0t: "…"), as the web's row: station covers, then Live radio; See all opens Radio
             if (modern) {
-                item(key = "radio-head") {
+                item(key = "radio-head", contentType = "shelf-head") {
                     Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SectionHeader("Radio") }
                         SmallButton("See all", { nav.push(Screen.Radio) })
                     }
                 }
-                item(key = "radio-row") {
+                item(key = "radio-row", contentType = "radio-row") {
                     val seeds = remember(app.library.tracks.size) { radioSeeds(app.library.tracks).take(5) }
                     // your live stations first: saved, then most played (owner, 14 Dec: "…")
                     LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
@@ -1364,14 +1364,14 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // from Home C (owner, 11 Nov): the artists played most as round faces, and the songs that came in last with what they are. As on the web
             if (modern && mood == null) {
                 if (reps.isNotEmpty()) {
-                    item(key = "repeat-head") {
+                    item(key = "repeat-head", contentType = "shelf-head") {
                     // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
                     Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SectionHeader("Artists on repeat") }
                         SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.ARTISTS)) })
                     }
                 }
-                    item(key = "repeat") {
+                    item(key = "repeat", contentType = "repeat") {
                         SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             items(reps.size) { i ->
                                 val (name, art) = reps[i]
@@ -1387,7 +1387,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 }
             }
             // (Quick picks is drawn at the top on the new Home, above the moods)
-            if (mood == null) itemsIndexed(if (modern) shelves.filter { it.id != "quick-picks" } else shelves, key = { _, sh -> sh.id }) { i, sh ->
+            if (mood == null) itemsIndexed(if (modern) shelves.filter { it.id != "quick-picks" } else shelves, key = { _, sh -> sh.id }, contentType = { _, _ -> "shelf" }) { i, sh ->
                 // each shelf rises in as it scrolls into view (owner, 12 Nov: "scroll animations"; as the web's), and with Home as it opens
                 Column(Modifier.entranceRise(entrance, i + 2).riseIn(key = sh.id, riseDp = 24f)) {
                     if (sh.id == "quick-picks") {
@@ -1579,7 +1579,8 @@ private fun HomeSearchDrop(nav: PlayerNav) {
     if (isLink) LaunchedEffect(q) { delay(600); all() }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
-        Column(Modifier.fillMaxWidth()) {
+        // (above the keyboard, not on under it: its last rows could not be reached while typing, 3t5)
+        Column(Modifier.fillMaxWidth().imePadding()) {
             Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth(), focus = true, onSubmit = { all() }) }
@@ -3472,6 +3473,17 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 .distinctUntilChanged()
                 .collectLatest { keys -> delay(150); app.library.streamSeen(keys) }
         }
+        // the top result stays at the top (owner, 21 Dec, 3t5): the list held on to the row it was showing, so what came in above it as one typed, or
+        // as the catalog answered, was out of sight over the edge. Until a finger scrolls these results they stay at their start; and a finger that
+        // scrolls them wants to read them, so the keyboard gets out of the way
+        var scrolled by remember(q) { mutableStateOf(false) }
+        val typingKeys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        LaunchedEffect(resultsState, q) {
+            resultsState.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { scrolled = true; typingKeys?.hide() } }
+        }
+        androidx.compose.runtime.SideEffect {
+            if (!scrolled && (resultsState.firstVisibleItemIndex > 0 || resultsState.firstVisibleItemScrollOffset > 0)) resultsState.requestScrollToItem(0)
+        }
         LazyColumn(Modifier.fillMaxSize(), state = resultsState, contentPadding = PaddingValues(bottom = if (picks != null) 150.dp else 24.dp)) {
             // a SoundCloud or YouTube song link pasted into search (owner, 8 Nov): FLACie Web gets just that song
             // any music link (owner, 11 Dec): FLACie Web reads it; the song is one normal row, a list shows with Play and Import
@@ -4293,18 +4305,22 @@ internal fun AccountAction() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val name = if (app.prefs.accountKind == "nas") app.prefs.nasUsername.ifBlank { "guest" } else app.prefs.accountUserName   // the same name the Account screen shows
     var open by remember { mutableStateOf(false) }
+    // rolling up: a tap on the button now opens it again, afresh ([opened] counts the openings), instead of only hurrying it shut (3t8)
+    var closing by remember { mutableStateOf(false) }
+    var opened by remember { mutableIntStateOf(0) }
     Box {
         // as on the web: the account button opens a small menu (it opened the Account page); Settings is in it, so it is a tap away on every screen
         // bigger to press (owner, 13 Dec: "…"): a 56 dp target, a 40 dp dot, drawn above the hero
         Box(Modifier.lively().zIndex(2f).size(56.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
             // a tap counts even while the list under it settles (owner, 20 Dec, 3d1: Library's took two or three tries after a scroll)
-            .sureTap(if (name.isNotEmpty()) "Account: $name" else "Account") { if (nav == null) app.ui.accountOpen = true else open = !open }, contentAlignment = Alignment.Center) {
+            .sureTap(if (name.isNotEmpty()) "Account: $name" else "Account") { if (nav == null) app.ui.accountOpen = true else if (open && !closing) open = false else { closing = false; opened++; open = true } }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (name.isNotEmpty()) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                 if (name.isNotEmpty()) KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.Bold)
                 else GlyphIcon(Glyph.ARTIST, Modifier.size(22.dp), sc.onBg)
             }
         }
-        if (open && nav != null) AccountMenu(name, onClose = { open = false }) { pick ->
+        if (open && nav != null) androidx.compose.runtime.key(opened) { AccountMenu(name, closing, onClosing = { closing = true }, onClose = { open = false; closing = false }) { pick ->
+            closing = false
             open = false
             when (pick) {
                 AccountPick.ACCOUNT -> app.ui.accountOpen = true
@@ -4320,7 +4336,7 @@ internal fun AccountAction() {
                 AccountPick.JAM -> { nav.nowPlaying = false; app.ui.jamOpen = true }
                 AccountPick.SIGN_OUT -> { app.account.signOut(); app.ui.setLogin("") }
             }
-        }
+        } }
     }
 }
 
@@ -4339,7 +4355,7 @@ fun accountPicks(admin: Boolean, signedIn: Boolean, devices: Boolean = false): L
 
 /** The account menu: a small card under the button, as on the web; a tap outside or Back closes it. */
 @Composable
-private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick) -> Unit) {
+private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, onClose: () -> Unit, onPick: (AccountPick) -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val kind = when (app.prefs.accountKind) { "nas" -> "NAS"; "" -> "Not signed in"; else -> "Jellyfin" }
@@ -4351,9 +4367,10 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val out = remember { androidx.compose.animation.core.Animatable(if (Tweaks.motion) 0f else 1f) }
     LaunchedEffect(Unit) { out.animateTo(1f, unfoldOpen()) }
-    val roll: () -> Unit = { scope.launch { if (Tweaks.motion) out.animateTo(0f, unfoldClose()); onClose() } }
+    // while it rolls up it is no longer in the way: its window took every tap until it had gone, so a second tap on the button did nothing (3t8)
+    val roll: () -> Unit = { if (!closing) { onClosing(); scope.launch { if (Tweaks.motion) out.animateTo(0f, unfoldClose()); onClose() } } }
     androidx.compose.ui.window.Popup(alignment = if (narrow) Alignment.TopCenter else Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = roll,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+        properties = androidx.compose.ui.window.PopupProperties(focusable = !closing)) {
         // at most the screen less a margin, scrolling: on a phone on its side at big text Sign out was below the screen (SheetFit)
         Column((if (narrow) Modifier.padding(horizontal = 8.dp).width((cfg.screenWidthDp - 16).dp) else Modifier.padding(end = 8.dp).widthIn(min = 300.dp, max = 340.dp))
             .heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp).unfold(Unit, out.asState(), up = false)

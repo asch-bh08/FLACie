@@ -43,11 +43,10 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       await expect(page.locator('.toast')).toContainText('Added');
     }
 
-    // the playlist page has Edit (a pencil); a phone has no More beside it, a PC has one (owner, 27 Nov; 1z-playlists.spec.ts tries it)
+    // Edit is in the page buttons' More, on a phone as on a PC (1j7, 14 Dec: Play, Shuffle, Radio, Download, More)
     await live(page, listUrl);
-    const more = page.locator('.pl-hero').getByRole('button', { name: 'More for this playlist' });
-    if (name === 'phone') await expect(more).toBeHidden(); else await expect(more).toBeVisible();
-    await page.locator('.pl-hero').getByRole('link', { name: 'Edit', exact: true }).click();
+    await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await page.waitForURL(/\/edit$/);
     await expect(page.getByRole('heading', { name: 'Edit playlist' })).toBeVisible();
     const titles = () => page.locator('.pe-list .track-title').allInnerTexts().then((a) => a.map((x) => x.trim()));

@@ -1,8 +1,8 @@
 # One small change, checked whole on this PC in one go (22 Dec, 4b5): its web tests, its phone unit tests and a before and after picture of the
 # phone, side by side. Nothing goes to GitHub. For the fast lane (squad/runner/ACCOUNT-RULES.md).
 #   powershell -File squad/test/try.ps1 -Branch work/4a2-menu -Specs "1z-account-panel 1-pages" -Unit AccountMenuTest -Page menu
-# Pictures and logs: C:\wt\try\<branch>. Leave out what the change does not need. The base is where the branch left the shared one.
-param([Parameter(Mandatory)][string]$Branch, [string]$Specs = '', [string]$Unit = '', [string]$Page = '', [switch]$NoBefore)
+# Pictures and logs: C:\wt\try\<branch>. Leave out what the change does not need. -As two: a second folder, for a second branch at the same time. The base is where the branch left the shared one.
+param([Parameter(Mandatory)][string]$Branch, [string]$As = 'new', [string]$Specs = '', [string]$Unit = '', [string]$Page = '', [switch]$NoBefore)
 $ErrorActionPreference = 'Continue'; $t0 = Get-Date
 if ($Branch -notmatch '^[\w./-]{1,60}$' -or "$Specs$Unit$Page" -notmatch '^[\w .*-]*$') { 'odd name'; exit 2 }
 if (Test-Path C:\FLACie-handoff\env.cmd) { foreach ($l in Get-Content C:\FLACie-handoff\env.cmd) { if ($l -match '^set "([^=]+)=(.*)"$') { Set-Item "env:$($Matches[1])" $Matches[2].Replace('%PATH%', $env:PATH) } } }
@@ -10,10 +10,11 @@ $repo = if (Test-Path C:\FLACie-handoff\pc.json) { (Get-Content C:\FLACie-handof
 $name = $Branch -replace '[/.]', '-'; $out = "C:\wt\try\$name"; New-Item -ItemType Directory -Force $out | Out-Null; Set-Location $repo
 git fetch -q origin; $head = git rev-parse "origin/$Branch"; if (-not $head) { "no branch $Branch"; exit 2 }; $base = git merge-base $head origin/ui/living-sleeve
 function Get-Tree($n, $sha) { $d = "C:\wt\try-$n"; if (Test-Path "$d\.git") { git -C $d checkout -q --detach --force $sha } else { git worktree add -q --detach $d $sha }; $d }
-$new = Get-Tree 'new' $head; "after  $(git log -1 --format='%h %s' $head)"
+$new = Get-Tree $As $head; "after  $(git log -1 --format='%h %s' $head)"
 $jobs = @()
 $run = { param($dir, $log, $cmd, $vars) foreach ($k in $vars.Keys) { Set-Item "env:$k" $vars[$k] }; Set-Location $dir; cmd /c "$cmd > `"$log`" 2>&1"; "$LASTEXITCODE" }
 $vars = @{}; foreach ($k in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','ANDROID_AVD_HOME','ANDROID_ADB_SERVER_PORT','DOTNET_ROOT','NUGET_PACKAGES','GRADLE_USER_HOME','PLAYWRIGHT_BROWSERS_PATH','npm_config_cache') { $v = [Environment]::GetEnvironmentVariable($k); if ($v) { $vars[$k] = $v } }
+if ($Specs -and -not (Test-Path "$new\ipodsync\tests\web-smoke\node_modules\@playwright\test")) { Push-Location "$new\ipodsync\tests\web-smoke"; cmd /c "npm ci --no-audit --no-fund --prefer-offline > `"$out\npm.log`" 2>&1"; Pop-Location }
 if ($Specs) { $jobs += Start-Job -Name web -ScriptBlock $run -ArgumentList $new, "$out\web.log", "node squad/test/check.mjs --here $Specs", $vars }
 if ($Unit) { $f = ($Unit -split ' ' | ForEach-Object { "--tests `"*$_`"" }) -join ' '; $jobs += Start-Job -Name unit -ScriptBlock $run -ArgumentList "$new\android", "$out\unit.log", "gradlew.bat :app:testDebugUnitTest $f -q", $vars }
 if ($Page) {

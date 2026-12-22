@@ -26,6 +26,8 @@ public interface IPlayerHost
     Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync() => Task.FromResult<(long, long)?>(null);
     void AddNext(Track t);
     void AddLast(Track t);
+    /// <summary>Several of these edits as one.</summary>
+    void Together(Action edits) => edits();
     /// <summary>While in a Jam the player hands its buttons to the group instead of acting on them.</summary>
     IPlayInterceptor? Interceptor { get; set; }
     /// <summary>Set by a Jam: called when a song ends instead of moving on.</summary>

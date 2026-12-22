@@ -202,8 +202,8 @@ public sealed class Connect : IDisposable
         if (tracks.Count == 0) return;
         switch (d["PlayCommand"]?.GetValue<string>())
         {
-            case "PlayNext": foreach (var t in Enumerable.Reverse(tracks)) p.AddNext(t); break;
-            case "PlayLast": foreach (var t in tracks) p.AddLast(t); break;
+            case "PlayNext": p.Together(() => { foreach (var t in Enumerable.Reverse(tracks)) p.AddNext(t); }); break;
+            case "PlayLast": p.Together(() => { foreach (var t in tracks) p.AddLast(t); }); break;
             default: await p.PlayFromAsync(tracks, Math.Clamp(d["StartIndex"]?.GetValue<int>() ?? 0, 0, tracks.Count - 1), (d["StartPositionTicks"]?.GetValue<long>() ?? 0) / 10_000, false); break;
         }
     }

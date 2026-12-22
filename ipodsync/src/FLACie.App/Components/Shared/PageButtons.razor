@@ -125,13 +125,13 @@
     Task PlayNext()
     {
         // the first song plays next, the rest straight after it, in order
-        foreach (var t in Songs.Reverse()) Player.PlayNext(t);
+        Player.Together(() => { foreach (var t in Songs.Reverse()) Player.PlayNext(t); });
         Toast.Show(Songs.Count == 1 ? $"“{Songs[0].Title}” plays next" : $"{Context} plays next");
         return Close(() => Task.CompletedTask);
     }
     Task AddLast()
     {
-        foreach (var t in Songs) Player.AddToQueue(t);
+        Player.Together(() => { foreach (var t in Songs) Player.AddToQueue(t); });
         Toast.Show($"Added {Context} to the queue");
         return Close(() => Task.CompletedTask);
     }

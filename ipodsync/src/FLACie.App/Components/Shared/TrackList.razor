@@ -144,8 +144,8 @@
         if (e.ShiftKey) { StartSelecting(idx); return Task.CompletedTask; }
         return Go(idx);
     }
-    void PlayNextAll() { var l = Chosen(); for (var k = l.Count - 1; k >= 0; k--) Player.PlayNext(l[k]); Toast.Show(Songs(l.Count) + " play next"); StopSelecting(); }
-    void QueueAll() { var l = Chosen(); foreach (var t in l) Player.AddToQueue(t); Toast.Show("Added " + Songs(l.Count) + " to the queue"); StopSelecting(); }
+    void PlayNextAll() { var l = Chosen(); Player.Together(() => { for (var k = l.Count - 1; k >= 0; k--) Player.PlayNext(l[k]); }); Toast.Show(Songs(l.Count) + " play next"); StopSelecting(); }
+    void QueueAll() { var l = Chosen(); Player.Together(() => { foreach (var t in l) Player.AddToQueue(t); }); Toast.Show("Added " + Songs(l.Count) + " to the queue"); StopSelecting(); }
     void ToPlaylist(Playlist p)
     {
         var l = Chosen(); var added = 0;

@@ -40,7 +40,7 @@ test('share an album: the link opens it, signing in comes back to it, and it pla
   await p2.locator('#password').fill('pw');
   await p2.locator('#jf-form button[type="submit"]').click();
   await expect(p2).toHaveURL(link, { timeout: 20_000 });
-  await expect(p2.getByText('A playlist shared by')).toBeVisible({ timeout: 20_000 });
+  await expect(p2.getByText('Shared by')).toBeVisible({ timeout: 20_000 });
   await expect(p2.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
   await p2.getByRole('button', { name: 'Play', exact: true }).first().click();
   await expect(p2.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
@@ -62,7 +62,7 @@ test('a song shared from its menu opens on its own', async ({ page, context }) =
   await expect(page.locator('.toast')).toContainText('Link copied');
   const link = await page.evaluate(() => navigator.clipboard.readText());
   await page.goto(link);
-  await expect(page.getByText('A song shared by')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Shared by')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.tracks .track')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.locator('.tracks .track-title')).toHaveText('Lab 4');
 });

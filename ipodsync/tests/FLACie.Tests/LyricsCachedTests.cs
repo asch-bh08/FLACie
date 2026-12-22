@@ -24,4 +24,24 @@ public class LyricsCachedTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    sealed class Refuse : HttpMessageHandler { public int Asked; protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) { Asked++; return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)); } }
+
+    /// <summary>3t9: Retro on the phone shows the app's own lyrics (the server's, the saved ones); it looks itself only when the app can't say.</summary>
+    [Fact]
+    public async Task The_apps_own_lyrics_come_first_and_nothing_else_is_asked()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "lyr-" + Guid.NewGuid().ToString("N")); var net = new Refuse();
+        try
+        {
+            LyricsService With(bool known, Lyrics? l) => new(new HttpClient(net), new JellyfinClient(new HttpClient(net), "t", "t"), dir) { Host = (_, _) => Task.FromResult((known, l)) };
+            var own = new Lyrics([new LyricLine(1000, "from the app")], true, "Jellyfin");
+            Assert.Same(own, await With(true, own).GetAsync(T("Own"), null));
+            Assert.Null(await With(true, null).GetAsync(T("None"), null));
+            Assert.Equal(0, net.Asked);
+            await With(false, null).GetAsync(T("Ask"), null);
+            Assert.True(net.Asked > 0);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
 }

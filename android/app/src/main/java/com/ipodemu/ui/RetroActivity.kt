@@ -169,6 +169,7 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
             "library" -> library()
             "lists" -> lists()
             "fetch" -> fetch(arg)
+            "lyrics" -> lyrics(arg)
             "fetched" -> fetches.remove(arg) ?: ""
             "state" -> state(arg == "queue")
             "load" -> { load(JSONObject(arg)); "" }
@@ -227,6 +228,22 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
                 c.setRequestProperty("User-Agent", "FLACie/1.0 (Android music player)")
                 try { val code = c.responseCode; "$code\n" + (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty() } finally { c.disconnect() }
             } catch (_: Exception) { "502\n" }
+        }.start()
+        return id
+    }
+
+    /** The app's own lyrics for a song, read back with "fetched" as a web request is: "200" and the lines, "404" for a song without any. */
+    private fun lyrics(path: String): String {
+        val t = byPath[path] ?: return ""
+        val id = fetchId.incrementAndGet().toString()
+        Thread {
+            fetches[id] = try {
+                val l = kotlinx.coroutines.runBlocking { app.lyrics.get(t) }?.shifted(app.lyrics.nudge(t))
+                if (l == null || l.lines.isEmpty()) "404\n" else "200\n" + JSONObject().apply {
+                    put("src", l.source); put("synced", l.synced)
+                    put("lines", JSONArray().apply { for (x in l.lines) put(JSONObject().put("ms", x.timeMs).put("t", x.text)) })
+                }
+            } catch (e: Exception) { android.util.Log.w("FLACie", "retro lyrics: ${e.message}"); "502\n" }
         }.start()
         return id
     }

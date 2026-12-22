@@ -42,6 +42,35 @@ public sealed class AppHttp(IJSRuntime js) : HttpMessageHandler
     }
 }
 
+/// <summary>The app's own lyrics for a song (RetroActivity's "lyrics"): asked for once, then every 100 ms whether they are there.</summary>
+public static class AppLyrics
+{
+    sealed record Said(string src, bool synced, List<Line> lines);
+    sealed record Line(long ms, string t);
+
+    public static async Task<(bool Known, Lyrics? Lyrics)> Get(IJSRuntime js, Track t, CancellationToken ct)
+    {
+        var id = AppBridge.Call(js, "lyrics", t.Path);
+        if (id.Length == 0) return (false, null);
+        for (var i = 0; i < 300; i++)
+        {
+            await Task.Delay(100, ct);
+            var r = AppBridge.Call(js, "fetched", id);
+            if (r.Length > 0) return Read(r);
+        }
+        return (false, null);
+    }
+
+    /// <summary>"200\n{json}", "404\n" for a song without lyrics; anything else is no answer.</summary>
+    static (bool, Lyrics?) Read(string r)
+    {
+        if (r.StartsWith("404")) return (true, null);
+        if (!r.StartsWith("200\n")) return (false, null);
+        try { return JsonSerializer.Deserialize<Said>(r[4..]) is { lines.Count: > 0 } s ? (true, new Lyrics(s.lines.Select(l => new LyricLine(l.ms, l.t)).ToList(), s.synced, s.src)) : (true, null); }
+        catch (JsonException) { return (false, null); }
+    }
+}
+
 /// <summary>A song of the app's library, as the app sends it (short names: the whole library comes in one go).</summary>
 public sealed record AppTrack(string p, string t, string a, string al, string aa, string g, int n, int d, long ms, int y, string? art, long add, long sz, string f);
 

@@ -1286,7 +1286,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                                 .semantics(mergeDescendants = true) { contentDescription = m.title + ", " + m.subtitle }
                                 .clickable { nav.push(Screen.Detail(DetailKind.MIX, m.id)) }) {
                                 RadioCover(m.title, Modifier.fillMaxWidth(), covers = covers, label = "MIX")
-                                KitTxt(m.subtitle, KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), color = sc.onBgDim, maxLines = 2)
+                                // (6 dp under it: the card's round corner cut the foot off the second line's first letter, 3r7)
+                                KitTxt(m.subtitle, KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), color = sc.onBgDim, maxLines = 2)
                             }
                         }
                     }

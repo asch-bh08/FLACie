@@ -21,8 +21,13 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     static readonly TimeSpan MissFor = TimeSpan.FromDays(7);
     readonly Dictionary<string, Lyrics?> mem = [];
 
+    /// <summary>Retro inside the phone's app: the app's own lyrics (the server's, the ones saved for offline, the person's early / late nudge) are the
+    /// answer, "none" too: it has already looked everywhere this service would. Known = false: an app that can't say, so this service looks itself.</summary>
+    public Func<Track, CancellationToken, Task<(bool Known, Lyrics? Lyrics)>>? Host { get; init; }
+
     public async Task<Lyrics?> GetAsync(Track t, JellyfinAccount? account, CancellationToken ct = default)
     {
+        if (Host is not null && await Host(t, ct) is { Known: true } h) return h.Lyrics;
         Directory.CreateDirectory(cacheDir);
         var key = Key(t);
         lock (mem) if (mem.TryGetValue(key, out var hit)) return hit;

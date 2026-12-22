@@ -18,7 +18,7 @@ var http = new HttpClient(new AppHttp(js)) { Timeout = TimeSpan.FromSeconds(20) 
 var jf = new JellyfinClient(http, "flacie-android-retro", "FLACie Android");
 builder.Services.AddSingleton(jf);
 builder.Services.AddSingleton(new WebCatalog(http));
-builder.Services.AddSingleton(new LyricsService(http, jf, Path.Combine(data, "lyrics")));
+builder.Services.AddSingleton(new LyricsService(http, jf, Path.Combine(data, "lyrics")) { Host = (t, ct) => AppLyrics.Get(js, t, ct) });
 builder.Services.AddSingleton(new MbOverlay(Path.Combine(data, "mb-overlay.json")));
 builder.Services.AddSingleton(new PlayTracker((_, _) => { }, null, () => false));
 

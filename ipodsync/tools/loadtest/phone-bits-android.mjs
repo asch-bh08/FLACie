@@ -24,7 +24,8 @@ const PARTS = arg('parts', 'profile,search,device,cover').split(',');
 let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); };
 const S = (n) => shot(path.join(SHOTS, n + '.png'));
-const tab = async (name) => { const n = find(dump(), new RegExp(`^${name}$`), { minY: 2100 }); if (n) tapNode(n); await sleep(1500); };
+// (a screen that is still moving can't be read: again, rather than going on from the wrong page without a word)
+const tab = async (name) => { let n = null; for (let i = 0; i < 6 && !n; i++) { n = find(dump(), new RegExp(`^${name}$`), { minY: 2100 }); if (!n) await sleep(1200); } if (n) tapNode(n); else console.log(`  the ${name} tab was not found`); await sleep(1500); };
 const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }));
 const accountAt = () => dump()?.find((n) => /^Account: /.test(label(n)));
 const menuOpen = () => has(dump(), 'Sign out');

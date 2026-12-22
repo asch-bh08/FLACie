@@ -83,7 +83,7 @@ fun HomeAllScreen(id: String, nav: PlayerNav) {
                         .semantics(mergeDescendants = true) { contentDescription = m.title + ", " + m.subtitle }
                         .clickable { nav.push(Screen.Detail(DetailKind.MIX, m.id)) }) {
                         RadioCover(m.title, Modifier.fillMaxWidth(), covers = covers, label = "MIX")
-                        KitTxt(m.subtitle, KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), color = sc.onBgDim, maxLines = 2)
+                        KitTxt(m.subtitle, KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), color = sc.onBgDim, maxLines = 2)
                     }
                 }
                 HomeAll.ARTISTS -> itemsIndexedSafe(artists) { i, (name, art) ->

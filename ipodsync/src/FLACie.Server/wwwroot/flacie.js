@@ -2958,6 +2958,8 @@ window.flacieUi = (() => {
       const label = key(old), now = label && [...document.querySelectorAll("input[aria-label]")].find(n => n !== old && n.getAttribute("aria-label") === label);
       if (!now || now._tb || now.value === old.value) continue;
       now.value = old.value; now._tbCarried = true;
+      // a plain box (not a TextBox, which asks for itself) only hears of letters through its input event: without it the button beside it stayed grey
+      setTimeout(() => { if (now.isConnected && !now._tb && now.value === old.value) now.dispatchEvent(new Event("input", { bubbles: true })); }, 0);
       if (focused === old && (document.activeElement === document.body || !document.activeElement)) { now.focus(); try { now.setSelectionRange(old.selectionStart, old.selectionEnd); } catch { } }
     }
   }).observe(document.documentElement, { childList: true, subtree: true });

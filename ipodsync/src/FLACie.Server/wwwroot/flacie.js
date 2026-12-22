@@ -407,6 +407,8 @@ window.flacie = (() => {
     }
     if (audio.src !== src) return;
     failures = src === failedSrc ? failures + 1 : 1; failedSrc = src;
+    // its kept start played and then Jellyfin did not answer for the rest: said at once, not after four silent tries (22 Dec)
+    if (why === "jellyfin" && failures === 1) send("OnStreamProblem", "jellyfin", "retry");
     // (a song that never started says so as it is skipped: owner, 25 Nov, "…")
     if (failures > 3) { failures = 0; send("OnStreamProblem", "play", "skip"); return; }
     // the first try again is quick (a passing hiccup should cost a moment, not 1.5 s of silence at the start of a song), then 1.5 s apart
@@ -2481,9 +2483,10 @@ window.flacie = (() => {
       pop.style.left = Math.max(m, Math.min(innerWidth - w - m, b.left + b.width / 2 - w / 2)) + 'px';
       pop.style.right = 'auto'; pop.style.bottom = (innerHeight - b.top + 10) + 'px';
       pop.style.maxHeight = Math.max(240, b.top - 10 - m) + 'px';
+      // (counted from its foot, which stays put: the panel grows upwards when its last rows arrive, and the point was 30 px off, 22 Dec)
       // it springs out of the button (3e8): the point of the button in the panel's own box, now that the panel is where it stays
       const left = parseFloat(pop.style.left), h = pop.offsetHeight, top = innerHeight - (innerHeight - b.top + 10) - h;
-      pop.style.setProperty('--m-o', `${Math.round(Math.max(0, Math.min(w, b.left + b.width / 2 - left)))}px ${Math.round(Math.max(0, Math.min(h, b.top + b.height / 2 - top)))}px`);
+      pop.style.setProperty('--m-o', `${Math.round(Math.max(0, Math.min(w, b.left + b.width / 2 - left)))}px calc(100% - ${Math.round(h - Math.max(0, Math.min(h, b.top + b.height / 2 - top)))}px)`);
     },
     fitPop(root) {
       const pop = root && root.querySelector('.chip-pop'); if (!pop) return;

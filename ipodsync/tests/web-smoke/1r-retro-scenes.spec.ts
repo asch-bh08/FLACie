@@ -316,11 +316,17 @@ test.describe.serial('listening scenes', () => {
     await expect.poll(() => turns(rec)).toBe(false);
     await expect.poll(arm).toBe(0);
     await page.locator('[data-testid=retro] [data-ctl=play]').first().click();
-    // a click near the record's centre seeks far into the song (the mock's songs last 3 s: from a fresh start, 2 s in within a second is the seek)
+    // a click near the record's centre seeks far into the song. Where the sound itself is sent is noted as it happens: the clock on the screen shows it
+    // for under a second before the mock's 3 s song ends, which a busy machine can miss
+    await page.evaluate(() => {
+      const p = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!; (window as any).__seeks = [];
+      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { ...p, set(v: number) { (window as any).__seeks.push(v); p.set!.call(this, v); } });
+    });
     await freshSong(page);
     const box = (await page.getByTestId('hifi-groove').boundingBox())!;
+    await page.evaluate(() => { (window as any).__seeks.length = 0; });
     await page.mouse.click(box.x + box.width * 0.5 + box.width * 0.2, box.y + box.height * 0.5);
-    await expect.poll(async () => { const t = (await page.locator('.dock-times span').first().textContent())!.trim(); const [m, sec] = t.split(':').map(Number); return m * 60 + sec; }, { timeout: 900, intervals: [50] }).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => page.evaluate(() => Math.max(0, ...(window as any).__seeks))).toBeGreaterThanOrEqual(2);
     // the pitch slider sets the speed
     await page.getByTestId('hifi-pitch').fill('1.06');
     await expect(page.getByTestId('hifi-pitch')).toHaveAttribute('aria-valuetext', '+6%');
@@ -412,7 +418,8 @@ test.describe.serial('listening scenes', () => {
     // they show the EQ as it is set (a real graphic EQ's sliders show the setting, not the music)
     await expect(faders.nth(0)).toHaveValue('6'); await expect(faders.nth(2)).toHaveValue('0'); await expect(faders.nth(4)).toHaveValue('-6');
     const capY = async (i: number) => (await caps.nth(i).boundingBox())!.y;
-    expect(await capY(0)).toBeLessThan(await capY(2)); expect(await capY(2)).toBeLessThan(await capY(4));
+    // (the values come first, the caps slide to them a moment later)
+    await expect(async () => { const y = [await capY(0), await capY(2), await capY(4)]; expect(y[0]).toBeLessThan(y[1]); expect(y[1]).toBeLessThan(y[2]); }).toPass({ timeout: 5000 });
     // a drag on the 1 kHz slider, from the middle to near its top, lifts that band of the music
     const f = (await faders.nth(2).boundingBox())!;
     await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await page.mouse.down();

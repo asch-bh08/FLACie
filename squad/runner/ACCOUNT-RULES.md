@@ -20,6 +20,8 @@ While you work
   2. `node squad/board/task.mjs start <id> "<part>" "<part>" ...`: every single part that was asked for. Part of a big ask (3r1, 3v2)? List every feature it covers. A found part: `task.mjs add`.
   3. Build web and phone in the same task. The phone is where the owner uses it most: start there when the look is settled. No emulator on your PC? Do the web and server, push, and name the phone half in your NOW.md line and in the handoff.
   4. Go one step past the ask, inside the task: the thing the owner would ask for next (a missing state, a quicker way, a clearer word). Not a new look, not a moved control, not another feature: those become a pick or a queue line.
+     The bar (22 Dec, 3z0) is not "it works" but clearly better than before: look up how the best app does this one thing (public pages only), take the idea, never the look. If the best answer needs a new look, make the mockups for a pick and finish everything else.
+     Then fresh eyes: one helper (Sonnet) that did not build it, gets only the ask and the running app or its pictures, and lists what is slow, unclear, uneven or missing on web and phone. Fix that before the last ticks. A tiny fix may tick this with "none: <why>".
   5. Prove each part: `task.mjs tick <id> <number> web|phone "<proof>"`: the test, the walk, what you saw. "none: <why>" only where that side truly has no such thing.
   6. Land it, then `done.mjs`. It refuses while any part on either side is open. Never close an item with close-ask.py to get round it. Commit docs/tasks/<id>.json with the work.
 - One item at a time to the end. Waiting on a test or the emulator is the only reason to begin another, and then at most one.

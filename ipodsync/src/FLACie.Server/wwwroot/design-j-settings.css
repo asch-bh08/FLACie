@@ -6,27 +6,25 @@
 
 /* ---- tabs, sub-navs and choices: round pills in the sans face, like Explore's tabs; the chosen one filled with the ink colour ---- */
 .sp .subnav { gap: 8px; margin: 0 0 24px; }
-.sp .subnav a, .sp .seg button, .sp .seg .chip, .login .tab, .hp .hp-tabs button {
+.sp .subnav a, .sp .seg button, .sp .seg .chip, .hp .hp-tabs button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
   min-height: 40px; padding: 0 16px; border: 1px solid var(--i-line); border-radius: 999px; background: none; color: var(--ink);
   font-family: var(--sans); font-size: 15px; font-weight: 500; letter-spacing: 0; text-transform: none; line-height: 1.2; white-space: nowrap;
   text-decoration: none; cursor: pointer; transition: transform .15s ease;
 }
-.sp .subnav a:hover, .sp .seg button:hover, .login .tab:hover, .hp .hp-tabs button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-.sp .seg button.on, .sp .seg button.sel, .sp .seg button[aria-pressed=true], .sp .seg button[aria-checked=true], .sp .seg .on,
-.login .tab.on, .hp .hp-tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
+.sp .subnav a:hover, .sp .seg button:hover, .hp .hp-tabs button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.sp .seg button.on, .sp .seg button.sel, .sp .seg button[aria-pressed=true], .sp .seg button[aria-checked=true], .sp .seg .on, .hp .hp-tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
 /* the count beside a Downloads tab stays a small number in the mono face */
 .sp .subnav a b { margin-left: 2px; font-family: var(--mono); font-size: var(--k-type-meta); font-weight: 500; color: var(--dim); }
 /* a press gives a small shrink, so the tap is felt without anything else moving */
-.sp .subnav a:active, .sp .seg button:active, .login .tab:active, .hp .hp-tabs button:active, .sp .btn:active, .login .btn:active, .sp .check-chip:active span { transform: scale(var(--k-press)); }
+.sp .subnav a:active, .sp .seg button:active, .hp .hp-tabs button:active, .sp .btn:active, .sp .check-chip:active span { transform: scale(var(--k-press)); }
 .sp .seg { gap: 8px; }
 /* the DJ's "where" choices: the filled pill already says it is on, so the tick beside the word goes */
 .sp .dj-set .seg button svg { display: none; }
 /* the sign-in page's Jellyfin / NAS tabs: separate pills, no box drawn around them */
-.login .tabs { gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; }
 
 /* ---- buttons: full pills, in the sans face ---- */
-.sp .btn, .login .btn { min-height: 40px; padding: 0 18px; border-radius: 999px; font-family: var(--sans); font-size: 15px; transition: transform .15s ease; }
+.sp .btn { min-height: 40px; padding: 0 18px; border-radius: 999px; font-family: var(--sans); font-size: 15px; transition: transform .15s ease; }
 .sp .btn.ghost:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 /* Account's Settings and Sign out are words alone: the icons beside them only repeated the word */
 .sp .acct-actions .btn svg { display: none; }
@@ -51,10 +49,10 @@
 .sp label.check-chip:not(.switch-row):not(.dl-every):not(.dj-level) { font-family: var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .sp .check-chip span { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; font-family: var(--sans); font-size: 14px; font-weight: 500; transition: transform .15s ease; }
 /* the summary that opens "Hear each voice" and the sign-in page's "Use username and password": words, big enough to tap */
-.sp details > summary, .login details summary { display: list-item; padding: 11px 0; box-sizing: border-box; min-height: 44px; font-family: var(--sans); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+.sp details > summary { display: list-item; padding: 11px 0; box-sizing: border-box; min-height: 44px; font-family: var(--sans); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
 
 /* ---- fields: one height, round ends like the search box at the top ---- */
-.sp input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .sp select, .login input:not([type=checkbox]) {
+.sp input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .sp select {
   min-height: 44px; box-sizing: border-box; padding: 0 18px; border-radius: 999px; font-size: 15px;
 }
 .sp textarea { border-radius: 18px; padding: 12px 16px; }
@@ -104,7 +102,6 @@
 .hp .hp-tabs { gap: 8px; }
 
 /* ---- the sign-in page: Sign in with Quick Connect runs the full width of the card, the clear first thing to press ---- */
-.login .btn.primary { align-self: stretch; }
 
 /* ---- a calm entrance: each card fades and rises a little once when the page opens (only opacity and position move);
    off when the computer asks for less motion or Settings → Animations is off ---- */
@@ -116,7 +113,7 @@
 
 /* ---- phones and small windows: every tap target at least 44px, sub-navs and the test tabs one sideways-scrolling row ---- */
 @media (max-width: 1024px) {
-  .sp .subnav a, .sp .seg button, .sp .seg .chip, .sp .dj-set .seg button, .login .tab, .hp .hp-tabs button, .sp .btn, .login .btn, .sp .check-chip span, .sp .src-move .btn.icon { min-height: 44px; }
+  .sp .subnav a, .sp .seg button, .sp .seg .chip, .sp .dj-set .seg button, .hp .hp-tabs button, .sp .btn, .sp .check-chip span, .sp .src-move .btn.icon { min-height: 44px; }
 }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .sp .subnav, .hp .hp-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
@@ -126,9 +123,3 @@
 }
 
 /* the sign-in page's "Use username and password" (item 38): a quiet button with the shared chevron, turned while open, not the browser's triangle */
-.login details > summary.login-more { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; padding: 10px 14px; min-height: 44px;
-  border-radius: var(--k-r-btn, 16px); color: var(--ink); font: 600 var(--k-type-body, 15px)/1.2 var(--sans); }
-.login details > summary.login-more::-webkit-details-marker { display: none; }
-.login details > summary.login-more:hover { background: color-mix(in srgb, var(--ink, #fff) 8%, transparent); }
-.login details > summary.login-more .ic { transition: transform .2s; }
-.login details[open] > summary.login-more .ic { transform: rotate(180deg); }

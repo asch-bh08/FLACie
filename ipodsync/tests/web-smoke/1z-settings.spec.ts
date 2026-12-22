@@ -64,17 +64,5 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
       await expect(page.locator('.topbar .frame-title').first()).toBeVisible({ timeout: 15_000 });
       expect(await page.locator('.sp .subnav a').first().evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Archivo');
     });
-
-    test('Login: serif title, rounded card, no sideways scroll', async ({ browser }) => {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-      const page = await ctx.newPage();
-      await page.goto('/login');
-      const card = page.locator('.login-card');
-      expect(parseFloat(await card.evaluate((e) => getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThanOrEqual(18);
-      // the serif is the title now ("Your music, everywhere", the 30 Nov sign-in look); the line under it is body text
-      expect(await page.locator('.login-card .login-title').evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
-      await ctx.close();
-    });
   });
 }

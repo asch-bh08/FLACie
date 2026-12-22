@@ -143,7 +143,9 @@ public static class AuthEndpoints
             _ = ctx.RequestServices.GetRequiredService<Notifier>().NotifyAsync("signin", "Someone signed in", $"{who} from {from}", 2, "key");
         }
 
-        static IResult Back(string error, string tab = "") => Results.Redirect("/login?error=" + Uri.EscapeDataString(error) + (tab.Length > 0 ? "&tab=" + tab : ""));
+        // (a refused sign-in comes back to the step it was made on, still knowing the page it was for)
+        static IResult Back(HttpContext ctx, string error, string tab) => Results.Redirect("/login?error=" + Uri.EscapeDataString(error) + "&tab=" + tab
+            + (LocalReturn(ctx.Request.Form["return"]) is { Length: > 1 } to ? "&returnUrl=" + Uri.EscapeDataString(to) : ""));
 
         // "Too many failed attempts" with how long, so nobody keeps trying (and adding to the count) while it lasts
         static string TooMany(TimeSpan wait) => $"Too many failed attempts. Try again in {RateLimiting.Say(Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)))}.";
@@ -153,26 +155,26 @@ public static class AuthEndpoints
             var f = ctx.Request.Form;
             var server = fixedServer ?? f["server"].ToString();
             var user = f["user"].ToString().Trim();
-            if (string.IsNullOrWhiteSpace(server) || user.Length == 0) return Back("Enter the server and your username.");
+            if (string.IsNullOrWhiteSpace(server) || user.Length == 0) return Back(ctx, "Enter the server and your username.", "password");
             // a browser that has signed in as this name before (its known-device cookie) is not held up by anyone else's guessing at it
             var device = devices.Of(ctx, user);
-            if (throttle.Blocked(ctx, user, device) is { } blocked) return Back(TooMany(blocked));
+            if (throttle.Blocked(ctx, user, device) is { } blocked) return Back(ctx, TooMany(blocked), "password");
             if (throttle.Delay(user, device) is { Ticks: > 0 } wait) await Task.Delay(wait, ctx.RequestAborted);
             try { await SignIn(ctx, await jf.SignInAsync(server, user, f["password"].ToString()), null); throttle.Succeed(ctx, user); return Results.Redirect(LocalReturn(f["return"])); }
-            catch (UnauthorizedAccessException) { throttle.Fail(ctx, user, device); return Back("Wrong username or password."); }
-            catch (Exception e) { throttle.Fail(ctx); return Back(FriendlyError.Of(e, $"Couldn't sign in to {server}")); }
+            catch (UnauthorizedAccessException) { throttle.Fail(ctx, user, device); return Back(ctx, "Wrong username or password.", "password"); }
+            catch (Exception e) { throttle.Fail(ctx); return Back(ctx, FriendlyError.Of(e, $"Couldn't sign in to {server}"), "password"); }
         }).DisableAntiforgery().RateLimited("signin");
 
         app.MapPost("/auth/nas", async (HttpContext ctx, LoginThrottle throttle, SignInDevices devices) =>
         {
-            if (!allowNas) return Back("NAS sign-in is turned off on this server.");
+            if (!allowNas) return Back(ctx, "NAS sign-in is turned off on this server.", "");
             var f = ctx.Request.Form;
             var n = new NasAccount(f["host"].ToString().Trim(), f["share"].ToString().Trim(), f["folder"].ToString().Trim('/', ' '), f["user"].ToString().Trim(), f["password"].ToString());
             var device = devices.Of(ctx, n.User);
-            if (throttle.Blocked(ctx, n.User, device) is { } blocked) return Back(TooMany(blocked), "nas");
-            if (n.Host.Length == 0 || n.Share.Length == 0) return Back("Enter the NAS address and share.", "nas");
+            if (throttle.Blocked(ctx, n.User, device) is { } blocked) return Back(ctx, TooMany(blocked), "nas");
+            if (n.Host.Length == 0 || n.Share.Length == 0) return Back(ctx, "Enter the NAS address and share.", "nas");
             try { await Task.Run(() => NasClient.Test(n)); await SignIn(ctx, null, n); throttle.Succeed(ctx, n.User); return Results.Redirect(LocalReturn(f["return"])); }
-            catch (Exception e) { throttle.Fail(ctx, n.User, device); return Back(FriendlyError.Of(e, "Couldn't sign in to the NAS"), "nas"); }
+            catch (Exception e) { throttle.Fail(ctx, n.User, device); return Back(ctx, FriendlyError.Of(e, "Couldn't sign in to the NAS"), "nas"); }
         }).DisableAntiforgery().RateLimited("signin");
 
         // Quick Connect: the page polls until the code is approved in another Jellyfin app, then this signs in

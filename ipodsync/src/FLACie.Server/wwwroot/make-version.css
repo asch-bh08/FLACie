@@ -1,10 +1,10 @@
 /* "Make a version" (3r1, mockup A): a sheet from the bottom on a phone, a card in the middle on anything wider. Four big buttons, then Keep, by the thumb. */
 .mv-scrim { position: fixed; inset: 0; z-index: 2100; background: #000000a6; animation: mv-in .2s ease-out; }
 .mv { --mv-a: var(--np-accent, var(--accent)); --mv-on: var(--np-accent-fg, var(--accent-fg, #14100f)); position: fixed; z-index: 2101; left: 50%; bottom: 0; translate: -50% 0; box-sizing: border-box; width: min(100%, 440px);
-  max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; outline: none; color: #f4f2f6;
+  /* fit: ok, a sheet over the bar that scrolls inside */ max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; outline: none; color: #f4f2f6;
   padding: 22px 22px calc(18px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: linear-gradient(color-mix(in srgb, var(--mv-a) 26%, #14100f), #14100f 70%); animation: mv-up .32s cubic-bezier(.2, .8, .2, 1); }
 .mv .mv-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #00000040; color: inherit; cursor: pointer; }
-.mv .mv-cover, .mv .mv-cover img { width: min(100%, 260px, 30dvh) !important; height: auto !important; aspect-ratio: 1; border-radius: 18px; }
+.mv .mv-cover, .mv .mv-cover img { /* fit: ok, a cover, not a page */ width: min(100%, 260px, 30dvh) !important; height: auto !important; aspect-ratio: 1; border-radius: 18px; }
 .mv .mv-cover { flex: none; align-self: center; }
 .mv .mv-cover img { width: 100% !important; object-fit: cover; }
 .mv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; }

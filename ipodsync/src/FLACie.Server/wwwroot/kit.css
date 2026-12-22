@@ -136,9 +136,9 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 /* ---------------------------------------------------------------- the settings family (ONE APP 1d: Settings, Account, Downloads, sign-in, headphone test):
    their buttons are the kit's small button (44, r16, sans 15/600; primary = the accent, danger = red outline), their choices and tabs the small
    button with ink for the chosen one, their headings the kit's Title (30) and Section (24); the phone's SettingsUi draws the same */
-.sp .btn, .login .btn { box-sizing: border-box; min-height: var(--k-btn-sm); height: auto; padding: 0 18px; border-radius: var(--k-r-btn); font: 600 15px/1.2 var(--k-sans); }
-.sp .btn.danger, .login .btn.danger { background: none; border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
-.sp .subnav a, .sp .seg button, .sp .seg .chip, .login .tab, .hp .hp-tabs button { min-height: var(--k-btn-sm); border-radius: var(--k-r-btn); font-weight: 600; }
+.sp .btn { box-sizing: border-box; min-height: var(--k-btn-sm); height: auto; padding: 0 18px; border-radius: var(--k-r-btn); font: 600 15px/1.2 var(--k-sans); }
+.sp .btn.danger { background: none; border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
+.sp .subnav a, .sp .seg button, .sp .seg .chip, .hp .hp-tabs button { min-height: var(--k-btn-sm); border-radius: var(--k-r-btn); font-weight: 600; }
 .sp .page-head h1 { font-size: 30px; line-height: 1.05; }
 .sp .set-head h2, .sp .panel > h2, .sp .admin-block h2, .sp .shelf-head h2 { font-size: var(--k-type-section); line-height: 1.1; }
 
@@ -187,7 +187,7 @@ h2.k-section, .dv-h.k-section { font-size: var(--k-type-section); line-height: 1
 /* ---------------------------------------------------------------- one button shape for the rest (owner, 26 Nov: "…"): Now Playing's transport, top bar and dock (both sides, the volume pill and its buttons), the player bar and every
    round icon button take the kit's corner. Sizes stay as they are; only the corners change. The seek ring round Play is not a button and stays round. */
 .icon-btn, .player .icon-btn, .player .bar-controls .buttons .icon-btn:nth-child(2), .player .bar-controls .buttons .icon-btn:nth-child(4), .ls-icon, .ls-plain, .ls-pillbtn, .ls-heart, .ls-dock .ls-heart, .ls-title .ls-more-btn, .ls-actions .ls-more-btn, .ls-play, .ls .dj-mic, .ls-volpill-mute, .ls-volpill-more { border-radius: var(--k-r-btn); }
-.btn, .chip, .play, .pill-btn, .shuffle-all, .sp .btn, .login .btn, .pl-newbar .btn, .pl-hero .pl-play, .pl-hero .pl-shuffle, .pe-done,
+.btn, .chip, .play, .pill-btn, .shuffle-all, .sp .btn, .pl-newbar .btn, .pl-hero .pl-play, .pl-hero .pl-shuffle, .pe-done,
 .ls-seg, .ls-seg button, .q-save, .np.ls .q-save { border-radius: var(--k-r-btn); }
 html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 .ls-play { border-radius: var(--k-r-slot); }

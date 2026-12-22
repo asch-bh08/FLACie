@@ -1,21 +1,70 @@
 import { test, expect } from '@playwright/test';
 
-// The sign-in in the new look (owner, 30 Nov): the title in the type roles, a frosted card, every control on screen at a PC and a phone size.
-for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
-  test(`sign-in: the new look fits (${w}x${h})`, async ({ page }) => {
+// Signing in (3r2, 22 Dec, mockup D): a wall of drawn covers, the ways in on a sheet from the bottom (a card on a wide screen), one clean page a step.
+const CODE = { code: '482913', server: 'http://x', secret: 's' };
+for (const [w, h] of [[1440, 900], [844, 390], [390, 844], [320, 568]] as const)
+  test(`signing in fits and every step leads on and back (${w}x${h})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
+    await page.route('**/auth/qc/start', r => r.fulfill({ json: CODE }));
+    await page.route('**/auth/qc/poll', r => r.fulfill({ json: { done: false } }));
     await page.goto('/login');
-    await expect(page.getByRole('heading', { name: /Your music, everywhere/ })).toBeVisible();
-    const size = await page.locator('.login-title').evaluate((e) => getComputedStyle(e).fontSize);
-    expect(size).toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--k-type-title').trim()));
-    // it says where the music is: the Jellyfin card, picked, and the button names it (owner, 5 Dec)
-    await expect(page.locator('.login-src .src.on')).toContainText('Jellyfin');
-    await expect(page.locator('#qc-start')).toContainText('Jellyfin');
-    const card = (await page.locator('.login-src').boundingBox())!;
-    expect(card.x + card.width).toBeLessThanOrEqual(w);
-    const qc = (await page.locator('#qc-start').boundingBox())!;
-    expect(qc.x).toBeGreaterThanOrEqual(0); expect(qc.x + qc.width).toBeLessThanOrEqual(w); expect(qc.height).toBeGreaterThanOrEqual(48);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `test-results/shots/web-signin-${w}.png` });
+    const h1 = page.locator('.si h1:visible'), jelly = page.locator('#qc-start'), typed = page.locator('#jf-form summary'), sheet = page.locator('.si-sheet');
+    const fits = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      for (const b of await page.locator('.si :is(button, a, summary, input:not([type=hidden])):visible').all()) {
+        const r = (await b.boundingBox())!;
+        expect(r.height).toBeGreaterThanOrEqual(48); expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(w);
+      }
+    };
+    await expect(h1).toHaveText('Your music, everywhere');
+    expect(await h1.evaluate(e => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
+    await expect(jelly).toBeInViewport({ ratio: 1 }); await expect(typed).toBeInViewport({ ratio: 1 });
+    await fits();
+    // a phone: the sheet stands on the bottom edge; wider: a card in the middle
+    await expect.poll(async () => { const r = (await sheet.boundingBox())!; return Math.round(r.y + r.height); }).toBe(w < 600 ? h : Math.round(h / 2 + (await sheet.boundingBox())!.height / 2));
+    await jelly.click();
+    await expect(h1).toHaveText('Enter this code');
+    await expect(page.locator('#qc-code')).toHaveText('482 913');
+    await expect(page.locator('#jf-form')).toBeHidden();
+    await fits();
+    await page.getByRole('button', { name: 'Use a password instead' }).click();
+    await expect(h1).toHaveText('Your account');
+    await expect(page.locator('#user')).toBeFocused();
+    await fits();
+    await page.getByRole('button', { name: 'Use a code instead' }).click();
+    await expect(h1).toHaveText('Enter this code');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(h1).toHaveText('Your music, everywhere');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeHidden();
   });
-}
+
+test('a refused password comes back to the same step, still knowing the page it was for', async ({ page }) => {
+  await page.goto('/login?returnUrl=%2Falbums');
+  await page.locator('#jf-form summary').click();
+  await page.fill('#user', 'tester'); await page.fill('#password', 'nope');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Wrong username or password.');
+  await expect(page.locator('.si h1:visible')).toHaveText('Your account');
+  await page.fill('#user', 'tester'); await page.fill('#password', 'pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL(u => u.pathname === '/albums', { timeout: 30_000 });
+});
+
+test('a code that can not be had says why, and signing in with an approved code goes on', async ({ page }) => {
+  let ok = false;
+  await page.route('**/auth/qc/start', r => ok ? r.fulfill({ json: CODE }) : r.fulfill({ status: 400, json: { error: "Quick Connect isn't available" } }));
+  await page.route('**/auth/qc/poll', r => r.fulfill({ json: { done: true } }));
+  await page.goto('/login?returnUrl=%2Flicenses');
+  await page.locator('#qc-start').click();
+  await expect(page.getByRole('alert')).toHaveText("Quick Connect isn't available");
+  ok = true;
+  await page.locator('#qc-start').click();
+  await expect(page.locator('.si h1:visible')).toHaveText('Enter this code');
+  await page.waitForURL(u => u.pathname === '/licenses', { timeout: 15_000 });
+});
+
+test('it stays still for someone who asked for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/login');
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});

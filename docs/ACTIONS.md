@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**828 controls on the web, 849 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**830 controls on the web, 849 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 63 % on the web, 58 % on the phone.
 
@@ -475,6 +475,19 @@ Part of: Live radio
 |---|---|---|
 | Play … | tap | common word |
 
+## MakeVersionSheet.razor
+
+Part of: Versions of a song
+
+| Control | How | Test |
+|---|---|---|
+| no words: Close Async | tap | - |
+| slowed / deeper / sped / > @st.Name n) @n Pick a version else if (!kept.TryGetValue(style, out var done)) Keep | keys | 1w-a11y |
+| Close | tap | common word |
+| Pause / Play | tap | common word |
+| no words: Pick Async | tap | - |
+| Pick a version else if (!kept.TryGetValue(style, out var done)) Keep …!.Name.ToLowerInvariant() else if (done) | tap | - |
+
 ## MusicBrainzMatch.razor
 
 Part of: Fix a wrong match
@@ -520,7 +533,7 @@ Part of: Play, pause, next, previous, Seek, Full player, Lyrics, Up next, One or
 | Settings | tap | common word |
 | no words: Press (2 places) | press or drag | - |
 | Pause / Play (3 places) | tap | common word |
-| … Back / Music's back / Ad break / , going back now | tap | 1z-radio |
+| … Back / Music's back / Ad break / , going back now | tap | 1z-radio-breaks |
 | … Ad break … is back soon Song | tap | common word |
 | Ad break: play a song instead | tap | - |
 | no words: Go Artist | tap | - |
@@ -692,15 +705,6 @@ Part of: What's this song?
 | Hum it | tap | - |
 | Search for it | tap | - |
 
-## RemixMenu.razor
-
-Part of: Versions of a song
-
-| Control | How | Test |
-|---|---|---|
-| Preview | tap | 1i-download-tags |
-| Make | tap | 1c-api |
-
 ## RemoteNowPlaying.razor
 
 Part of: Remote control
@@ -799,8 +803,8 @@ Part of: Less like this, never pick, Song menu, The DJ and this song, Save the f
 | Start a radio from this | tap | 3l5-song-menu |
 | Song info › | tap | - |
 | Share | tap | 1x-new-look |
-| Save the file | tap | 2e5-save-all |
-| Make a version… › | tap | 1z-remix-studio |
+| Save the file | tap | - |
+| Make a version | tap | 1z-remix-studio |
 | Move to top | tap | 1z-playlist-undo |
 | Move up | tap | - |
 | Move down | tap | - |
@@ -1153,15 +1157,6 @@ Part of: Jam
 | Start a Jam | tap | 1z-jam-in-line |
 | Look again | tap | - |
 | … Join | tap | common word |
-
-## Login.razor
-
-Part of: Sign in
-
-| Control | How | Test |
-|---|---|---|
-| Jellyfin Your music server | open | - |
-| NAS Music on a network drive | open | - |
 
 ## Settings.razor
 
@@ -1551,7 +1546,7 @@ Part of: DJ between songs, DJ per place, Names said right
 | Cue sound | switch | DjCaptionsTest |
 | On for new queues | switch | - |
 | Phone | switch | common word |
-| Android Auto | switch | BrowseTreeTest |
+| Android Auto | switch | NoCutTest |
 | Web | switch | common word |
 | Windows | switch | CoverReliabilityTest |
 | no words: DjPanelBody (2 places) | tap | - |
@@ -1747,7 +1742,7 @@ Part of: Visualisers, Song info
 | On / Off (2 places) | tap | common word |
 | no words: FullGraph | tap | - |
 | Seek / of (2 places) | press or drag | Beta57RegressionTest |
-| …, ${if (kbps > 0) / else | tap | PhoneFit |
+| …, ${if (kbps > 0) / else | tap | CarListsTest |
 
 ## InviteUi.kt
 
@@ -1821,7 +1816,7 @@ Part of: many pages (a shared piece)
 | no words: SmallButton | tap | - |
 | Selected | tap | - |
 | no words: SongRow | tap | - |
-| More for … | tap | phone-bits-android |
+| More for … | tap | smoke-android |
 | no words: CloseX | tap | - |
 | no words: Sheet | press or drag | - |
 | Drag to close (2 places) | press or drag | - |
@@ -2040,7 +2035,7 @@ Part of: Play, pause, next, previous, Shuffle, Sleep timer, Mini player
 | NOW PLAYING / PAUSED | tap | - |
 | no words: NowPlayingScreen | press or drag | - |
 | no words: letGo | press or drag | - |
-| no words: ModernMiniPlayer | press or drag | - |
+| no words: shapeNow | press or drag | - |
 | Open Now Playing | tap, hold | PhoneFit |
 
 ## OfflineUi.kt
@@ -2209,15 +2204,15 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | no words: webId | tap | - |
 | no words: ArtistResults | tap | - |
 | no words: SearchCover | tap | - |
-| Top result: playlist …, … ${if (songs == 1) / else | tap | PhoneFit |
+| Top result: playlist …, … ${if (songs == 1) / else | tap | CarListsTest |
 | no words: BestResultCard (2 places) | tap | - |
 | Top result: … by … / , in your library | tap | search-android |
 | Play … | tap | common word |
 | no words: ShowMoreRow | tap | - |
 | no words: QueueScreen (2 places) | tap | - |
 | Account: … / Account / Menu open | tap | PhoneFitTest |
-| Player as a chip at the top, ${if (coverOnly) / else | tap | PhoneFit |
-| Private session, ${if (priv) / else | tap | PhoneFit |
+| Player as a chip at the top, ${if (coverOnly) / else | tap | CarListsTest |
+| Private session, ${if (priv) / else | tap | CarListsTest |
 | Clear recent searches | tap | - |
 | Use this cover: … | tap | - |
 | no words: MoodTile | tap | - |
@@ -2349,7 +2344,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Only in the car | tap | pages-android |
 | Only on web | tap | - |
 | Phone | tap | common word |
-| Android Auto | tap | BrowseTreeTest |
+| Android Auto | tap | NoCutTest |
 | Web | tap | common word |
 | Windows | tap | CoverReliabilityTest |
 | DJ volume | tap | LevelBarTest |
@@ -2499,7 +2494,7 @@ Part of: iPod sync
 | Back to editing | tap | - |
 | Writing… / Write to iPod | tap | - |
 | Write | tap | PhoneFitTest |
-| … star${if (i == 1) / else | tap | PhoneFit |
+| … star${if (i == 1) / else | tap | CarListsTest |
 | Move up | tap | SongMenuGroupsTest |
 | Move down | tap | smoke-android |
 | Review changes | press or drag | - |

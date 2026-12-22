@@ -12,6 +12,7 @@ import { Chats } from './lib/chats.mjs';
 import { Machines } from './lib/machines.mjs';
 import { Report } from './lib/report.mjs';
 import { Review } from './lib/review.mjs';
+import { Flow } from './lib/flow.mjs';
 import { KINDS, Screens } from './lib/screens.mjs';
 import { Mockups, SANDBOX } from './lib/mockups.mjs';
 import { writeAtomic } from './lib/store.mjs';
@@ -45,7 +46,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const screens = new Screens(now), mockups = new Mockups(cfg.dataDir, now);
   const picks = new Picks({ squad, dataDir: cfg.dataDir, mockups, now });
   const chats = new Chats(squad, now);
-  const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now }), review = new Review({ squad, report, dataDir: cfg.dataDir, now });
+  const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now }), review = new Review({ squad, report, dataDir: cfg.dataDir, now }), flow = new Flow({ squad, dataDir: cfg.dataDir, now });
   jarvis.away = () => report.words(); jarvis.finished = () => report.finished(); jarvis.outs = (from) => report.outs(from); jarvis.picks = () => picks.view();
   jarvis.newest = (id) => chats.open.get(id)?.items.findLast((x) => x.who === 'claude' && !x.sub)?.text;
   squad.sizes = (h) => { const v = machines.all.get(h)?.v; return v && { name: v.name, cores: v.cpu.cores, gb: v.mem && Math.round(v.mem.totalMb / 1024) }; };
@@ -67,7 +68,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.stamp }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -146,7 +147,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       const b = await json(req, 512 * KB);
       if (b.host !== undefined && b.host !== host) throw new Http(403, 'That token belongs to another PC.');
       const out = squad.sync(host, b);
-      machines.put(host, b.machine);
+      machines.put(host, b.machine); flow.work(host, b.accounts); if (b.runs !== undefined && squad.d.hosts[host]?.can.includes('board')) flow.setRuns(b.runs);
       squad.file.flush(); // saved before the PC hears about it, so a crash cannot offer the same item again
       const watch = screens.asks(host, sharers()), talks = chats.asks(host), chosen = picks.answers();
       if (chosen.length) squad.onChange(); // "on its way" can turn into "sent" now
@@ -330,12 +331,12 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     });
   });
   server.maxConnections = 300;
-  const tick = () => { try { auth.tick(); squad.tick(); jarvis.tick(); picks.tick(); chats.tick(); machines.tick(); report.tick(); review.tick(); screens.tick(); } catch (e) { log(`tick: ${e.stack}`); } };
+  const tick = () => { try { auth.tick(); squad.tick(); jarvis.tick(); picks.tick(); chats.tick(); machines.tick(); report.tick(); review.tick(); flow.tick(); screens.tick(); } catch (e) { log(`tick: ${e.stack}`); } };
   const beat = [setInterval(tick, 5000), setInterval(() => { for (const c of live) { c.res.write(': hi\n\n'); push(c); } }, 25_000)];
   return {
-    server, auth, squad, notes, jarvis, screens, picks, chats, machines, report, tick,
+    server, auth, squad, notes, jarvis, screens, picks, chats, machines, report, flow, tick,
     listen: () => new Promise((ok, bad) => server.once('error', bad).listen(cfg.port, '127.0.0.1', () => ok(server.address().port))),
-    close: () => new Promise((ok) => { beat.forEach(clearInterval); clearTimeout(timer); auth.file.flush(); squad.file.flush(); jarvis.file.flush(); picks.file.flush(); report.file.flush(); review.file.flush(); server.close(ok); server.closeAllConnections(); }),
+    close: () => new Promise((ok) => { beat.forEach(clearInterval); clearTimeout(timer); auth.file.flush(); squad.file.flush(); jarvis.file.flush(); picks.file.flush(); report.file.flush(); review.file.flush(); flow.file.flush(); server.close(ok); server.closeAllConnections(); }),
   };
 }
 

@@ -4,7 +4,7 @@ import { brain } from './brain.js';
 import { jarvis } from './jarvis.js';
 import { mockups, screens, shoot } from './views.js';
 import { chat } from './chat.js';
-import { letter, sign, who as split, coded, tale } from './people.js';
+import { letter, sign, who as split, coded, pcName, tale } from './people.js';
 import { machines } from './machines.js';
 import { report } from './report.js';
 import { review } from './review.js';
@@ -93,6 +93,7 @@ let downAt = null, calmUntil = 0, ran = Date.now(); // away for over a minute: w
 setInterval(() => { if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000; ran = Date.now(); }, 5000);
 function take(p) {
   if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000;
+  if (p.flow) { flow = p.flow; if (state && !p.state) drawHome(); }
   if (p.state) { const first = !state; state = { ...p.state, accounts: coded(p.state.accounts) }; notes.fresh(state.notesAt); drawHome(); if (first && tab === 'chat') route(); if (board && !('board' in p)) drawList(); } // first: the room uses its names
   if (p.room) { seq = Math.max(seq, p.room.at(-1).seq); drawRoom(p.room); }
   if ('board' in p) { const old = board; board = p.board; const news = finished(old); drawDone(news); if (news.length && tab === 'list' && !hold) tickOff(news); else drawList(); }
@@ -161,10 +162,10 @@ function zoom(src, from, alt) {
 }
 // One account, small enough to see them all at once: who, what, the newest step, its limits, and its buttons.
 function makeCard(id) {
-  const c = { ava: el('span', { className: 'ava' }), dot: el('i'), name: el('h3'), mail: el('small', { className: 'mail' }), state: stateChip(), pics: el('div', { className: 'cpix' }), chip: el('span', { className: 'chip' }), task: el('span'), last: el('p', { className: 'last' }), wait: el('p', { className: 'wait' }), help: el('p', { className: 'soft' }), reset: el('p', { className: 'soft' }), artKey: null, lastKey: null };
+  const c = { ava: el('span', { className: 'ava' }), dot: el('i'), name: el('h3'), mail: el('small', { className: 'mail' }), state: stateChip(), pics: el('div', { className: 'cpix' }), chip: el('span', { className: 'chip' }), task: el('span'), last: el('p', { className: 'last' }), wait: el('p', { className: 'wait' }), far: progress(), help: el('p', { className: 'soft' }), reset: el('p', { className: 'soft' }), artKey: null, lastKey: null };
   const meter = (label) => { const i = el('i'), v = el('b'), box = el('div', { className: 'mtr' }, el('span', {}, label), v, el('div', { className: 'bar' }, i)); return { i, v, box }; };
   c.five = meter('5 hours'); c.week = meter('This week');
-  const words = [el('div', { className: 'chd' }, c.ava, el('div', {}, c.name, c.mail), c.state.root), el('div', { className: 'cjob' }, el('div', {}, el('p', { className: 'task' }, c.chip, c.task), c.last, c.help, c.wait), c.pics), el('div', { className: 'mtrs' }, c.five.box, c.week.box, c.reset)];
+  const words = [el('div', { className: 'chd' }, c.ava, el('div', {}, c.name, c.mail), c.state.root), el('div', { className: 'cjob' }, el('div', {}, el('p', { className: 'task' }, c.chip, c.task), c.far.root, c.last, c.help, c.wait), c.pics), el('div', { className: 'mtrs' }, c.five.box, c.week.box, c.reset)];
   c.root = tint(el('article', { className: 'card' }, ...words), id);
   if (me.control) {
     c.start = btn('play', 'Start', () => act('start', { accounts: [id] })); c.stop = btn('stop', 'Stop', () => act('stop', { accounts: [id] }));
@@ -204,7 +205,7 @@ function drawHome() {
   text($('#sitmore'), [next && `${called(next)} is back in ${left(next.usage.resetsAt)}.`].filter(Boolean).join(' '));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode));
   text($('#modehelp'), s.mode === 'together' ? 'Everyone works at once. If one hits its limit, a free one picks up its task.' : 'One works. When it hits its limit, the next one carries on.');
-  drawGrabs(s); drawDone([]);
+  drawGrabs(s); drawStuck(); drawDone([]);
   $('#sitmore').hidden = !$('#sitmore').textContent; $('#noacc').hidden = s.accounts.length > 0;
   for (const m of [cards, streams]) for (const [id, c] of m) if (!s.accounts.some((a) => a.id === id)) { c.root.remove(); m.delete(id); }
   for (const a of s.accounts) {
@@ -214,7 +215,7 @@ function drawHome() {
     c.root.classList.toggle('on', !a.offline && a.state === 'working'); c.root.classList.toggle('off', a.offline || ['stopped', 'signed-out'].includes(a.state)); drawLast(c, a);
     c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
     const busy = (a.helpers ?? []).filter((h) => !h.done); c.help.hidden = !busy.length; text(c.help, busy.map((h) => h.code).join(', ')); c.help.title = busy.map((h) => `${h.code}: ${h.name}`).join('\n');
-    meter(c.five, a.usage.fiveHour); meter(c.week, a.usage.weekly);
+    drawFar(c.far, a); meter(c.five, a.usage.fiveHour); meter(c.week, a.usage.weekly);
     text(c.reset, a.usage.resetsAt ? (a.state === 'limit' ? `Back in ${left(a.usage.resetsAt)}` : `The 5 hours start again in ${left(a.usage.resetsAt)}`) : ''); c.reset.hidden = !a.usage.resetsAt; c.reset.title = a.usage.resetsAt ? clock(a.usage.resetsAt) : '';
     const w = a.waiting.map((x) => WAIT[x]).filter(Boolean); text(c.wait, w.join('. ')); c.wait.hidden = !w.length;
     if (me.control) {
@@ -285,6 +286,25 @@ function tickOff(news) {
 }
 
 let grabKey = null, flown = null;
+// ---------- what is not moving, what the Hub did about it, and how far each task is
+let flow = null, stuckKey = '';
+const lasted = (t) => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+function drawStuck() {
+  const l = me.control ? flow?.stuck ?? [] : []; $('#stuck').hidden = !l.length; const key = JSON.stringify([l, state?.accounts.map((a) => a.short)]);
+  if (key === stuckKey) { for (const t of document.querySelectorAll('#stuck time')) text(t, lasted(+t.dataset.t)); return; } const open = new Set([...document.querySelectorAll('#stuck details[open]')].map((d) => d.dataset.id)); stuckKey = key;
+  $('#stuck ul').replaceChildren(...l.map((x) => {
+    const when = el('time', {}, lasted(x.since)); when.dataset.t = x.since; const job = x.item && itemName(x.item);
+    const more = x.tests?.length ? el('details', { open: open.has(x.id) }, el('summary', {}, x.tests.length === 1 ? 'Which test' : 'Which tests'), el('ul', {}, ...x.tests.map((t) => el('li', {}, t)))) : null; if (more) more.dataset.id = x.id;
+    const li = el('li', { className: x.you ? 'you' : '' }, el('div', { className: 'shd' }, el('b', {}, x.pc ? pcName(x.pc) : x.who ? called(state?.accounts.find((a) => a.id === x.who) ?? { label: x.who }) : 'Nobody has it yet'), when), el('p', {}, x.text), job && el('p', { className: 'soft' }, `${x.item}: ${short(job, 110)}`), x.did && el('p', { className: 'soft' }, x.did), more);
+    return x.who ? tint(li, x.who) : li;
+  }));
+}
+const progress = () => { const i = el('i'), t = el('small'); return { root: el('div', { className: 'far' }, el('div', { className: 'bar' }, i), t), i, t }; };
+function drawFar(c, a) {
+  const w = a.item && flow?.acc[a.id]; c.root.hidden = !w; if (!w) return; const p = w.parts, on = p ? (p.web + p.phone) / Math.max(1, 2 * p.of) : 0;
+  c.root.classList.toggle('nobar', !p); c.i.style.transform = `scaleX(${on})`;
+  text(c.t, [p && `${Math.round(100 * on)}% proven: web ${p.web} of ${p.of}, phone ${p.phone} of ${p.of}`, `On it for ${lasted(w.since)}`, w.saved ? `last saved ${ago(new Date(w.saved).toISOString())}` : 'nothing saved yet'].filter(Boolean).join(' \u00b7 '));
+}
 function drawGrabs(s) {
   const key = JSON.stringify(s.grabs);
   if (key !== grabKey) {
@@ -315,14 +335,14 @@ function drawLive() {
   for (const a of state.accounts) {
     let c = streams.get(a.id);
     if (!c) {
-      c = { name: el('h3'), pc: el('span', { className: 'mail' }), state: stateChip(), chip: el('span', { className: 'chip' }), task: el('span'), ava: el('span', { className: 'ava' }), help: el('ul', { className: 'shelp' }), now: el('p', { className: 'snow' }), when: el('time'), ul: el('ul', { className: 'tale' }) };
+      c = { name: el('h3'), pc: el('span', { className: 'mail' }), state: stateChip(), chip: el('span', { className: 'chip' }), task: el('span'), ava: el('span', { className: 'ava' }), help: el('ul', { className: 'shelp' }), far: progress(), now: el('p', { className: 'snow' }), when: el('time'), ul: el('ul', { className: 'tale' }) };
       c.box = el('div', { className: 'told2', role: 'log', 'aria-label': `What ${a.label} is doing` }, c.now, c.when, c.ul);
-      c.root = tint(el('article', { className: 'stream' }, el('div', { className: 'top' }, c.ava, el('div', {}, c.name, c.pc), c.state.root), el('p', { className: 'task' }, c.chip, c.task), c.box, c.help, btn('say', 'Open the chat', () => openChat(a.id))), a.id);
+      c.root = tint(el('article', { className: 'stream' }, el('div', { className: 'top' }, c.ava, el('div', {}, c.name, c.pc), c.state.root), el('p', { className: 'task' }, c.chip, c.task), c.far.root, c.box, c.help, btn('say', 'Open the chat', () => openChat(a.id))), a.id);
       streams.set(a.id, c); $('#streams').append(c.root);
     }
     const job = a.item && itemName(a.item); text(c.name, a.short); text(c.pc, a.place); c.state.set(a);
     c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, short(job ?? a.task ?? (a.item ? '' : 'No task yet'), 110));
-    const n = state.accounts.indexOf(a), hk = JSON.stringify([n, a.short, a.helpers]);
+    drawFar(c.far, a); const n = state.accounts.indexOf(a), hk = JSON.stringify([n, a.short, a.helpers]);
     if (c.hk !== hk) {
       c.hk = hk; c.ava.replaceChildren(sign(n, letter(a.short))); const on = (a.helpers ?? []).filter((h) => !h.done), more = on.length - 2;
       c.help.replaceChildren(...on.slice(0, 2).map((h) => el('li', {}, el('a', { href: `#chat/${a.id}/${h.id}` }, el('i', { className: 'spin' }), el('span', {}, el('b', {}, h.code), el('small', {}, short(h.name, 70)))))), ...(more > 0 ? [el('li', { className: 'soft' }, `and ${more} more ${more === 1 ? 'helper' : 'helpers'}`)] : []));

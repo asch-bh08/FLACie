@@ -187,3 +187,8 @@ test('the 5 hours are filled: behind = more helpers, a few more each half hour; 
     const got = w.got('a1', 'prompt'); assert.equal(got.length, n, `${five}/${week}`); if (n) assert.deepEqual(got.map((c) => /Keep (\d+) helpers/.exec(c.text)[1]), ['4', '5', '5']);
   }
 });
+
+test('a takeover never lands on a chat that still has its own task, and waits for an owner who is back soon', () => {
+  const w = squad().add('a1', 'working', '3a1').add('a2', 'idle', '3a2'); w.sync(); w.set('a1', 'limit').run(); assert.equal(w.got('a2', 'takeover').length, 0); w.set('a2', 'idle', null).run(); assert.equal(w.got('a2', 'takeover')[0].item, '3a1');
+  const v = squad().add('a1', 'working', '3a1').add('a2'); v.sync(); v.set('a1', 'limit'); v.acct('a1').usage.resetsAt = new Date(v.clock.t + 20 * 60000).toISOString(); v.run(); assert.equal(v.got('a2', 'takeover').length, 0); v.acct('a1').usage.resetsAt = new Date(v.clock.t + 90 * 60000).toISOString(); v.run(); assert.equal(v.got('a2', 'takeover').length, 1);
+});

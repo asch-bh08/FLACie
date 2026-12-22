@@ -301,11 +301,15 @@ export class Squad {
     return a.state === 'idle' && !a.stopWanted && !a.took && this.online(a) && this.d.hosts[a.host].can.includes('claude')
       && !this.pending(a, 'takeover', 'start', 'stop', 'prompt', 'nudge') && (this.d.mode === 'together' || (this.d.on && this.d.active === a.id));
   }
+  // Never to an account that is still busy with an item of its own: that one would be left half done (22 Dec). And an owner who is
+  // back from its limit soon keeps its own work: handing it over costs more than the wait.
   #assign() {
+    const order = new Map((this.d.board?.groups ?? []).flatMap((g) => g.items).map((i, n) => [i.id, n])), at = (h) => order.get(h.item) ?? 1e6;
+    const soon = (h) => { const o = this.d.accounts[h.from], t = Date.parse(o?.usage?.resetsAt ?? '') - this.now(); return o?.state === 'limit' && t > -5 * MIN && t < 45 * MIN; };
     for (let pass = 0; pass < 2; pass++) {
-      for (const h of this.d.handovers) {
-        if (h.status !== 'waiting') continue;
-        const a = this.list.filter((x) => this.free(x) && !h.failed.includes(x.id) && (pass || !h.had.includes(x.id))).sort((x, y) => !!x.item - !!y.item)[0];
+      for (const h of [...this.d.handovers].sort((x, y) => at(x) - at(y))) {
+        if (h.status !== 'waiting' || soon(h)) continue;
+        const a = this.list.filter((x) => this.free(x) && !h.failed.includes(x.id) && (pass || !h.had.includes(x.id)) && (!x.item || x.item === h.item || x.item === x.handed))[0];
         if (a) this.#give(h, a);
       }
     }
@@ -495,7 +499,7 @@ export class Squad {
     if (!text) no('Write something first.');
     if (this.d.queue.filter((q) => q.account === id).length >= 20) no('Twenty messages are waiting there already.');
     const ready = this.#hears(a), q = this.#queue(a, text, by, ready ? this.prompt(a, text) : null);
-    this.say('you', `was told: ${line(text, 500)}`, id); this.settle();
+    if (by !== 'flow') this.say('you', `was told: ${line(text, 500)}`, id); this.settle(); // the Hub's own reminders are said in short where they are sent
     return { id: q.id, held: !ready };
   }
   #hears(a) { return this.online(a) && ['idle', 'working', 'error'].includes(a.state) && !a.stopWanted; }

@@ -2,6 +2,7 @@
 //   node squad/test/check.mjs            what this branch changes: on GitHub's machines (nothing runs here), waits for the answer
 //   node squad/test/check.mjs --full     every test there (web, unit, phone unit): before a deploy or a beta
 //   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
+//   --replace   kill your run that is still going and start this one: only when its commit is known to be broken
 //   --no-wait   start it and come back later: the same command again picks the running one up
 // A pass is remembered by the code itself: the same code is never tested twice. Exit 0 = passed, 1 = failed, 2 = could not run.
 import { createHash } from 'node:crypto';
@@ -41,6 +42,8 @@ async function failures(id) {
 }
 const find = async (branch, sha) => (await api(`repos/${SLUG}/actions/workflows/test-branch.yml/runs?branch=${encodeURIComponent(branch)}&per_page=10`)).workflow_runs.find((r) => !sha || r.head_sha === sha);
 
+export const busy = (on, kind, now = Date.now()) => `NOT STARTED: your ${kind} run of commit ${on.head_sha.slice(0, 9)} is still going (${Math.round((now - Date.parse(on.run_started_at ?? on.created_at)) / 60000)} min, most take 25 to 50) and starting again would kill it. Read its answer first, keep committing meanwhile, then test everything new in ONE run. Only if that commit is known to be broken: --replace.  ${on.html_url}`;
+
 async function onGitHub() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
   const sha = git(['rev-parse', 'HEAD']).out.trim(), kind = flag('full') ? 'full' : 'touched', branch = `test/${account}/${kind}`;
@@ -49,6 +52,9 @@ async function onGitHub() {
   git(['fetch', '-q', 'origin', 'ui/living-sleeve']);
   if (kind === 'touched' && !git(['diff', '--name-only', 'origin/ui/living-sleeve...HEAD', '--', ...AREAS]).out.trim()) { console.log('nothing in the app changed: nothing to test'); return 0; }
   let r = await find(branch, sha);
+  if (!r && !flag('replace')) { // starting again kills the run before: 116 of 187 runs died like that on 22 Dec, about a day of machine time
+    const on = await find(branch); if (on && on.status !== 'completed') throw new Refused(busy(on, kind), 2);
+  }
   if (!r) {
     git(['push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`]);   // this account's own test branch, nobody works on it
     for (let i = 0; i < 20 && !r; i++) { await sleep(4000); r = await find(branch, sha); }

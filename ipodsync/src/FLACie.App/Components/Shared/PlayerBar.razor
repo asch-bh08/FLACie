@@ -24,11 +24,11 @@
                 {
                     @* live radio (owner, 13 Dec: "…"): the song on air with its cover, a LIVE badge, the station under it *@
                     <Cover @key="@(liveArt ?? Art.KeyFor(t))" ArtKey="@(liveArt ?? Art.KeyFor(t))" Station="@(liveArt is null ? LiveRadio.NameOf(t) : null)" Size="52" Eager="true" />
-                    <span class="bar-text"><b>@(liveNow is { } ln ? ln.Title : liveSays ?? t.Title)</b><small><span class="bar-live"><i></i>LIVE</span> @(liveNow is { Artist.Length: > 0 } la ? la.Artist + " · " + t.Title : liveNow is null && liveSays is null ? "On air" : t.Title)</small></span>
+                    <span class="bar-text" data-says><b>@(liveNow is { } ln ? ln.Title : liveSays ?? t.Title)</b><Says><small><span class="bar-live"><i></i>LIVE</span> @(liveNow is { Artist.Length: > 0 } la ? la.Artist + " · " + t.Title : liveNow is null && liveSays is null ? "On air" : t.Title)</small></Says></span>
                 }
                 else {
                 <Cover ArtKey="@(Art.KeyFor(t))" Size="52" Eager="true" />
-                <span class="bar-text"><b>@Title(Lib.DisplayTitle(t))</b><small>@if (Player.BreakOn is { } bo) { <span class="bar-live ad-break">AD BREAK</span> @(LiveRadio.SpokenName(bo.Title) + (Player.BreakEnding ? " is back · " : " back soon · ")) }@if (StationPlayer.For(Player).Now is { } sn) { <span class="bar-live"><i></i>LIVE</span> @(sn.Name + " · ") }@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span>
+                <span class="bar-text" data-says><b>@Title(Lib.DisplayTitle(t))</b><Says>@if (Player.BreakOn is { } bo) { <span class="says ad-break"><Icon Name="radio" Size="16" Weight="2.2" /><span>@(Player.BreakEnding ? "Music’s back" : "Ad break") · @LiveRadio.SpokenName(bo.Title)</span></span> } else { <small>@if (StationPlayer.For(Player).Now is { } sn) { <span class="bar-live"><i></i>LIVE</span> @(sn.Name + " · ") }@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }}<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></Says></span>
                 }
             </button>
             <div class="bar-controls">

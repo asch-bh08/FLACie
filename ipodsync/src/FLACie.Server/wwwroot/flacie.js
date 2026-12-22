@@ -1,5 +1,15 @@
 // The audio element for FLACie Web. The queue lives on the server (PlayerState); this plays one song at a time and
 // reports time, state and the end of each song back. Media Session gives lock-screen and headphone controls.
+// a short message (3s5): the pop-up steps aside, before it is ever drawn, when the chip or the bar's second line is in plain sight to say it (Says.razor)
+customElements.define("flacie-said", class extends HTMLElement {
+  connectedCallback() {
+    const seen = [...document.querySelectorAll("[data-says]")].some((e) => {
+      const r = e.getBoundingClientRect(); if (r.width < 40 || r.height < 12) return false;
+      const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2); return !!hit && (e.contains(hit) || hit.contains(e));
+    });
+    this.closest(".toast")?.toggleAttribute("data-quiet", seen);
+  }
+});
 window.flacie = (() => {
   // option C's sticky bar (PageCBar.razor): "pc-past" on the page once the big Play of an option C page slides under the top bar, so the top bar's small
   // cover and Play come in. A scroll anywhere checks at once; a slow tick catches a page change without a scroll. One rectangle read, no layout writes.

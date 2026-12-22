@@ -1,0 +1,18 @@
+@implements IDisposable
+@inject Toasts Toast
+@* One way for every short message (3s5 A, picked 22 Dec): the place that shows it all the time, the file chip in Now Playing or the second line of the bar,
+   turns into the message and back again. A message with a button (Undo) or a long one stays a pop-up, and so does any message while this place is covered
+   or not drawn (flacie-said in flacie.js looks). Read aloud once, by the pop-up, which is always there. *@
+@if (Toast.Current is { Quiet: true } t)
+{
+    <span class="says @(Chip ? "badge ls-chip" : "") @(t.Warn ? "warn" : "") @(t.Text.Length > 30 ? "long" : "")" aria-hidden="true" @key="t.Id"><Icon Name="@t.Icon" Size="16" Weight="2.2" /><span>@t.Text</span></span>
+}
+else { @ChildContent }
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Drawn as the chip of Now Playing; else as a line of the bar.</summary>
+    [Parameter] public bool Chip { get; set; }
+    protected override void OnInitialized() => Toast.Changed += Refresh;
+    void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Toast.Changed -= Refresh;
+}

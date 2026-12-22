@@ -77,7 +77,7 @@ const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
 const finger = (what, x, y) => sh(`input motionevent ${what} ${x} ${y}`);
 await playSong(0);
 const bar = hideBtn(await dumpSure());
-check('the bar shows', !!bar); if (!bar) done();
+check('the bar shows', !!bar); if (!bar) { snapAt('1-no-bar'); done(); }
 tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
 { const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }
 const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));

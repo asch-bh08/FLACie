@@ -36,7 +36,8 @@ public abstract class UserComponent : ComponentBase, IDisposable
         {
             Live = l;
             Player.Bind(l.Connect);
-            l.Connect.Changed += Refresh; l.Jam.Changed += Refresh;
+            devices = l.Connect.Sessions; connected = l.Connect.Connected;
+            l.Connect.Changed += DevicesChanged; l.Jam.Changed += Refresh;
         }
     }
 
@@ -44,6 +45,24 @@ public abstract class UserComponent : ComponentBase, IDisposable
     // the player's clock moves on twice a second while music plays: only views that show the time (or a countdown) are drawn again for that;
     // everything else (song lists, Home, Search) is drawn again when the song, the queue or the play/pause state changes
     void PlayerChanged() { if (!Player.Ticking || FollowsTime) Refresh(); }
+
+    // Jellyfin sends the list of devices every few seconds, music or not, and mostly only a position or a "last seen" in it moved on: a song list was drawn
+    // again for each one. The views that show the time follow it; the rest are drawn again when a device came, went, or plays something else
+    IReadOnlyList<ConnectSession> devices = []; bool connected;
+    void DevicesChanged()
+    {
+        if (Live is not { } l) return;
+        var (was, wasOn) = (devices, connected);
+        (devices, connected) = (l.Connect.Sessions, l.Connect.Connected);
+        if (FollowsTime || wasOn != connected || !SameDevices(was, devices)) Refresh();
+    }
+
+    /// <summary>The same devices doing the same things: only how far their songs are, or when they were last seen, may differ.</summary>
+    public static bool SameDevices(IReadOnlyList<ConnectSession> a, IReadOnlyList<ConnectSession> b)
+    {
+        static ConnectSession Still(ConnectSession s) => s with { PositionMs = 0, LastSeen = null, Queue = [] };
+        return a.Count == b.Count && a.Zip(b).All(x => Still(x.First) == Still(x.Second) && x.First.Queue.SequenceEqual(x.Second.Queue));
+    }
 
     /// <summary>True for a view that shows the song's time, a progress bar or a countdown, so it is drawn again on every clock tick of the player.</summary>
     protected virtual bool FollowsTime => false;
@@ -59,6 +78,6 @@ public abstract class UserComponent : ComponentBase, IDisposable
     {
         if (Session is not null) Session.Changed -= Refresh;
         Player.Changed -= PlayerChanged;
-        if (Live is { } l) { l.Connect.Changed -= Refresh; l.Jam.Changed -= Refresh; }
+        if (Live is { } l) { l.Connect.Changed -= DevicesChanged; l.Jam.Changed -= Refresh; }
     }
 }

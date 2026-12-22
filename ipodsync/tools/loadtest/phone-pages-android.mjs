@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sh, sleep, dump, label, tapNode, shot, setAdb, requireEmulator } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
+import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -14,7 +15,7 @@ const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', Str
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
-requireEmulator(); await signIn(`http://10.0.2.2:${PORT}`);
+requireEmulator(); await requireMock(MOCK); await signIn(`http://10.0.2.2:${PORT}`);
 
 const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   for (let i = 0; i < 8; i++) {

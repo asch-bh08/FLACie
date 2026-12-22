@@ -28,8 +28,8 @@ jobs:
           @{ host = 'test-pc'; hub = 'http://127.0.0.1:9'; token = 'made-up'; can = @('claude', 'phone'); accounts = $acc } | ConvertTo-Json -Depth 6 | Set-Content "$h\squad\pcs\test-pc\runner.json" -Encoding UTF8
           '{ "name": "squad", "version": "1.0.0", "dependencies": { "@anthropic-ai/claude-code": "^2.1.354" } }' | Set-Content "$h\squad\package.json" -Encoding ascii
           Push-Location "$h\squad"; npm install --package-lock-only --silent; Pop-Location
-          'param($Cmd) "old heavy"' | Set-Content "$h\heavy.ps1"; 'made up' | Set-Content C:\fake\repo\docs\private\note.md; '# made up' | Set-Content C:\fake\repo\CLAUDE.md
-          & "$env:JAVA_HOME_17_X64\bin\keytool.exe" -genkeypair -keystore C:\fake\debug.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Test -keyalg RSA -validity 100 2>$null
+          'param($Cmd) "old heavy"' | Set-Content "$h\heavy.ps1"; 'made up' | Set-Content C:\fake\repo\docs\private\note.md; (Get-Item C:\fake\repo\docs\private\note.md).LastWriteTime = '1975-01-01'; '# made up' | Set-Content C:\fake\repo\CLAUDE.md
+          cmd /c "`"$env:JAVA_HOME_17_X64\bin\keytool.exe`" -genkeypair -keystore C:\fake\debug.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Test -keyalg RSA -validity 100 2>&1"
           git -C C:\fake\repo init -q; git -C C:\fake\repo config user.name Test; git -C C:\fake\repo config user.email test@example.com
           powershell -NoProfile -ExecutionPolicy Bypass -File squad\setup\make-bundle.ps1 test-pc -Hand $h -Repo C:\fake\repo -Key C:\fake\debug.keystore
           if ($LASTEXITCODE) { exit 1 }; Expand-Archive "$h\bundles\FLACie-setup-test-pc.zip" C:\unzipped

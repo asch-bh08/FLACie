@@ -20,9 +20,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, ACT = `${PKG}/com.ipodemu.ui.MainActivity`;
 const log = (...a) => console.log(`[phone ${new Date().toTimeString().slice(0, 8)}]`, ...a);
 
-// emulator-5554 and nothing else (run-android.ps1 and adbui already refuse a phone; this also refuses a second emulator)
+// this run's own emulator (run-android.ps1 names it in ANDROID_SERIAL) and nothing else; run-android.ps1 and adbui already refuse a phone
 requireEmulator();
-{ const s = adb(['get-serialno']).trim(); if (s !== 'emulator-5554') { console.error('REFUSING: the target is ' + s + ', not emulator-5554'); process.exit(3); } }
+{ const s = adb(['get-serialno']).trim(); const mine = process.env.ANDROID_SERIAL || 'emulator-5554'; if (s !== mine) { console.error('REFUSING: the target is ' + s + ', not ' + mine); process.exit(3); } }
 
 const mock = spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '400'], { stdio: 'ignore', windowsHide: true });
 // three-button navigation by default (--gestures for the swipe bar): Samsung's default Back/Home/Recents bar (the AVD uses gesture navigation, so a doubled inset never showed here)

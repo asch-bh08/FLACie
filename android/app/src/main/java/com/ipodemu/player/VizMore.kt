@@ -192,8 +192,8 @@ internal fun Gfx.halo() {
 /** Landscape: the last seconds of sound as hills that roll away; the bass in the middle, the newest nearest. */
 @UnstableApi
 internal fun Gfx.hills() {
-    val m = st.more; val deep = 26; val n = 34; val lev = levels(n / 2)
-    if (playing) m.at += k / 60 * (if (Tweaks.motion) 9 else 3)
+    val m = st.more; val deep = 18; val n = 26; val lev = levels(n / 2)
+    if (playing) m.at += k / 60 * (if (Tweaks.motion) 6.5f else 2f)
     if (m.rows.isEmpty()) m.rows.addFirst(FloatArray(n))
     while (m.at >= 1f) {
         m.at -= 1f; val row = if (m.rows.size > deep) m.rows.removeLast() else FloatArray(n)
@@ -205,9 +205,9 @@ internal fun Gfx.hills() {
         val far = min(1f, (r + m.at) / deep); val z = (1 - far).pow(1.7f); val y = h * .24f + z * h * .7f; val wide = w * (.5f + z * .62f); val x0 = w / 2 - wide / 2; val row = m.rows[r]
         fun px(i: Int) = x0 + i / (n - 1f) * wide
         fun py(i: Int) = y - row[i] * tall * (.25f + z * .75f) * sin(i / (n - 1f) * PI.toFloat())
-        val p = m.path; p.rewind(); p.moveTo(x0, y); for (i in 1 until n - 1) p.quadraticBezierTo(px(i), py(i), (px(i) + px(i + 1)) / 2, (py(i) + py(i + 1)) / 2); p.lineTo(x0 + wide, y)
+        val p = m.path; p.rewind(); p.moveTo(x0, y); for (i in 1 until n - 1) if (r > 7) p.lineTo(px(i), py(i)) else p.quadraticBezierTo(px(i), py(i), (px(i) + px(i + 1)) / 2, (py(i) + py(i + 1)) / 2); p.lineTo(x0 + wide, y)
         val fade = min(1f, (1 - far) * 5)
-        d.drawPath(p, ground.copy(alpha = .9f * fade))
+        d.drawPath(p, ground.copy(alpha = fade))
         d.drawPath(p, hueAt(pal, far).copy(alpha = (.15f + z * .85f) * fade), style = Stroke((1 + z * 1.4f) * dp, join = StrokeJoin.Round))
     }
 }

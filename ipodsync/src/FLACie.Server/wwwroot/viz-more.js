@@ -101,16 +101,16 @@ window.flacieViews = ({ freq, nyq, bandOf, rgba, hueSteps, still, art }) => {
 
   // ---- landscape: the last seconds of sound as hills that roll away; the bass in the middle, the newest nearest ----
   const hills = (f) => {
-    const { g, w, h, dpr, c } = f, m = f.m, H = 26, P = 34, lev = levels(f, P / 2);
+    const { g, w, h, dpr, c } = f, m = f.m, H = 18, P = 26, lev = levels(f, P / 2);
     if (!m.rows) { m.rows = []; m.at = 0; }
-    if (f.playing) m.at += f.k / 60 * (still() ? 3 : 9);
+    if (f.playing) m.at += f.k / 60 * (still() ? 2 : 6.5);
     if (!m.rows.length) m.rows.push(new Float32Array(P));
     while (m.at >= 1) { m.at--; const row = m.rows.length > H ? m.rows.pop() : new Float32Array(P); for (let i = 0; i < P; i++) { const b = Math.floor(Math.abs(i - (P - 1) / 2)); row[i] = lev[b] * (.72 + .28 * Math.sin(i * 1.7 + (m.n || 0) * .6)); } m.n = (m.n || 0) + 1; m.rows.unshift(row); }
     g.clearRect(0, 0, w, h); g.lineJoin = "round"; const near = hueSteps(c, 28), tall = Math.min(h * .3, 150 * dpr);
     for (let r = m.rows.length - 1; r >= 0; r--) {
       const d = Math.min(1, (r + m.at) / H), z = Math.pow(1 - d, 1.7), y = h * .24 + z * h * .7, W = w * (.5 + z * .62), x0 = w / 2 - W / 2, row = m.rows[r], X = (i) => x0 + i / (P - 1) * W, Y = (i) => y - row[i] * tall * (.25 + z * .75) * Math.sin(i / (P - 1) * Math.PI);
-      g.beginPath(); g.moveTo(x0, y); for (let i = 1; i < P - 1; i++) g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2); g.lineTo(x0 + W, y);
-      g.fillStyle = c.ground; g.globalAlpha = .9 * Math.min(1, (1 - d) * 5); g.fill();
+      g.beginPath(); g.moveTo(x0, y); if (r > 7) for (let i = 1; i < P - 1; i++) g.lineTo(X(i), Y(i)); else for (let i = 1; i < P - 1; i++) g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2); g.lineTo(x0 + W, y);
+      g.fillStyle = c.ground; g.globalAlpha = Math.min(1, (1 - d) * 5); g.fill();
       g.strokeStyle = near[Math.min(27, Math.floor(d * 27))]; g.globalAlpha = (.15 + z * .85) * Math.min(1, (1 - d) * 5); g.lineWidth = (1 + z * 1.4) * dpr; g.stroke();
     }
     g.globalAlpha = 1;

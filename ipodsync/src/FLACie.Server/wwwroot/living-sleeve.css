@@ -1345,6 +1345,8 @@ body.np-open .dj-bar { display: none; }
 .ls-viz .graph-box:not(:fullscreen):not(.full) canvas.viz { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--np-accent, #f0963c) 50%, transparent));
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   border-bottom: 1px solid #f4efe61f; }
+/* the five of 22 Dec bring their own light: a glow of the whole picture on top of it, every frame, cost most of the landscape's time */
+.ls-viz .graph-box canvas:is(.breathe, .ribbons, .halo, .hills, .drops) { filter: none !important; }
 
 /* motion: a page fades in rising 12 px (260 ms); with reduced motion everything is a plain 150 ms fade */
 @keyframes np-rise { from { opacity: 0; translate: 0 12px; } }
@@ -1582,8 +1584,6 @@ body.np-open .dj-bar { display: none; }
   transition: transform .28s cubic-bezier(.2,1.4,.3,1), background .25s, box-shadow .25s; }
 .viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
 .viz-name { flex: none; padding: 4px 12px 9px; font-size: 14px; font-weight: 600; line-height: 1.25; }
-/* rings and hills run out softly at the sides, not at an edge */
-.viz.drops, .viz.hills { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
 /* the main one, the breathing cover (3t1, 22 Dec): two columns wide (the whole row on a phone) and two rows high */
 .viz-tile.main { grid-area: span 2 / span 2; }
 .viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }

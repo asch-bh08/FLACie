@@ -1,0 +1,39 @@
+{
+ "id": "sign-in",
+ "item": "3r2",
+ "title": "Signing in",
+ "question": "Which first screen? The steps after it (server, code, password, NAS) are the same clean pages in every version, on phone and web.",
+ "options": [
+  {
+   "key": "A",
+   "name": "One button",
+   "what": "One clear way in. The other two wait behind \"Other ways to sign in\".",
+   "mockup": "docs/mockups/sign-in/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Three equal rows",
+   "what": "All three ways in the same clean list, each with its icon. Nothing else on the page.",
+   "mockup": "docs/mockups/sign-in/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Your server first",
+   "what": "Starts with the servers it finds on your network. Tap yours and you are at the code.",
+   "mockup": "docs/mockups/sign-in/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Cover wall",
+   "what": "Album covers drift slowly behind, and the ways in rise from the bottom.",
+   "mockup": "docs/mockups/sign-in/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Big words",
+   "what": "No boxes at all: the ways in are the text itself, large and plain.",
+   "mockup": "docs/mockups/sign-in/e.html"
+  }
+ ],
+ "recommend": "A"
+}

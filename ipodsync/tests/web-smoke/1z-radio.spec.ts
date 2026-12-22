@@ -467,11 +467,11 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
   test.setTimeout(420_000);
   // a station's song gets its words by name (LRCLIB), which the tests never reach: Lab 1's are put where FLACie Web keeps the words it found
   // (the file is named from "Hires Lab" + "Lab 1"), a line every 3 s
-  const kept = path.join(__dirname, '.pub-smoke', '.data-smoke', 'lyrics'); fs.mkdirSync(kept, { recursive: true });
+  const kept = path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'lyrics'); fs.mkdirSync(kept, { recursive: true });
   const stamp = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00`;
   fs.writeFileSync(path.join(kept, '7F35C88038B3632FAB813BAFFFDEB4FF.lrc'), 'Jellyfin\t3\t\n' + Array.from({ length: 50 }, (_, i) => `[${stamp(i * 3)}]sync line ${i + 1}`).join('\n'));
   // and the library's fingerprints from earlier runs (made from the plain mock sound), so they are made again from the tunes
-  try { fs.rmSync(path.join(__dirname, '.pub-smoke', '.data-smoke', 'fingerprints'), { recursive: true, force: true }); } catch { /* in use: made from the tunes by an earlier test of this run */ }
+  try { fs.rmSync(path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'fingerprints'), { recursive: true, force: true }); } catch { /* in use: made from the tunes by an earlier test of this run */ }
   await request.get(`${MOCK}/__tunes?on=1`);
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -504,7 +504,7 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
 // owner, 17 Dec (2a9): "…": the station names nothing while a song plays. FLACie Web knows it by its sound and shows it.
 test('a song the station does not name is known by its sound and shown', async ({ page, request }) => {
   test.setTimeout(420_000);
-  try { fs.rmSync(path.join(__dirname, '.pub-smoke', '.data-smoke', 'fingerprints'), { recursive: true, force: true }); } catch { /* in use: made from the tunes by an earlier test of this run */ }
+  try { fs.rmSync(path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'fingerprints'), { recursive: true, force: true }); } catch { /* in use: made from the tunes by an earlier test of this run */ }
   await request.get(`${MOCK}/__tunes?on=1`);
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

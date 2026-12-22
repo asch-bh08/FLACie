@@ -328,7 +328,7 @@ test.describe.serial('download tags', () => {
     await expect(row('Harbour 11').locator('.dl-tag')).toHaveText(/^Recently downloaded · \d+ min ago$/);
     // written 5 minutes before the run started (global-setup.ts), so it is 5 + the minutes the run has taken by now
     const mins = Number(/(\d+) min ago/.exec(await tagText(row('Harbour 11').locator('.dl-tag')))![1]);
-    const setupAt = Number(require('fs').readFileSync(require('path').join(__dirname, '.pub-smoke', '.data-smoke', 'setup-at.txt'), 'utf8'));
+    const setupAt = Number(require('fs').readFileSync(require('path').join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'setup-at.txt'), 'utf8'));
     const expected = 5 + (Date.now() - setupAt) / 60_000;
     expect(mins).toBeGreaterThanOrEqual(Math.floor(expected) - 1);
     expect(mins).toBeLessThanOrEqual(Math.ceil(expected) + 1);

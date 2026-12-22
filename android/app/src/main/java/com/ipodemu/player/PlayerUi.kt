@@ -2508,12 +2508,12 @@ private fun DetailFullPage(
         importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
         // in More, as the web's card: Play next and Add to queue for the whole page
         if (tracks.isNotEmpty()) {
-            add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say("${tracks.size} songs play next") })
+            add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
             add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${tracks.size} songs to the queue") })
         }
         // favourites: Clear all, asked first, with Undo, as the old page and the web's ✕ (1b7: favourites as the new playlist page)
         if (kind == DetailKind.FAVORITES && tracks.isNotEmpty()) add(PageAction("Clear all", Glyph.CLOSE) {
-            nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
+            nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
                 SheetItem("Clear all", Glyph.CLOSE) {
                     val was = app.userData.clearFavorites()
                     app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
@@ -2810,7 +2810,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         val app = LocalApp.current
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DesignChip("Clear all", false, {
-                nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
+                nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()
                         app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
@@ -2979,7 +2979,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
             // a quiet word, apart from the icons (owner, 30 Nov: Clear all looked like one of them); still asks first
             if (kind == "Liked songs" && tracks.isNotEmpty()) Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
-                nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
+                nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()
                         app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
@@ -4844,7 +4844,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                         }, icon = Glyph.CHECK)
                         // red, as the web's: the one button here that can't be taken back
                         SmallButton("Delete playlist", {
-                            nav.sheet = SheetSpec("Delete “${pl.name}”?", "${tracks.size} songs. This can't be undone here.", listOf(
+                            nav.sheet = SheetSpec("Delete “${pl.name}”?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. This can't be undone here.", listOf(
                                 SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(id); nav.pop(); nav.pop() }, SheetItem("Keep it", Glyph.CHECK) { }))
                         }, icon = Glyph.CLOSE, tint = LiveRed)
                     }

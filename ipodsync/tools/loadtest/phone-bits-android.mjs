@@ -105,6 +105,16 @@ try {
   }
   S('np-back');
   }
+  // 3g9: a song kept offline from its own menu is counted on Library's Offline tile
+  if (PARTS.includes('offline')) {
+    const go = async (re, minY = 0, maxY = 1e9) => { const n = await waitUi((u) => u.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY), 15000, 1000); const t = n?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (!t) throw new Error(`not found: ${re}`); tapNode(t); await sleep(1500); };
+    const down = async (re) => { for (let i = 0; i < 7; i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 2050); if (n) return n; sh('input swipe 540 1600 540 900 400'); await sleep(1100); } return null; };
+    await tab('Library'); tapNode(await down(/^Songs$/)); await sleep(1500);
+    await go(/^More for /, 400, 1900); const save = await down(/^Save offline$/); if (!save) throw new Error('no Save offline in the menu'); tapNode(save); await sleep(1500);
+    await go(/^Save 1 song$/); await sleep(9000);
+    key('KEYCODE_BACK'); await sleep(1500); await tab('Library'); const tile = await down(/^Offline( music)?$/); S('offline-tile');
+    check('3g9 Library has the Offline tile', !!tile); check('3g9 and it counts the song', !!find(dump(), /^1 song(,|$)/));
+  }
 } catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
 console.log(bad ? `${bad} failed` : 'all passed');
 process.exit(bad ? 1 : 0);

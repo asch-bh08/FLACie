@@ -274,14 +274,14 @@ fun LibraryHome(nav: PlayerNav) {
                 val narrowLib = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
                 // the Offline tile opens Downloads: for administrators only (owner, 12 Dec, 0v); a phone with no server is its own administrator
                 LibTiles(since, 1, listOfNotNull(
-                    LibTile("Liked songs", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
+                    LibTile("Liked songs", Glyph.HEART_FILLED, com.ipodemu.library.offline.OfflineMath.songs(ud.favorites.size)) { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
                     // listening with others (2h0, pick B): the invites waiting, a jam, live stations; a red dot while an invite waits
                     LibTile("Mixes", Glyph.NOTE, LibMore.MIXES) { nav.push(Screen.HomeAll(HomeAll.MIXES)) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
                     // a narrow phone (an S22, 360) has ~94 dp for the words: "Offline / music" broke over two lines and its line ran to four (sweep 5 Dec)
-                    if (!OfflineTile.shown(app.ui.isAdmin, app.offline.doneCount, app.offline.pendingCount, app.prefs.offlineAutoFavorites)) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, "${app.offline.doneCount} songs") { nav.push(Screen.Downloads) }
-                    else LibTile("Offline music", Glyph.DOWNLOADED, "${app.offline.doneCount} songs, play without signal") { nav.push(Screen.Downloads) },
+                    if (!OfflineTile.shown(app.ui.isAdmin, app.offline.doneCount, app.offline.pendingCount, app.prefs.offlineAutoFavorites)) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)) { nav.push(Screen.Downloads) }
+                    else LibTile("Offline music", Glyph.DOWNLOADED, "${com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)}, play without signal") { nav.push(Screen.Downloads) },
                     LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
                 ))
             }

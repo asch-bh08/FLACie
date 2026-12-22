@@ -198,12 +198,12 @@ try {
     await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
     tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(5000);
     await tab('Home'); const b = accountAt(); tapAt(b.cx, b.cy); await sleep(1200); const go = find(dump(), /^Retro/); check('3t9 the profile menu has Retro', !!go); tapNode(go);
-    await waitUi((u) => u.some((x) => /Center|Select|Middle|MENU/i.test(label(x))), 40000, 2000); await sleep(3000); S('retro-1');
-    const say = () => (dump() ?? []).map(label).filter(Boolean).join(' | ');
-    console.log(`  on the screen: ${say().slice(0, 1500)}`);
-    const press = async (...ks) => { for (const k of ks) { key('KEYCODE_' + k); await sleep(500); } };
-    await press('ENTER'); await sleep(800); S('retro-2'); console.log(`  after Enter: ${say().slice(0, 700)}`);
-    await press('ENTER'); await sleep(800); S('retro-3'); console.log(`  after Enter: ${say().slice(0, 700)}`);
+    // Android's own "Viewing full screen" note the first time, over the page
+    const ok = await waitUi((u) => find(u, /^Got it$/), 40000, 2000); if (ok) tapNode(find(ok, /^Got it$/)); await sleep(9000); S('retro-1');
+    check('3t9 Retro opens and the app stays awake', !has(dump(), "isn't responding"));
+    // the big middle button of the iPod, three more presses to the lyrics (the look of it: retro-phone-web.mjs, no emulator)
+    for (let k = 0; k < 3; k++) { tapAt(540, 1540); await sleep(1500); } S('retro-lyrics');
+    key('KEYCODE_BACK'); await sleep(2500); check('3t9 Back comes back to the app', has(dump(), 'Library'));
   }
   if (PARTS.includes('keys')) {
     const st = () => Number(sh('dumpsys media_session', { quiet: true }).match(/package=app\.flacie[\s\S]*?state=PlaybackState \{state=[A-Z_]*\(?(\d)/)?.[1] ?? -1);

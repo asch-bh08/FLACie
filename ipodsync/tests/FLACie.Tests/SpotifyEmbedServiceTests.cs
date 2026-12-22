@@ -245,4 +245,14 @@ public sealed class SpotifyEmbedServiceTests : IDisposable
         Assert.Contains(quick, l => l.Name == "100% The Prodigy");
         Assert.Empty(web.Hosts);
     }
+
+    [Fact]
+    public async Task Deezer_too_busy_for_an_artist_is_asked_again_and_not_kept_as_none_for_a_day()
+    {
+        var (svc, web, _, _, _) = Rig(spotifyUp: true); var real = web.DeezerSearch;
+        web.DeezerSearch = """{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}""";
+        Assert.Empty(await svc.DeezerListsAsync("The Prodigy", default));
+        web.DeezerSearch = real; clock = clock.AddMinutes(1);
+        Assert.NotEmpty(await svc.DeezerListsAsync("The Prodigy", default));
+    }
 }

@@ -18,10 +18,12 @@ requireEmulator(); await requireMock(MOCK);
 const anim = (v) => { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} ${v}`, { quiet: true }); };
 anim(1); process.on('exit', () => { try { anim(0); } catch { } });
 
+// --parts profile,search,device,cover: only these
+const PARTS = arg('parts', 'profile,search,device,cover').split(',');
 let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); };
 const S = (n) => shot(path.join(SHOTS, n + '.png'));
-const tab = async (name) => { const n = find(dump(), name, { minY: 1800 }); if (n) tapNode(n); await sleep(1500); };
+const tab = async (name) => { const n = find(dump(), new RegExp(`^${name}$`), { minY: 2100 }); if (n) tapNode(n); await sleep(1500); };
 const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }));
 const accountAt = () => dump()?.find((n) => /^Account: /.test(label(n)));
 const menuOpen = () => has(dump(), 'Sign out');
@@ -33,6 +35,7 @@ try {
   await tab('Home'); const got = find(dump(), 'Got it'); if (got) { tapNode(got); await sleep(700); }
 
   // 3t8: open and close, quicker and quicker; straight after a tab change; just after a flick
+  if (PARTS.includes('profile')) {
   let b = accountAt(); let opened = 0;
   for (let i = 0; i < 5; i++) { tapAt(b.cx, b.cy); await sleep(900); if (menuOpen()) opened++; await shut(); }
   check('3t8 the profile button opens its menu each time', opened === 5, `${opened}/5`);
@@ -54,7 +57,9 @@ try {
   }
   check('3t8 a tap while the page slides in opens it', opened === 6, `${opened}/6`);
 
+  }
   // 3t5: typing keeps the top result in view, the keyboard's search key puts the keyboard away
+  if (PARTS.includes('search')) {
   await tab('Search');
   const box = dump()?.find((n) => /Songs, albums, artists/.test(label(n))); tapAt(box.cx, box.cy); await sleep(1200);
   check('3t5 the box brings the keyboard', keyboard());
@@ -68,8 +73,10 @@ try {
   check('3t5 the search key hides the keyboard', !keyboard());
   check('3t5 the results stay', has(dump(), 'Song 12'));
   S('search-entered');
+  }
 
   // 3t7: a film on another device is not music; a song there is
+  if (PARTS.includes('device')) {
   const strip = async (what) => { await fetch(`${MOCK}/__session?play=${what}`); await sleep(1000); sh('am start -n app.flacie/com.ipodemu.ui.MainActivity', { quiet: true }); await tab('Home'); return waitUi((n) => has(n, 'Listening on'), what === 'song' ? 45000 : 25000, 2000); };
   check('3t7 a song on another device shows its strip', await strip('song'));
   S('device-song');
@@ -78,12 +85,13 @@ try {
   await tab('Devices'); await sleep(5000);
   const dev = dump(); check('3t7 Devices lists Chrome without the film', has(dev, 'Chrome') && !has(dev, 'Endless Voyage')); S('devices-film');
   await fetch(`${MOCK}/__session?play=none`);
+  }
 
   // 3t4: the small cover on Visualisers / Info goes back to the big one
-  await tab('Search'); const row = await waitUi((n) => n.some((x) => /^Song 12\d?$/.test(label(x)) && x.cy > 500), 15000, 1000);
-  tapNode(row.find((x) => /^Song 12\d?$/.test(label(x)) && x.cy > 500)); await sleep(2500);
-  if (!find(dump(), 'Next')) sh('am start -n app.flacie/com.ipodemu.ui.MainActivity', { quiet: true });
-  const chip = dump()?.filter((n) => /now playing|open player/i.test(label(n))) ?? []; if (chip[0]) { tapNode(chip[0]); await sleep(2000); }
+  if (PARTS.includes('cover')) {
+  await tab('Library'); const songs = await waitUi((n) => find(n, /^Songs$/, { minY: 300 }), 15000, 1000); tapNode(find(songs, /^Songs$/, { minY: 300 }));
+  const rows = await waitUi((n) => find(n, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(rows, /^Song \d+$/, { minY: 500 })); await sleep(2500);
+  const bar = await waitUi((n) => find(n, /^Song \d+$/, { minY: 1930 }), 15000, 1000); tapNode(find(bar, /^Song \d+$/, { minY: 1930 })); await sleep(2000); S('np');
   for (const p of ['Visuals', 'Info']) {
     const pill = dump()?.find((n) => new RegExp(`^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n)));
     if (!pill) { check(`3t4 ${p} page`, false, `no button: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 40).join(' | ')}`); continue; }
@@ -93,6 +101,7 @@ try {
     check(`3t4 ${p}: a tap on the small cover goes back`, !find(dump(), 'Back to the cover'));
   }
   S('np-back');
+  }
 } catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
 console.log(bad ? `${bad} failed` : 'all passed');
 process.exit(bad ? 1 : 0);

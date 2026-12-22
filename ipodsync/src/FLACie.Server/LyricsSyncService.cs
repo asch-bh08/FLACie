@@ -181,22 +181,22 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         _ = Task.Run(async () =>
         {
             await one.WaitAsync();
-            try { await FindWords(s, t); }
+            try { await FindWords(s, t, l); }
             catch (Exception e) { log.LogInformation("Lyrics word by word for {Title}: {Kind}", t.Title, e.GetType().Name); }
             finally { one.Release(); queued.TryRemove(key, out _); }
         });
         return null;
     }
 
-    async Task FindWords(UserSession s, Track t)
+    async Task FindWords(UserSession s, Track t, Lyrics l)
     {
-        if (await lyrics!.WordTimesAsync(t) is not { } sung) return;   // could not be asked: the next look asks again
+        if (await lyrics!.WordTimesAsync(t) is not { } copies) return;   // could not be asked: the next look asks again
         void Save(List<LyricsWords.SungLine> lines)
         {
             Directory.CreateDirectory(dir);
             try { System.IO.File.WriteAllText(WordsPath(t), JsonSerializer.Serialize(new WordsFile(lines, DateTime.UtcNow))); } catch (IOException) { }
         }
-        if (sung.Count == 0) { Save([]); return; }
+        if (LyricsWords.Best(l, copies) is not { } sung) { Save([]); return; }
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes) return;
         async Task<(bool Asked, LyricsWords.Fit? Fit)> Listen(double from)
         {

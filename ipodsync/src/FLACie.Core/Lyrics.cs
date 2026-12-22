@@ -242,21 +242,23 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         return Parse(lrc, "NetEase") is { Synced: true } l ? l : null;
     }
 
-    /// <summary>When each word of the song is sung, from NetEase, for recordings within 2 s of its length: empty when it has none, null when it could not be asked.
+    /// <summary>When each word of the song is sung, from NetEase, for recordings within 2 s of its length, every copy that has them (some are cut short or worded
+    /// otherwise: <see cref="LyricsWords.Best"/>): empty when there are none, null when it could not be asked.
     /// Not to be shown as they are: <see cref="LyricsWords.Check"/> first.</summary>
-    public async Task<List<LyricsWords.SungLine>?> WordTimesAsync(Track t, CancellationToken ct = default)
+    public async Task<List<List<LyricsWords.SungLine>>?> WordTimesAsync(Track t, CancellationToken ct = default)
     {
         if (t.Title.Trim().Length == 0 || t.Artist.Trim().Length == 0 || t.DurationMs <= 0) return [];
         var ask = new Ask();
         if (await Http(LyricsNetease.SearchUrl(t), ct, ask) is not { } b || ParseJson(b) is not { } found) return ask.Unanswered ? null : [];
         if (!LyricsNetease.Answered(found)) return null;
+        var copies = new List<List<LyricsWords.SungLine>>();
         foreach (var id in LyricsNetease.Picks(found, t, 2).Take(6))
         {
             if (await Http(LyricsNetease.WordsUrl(id), ct, ask) is not { } a || ParseJson(a) is not { } o) continue;
             if (!LyricsNetease.Answered(o)) return null;
-            if (LyricsNetease.Yrc(o) is { } yrc && LyricsWords.ParseYrc(yrc) is { Count: >= 6 } lines) return lines;
+            if (LyricsNetease.Yrc(o) is { } yrc && LyricsWords.ParseYrc(yrc) is { Count: >= 6 } lines) copies.Add(lines);
         }
-        return ask.Unanswered ? null : [];
+        return copies.Count == 0 && ask.Unanswered ? null : copies;
     }
 
     static bool Has(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0;

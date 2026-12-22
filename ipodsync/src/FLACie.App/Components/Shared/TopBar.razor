@@ -63,32 +63,12 @@
         @if (open)
         {
             <button class="scrim" aria-label="Close menu" @onclick="() => open = false"></button>
-            @* ONE APP 1f, the redesigned More: who you are, then every place one tap away as a grid of the kit's slots (icon over word), and Sign out
+            @* who you are, your account and what goes with it, and Sign out
                apart at the end. A popover on a PC; at phone width a bottom sheet (kit.css), as the phone's sheets *@
             <div class="account-menu am-more" role="menu" aria-label="More">
                 <div class="am-head"><button class="k-close am-close" role="menuitem" aria-label="Close" title="Close" @onclick="() => open = false"><Icon Name="x" Size="22" /></button><span class="avatar big">@Initial</span><div><b>@Session.DisplayName</b><small>@(Session.Kind == "nas" ? "NAS" : "Jellyfin")@(Session.Jellyfin is not null && Session.Nas is not null ? " and NAS" : "")</small></div></div>
-                <div class="am-grid">
-                @if (AppHost.Server) { <a role="menuitem" class="k-slot" href="/account" @onclick="() => open = false"><Icon Name="artists" Size="22" /><span>Account</span></a> }
-                <a role="menuitem" class="k-slot" href="/settings" @onclick="() => open = false"><Icon Name="settings" Size="22" /><span>Settings</span></a>
-                @* on a phone the bottom bar has only the main places: these come here instead *@
-                <a role="menuitem" class="k-slot" href="/radio" @onclick="() => open = false"><Icon Name="radio" Size="22" /><span>Radio</span></a>
-                @if (AppHost.Server)
-                {
-                    <a role="menuitem" class="k-slot am-phone" href="/devices" @onclick="() => open = false"><Icon Name="devices" Size="22" /><span>Devices</span></a>
-                    <a role="menuitem" class="k-slot am-phone" href="/jam" @onclick="() => open = false"><Icon Name="jam" Size="22" /><span>Jam</span></a>
-                    @* Import for everyone, one tap away (owner, 30 Nov) *@
-                    <a role="menuitem" class="k-slot" href="/import" @onclick="() => open = false"><Icon Name="import" Size="22" /><span>Import music</span></a>
-                }
-                <a role="menuitem" class="k-slot" href="/car" @onclick="() => open = false"><Icon Name="car" Size="22" /><span>Car mode</span></a>
-                <a role="menuitem" class="k-slot am-phone" href="/headphones" @onclick="() => open = false"><Icon Name="headphones" Size="22" /><span>Audio test</span></a>
-                <a role="menuitem" class="k-slot" href="/retro" @onclick="() => open = false"><Icon Name="retro" Size="22" /><span>Retro</span></a>
-                @if (AdminAccess.Is(Session, Conf))
-                {
-                    <a role="menuitem" class="k-slot" href="/dashboard" @onclick="() => open = false"><Icon Name="shield" Size="22" /><span>Server admin</span></a>
-                    @* owner, 12 Dec (0v): no Downloads page for non-admins, on web and phone; they see each song's label only *@
-                    @if (Dls.Allowed && AdminAccess.Is(Session, Conf)) { var dlNow = Dls.JobsOf(Session).Count(j => !j.Finished); <a role="menuitem" class="k-slot" href="/downloads" aria-label="@(dlNow > 0 ? $"Downloads, {dlNow} coming in" : "Downloads")" @onclick="() => open = false"><span class="k-slot-ico"><Icon Name="download" Size="22" />@if (dlNow > 0) { <b class="k-slot-badge">@(dlNow > 99 ? "99+" : dlNow.ToString())</b> }</span><span>Downloads</span></a> }
-                }
-                </div>
+                @* only your account (3r8, pick A, 22 Dec): Radio and Import live in Library, Jam and Car mode in Devices, the rest in Settings *@
+                @if (AppHost.Server) { <a role="menuitem" class="am-toggle am-account" href="/account" @onclick="() => open = false"><Icon Name="artists" Size="20" /><span><b>Account</b><small>Your details, password and devices</small></span><Icon Name="chevron-right" Size="20" /></a> }
                 @* the player bar or the song's cover in the tabs, one tap here (owner, 7 Dec); the bar's ✕ does it until the next song *@
                 <button type="button" role="menuitemcheckbox" class="am-toggle" aria-checked="@(Player.BarCoverOnly ? "true" : "false")" @onclick="ToggleCoverOnly">
                     <Icon Name="play" Size="20" /><span><b>Player at the top</b><small>@(Player.BarCoverOnly ? "A small chip by your account, no bar" : "Off: the bar; swipe it away for the chip")</small></span><span class="switch @(Player.BarCoverOnly ? "on" : "")" aria-hidden="true"></span>

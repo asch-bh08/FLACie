@@ -1215,7 +1215,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
    picks each scrolling on their own. They end just above the bar, wherever they start: flacie.js measures that (--tri-top) */
 @media (min-width: 761px) {
   .home-hero > .home-tri { grid-template: auto minmax(0, 1fr) / minmax(320px, 420px) minmax(0, 1fr); gap: 12px 28px; align-items: stretch;
-    height: clamp(520px, calc(100vh - var(--tri-top, 88px) - var(--bar, 96px) - 16px), 1100px); }
+    height: clamp(520px, calc(100vh - var(--tri-top, 88px) - var(--bar, 96px) - var(--tabs, 0px) - env(safe-area-inset-bottom, 0px) - 16px), 1100px); }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 40px); }
   .htri-grid { grid-column: 2; grid-row: 1 / -1; }
   .htri-mid, .htri-grid { overflow-y: auto; scrollbar-width: thin; }

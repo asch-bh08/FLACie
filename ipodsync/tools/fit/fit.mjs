@@ -413,6 +413,9 @@ function checks({ np, phone }) {
     const r = (e.tagName === 'INPUT' && e.closest('label') || e).getBoundingClientRect();   // a tick box or a search field in its label: the whole label takes the tap
     if (getComputedStyle(e).display === 'inline' && e.tagName === 'A') continue;
     if (e.matches('.bar-progress')) continue;   // the bar's edge: a second, thin way to seek; the full-size one is in Now Playing
+    // drawn small but with an unseen edge that takes the tap too (the quiet DJ button): 17 px out from its middle on every side is still it
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if ([[-17.5, 0], [17.5, 0], [0, -17.5], [0, 17.5]].every(([a, b]) => e.contains(document.elementFromPoint(x + a, y + b)))) continue;
     if (r.width < 35.5 || r.height < 35.5) out.push(['small-tap', `${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`]);
   }
 

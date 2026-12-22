@@ -25,8 +25,6 @@ class DockedTabsTest {
         org.junit.Assert.assertEquals(4, tabsFor(guest = false, docked = true).size)
         org.junit.Assert.assertFalse(Tab.DEVICES in tabsFor(guest = false, docked = true))
         org.junit.Assert.assertTrue(Tab.DEVICES in tabsFor(guest = false))
-        org.junit.Assert.assertTrue(AccountPick.DEVICES in accountPicks(admin = false, signedIn = true, devices = true))
-        org.junit.Assert.assertFalse(AccountPick.DEVICES in accountPicks(admin = false, signedIn = true))
     }
 }
 

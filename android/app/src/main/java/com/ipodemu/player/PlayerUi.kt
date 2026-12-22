@@ -4277,34 +4277,18 @@ internal fun AccountAction() {
             open = false
             when (pick) {
                 AccountPick.ACCOUNT -> app.ui.accountOpen = true
-                AccountPick.DASHBOARD -> { nav.nowPlaying = false; nav.push(Screen.Dashboard) }
-                AccountPick.DOWNLOADS -> app.ui.downloadsOpen = true
-                AccountPick.RETRO -> openRetro(ctx)
-                AccountPick.CAR -> app.ui.carOpen = true
-                AccountPick.IMPORT -> app.ui.importOpen = true
-                AccountPick.RADIO -> { nav.nowPlaying = false; nav.push(Screen.Radio) }
-                AccountPick.AUDIO_TEST -> app.ui.headphonesOpen = true
-                AccountPick.SETTINGS -> { nav.nowPlaying = false; nav.push(Screen.Settings) }
-                AccountPick.DEVICES -> { nav.nowPlaying = false; nav.selectTab(Tab.DEVICES) }
-                AccountPick.JAM -> { nav.nowPlaying = false; app.ui.jamOpen = true }
                 AccountPick.SIGN_OUT -> { app.account.signOut(); app.ui.setLogin("") }
             }
         } }
     }
 }
 
-/** What More (the account menu) offers, in the web's order (TopBar.razor): Account, Settings, Import music, Car mode, Audio test, Retro, then
- * Server admin and Downloads (administrators), and Sign out apart at the end. */
-enum class AccountPick { ACCOUNT, SETTINGS, DEVICES, RADIO, JAM, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
+/** What the picture at the top offers (3r8, pick A, 22 Dec; the web's TopBar.razor): your account only. Radio and Import live in the Library, Jam and
+ *  Car mode in Devices, the rest in Settings. */
+enum class AccountPick { ACCOUNT, SIGN_OUT }
 
-/** The menu's items for this person: the administrators' two only for administrators; Sign out only when signed in. Pure, unit-tested. */
-fun accountPicks(admin: Boolean, signedIn: Boolean, devices: Boolean = false): List<AccountPick> = buildList {
-    // Import is for everyone (owner, 30 Nov): the server decides per song what it may fetch
-    // Devices here while the song's cover has its place in the tabs ([tabsFor])
-    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (devices) add(AccountPick.DEVICES); add(AccountPick.RADIO); if (signedIn) { add(AccountPick.JAM); add(AccountPick.IMPORT) }; add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
-    if (admin) { add(AccountPick.DASHBOARD); add(AccountPick.DOWNLOADS) }
-    if (signedIn) add(AccountPick.SIGN_OUT)
-}
+/** Sign out only when signed in. Pure, unit-tested. */
+fun accountPicks(signedIn: Boolean): List<AccountPick> = if (signedIn) listOf(AccountPick.ACCOUNT, AccountPick.SIGN_OUT) else listOf(AccountPick.ACCOUNT)
 
 /** The account menu: a small card under the button, as on the web; a tap outside or Back closes it. */
 @Composable
@@ -4342,34 +4326,16 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .1f)))
-            // ONE APP 1f, the redesigned More: every place as a kit slot, three to a row, and Sign out apart as a small button (the web's TopBar is the same)
-            val picks = accountPicks(app.ui.isAdmin && !app.ui.guest, app.prefs.accountKind.isNotEmpty())
+            val picks = accountPicks(app.prefs.accountKind.isNotEmpty())
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // the songs coming in now, on the Downloads button (owner, 15 Dec: "…"; the
-                // bar above the player is gone)
-                val downloadsNow by androidx.compose.runtime.produceState(0) {
-                    while (true) { value = app.library.runningDownloads.size + (try { app.offline.pendingCount } catch (_: Exception) { 0 }); kotlinx.coroutines.delay(1000) }
-                }
-                for (row in picks.filter { it != AccountPick.SIGN_OUT }.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (pick in row) {
-                        val (label, glyph) = when (pick) {
-                            AccountPick.ACCOUNT -> "Account" to Glyph.ARTIST
-                            AccountPick.SETTINGS -> "Settings" to Glyph.GEAR
-                            AccountPick.DEVICES -> "Devices" to Glyph.DEVICES
-                            AccountPick.JAM -> (if (app.jam.inJam) "In a Jam" else "Jam") to Glyph.JAM
-                            AccountPick.IMPORT -> "Import music" to Glyph.IMPORT
-                            AccountPick.RADIO -> "Radio" to Glyph.RADIO
-                            AccountPick.CAR -> "Car mode" to Glyph.CAR
-                            AccountPick.AUDIO_TEST -> "Audio test" to Glyph.HEADPHONES
-                            AccountPick.RETRO -> "Retro" to Glyph.CASSETTE
-                            AccountPick.DASHBOARD -> "Server admin" to Glyph.SHIELD
-                            AccountPick.DOWNLOADS -> "Downloads" to Glyph.DOWNLOAD
-                            AccountPick.SIGN_OUT -> "Sign out" to Glyph.LOGOUT
-                        }
-                        Slot(label, glyph, { onPick(pick) }, Modifier.weight(1f), badge = if (pick == AccountPick.DOWNLOADS) downloadsNow else 0,
-                            description = if (pick == AccountPick.DOWNLOADS && downloadsNow > 0) "Downloads, $downloadsNow coming in" else label)
+                Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f)).semantics(mergeDescendants = true) { contentDescription = "Account" }
+                    .clickable { onPick(AccountPick.ACCOUNT) }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlyphIcon(Glyph.ARTIST, Modifier.size(20.dp), sc.onBg)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        KitTxt("Account", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+                        KitTxt("Your details, password and devices", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
                     }
-                    repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                    GlyphIcon(Glyph.CHEVRON, Modifier.size(20.dp), sc.onBgDim)
                 }
                 // the player bar or the cover in the tabs, one tap here as well as in Settings (owner, 7 Dec)
                 if (!NavRailRule.useRail(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) {

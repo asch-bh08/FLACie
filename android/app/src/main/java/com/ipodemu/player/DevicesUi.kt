@@ -188,7 +188,12 @@ fun DevicesScreen() {
                 }
             }
             status?.let { MonoLabel(it, color = sc.accent, upper = false, maxLines = 3, size = 12f) }
-            GlossPill("Jam together", { ui.devicesOpen = false; ui.jamOpen = true }, icon = Glyph.JAM, height = 40.dp)
+            // Jam and Car mode live here (3r8)
+            SectionTitle("Listen together")
+            Glass {
+                SettingsIndexRow(Glyph.JAM, if (app.jam.inJam) "In a Jam" else "Jam", "Everyone hears the same song") { ui.devicesOpen = false; ui.jamOpen = true }
+                SettingsIndexRow(Glyph.CAR, "Car mode", "Big buttons for the road") { ui.devicesOpen = false; ui.carOpen = true }
+            }
             Box(Modifier.height(24.dp))
         }
     }

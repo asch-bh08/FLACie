@@ -289,9 +289,29 @@ public sealed class Connect : IDisposable
                 // when the device last spoke to Jellyfin: the Devices page's "last seen"
                 DateTime.TryParse(o["LastActivityDate"]?.GetValue<string>(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var seen) ? seen : null));
         }
+        var (before, asOf) = (Sessions, SessionsAsOf);
         SessionsAsOf = lastSessionsAt = DateTime.UtcNow;
         Sessions = list.OrderBy(s => !s.IsSelf).ThenBy(s => s.ItemId is null).ThenBy(s => s.Device).ToList();
+        if (!first && Same(before, Sessions, SessionsAsOf - asOf)) return;
+        first = false;
         Changed?.Invoke();
+    }
+    bool first = true;
+
+    /// <summary>Whether a new reading of the devices says nothing new: the same devices on the same songs, each about where it would be by now. Everything on
+    /// a page draws itself again on <see cref="Changed"/>, and the devices are read every four seconds while a page is open: a page of songs was sent to the
+    /// browser again each time.</summary>
+    public static bool Same(IReadOnlyList<ConnectSession> a, IReadOnlyList<ConnectSession> b, TimeSpan between)
+    {
+        if (a.Count != b.Count) return false;
+        for (var i = 0; i < a.Count; i++)
+        {
+            var (x, y) = (a[i], b[i]);
+            if (x with { PositionMs = 0, LastSeen = null, Queue = [] } != y with { PositionMs = 0, LastSeen = null, Queue = [] } || !x.Queue.SequenceEqual(y.Queue)) return false;
+            // (this player's own place is on its own clock; the others report every few seconds, so a few seconds out is no news, and a seek is)
+            if (!x.IsSelf && y.ItemId is not null && Math.Abs(y.PositionMs - x.PositionMs - (x.Paused ? 0 : between.TotalMilliseconds)) > 12_000) return false;
+        }
+        return true;
     }
 
     /// <summary>"PlayPause", "Pause", "Unpause", "NextTrack", "PreviousTrack", "Stop".</summary>

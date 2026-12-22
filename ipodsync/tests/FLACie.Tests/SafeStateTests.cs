@@ -80,6 +80,22 @@ public class SafeStateTests : IDisposable
         public event Action? Changed { add { } remove { } }
     }
 
+    [Fact]
+    public void Reading_the_devices_again_is_only_news_when_something_is_new()
+    {
+        ConnectSession S(long at, string item = "a", bool paused = false, bool self = false, params string[] queue) =>
+            new(self ? "me" : "s2", "Phone", "FLACie", "Dad", self, true, item, "Song", "Artist", at, 200_000, paused, queue, LastSeen: DateTime.UtcNow.AddTicks(at));
+        var four = TimeSpan.FromSeconds(4);
+        Assert.True(Connect.Same([S(10_000, queue: ["a", "b"])], [S(14_000, queue: ["a", "b"])], four));   // it played on
+        Assert.True(Connect.Same([S(10_000)], [S(10_000)], four));                                          // it has not reported yet
+        Assert.True(Connect.Same([S(1_000, self: true)], [S(90_000, self: true)], four));                    // this player's own place is its own clock's
+        Assert.False(Connect.Same([S(10_000)], [S(60_000)], four));                                         // moved on by hand
+        Assert.False(Connect.Same([S(10_000)], [S(14_000, paused: true)], four));
+        Assert.False(Connect.Same([S(10_000)], [S(0, "b")], four));
+        Assert.False(Connect.Same([S(10_000, queue: ["a"])], [S(14_000, queue: ["a", "b"])], four));
+        Assert.False(Connect.Same([S(10_000)], [], four));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NoContent, true)]
     [InlineData(HttpStatusCode.NotFound, false)]   // the device has gone since the list was read

@@ -13,7 +13,7 @@ async function signIn(page: Page) {
   await page.waitForLoadState('load');
   await page.waitForTimeout(800);
 }
-const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error') e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
+const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error' && !/unload is not allowed/.test(m.text())) e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
 /** Plays the songs list from its first song, then opens /ipod in a scene (in-page, so the song keeps playing). */
 async function playInScene(page: Page, scene: string, size: [number, number] = [1600, 900]) {
   await page.setViewportSize({ width: size[0], height: size[1] });

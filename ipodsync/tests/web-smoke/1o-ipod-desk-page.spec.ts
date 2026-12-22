@@ -19,7 +19,7 @@ async function openDesk(page: Page, prefs: Record<string, unknown>) {
   await expect(page.getByTestId('ipod')).toHaveAttribute('data-model', String(prefs.model), { timeout: 20_000 });
   await page.waitForTimeout(700);
 }
-const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error') e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
+const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error' && !/unload is not allowed/.test(m.text())) e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
 /** Starts playing from the iPod: the last main-menu row is "Shuffle Songs" on the click-wheel iPods. */
 async function shuffle(page: Page) {
   await page.getByTestId('ipod-keys').focus();

@@ -36,7 +36,8 @@ test.describe.serial('server load', () => {
     expect(c.item, 'single-song reads').toBeLessThan(10);
     expect(load.jellyfinCallsSinceStart.items - itemsBefore, 'library pages and deltas asked for since this test began').toBeLessThan(12);
     // the songs the bulk read could not tell are left alone for an hour instead of five minutes
-    expect(load.backingOff).toBeGreaterThanOrEqual(1);
+    // (they are tried right after the bulk read, so they can come a moment later than the 39)
+    await expect.poll(async () => (await (await page.request.get('/api/admin/load')).json()).backingOff, { timeout: 45_000, intervals: [1000] }).toBeGreaterThanOrEqual(1);
     expect(load.desktopShell).toBe(false);
   });
 

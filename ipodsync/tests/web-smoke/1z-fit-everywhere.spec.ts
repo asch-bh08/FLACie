@@ -47,9 +47,14 @@ for (const [name, w, h] of sizes) {
       const bad: string[] = [];
       for (const p of pages) {
         await page.goto(p); await page.waitForLoadState('load'); await page.waitForTimeout(700);
-        const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+        // a row still sliding in is a little wider than its place for a moment: what is left after two seconds is wrong
+        let sw = 0, out: string[] = [];
+        for (let i = 0; i < 8; i++) {
+          sw = await page.evaluate(() => document.documentElement.scrollWidth); out = await poking(page);
+          if (sw <= w + 1 && !out.length) break;
+          await page.waitForTimeout(250);
+        }
         if (sw > w + 1) bad.push(`${p}: page is ${sw} wide`);
-        const out = await poking(page);
         if (out.length) bad.push(`${p}: ${out.join(', ')}`);
       }
       expect(bad).toEqual([]);

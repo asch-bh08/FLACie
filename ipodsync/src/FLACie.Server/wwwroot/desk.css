@@ -44,6 +44,9 @@
    screen. The net rotation is still the tilt (flacie.js tiltOf() adds them up for the wheel and the touch drag). Nothing is clipped by the upright area. */
 .desk-ipod > .ipod-area { rotate: calc(var(--tilt) * -1); will-change: transform; overflow: visible; }
 .desk-ipod > .ipod-area > .ipod-fit { rotate: var(--tilt); }
+/* a mask that hides nothing: Chrome gives text on a solid screen colour-fringed edges, and to keep them it drew the wheel into a tilted layer of its own
+   (a rotated bitmap, the blur the lines above are there to avoid). Text under a mask has plain edges, so the whole iPod is one upright layer again */
+.desk-ipod .lcd-in { -webkit-mask-image: linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000); }
 /* the iPod's side, showing past its face on the right and along the bottom: its real back (DeskScene sets data-back and the tones from the model and its
    colour). A conic gradient from the middle, so each stretch of the side has its own light: the right side runs from about 30deg to 150deg, the bottom from
    150deg to 210deg. Polished steel (the early iPods, the classics, the 1st and 3rd nanos, the first touches) mirrors the room: hard bright bands where it

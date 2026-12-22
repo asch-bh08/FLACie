@@ -419,6 +419,9 @@ test.describe.serial('ipod mode', () => {
       await holdStill(page);
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-scrub')).toBeVisible();
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-rating')).toBeVisible();
+      // (the shuffle may land on the song the model before this one gave its stars: start from none)
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+      await expect(page.getByTestId('ipod-rating')).toContainText('☆☆☆☆☆');
       await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('ipod-rating')).toContainText('★★★☆☆');
       await page.keyboard.press('ArrowUp'); await expect(page.getByTestId('ipod-rating')).toContainText('★★☆☆☆');

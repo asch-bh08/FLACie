@@ -143,6 +143,9 @@ test.describe('touch: the scenes answer a finger', () => {
     await path(page, arc(cx, cy, tb.width * 0.38, -90, -10));
     await expect.poll(() => tune.getAttribute('style')).not.toBe(r0);
     // the pitch slider: a finger across it
+    // (paused first: the stand-in's songs last 3 s, and the next song goes back to its own speed)
+    if (await playing(page) === 'true') await ctl(page, 'play').tap();
+    await expect.poll(() => playing(page)).toBe('false');
     const pitch = page.getByTestId('hifi-pitch'); const pb = (await pitch.boundingBox())!;
     await finger(page, [pb.x + pb.width * 0.5, pb.y + pb.height / 2], [pb.x + pb.width * 0.95, pb.y + pb.height / 2]);
     await expect.poll(async () => Number(await pitch.inputValue())).toBeGreaterThan(1.03);

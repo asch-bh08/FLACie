@@ -3690,11 +3690,15 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     if (!btn) return;
     const b = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 8;
     m.style.position = "fixed"; m.style.right = "auto"; m.style.bottom = "auto"; m.style.zIndex = "300";
-    const r = m.getBoundingClientRect(), w = r.width, h = Math.min(r.height, vh - 2 * pad);
-    const below = vh - b.bottom - pad, above = b.top - pad, down = below >= h || below >= above;
+    // its full height first; then as tall as the room on the side it opens to, and its rows scroll (it neither covers its button nor runs off the screen)
+    m.style.maxHeight = (vh - 2 * pad) + "px";
+    const r = m.getBoundingClientRect(), w = r.width;
+    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = below >= r.height || below >= above;
+    const h = Math.min(r.height, vh - 2 * pad, Math.max(down ? below : above, 320));
+    m.style.maxHeight = h + "px";
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
-    m.style.left = left + "px"; m.style.top = top + "px"; m.style.maxHeight = (vh - 2 * pad) + "px";
+    m.style.left = left + "px"; m.style.top = top + "px";
     // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference
     m.style.transform = "none"; const got = m.getBoundingClientRect(); m.style.transform = "";
     if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) { m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px"; }

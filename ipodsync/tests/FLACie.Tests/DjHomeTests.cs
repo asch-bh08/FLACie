@@ -220,6 +220,26 @@ public class DjHomeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_change_made_while_the_home_server_is_away_is_sent_when_it_is_back()
+    {
+        var r = Make();
+        r.Home.Answer = (_, _) => throw new HttpRequestException("No route to host");
+        Assert.False(await r.Dj.ReadNowAsync(r.Me));
+        var st = r.Dj.Settings(r.Me); st.Chatty = DjChatty.Rare; r.Dj.Save(r.Me, st);
+        st = r.Dj.Settings(r.Me); st.Volume = 35; r.Dj.Save(r.Me, st);
+        now = now.Add(HomeDj.RefreshEvery).AddSeconds(1);
+        Assert.False(await r.Dj.ReadNowAsync(r.Me));   // still away: nothing is lost by trying
+        now = now.Add(HomeDj.RefreshEvery).AddSeconds(1);
+        lock (r.Home.Seen) r.Home.Seen.Clear();
+        r.Home.Answer = (q, body) => { var o = HomeSettings(); o["volume"] = q.Method == HttpMethod.Post ? 35 : 80; return Task.FromResult(Json(o)); };
+        Assert.True(await r.Dj.ReadNowAsync(r.Me));
+        var sent = Assert.Single(r.Home.Seen);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Contains("\"chatty\":\"rare\"", sent.Body); Assert.Contains("\"volume\":35", sent.Body);
+        Assert.Equal(35, r.Dj.Settings(r.Me).Volume);
+    }
+
+    [Fact]
     public async Task When_the_home_server_cant_be_reached_this_PCs_own_DJ_stands_in_and_says_so()
     {
         var r = Make();

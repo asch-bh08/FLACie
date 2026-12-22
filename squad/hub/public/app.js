@@ -193,7 +193,7 @@ function sitrep(s) {
   return at('idle') ? `${num(at('idle'))} free to start` : 'Everyone is stopped';
 }
 function drawHome() {
-  const s = state, total = (s.open ?? 0) + (s.done ?? 0), p = total ? s.done / total : 0;
+  const s = state, g = s.goal ?? s, total = (g.open ?? 0) + (g.done ?? 0), p = total ? g.done / total : 0;
   heroRing.set(p); text(heroPct, `${Math.floor(p * 100)}%`); text(heroNums, 'finished'); text($('#askline'), s.open === null ? 'The list has not arrived yet.' : counted(s)); drawParts();
   title($('#sitrep'), sitrep(s));
   const next = s.accounts.filter((a) => a.state === 'limit' && a.usage.resetsAt).sort((a, b) => a.usage.resetsAt.localeCompare(b.usage.resetsAt))[0];
@@ -223,7 +223,8 @@ function drawHome() {
   notes.working(s.accounts.filter((a) => a.state === 'working' && !a.offline).map((a) => [colour(a.id), a.feed ?? []]));
 }
 // Always say what is counted: the owner's asks, not steps or files.
-const counted = (s) => `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
+const share = (g) => `${Math.floor(100 * g.done / Math.max(1, g.done + g.open))}%`;
+const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${share(s.goal.app)}, the Hub and setup ${share({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
 let part = null, partKey = '';
 function drawParts() {
   const g = (board?.groups ?? []).map((x) => ({ name: x.name, n: x.items.length })).filter((x) => x.n), key = JSON.stringify([g, part]); if (key === partKey) return; partKey = key;
@@ -378,7 +379,7 @@ function drawList() {
   const box = $('#groups'), key = JSON.stringify([board, me.control, state?.done, state?.open, state?.accounts.map((a) => [a.label, a.item, a.state])]);
   if (key === drawn) return;
   drawn = key;
-  text($('#lmore'), board && state ? `${state.done} of your asks are finished so far. The top one is done next.` : ''); title($('#lcount'), board && state ? `${state.open} still open` : 'The list'); drawParts();
+  text($('#lmore'), board && state ? `${counted(state)}. The top one is done next.` : ''); title($('#lcount'), board && state ? `${state.open} still open` : 'The list'); drawParts();
   if (!board) return box.replaceChildren(el('p', { className: 'empty' }, 'The list shows up when its PC is on.'));
   const { groups, adds } = merged(), busy = new Map((state?.accounts ?? []).filter((a) => a.item && ['working', 'idle'].includes(a.state)).map((a) => [a.item, called(a)]));
   box.replaceChildren(
@@ -395,7 +396,7 @@ function row(i, at, g, busy) {
   const move = (before) => act('board', { op: 'reorder', id: i.id, before }), next = g.items;
   const r = el('div', { className: `item ${me.control ? '' : 'noctl'} ${i.gone ? 'gone' : ''} ${openItem === i.id ? 'open' : ''}` });
   r.dataset.id = i.id;
-  const txt = el('div', { className: 'txt' }, el('div', { className: 'words' }, i.name), el('div', { className: 'meta' }, el('span', {}, i.id), i.when && el('span', {}, i.when),
+  const txt = el('div', { className: 'txt' }, el('div', { className: 'words' }, i.name), el('div', { className: 'meta' }, el('span', {}, i.id), i.when && el('span', {}, i.when), i.parts && el('span', {}, `Web ${i.parts.web} of ${i.parts.of}, phone ${i.parts.phone} of ${i.parts.of}`),
     busy.has(i.id) ? el('span', { className: 'now' }, `${busy.get(i.id)} is on it`) : i.started && el('span', { className: 'now' }, 'Started'), i.tag && tag(i.tag), i.fail !== undefined && el('span', { className: 'fail' }, i.fail)));
   if (!me.control) { r.append(txt); return r; }
   const grip = iconBtn('grip', 'Drag to move', () => {}, 'plain grip');

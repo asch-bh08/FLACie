@@ -131,6 +131,12 @@ public sealed class Library
     /// <summary>Everything the first search would otherwise stop to work out (about a second for 13,000 songs on the server), done ahead in the background.</summary>
     public void WarmSearch() { if (Interlocked.Exchange(ref warmed, 1) == 1) return; _ = SearchOnce("a"); if (Songs.Count > 0) _ = OtherVersions(Songs[0]); }
 
+    /// <summary>The genres and the artists with the most songs, the biggest first: Radio's mixes. Counted once a library (every draw of Radio counted all songs twice, 3g1, 22 Dec).</summary>
+    public IReadOnlyList<string> TopGenres => topGenres ??= Biggest(Songs.Select(t => t.Genre));
+    public IReadOnlyList<string> TopArtists => topArtists ??= Biggest(Songs.Select(t => t.Artist));
+    static string[] Biggest(IEnumerable<string> names) => names.Where(n => n.Length > 0).GroupBy(n => n, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(60).ToArray();
+    string[]? topGenres, topArtists;
+
     int warmed;   // every page asks for this as it opens: once a library is enough (it ranked all 14,000 songs again on each page, 3y7)
 
     /// <summary>Every other copy and version of the song (same song whatever the mix or edit, same lead artist: <see cref="Matching.SongKey"/>)

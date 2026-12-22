@@ -157,10 +157,10 @@
     List<Seed> Seeds()
     {
         var res = new List<Seed>();
-        foreach (var g in Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(3))
-            res.Add(new(g.Key, Cap(g.Key) + " Radio", "From your " + g.Key + " and more like it"));
-        foreach (var a in Lib.Songs.GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0 && !g.Key.Contains("various", StringComparison.OrdinalIgnoreCase)).OrderByDescending(g => g.Count()).Take(3))
-            res.Add(new(a.Key, a.Key + " Radio", a.Key + " and artists like them"));
+        foreach (var g in Lib.TopGenres.Take(3))
+            res.Add(new(g, Cap(g) + " Radio", "From your " + g + " and more like it"));
+        foreach (var a in Lib.TopArtists.Where(a => !a.Contains("various", StringComparison.OrdinalIgnoreCase)).Take(3))
+            res.Add(new(a, a + " Radio", a + " and artists like them"));
         foreach (var (q, why) in new[] { ("GTA 6", "The game's stations, as fans list them"), ("Film soundtracks", "Big film scores and songs"), ("Workout", "Fast songs for the gym"), ("Chill", "Slow and easy") })
             if (res.All(r => !r.Query.Equals(q, StringComparison.OrdinalIgnoreCase))) res.Add(new(q, q + " Radio", why));
         return res;

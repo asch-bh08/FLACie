@@ -103,9 +103,10 @@ public static class RadioStations
     public static Station? FromLibrary(string query, IEnumerable<Track> songs, int take = 300)
     {
         static string[] W(string x) => SearchRank.Words(x.Replace('-', ' ').Replace('&', ' '));
+        var known = wordsOf.GetValue(songs, _ => new());
         var q = W(query);
         if (q.Length == 0) return null;
-        bool Has(string field) { var f = W(field); return q.All(w => f.Contains(w)); }
+        bool Has(string field) { if (field.Length == 0) return false; var f = known.GetOrAdd(field, W); return q.All(w => f.Contains(w)); }
         var hits = songs.Where(t => Has(t.Artist) || Has(t.AlbumArtist) || Has(t.Genre) || Has(t.Album)).ToList();
         if (hits.Count == 0) return null;
         // a steady mix: the same order for the same search and library, the artists taking turns
@@ -116,6 +117,9 @@ public static class RadioStations
             foreach (var g in mixed) if (i < g.Count && res.Count < take) res.Add(new WebTrack(g[i].Title, g[i].Artist, g[i].DurationMs));
         return new Station("radio:" + string.Join('-', q), Title(string.Join(' ', q), []) + " Radio", 0, res);
     }
+
+    // each name's words, worked out once for a library's songs and gone with them: every station went through every song's names again (3g1, 22 Dec)
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, System.Collections.Concurrent.ConcurrentDictionary<string, string[]>> wordsOf = new();
 
     /// <summary>The search a station was made for, from its id ("radio:gta-6" -> "gta 6").</summary>
     public static string SeedOf(string id) => id.StartsWith("radio:", StringComparison.Ordinal) ? id[6..].Replace('-', ' ') : "";

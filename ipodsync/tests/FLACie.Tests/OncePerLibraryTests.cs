@@ -26,6 +26,15 @@ public class OncePerLibraryTests
     }
 
     [Fact]
+    public void The_biggest_genres_and_artists_are_counted_once()
+    {
+        var lib = Make(500);
+        Assert.Equal(lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key), lib.TopGenres);
+        Assert.Equal(lib.Songs.GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key), lib.TopArtists);
+        Assert.Same(lib.TopGenres, lib.TopGenres); Assert.Same(lib.TopArtists, lib.TopArtists);
+    }
+
+    [Fact]
     public void A_moods_songs_are_the_ones_whose_genre_fits()
     {
         var lib = Make(500); var now = new DateTime(2026, 12, 22, 9, 0, 0, DateTimeKind.Utc);

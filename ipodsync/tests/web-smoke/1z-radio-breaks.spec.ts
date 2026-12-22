@@ -18,13 +18,20 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-/** Waits until FLACie Web has fingerprinted Lab 1 from its tune. It starts two minutes after the server does, then looks every five; asking for a song's
- *  shape, as every player does, starts it at once, so it does not matter how long the server has been up. */
-async function learned(page: Page, request: APIRequestContext) {
+/** Makes FLACie Web learn the library again from the tunes (anything learned from the plain mock sound goes), and waits until Lab 1 is in its index. It
+ *  starts two minutes after the server does, then looks every five; asking for a song's shape, as every player does, starts it at once, so it does not
+ *  matter how long the server has been up. Nothing may play meanwhile: it never reads files beside a song someone hears. */
+async function learn(page: Page, request: APIRequestContext) {
+  const dir = path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'fingerprints'), index = path.join(dir, 'index3.fp');
+  await request.get(`${MOCK}/__tunes?on=1`);
+  const read = async () => (await (await request.get(`${MOCK}/__tunes?on=1`)).json()).read.includes('h1');
+  let since = await read() ? 1 : 0;   // (an earlier test of this file may have done it)
+  if (!since) fs.rmSync(dir, { recursive: true, force: true });
   await expect.poll(async () => {
     await page.request.get('/api/wave?p=none&known=1');
-    return (await (await request.get(`${MOCK}/__tunes?on=1`)).json()).read.includes('h1');
-  }, { timeout: 240_000, intervals: [3000] }).toBe(true);
+    if (!since && await read()) since = Date.now();
+    return since > 0 && fs.existsSync(index) && fs.statSync(index).mtimeMs > since;
+  }, { timeout: 300_000, intervals: [2000] }).toBe(true);
 }
 
 // an ad break (the station names no song for 20 s) is covered with one of the songs it played, from the library, the DJ saying so, and the station
@@ -165,15 +172,10 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
   const kept = path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'lyrics'); fs.mkdirSync(kept, { recursive: true });
   const stamp = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00`;
   fs.writeFileSync(path.join(kept, '7F35C88038B3632FAB813BAFFFDEB4FF.lrc'), 'Jellyfin\t3\t\n' + Array.from({ length: 50 }, (_, i) => `[${stamp(i * 3)}]sync line ${i + 1}`).join('\n'));
-  // and the library's fingerprints from earlier runs (made from the plain mock sound), so they are made again from the tunes
-  try { fs.rmSync(path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'fingerprints'), { recursive: true, force: true }); } catch { /* in use: made from the tunes by an earlier test of this run */ }
-  await request.get(`${MOCK}/__tunes?on=1`);
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
-    // the library's fingerprints are made a couple of minutes after sign-in; Lab 1 has to be among them
-    await learned(page, request);
-    await page.waitForTimeout(8000);
+    await learn(page, request);
     await page.goto('/radio');
     const live = page.getByRole('list', { name: 'DAB stations' });
     await expect(live).toBeVisible({ timeout: 20_000 });
@@ -199,13 +201,10 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
 // owner, 17 Dec (2a9): "…": the station names nothing while a song plays. FLACie Web knows it by its sound and shows it.
 test('a song the station does not name is known by its sound and shown', async ({ page, request }) => {
   test.setTimeout(420_000);
-  try { fs.rmSync(path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'fingerprints'), { recursive: true, force: true }); } catch { /* in use: made from the tunes by an earlier test of this run */ }
-  await request.get(`${MOCK}/__tunes?on=1`);
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
-    await learned(page, request);
-    await page.waitForTimeout(8000);
+    await learn(page, request);
     await page.goto('/radio');
     const live = page.getByRole('list', { name: 'DAB stations' });
     await expect(live).toBeVisible({ timeout: 20_000 });

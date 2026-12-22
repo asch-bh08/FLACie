@@ -136,6 +136,8 @@ const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.allo
 let flakyFailed = false;
 const radioAsks = [], radioPlays = [];
 let noLyrics = new Set();
+// this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
+const wordless = 's40';
 const streamLog = [];
 const counts = { usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
@@ -366,6 +368,8 @@ http
       if (b.Username === 'revoked' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'revoked' }, AccessToken: 'dead-token' });
       // 'dropped': the tester's library under its own token, which /__revoke can drop
       if (b.Username === 'dropped' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'dropped' }, AccessToken: `mock-token-dropped-${++droppedSignIns}` });   // (a new token each sign-in, as Jellyfin gives)
+      // 'guessed': only 2-login.spec.ts signs in as this one, so the wrong passwords tried there hold nobody else up
+      if (b.Username === 'guessed' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'guessed' }, AccessToken: 'mock-token' });
       if (b.Username === 'listener' && b.Pw === 'pw') return json(res, 200, { User: listener, AccessToken: 'mock-token-listener' });
       return b.Username === 'tester' && b.Pw === 'pw' ? json(res, 200, { User: me, AccessToken: 'mock-token' }) : json(res, 401, { error: 'bad' });
     }
@@ -382,7 +386,7 @@ http
     }
     // every song has synced lyrics, a line every 0.6 s (Jellyfin's shape: Start in 100 ns ticks); the iPod desk writes them into its journal
     const lyricsM = /^\/Audio\/([^/]+)\/Lyrics$/.exec(p);
-    if (lyricsM && noLyrics.has(lyricsM[1])) return json(res, 404, {});
+    if (lyricsM && (lyricsM[1] === wordless || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
     // Meridian 7's lyrics have no times, as many files' do (3l4)
     if (lyricsM && lyricsM[1] === 's7') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
     if (lyricsM && tunes && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `sync line ${i + 1}` })) });   // 1s7: a line every 3 s

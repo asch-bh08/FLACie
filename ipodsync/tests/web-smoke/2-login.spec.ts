@@ -87,21 +87,21 @@ test('repeated wrong passwords are throttled', async ({ request }) => {
   expect(last).toMatch(/too many failed attempts/i);
 });
 
-// (last: it leaves "tester" guessed at from this address for ten minutes)
+// (a name of its own: it is refused from this address for ten minutes after, and every spec that came next on the same server signs in as "tester")
 test('a browser that signed in before is not held up by someone guessing at its name', async ({ page, request }) => {
   const signIn = async () => {
     await page.goto('/login');
     await page.locator('#jf-form summary').click();
-    await page.locator('#user').fill('tester');
+    await page.locator('#user').fill('guessed');
     await page.locator('#password').fill('pw');
     await page.locator('#jf-form button[type="submit"]').click();
     await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
   };
-  await signIn();   // this browser is now a known device for "tester" (a cookie only /auth sees)
+  await signIn();   // this browser is now a known device for "guessed" (a cookie only /auth sees)
   await page.request.post('/auth/logout', { maxRedirects: 0 });
   // someone else, from the same address, guesses at the name until it is refused there and every other try waits 16 s
   let last = '';
-  for (let i = 0; i < 12; i++) last = decodeURIComponent((await request.post('/auth/jellyfin', { form: { user: 'tester', password: 'guess' + i }, maxRedirects: 0 })).headers()['location'] ?? '');
+  for (let i = 0; i < 12; i++) last = decodeURIComponent((await request.post('/auth/jellyfin', { form: { user: 'guessed', password: 'guess' + i }, maxRedirects: 0 })).headers()['location'] ?? '');
   expect(last).toMatch(/too many failed attempts/i);
   const t0 = Date.now();
   await signIn();

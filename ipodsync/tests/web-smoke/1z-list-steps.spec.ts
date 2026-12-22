@@ -60,7 +60,7 @@ test('Home shows Autoplay\'s next songs when nothing is queued', async ({ page }
     await expect(async () => { await page.goto('/search?q=Velvet%201'); await expect(top).toBeVisible({ timeout: 8000 }); }).toPass({ timeout: 40_000 });
     await top.getByRole('button', { name: /^Play/ }).first().click();
     // held there: a test song lasts 3 s, and once Autoplay has gone on, its songs are the queue
-    await page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().click({ timeout: 10_000 });
+    await page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().evaluate((b) => (b as HTMLElement).click());   // (Now Playing may lie over the bar)
   });
   await expect(page.locator('.htri-list-head', { hasText: /Autoplay/ })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.htri-queue li.track').first()).toBeVisible();

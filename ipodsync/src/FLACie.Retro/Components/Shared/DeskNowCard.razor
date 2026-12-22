@@ -9,7 +9,7 @@
         {
             <b class="hand" data-np="title">@t.Title</b>
             <span data-np="artist">@t.Artist</span>
-            <span data-np="album">@(t.Year > 0 ? $"{t.Album} · {t.Year}" : t.Album)</span>
+            <span data-np="album">@t.Album@if (t.Year > 0) { <i class="np-year"> · @t.Year</i> }</span>
             <span class="np-format" data-np="format">@if (Format.Length > 0) { <b>@Codec</b> @Rest }</span>
         }
         else { <b class="hand">nothing playing</b> }

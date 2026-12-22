@@ -184,6 +184,23 @@ try {
     const rows = sh(`top -H -b -n 2 -d 10 -p ${pid()} -o %CPU,TID,CMD`, { quiet: true }).split('\n').map((l) => l.trim()).filter((l) => /^[\d.]+\s+\d+\s+\S/.test(l));
     console.log('  threads: ' + rows.slice(Math.floor(rows.length / 2)).sort((x, y) => parseFloat(y) - parseFloat(x)).slice(0, 7).join(' | '));
   }
+  // the buttons of headphones, a car or a watch, with the screen on, off, and off for a while
+  if (PARTS.includes('keys')) {
+    const st = () => Number(sh('dumpsys media_session', { quiet: true }).match(/package=app\.flacie[\s\S]*?state=PlaybackState \{state=[A-Z_]*\(?(\d)/)?.[1] ?? -1);
+    await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(4000);
+    const press = async (when, k, want) => {
+      if (st() === want) { sh(`cmd media_session dispatch ${want === 3 ? 'pause' : 'play'}`, { quiet: true }); await sleep(2500); }
+      const before = st(); sh('logcat -c', { quiet: true });
+      // (with the screen off 'input keyevent' goes to the app's window, not where a real button goes: the media session's own dispatch is what a headset uses)
+      sh(`cmd media_session dispatch ${k}`, { quiet: true }); let ms = 0; for (; ms < 6000 && st() !== want; ms += 500) await sleep(400);
+      check(`keys ${when}: ${k}`, st() === want, `state ${before} -> ${st()}`);
+      if (st() !== want) console.log(`    the mock answers: ${await fetch(`${MOCK}/System/Info/Public`).then((x) => x.ok, (e) => e.cause?.code ?? String(e))}; ${sh('dumpsys activity processes', { quiet: true }).match(/.*app\.flacie.*(?:fg|cch|prcp|svc|FGS).*/)?.[0]?.trim().slice(0, 150) ?? ''}\n` + sh('logcat -d -v time', { quiet: true }).split('\n').filter((l) => /MediaSession|FLACie(?!Cover|Gate)|blocked|firewall/i.test(l)).slice(-6).map((l) => '    ' + l.slice(0, 190)).join('\n'));
+    };
+    const all = async (when) => { for (const [k, w] of [['pause', 2], ['play', 3], ['play-pause', 2], ['headsethook', 3]]) await press(when, k, w); };
+    await all('screen on'); key('KEYCODE_SLEEP'); await sleep(3000); await all('screen off'); await sleep(60000); await all('screen off a minute');
+    key('KEYCODE_WAKEUP');
+  }
 } catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
 console.log(bad ? `${bad} failed` : 'all passed');
 process.exit(bad ? 1 : 0);

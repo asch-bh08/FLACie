@@ -144,7 +144,7 @@ if (both) {
     check(`${tab}: ${row} opens`, !!r && has(opened) && !h.some((x) => label(x) === tab && x.cy < 300), names().filter(Boolean).slice(0, 5).join(' | ')); shot(S('10-' + row.replace(/\W/g, '')));
     sh('input keyevent KEYCODE_BACK'); await sleep(1800);
   };
-  await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /./); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
+  await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /visuali[sz]er/i); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
   h = await dumpSure(); const home = h.find((x) => label(x) === 'Home' && x.cy > 2050); check('back in the app', !!home); if (home) { tapNode(home); await sleep(2500); } for (let i = 0; i < 6; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
 // 11. narrow phones

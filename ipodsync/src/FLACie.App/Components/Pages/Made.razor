@@ -65,7 +65,7 @@ else
         if (Lib.Songs.Count == 0) return null;
         var id = Uri.UnescapeDataString(Id);
         // a For You mix from Home (3d3): today's, from this person's listening, as the phone's mix page
-        if (id.StartsWith("foryou:")) return ForYouMixes.Find(Session, Lib, id["foryou:".Length..], DateTime.UtcNow) is { } fy
+        if (id.StartsWith("foryou:")) return ForYouMixes.Find(Session, Lib, id["foryou:".Length..], DateTime.UtcNow, AppHost.ListenLog(Session)) is { } fy
             ? new MadePlaylist(id, fy.Title, fy.Subtitle, fy.ArtKey, fy.Tracks.Select(t => t.Path).ToList()) : null;
         if (!id.StartsWith("web:")) return MadePlaylists.Find(MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow), id);
         // F23: a list from outside: the songs the library has, in the list's order

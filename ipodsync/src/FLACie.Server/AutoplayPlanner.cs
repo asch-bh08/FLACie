@@ -10,16 +10,17 @@ namespace FLACie.Server;
 /// </summary>
 public sealed class AutoplayPlanner(WebCatalog catalog, DownloadManager downloads, UserStateStore states, StorageGuard guard) : IAutoplayPlanner
 {
-    readonly ConcurrentDictionary<string, (DateTime At, List<CatalogSong> Songs)> cache = new();
+    readonly ConcurrentDictionary<string, (DateTime At, TimeSpan Keep, List<CatalogSong> Songs)> cache = new();
 
     public async Task<List<CatalogSong>> RelatedAsync(Track seed, CancellationToken ct = default)
     {
         var key = Matching.MatchKey(seed);
-        if (cache.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromMinutes(30)) return c.Songs;
-        List<CatalogSong> songs;
-        try { songs = await catalog.RelatedAsync(seed.Artist, seed.Title, 24, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { songs = []; }
+        if (cache.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < c.Keep) return c.Songs;
+        // a lookup that failed (offline, refused) is not "nothing goes with this song": asked again a minute later, not half an hour
+        List<CatalogSong> songs; var keep = TimeSpan.FromMinutes(30);
+        try { songs = await catalog.RelatedAsync(seed.Artist, seed.Title, 24, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { songs = []; keep = TimeSpan.FromMinutes(1); }
         if (cache.Count > 300) cache.Clear();
-        cache[key] = (DateTime.UtcNow, songs);
+        cache[key] = (DateTime.UtcNow, keep, songs);
         return songs;
     }
 

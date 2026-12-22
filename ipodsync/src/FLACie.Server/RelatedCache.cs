@@ -13,9 +13,13 @@ namespace FLACie.Server;
 /// </summary>
 public sealed class RelatedCache(DataPaths paths, Func<string, string, CancellationToken, Task<List<CatalogSong>>> fetch)
 {
-    static readonly TimeSpan Keep = TimeSpan.FromDays(7), FailedWait = TimeSpan.FromMinutes(10);
+    static readonly TimeSpan Keep = TimeSpan.FromDays(7), KeepPart = TimeSpan.FromDays(1), FailedWait = TimeSpan.FromMinutes(10);
     const int AtOnce = 4;
-    sealed record Entry(DateTime At, List<CatalogSong> Songs);
+    sealed record Entry(DateTime At, List<CatalogSong> Songs)
+    {
+        // only the artist's own songs: the lookup of who else their listeners play did not answer, so it is asked again sooner
+        public bool Old => DateTime.UtcNow - At > (Songs.DistinctBy(s => Matching.PrimaryArtist(s.Artist)).Count() > 1 ? Keep : KeepPart);
+    }
     readonly ConcurrentDictionary<string, Entry> kept = new();
     readonly ConcurrentDictionary<string, Task> fetching = new();
     // a lookup that failed is not tried again for ten minutes, and at most four run at once (a song asked for while all four are busy is looked up at a later Peek)
@@ -34,7 +38,7 @@ public sealed class RelatedCache(DataPaths paths, Func<string, string, Cancellat
     {
         var key = Matching.MatchKey(title, artist);
         var e = kept.TryGetValue(key, out var m) ? m : Load(key);
-        if ((e is null || DateTime.UtcNow - e.At > Keep) && !(failed.TryGetValue(key, out var until) && DateTime.UtcNow < until)) Refresh(key, artist, title);
+        if ((e is null || e.Old) && !(failed.TryGetValue(key, out var until) && DateTime.UtcNow < until)) Refresh(key, artist, title);
         return e?.Songs ?? [];
     }
 

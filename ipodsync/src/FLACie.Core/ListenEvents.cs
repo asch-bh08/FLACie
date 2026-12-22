@@ -26,3 +26,22 @@ public static class ListenClass
     /// <summary>At least 90 % of the song heard.</summary>
     public static bool IsFinish(ListenEvent e) => e.Kind == ListenKind.Play && e.Length > 0 && e.Heard >= e.Length * 0.9;
 }
+
+/// <summary>The songs a person said never to pick ("Never pick this song"), by their match keys. Whatever chooses songs for them (every shelf, mood and
+/// mix, Autoplay and what it fetches) leaves these out; a list of what was really played does not. Hearting the song later takes it back (3v1).</summary>
+public static class NeverPick
+{
+    static readonly HashSet<string> None = [];
+    // a log's list is never changed in place (a new event makes a new one), so what was worked out for it stays right
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<ListenEvent>, HashSet<string>> known = new();
+
+    public static IReadOnlySet<string> Of(IReadOnlyList<ListenEvent>? events) => events is null || events.Count == 0 ? None : known.GetValue(events, Work);
+
+    static HashSet<string> Work(IReadOnlyList<ListenEvent> events)
+    {
+        var res = new HashSet<string>();
+        foreach (var e in events.Where(e => e.Kind is ListenKind.ThumbDown or ListenKind.Heart).OrderBy(e => e.At))
+            if (e.Kind == ListenKind.ThumbDown) res.Add(Matching.MatchKey(e.Title, e.Artist)); else res.Remove(Matching.MatchKey(e.Title, e.Artist));
+        return res;
+    }
+}

@@ -123,8 +123,8 @@
 .ls-hint { color: var(--ink-2); font-size: 15px; }
 .ls-src { font-size: var(--k-type-meta); color: var(--ink-3); margin-top: 24px; }
 /* the lyrics' timing: Lyrics early / Lyrics late, the shift, another version's timing (6 Dec) */
-.ls-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
-.ls-sync-b { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink);
+.ls-sync { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+.ls-sync-b { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink);
   font: inherit; font-size: var(--k-type-meta); cursor: pointer; }
 .ls-sync-b:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .ls-sync-now { font-size: var(--k-type-meta); color: var(--ink-2); }

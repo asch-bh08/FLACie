@@ -4209,3 +4209,23 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const mouse = matchMedia("(hover: hover) and (pointer: fine)");
   document.addEventListener("scroll", e => { if (mouse.matches && e.target.classList?.contains("row-scroll")) at(e); }, { capture: true, passive: true });
 }
+
+// A page tapped while the signal is gone: the address changed and nothing else did, for up to half a minute, until the browser found out that the line
+// was dead (22 Dec, 3r3). After 2.5 s without an answer the connection's own notice says so; it goes with the first thing the server draws.
+(() => {
+  let timer = 0, watch = null;
+  const box = () => document.getElementById("components-reconnect-modal");
+  const done = () => { clearTimeout(timer); timer = 0; watch?.disconnect(); watch = null; box()?.classList.remove("rc-wait"); };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target || a.hasAttribute("download") || !document.getElementById("components-reconnect-modal")) return;
+    const to = new URL(a.href, location.href);
+    if (to.origin !== location.origin || (to.pathname === location.pathname && to.search === location.search)) return;
+    done();
+    const main = document.querySelector("main.content"); if (!main) return;
+    watch = new MutationObserver(done); watch.observe(main, { childList: true, subtree: true });
+    const title = document.querySelector("head title"); if (title) watch.observe(title, { childList: true, characterData: true, subtree: true });
+    timer = setTimeout(() => { if (location.pathname === to.pathname) box()?.classList.add("rc-wait"); else done(); }, 2500);
+  }, true);
+  addEventListener("pagehide", done);
+})();

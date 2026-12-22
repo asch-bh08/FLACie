@@ -1,10 +1,10 @@
 // The PCs: how busy they are, what is using them, and each account's share.
-import { $, ago, el, icon, ring, svg, text } from './ui.js';
+import { $, ago, btn, el, icon, ring, svg, text } from './ui.js';
 import { programs } from './links.js';
 import { letter, sign, who } from './people.js';
 
 const gb = (mb) => (mb >= 10240 ? `${Math.round(mb / 1024)} GB` : mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`), tone = (v) => (v === null ? 'none' : v >= 95 ? 'bad' : v >= 85 ? 'warn' : '');
-export function machines({ accounts, colour }) {
+export function machines({ accounts, colour, act = () => {}, control = () => false }) {
   let list = [], on = false; const cards = new Map(), at = (id) => accounts().findIndex((a) => a.id === id);
   const share = (id) => { for (const m of list) { const a = !m.off && m.accounts.find((x) => x.id === id); if (a) return [a.cpu !== null && `${Math.round(a.cpu)}% CPU`, a.memMb !== null && gb(a.memMb)].filter(Boolean).join(', ') || null; } return null; };
   const badge = (id) => { const a = accounts()[at(id)]; if (!a) return null; const s = sign(at(id), letter(who(a.label)[0])); s.style.setProperty('--c', colour(id)); return s; };
@@ -13,8 +13,8 @@ export function machines({ accounts, colour }) {
     return svg('svg', { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'The last 30 minutes: processor and memory' }, svg('path', { d: `M0 ${h - 1}H${w}M0 ${h / 2}H${w}`, class: 'grid' }), svg('path', { d: path(2), class: 'mem' }), svg('path', { d: path(1), class: 'cpu' }));
   }
   function make() {
-    const c = { name: el('h2'), sub: el('p', { className: 'soft' }), warn: el('div'), rings: el('div', { className: 'mrings' }), chart: el('div', { className: 'mchart' }), disks: el('div', { className: 'mdisks' }), acc: el('div', { className: 'maccs' }), top: el('ul', { className: 'mtopl' }), gauges: new Map() };
-    c.root = el('article', { className: 'mach' }, el('div', { className: 'mhd' }, c.name, c.sub), c.warn, c.rings, c.chart, el('p', { className: 'key' }, el('span', { className: 'cpu' }, 'Processor'), el('span', { className: 'mem' }, 'Memory'), el('span', {}, 'Last 30 minutes')), c.disks, c.acc, el('h3', {}, 'Using it most'), c.top); return c;
+    const c = { name: el('h2'), sub: el('p', { className: 'soft' }), warn: el('div'), rings: el('div', { className: 'mrings' }), chart: el('div', { className: 'mchart' }), disks: el('div', { className: 'mdisks' }), acc: el('div', { className: 'maccs' }), top: el('ul', { className: 'mtopl' }), own: el('div', { className: 'acts' }), gauges: new Map() };
+    c.root = el('article', { className: 'mach' }, el('div', { className: 'mhd' }, c.name, c.sub), c.warn, c.rings, c.chart, el('p', { className: 'key' }, el('span', { className: 'cpu' }, 'Processor'), el('span', { className: 'mem' }, 'Memory'), el('span', {}, 'Last 30 minutes')), c.disks, c.acc, c.own, el('h3', {}, 'Using it most'), c.top); return c;
   }
   function gauge(c, k, v, note) {
     let g = c.gauges.get(k); if (!g) { g = { r: ring('big'), note: el('small') }; g.pct = el('b'); g.r.mid.append(g.pct, el('small', {}, k)); g.root = el('div', {}, g.r.root, g.note); c.gauges.set(k, g); c.rings.append(g.root); }
@@ -30,6 +30,9 @@ export function machines({ accounts, colour }) {
       c.chart.replaceChildren(...(m.past.length > 1 ? [chart(m.past)] : []));
       c.disks.replaceChildren(...m.disks.map((d) => { const p = d.usedGb / d.totalGb, bar = el('i'); bar.style.transform = `scaleX(${Math.min(1, p)})`; return el('div', { className: tone(Math.round(p * 100)) }, el('span', {}, `Storage ${d.name}`), el('b', {}, `${Math.round(d.totalGb - d.usedGb)} GB free of ${Math.round(d.totalGb)} GB`), el('div', { className: 'bar' }, bar)); }));
       c.acc.replaceChildren(...m.accounts.map((a) => { const x = accounts()[at(a.id)], bar = el('i'), e = el('div', {}, badge(a.id), el('b', {}, x ? who(x.label)[0] : a.id), el('span', {}, share(a.id) ?? ''), el('div', { className: 'bar' }, bar)); bar.style.transform = `scaleX(${Math.min(1, (a.cpu ?? 0) / 100)})`; e.style.setProperty('--c', colour(a.id)); return e; }));
+      const here = accounts().filter((a) => a.pc !== m.host && (a.homes ?? []).some((h) => h.pc === m.host && h.on && h.state !== 'signed-out')), key = JSON.stringify([m.rest, m.off, control(), here.map((a) => [a.id, a.moving])]);
+      if (c.ownKey !== key) { c.ownKey = key; c.own.replaceChildren(...(!control() || m.off ? [] : [m.rest ? btn('play', 'Give it back to the accounts', () => act('rest', { pc: m.host, on: false })) : btn('pc', 'I want to use this PC', () => act('rest', { pc: m.host, on: true })),
+        ...(m.rest ? [] : here.map((a) => btn('swap', a.moving === m.host ? `${who(a.label)[0]} is on its way` : `Bring ${who(a.label)[0]} here`, () => act('move', { account: a.id, pc: m.host }))))])); }
       c.top.replaceChildren(...programs(m.top).map((p) => el('li', {}, badge(p.account) ?? el('i'), el('b', {}, p.name), el('span', {}, p.cpu === null ? '' : `${Math.round(p.cpu)}%`), el('span', {}, p.memMb === null ? '' : gb(p.memMb)))));
     }
   }

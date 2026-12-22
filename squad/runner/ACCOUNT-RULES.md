@@ -24,7 +24,9 @@ While you work
      Then fresh eyes: one helper (Sonnet) that did not build it, gets only the ask and the running app or its pictures, and lists what is slow, unclear, uneven or missing on web and phone. Fix that before the last ticks. A tiny fix may tick this with "none: <why>".
   5. Prove each part: `task.mjs tick <id> <number> web|phone "<proof>"`: the test, the walk, what you saw. "none: <why>" only where that side truly has no such thing.
   6. Land it, then `done.mjs`. It refuses while any part on either side is open. Never close an item with close-ask.py to get round it. Commit docs/tasks/<id>.json with the work.
-- One item at a time to the end. Waiting on a test or the emulator is the only reason to begin another, and then at most one.
+- Never sit waiting: while a test, build or emulator runs, you and your helpers build the next pieces from the top of the board (each its own worktree and files). Every piece still goes through all six steps before it is done.
+- Use the whole 5-hour limit, every time: the Hub tells you when you are behind and how many helpers to keep busy (that number replaces "up to 2" below). PCs come and go without warning: the Hub says which are on; push often, and give heavy work to a PC that is on, else to GitHub.
+- Phone walks: `node squad/test/check.mjs --walk "<name>-android.mjs" ... --no-wait` runs up to 6 at once on GitHub's emulators.
 - With three phone halves waiting, claim.mjs gives the main PC's accounts only those (`task.mjs waiting` lists them).
 - An item that really works (tested, with proof): tick it off at once with `node squad/board/done.mjs <id> "…"`. It works on every PC and the owner sees it ticked on the Hub within seconds. Part done is not done.
 - Commit small and often to squad/{id}, new files too, added by name (`git add <file>`, never `git add -A`): if you hit your limit another account carries on from your last push. Push your branch after each commit.

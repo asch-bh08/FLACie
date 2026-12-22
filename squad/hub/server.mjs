@@ -47,6 +47,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now });
   jarvis.away = () => report.words(); jarvis.finished = () => report.finished(); jarvis.outs = (from) => report.outs(from); jarvis.picks = () => picks.view();
   jarvis.newest = (id) => chats.open.get(id)?.items.findLast((x) => x.who === 'claude' && !x.sub)?.text;
+  squad.sizes = (h) => { const v = machines.all.get(h)?.v; return v && { name: v.name, cores: v.cpu.cores, gb: v.mem && Math.round(v.mem.totalMb / 1024) }; };
   jarvis.busy = () => machines.view().filter((m) => !m.off).flatMap((m) => m.warn.map((w) => `${m.name}: ${w}`));
   const sharers = () => Object.entries(squad.d.hosts).filter(([, h]) => h.can.includes('screens') && now() - h.seen < 60_000).map(([k]) => k);
   const pcs = () => Object.entries(squad.d.hosts).map(([host, h]) => ({ host, name: machines.all.get(host)?.v.name ?? host, on: now() - h.seen < 60_000, share: h.can.includes('screens'), phone: h.can.includes('phone') }));
@@ -108,6 +109,8 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/start': (b) => squad.start(which(b)),
     '/api/stop': (b) => squad.stop(which(b)),
     '/api/handover': (b) => squad.handOver(b.account),
+    '/api/move': (b) => squad.move(b.account, b.pc),
+    '/api/rest': (b) => squad.rest(b.pc, b.on === true),
     '/api/prompt': (b) => squad.ask(which(b), b.text),
     '/api/mode': (b) => squad.setMode(b.mode),
     '/api/board': (b) => squad.edit(b),

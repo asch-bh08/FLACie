@@ -108,7 +108,10 @@ export class Account {
     this.st.wanted = true; this.short = 0;
     if (this.st.state === 'limit' && !this.resetPassed()) { this.say('at its limit: starts by itself at the reset'); return false; }
     if (!this.child && !await this.checkLogin()) { this.say('not signed in yet'); return false; }
-    this.prompt(text ?? this.firstPrompt()); return true;
+    this.prompt(`${text ?? this.firstPrompt()}${this.where()}`); return true;
+  }
+  /** Which PCs are on, from the Hub's last answer. */
+  where() { return this.live ? `\n\n${this.live} Plan by that: heavy work (Gradle, emulators, Playwright) only on a PC that is on, else GitHub's machines (squad/test/check.mjs).` : '';
   }
   firstPrompt() {
     if (this.st.sessionId) return 'Carry on with the board.';
@@ -178,7 +181,7 @@ export class Account {
     if (!this.savedAt || this.now() - this.savedAt > 3000) { this.savedAt = this.now(); this.save(); }
   }
   /** Tracked work only (the repo is public: new files are the account's own job to add by name), scanned for secrets, to its own branch. */
-  async saveWork(why) {
+  async saveWork(why, to = this.st.branch) {
     const git = (...a) => run('git', a, { cwd: this.a.worktree });
     const branch = (await git('rev-parse', '--abbrev-ref', 'HEAD')).out.trim();
     if (branch !== this.st.branch) { this.say(`on ${branch}, not ${this.st.branch}: its work is not saved by itself`); return false; }
@@ -186,9 +189,9 @@ export class Account {
     const diff = await git('diff', 'HEAD');
     if (SECRET_RE.test(diff.out)) { this.say('its changes look like they hold a secret: not pushed'); return false; }
     if (diff.out.trim()) { await git('add', '-u'); const c = await git('commit', '-qm', `WIP ${this.a.id}${this.st.item ? ` ${this.st.item}` : ''}: ${why}`); if (!c.ok) { this.say(`could not save its work: ${oneLine(c.err, 120)}`); return false; } }
-    const p = await git('push', '-q', '--force-with-lease', 'origin', `HEAD:refs/heads/${this.st.branch}`);   // only ever its own branch
+    const p = await git('push', '-q', '--force-with-lease', 'origin', `HEAD:refs/heads/${to}`);   // only ever its own branch
     const extra = (await git('ls-files', '--others', '--exclude-standard')).out.split('\n').filter(Boolean).length;
-    this.say(p.ok ? `work saved on ${this.st.branch}${extra ? ` (${extra} new files only on this PC)` : ''}` : `could not push its work: ${oneLine(p.err, 120)}`);
+    this.say(p.ok ? `work saved on ${to}${extra ? ` (${extra} new files only on this PC)` : ''}` : `could not push its work: ${oneLine(p.err, 120)}`);
     return p.ok;
   }
   kill() {
@@ -203,10 +206,11 @@ export class Account {
     await this.saveWork('at its limit').catch(e => this.say(e.message));
     this.saving = false; this.st.state = 'limit'; this.save();   // reported only now, so the next account finds the work pushed
   }
-  async stop() {
+  /** standby = this account runs on another PC now: what lies here goes to a branch of its own, never over the newer work. */
+  async stop(standby = false) {
     this.st.wanted = false; this.queue = []; if (this.saving) return;
     const ran = !!this.child; this.saving = true; await this.kill();
-    if (ran) await this.saveWork('stopped').catch(e => this.say(e.message));
+    if (ran) await this.saveWork(standby ? 'was still running on a second PC' : 'stopped', standby ? `${this.st.branch}-${String(this.cfg.host).replace(/[^\w-]/g, '')}` : this.st.branch).catch(e => this.say(e.message));
     this.saving = false; if (!['signed-out', 'limit'].includes(this.st.state)) this.st.state = 'stopped'; this.save();
   }
   /** `pace: {from, until, start}` in the config spreads a week's limit out: true = ahead of that line (5 % slack), so no NEW turn yet. A running turn is never cut. */
@@ -222,7 +226,7 @@ export class Account {
     if (s.state === 'limit' && this.resetPassed()) {
       s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; this.say('its limit has reset'); this.save();
       if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
-      else if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.`);
+      else if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.${this.where()}`);
     }
     // no sign of life for 90 min inside one turn = hung (a long build is under an hour): start that chat again
     if (this.busy && this.child && now - Math.max(this.turnAt, Date.parse(s.lastActivity ?? 0) || 0) > 5400000) { this.say('hung for 90 minutes: restarted'); this.saving = true; await this.kill(); this.saving = false; this.queue = []; s.state = 'idle'; this.save(); this.prompt('You were restarted because nothing happened for 90 minutes: something you ran was hanging. Check git status, do not run that same command the same way again, and carry on.'); return; }
@@ -261,7 +265,7 @@ export class Runner {
     if (c.type === 'shot' && c.forAccount) return this.shotFor(c);
     const a = this.accounts.get(c.account); if (!a) return { ok: false, out: 'no such account here' };
     if (c.type === 'start') return { ok: await a.start() };
-    if (c.type === 'stop') { await a.stop(); return { ok: true }; }
+    if (c.type === 'stop') { await a.stop(c.standby === true); return { ok: true }; }
     if (c.type === 'nudge' && !a.busy && a.st.wanted && a.ahead()) { a.short = 0; return { ok: true, out: 'pacing its week: carries on by itself' }; }
     if (c.type === 'prompt' || c.type === 'nudge') { if (!c.text) return { ok: false, out: 'empty' }; return { ok: await a.start(String(c.text)) }; }
     if (c.type === 'takeover') {
@@ -362,7 +366,7 @@ export class Runner {
       if (!r.ok) throw new Error(`hub says ${r.status}`);
       const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks);
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
-      for (const a of this.accounts.values()) a.oneAtATime = j.mode === 'one-at-a-time';
+      for (const a of this.accounts.values()) { a.oneAtATime = j.mode === 'one-at-a-time'; a.live = typeof j.live === 'string' ? oneLine(j.live, 600) : ''; } this.elsewhere = Array.isArray(j.elsewhere) ? j.elsewhere : [];
       for (const c of j.commands ?? []) this.take(c);
       await this.sendChats(this.chats); await this.sendShots(); await this.sendChanges(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
     } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; this.watch([]); }
@@ -423,6 +427,8 @@ export class Runner {
     // one runner per PC: the port is the lock, so two can never drive the same account
     await new Promise((ok, no) => { this.lock = net.createServer(s => s.destroy()).once('error', () => no(new Error('the runner is already running on this PC'))).listen(this.cfg.lockPort ?? 47615, '127.0.0.1', ok); });
     console.log(`${iso()} runner up: ${[...this.accounts.keys()].join(', ')}`);
+    await this.sync();   // first: does the Hub run one of these on another PC now? (a PC that was switched off comes back)
+    for (const a of this.accounts.values()) if (this.elsewhere?.includes(a.a.id)) { a.st.wanted = false; a.save(); }
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
     this.machine = new Machine(this.cfg.host, () => [...this.accounts.values()].filter(a => a.child?.pid).map(a => [a.a.id, a.child.pid])); this.machine.start();
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);

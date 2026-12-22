@@ -31,6 +31,6 @@ export class Machines {
     for (const d of v.disks) if (d.usedGb / d.totalGb >= 0.95 || d.totalGb - d.usedGb < 10) out.push(`${d.name} is nearly full: ${left(d.totalGb, d.usedGb)} left.`);
     return out;
   }
-  view() { return [...this.all.values()].map(({ v, past }) => ({ ...v, off: this.now() - v.at > STALE * 2, warn: this.warn(v), past })).sort((a, b) => (a.name < b.name ? -1 : 1)); }
+  view() { return [...this.all.values()].map(({ v, past }) => ({ ...v, rest: !!this.squad.d.hosts[v.host]?.rest, off: this.now() - v.at > STALE * 2, warn: this.warn(v), past })).sort((a, b) => (a.name < b.name ? -1 : 1)); }
   tick() { for (const [k, m] of this.all) if (this.now() - m.v.at > HALF) { this.all.delete(k); this.squad.onChange(); } }
 }

@@ -86,7 +86,7 @@ async function onEmulators() {
     git(['push', '-q', '--force', 'origin', `${sha}:refs/heads/walk/${account}`]);   // earlier walks go on: nothing cancels them
     fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...old, [id]: sha }));
   }
-  for (let i = 0; i < 20 && !r; i++) { r = await find(`walk/${account}`, sha, 'phone-walk.yml'); if (!r) await sleep(4000); }
+  for (let i = 0; i < 20 && !r; i++) { r = await find(`walk/${account}`, sha, 'phone-walk.yml').catch((e) => { if (/404/.test(e.message)) return null; throw e; }); if (!r) await sleep(4000); }
   if (!r) throw new Refused('GitHub did not start the walk', 2);
   if (flag('no-wait') && r.status !== 'completed') { console.log(`walking: ${r.html_url}`); return 0; }
   for (const end = Date.now() + 80 * 60000; r.status !== 'completed'; ) { if (Date.now() > end) throw new Refused(`still walking: ${r.html_url}`, 2); await sleep(30000); r = await api(`repos/${SLUG}/actions/runs/${r.id}`); }

@@ -447,7 +447,7 @@ $('#add textarea').maxLength = 500;
 let tab = 'home', mind = null, mounting = 0;
 const goTo = (p) => { const h = p ? `brain/${encodeURI(p)}` : 'brain'; if (location.hash.slice(1) !== h) location.hash = h; };
 const openChat = (id, sub, quiet) => { const h = id ? `#chat/${id}${sub ? `/${sub}` : ''}` : '#chat'; if (quiet) { history.replaceState(null, '', h); route(); } else location.hash = h; };
-const pcs = machines({ accounts: () => state?.accounts ?? [], colour }), share = pcs.share;
+const pcs = machines({ accounts: () => state?.accounts ?? [], colour, act: (...x) => act(...x), control: () => !!me.control }), share = pcs.share;
 const notes = brain({ api, goTo, can: () => !!me.control, toast, loaded: () => mind?.update?.(), marks: (ids) => mind?.mark?.(ids) });
 // The brain is its own part (brain3d.js): it asks for what it shows, and says what was tapped.
 async function brainOn(on) {

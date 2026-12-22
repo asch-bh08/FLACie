@@ -354,8 +354,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     /// <summary>Joins this tab to the account's Connect: remote commands drive the tab that last played (or the first one open).</summary>
-    public void Bind(Connect c) { connect = c; if (c.Host is null or PlayerState { Away: true }) c.Host = this; }
-    /// <summary>This player's page has lost its line (a closed tab, a phone asleep): another page open on the account may answer for it.</summary>
+    public void Bind(Connect c) { connect = c; c.Offer(this); }
     public bool Away { get; set; }
 
     async Task Load(bool autoplay, double startAt = 0)
@@ -1472,7 +1471,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public ValueTask DisposeAsync()
     {
         FlushPlay();   // the tab was closed: what was heard of the song playing still counts
-        if (connect is not null && ReferenceEquals(connect.Host, this)) connect.Host = null;
+        connect?.Withdraw(this);
         self?.Dispose();
         return ValueTask.CompletedTask;
     }

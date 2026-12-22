@@ -51,6 +51,25 @@ public sealed class Connect : IDisposable
     public JellyfinClient Client => jf;
     public UserSession User => user;
 
+    /// <summary>Another page answers for this account now (a reload, the playing tab closed).</summary>
+    public event Action<IPlayerHost>? HostTaken;
+    readonly List<IPlayerHost> pages = [];   // every page open on the account, in the order they came
+
+    /// <summary>A page is open: it answers for this account when no other does, or the one that did has lost its line.</summary>
+    public void Offer(IPlayerHost page)
+    {
+        lock (pages) if (!pages.Contains(page)) pages.Add(page);
+        if (Host is null or { Away: true }) Host = page;
+    }
+
+    /// <summary>A page is gone: another one still open answers from now on (the newest), so music sent here still plays.</summary>
+    public void Withdraw(IPlayerHost page)
+    {
+        IPlayerHost? next;
+        lock (pages) { pages.Remove(page); next = pages.LastOrDefault(p => !p.Away); }
+        if (ReferenceEquals(Host, page)) Host = next;
+    }
+
     /// <summary>The player this account's remote commands drive (the tab that last played something).</summary>
     public IPlayerHost? Host
     {
@@ -62,6 +81,7 @@ public sealed class Connect : IDisposable
             host = value;
             if (host is not null) host.Changed += OnHostChanged;
             OnHostChanged();
+            if (host is not null) HostTaken?.Invoke(host);
         }
     }
 

@@ -34,7 +34,7 @@ public sealed class Jam : IPlayInterceptor
     /// <summary>A short message for the user ("Sam joined the Jam").</summary>
     public event Action<string>? Notice;
 
-    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; }
+    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; connect.HostTaken += MoveTo; }
 
     JellyfinAccount Account => connect.User.Jellyfin!;
     long ServerNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Interlocked.Read(ref offsetMs);
@@ -77,6 +77,18 @@ public sealed class Jam : IPlayInterceptor
     }
 
     public async Task LeaveAsync() { try { await Send("/SyncPlay/Leave", null); } catch { } Left(); }
+
+    /// <summary>The page the Jam played on was reloaded or closed, or another one took over: the Jam moves to the page that answers now. Joining the group one is
+    /// already in makes Jellyfin tell its queue and place again, so the new page loads the song and falls in with the others.</summary>
+    void MoveTo(IPlayerHost page)
+    {
+        if (GroupId is not { } id || joinedHost is null || ReferenceEquals(joinedHost, page)) return;
+        var old = joinedHost;
+        old.Interceptor = null; old.OnAutoAdvance = null; joinedHost = null;
+        command?.Cancel();
+        lock (gate) playlist = [];   // (nothing is loaded on the new page yet)
+        _ = Task.Run(async () => { if (!old.Away) try { await old.PauseAsync(); } catch (Exception) { } await JoinAsync(new JamGroup(id, GroupName, People)); });
+    }
 
     void Left()
     {

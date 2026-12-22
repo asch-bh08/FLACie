@@ -19,13 +19,18 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
 {
     const string Lrclib = "https://lrclib.net/api";
     static readonly TimeSpan MissFor = TimeSpan.FromDays(7);
-    readonly Dictionary<string, Lyrics?> mem = [];
+    // the last songs' words, at most [MemMost]: the rest are read from the disk again. A song without any is looked at again after an hour (the disk says when to ask)
+    readonly Dictionary<string, (DateTime At, Lyrics? L)> mem = [];
+    const int MemMost = 400;
+    static readonly TimeSpan MemMiss = TimeSpan.FromHours(1);
+    /// <summary>How many songs' words are held in memory (for tests).</summary>
+    public int Held { get { lock (mem) return mem.Count; } }
 
     public async Task<Lyrics?> GetAsync(Track t, JellyfinAccount? account, CancellationToken ct = default)
     {
         Directory.CreateDirectory(cacheDir);
         var key = Key(t);
-        lock (mem) if (mem.TryGetValue(key, out var hit)) return hit;
+        lock (mem) if (mem.TryGetValue(key, out var hit) && (hit.L is not null || DateTime.UtcNow - hit.At < MemMiss)) return hit.L;
         var file = Path.Combine(cacheDir, key + ".lrc");
         Lyrics? result;
         if (File.Exists(file) && File.ReadAllText(file) is var cached)
@@ -52,7 +57,11 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
             // LRCLIB trouble meant "no lyrics" for that song for a week)
             if (result is null && ask.Unanswered) return null;
         }
-        lock (mem) mem[key] = result;
+        lock (mem)
+        {
+            mem[key] = (DateTime.UtcNow, result);
+            if (mem.Count > MemMost) foreach (var old in mem.OrderBy(x => x.Value.At).Take(MemMost / 4).Select(x => x.Key).ToList()) mem.Remove(old);
+        }
         return result;
     }
 

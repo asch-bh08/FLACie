@@ -36,7 +36,10 @@ test.describe.serial('server load', () => {
     expect(c.item, 'single-song reads').toBeLessThan(10);
     expect(load.jellyfinCallsSinceStart.items - itemsBefore, 'library pages and deltas asked for since this test began').toBeLessThan(12);
     // the songs the bulk read could not tell are left alone for an hour instead of five minutes
-    expect(load.backingOff).toBeGreaterThanOrEqual(1);
+    // (an earlier spec may have played the one song the bulk read cannot tell, and then it is known: so every song is counted, each one known or waiting)
+    const songs = (await (await request.get('/api/account', { headers: { 'X-Emby-Token': 'mock-token' } })).json()).songs as number;
+    expect(songs).toBeGreaterThan(39);
+    expect(load.indexed + load.backingOff, 'every song is known or left alone for a while').toBe(songs);
     expect(load.desktopShell).toBe(false);
   });
 

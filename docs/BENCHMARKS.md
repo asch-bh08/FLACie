@@ -43,7 +43,7 @@ The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Comp
 | Search: the server answers | 508 ms | **294 ms** | one search was worked out three times a page |
 | Search: results seen, 800 songs | 892 ms | **806 ms** | they came, went and came again as the page went live |
 | Radio: the server answers | 107 ms | **5 ms** (it was 296 on 22 Dec) | the first drawing waited for mixes to be made |
-| Tap a song to sound | 292 ms (257 to 310) | 312 ms (306 to 333) | not found: about 20 ms |
+| Tap a song to sound, timed inside the page | first 185 ms, later 133 ms | first 185 ms, later **105 ms** | not slower: the test's own press from outside takes 3 to 10 ms longer |
 
 "Search drawn" still reads higher (848 to 1,264 ms): it is the time of the last text a little bigger than the one before, not of the results.
 

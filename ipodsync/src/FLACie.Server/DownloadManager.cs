@@ -20,7 +20,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     sealed class Jobs
     {
         public readonly List<DownloadJob> List = [];
-        public readonly Dictionary<string, (Task<DownloadResult> Task, DownloadJob? Job)> InFlight = [];
+        public readonly Dictionary<string, Flight> InFlight = [];
         public readonly Dictionary<string, DateTime> Failed = [];
         public readonly RecentKeys Succeeded = new(500);
         /// <summary>For the tags under songs (see <see cref="DownloadManager.StatusOf"/>): the song downloads running now, and when each song last finished or failed
@@ -34,6 +34,36 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         public void Raise() => Changed?.Invoke();
     }
     readonly ConditionalWeakTable<UserSession, Jobs> table = new();
+
+    /// <summary>One song on its way, shared by everyone who asked for it (a tap, an import, Autoplay). It stops only when all of them gave up, and
+    /// one that waits its turn in a list starts at once when someone taps it (<see cref="Hurry"/>).</summary>
+    sealed class Flight(DownloadJob job)
+    {
+        public readonly DownloadJob Job = job;
+        public readonly CancellationTokenSource Stop = new();
+        public readonly TaskCompletionSource Hurry = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<DownloadResult> Task = null!;
+        int wanted;
+
+        /// <summary>One more who wants it. Under the InFlight lock; the answer comes at once as "Cancelled" when [ct] is.</summary>
+        public Task<DownloadResult> Join(Jobs jobs, CancellationToken ct)
+        {
+            wanted++;
+            return ct.CanBeCanceled ? Until(jobs, ct) : Task;
+        }
+
+        async Task<DownloadResult> Until(Jobs jobs, CancellationToken ct)
+        {
+            var left = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var _ = ct.Register(() =>
+            {
+                bool last; lock (jobs.InFlight) last = --wanted == 0;
+                if (last) Stop.Cancel();
+                left.TrySetResult();
+            });
+            return await System.Threading.Tasks.Task.WhenAny(Task, left.Task) == Task ? await Task : new(false, [], "Cancelled");
+        }
+    }
 
     /// <summary>What a background fetch came to: the songs now playable (empty when Lidarr took it, which arrives through the next library scan).</summary>
     public sealed record DownloadResult(bool Ok, IReadOnlyList<Track> Tracks, string Message);
@@ -271,8 +301,10 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         if (!Allowed) return;
         // asked for from search: the cover it was shown with stays its cover (a playlist's songs fetched as interest shows were not shown with one)
         if (kind == "Search") DownloadCovers.Current?.Remember(song.Title, song.Artist, song.ArtUrl);
-        Run(s, Add(s, $"{song.Title} · {song.Artist}{(hiRes ? " (Hi-Res)" : "")}", song.ArtUrl, kind, song.Artist, song.Title, song.Album, song.DurationMs),
-            (c, on) => hiRes ? c.DownloadHiResAsync(song.Artist, song.Title, song.Album, song.ArtUrl, song.DurationMs, on, default, fallbackToNormal) : c.DownloadAsync(song.Artist, song.Title, song.Album, song.ArtUrl, song.DurationMs, on));
+        // asked for twice (a double tap, the web and the phone, a list and a tap) it is one download; a Hi-Res copy by hand is one of its own
+        if (!hiRes) { Begin(s, kind, song.Artist, song.Title, song.Album, song.ArtUrl, song.DurationMs, default, DownloadMode.Quick, byHand: true, inTurn: OfAList(kind)); return; }
+        Run(s, Add(s, $"{song.Title} · {song.Artist} (Hi-Res)", song.ArtUrl, kind, song.Artist, song.Title, song.Album, song.DurationMs),
+            (c, on) => c.DownloadHiResAsync(song.Artist, song.Title, song.Album, song.ArtUrl, song.DurationMs, on, default, fallbackToNormal));
     }
 
     /// <summary>The song at a SoundCloud or YouTube link (owner, 8 Nov), as a Search download; its artist and title come from the page.</summary>
@@ -297,7 +329,11 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
 
     // ---- trying a failed download again ----
 
-    static readonly SemaphoreSlim RetryTurn = new(3);
+    // a list or Retry all can start dozens at once; slskd and the file mover time out when asked for that much together, so they go through three at a time
+    readonly SemaphoreSlim listTurn = new(3);
+    public const string WaitingTurn = "Waiting for its turn…";
+    /// <summary>A whole list's songs, fetched for later. Anything else is one song somebody wants, or paced by whoever asks (an import, the charts).</summary>
+    static bool OfAList(string kind) => kind is "Playlist" or "Shared";
 
     /// <summary>True when this failed record can be asked for again (a song: a whole album can't be rebuilt from the log).</summary>
     public static bool CanRetry(DownloadRecord r) => !r.Done && !r.IsAlbum && r.Kind != RemixKind && r.Title.Length > 0 && r.Artist.Length > 0;
@@ -307,14 +343,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     {
         if (!Allowed || !CanRetry(r) || JobFor(s, r.Artist, r.Title) is { Finished: false }) return false;
         var j = For(s); lock (j.Failed) j.Failed.Remove(Key(r.Artist, r.Title));
-        var job = Add(s, r.Label, r.ArtUrl, r.Kind == "Autoplay" ? "Autoplay" : "Search", r.Artist, r.Title, r.Album, r.DurationMs);
-        Run(s, job, async (c, on) =>
-        {
-            // Retry all can start dozens at once; slskd and the file mover time out when asked for that much together, so they go through three at a time
-            on(new(DownloadStage.Requested, "Waiting for its turn…"));
-            await RetryTurn.WaitAsync();
-            try { await c.DownloadAsync(r.Artist, r.Title, r.Album, r.ArtUrl, r.DurationMs, on); } finally { RetryTurn.Release(); }
-        });
+        Begin(s, r.Kind == "Autoplay" ? "Autoplay" : "Search", r.Artist, r.Title, r.Album, r.ArtUrl, r.DurationMs, default, DownloadMode.Quick, byHand: true, inTurn: true);
         return true;
     }
 
@@ -345,8 +374,9 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     public bool RecentlyFailed(UserSession s, string artist, string title)
     {
         var j = For(s);
-        lock (j.Failed) return j.Failed.TryGetValue(Key(artist, title), out var at) && DateTime.UtcNow - at < TimeSpan.FromHours(6);
+        lock (j.Failed) return j.Failed.TryGetValue(Key(artist, title), out var at) && DateTime.UtcNow - at < FailedFor;
     }
+    static readonly TimeSpan FailedFor = TimeSpan.FromHours(6);
 
     /// <summary>Fetches one song for [kind] and tells when it is done. A song already on its way is shared, not fetched twice.</summary>
     Task IDownloads.FetchSongAsync(UserSession s, string kind, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct) => FetchAsync(s, kind, artist, title, album, artUrl, durationMs, ct);
@@ -354,38 +384,46 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     /// <param name="mode">Quick (every source at once, the first playable copy plays) or Hi-Res (Hi-Res copies only, quick when there is none): the
     /// fetch ahead for songs further down a queue, Autoplay's look-ahead, imports and charts ask for Hi-Res, since nobody is waiting on them this minute.</param>
     public Task<DownloadResult> FetchAsync(UserSession s, string kind, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct = default, DownloadMode mode = DownloadMode.Quick) =>
-        Begin(s, kind, artist, title, album, artUrl, durationMs, ct, mode).Task;
+        Begin(s, kind, artist, title, album, artUrl, durationMs, ct, mode, inTurn: OfAList(kind)).Task;
 
     /// <summary>Starts fetching one song and hands back its job, so its progress can be followed by id (the phone's POST /api/download). A song already on
     /// its way gives the job that is fetching it. Null while downloads are off.</summary>
     public DownloadJob? Start(UserSession s, string kind, string artist, string title, string album, long durationMs, DownloadMode mode) =>
         Begin(s, kind, artist, title, album, null, durationMs, default, mode).Job;
 
-    (Task<DownloadResult> Task, DownloadJob? Job) Begin(UserSession s, string kind, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct, DownloadMode mode)
+    /// <param name="byHand">A person asked for this song: it is fetched whatever it looks like, and again when it was fetched before.</param>
+    /// <param name="inTurn">One of many: it waits its turn, unless someone asks for it on its own meanwhile.</param>
+    (Task<DownloadResult> Task, DownloadJob? Job) Begin(UserSession s, string kind, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct, DownloadMode mode, bool byHand = false, bool inTurn = false)
     {
         if (!Allowed) return (Task.FromResult(new DownloadResult(false, [], OffMessage)), null);
         // FLACie never fetches something that isn't music by itself (a list someone opened, Autoplay): nine clips of a film did (owner, 13 Nov).
         // Asked for by hand, it is fetched
-        if (kind is "Playlist" or "Autoplay" && !MusicCheck.LooksLikeSong(title, artist))
+        if (!byHand && kind is "Playlist" or "Autoplay" && !MusicCheck.LooksLikeSong(title, artist))
             return (Task.FromResult(new DownloadResult(false, [], "Not fetched by itself: it doesn't look like music")), null);
         var j = For(s); var key = Key(artist, title);
         lock (j.InFlight)
         {
-            if (kind == "Autoplay" && j.Succeeded.Contains(key)) return (Task.FromResult(new DownloadResult(true, [], "Fetched recently")), null);
-            if (j.InFlight.TryGetValue(key, out var running)) return running;
+            if (!byHand && kind == "Autoplay" && j.Succeeded.Contains(key)) return (Task.FromResult(new DownloadResult(true, [], "Fetched recently")), null);
+            if (j.InFlight.TryGetValue(key, out var running) && !running.Stop.IsCancellationRequested)
+            {
+                if (!inTurn) running.Hurry.TrySetResult();
+                return (running.Join(j, ct), running.Job);
+            }
             // the job is there before this returns, so whoever started it can follow it by id at once
             var job = Add(s, $"{title} · {artist}", artUrl, kind, artist, title, album, durationMs);
-            var task = Task.Run(() => FetchCore(s, j, job, artist, title, album, artUrl, durationMs, ct, mode));
-            j.InFlight[key] = (task, job);
-            _ = task.ContinueWith(_ => { lock (j.InFlight) j.InFlight.Remove(key); });
-            return (task, job);
+            var flight = new Flight(job);
+            flight.Task = Task.Run(() => FetchCore(s, j, job, artist, title, album, artUrl, durationMs, flight.Stop.Token, mode, inTurn, flight.Hurry.Task));
+            j.InFlight[key] = flight;
+            _ = flight.Task.ContinueWith(_ => { lock (j.InFlight) if (j.InFlight.TryGetValue(key, out var now) && now == flight) j.InFlight.Remove(key); });
+            return (flight.Join(j, ct), job);
         }
     }
 
-    async Task<DownloadResult> FetchCore(UserSession s, Jobs jobs, DownloadJob job, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct, DownloadMode mode)
+    async Task<DownloadResult> FetchCore(UserSession s, Jobs jobs, DownloadJob job, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct, DownloadMode mode, bool inTurn, Task hurry)
     {
-        var coordinator = new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long"));
-        var got = new List<Track>(); string last = "";
+        // (a list, an import, the charts, the fetch ahead: nobody waits for it, so it leaves room at each source for a song somebody does)
+        var coordinator = new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long"), wanted: inTurn || mode == DownloadMode.HiRes ? hurry : null);
+        var got = new List<Track>(); string last = ""; var turn = false;
         // how long each step takes, in the log (owner, 8 Dec: "…": where it goes, not guessed)
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try
@@ -397,13 +435,20 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
                 if (st.NewTracks is { Count: > 0 } t) { got.AddRange(t); s.AddDownloaded(t); NoteDone(jobs, t); }
                 jobs.Raise();
             }
+            if (inTurn) { job.Apply(new(DownloadStage.Requested, WaitingTurn)); jobs.Raise(); turn = await SourceTurns.OrHurry(listTurn, hurry, ct); }
             if (mode == DownloadMode.HiRes) await coordinator.DownloadHiResAsync(artist, title, album, artUrl, durationMs, On, ct);
             else await coordinator.DownloadAsync(artist, title, album, artUrl, durationMs, On, ct);
         }
         catch (OperationCanceledException) { job.Apply(new(DownloadStage.Failed, "Cancelled")); Finish(s, job, jobs); return new(false, [], "Cancelled"); }
         catch (Exception e) { job.Apply(new(DownloadStage.Failed, e.Message)); last = e.Message; }
+        finally { if (turn) listTurn.Release(); }
         if (!job.Finished) job.Apply(new(DownloadStage.Failed, "Stopped"));
-        if (job.Stage == DownloadStage.Failed && got.Count == 0) lock (jobs.Failed) jobs.Failed[Key(artist, title)] = DateTime.UtcNow;
+        if (job.Stage == DownloadStage.Failed && got.Count == 0) 
+            lock (jobs.Failed)
+            {
+                if (jobs.Failed.Count >= 2000) foreach (var old in jobs.Failed.Where(f => DateTime.UtcNow - f.Value > FailedFor).Select(f => f.Key).ToList()) jobs.Failed.Remove(old);
+                jobs.Failed[Key(artist, title)] = DateTime.UtcNow;
+            }
         Finish(s, job, jobs);
         jobs.Raise();
         return new(job.Stage == DownloadStage.Done, got, last);

@@ -26,7 +26,7 @@ public sealed class ShareStore(string dir)
             var id = RandomNumberGenerator.GetString(Alphabet, 10);
             var file = Path.Combine(dir, id + ".json");
             if (File.Exists(file) && tries < 5) continue;
-            File.WriteAllText(file, JsonSerializer.Serialize(share));
+            SafeFile.Write(file, JsonSerializer.Serialize(share));
             return id;
         }
     }

@@ -117,7 +117,7 @@ public sealed partial class CloudflareVoice
         cfg.Version = ConfigVersion;
         cfg.Voice = NormVoice(cfg.Voice); cfg.CapPercent = Math.Clamp(cfg.CapPercent, 0, 100);
         if (migrate)
-            try { File.WriteAllText(file, JsonSerializer.Serialize(cfg)); log.LogInformation("DJ voice settings moved to version {Version}: voice {Voice}", ConfigVersion, cfg.Voice); }
+            try { SafeFile.Write(file, JsonSerializer.Serialize(cfg)); log.LogInformation("DJ voice settings moved to version {Version}: voice {Voice}", ConfigVersion, cfg.Voice); }
             catch (Exception e) { log.LogWarning("Saving the DJ voice settings failed: {Kind}", e.GetType().Name); }
     }
 
@@ -168,7 +168,7 @@ public sealed partial class CloudflareVoice
             cfg.AccountId = new string(cfg.AccountId.Where(char.IsAsciiLetterOrDigit).ToArray());
             cfg.Voice = NormVoice(cfg.Voice); cfg.CapPercent = Math.Clamp(cfg.CapPercent, 0, 100); cfg.Token = token; cfg.Version = ConfigVersion;
             Interlocked.Exchange(ref failedTicks, 0); Volatile.Write(ref failedRun, 0);   // a new token or account is worth trying at once
-            try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, JsonSerializer.Serialize(cfg)); } catch (Exception e) { log.LogWarning("Saving the DJ voice settings failed: {Kind}", e.GetType().Name); }
+            try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); SafeFile.Write(file, JsonSerializer.Serialize(cfg)); } catch (Exception e) { log.LogWarning("Saving the DJ voice settings failed: {Kind}", e.GetType().Name); }
         }
     }
 
@@ -190,7 +190,7 @@ public sealed partial class CloudflareVoice
     public (int Said, double Used) SoFar { get { lock (gate) { Roll(); return (usage.Said, usage.Neurons); } } }
 
     /// <summary>A line was handed out with a clip.</summary>
-    public void CountSaid() { lock (gate) { Roll(); usage.Said++; try { File.WriteAllText(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { } } }
+    public void CountSaid() { lock (gate) { Roll(); usage.Said++; try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { } } }
 
     /// <summary>A whole line costing [cost] leaves room for the pooled lines still to come today (<see cref="DjBudget.WholeAllowed"/>).</summary>
     public bool WholeAllowed(double cost, int? localHour) { lock (gate) { Roll(); return DjBudget.WholeAllowed(Cap, usage.Neurons, usage.Said, localHour, cost); } }
@@ -213,7 +213,7 @@ public sealed partial class CloudflareVoice
         {
             Roll();
             if (made) usage.Lines++; else usage.Neurons = Math.Max(0, usage.Neurons - n);
-            try { File.WriteAllText(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
+            try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
         }
     }
 
@@ -240,7 +240,7 @@ public sealed partial class CloudflareVoice
             Roll();
             if (usage.Checks + neurons > CheckCap || usage.Neurons + neurons > Cap) return false;
             usage.Checks += neurons;
-            try { File.WriteAllText(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
+            try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
             return true;
         }
     }
@@ -270,7 +270,7 @@ public sealed partial class CloudflareVoice
         finally
         {
             // a call that never reached Cloudflare costs nothing
-            lock (gate) { Roll(); if (!heard) usage.Neurons = Math.Max(0, usage.Neurons - cost); try { File.WriteAllText(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { } }
+            lock (gate) { Roll(); if (!heard) usage.Neurons = Math.Max(0, usage.Neurons - cost); try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { } }
         }
     }
 
@@ -432,7 +432,7 @@ public sealed partial class CloudflareVoice
             {
                 Roll();
                 usage.Neurons = Math.Max(0, usage.Neurons - cost + spent);
-                try { File.WriteAllText(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
+                try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
             }
         }
     }

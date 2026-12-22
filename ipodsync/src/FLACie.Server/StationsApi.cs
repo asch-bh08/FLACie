@@ -52,7 +52,8 @@ public static class StationsApi
                         var news = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                         void Moved() => news.TrySetResult();
                         st.Moved += Moved;
-                        try { await Task.WhenAny(news.Task, Task.Delay((int)Math.Clamp(view.Song.DurationMs - view.PositionMs + 50, 50, HoldMs), ctx.RequestAborted)); }
+                        // looked at once more now that it hears of news: a vote just before that is not missed
+                        try { if (st.Look(me, StationPlayer.Clock()) is var l && l.Turn == view.Turn && l.Ask?.Id == view.Ask?.Id) await Task.WhenAny(news.Task, Task.Delay((int)Math.Clamp(view.Song.DurationMs - view.PositionMs + 50, 50, HoldMs), ctx.RequestAborted)); }
                         finally { st.Moved -= Moved; }
                         if (ctx.RequestAborted.IsCancellationRequested) return Results.StatusCode(499);
                         view = st.Look(me, StationPlayer.Clock());
@@ -62,7 +63,7 @@ public static class StationsApi
                 case "skip": view = st.Skip(me, name, now); break;
                 case "answer": view = st.Answer(me, ask ?? 0, yes == true, now); break;
                 case "override": view = st.Override(me, ask ?? 0, now); break;
-                case "leave": st.Leave(me, now); privates.TryRemove(me, out _); return Results.NoContent();
+                case "leave": st.Leave(me, now); privates.TryRemove(me, out _); OnNow.Clear(s.Id, "station", st.Def.Id); return Results.NoContent();
                 case "ask":
                     if (StationAsks.Read(words) is not null || DjControls.Read(words) is not null || StationWords.Read(words ?? "", s.Library.Songs) is not { } wish) { say = "Try “skip”, “more 80s”, “no more” and an artist, or “add” and a song."; understood = false; view = st.Look(me, now); break; }
                     if (wish.Sorry is { } sorry) { say = sorry; view = st.Look(me, now); break; }

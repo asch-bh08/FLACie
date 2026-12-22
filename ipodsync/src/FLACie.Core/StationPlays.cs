@@ -21,14 +21,12 @@ public sealed class StationPlays(string dir)
     {
         lock (gate)
         {
-            var list = Read(account);
+            var list = SafeFile.ReadToChange<List<Entry>>(File(account)) ?? [];
             var i = list.FindIndex(e => e.Station.Id == st.Id);
             if (i < 0) list.Add(new Entry(st, 1, utcNow));
             else list[i] = list[i] with { Station = st, Count = utcNow - list[i].LastUtc < TimeSpan.FromMinutes(30) ? list[i].Count : list[i].Count + 1, LastUtc = utcNow };
             Directory.CreateDirectory(dir);
-            var tmp = File(account) + ".tmp";
-            System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(list.OrderByDescending(e => e.LastUtc).Take(200).ToList()));
-            System.IO.File.Move(tmp, File(account), true);
+            SafeFile.Write(File(account), JsonSerializer.Serialize(list.OrderByDescending(e => e.LastUtc).Take(200).ToList()));
         }
     }
 

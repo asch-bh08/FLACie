@@ -82,7 +82,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         autoplayNext = [];
         if (!Autoplay || Current is not { } cur || library?.Invoke() is not { } lib) return;
         var seen = Queue.Select(Matching.MatchKey).ToHashSet();
-        seen.Add(Matching.MatchKey(cur));
+        seen.Add(Matching.MatchKey(cur)); seen.UnionWith(Never());
         if (session is not null) foreach (var h in session.History.Take(40)) seen.Add(Matching.MatchKey(h.Title, h.Artist));
         // another version of a song queued or heard is the same song (owner, 12 Nov: "Dreamer", its 7-inch Mix and its Janice Robinson Vocal in a row)
         var heardSongs = HeardSongs(cur);
@@ -170,7 +170,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     string? enginePath; List<(Track Track, string Why)>? enginePicks;
     Dictionary<string, string> autoplayWhy = [], addedWhy = [];
     readonly List<string> recent = [];
-    readonly HashSet<string> fetchedKeys = [];
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> fetchedKeys = new();   // (added to while the list is being made)
+
+    /// <summary>Songs this person said never to pick: not played by Autoplay, and not fetched for it.</summary>
+    IReadOnlySet<string> Never() => NeverPick.Of(session is { } s ? RetroHost.ListenLog?.Invoke(s) : null);
 
     /// <summary>Why the song playing was picked, when Autoplay added it from the engine's picks; null otherwise.</summary>
     public string? WhyCurrent => Current is { } c && AutoplayFrom >= 0 && Index >= AutoplayFrom && addedWhy.TryGetValue(c.Path, out var w) ? w : null;
@@ -185,7 +188,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         var fresh = AutoplaySpread.OneVersion(enginePicks.Where(p => !seen.Contains(Matching.MatchKey(p.Track))), p => p.Track.Title, p => p.Track.Artist, HeardSongs(cur)).Take(10).ToList();
         if (fresh.Count == 0) return;
         // songs fetched just now for this Autoplay stay at the front (they carry their "Recently downloaded" tag), the engine's picks follow
-        var fetched = autoplayNext.Where(t => fetchedKeys.Contains(Matching.MatchKey(t))).ToList();
+        var fetched = autoplayNext.Where(t => fetchedKeys.ContainsKey(Matching.MatchKey(t))).ToList();
         fresh = fresh.Where(p => !fetched.Any(f => f.Path == p.Track.Path)).ToList();
         autoplayNext = SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, t => t.Artist, []), cur).Take(10).ToList();
         autoplayWhy = fresh.ToDictionary(p => p.Track.Path, p => p.Why, StringComparer.Ordinal);
@@ -230,9 +233,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             RefreshSuggestions(); DjAhead(); Changed?.Invoke();
             var s = session;
             // one version of a song only, and none of one already queued or heard (owner, 12 Nov: three Dreamers in a row)
-            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null), x => x.Title, x => x.Artist, HeardSongs(seed)),
+            var never = Never();
+            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null && !never.Contains(Matching.MatchKey(x.Title, x.Artist))), x => x.Title, x => x.Artist, HeardSongs(seed)),
                 x => x.Artist, seed.Artist).Take(8).ToList();
-            foreach (var m in missing) fetchedKeys.Add(Matching.MatchKey(m.Title, m.Artist));
+            foreach (var m in missing) fetchedKeys[Matching.MatchKey(m.Title, m.Artist)] = 1;
             // the suggestions play after what is left of the queue: how many songs come first decides quick or Hi-Res for each (smart downloads)
             planner.Prefetch(s, missing, 5, () => { RefreshSuggestions(); Changed?.Invoke(); }, Math.Max(0, Queue.Count - 1 - Index));
         }
@@ -354,7 +358,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     /// <summary>Joins this tab to the account's Connect: remote commands drive the tab that last played (or the first one open).</summary>
-    public void Bind(Connect c) { connect = c; if (c.Host is null) c.Host = this; }
+    public void Bind(Connect c) { connect = c; c.Offer(this); }
+    public bool Away { get; set; }
 
     async Task Load(bool autoplay, double startAt = 0)
     {
@@ -446,6 +451,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task ResumeAsync() { if (Current is not null) await audio.PlayAsync(); }
     public async Task SeekRawAsync(long ms) { await DjStopAsync(); await audio.SeekAsync(ms / 1000.0); Position = ms / 1000.0; Changed?.Invoke(); }
     public async Task<bool> IsBufferedAsync() => await audio.ReadyAsync();
+    public Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync() => audio.PlaceNowAsync();
 
     public async Task Next() { if (Interceptor?.Next() == true) return; djSkip = true; try { await NextAsync(); } finally { djSkip = false; } }
     public async Task Prev() { if (Interceptor?.Prev() == true) return; await PrevAsync(); }
@@ -518,7 +524,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         autoplayNext = autoplayNext.Where(t => t.Path != path).ToList();
         enginePicks = enginePicks?.Where(p => p.Track.Path != path).ToList();
         autoplayWhy.Remove(path);
-        if (Queue.FirstOrDefault(t => t.Path == path) is { } gone) fetchedKeys.Remove(Matching.MatchKey(gone));
+        if (Queue.FirstOrDefault(t => t.Path == path) is { } gone) fetchedKeys.TryRemove(Matching.MatchKey(gone), out _);
         if (!CanEdit) { if (Current?.Path == path) await NextAsync(); return; }
         var playing = Current?.Path == path;
         // every other copy goes first (a guard keeps a surprise from looping for ever)
@@ -567,6 +573,21 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         RefreshSuggestions(); Stash(true); DjAhead(); Changed?.Invoke();
     }
 
+    int together; bool edited;
+    /// <summary>Several edits as one: a playlist of 500 songs put in the queue is looked at and kept once, not 500 times.</summary>
+    public void Together(Action edits)
+    {
+        together++;
+        try { edits(); }
+        finally { if (--together == 0 && edited) { edited = false; Edited(); } }
+    }
+    /// <summary>The queue was changed by hand: what Autoplay would add is worked out again (never a song just queued), and the queue is kept for a reload, paused or not.</summary>
+    void Edited()
+    {
+        if (together > 0) { edited = true; return; }
+        RefreshSuggestions(); Stash(true); DjAhead(); Changed?.Invoke();
+    }
+
     public void PlayNext(Track t) { if (Interceptor?.Enqueue(t, true) == true) return; AddNext(t); }
     public void AddToQueue(Track t) { if (Interceptor?.Enqueue(t, false) == true) return; AddLast(t); }
 
@@ -580,9 +601,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         var (o, cur) = QueueEdit.InsertNext(order, Index, at);
         order = o; Index = cur;
         if (AutoplayFrom >= at) AutoplayFrom++;
-        RefreshSuggestions(); Stash(true); DjAhead(); Changed?.Invoke();
+        Edited();
     }
-    public void AddLast(Track t) { if (Current is null) { _ = PlayFromAsync([t], 0, 0, false); return; } Queue.Add(t); order.Add(Queue.Count - 1); DjAhead(); Changed?.Invoke(); }
+    public void AddLast(Track t) { if (Current is null) { _ = PlayFromAsync([t], 0, 0, false); return; } Queue.Add(t); order.Add(Queue.Count - 1); Edited(); }
 
     /// <summary>F13: on keeps everything up to the current song where it is and shuffles the rest; off puts the queue's own order back (QueueShuffle,
     /// as on the phone). "Shuffle all" stays as it is.</summary>
@@ -609,7 +630,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         var pos = order.IndexOf(Index);
         if (Shuffle) order = order.Count == Queue.Count && pos >= 0 ? [.. order.Take(pos + 1), .. Mix(order.Skip(pos + 1))] : [.. Enumerable.Range(0, Math.Max(0, Index + 1)), .. Mix(Enumerable.Range(Math.Max(0, Index + 1), Math.Max(0, Queue.Count - Index - 1)))];
         else order = QueueShuffle.Off(order, pos).Order;
-        DjAhead(); Changed?.Invoke();
+        Stash(true); DjAhead(); Changed?.Invoke();
     }
     /// <summary>
     /// "Shuffle again" (9 Dec): the same songs in a new order, nothing added or taken away. The song playing keeps playing and only what comes after it
@@ -622,16 +643,16 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (fromStart)
         {
             order = Mix(Enumerable.Range(0, Queue.Count));
-            DjAhead(); Changed?.Invoke();
+            Stash(true); DjAhead(); Changed?.Invoke();
             _ = SkipTo(order[0]);
             return;
         }
         var pos = order.IndexOf(Index);
         order = pos < 0 ? Mix(Enumerable.Range(0, Queue.Count)) : [.. order.Take(pos + 1), .. Mix(order.Skip(pos + 1))];
-        DjAhead(); Changed?.Invoke();
+        Stash(true); DjAhead(); Changed?.Invoke();
     }
 
-    public void CycleRepeat() { Repeat = (Repeat + 1) % 3; DjAhead(); Changed?.Invoke(); }
+    public void CycleRepeat() { Repeat = (Repeat + 1) % 3; Stash(true); DjAhead(); Changed?.Invoke(); }
 
     /// <summary>Queue indexes shuffled, leaning on the person's plays and skips (every song kept; see <see cref="ShuffleLean"/>).</summary>
     /// <summary>The shuffle rules this person told the DJ (favourites first, no artist twice in a row; queue item 14), or null for none.</summary>
@@ -1005,7 +1026,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (pos < 0) return null;
         if (pos + 1 < order.Count) return Queue[order[pos + 1]];
         if (Repeat == 1) return Shuffle || order[0] == Index ? null : Queue[order[0]];
-        return Autoplay && autoplayNext.Count > 0 ? autoplayNext[0] : null;
+        return Autoplay ? autoplayNext.FirstOrDefault() : null;   // (one read: it is replaced from other tasks)
     }
 
     /// <summary>What the player knows for certain: a favourite is loved. (Whether a song was never played is the server's to say, from the whole account's listening.)</summary>
@@ -1469,7 +1490,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public ValueTask DisposeAsync()
     {
         FlushPlay();   // the tab was closed: what was heard of the song playing still counts
-        if (connect is not null && ReferenceEquals(connect.Host, this)) connect.Host = null;
+        connect?.Withdraw(this);
         self?.Dispose();
         return ValueTask.CompletedTask;
     }

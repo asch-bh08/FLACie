@@ -13,7 +13,7 @@ public sealed class ImportNotAllowedException() : InvalidOperationException("Imp
 /// </summary>
 public sealed class ImportManager(DownloadManager downloads, UserStateStore states, StorageGuard guard, JellyfinClient jf, ILogger<ImportManager> log, Notifier notify, ActivityLog activity)
 {
-    readonly ConcurrentDictionary<string, Task> running = new();
+    /// <summary>The imports running now, each with its Stop.</summary>
     readonly ConcurrentDictionary<string, CancellationTokenSource> cancels = new();
     public event Action<UserSession>? Changed;
 
@@ -120,7 +120,7 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
     /// <summary>Tries the songs that failed again.</summary>
     public void Retry(UserSession s, string id)
     {
-        if (states.For(s).Imports.FirstOrDefault(j => j.Id == id) is not { } job || running.ContainsKey(id)) return;
+        if (states.For(s).Imports.FirstOrDefault(j => j.Id == id) is not { } job || cancels.ContainsKey(id)) return;
         foreach (var i in job.Lists.SelectMany(l => l.Items).Where(i => i.State == "failed")) { i.State = "pending"; i.Message = null; }
         job.State = "running"; states.Save(s);
         Launch(s, job);
@@ -128,14 +128,20 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
 
     void Launch(UserSession s, ImportJob job)
     {
-        var cts = cancels[job.Id] = new CancellationTokenSource();
-        running.GetOrAdd(job.Id, id0 => Task.Run(async () =>
+        // one run per import: a second sign-in's Resume leaves the running one, and its Stop button, alone
+        var cts = new CancellationTokenSource();
+        if (!cancels.TryAdd(job.Id, cts)) return;
+        _ = Task.Run(async () =>
         {
             try { await RunAsync(s, job, cts.Token); }
             catch (OperationCanceledException) { }
-            catch (Exception e) { log.LogWarning(e, "Import {File} stopped", job.File); job.Note = e.Message; }
-            finally { running.TryRemove(job.Id, out _); }
-        }));
+            catch (Exception e)
+            {
+                log.LogWarning(e, "Import {File} stopped", job.File);
+                job.State = "cancelled"; job.Note = e.Message; states.Save(s); Changed?.Invoke(s);   // not "running" with nothing running
+            }
+            finally { cancels.TryRemove(job.Id, out _); }
+        });
     }
 
     async Task RunAsync(UserSession s, ImportJob job, CancellationToken ct)

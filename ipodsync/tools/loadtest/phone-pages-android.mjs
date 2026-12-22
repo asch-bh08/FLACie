@@ -14,7 +14,7 @@ setAdb(arg('adb', ''));
 const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
-await requireMock(MOCK);
+await requireMock(MOCK);   // never a real Jellyfin
 await fetch(`${MOCK}/__profile?name=fast`);
 requireEmulator(); await requireMock(MOCK); await signIn(`http://10.0.2.2:${PORT}`);
 

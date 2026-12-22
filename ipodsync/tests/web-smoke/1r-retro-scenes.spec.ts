@@ -13,7 +13,6 @@ async function signIn(page: Page) {
   await page.waitForLoadState('load');
   await page.waitForTimeout(800);
 }
-// (newer Chromium logs a policy notice for Blazor's own unload listener on every page: not ours, as in 1-pages.spec.ts)
 const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error' && !/unload is not allowed/.test(m.text())) e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
 /** Plays the songs list from its first song, then opens /ipod in a scene (in-page, so the song keeps playing). */
 async function playInScene(page: Page, scene: string, size: [number, number] = [1600, 900]) {
@@ -418,8 +417,8 @@ test.describe.serial('listening scenes', () => {
     // they show the EQ as it is set (a real graphic EQ's sliders show the setting, not the music)
     await expect(faders.nth(0)).toHaveValue('6'); await expect(faders.nth(2)).toHaveValue('0'); await expect(faders.nth(4)).toHaveValue('-6');
     const capY = async (i: number) => (await caps.nth(i).boundingBox())!.y;
-    // (the values come first, the caps slide to them a moment later)
-    await expect(async () => { const y = [await capY(0), await capY(2), await capY(4)]; expect(y[0]).toBeLessThan(y[1]); expect(y[1]).toBeLessThan(y[2]); }).toPass({ timeout: 5000 });
+    // (they glide to their places when the scene opens)
+    await expect(async () => { expect(await capY(0)).toBeLessThan(await capY(2)); expect(await capY(2)).toBeLessThan(await capY(4)); }).toPass({ timeout: 5_000 });
     // a drag on the 1 kHz slider, from the middle to near its top, lifts that band of the music
     const f = (await faders.nth(2).boundingBox())!;
     await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await page.mouse.down();

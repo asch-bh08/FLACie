@@ -7,9 +7,14 @@ test.describe('desk iPod layer', () => {
 
   test('desk: the layers holding the iPod are axis-aligned, the tilt is drawn into them', async ({ page }) => {
     await open(page, { model: 'ipod4', look: 2, panel: false });
-    const ls = (await layerInfo(page)).filter((l) => l.inArea);
-    expect(ls.length).toBeGreaterThan(0);
-    for (const l of ls) { expect(Math.abs(l.t[1]), l.name).toBeLessThan(0.001); expect(Math.abs(l.t[4]), l.name).toBeLessThan(0.001); }
+    // (looked at again for a few seconds: a layer that is there for a frame while the iPod is being drawn is not what is seen)
+    await expect(async () => {
+      // (one load in nine the browser keeps a label's layer from while the iPod was being drawn, until the next repaint: ask for one)
+      await page.evaluate(async () => { const f = document.querySelector('.ipod-fit') as HTMLElement; f.style.outline = '1px solid transparent'; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); f.style.outline = ''; });
+      const ls = (await layerInfo(page)).filter((l) => l.inArea);
+      expect(ls.length).toBeGreaterThan(0);
+      for (const l of ls) { expect(Math.abs(l.t[1]), l.name).toBeLessThan(0.001); expect(Math.abs(l.t[4]), l.name).toBeLessThan(0.001); }
+    }).toPass({ timeout: 15_000 });
     // and the iPod still lies at the net -4deg
     expect(await page.locator('.desk-ipod').evaluate((e) => getComputedStyle(e).rotate)).toBe('-4deg');
   });

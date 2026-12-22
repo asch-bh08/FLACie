@@ -79,7 +79,7 @@
         if (st is null) return;
         var mine = st.Songs.Select(w => Lib.Find(w.Title, w.Artist)).OfType<Track>().ToList();
         // the songs the library lacks are fetched where this server downloads, and join the playlist when they arrive
-        if (Downloads.Ready(Session)) foreach (var w in st.Songs.Where(w => Lib.Find(w.Title, w.Artist) is null).Take(50)) Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, w.DurationMs, 0, 0));
+        if (Downloads.Ready(Session)) foreach (var w in st.Songs.Where(w => Lib.Find(w.Title, w.Artist) is null).Take(50)) Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, w.DurationMs, 0, 0), kind: "Playlist");
         savedId = MadePlaylists.SaveTo(Session, new MadePlaylist(st.Id, st.Name, "Radio", mine.FirstOrDefault()?.ArtKey, mine.Select(t => t.Path).ToList())).Id;
         SaveProfile();
     }

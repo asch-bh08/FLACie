@@ -72,6 +72,35 @@ public class DjAskTests
         return u;
     }
 
+    // ---- "Never pick this song" (3v1) ----
+
+    [Theory]
+    [InlineData("shuffle my library")]
+    [InlineData("play something i haven't heard")]
+    [InlineData("play some hip hop")]
+    [InlineData("play some 2000s music")]
+    [InlineData("play my most played")]
+    public async Task What_the_DJ_chooses_leaves_out_a_song_never_to_be_picked(string said)
+    {
+        var u = Standard(); u.Top = [.. u.Library]; u.Picks = [.. u.Library];
+        var no = u.Library[0]; var e = new DjAskEngine(null);
+        var before = await e.AnswerAsync(u, said, null, []);
+        Assert.Contains(no.Path, before.Paths!);
+        u.Log = [new("x", ListenKind.ThumbDown, 1000, no.Path, no.Title, no.Artist)];
+        var after = await e.AnswerAsync(u, said, null, []);
+        Assert.NotEmpty(after.Paths!); Assert.DoesNotContain(no.Path, after.Paths!);
+        // asked for by name it still plays
+        Assert.Contains(no.Path, (await e.AnswerAsync(u, "play smack that", null, [])).Paths!);
+    }
+
+    [Theory]
+    [InlineData("Hip-Hop", "hip hop", true)]
+    [InlineData("Contemporary R&B", "rnb", true)]
+    [InlineData("Drum & Bass", "drum and bass", true)]
+    [InlineData("Lo-Fi", "lofi", true)]
+    [InlineData("House", "hip hop", false)]
+    public void A_genre_is_found_as_it_is_said(string tag, string said, bool yes) => Assert.Equal(yes, GenreParts.Says(tag, said));
+
     // ---- the quick rules ----
 
     [Theory]

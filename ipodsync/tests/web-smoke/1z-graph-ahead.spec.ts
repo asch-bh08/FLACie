@@ -24,7 +24,7 @@ test('the next song\'s graph copy is ready before the song changes', async ({ pa
   await page.locator('.tracks .track-main').first().click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await page.getByRole('tab', { name: 'Visualisers', exact: true }).click();   // the graphs' own tab since 10 Dec (owner)
-  await page.locator('.viz-wall').getByRole('button', { name: /Spectrum/ }).first().click();   // ... which opens on the wall of them all since 17 Dec (2a5): one is picked
+  await page.locator('.viz-tile[data-viz="dust"]').click();   // the tab is a wall of the graphs since 17 Dec: a tap on one opens it
   await expect(page.locator('#viz')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   const before = await page.evaluate(() => (window as any).__flacieTwinSwaps || 0);

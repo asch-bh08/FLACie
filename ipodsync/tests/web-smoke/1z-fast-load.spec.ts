@@ -70,10 +70,16 @@ test('while a song plays, a page of songs is not sent to the browser again on ev
 
 test('a song starting restyles the play buttons, not the whole page', async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // a song is on (looped: the mock's last 3 s), so the player bar is there: without it the icon below went onto the page itself, which no song starting does
+  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
   await signIn(page);
-  await page.goto('/albums');
+  await page.goto('/artist/Brass%20Monkeys');
+  await page.getByRole('link', { name: /Brass Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await expect(page.locator('.player .play')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => (window as any).Blazor.navigateTo('/albums'));
   await expect(page.locator('.grid .card').first()).toBeVisible();
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(1500);
   const all = await page.evaluate(() => document.getElementsByTagName('*').length);
   // the spinner on the play buttons comes and goes as each song starts (html.buffering), and the player bar's icon changes with it
   await browser.startTracing(page, { categories: ['devtools.timeline'] });

@@ -1117,7 +1117,7 @@ main.content:has(.az-rail) .tracks { padding-right: 16px; }
 @media (max-width: 1000px) { .wordmark { display: none; } }
 /* the A-Z rail ends above the player bars and above the "Listening on" strip */
 :root { --remote: 62px; }
-body:has(.remote-now:not(.solo)) .az-rail { bottom: calc(var(--bar) + var(--tabs, 0px) + var(--remote) + 14px); }
+body:has(.remote-now) .az-rail { bottom: calc(var(--bar) + var(--tabs, 0px) + var(--remote) + 14px); }
 body:has(.remote-now.solo) .az-rail { bottom: calc(var(--tabs, 0px) + var(--remote) + 14px); }
 /* short windows: the "Listening on" strip slims down to one line of text and its controls */
 @media (max-height: 760px) {

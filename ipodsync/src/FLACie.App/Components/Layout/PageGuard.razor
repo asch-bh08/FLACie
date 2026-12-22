@@ -1,0 +1,31 @@
+@inherits ErrorBoundary
+@implements IDisposable
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@* A mistake in one page stays in that page (3v2): the music, the bar and the menus outside it carry on. Before, it ended the whole tab's live
+   connection, which stopped the song and loaded everything again. The page is put back by itself once; if it fails again straight away it says so. *@
+@if (CurrentException is null) { @ChildContent }
+else if (told)
+{
+    <div class="notfound" role="alert" data-testid="page-problem">
+        <h1 class="k-title">Something went <i>wrong</i></h1>
+        <p class="sub">This page hit a problem. Your music isn’t affected.</p>
+        <div class="chips"><button type="button" class="btn primary" @onclick="Again">Try again</button><a class="btn" href="/">Go Home</a></div>
+    </div>
+}
+@code {
+    bool told; DateTime last;
+    protected override void OnInitialized() => Nav.LocationChanged += Moved;
+    protected override async Task OnErrorAsync(Exception e)
+    {
+        await base.OnErrorAsync(e);   // into the server's log, with where it was
+        told = DateTime.UtcNow - last < TimeSpan.FromSeconds(10); last = DateTime.UtcNow;
+        try { await Js.InvokeVoidAsync("flacie.pageProblem", told); } catch (Exception) { }
+        if (!told) _ = InvokeAsync(async () => { await Task.Yield(); Recover(); });
+        else StateHasChanged();
+    }
+    void Again() { told = false; last = default; Recover(); }
+    // another page: nothing to do with the last one
+    void Moved(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => InvokeAsync(() => { if (CurrentException is not null) Again(); });
+    public void Dispose() => Nav.LocationChanged -= Moved;
+}

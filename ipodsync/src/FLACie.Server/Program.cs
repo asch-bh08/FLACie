@@ -45,7 +45,15 @@ builder.Services.AddCascadingAuthenticationState();
 var serviceRoutes = ServiceRouteHandler.Parse(builder.Configuration["FLACIE_SERVICE_ROUTES"]);
 builder.Services.AddHttpClient("jellyfin", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient("media", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); }).AddHttpMessageHandler(() => new ServiceRouteHandler(serviceRoutes)).AddHttpMessageHandler(sp => new GatedHandler(sp.GetRequiredService<JellyfinGate>()));
-builder.Services.AddSingleton(sp => new JellyfinGate { Streaming = () => sp.GetRequiredService<PlaybackActivity>().OpenStreams > 0 });
+builder.Services.AddSingleton(sp =>
+{
+    var gate = new JellyfinGate { Streaming = () => sp.GetRequiredService<PlaybackActivity>().OpenStreams > 0 };
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jellyfin");
+    // the server everyone signs in to, when it is fixed: the one the admin page's figures are about
+    if ((builder.Configuration["FLACIE_JELLYFIN_INTERNAL_URL"] is { Length: > 0 } i ? i : builder.Configuration["FLACIE_JELLYFIN_URL"]) is { Length: > 0 } at && Uri.TryCreate(JellyfinClient.Normalise(at), UriKind.Absolute, out var u)) gate.Server = u.Authority;
+    gate.Rested += why => log.LogWarning("Jellyfin keeps failing: nothing but the song playing is asked of it for {Seconds} s. The last failure: {Why}", gate.Options.CoolDown.TotalSeconds, why);
+    return gate;
+});
 var catalogClient = builder.Services.AddHttpClient("catalog", c => { c.Timeout = TimeSpan.FromSeconds(12); c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); });
 // test seam (see CatalogRedirectHandler): only with FLACIE_CATALOG_REDIRECT set to a loopback address
 if (CatalogRedirectHandler.Parse(builder.Configuration["FLACIE_CATALOG_REDIRECT"]) is { } catalogRedirect) catalogClient.AddHttpMessageHandler(() => new CatalogRedirectHandler(catalogRedirect));
@@ -427,9 +435,10 @@ if (builder.Configuration["FLACIE_DEBUG"] == "1")
 // who and what is asking, for the admin dashboard (the address as the server sees it)
 app.MapGet("/api/whoami", (HttpContext ctx) => Results.Json(new { ip = ctx.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "", ua = ctx.Request.Headers.UserAgent.ToString() })).RequireAuthorization();
 // what this server asks of Jellyfin, for the administrators: calls in the last minute by kind, so an overload can be traced next time
-app.MapGet("/api/admin/load", (HttpContext ctx, SessionStore store, JellyfinClient jf, PlaybackActivity act, FormatProbeService probe, FormatIndex idx, IConfiguration conf, JellyfinGate gate, CacheService cache, RateLimits limits) =>
+app.MapGet("/api/admin/load", (HttpContext ctx, SessionStore store, JellyfinClient jf, PlaybackActivity act, FormatProbeService probe, FormatIndex idx, IConfiguration conf, JellyfinGate gate, CacheService cache, RateLimits limits, ClientRegistry pages) =>
     !AdminAccess.Is(store.For(ctx.User), conf) ? Results.StatusCode(403)
     : Results.Json(new { jellyfinCallsLastMinute = jf.Stats.LastMinute(), jellyfinCallsSinceStart = jf.Stats.Totals(), openStreams = act.OpenStreams, busy = act.Busy, probePending = probe.Pending, indexed = idx.Count, backingOff = idx.MissCount, unread = FormatProbeService.Unread(store.For(ctx.User), idx), desktopShell = ChartsService.InDesktopShell, gate = gate.Metrics(), cache = cache.Report(),
+        pagesOpen = pages.Open.Count, pagesHeld = pages.All.Count,   // (held: open ones, and ones whose line was lost, kept a while in case they come back)
         rateLimitKeys = limits.KeyCounts() })).RequireAuthorization();   // (addresses and accounts each limit is counting right now: bounded, see RateLimits)
 LibraryFixesApi.Map(app);   // version names, album fixes and hidden copies for the phone
 app.MapGet("/healthz", () => Results.Ok("ok")).RateLimited("public");

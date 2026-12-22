@@ -11,6 +11,8 @@ public interface IPlayerHost
     int Repeat { get; }
     /// <summary>True once the current song has buffered enough to start at once.</summary>
     Task<bool> IsBufferedAsync();
+    /// <summary>The page this player is on has lost its line (a closed tab, a phone asleep): another page open on the account may answer for it.</summary>
+    bool Away => false;
     Task PlayFromAsync(IReadOnlyList<Track> tracks, int index, long positionMs, bool paused);
     Task PauseAsync();
     Task ResumeAsync();
@@ -19,8 +21,13 @@ public interface IPlayerHost
     Task PrevAsync();
     /// <summary>Seeks without telling a Jam about it.</summary>
     Task SeekRawAsync(long ms);
+    /// <summary>Where the sound is at this moment, asked of what plays it, and how long that took to find out besides the way there and back (both in ms);
+    /// below 0 when no sound is moving just now (it is buffering), null when it can't be asked. <see cref="PositionMs"/> is the last report, up to half a second old.</summary>
+    Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync() => Task.FromResult<(long, long)?>(null);
     void AddNext(Track t);
     void AddLast(Track t);
+    /// <summary>Several of these edits as one.</summary>
+    void Together(Action edits) => edits();
     /// <summary>While in a Jam the player hands its buttons to the group instead of acting on them.</summary>
     IPlayInterceptor? Interceptor { get; set; }
     /// <summary>Set by a Jam: called when a song ends instead of moving on.</summary>

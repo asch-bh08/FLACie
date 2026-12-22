@@ -66,6 +66,8 @@ public sealed class SessionAlexaUser(UserSession s, JellyfinClient jf, DownloadM
         return r;
     }
 
+    public IReadOnlySet<string> Never => NeverPick.Of(RetroHost.ListenLog?.Invoke(s));
+
     public IReadOnlyList<Track> SimilarTo(FLACie.Core.Group artist, int take)
     {
         var genres = artist.Tracks.Select(t => t.Genre).Where(g => g.Length > 0).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(3).Select(g => g.Key).ToList();

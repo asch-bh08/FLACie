@@ -48,7 +48,8 @@ public sealed record DownloadServices(string SlskdUrl, string SlskdKey, string S
 /// (a Hi-Res copy only a few seconds behind still wins, see <see cref="DownloadRace"/>). Lidarr's indexer search is the fallback when none of them has
 /// it. A Soulseek file is moved by the file mover into the folder Jellyfin scans (<c>Artist/Artist - Title.ext</c>, <c>Artist/Artist - Title [Hi-Res].ext</c>
 /// for a Hi-Res copy, or <c>Artist/Album/NN - Title.ext</c> for an album).</summary>
-public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, DownloadServices cfg, HttpClient? longHttp = null, IFileMover? fileMover = null)
+/// <param name="wanted">For a song nobody waits for yet: ends when somebody does (<see cref="SourceTurns"/>). Null: it is wanted now.</param>
+public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, DownloadServices cfg, HttpClient? longHttp = null, IFileMover? fileMover = null, Task? wanted = null)
 {
     SlskdClient Slskd => new(http, cfg.SlskdUrl, cfg.SlskdKey);
     IFileMover Mover => fileMover ??= new FileMoverClient(http, cfg.FileMoverUrl, cfg.FileMoverKey);
@@ -240,8 +241,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         if (cfg.FileMoverUrl.Length == 0) { on(new(DownloadStage.Failed, "Song links need FLACie's download services (the file mover) set up in Server admin")); return; }
         var tag = link.Service == "SoundCloud" ? SoundCloud.Id : "ytdl";
         on(new(DownloadStage.Searching, $"Waiting for {link.Service}'s turn…", tag));
-        var turn = TurnOf(link.Service == "SoundCloud");
-        await turn.WaitAsync(ct);
+        var turn = await TurnOf(link.Service == "SoundCloud").TakeAsync(wanted, ct);
         try
         {
             on(new(DownloadStage.Downloading, $"Getting it from {link.Service}…", tag));
@@ -266,7 +266,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { on(new(DownloadStage.Failed, link.Service + " took too long")); }
             catch (HttpRequestException e) { on(new(DownloadStage.Failed, link.Service + " service unreachable: " + e.Message)); }
         }
-        finally { turn.Release(); }
+        finally { turn.Dispose(); }
     }
 
     Track OpenTrack(string dest, string title, string artist, string album, string? artUrl, long durationMs) =>
@@ -279,8 +279,8 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     // waiting its turn is not counted as a failure, and the time limit only starts when it is actually being fetched
     // (9 Dec: one lane of two for both was the 5 s wait of a 2nd song: a song races YouTube and SoundCloud, so one song took both places.
     // Each has its own three now; the yt-dlp service takes six downloads at once.)
-    static readonly SemaphoreSlim YtdlTurn = new(3), SoundCloudTurn = new(3);
-    static SemaphoreSlim TurnOf(bool soundCloud) => soundCloud ? SoundCloudTurn : YtdlTurn;
+    static readonly SourceTurns YtdlTurn = new(3), SoundCloudTurn = new(3);
+    static SourceTurns TurnOf(bool soundCloud) => soundCloud ? SoundCloudTurn : YtdlTurn;
 
     async Task<bool> TryYtdl(string artist, string title, string album, string? artUrl, long durationMs, Action<DownloadStatus> on, CancellationToken ct)
     {
@@ -298,7 +298,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         try
         {
             on(new(DownloadStage.Searching, $"Waiting for {name}'s turn…", tag));
-            await TurnOf(sc).WaitAsync(before);
+            var turn = await TurnOf(sc).TakeAsync(wanted, before);
             try
             {
                 if (before.IsCancellationRequested) return null;
@@ -337,7 +337,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                     await Task.Delay(3_000, ct);
                 }
             }
-            finally { TurnOf(sc).Release(); }
+            finally { turn.Dispose(); }
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception) { }
@@ -475,7 +475,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         if (!cfg.SoulseekReady || songs.Count == 0) return copies;
         SlskdClient.Patiently();
         var sl = Slskd;
-        var albumName = Regex.Replace(album, @"\s*[(\[][^)\]]*[)\]]", "").Trim();
+        var albumName = WithoutEdition(album);
         var a = Matching.PrimaryArtist(artist);
         var wanted = songs.Select(x => (x.Title, (int)(x.DurationMs / 1000))).ToList();
         var picks = new SlskdFile?[songs.Count];
@@ -528,6 +528,9 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         await DownloadAsync(artist, title, album, artUrl, durationMs, on, ct);
     }
 
+    /// <summary>"Record (Deluxe Edition) [2011]" is searched for as "Record": peers rarely name the edition. A name that is all brackets stays.</summary>
+    static string WithoutEdition(string album) => Regex.Replace(album, @"\s*[(\[][^)\]]*[)\]]", "").Trim() is { Length: > 0 } plain ? plain : album.Trim();
+
     async Task<List<Track>> TrySoulseekAlbum(CatalogAlbum album, List<CatalogSong> list, Action<DownloadStatus> on, CancellationToken ct)
     {
         var sl = Slskd; var name = album.CleanTitle;
@@ -537,7 +540,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         {
             on(new(DownloadStage.Searching, $"Searching Soulseek for “{name}”…", "soulseek"));
             // the full artist name can be a phrase Soulseek refuses to search (see SearchPlan): fall back to the artist's first word, then the album alone
-            var albumName = Regex.Replace(name, @"s*[([][^)]]*[)]]", "").Trim();
+            var albumName = WithoutEdition(name);
             var aw = Matching.PrimaryArtist(album.Artist).Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var plan = new List<(string, int)> { ($"{string.Join(' ', aw)} {albumName}".Trim(), 15_000) };
             if (aw.Length > 1) plan.Add(($"{aw[0]} {albumName}", 10_000));
@@ -572,6 +575,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                         var cands = SlskdClient.RankSong(await sl.SearchAsync($"{Matching.PrimaryArtist(s.Artist)} {WebCatalog.BaseTitle(s.Title)}", 12_000, ct: ct), s.Artist, s.Title, (int)(s.DurationMs / 1000));
                         if (cands.Count > 0) got[i] = await FetchFirst(sl, cands, _ => { }, ct);
                     }
+                    catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { }   // this song only: the others still come
                     finally { gate.Release(); }
                 }));
             }
@@ -600,19 +604,21 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     {
         var active = new List<Active>();
         try { return await FetchFirstCore(sl, cands, progress, active, ct, maxAtOnce, bytes, patient); }
-        finally { foreach (var a in active.ToList()) { active.Remove(a); if (a.Id is not null) await sl.CancelAsync(a.F.Username, a.Id); } }
+        finally { foreach (var a in active.ToList()) { active.Remove(a); await sl.CancelAsync(a.F.Username, a.Id, a.F.Filename); } }
     }
 
     static async Task<SlskdFile?> FetchFirstCore(SlskdClient sl, List<SlskdFile> cands, Action<string> progress, List<Active> active, CancellationToken ct, int maxAtOnce, Action<long, long>? bytes, bool patient)
     {
         var queue = new Queue<SlskdFile>(cands.Take(8));
-        async Task Drop(Active a) { active.Remove(a); if (a.Id is not null) await sl.CancelAsync(a.F.Username, a.Id); }
+        async Task Drop(Active a) { active.Remove(a); await sl.CancelAsync(a.F.Username, a.Id, a.F.Filename); }
         async Task StartNext()
         {
             while (queue.Count > 0)
             {
                 var f = queue.Dequeue();
-                try { await sl.DownloadAsync([f], ct); active.Add(new Active(f, Environment.TickCount64)); return; } catch (OperationCanceledException) { throw; } catch (Exception) { }
+                try { await sl.DownloadAsync([f], ct); active.Add(new Active(f, Environment.TickCount64)); return; }
+                catch (OperationCanceledException) { active.Add(new Active(f, Environment.TickCount64)); throw; }   // slskd may have taken it: FetchFirst looks
+                catch (Exception) { }
             }
         }
         while (PeerRace.StartAnother(active.Count, false, queue.Count, maxAtOnce)) { var before = active.Count; await StartNext(); if (active.Count == before) break; }
@@ -647,24 +653,31 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     static async Task<HashSet<SlskdFile>> FetchBatch(SlskdClient sl, List<SlskdFile> files, Action<string> progress, CancellationToken ct)
     {
         var user = files[0].Username;
-        try { await sl.DownloadAsync(files, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { return []; }
-        var total = Math.Max(1, files.Sum(f => f.Size));
-        long last = 0, moved = Environment.TickCount64;
-        var deadline = Environment.TickCount64 + 20 * 60_000;
-        while (Environment.TickCount64 < deadline)
+        try { await sl.DownloadAsync(files, ct); return await Watch(); }
+        catch (OperationCanceledException) { await StopRest(await sl.TransfersAsync(user, CancellationToken.None)); throw; }
+        catch (Exception) { return []; }
+
+        async Task StopRest(Dictionary<string, SlskdTransfer> now) { foreach (var f in files) if (now.GetValueOrDefault(f.Filename) is { Done: null } t) await sl.CancelAsync(user, t.Id); }
+        async Task<HashSet<SlskdFile>> Watch()
         {
-            await Task.Delay(1500, ct);
-            var ts = await sl.TransfersAsync(user, ct);
-            var mine = files.Select(f => ts.GetValueOrDefault(f.Filename)).ToList();
-            var bytes = files.Select((f, i) => mine[i]?.Done == true ? f.Size : mine[i]?.Bytes ?? 0).Sum();
-            if (bytes > last) { last = bytes; moved = Environment.TickCount64; }
-            progress($"{mine.Count(t => t?.Done == true)} of {files.Count} songs, {Math.Min(99, bytes * 100 / total)}%");
-            if (mine.All(t => t?.Done is not null)) break;
-            if (Environment.TickCount64 - moved > 30_000) break;
+            var total = Math.Max(1, files.Sum(f => f.Size));
+            long last = 0, moved = Environment.TickCount64;
+            var deadline = Environment.TickCount64 + 20 * 60_000;
+            while (Environment.TickCount64 < deadline)
+            {
+                await Task.Delay(1500, ct);
+                var ts = await sl.TransfersAsync(user, ct);
+                var mine = files.Select(f => ts.GetValueOrDefault(f.Filename)).ToList();
+                var bytes = files.Select((f, i) => mine[i]?.Done == true ? f.Size : mine[i]?.Bytes ?? 0).Sum();
+                if (bytes > last) { last = bytes; moved = Environment.TickCount64; }
+                progress($"{mine.Count(t => t?.Done == true)} of {files.Count} songs, {Math.Min(99, bytes * 100 / total)}%");
+                if (mine.All(t => t?.Done is not null)) break;
+                if (Environment.TickCount64 - moved > 30_000) break;
+            }
+            var fin = await sl.TransfersAsync(user, ct);
+            await StopRest(fin);
+            return files.Where(f => fin.GetValueOrDefault(f.Filename)?.Done == true).ToHashSet();
         }
-        var fin = await sl.TransfersAsync(user, ct);
-        foreach (var f in files) if (fin.GetValueOrDefault(f.Filename) is { Done: null } t) await sl.CancelAsync(user, t.Id);
-        return files.Where(f => fin.GetValueOrDefault(f.Filename)?.Done == true).ToHashSet();
     }
 
     static string Clean(string s) => Regex.Replace(s, "[\\\\/:*?\"<>|]", "_").Trim().TrimEnd('.');
@@ -711,7 +724,8 @@ public static class Art
     public static string ExternalKey(string url) => "ex" + Convert.ToBase64String(Encoding.UTF8.GetBytes(url)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     /// <summary>A cover to be looked up in the public catalog by artist, album and title (same key format as the Android app).</summary>
     /// <summary>The cover to show for a song: its own, or (when a download left none) one looked up in the public catalog by artist, album and title.</summary>
-    public static string? KeyFor(Track t) => t.ArtKey ?? LookupKey(t.Artist, t.Album, t.Title);
+    // (a radio station without a logo is not a song: looked up as one, it waited 8 s for a catalog that has none, or got some song's cover)
+    public static string? KeyFor(Track t) => t.ArtKey is { } k ? k : LiveRadio.IsLive(t) ? null : LookupKey(t.Artist, t.Album, t.Title);
 
     public static string? LookupKey(string artist, string album, string title) => LookupKey(artist, album, title, null);
 

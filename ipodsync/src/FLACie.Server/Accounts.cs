@@ -198,7 +198,7 @@ public static class AuthEndpoints
         app.MapPost("/auth/logout", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>
         {
             var s = store.For(ctx.User);
-            if (s.Jellyfin is { } a && s.Kind == "jellyfin") { ctx.RequestServices.GetRequiredService<TokenCache>().Invalidate(a.Token); try { await jf.SignOutAsync(a); } catch { } }
+            if (s.Jellyfin is { } a && s.Kind == "jellyfin") { ctx.RequestServices.GetRequiredService<TokenCache>().Invalidate(a.Token); try { await jf.SignOutAsync(a).WaitAsync(TimeSpan.FromSeconds(3)); } catch { } }   // (Jellyfin not answering: signed out here all the same, not after a minute)
             store.Forget(ctx.User);
             await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/login");

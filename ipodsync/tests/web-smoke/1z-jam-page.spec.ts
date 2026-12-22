@@ -22,6 +22,6 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await page.waitForTimeout(800);   // (the page's fade-in done)
     const now = (await page.locator('.jam-now').boundingBox())!;
     expect(now.width).toBeGreaterThan(w > 760 ? 400 : 300);
-    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-jam-${w}.png` });
+    await page.screenshot({ path: `test-results/shots/web-jam-${w}.png` });
   });
 }

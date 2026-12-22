@@ -19,6 +19,8 @@ public interface IPlayerOutput
     Task PauseAsync();
     Task SeekAsync(double seconds);
     Task<bool> ReadyAsync();
+    /// <summary>Where the sound is now, and the time spent finding out (ms); null when it can't tell.</summary>
+    Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync() => Task.FromResult<(long, long)?>(null);
     /// <summary>Sets the volume (0 to 1) when given one; answers the volume.</summary>
     Task<double> VolumeAsync(double? volume);
     /// <summary>A level the person chose with a button (Mute, Max, Shift+M): the browser applies it even just after a drag of the volume bar, when
@@ -61,6 +63,11 @@ public sealed class PageOutput(IJSRuntime js) : IPlayerOutput
     public async Task PauseAsync() => await js.InvokeVoidAsync("flacie.pause");
     public async Task SeekAsync(double seconds) => await js.InvokeVoidAsync("flacie.seek", seconds);
     public async Task<bool> ReadyAsync() => await js.InvokeAsync<bool>("flacie.ready");
+    public async Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync()
+    {
+        try { return await js.InvokeAsync<double[]?>("flacie.placeNow") is { Length: 2 } p ? ((long)p[0], (long)p[1]) : null; }
+        catch (Exception) { return null; }
+    }
     public async Task<double> VolumeAsync(double? volume) => await js.InvokeAsync<double>("flacie.volume", volume);
     public async Task<double> UserVolumeAsync(double volume) => await js.InvokeAsync<double>("flacie.userVolume", volume);
     public async Task RateAsync(double speed) => await js.InvokeVoidAsync("flacie.rate", speed);

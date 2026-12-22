@@ -51,6 +51,25 @@ public sealed class Connect : IDisposable
     public JellyfinClient Client => jf;
     public UserSession User => user;
 
+    /// <summary>Another page answers for this account now (a reload, the playing tab closed).</summary>
+    public event Action<IPlayerHost>? HostTaken;
+    readonly List<IPlayerHost> pages = [];   // every page open on the account, in the order they came
+
+    /// <summary>A page is open: it answers for this account when no other does, or the one that did has lost its line.</summary>
+    public void Offer(IPlayerHost page)
+    {
+        lock (pages) if (!pages.Contains(page)) pages.Add(page);
+        if (Host is null or { Away: true }) Host = page;
+    }
+
+    /// <summary>A page is gone: another one still open answers from now on (the newest), so music sent here still plays.</summary>
+    public void Withdraw(IPlayerHost page)
+    {
+        IPlayerHost? next;
+        lock (pages) { pages.Remove(page); next = pages.LastOrDefault(p => !p.Away); }
+        if (ReferenceEquals(Host, page)) Host = next;
+    }
+
     /// <summary>The player this account's remote commands drive (the tab that last played something).</summary>
     public IPlayerHost? Host
     {
@@ -62,6 +81,7 @@ public sealed class Connect : IDisposable
             host = value;
             if (host is not null) host.Changed += OnHostChanged;
             OnHostChanged();
+            if (host is not null) HostTaken?.Invoke(host);
         }
     }
 
@@ -182,8 +202,8 @@ public sealed class Connect : IDisposable
         if (tracks.Count == 0) return;
         switch (d["PlayCommand"]?.GetValue<string>())
         {
-            case "PlayNext": foreach (var t in Enumerable.Reverse(tracks)) p.AddNext(t); break;
-            case "PlayLast": foreach (var t in tracks) p.AddLast(t); break;
+            case "PlayNext": p.Together(() => { foreach (var t in Enumerable.Reverse(tracks)) p.AddNext(t); }); break;
+            case "PlayLast": p.Together(() => { foreach (var t in tracks) p.AddLast(t); }); break;
             default: await p.PlayFromAsync(tracks, Math.Clamp(d["StartIndex"]?.GetValue<int>() ?? 0, 0, tracks.Count - 1), (d["StartPositionTicks"]?.GetValue<long>() ?? 0) / 10_000, false); break;
         }
     }
@@ -289,9 +309,29 @@ public sealed class Connect : IDisposable
                 // when the device last spoke to Jellyfin: the Devices page's "last seen"
                 DateTime.TryParse(o["LastActivityDate"]?.GetValue<string>(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var seen) ? seen : null));
         }
+        var (before, asOf) = (Sessions, SessionsAsOf);
         SessionsAsOf = lastSessionsAt = DateTime.UtcNow;
         Sessions = list.OrderBy(s => !s.IsSelf).ThenBy(s => s.ItemId is null).ThenBy(s => s.Device).ToList();
+        if (!first && Same(before, Sessions, SessionsAsOf - asOf)) return;
+        first = false;
         Changed?.Invoke();
+    }
+    bool first = true;
+
+    /// <summary>Whether a new reading of the devices says nothing new: the same devices on the same songs, each about where it would be by now. Everything on
+    /// a page draws itself again on <see cref="Changed"/>, and the devices are read every four seconds while a page is open: a page of songs was sent to the
+    /// browser again each time.</summary>
+    public static bool Same(IReadOnlyList<ConnectSession> a, IReadOnlyList<ConnectSession> b, TimeSpan between)
+    {
+        if (a.Count != b.Count) return false;
+        for (var i = 0; i < a.Count; i++)
+        {
+            var (x, y) = (a[i], b[i]);
+            if (x with { PositionMs = 0, LastSeen = null, Queue = [] } != y with { PositionMs = 0, LastSeen = null, Queue = [] } || !x.Queue.SequenceEqual(y.Queue)) return false;
+            // (this player's own place is on its own clock; the others report every few seconds, so a few seconds out is no news, and a seek is)
+            if (!x.IsSelf && y.ItemId is not null && Math.Abs(y.PositionMs - x.PositionMs - (x.Paused ? 0 : between.TotalMilliseconds)) > 12_000) return false;
+        }
+        return true;
     }
 
     /// <summary>"PlayPause", "Pause", "Unpause", "NextTrack", "PreviousTrack", "Stop".</summary>
@@ -315,19 +355,21 @@ public sealed class Connect : IDisposable
         await Task.Delay(800); await LoadSessionsAsync();
     }
 
-    /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here.</summary>
-    public async Task SendToAsync(ConnectSession s)
+    /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here. False when it could not be sent: it plays on here.</summary>
+    public async Task<bool> SendToAsync(ConnectSession s)
     {
-        if (host is not { } p || p.Current?.JellyfinId is not { } cur) return;
+        if (host is not { } p || p.Current?.JellyfinId is not { } cur) return false;
         var every = p.Queue.Select(t => t.JellyfinId).OfType<string>().ToList();
         // the ids travel in the URL: a window around the current song, not a whole shuffled library
         var ids = every.Skip(Math.Max(0, every.IndexOf(cur) - 5)).Take(100).ToList();
-        await PostSafe($"/Sessions/{s.Id}/Playing?PlayCommand=PlayNow&ItemIds={string.Join(",", ids)}&StartIndex={Math.Max(0, ids.IndexOf(cur))}&StartPositionTicks={p.PositionMs * 10_000}", null);
-        await p.PauseAsync();
-        await Task.Delay(1200); await LoadSessionsAsync();
+        var sent = await PostSafe($"/Sessions/{s.Id}/Playing?PlayCommand=PlayNow&ItemIds={string.Join(",", ids)}&StartIndex={Math.Max(0, ids.IndexOf(cur))}&StartPositionTicks={p.PositionMs * 10_000}", null);
+        if (sent) { await p.PauseAsync(); await Task.Delay(1200); }
+        await LoadSessionsAsync();
+        return sent;
     }
 
-    public async Task PostSafe(string path, JsonNode? body) { try { await jf.PostAsync(Account, path, body); } catch { } }
+    /// <summary>True when Jellyfin took it.</summary>
+    public async Task<bool> PostSafe(string path, JsonNode? body) { try { await jf.PostAsync(Account, path, body); return true; } catch { return false; } }
 }
 
 /// <summary>The cover for another device's song: the one this library shows for that Jellyfin item, else Jellyfin's own picture (owner, 13 Dec, 1b3: one cover per song).</summary>

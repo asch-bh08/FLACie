@@ -262,7 +262,9 @@
             case "jam":
                 if (Live is not { } l) return "Jams need a Jellyfin account.";
                 if (arg == "leave") { await l.Jam.LeaveAsync(); return null; }
-                await l.Jam.StartAsync(); To("/jam"); return null;
+                // "open the jam" while in one: shown, not left for a new one of your own
+                if (!l.Jam.InJam) await l.Jam.StartAsync();
+                To("/jam"); return null;
             case "device":
                 if (Live is not { } lv) return "That needs a Jellyfin account.";
                 await lv.Connect.LoadSessionsAsync(); var others = lv.Connect.Sessions.Where(x => !x.IsSelf).ToList();
@@ -275,7 +277,8 @@
                 if (DjControls.Device(can, x => x.Device + " " + x.Client, arg) is not { } to)
                     return can.Count == 0 ? "I can’t see any other devices just now. Open FLACie on it first." : $"I can’t see {arg}. There’s {string.Join(" and ", can.Select(x => x.Device).Distinct().Take(3))}.";
                 if (cur is null || live) return "Play one of your songs first, then I can move it.";
-                await lv.Connect.SendToAsync(to); Player.MovedAway = true; return $"Playing on {to.Device}.";
+                if (!await lv.Connect.SendToAsync(to)) return $"I couldn’t reach {to.Device}, so it’s still playing here.";
+                Player.MovedAway = true; return $"Playing on {to.Device}.";
         }
         return "I can’t do that one here.";
     }

@@ -32,10 +32,10 @@ test('Carry on plays what was playing last', async ({ page }) => {
   const mid = page.locator('.htri-mid');
   await expect(mid.locator('.htri-title')).toContainText('Lab', { timeout: 20_000 });
   await expect(mid.locator('.htri-kind')).toHaveText(/paused|played last/i);
-  await mid.screenshot({ path: 'C:/FLACie/docs/screens-b149/web-carry-on.png' });
+  await mid.screenshot({ path: 'test-results/shots/web-carry-on.png' });
   await mid.locator('.htri-acts button', { hasText: 'Play' }).first().click();
   await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
   // while it plays, the hero is that song (owner, 30 Nov: "…"), not a small card
   await expect(page.locator('.home-hero .hero-now-title')).toContainText('Lab', { timeout: 10_000 });
-  await page.locator('.home-hero').screenshot({ path: 'C:/FLACie/docs/screens-b149/web-playing-now.png' });
+  await page.locator('.home-hero').screenshot({ path: 'test-results/shots/web-playing-now.png' });
 });

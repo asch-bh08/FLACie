@@ -7,7 +7,7 @@
    what is done most, then the rest as rows, an icon and its word each (More… is listed flat now: the sheet has the room) *@
 <div class="menu nps song-sheet" @ref="menuEl" role="menu" aria-label="@("More for " + Song.Title)">
     @* which song this menu is for: its cover with the song icon on the corner, no line of words above (3n9); lit as a card saying which song this menu is for (owner, 20 Dec, 3k5: "…") *@
-    <div class="nps-head" role="presentation"><span class="nps-art"><Cover ArtKey="@(Art.KeyFor(Song))" Size="56" /><i><Icon Name="note" Size="12" /></i></span><span><b>@Lead(Song.Title)<i>@Last(Song.Title)</i></b><small>@(string.Join(" · ", new[] { Song.Artist, Song.Album }.Where(x => x.Length > 0)))</small></span></div>
+    <div class="nps-head" role="group" aria-label="@("This menu is for " + Song.Title)"><span class="nps-art"><Cover ArtKey="@(Art.KeyFor(Song))" Size="56" /><i><Icon Name="note" Size="12" /></i></span><span><b>@Lead(Song.Title)<i>@Last(Song.Title)</i></b><small>@(string.Join(" · ", new[] { Song.Artist, Song.Album }.Where(x => x.Length > 0)))</small></span></div>
     <div class="nps-tiles">
         <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="22" /><span>Play next</span></button>
         <button role="menuitem" class="nps-tile" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="22" /><span>Add to queue</span></button>

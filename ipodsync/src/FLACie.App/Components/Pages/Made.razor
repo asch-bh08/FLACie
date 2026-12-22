@@ -65,7 +65,7 @@ else
         if (Lib.Songs.Count == 0) return null;
         var id = Uri.UnescapeDataString(Id);
         // a For You mix from Home (3d3): today's, from this person's listening, as the phone's mix page
-        if (id.StartsWith("foryou:")) return ForYouMixes.Find(Session, Lib, id["foryou:".Length..], DateTime.UtcNow) is { } fy
+        if (id.StartsWith("foryou:")) return ForYouMixes.Find(Session, Lib, id["foryou:".Length..], DateTime.UtcNow, AppHost.ListenLog(Session)) is { } fy
             ? new MadePlaylist(id, fy.Title, fy.Subtitle, fy.ArtKey, fy.Tracks.Select(t => t.Path).ToList()) : null;
         if (!id.StartsWith("web:")) return MadePlaylists.Find(MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow), id);
         // F23: a list from outside: the songs the library has, in the list's order
@@ -78,7 +78,7 @@ else
     WebPlaylist? web; string? openedFor;
     static string From(string source) => source switch { "spotify" => "Spotify", "deezer" => "Deezer", "soundcloud" => "SoundCloud", "youtube" => "YouTube", _ => "FLACie" };
     /// <summary>Playing it: its missing songs are fetched in play order (F23.2).</summary>
-    void Fetch(FLACie.Server.WaitingSong w) { Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, 0, 0, 0), kind: "Playlist"); StateHasChanged(); }
+    void Fetch(FLACie.Server.WaitingSong w) { Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, 0, 0, 0), kind: "Search"); StateHasChanged(); }
     void FetchAll(IEnumerable<FLACie.Server.WaitingSong> ws) { foreach (var w in ws.Where(w => !w.Failed && w.Status == "Not downloaded yet")) Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, 0, 0, 0), kind: "Playlist"); StateHasChanged(); }
     void Played() { if (web is not null) AppHost.WebPlaylists?.Interest(Session, web, FetchTrigger.Played); }
 

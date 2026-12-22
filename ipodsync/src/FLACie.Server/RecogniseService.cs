@@ -9,7 +9,7 @@ namespace FLACie.Server;
 /// (<see cref="FingerprintStore"/>, ~860 MB on disk for 14,400 songs, read where needed) is rebuilt as songs are added. A clip (any format ffmpeg reads: the phone's and the
 /// browser's recordings) is matched against it: the song and where in it, or, when no match is sure, the best guesses.
 /// </summary>
-public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, ILogger<RecogniseService> log, PlaybackActivity activity)
+public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, PlaybackActivity activity, ILogger<RecogniseService> log)
 {
     readonly string dir = Path.Combine(paths.Root, "fingerprints");
     // version 3's songs and index (7 Dec); the first version's ("songs", "index.fp") answer until every song has been done again, then go
@@ -22,6 +22,13 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     readonly object gate = new();
     UserSession? latest;
     bool running;
+    /// <summary>After it stopped because nothing could be read, it is left alone this long. Every song that starts asks for it again (its seek bar's shape
+    /// does), so without a rest the same 20 whole songs were read from Jellyfin over and over, for as long as anyone listened.</summary>
+    public static readonly TimeSpan RestAfterStop = TimeSpan.FromMinutes(30);
+    DateTime restUntil;
+    public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+    /// <summary>How a song's hashes are had: null when it couldn't be read, none when it was read and has nothing to go by (silence). Set by the tests.</summary>
+    public Func<UserSession, Track, Task<List<Fingerprint.Hash>?>>? ReadHashes { get; set; }
     readonly object loadGate = new();
     /// <summary>Songs fingerprinted, and how many there are, for the status line.</summary>
     public (int Done, int Total, bool Running) Progress { get; private set; }
@@ -30,7 +37,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     public void Prime(UserSession s)
     {
         if (s.Jellyfin is null || s.Library.Songs.Count == 0) return;
-        lock (gate) { latest = s; if (running) return; running = true; }
+        lock (gate) { latest = s; if (running || Clock() < restUntil) return; running = true; }
         _ = Task.Run(async () =>
         {
             try { await Work(); }
@@ -61,22 +68,22 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         {
             var f = Path.Combine(SongsDir, FileName(t.Path));
             if (Done(f)) continue;
-            // each one is a whole file read from Jellyfin and decoded: never while a song is playing (it read straight through them, 22 Dec, 1g-burst)
-            await activity.WaitIdleAsync(TimeSpan.FromSeconds(3), CancellationToken.None);
-            var hashes = await HashesOf(latest ?? s, t);
+            await activity.WaitIdleAsync(TimeSpan.FromSeconds(3), CancellationToken.None);   // whole files: never beside a song someone is hearing
+            var hashes = await (ReadHashes ?? HashesOf)(latest ?? s, t);
             using (var w = new BinaryWriter(File.Create(f))) { w.Write(t.Path); var b = FingerprintStore.Pack(hashes ?? []); w.Write(b.Length); w.Write(b); }
-            if (hashes is null or { Count: 0 })
+            if (hashes is null)
             {
                 log.LogInformation("Fingerprinting: couldn't read {Title} ({Path})", t.Title, t.Path);
                 failing.Add(f);
                 if (failing.Count >= 20)
                 {
                     foreach (var x in failing) try { File.Delete(x); } catch (IOException) { }
-                    log.LogWarning("Fingerprinting: 20 songs in a row couldn't be read; stopped, to try again later");
+                    lock (gate) restUntil = Clock() + RestAfterStop;
+                    log.LogWarning("Fingerprinting: 20 songs in a row couldn't be read; stopped, tried again in {Min} minutes", RestAfterStop.TotalMinutes);
                     break;
                 }
             }
-            else { failing.Clear(); addedReal++; }
+            else { failing.Clear(); if (hashes.Count > 0) addedReal++; }   // (a silent song was read: nothing wrong with Jellyfin)
             done++; added++; Progress = (done, songs.Count, true);
             if (addedReal > 0 && added % 500 == 0) Rebuild();
             await Task.Delay(100);

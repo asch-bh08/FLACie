@@ -16,6 +16,6 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
     const qc = (await page.locator('#qc-start').boundingBox())!;
     expect(qc.x).toBeGreaterThanOrEqual(0); expect(qc.x + qc.width).toBeLessThanOrEqual(w); expect(qc.height).toBeGreaterThanOrEqual(48);
     await page.waitForTimeout(500);
-    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-signin-${w}.png` });
+    await page.screenshot({ path: `test-results/shots/web-signin-${w}.png` });
   });
 }

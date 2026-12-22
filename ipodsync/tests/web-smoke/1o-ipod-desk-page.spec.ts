@@ -19,7 +19,6 @@ async function openDesk(page: Page, prefs: Record<string, unknown>) {
   await expect(page.getByTestId('ipod')).toHaveAttribute('data-model', String(prefs.model), { timeout: 20_000 });
   await page.waitForTimeout(700);
 }
-// (newer Chromium logs a policy notice for Blazor's own unload listener on every page: not ours, as in 1-pages.spec.ts)
 const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error' && !/unload is not allowed/.test(m.text())) e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
 /** Starts playing from the iPod: the last main-menu row is "Shuffle Songs" on the click-wheel iPods. */
 async function shuffle(page: Page) {
@@ -249,8 +248,8 @@ test.describe.serial('desk look on /ipod', () => {
     const amp = page.getByTestId('desk-preamp');
     await expect(amp).toHaveAttribute('data-meter-mode', 'vu');
     await expect(amp.locator('[data-needle]')).toBeVisible();
-    // what the file is played at (the mock's songs: CD-quality FLAC)
-    await expect(amp.getByTestId('desk-rate')).toHaveText('44.1 kHz · 16-bit', { timeout: 10_000 });
+    // what the file is played at (the stand-in's songs are FLAC, most at 44.1 kHz 16-bit, some hi-res; the shuffle may land on any)
+    await expect(amp.getByTestId('desk-rate')).toHaveText(/^(44\.1 kHz · (16|24)-bit|(48|96|192) kHz · 24-bit)$/, { timeout: 10_000 });
     // the spectrum: its bars on a canvas, the scale in Hz
     await amp.locator('[data-meter=spec]').click();
     await expect(amp).toHaveAttribute('data-meter-mode', 'spec');

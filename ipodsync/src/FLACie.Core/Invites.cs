@@ -19,6 +19,8 @@ public sealed class InviteBook
     public static readonly InviteBook Shared = new();
     readonly ConcurrentDictionary<string, List<Invite>> byTo = new();
     public event Action<string>? Sent;
+    /// <summary>An invite was joined, put away or "not now" somewhere: the account's other open pages drop their notice.</summary>
+    public event Action<string>? Handled;
 
     public Invite Send(string fromId, string fromName, string toId, string kind, string what, string name, long at)
     {
@@ -42,6 +44,21 @@ public sealed class InviteBook
         lock (list) { list.RemoveAll(x => now - x.At > LifeMs); return list.OrderByDescending(x => x.At).ToList(); }
     }
 
+    /// <summary>[toId]'s invites: at once when the newest is not [newest] (the one they know), else as soon as one arrives, or after [most].</summary>
+    public async Task<IReadOnlyList<Invite>> WaitAsync(string toId, string newest, Func<long> now, TimeSpan most, CancellationToken ct = default)
+    {
+        var got = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void On(string to) { if (to == toId) got.TrySetResult(); }
+        Sent += On;   // before looking: one that arrives in between is not missed until the next round
+        try
+        {
+            if ((For(toId, now()).FirstOrDefault()?.Id ?? "") == newest) await got.Task.WaitAsync(most, ct);
+        }
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
+        finally { Sent -= On; }
+        return For(toId, now());
+    }
+
     readonly ConcurrentDictionary<string, byte> seen = new();
 
     /// <summary>"Not now" on the drop-in notice (owner, 18 Dec, 2h0): the invite stays waiting on Together, it only stops dropping in.</summary>
@@ -49,7 +66,7 @@ public sealed class InviteBook
     {
         if (!byTo.TryGetValue(toId, out var list)) return false;
         lock (list) if (!list.Any(x => x.Id == id)) return false;
-        seen.TryAdd(id, 0);
+        if (seen.TryAdd(id, 0)) Handled?.Invoke(toId);
         return true;
     }
 
@@ -64,7 +81,10 @@ public sealed class InviteBook
     public bool Dismiss(string toId, string id)
     {
         if (!byTo.TryGetValue(toId, out var list)) return false;
-        lock (list) return list.RemoveAll(x => x.Id == id) > 0;
+        bool gone; lock (list) gone = list.RemoveAll(x => x.Id == id) > 0;
+        seen.TryRemove(id, out _);
+        if (gone) Handled?.Invoke(toId);
+        return gone;
     }
 
     /// <summary>Who [fromId] has invited and not yet been answered, newest first ("who did I invite?").</summary>
@@ -79,7 +99,9 @@ public static class OnNow
     public sealed record Spot(string Kind, string What, string Name, long At);
     static readonly ConcurrentDictionary<string, Spot> spots = new();
     public static void Set(string account, string kind, string what, string name, long now) => spots[account] = new(kind, what, name, now);
-    public static void Clear(string account, string? kind = null) { if (spots.TryGetValue(account, out var s) && (kind is null || s.Kind == kind)) spots.TryRemove(account, out _); }
+    /// <summary>[what]: only when it is that one (left on the phone while the web is on another).</summary>
+    public static void Clear(string account, string? kind = null, string? what = null)
+    { if (spots.TryGetValue(account, out var s) && (kind is null || s.Kind == kind) && (what is null || s.What == what)) spots.TryRemove(new(account, s)); }
     public static Spot? Of(string account, long now) => spots.TryGetValue(account, out var s) && now - s.At < InviteBook.LifeMs ? s : null;
 }
 

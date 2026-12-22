@@ -87,7 +87,7 @@ public sealed class UserSession
             File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(Library.All.Where(t => t.Source != TrackSource.Cloud).ToList()));
             File.Move(tmp, CachePath, true);
             // the cursor and the set of Jellyfin ids it covers travel with the library: after a restart only what changed since is asked for
-            if (SyncCursor is { } cur && CursorFile is { } cfile) File.WriteAllText(cfile, cur);
+            if (SyncCursor is { } cur && CursorFile is { } cfile) SafeFile.Write(cfile, cur);
             if (knownIds is { } ids && IdsFile is { } ifile) { File.WriteAllLines(ifile + ".tmp", ids); File.Move(ifile + ".tmp", ifile, true); }
         }
         catch (Exception) { }
@@ -106,10 +106,24 @@ public sealed class UserSession
     }
 
 
+    /// <summary>How long a page shows its loading cards alone. After that it shows what there is and says what it waits for (3w6: Home stood on
+    /// "Loading your music" for as long as Jellyfin gave no answer, a minute for each question).</summary>
+    public static int SlowAfterMs = 10_000;
+    public const string SlowMessage = "Jellyfin is taking a long time to answer. FLACie is still trying.";
+    /// <summary>True while a load goes on that has not brought the profile or the first songs in <see cref="SlowAfterMs"/>.</summary>
+    public bool Overdue { get; private set; }
+    void InTime(string? problem) { if (!Overdue && Problem != SlowMessage) return; Overdue = false; if (Problem == SlowMessage) Problem = problem; }
+
     public async Task LoadAsync(JellyfinClient jf, CancellationToken ct = default)
     {
         await gate.WaitAsync(ct);
         Loading = true; LoadCache(); Changed?.Invoke();
+        using var over = new CancellationTokenSource();
+        _ = Task.Delay(SlowAfterMs, over.Token).ContinueWith(_ =>
+        {
+            if (over.IsCancellationRequested || (ProfileLoaded && Library.Songs.Count > 0)) return;
+            Overdue = true; Problem ??= SlowMessage; Changed?.Invoke();
+        }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
         // with a saved library to show, the refresh is background work; with nothing to show yet, the person is waiting for it
         using var prio = JellyfinGate.Use(Library.Songs.Count > 0 ? GatePriority.Background : GatePriority.Visible);
         try
@@ -123,10 +137,15 @@ public sealed class UserSession
             if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
             // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
             if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
-            if (Jellyfin is { } adm && !await CheckAdminAsync(jf, adm, ct))
+            // (asked beside the library, not before it: each question may take a minute when Jellyfin hangs)
+            var admin = Jellyfin is { } adm ? AdminAsync(adm) : Task.CompletedTask;
+            async Task AdminAsync(JellyfinAccount adm)
+            {
+                if (await CheckAdminAsync(jf, adm, ct)) return;
                 // Jellyfin did not answer (just after a restart it often can't): asked again a few times, instead of counting an administrator as not one for
                 // the whole session (the owner lost the Alexa settings that way after a deploy)
                 _ = Task.Run(async () => { foreach (var wait in new[] { 5, 20, 60 }) { await Task.Delay(TimeSpan.FromSeconds(wait)); if (await CheckAdminAsync(jf, adm, CancellationToken.None)) { Changed?.Invoke(); return; } } });
+            }
 
             // the other account comes back from the profile: a NAS sign-in gets the Jellyfin account and vice versa
             if (Jellyfin is null && Profile["account"] is JsonObject acc && acc["token"]?.GetValue<string>() is { Length: > 0 } tok)
@@ -134,8 +153,8 @@ public sealed class UserSession
             if (Nas is null && Profile["services"]?["nas"] is JsonObject ns && ns["host"]?.GetValue<string>() is { Length: > 0 } host)
                 Nas = new NasAccount(host, S(ns, "share"), S(ns, "folder"), S(ns, "user"), S(ns, "pass"), S(ns, "domain"));
 
-            List<Track> jfTracks = [], nasTracks = [];
-            Problem = profileProblem;
+            List<Track> jfTracks = [], nasTracks = []; bool jfFailed = false, nasFailed = false;
+            if (Problem != SlowMessage || profileProblem is not null) Problem = profileProblem;   // (still waiting for the songs: it goes on saying so)
             if (Jellyfin is { } ja)
                 try
                 {
@@ -151,24 +170,34 @@ public sealed class UserSession
                         var listing = await jf.ListAudioAsync(ja, null, ct, firstSync ? partial =>
                         {
                             if (partial.Count <= published) return;
-                            published = partial.Count; Rebuild(_ => Library.Merge(partial, [])); Changed?.Invoke();
+                            published = partial.Count; Rebuild(_ => Library.Merge(partial, [])); InTime(profileProblem); Changed?.Invoke();
                         } : null, FactsSink);
                         jfTracks = listing.Tracks; SyncCursor = listing.MaxSaved;
                         knownIds = listing.Tracks.Select(t => Norm(t.JellyfinId)).Where(s => s.Length > 0).ToHashSet();
                     }
                 }
                 catch (UnauthorizedAccessException) { if (Kind == "nas") Jellyfin = null; else throw; }
-                catch (Exception e) { Problem = $"Jellyfin: {e.Message}"; }
+                catch (Exception e) { Problem = $"Jellyfin: {e.Message}"; jfFailed = true; }
+            InTime(profileProblem);
             if (Nas is { } na)
                 try { nasTracks = await Task.Run(() => NasClient.Scan(na), ct); }
-                catch (Exception e) { Problem = (Problem is null ? "" : Problem + " · ") + $"NAS: {e.Message}"; }
+                catch (Exception e) { Problem = (Problem is null ? "" : Problem + " · ") + $"NAS: {e.Message}"; nasFailed = true; }
             // a failed fetch must not replace the library kept from last time with nothing
-            if (!(jfTracks.Count == 0 && nasTracks.Count == 0 && Problem is not null && Library.Songs.Count > 0)) Rebuild(_ => Library.Merge(jfTracks, nasTracks));
+            if (!(jfTracks.Count == 0 && nasTracks.Count == 0 && Problem is not null && Library.Songs.Count > 0)) Rebuild(old => Fresh(old, jfTracks, jfFailed, nasTracks, nasFailed));
             LoadedAt = DateTime.UtcNow; SaveCache();
             // (the play counts for the Quick picks are read by the Home page when it is opened, not here: two big requests nobody may ever need)
             if (StripQualityTags()) try { await SaveAsync(jf, ct); } catch (Exception) { }
+            await admin;
         }
-        finally { Loading = false; gate.Release(); Changed?.Invoke(); }
+        finally { over.Cancel(); InTime(null); Loading = false; gate.Release(); Changed?.Invoke(); }
+    }
+
+    /// <summary>The library after a load. A source that could not be read just now keeps the songs it had: with Jellyfin and the music drive both, one of them
+    /// away for a minute took all its songs out of the library (and the import sweep would fetch them again as missing).</summary>
+    public static Library Fresh(Library old, IReadOnlyList<Track> jellyfin, bool jellyfinFailed, IReadOnlyList<Track> nas, bool nasFailed)
+    {
+        List<Track> Kept(TrackSource source) => old.All.Where(t => t.Source == source).ToList();
+        return Library.Merge(jellyfinFailed ? Kept(TrackSource.Jellyfin) : jellyfin, nasFailed ? Kept(TrackSource.Nas) : nas);
     }
 
     /// <summary>Where each song's real audio facts (from the library listing) are handed to, normally the server's format index.</summary>
@@ -647,6 +676,8 @@ public sealed class UserSession
     {
         get
         {
+            lock (listLock)   // (read while an import adds to them: a list changed half way through reading threw)
+            {
             var hidden = (Profile["hidden"] as JsonArray ?? []).Select(x => x?.GetValue<string>()).ToHashSet();
             return (Profile["playlists"] as JsonArray ?? []).OfType<JsonObject>().Where(o => !hidden.Contains(S(o, "id")))
                 .Select(o => new Playlist(S(o, "id"), S(o, "n"), o["m"]?.GetValue<long>() ?? 0, o["jf"] is JsonValue v && v.TryGetValue<string>(out var jfId) && jfId.Length > 0 ? jfId : null,
@@ -655,6 +686,7 @@ public sealed class UserSession
                     o["pub"] is not JsonValue pv || !pv.TryGetValue<bool>(out var pb) || pb,
                     (o["with"] as JsonArray ?? []).Select(x => x is JsonValue w && w.TryGetValue<string>(out var id) ? id : "").Where(x => x.Length > 0).ToList()))
                 .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            }
         }
     }
 
@@ -693,7 +725,7 @@ public sealed class UserSession
     {
         // new playlists are the person's own until they share them (owner, 17 Dec, 1y5)
         var o = new JsonObject { ["id"] = Guid.NewGuid().ToString("N"), ["n"] = name, ["m"] = Now(), ["jf"] = null, ["tracks"] = new JsonArray(), ["pub"] = false };
-        (Profile["playlists"] as JsonArray ?? (JsonArray)(Profile["playlists"] = new JsonArray())).Add(o);
+        lock (listLock) (Profile["playlists"] as JsonArray ?? (JsonArray)(Profile["playlists"] = new JsonArray())).Add(o);
         Changed?.Invoke();
         return Playlists.First(p => p.Id == S(o, "id"));
     }
@@ -806,15 +838,24 @@ public sealed class UserSession
     /// <summary>Takes a song back out (the Undo after an add).</summary>
     public void RemoveFromPlaylist(string id, Track t)
     {
-        if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr) return;
-        var i = tr.OfType<JsonObject>().ToList().FindIndex(x => S(x, "p") == t.Path || Matching.MatchKey(S(x, "t"), S(x, "a")) == Matching.MatchKey(t));
-        if (i >= 0) RemoveFromPlaylist(id, i);
+        lock (listLock)
+        {
+            if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr) return;
+            var i = tr.ToList().FindIndex(x => x is JsonObject e && (S(e, "p") == t.Path || Matching.MatchKey(S(e, "t"), S(e, "a")) == Matching.MatchKey(t)));
+            if (i < 0) return;
+            tr.RemoveAt(i); o["m"] = Now();
+        }
+        Changed?.Invoke();
     }
 
     public void RemoveFromPlaylist(string id, int index)
     {
-        if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr || index < 0 || index >= tr.Count) return;
-        tr.RemoveAt(index); o["m"] = Now(); Changed?.Invoke();
+        lock (listLock)
+        {
+            if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr || index < 0 || index >= tr.Count) return;
+            tr.RemoveAt(index); o["m"] = Now();
+        }
+        Changed?.Invoke();
     }
 
     /// <summary>Puts an entry back at [index] (Undo after a removal); past the end, it goes last.</summary>
@@ -865,9 +906,12 @@ public sealed class UserSession
 
     public void DeletePlaylist(string id)
     {
-        if (FindPlaylist(id) is not { } o) return;
-        (Profile["playlists"] as JsonArray)!.Remove(o);
-        (Profile["deleted"] as JsonArray ?? (JsonArray)(Profile["deleted"] = new JsonArray())).Add(id);
+        lock (listLock)
+        {
+            if (FindPlaylist(id) is not { } o) return;
+            (Profile["playlists"] as JsonArray)!.Remove(o);
+            (Profile["deleted"] as JsonArray ?? (JsonArray)(Profile["deleted"] = new JsonArray())).Add(id);
+        }
         Changed?.Invoke();
     }
 

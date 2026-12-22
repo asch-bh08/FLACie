@@ -13,8 +13,6 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1000);
 }
 
-// the mock's songs last 3 s: played over and over in a test about ONE song, or on a slow machine the next one has started before the test has looked
-const stay = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
 async function playLab(page: Page) {
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
@@ -40,8 +38,11 @@ async function openMore(page: Page) {
   await expect(menu(page)).toBeVisible();
 }
 const says = async (page: Page, label: string, value: string | RegExp) => {
-  await openMore(page);
-  await expect(pill(page, label).locator('.menu-val')).toHaveText(typeof value === 'string' ? value : new RegExp('^' + value.source), { timeout: 15_000 });
+  // (a choice just made may still be closing the menu: then it is opened again)
+  await expect(async () => {
+    await openMore(page);
+    await expect(pill(page, label).locator('.menu-val')).toHaveText(typeof value === 'string' ? value : new RegExp('^' + value.source), { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await closeMore(page);
 };
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -62,6 +63,9 @@ async function pick(page: Page, label: string, option: string) {
 // on a phone, where they are the Options pop-up's icons (on a PC, Web A puts speed and sleep in More and the sound in the Sound tile: 1x-new-look)
 test.use({ viewport: { width: 390, height: 844 } });
 
+// the mock's songs last 3 s: looped, so the song on is the same one however long the menus take
+const loopSong = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
+
 test.describe.serial('speed and sleep', () => {
   test('speed, the sleep timer, the sound and the equaliser are rows of the one ⋯ menu, and the Options button is gone', async ({ page }) => {
     test.setTimeout(120_000);
@@ -70,7 +74,7 @@ test.describe.serial('speed and sleep', () => {
     await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
     await openMore(page);
     for (const n of ['Speed', 'Sleep timer', 'Sound', 'Equaliser', 'Rate…']) await expect(pill(page, n)).toBeVisible();
-    await says(page, 'Speed', '1x'); await says(page, 'Sleep timer', 'off'); await says(page, 'Sound', 'even out');   // on unless switched off (3m9)
+    await says(page, 'Speed', '1x'); await says(page, 'Sleep timer', 'off'); await says(page, 'Sound', 'even out');
     // pictures for a person to look at (test-results is not kept)
     await page.screenshot({ path: 'test-results/icons.png' });
     await open(page, 'Speed'); await page.screenshot({ path: 'test-results/icons-speed.png' });
@@ -79,7 +83,7 @@ test.describe.serial('speed and sleep', () => {
 
   test('speed changes the audio rate with the pitch kept, goes back to 1x for the next song (music never keeps a speed), and shows the long-item skips', async ({ page }) => {
     test.setTimeout(120_000);
-    await stay(page);
+    await loopSong(page);
     await signIn(page);
     await playLab(page);
     expect(await rate(page)).toBe(1);
@@ -102,6 +106,7 @@ test.describe.serial('speed and sleep', () => {
 
   test('the sleep timer can be set, shows what is left, extends and turns off', async ({ page }) => {
     test.setTimeout(120_000);
+    await loopSong(page);
     await signIn(page);
     await playLab(page);
     await pick(page, 'Sleep timer', '15 minutes');
@@ -138,15 +143,16 @@ test.describe.serial('speed and sleep', () => {
     await playLab(page);
     const vol = () => page.evaluate(() => (window as any).flacie.loud() as number);
     const base = await page.evaluate(() => (window as any).flacie.volume() as number);
-    await expect.poll(vol).toBeCloseTo(base, 3);   // off by default: untouched
-    await open(page, 'Sound');
-    await menu(page).locator('.switch-row').click();
-    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);   // -6 dB
+    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);   // on by default: -6 dB
     await says(page, 'Sound', 'even out');
     await open(page, 'Sound');
     await menu(page).locator('.switch-row').click();
-    await expect.poll(vol).toBeCloseTo(base, 3);
-    await says(page, 'Sound', 'even out');   // on unless switched off (3m9)
+    await expect.poll(vol).toBeCloseTo(base, 3);   // off: untouched
+    await says(page, 'Sound', 'default');
+    await open(page, 'Sound');
+    await menu(page).locator('.switch-row').click();
+    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);
+    await says(page, 'Sound', 'even out');
   });
 
   test('fade between songs fades the start of the first track of an album and is off by default', async ({ page }) => {
@@ -158,7 +164,7 @@ test.describe.serial('speed and sleep', () => {
     await expect.poll(gain, { timeout: 5_000 }).toBe(1);   // off by default: no fade
     await open(page, 'Sound');
     await menu(page).locator('.seg.sub button').filter({ hasText: /^4 s$/ }).click();
-    await says(page, 'Sound', 'fade 4 s');
+    await says(page, 'Sound', 'even out, fade 4 s');
     await page.evaluate(() => (window as any).flacie.seek(0.4));
     await expect.poll(gain, { timeout: 10_000 }).toBeLessThan(0.9);   // the first track of an album fades in
     await page.evaluate(() => (window as any).flacie.seek(2));

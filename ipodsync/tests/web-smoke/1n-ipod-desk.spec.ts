@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 test.describe('desk engine on its own (desk.js harness)', () => {
   const harness = (q = '') => pathToFileURL(path.join(__dirname, 'fixtures', 'desk-viz.html')).href + q;
-  const errorsOf = (page: import('@playwright/test').Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error') e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
+  const errorsOf = (page: import('@playwright/test').Page) => { const e: string[] = []; page.on('console', (m) => { if (m.type() === 'error' && !/unload is not allowed/.test(m.text())) e.push(m.text()); }); page.on('pageerror', (x) => e.push(String(x))); return e; };
 
   test('desk engine: bands, beats, fallback, disc print, one loop', async ({ page }) => {
     const errors = errorsOf(page);

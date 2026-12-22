@@ -409,7 +409,7 @@ else
     </text>;
 
     // the shelves are built from the account's profile (plays, favourites, playlists), so they wait for it rather than show a version with none of it
-    bool Waiting => !Session.ProfileLoaded && Session.Loading;
+    bool Waiting => !Session.ProfileLoaded && Session.Loading && !Session.Overdue;
     // playing from Home opens the full-screen player
     // each song's button is keyed by the song (@key above): when Home works its shelves out again just after it opens, a press that lands mid-update used to
     // reach the button now in that place, and the owner's Price Tag (4th) started I Gotta Feeling (1st, after the shelf changed)
@@ -465,7 +465,7 @@ else
     List<string?> MoodCovers(string m)
     {
         if (moodCovers.TryGetValue(m, out var c)) return c;
-        c = HomeBuilder.MoodTracks(Lib, m, DateTime.UtcNow, 12).Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(3).ToList();
+        c = HomeBuilder.MoodTracks(Lib, m, DateTime.UtcNow, 12, AppHost.ListenLog(Session)).Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(3).ToList();
         moodCovers[m] = c; return c;
     }
 
@@ -671,7 +671,7 @@ else
             picks.Add(Many("mix:" + sh.Id, "Mix", sh.Title, sh.Subtitle, sh.Tracks));
         foreach (var md in moods.OrderBy(_ => rnd.Next()).Take(2))
         {
-            var mm = md; var l = HomeBuilder.MoodTracks(Lib, mm, DateTime.UtcNow);
+            var mm = md; var l = HomeBuilder.MoodTracks(Lib, mm, DateTime.UtcNow, events: AppHost.ListenLog(Session));
             if (l.Count > 0) picks.Add(Many("mood:" + mm, "Mood", mm, $"{l.Count} songs", l));
         }
         // twelve, every kind there is first, then the rest at random
@@ -683,7 +683,7 @@ else
     string? chosenArt;
     void Chosen(string? art) { if (art == chosenArt) return; chosenArt = art; StateHasChanged(); }
 
-    void Pick(string m) { if (mood == m) { mood = null; return; } mood = m; moodTracks = HomeBuilder.MoodTracks(Lib, m, DateTime.UtcNow); }
+    void Pick(string m) { if (mood == m) { mood = null; return; } mood = m; moodTracks = HomeBuilder.MoodTracks(Lib, m, DateTime.UtcNow, events: AppHost.ListenLog(Session)); }
 
     // the shelves are rebuilt when the library or history changes, and each hour (the Daily Mix moves on then)
     protected override void OnParametersSet() => Rebuild();
@@ -741,7 +741,7 @@ else
         }).ContinueWith(async t =>
         {
             // it went wrong (a list changed while it was read): tried again twice, and the page drawn again either way, or it showed "Loading your music" for ever
-            if (t.IsFaulted) { await InvokeAsync(() => { if (failedBuilds++ < 2) rebuildAgain = true; Again(); StateHasChanged(); }); return; }
+            if (t.IsFaulted) { Console.WriteLine("Home: the shelves could not be made: " + t.Exception?.InnerException); await InvokeAsync(() => { if (failedBuilds++ < 2) rebuildAgain = true; Again(); StateHasChanged(); }); return; }
             var (fresh, freshMoods, repeat) = t.Result;
             await InvokeAsync(() => { failedBuilds = 0; Again(); if (shelves.Count == 0) { shelves = fresh; moods = freshMoods; RepeatArtists = repeat; } BuildHeroArt(); BuildGrid(); StateHasChanged(); });
         }, TaskScheduler.Default);
@@ -756,7 +756,7 @@ else
     {
         if (Session is null || Lib.Songs.Count == 0) return [];
         var k = (ForYouMixes.Day(DateTime.UtcNow), Lib.Songs.Count, Session.History.FirstOrDefault()?.At ?? 0, Session.ProfileRev);
-        if (k != mixesFor) { mixesFor = k; try { mixes = ForYouMixes.For(Session, Lib, DateTime.UtcNow); } catch (Exception) { mixes = []; } }
+        if (k != mixesFor) { mixesFor = k; try { mixes = ForYouMixes.For(Session, Lib, DateTime.UtcNow, AppHost.ListenLog(Session)); } catch (Exception) { mixes = []; } }
         return mixes;
     }
     sealed record Built((long, int, long, int, int, long) Key, List<Shelf> Shelves, List<string> Moods, List<(string Name, string? Art)> Repeat);

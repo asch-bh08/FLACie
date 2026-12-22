@@ -542,7 +542,7 @@ else
         djCfg = DjVoice.Current;
         Log.Added += OnLog;
         await Refresh2();
-        timer = new Timer(_ => InvokeAsync(async () => { await Refresh2(); StateHasChanged(); }), null, 3000, 3000);
+        timer = new Timer(_ => InvokeAsync(Player.Away ? () => Task.CompletedTask : async () => { await Refresh2(); StateHasChanged(); }), null, 3000, 3000);
     }
 
     void OnLog() => InvokeAsync(StateHasChanged);

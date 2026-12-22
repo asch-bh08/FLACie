@@ -88,7 +88,7 @@ public sealed class TasteProfile
                     if (!skip && !e.Id.StartsWith("day:", StringComparison.Ordinal)) sitting.Add((e.At, k, Matching.PrimaryArtist(t.Artist)));
                     if (jellyfin is { Count: > 0 } && ToldJellyfin(e)) told[k] = told.GetValueOrDefault(k) + (e.Id.StartsWith("day:", StringComparison.Ordinal) && t.DurationMs > 0 ? Math.Max(1, (int)Math.Round(e.Length * 1000 / t.DurationMs)) : 1);
                     break;
-                case ListenKind.Heart: if (hearted.Add(k)) Add(t, 3); takenBack.Remove(k); break;
+                case ListenKind.Heart: if (hearted.Add(k)) Add(t, 3); takenBack.Remove(k); thumbedDown.Remove(k); break;   // (hearted after a "never": wanted again)
                 case ListenKind.Unheart: hearted.Remove(k); takenBack.Add(k); break;
                 case ListenKind.ThumbDown: thumbedDown.Add(k); break;
             }

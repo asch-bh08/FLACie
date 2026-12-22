@@ -98,7 +98,9 @@ public sealed class WebCatalog(HttpClient http)
                 .DistinctBy(s => Norm(BaseTitle(s.Title))).Take(take).ToList();
         }
         var tasks = new List<Task<List<CatalogSong>>> { Of(lead, 5) };
-        tasks.AddRange(similar.Select(n => Of(n, 3)));
+        // one of the similar artists not answering leaves that artist out, not the whole list
+        async Task<List<CatalogSong>> Try(string name) { try { return await Of(name, 3); } catch (Exception) when (!ct.IsCancellationRequested) { return []; } }
+        tasks.AddRange(similar.Select(Try));
         var lists = (await Task.WhenAll(tasks)).ToList();
         var res = new List<CatalogSong>();
         for (var i = 0; res.Count < limit && lists.Any(l => i < l.Count); i++)

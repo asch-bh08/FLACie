@@ -12,8 +12,6 @@ async function signIn(page: Page) {
   await page.waitForLoadState('load');
   await page.waitForTimeout(1000);
 }
-// the mock's songs last 3 s: played over and over in a test about ONE song, or on a slow machine the next one has started before the test has looked
-const stay = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
 async function playLab(page: Page) {
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
@@ -38,18 +36,22 @@ async function openMore(page: Page) {
   await expect(menu(page)).toBeVisible();
 }
 // paused, or the mock's 3 s songs end while the menu opens and closes, and the next song (unrated) is the one it shows
-// (always called where a song has just been started: it is waited for, since Next pressed while paused shows Play until the new song sounds)
+// (the button says Play for a moment after Next or Previous, before the song starts: the sound itself is what is waited for)
 async function hold(page: Page) {
-  const pause = page.locator('.ls-transport').getByRole('button', { name: 'Pause' });
-  await expect(pause).toBeVisible(); await pause.click();
+  await page.waitForFunction(() => { const [, length, paused] = (window as any).flacie.clock(); return length > 0 && !paused; }, null, { timeout: 15_000 });
+  await page.locator('.ls-transport').getByRole('button', { name: 'Pause' }).click();
+  await page.waitForFunction(() => (window as any).flacie.clock()[2] === true);
   await expect(page.locator('.ls-transport').getByRole('button', { name: 'Play' })).toBeVisible();
 }
 const says = async (page: Page, label: string) => { await openMore(page); await expect(btn(page).locator('.menu-val')).toHaveText(label, { timeout: 15_000 }); await closeMore(page); };
 
+// the mock's songs last 3 s: looped, so the song on is the same one however long the menus take
+const loopSong = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
+
 test.describe.serial('ratings', () => {
   test('stars are set, shown, written to Jellyfin and cleared', async ({ page, request }) => {
     test.setTimeout(120_000);
-    await stay(page);
+    await loopSong(page);
     await signIn(page);
     await playLab(page);
     await hold(page);

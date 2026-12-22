@@ -106,7 +106,7 @@ for (const size of [
     expect(k['fmt-hires'].bg).toBe('rgb(255, 200, 87)');   // Hi-Res amber
     // card, row, switch, empty
     expect(k.card.radius).toBe('22px');
-    expect(k.row.h).toBe(s.row); expect(k['row-cover']).toMatchObject({ w: s.cover, h: s.cover, radius: '8px' });   // a cover in a row follows the card's curve (3a3, corners B)
+    expect(k.row.h).toBe(s.row); expect(k['row-cover']).toMatchObject({ w: s.cover, h: s.cover, radius: '8px' });
     expect(k.switch).toMatchObject({ w: 44, h: 26 }); expect(k.switch.knob).toEqual({ w: '22px', h: '22px', bg: 'rgb(255, 255, 255)' });
     expect(k.empty.align).toBe('center');
   });

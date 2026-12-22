@@ -15,7 +15,7 @@
 }
 else
 {
-<div class="ipod-stage @(flat ? "flat" : "") @(color.Dark ? "dark" : "") @(panel ? "dock-open" : "")" data-testid="ipod" data-model="@model.Id" data-color="@color.Name" data-look="@(desk ? "desk" : flat ? "wheel" : "device")" data-scene="@IpodPrefs.SceneKeys[prefs.Scene]" style="@StageStyle">
+<div class="ipod-stage @(flat ? "flat" : "") @(color.Dark ? "dark" : "") @(panel ? "dock-open" : "") @(dockKnown ? "" : "dock-wait")" data-testid="ipod" data-model="@model.Id" data-color="@color.Name" data-look="@(desk ? "desk" : flat ? "wheel" : "device")" data-scene="@IpodPrefs.SceneKeys[prefs.Scene]" style="@StageStyle">
     @if (retro) { <RetroScene Kind="@prefs.Scene" Song="@RetroSongNow" /> }
     else if (desk)
     {
@@ -331,7 +331,7 @@ else
     int npMode;
     string tool = "", dateText = "";
     bool running; DateTime watchStart; TimeSpan watchBase; System.Threading.Timer? watchTimer;
-    bool first2 = true; string lastFitKey = "";
+    bool first2 = true, dockKnown; string lastFitKey = "";
     bool showNow, panel = true, started, loaded, inited, initTouch;
     DateTime hudUntil = DateTime.MinValue;
     string clock = ""; int battery = 100; bool charging;
@@ -543,7 +543,7 @@ else
         if (retro)
         {
             // another scene: no iPod to fit or wire up; the panel starts open only where there is room for it beside the scene
-            if (first2 && loaded) { first2 = false; try { panel = await Js.InvokeAsync<bool>("flacie.wideScreen"); StateHasChanged(); } catch (Exception) { } }
+            if (first2 && loaded) { first2 = false; try { panel = await Js.InvokeAsync<bool>("flacie.wideScreen"); dockKnown = true; StateHasChanged(); } catch (Exception) { } }
             return;
         }
         var fitKey = model.Id + flat + desk;
@@ -554,7 +554,7 @@ else
         if (loaded && drawn && (!inited || initTouch != wantTouch || initDesk != desk))
         {
             inited = true; initTouch = wantTouch; initDesk = desk;
-            try { object? w = wantTouch ? null : wheel; var wide = await Js.InvokeAsync<bool>("flacie.ipodInit", stage, device, w, self, new { deg = prefs.DegreesPerDetent }, fitEl); if (first2) { first2 = false; panel = wide; StateHasChanged(); } } catch (Exception) { }
+            try { object? w = wantTouch ? null : wheel; var wide = await Js.InvokeAsync<bool>("flacie.ipodInit", stage, device, w, self, new { deg = prefs.DegreesPerDetent }, fitEl); if (first2) { first2 = false; panel = wide; dockKnown = true; StateHasChanged(); } } catch (Exception) { }
         }
     }
 
@@ -564,7 +564,7 @@ else
 
     static string GroupShort(string g) => g == IpodModels.Classic ? "Classic" : g == IpodModels.Mini ? "mini" : g == IpodModels.Nano ? "nano" : "touch";
     async Task FocusStage() { try { await stage.FocusAsync(); } catch (Exception) { } }
-    void TogglePanel() { panel = !panel; _ = Js.InvokeVoidAsync("flacie.ipodFit").AsTask(); }
+    void TogglePanel() { panel = !panel; dockKnown = true; _ = Js.InvokeVoidAsync("flacie.ipodFit").AsTask(); }
 
     void Fit() { nav.VisibleRows = RowsFit; detents.DegreesPerDetent = prefs.DegreesPerDetent; }
 

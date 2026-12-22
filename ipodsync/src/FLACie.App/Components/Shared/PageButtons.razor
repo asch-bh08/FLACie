@@ -39,7 +39,7 @@
                     @* what the menu is for, in one small row (owner, 21 Dec, 3n4: "…"):
                        the cover with the kind's icon on its corner, the name and how many songs; no line of words above it (3n9) *@
                     var kindWord = SaveWord.Contains("album", StringComparison.OrdinalIgnoreCase) ? "album" : SaveWord.Contains("their", StringComparison.OrdinalIgnoreCase) ? "artist" : SaveWord.Contains("liked", StringComparison.OrdinalIgnoreCase) ? "liked" : "playlist";
-                    <div class="pb-for" role="presentation" aria-label="@("This menu is for the whole " + (kindWord == "liked" ? "list" : kindWord) + ": " + Context)">
+                    <div class="pb-for" role="group" aria-label="@("This menu is for the whole " + (kindWord == "liked" ? "list" : kindWord) + ": " + Context)">
                         <span class="pb-for-art">@if (Songs.FirstOrDefault() is { } first) { <Cover ArtKey="@(Art.KeyFor(first))" Size="40" /> }<i><Icon Name="@(kindWord == "liked" ? "heart" : kindWord)" Size="12" /></i></span>
                         <span class="pb-for-words"><b>@Context</b><small>@Songs.Count @(Songs.Count == 1 ? "song" : "songs")</small></span>
                     </div>
@@ -133,13 +133,13 @@
     Task PlayNext()
     {
         // the first song plays next, the rest straight after it, in order
-        foreach (var t in Songs.Reverse()) Player.PlayNext(t);
+        Player.Together(() => { foreach (var t in Songs.Reverse()) Player.PlayNext(t); });
         Toast.Show(Songs.Count == 1 ? $"“{Songs[0].Title}” plays next" : $"{Context} plays next");
         return Close(() => Task.CompletedTask);
     }
     Task AddLast()
     {
-        foreach (var t in Songs) Player.AddToQueue(t);
+        Player.Together(() => { foreach (var t in Songs) Player.AddToQueue(t); });
         Toast.Show($"Added {Context} to the queue");
         return Close(() => Task.CompletedTask);
     }

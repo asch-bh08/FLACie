@@ -145,6 +145,9 @@ test.describe('touch: the scenes answer a finger', () => {
     await path(page, arc(cx, cy, tb.width * 0.38, -90, -10));
     await expect.poll(() => tune.getAttribute('style')).not.toBe(r0);
     // the pitch slider: a finger across it
+    // (paused first: the stand-in's songs last 3 s, and the next song goes back to its own speed)
+    if (await playing(page) === 'true') await ctl(page, 'play').tap();
+    await expect.poll(() => playing(page)).toBe('false');
     const pitch = page.getByTestId('hifi-pitch'); const pb = (await pitch.boundingBox())!;
     await finger(page, [pb.x + pb.width * 0.5, pb.y + pb.height / 2], [pb.x + pb.width * 0.95, pb.y + pb.height / 2]);
     await expect.poll(async () => Number(await pitch.inputValue())).toBeGreaterThan(1.03);
@@ -279,7 +282,8 @@ test.describe('touch: sizes and no selecting', () => {
       const small = all.filter((t) => Math.min(t.w, t.h) < 44);
       expect(small, JSON.stringify(small)).toEqual([]);
       // and nothing lies over a control: a tap in its middle lands on it
-      expect(all.filter((t) => t.covered).map((t) => t.name)).toEqual([]);
+      // (once the scene's own opening moves are over)
+      await expect.poll(async () => (await targets(page)).filter((t) => t.covered).map((t) => t.name), { timeout: 4_000 }).toEqual([]);
       // controls do not select text or wait for a double tap
       const bad = await page.evaluate(() => {
         // (touch-action is not inherited, but a parent's value limits its children: the first one set on the way up is the one that counts)

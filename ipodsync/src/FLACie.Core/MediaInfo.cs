@@ -6,7 +6,7 @@ namespace FLACie.Core;
 public sealed record MediaInfo(string Container, string Codec, int BitrateKbps, int SampleRateHz, int BitDepth, int Channels, long SizeBytes, long DurationMs, string Path, string Source, string Origin = "", string OriginSource = "", DateTime? OriginAt = null, SongTags? Tags = null)
 {
     /// <summary>Containers and codecs a browser cannot decode; Jellyfin converts them for playback.</summary>
-    public static readonly HashSet<string> NotPlayableInBrowsers = ["wma", "asf", "ape", "wv", "tta"];
+    public static readonly HashSet<string> NotPlayableInBrowsers = ["wma", "asf", "ape", "wv", "tta", "aif", "aiff", "aifc", "dsf", "dff", "mpc"];
     public static readonly HashSet<string> LosslessCodecs = ["flac", "alac", "wav", "pcm", "aiff", "ape", "wavpack", "wv", "dsd", "tta", "pcm_s16le", "pcm_s24le", "pcm_s32le"];
     public bool Lossless => LosslessCodecs.Contains(Codec.ToLowerInvariant()) || LosslessCodecs.Contains(Container.ToLowerInvariant());
     /// <summary>Hi-Res: lossless at more than CD quality (more than 16 bits, or above 44.1 kHz).</summary>

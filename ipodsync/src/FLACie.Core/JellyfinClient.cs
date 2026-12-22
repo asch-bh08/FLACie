@@ -101,10 +101,11 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
             }
             return await res.Content.ReadAsStringAsync(c);
         }
-        // every request waits its turn at the gate; only reads are retried, and identical reads in flight at the same moment are one request
+        var door = Gate.For(Route(url));
+        // every request waits its turn at the gate (each server has its own); only reads are retried, and identical reads in flight at the same moment are one request
         var text = method == HttpMethod.Get
-            ? await Gate.RunSharedAsync($"GET {url}|{token}", JellyfinGate.Current, Once, ct, slowMs)
-            : await Gate.RunAsync(JellyfinGate.Current, Once, ct, maxRetries: 0, slowMs: slowMs);
+            ? await door.RunSharedAsync($"GET {url}|{token}", JellyfinGate.Current, Once, ct, slowMs)
+            : await door.RunAsync(JellyfinGate.Current, Once, ct, maxRetries: 0, slowMs: slowMs);
         return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
     }
 
@@ -113,8 +114,12 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
     public async Task<JellyfinAccount> SignInAsync(string server, string user, string password, CancellationToken ct = default)
     {
         var s = Normalise(server);
-        var auth = await Send(HttpMethod.Post, $"{s}/Users/AuthenticateByName", null, new JsonObject { ["Username"] = user, ["Pw"] = password }, ct)
-                   ?? throw new InvalidOperationException("Empty sign-in response");
+        Task<JsonNode?> Ask() => Send(HttpMethod.Post, $"{s}/Users/AuthenticateByName", null, new JsonObject { ["Username"] = user, ["Pw"] = password }, ct);
+        JsonNode? said;
+        // the kept connection was closed by the other side (Jellyfin, a proxy) just as this went out: asked again once on a new one, instead of
+        // "can't reach the server" for a server that is there. Asking twice is harmless
+        try { said = await Ask(); } catch (HttpRequestException e) when (e.StatusCode is null && e.HttpRequestError != HttpRequestError.ConnectionError && e.HttpRequestError != HttpRequestError.NameResolutionError) { said = await Ask(); }
+        var auth = said ?? throw new InvalidOperationException("Empty sign-in response");
         return ToAccount(s, auth);
     }
 

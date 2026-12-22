@@ -11,10 +11,10 @@ public static class PlaylistRecs
 {
     public const int MaxSeeds = 60, PerArtist = 2;
 
-    public static List<Track> Pick(Library lib, IReadOnlyList<Track> playlist, Func<Track, Vibe?>? vibe, int n, int skip = 0)
+    public static List<Track> Pick(Library lib, IReadOnlyList<Track> playlist, Func<Track, Vibe?>? vibe, int n, int skip = 0, IReadOnlySet<string>? never = null)
     {
         if (playlist.Count == 0 || n <= 0) return [];
-        var ranked = Ranked(lib, playlist, vibe);
+        var ranked = Ranked(lib, playlist, vibe, never);
         if (ranked.Count == 0) return [];
         // Refresh goes round: past the end it starts again from the top
         skip = Math.Max(0, skip);
@@ -23,7 +23,7 @@ public static class PlaylistRecs
     }
 
     /// <summary>Every candidate, best first, with the per-artist cap already applied.</summary>
-    public static List<Track> Ranked(Library lib, IReadOnlyList<Track> playlist, Func<Track, Vibe?>? vibe)
+    public static List<Track> Ranked(Library lib, IReadOnlyList<Track> playlist, Func<Track, Vibe?>? vibe, IReadOnlySet<string>? never = null)
     {
         var inList = playlist.Select(Matching.MatchKey).ToHashSet();
         var paths = playlist.Select(t => t.Path).ToHashSet();
@@ -42,7 +42,7 @@ public static class PlaylistRecs
         {
             if (!IsMusic(t) || paths.Contains(t.Path)) continue;
             var key = Matching.MatchKey(t);
-            if (inList.Contains(key)) continue;
+            if (inList.Contains(key) || never?.Contains(key) == true) continue;   // ([never]: what this person said never to pick, NeverPick)
             var a = artists.GetValueOrDefault(Matching.PrimaryArtist(t.Artist)) / aMax;
             var g = genres.GetValueOrDefault(Genre(t)) / gMax;
             var d = t.Year >= 1900 ? decades.GetValueOrDefault((t.Year / 10 * 10).ToString()) / dMax : 0;

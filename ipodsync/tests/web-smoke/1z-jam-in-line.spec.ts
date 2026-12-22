@@ -1,0 +1,75 @@
+import { test, expect, Page } from '@playwright/test';
+
+// A Jam keeps its devices on the same moment of the song (3h2): when it starts, after a pause and play again, and after one device falls behind by itself.
+// Two real browsers in one Jam, the second on a slow line; what is measured is the sound each is playing, against the group's own clock (the mock's).
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+
+async function signInAs(page: Page, user: string) {
+  await page.goto('/login'); await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill(user); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForTimeout(1000);
+}
+/** How far this browser's sound is from where the group is now, in ms (null: no sound). */
+async function off(page: Page): Promise<number | null> {
+  const s = await page.evaluate(async () => { const p = await (window as any).flacie.placeNow(); return p[0] < 0 ? null : { pos: p[0] as number, at: Date.now() }; });
+  if (!s) return null;
+  const g = (await (await page.request.get(`${MOCK}/__jam`)).json()).groups[0], now = Date.now();
+  return Math.round(s.pos - (g.at - (now - s.at)));
+}
+const inLine = async (page: Page, who: string, timeout: number) => {
+  let last: number | null = null;
+  await expect(async () => { last = await off(page); expect(last, `${who} has sound`).not.toBeNull(); expect(Math.abs(last!), `${who} off by ${last} ms`).toBeLessThan(150); }).toPass({ timeout, intervals: [400] });
+  return last!;
+};
+
+test('two devices in a Jam stay on the same moment: at the start, after pause and play, and after a stall', async ({ browser, request }) => {
+  test.setTimeout(200_000);
+  await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s and more, not 3
+  await request.get(`${MOCK}/__jam?on=1&lag=150`);
+  try {
+    const a = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    const b = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    // the second device's line to FLACie: 120 ms each way, like a phone out of the house
+    await b.routeWebSocket(/_blazor/, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { setTimeout(() => s.send(m), 120); }); s.onMessage((m) => { setTimeout(() => ws.send(m), 120); }); });
+    for (const p of [a, b]) await p.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { (window as any).__sound = this; return op.call(this); }; });
+    await signInAs(b, 'listener'); await signInAs(a, 'tester');
+    await expect.poll(async () => { const j = await (await request.get(`${MOCK}/__jam`)).json(); return (j.sockets.tester ?? 0) > 0 && (j.sockets.listener ?? 0) > 0; }, { timeout: 90_000, intervals: [1000] }).toBe(true);
+    // the tester plays the long song and starts a Jam with it; the listener joins
+    await a.goto('/artist/Hires%20Lab'); await a.getByRole('link', { name: /Lab Album/ }).first().click();
+    await a.locator('.tracks .track-main').first().click();
+    await expect(a.locator('.player')).toBeVisible();
+    await a.evaluate(() => (window as any).Blazor.navigateTo('/jam'));
+    await a.getByRole('button', { name: /Start a Jam/ }).click();
+    await expect(a.getByRole('list', { name: 'In the Jam' })).toContainText('tester', { timeout: 20_000 });
+    await b.goto('/jam');
+    await b.getByRole('button', { name: /Join/ }).first().click();
+    await expect(b.getByRole('list', { name: 'In the Jam' })).toContainText('listener', { timeout: 20_000 });
+
+    const said: string[] = [];
+    said.push(`start: ${await inLine(a, 'tester', 25_000)} / ${await inLine(b, 'listener', 25_000)}`);
+
+    for (let i = 0; i < 2; i++) {
+      await a.locator('.player').getByRole('button', { name: 'Pause' }).first().click();
+      await expect.poll(() => off(b), { timeout: 10_000 }).toBeNull();
+      await a.waitForTimeout(900);
+      await a.locator('.player').getByRole('button', { name: 'Play', exact: true }).first().click();
+      await a.waitForTimeout(3_000);   // (a second on it looks where it is, and puts itself right)
+      said.push(`pause ${i + 1}: ${await inLine(a, 'tester', 6_000)} / ${await inLine(b, 'listener', 6_000)}`);
+    }
+
+    // the listener falls 1.5 s behind by itself, as a stall does: back in line without anyone pressing anything
+    await b.evaluate(() => { (window as any).__sound.currentTime -= 1.5; });
+    expect(Math.abs((await off(b)) ?? 9999)).toBeGreaterThan(1000);
+    said.push(`stall: listener ${await inLine(b, 'listener', 20_000)}`);
+
+    // the listener reloads the page: still in the Jam, the same song in line again, and its Pause is the group's
+    await b.reload(); await b.waitForLoadState('load');
+    said.push(`reload: listener ${await inLine(b, 'listener', 30_000)}`);
+    await b.locator('.player').getByRole('button', { name: 'Pause' }).first().click();
+    await expect.poll(() => off(a), { timeout: 10_000 }).toBeNull();
+    console.log('off by (ms), ' + said.join('; '));
+    test.info().annotations.push({ type: 'off', description: said.join('; ') });
+    (await import('node:fs')).mkdirSync('test-results', { recursive: true }); (await import('node:fs')).writeFileSync('test-results/jam-in-line.txt', said.join('\n'));
+  } finally { await request.get(`${MOCK}/__jam?on=0`); await request.get(`${MOCK}/__tunes?on=0`); }
+});

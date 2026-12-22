@@ -97,7 +97,7 @@ public sealed class WebSourceGate(Func<DateTime> now)
         {
             Load();
             if (on) off.Remove(source); else off.Add(source);
-            try { if (File is not null) { Directory.CreateDirectory(Path.GetDirectoryName(File)!); System.IO.File.WriteAllText(File, JsonSerializer.Serialize(off)); } } catch (IOException) { }
+            try { if (File is not null) { Directory.CreateDirectory(Path.GetDirectoryName(File)!); SafeFile.Write(File, JsonSerializer.Serialize(off)); } } catch (IOException) { }
         }
     }
 

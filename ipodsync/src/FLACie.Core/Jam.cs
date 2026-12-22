@@ -34,7 +34,7 @@ public sealed class Jam : IPlayInterceptor
     /// <summary>A short message for the user ("Sam joined the Jam").</summary>
     public event Action<string>? Notice;
 
-    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; }
+    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; connect.HostTaken += MoveTo; }
 
     JellyfinAccount Account => connect.User.Jellyfin!;
     long ServerNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Interlocked.Read(ref offsetMs);
@@ -69,9 +69,26 @@ public sealed class Jam : IPlayInterceptor
         try { await Send("/SyncPlay/SetNewQueue", new JsonObject { ["PlayingQueue"] = new JsonArray(q.Select(x => (JsonNode)x).ToArray()), ["PlayingItemPosition"] = idx, ["StartPositionTicks"] = p.PositionMs * 10_000 }); } catch { }
     }
 
-    public async Task JoinAsync(JamGroup g) { try { await Send("/SyncPlay/Join", new JsonObject { ["GroupId"] = g.Id }); } catch (Exception e) { SetStatus(Problem(e)); } }
+    /// <summary>Asks to be let in; false when that could not be asked ([Status] says why).</summary>
+    public async Task<bool> JoinAsync(JamGroup g)
+    {
+        Status = null;
+        try { await Send("/SyncPlay/Join", new JsonObject { ["GroupId"] = g.Id }); return true; } catch (Exception e) { SetStatus(Problem(e)); return false; }
+    }
 
     public async Task LeaveAsync() { try { await Send("/SyncPlay/Leave", null); } catch { } Left(); }
+
+    /// <summary>The page the Jam played on was reloaded or closed, or another one took over: the Jam moves to the page that answers now. Joining the group one is
+    /// already in makes Jellyfin tell its queue and place again, so the new page loads the song and falls in with the others.</summary>
+    void MoveTo(IPlayerHost page)
+    {
+        if (GroupId is not { } id || joinedHost is null || ReferenceEquals(joinedHost, page)) return;
+        var old = joinedHost;
+        old.Interceptor = null; old.OnAutoAdvance = null; joinedHost = null;
+        command?.Cancel();
+        lock (gate) playlist = [];   // (nothing is loaded on the new page yet)
+        _ = Task.Run(async () => { if (!old.Away) try { await old.PauseAsync(); } catch (Exception) { } await JoinAsync(new JamGroup(id, GroupName, People)); });
+    }
 
     void Left()
     {
@@ -105,7 +122,9 @@ public sealed class Jam : IPlayInterceptor
                 break;
             case "UserJoined": if (data is JsonValue j1 && j1.TryGetValue<string>(out var n1) && n1.Length > 0) { People = People.Append(n1).Distinct().ToList(); Notice?.Invoke($"{n1} joined the Jam"); Changed?.Invoke(); } break;
             case "UserLeft": if (data is JsonValue j2 && j2.TryGetValue<string>(out var n2) && n2.Length > 0) { People = People.Where(x => x != n2).ToList(); Notice?.Invoke($"{n2} left the Jam"); Changed?.Invoke(); } break;
-            case "GroupLeft": case "NotInGroup": case "GroupDoesNotExist": Left(); break;
+            case "GroupLeft": case "NotInGroup": Left(); break;
+            // joined from an invite or a list a while old: said, else the page only showed "Start a Jam"
+            case "GroupDoesNotExist": Left(); SetStatus("That Jam is over. Start one, or join another."); break;
             case "LibraryAccessDenied": SetStatus("Someone in the Jam can't access these songs in Jellyfin."); break;
             case "PlayQueue": if (data is JsonObject q) _ = OnPlayQueue(q); break;
         }
@@ -126,8 +145,11 @@ public sealed class Jam : IPlayInterceptor
         }
         if (connect.Host is not { } p) return;
         if (entries.Count == 0) { await p.PauseAsync(); return; }
-        var tracks = new List<Track>();
-        foreach (var e in entries) { var t = await connect.ResolveAsync(e.ItemId); if (t is null) { SetStatus("A song in the Jam isn't on this server."); return; } tracks.Add(t); }
+        // a dozen at a time: one by one, a long queue of songs new to this library kept everyone waiting for this player
+        var tracks = (await connect.ResolveManyAsync(entries.Select(e => e.ItemId))).Select(x => x.Track).ToList();
+        // the queue changed again meanwhile (someone skipped): that one loads, not this older one
+        lock (gate) if (!ReferenceEquals(playlist, entries)) return;
+        if (tracks.Count < entries.Count) { SetStatus("A song in the Jam isn't on this server."); return; }
         if (!same || q["Reason"]?.GetValue<string>() == "NewPlaylist") await p.PlayFromAsync(tracks, idx, start, true);
         await ReportReady(start);
     }
@@ -168,10 +190,7 @@ public sealed class Jam : IPlayInterceptor
                             playing = true; var lead = Interlocked.Read(ref leadMs); var t0 = ServerNow;
                             await p.SeekRawAsync(JamLead.Start(posMs, late, lead)); await p.ResumeAsync();
                             Interlocked.Exchange(ref leadMs, JamLead.Learn(lead, ServerNow - t0));
-                            // a second on, back into line if the start landed off (the learned lead can be wrong for this resume: owner, 20 Dec, 3h2).
-                            // The player's position here is its last time report (a few hundred ms old at most), hence the wider tolerance than the phone's
-                            await Task.Delay(1200, cts.Token);
-                            if (playing && JamDrift.Fix(JamDrift.Expected(posMs, whenMs, ServerNow), p.PositionMs, JamDrift.WebToleranceMs) is { } to) await p.SeekRawAsync(to + lead / 2);
+                            await KeepInLine(p, posMs, whenMs, lead / 2, cts.Token);
                             break;
                         }
                     case "Pause": case "Stop": playing = false; await p.PauseAsync(); await p.SeekRawAsync(posMs); break;
@@ -180,6 +199,42 @@ public sealed class Jam : IPlayInterceptor
             }
             catch (OperationCanceledException) { }
         });
+    }
+
+    /// <summary>
+    /// After the group unpauses, until its next command: this player is asked where its sound is, a second on, a few seconds on and then now and again, and put
+    /// back into line when it is off (a start that landed late, a stall in the middle of a song: owner, 20 Dec, 3h2). Each seek teaches the next one how far
+    /// ahead to aim. A player that will not be lined up is left alone after three tries in a row: a skip every few seconds is worse to listen to.
+    /// </summary>
+    async Task KeepInLine(IPlayerHost p, long posMs, long whenMs, long aim, CancellationToken ct)
+    {
+        var tries = 0;
+        for (var round = 0; ; round++)
+        {
+            await Task.Delay(JamDrift.CheckAfterMs(round, tries), ct);
+            if (!playing || !p.Playing) continue;
+            var t0 = ServerNow;
+            var place = await p.PlaceNowAsync();
+            var t1 = ServerNow;
+            ct.ThrowIfCancellationRequested();
+            long off;
+            if (place is { PositionMs: < 0 }) { round = Math.Max(-1, round - 1); continue; }   // still buffering: looked at again soon
+            if (place is { } at)
+            {
+                var trip = Math.Max(0, t1 - t0 - at.WaitedMs);
+                if (trip > 600) continue;   // a slow answer says too little about when it was true
+                off = JamDrift.Expected(posMs, whenMs, t1 - trip / 2) - at.PositionMs;
+                if (Math.Abs(off) <= JamDrift.LiveToleranceMs) { tries = 0; continue; }
+            }
+            // a player that can't be asked: its last report, a few hundred ms old at most, hence the wider tolerance, and once only
+            else if (round > 0 || JamDrift.Fix(JamDrift.Expected(posMs, whenMs, ServerNow), p.PositionMs, JamDrift.WebToleranceMs) is null) continue;
+            else off = 0;
+            if (tries >= 3) continue;
+            if (tries++ > 0) aim = Math.Clamp(aim + off, 0, JamLead.Max);   // still off after a seek: that seek's aim was off by this much
+            var to = JamDrift.Expected(posMs, whenMs, ServerNow) + aim;
+            if (p.Current is { DurationMs: > 0 } song && to > song.DurationMs - 1500) continue;   // the song is all but over
+            await p.SeekRawAsync(to);
+        }
     }
 
     /// <summary>A song ended here: ask the group to move on. Every player asks; the group moves once (later asks name an old song).</summary>
@@ -267,7 +322,9 @@ public sealed class Jam : IPlayInterceptor
 /// (owner, 20 Dec, 3h2: "…"). The phone's JamDrift has the same numbers.</summary>
 public static class JamDrift
 {
-    public const long WebToleranceMs = 300, PhoneToleranceMs = 150;
+    public const long WebToleranceMs = 300, PhoneToleranceMs = 150, LiveToleranceMs = 80;
+    /// <summary>When to look next: soon after a start or a seek, then every 15 seconds.</summary>
+    public static int CheckAfterMs(int round, int tries) => round <= 0 || tries is > 0 and < 3 ? 1200 : round < 3 ? 3000 : 15_000;
     public static long Expected(long groupPosMs, long whenMs, long nowMs) => groupPosMs + Math.Max(0, nowMs - whenMs);
     public static long? Fix(long expectedMs, long actualMs, long toleranceMs) => Math.Abs(expectedMs - actualMs) > toleranceMs ? expectedMs : null;
 }

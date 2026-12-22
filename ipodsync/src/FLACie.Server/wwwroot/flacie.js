@@ -1478,6 +1478,13 @@ window.flacie = (() => {
     },
     vizRelease() { if (!vizOn) closeGraph(); },
     // the song's own clock, read in the page (the iPod desk's journal times its lyrics with it): [position s, length s, paused], the same array each time
+    // where the sound is now, for a Jam to line devices up by: the audio clock moves in steps (up to 170 ms), so it is read just as it steps. In ms, with how
+    // long that took; [-1, 0] when no sound is moving just now
+    async placeNow() {
+      const from = performance.now(), was = audio.currentTime;
+      while (!audio.paused && audio.currentTime === was && performance.now() - from < 400) await new Promise((r) => setTimeout(r, 8));
+      return audio.paused || audio.seeking || audio.readyState < 3 || audio.currentTime === was ? [-1, 0] : [audio.currentTime * 1000, performance.now() - from];
+    },
     clock() { clockOut[0] = audio.currentTime || 0; clockOut[1] = isFinite(audio.duration) ? audio.duration : 0; clockOut[2] = audio.paused; return clockOut; },
     // mobile data (or Data Saver): the graphs' second copy of the song is not fetched without asking. Chrome on Android says so; elsewhere nothing is reported (not metered)
     metered() { const c = navigator.connection; return !!c && (c.saveData === true || c.type === "cellular"); },
@@ -3717,12 +3724,16 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     if (!btn) return;
     const b = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 8;
     m.style.position = "fixed"; m.style.right = "auto"; m.style.bottom = "auto"; m.style.zIndex = "300";
+    // its full height first; then as tall as the room on the side it opens to, and its rows scroll (it neither covers its button nor runs off the screen).
     // (its own size, not the size on screen: it is still growing out of the button)
-    const w = m.offsetWidth, h = Math.min(m.offsetHeight, vh - 2 * pad), was = [parseFloat(m.style.left), parseFloat(m.style.top)];
-    const below = vh - b.bottom - pad, above = b.top - pad, down = below >= h || below >= above;
+    m.style.maxHeight = (vh - 2 * pad) + "px";
+    const w = m.offsetWidth, full = m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
+    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = below >= full || below >= above;
+    const h = Math.min(full, vh - 2 * pad, Math.max(down ? below : above, 320));
+    m.style.maxHeight = h + "px";
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
-    m.style.left = left + "px"; m.style.top = top + "px"; m.style.maxHeight = (vh - 2 * pad) + "px";
+    m.style.left = left + "px"; m.style.top = top + "px";
     // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference
     // (where its corner would be without the growing: that scales it round its origin)
     const c = getComputedStyle(m), k = c.scale === "none" ? 1 : parseFloat(c.scale), t = new DOMMatrix(c.transform === "none" ? undefined : c.transform), [ox, oy] = c.transformOrigin.split(" ").map(parseFloat);
@@ -3825,13 +3836,14 @@ window.flacieSaveFile = (url) => { const a = document.createElement('a'); a.href
 // The DJ helper's light (owner, 18 Dec, 2g5/2g8): the page dims, and a soft rounded light glides from the DJ button to the button asked about, with a
 // label by it. It waits a moment for a page that is still coming in; a part of Now Playing opens the player first. null clears it.
 flacie.djSpot = async (spot, label, page) => {
+  const ask = flacie.djAsk = (flacie.djAsk || 0) + 1;   // closed or asked again while this one still looks for its button: it stops
   const old = document.querySelector(".djh-spot"), oldLab = document.querySelector(".djh-spot-label");
   if (!spot) { for (const e of [old, oldLab]) if (e) { e.classList.remove("on"); setTimeout(() => e.remove(), 400); } return; }
   const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== "hidden"; };
   const find = () => [...document.querySelectorAll(`[data-help~="${spot}"]`)].find(seen);
   if (page === "nowplaying" && !document.querySelector(".np.open, .np[open], .np-open") && !find()) document.querySelector("button.bar-song[data-np]")?.click();
   let el = find();
-  for (let i = 0; !el && i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); el = find(); }
+  for (let i = 0; !el && i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (ask !== flacie.djAsk) return; el = find(); }
   const from = document.querySelector(".djh-btn")?.getBoundingClientRect();
   const light = old || Object.assign(document.createElement("div"), { className: "djh-spot" });
   const lab = oldLab || Object.assign(document.createElement("div"), { className: "djh-spot-label" });
@@ -3843,6 +3855,7 @@ flacie.djSpot = async (spot, label, page) => {
   if (!el) { lab.textContent = label || ""; light.classList.remove("on"); lab.classList.add("on", "free"); return; }
   el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
   await new Promise((r) => setTimeout(r, 350));
+  if (ask !== flacie.djAsk) return;
   const r = el.getBoundingClientRect(), pad = 8;
   Object.assign(light.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
   light.classList.add("on");
@@ -3852,10 +3865,12 @@ flacie.djSpot = async (spot, label, page) => {
   Object.assign(lab.style, { left: Math.max(12, Math.min(innerWidth - 12 - Math.min(260, innerWidth - 24), r.left)) + "px", top: (below ? r.bottom + pad + 10 : r.top - pad - 46) + "px" });
   lab.classList.add("on");
   // it follows the button if the page moves under it, and goes when the button is pressed
-  const keep = () => { if (!light.isConnected) return; const q = el.getBoundingClientRect(); Object.assign(light.style, { left: q.left - pad + "px", top: q.top - pad + "px" }); };
+  const keep = () => { if (!light.isConnected || ask !== flacie.djAsk) { removeEventListener("scroll", keep, { capture: true }); return; } const q = el.getBoundingClientRect(); Object.assign(light.style, { left: q.left - pad + "px", top: q.top - pad + "px" }); };
   addEventListener("scroll", keep, { passive: true, capture: true });
-  el.addEventListener("click", () => flacie.djSpot(null), { once: true });
+  el.addEventListener("click", () => { if (ask === flacie.djAsk) flacie.djSpot(null); }, { once: true });
 };
+// a page broke and was caught (PageGuard): told to the server, as a page whose connection died is
+flacie.pageProblem = (shown) => { try { navigator.sendBeacon("/api/diag", new Blob([JSON.stringify({ events: [{ at: Date.now(), kind: "page-broke", text: location.pathname + (shown ? " twice, said" : " put back") }] })], { type: "application/json" })); } catch { } window.__pageBroke = (window.__pageBroke || 0) + 1; };
 // "Do it" for a button the helper showed: presses it, as a person would
 flacie.djPress = (spot) => { const e = [...document.querySelectorAll(`[data-help~="${spot}"]`)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };
 // the width of an element, for a double tap that skips back on the left half and on on the right (3c1)

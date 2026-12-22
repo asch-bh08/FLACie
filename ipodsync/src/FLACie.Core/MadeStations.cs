@@ -16,15 +16,15 @@ public sealed class MadeStations(string? file = null)
     List<One> All()
     {
         if (list is not null) return list;
-        try { list = file is not null && File.Exists(file) ? JsonSerializer.Deserialize<List<One>>(File.ReadAllText(file)) ?? [] : []; } catch (Exception e) when (e is JsonException or IOException) { list = []; }
-        return list;
+        // can't be read just now: thrown and read again next time, never taken for "nobody made any" and written back like that
+        return list = file is null ? [] : SafeFile.ReadToChange<List<One>>(file) ?? [];
     }
 
     void Save()
     {
         if (file is null) return;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(list)); File.Move(file + ".tmp", file, true);
+        SafeFile.Write(file, JsonSerializer.Serialize(list));
     }
 
     static string Key(string name) => StationSongs.IdOf(name);
@@ -56,11 +56,14 @@ public sealed class MadeStations(string? file = null)
     public List<StationDef> For(string server)
     {
         lock (gate)
-            return All().Where(o => o.Server == server).Select(o =>
+        {
+            List<One> all; try { all = All(); } catch (IOException) { return []; }   // only for now: looked at again the next time
+            return all.Where(o => o.Server == server).Select(o =>
             {
                 if (defs.TryGetValue(server + "|" + o.Id, out var d)) return d;
                 var ids = o.Songs.ToHashSet(StringComparer.Ordinal);
                 return defs[server + "|" + o.Id] = new(o.Id, o.Name, Shelf, (int)(StationSongs.Seed(o.Id) % 50), t => t.JellyfinId is { } j && ids.Contains(j));
             }).ToList();
+        }
     }
 }

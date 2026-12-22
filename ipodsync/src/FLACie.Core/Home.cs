@@ -118,10 +118,11 @@ public static class HomeBuilder
     public static List<string> MoodsAvailable(Library lib) => Moods.Where(m => lib.Songs.Count(t => InMood(t, m)) >= 6).Select(m => m.Name).ToList();
 
     /// <summary>A mood's songs for today, spread across artists.</summary>
-    public static List<Track> MoodTracks(Library lib, string mood, DateTime utcNow, int take = 40)
+    public static List<Track> MoodTracks(Library lib, string mood, DateTime utcNow, int take = 40, IReadOnlyList<ListenEvent>? events = null)
     {
         var m = Moods.FirstOrDefault(x => x.Name == mood);
-        return m is null ? [] : Spread(Shuffled(lib.Songs.Where(t => InMood(t, m)), Slot(utcNow, 24) * 17 + mood.Length), 2, take);
+        var never = NeverPick.Of(events);
+        return m is null ? [] : Spread(Shuffled(lib.Songs.Where(t => InMood(t, m)), Slot(utcNow, 24) * 17 + mood.Length).Where(t => !never.Contains(Matching.MatchKey(t))), 2, take);
     }
 
     /// <summary>The lead artists this account plays most (library names), to look their best-known songs up for the Quick picks.</summary>
@@ -161,6 +162,9 @@ public static class HomeBuilder
         if (lib.Songs.Count == 0) return shelves;
         var slot = Slot(utcNow); var day = Slot(utcNow, 24);
 
+        // "Never pick this song" holds for every shelf that chooses; Listen again only says what was played
+        var never = NeverPick.Of(events); bool May(Track t) => never.Count == 0 || !never.Contains(Matching.MatchKey(t));
+
         // what each song means to this user
         var plays = new Dictionary<string, int>();
         var listen = new List<Track>();
@@ -182,7 +186,7 @@ public static class HomeBuilder
         if (events is not null)
         {
             var frequent = PlayCounts.Rank(events, new DateTimeOffset(utcNow).ToUnixTimeMilliseconds()).Select(e => lib.Resolve(e.Path, e.Title, e.Artist)).OfType<Track>()
-                .DistinctBy(Matching.MatchKey).Take(20).ToList();
+                .DistinctBy(Matching.MatchKey).Where(May).Take(20).ToList();
             if (frequent.Count > 0) shelves.Add(new("frequently-played", "Frequently played", "Songs you keep coming back to", frequent, []));
         }
         // Listen again keeps every played song (F21), lower down: after Daily Mix, as on the phone. The history above holds only the last 200 starts,
@@ -235,7 +239,7 @@ public static class HomeBuilder
         if (mixes.Count > 0)
         {
             var now = mixes[(int)(slot % mixes.Count)];
-            var mix = Spread(Shuffled(now.Tracks, slot).OrderByDescending(t => Taste(t) > 0 ? 1 : 0), 2, 30);
+            var mix = Spread(Shuffled(now.Tracks, slot).Where(May).OrderByDescending(t => Taste(t) > 0 ? 1 : 0), 2, 30);
             shelves.Add(new("daily-mix", "Daily Mix: " + now.Name, now.Sub, mix, [], "A new mix every hour, cycling through moods and genres"));
         }
 
@@ -245,7 +249,7 @@ public static class HomeBuilder
         var top = lib.Songs.Where(t => Taste(t) > 0).GroupBy(t => Matching.PrimaryArtist(t.Artist)).Where(g => g.Key.Length > 0 && !DjText.NoName(g.Key)).OrderByDescending(g => g.Sum(Taste)).FirstOrDefault();
         if (top is not null && top.FirstOrDefault(t => t.Genre.Length > 0) is { } seed)
         {
-            var sim = Spread(Shuffled(lib.Songs.Where(t => t.Genre.Equals(seed.Genre, StringComparison.OrdinalIgnoreCase) && Matching.PrimaryArtist(t.Artist) != top.Key), day * 7 + 3), 2, 14);
+            var sim = Spread(Shuffled(lib.Songs.Where(t => t.Genre.Equals(seed.Genre, StringComparison.OrdinalIgnoreCase) && Matching.PrimaryArtist(t.Artist) != top.Key), day * 7 + 3).Where(May), 2, 14);
             if (sim.Count >= 6) shelves.Add(new("similar", "Similar to " + top.First().Artist, "Same sound, other artists", sim, []));
         }
 

@@ -36,11 +36,11 @@ public class LibraryCleanupTests
 
     sealed class Mover : IFileMover
     {
-        public List<string> Retired = []; public int Purged; public HashSet<string> NoAudio = [];
+        public List<string> Retired = []; public int Purged; public HashSet<string> NoAudio = [], Gone = [], Asleep = [];
         public Task<bool> CanRetireAsync(CancellationToken ct = default) => Task.FromResult(true);
         public Task<bool> RetireAsync(string path, CancellationToken ct = default) { Retired.Add(path); return Task.FromResult(true); }
         public Task<ProbeFacts?> ProbeAsync(string path, CancellationToken ct = default) =>
-            Task.FromResult<ProbeFacts?>(NoAudio.Contains(path) ? new("", 0, 0, 100, 0) : new("flac", 44100, 16, 100, 200_000));
+            Task.FromResult(Asleep.Contains(path) ? null : Gone.Contains(path) ? new("", 0, 0, 0, 0, Gone: true) : NoAudio.Contains(path) ? new ProbeFacts("", 0, 0, 100, 0) : new ProbeFacts("flac", 44100, 16, 100, 200_000));
         public Task<bool> PurgeHeldAsync(int days, CancellationToken ct = default) { Purged = days; return Task.FromResult(true); }
     }
 
@@ -60,5 +60,19 @@ public class LibraryCleanupTests
         Assert.Equal(["A/a.mp3", "B/b copy.flac"], fm.Retired.Order());        // the worse copy and the one with no audio; nothing outside /music
         Assert.Equal(LibraryCleanupRun.HoldDays, fm.Purged);
         Assert.Contains(run.Moved, r => r.Why == CleanupReason.Undecodable && r.File == "B/b copy.flac");
+    }
+
+    // 3s4: the list the clean-up works from can be old. The best copy may be gone already, or one file be on it twice: the only real copy is never moved
+    [Fact]
+    public async Task The_only_copy_really_on_the_disk_is_never_moved()
+    {
+        var me = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "tester", "tok"), null) { Id = "u1" };
+        var songs = new[] { T("Gone", "/music/G/g.flac", 30_000_000), T("Gone", "/music/G/g.mp3", 8_000_000),       // its FLAC was moved away by hand
+            T("Twice", "/music/T/t.mp3", 8_000_000), T("Twice", "/music/T/t.mp3", 8_000_000),                        // one file, listed twice
+            T("Asleep", "/music/S/s.flac", 30_000_000), T("Asleep", "/music/S/s.mp3", 8_000_000),                    // its FLAC can't be read just now
+            T("Spare", "/music/P/p.flac", 30_000_000), T("Spare", "/music/P/p.mp3", 8_000_000) };
+        var fm = new Mover { Gone = ["G/g.flac"], Asleep = ["S/s.flac"] };
+        await new LibraryCleanupRun(_ => (1, 2), _ => fm, "/music", null, () => DateTime.UtcNow).RunAsync(me, songs, default);
+        Assert.Equal(["P/p.mp3"], fm.Retired);
     }
 }

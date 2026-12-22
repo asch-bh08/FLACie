@@ -382,7 +382,7 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .pb-menu .pb-for small { color: var(--dim); font-size: 13px; }
 
 /* the DJ button lifts above the "Listening on" strip while it shows, so it never sits on the strip's Play here (owner, 21 Dec, 3m5) */
-body:has(.remote-now:not(.solo)) .djh { bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 84px); }
+body:has(.remote-now) .djh { bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 84px); }
 body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset-bottom, 0px) + 84px); }
 
 /* a More choice with what it does under it (3m2: Start a radio) */

@@ -19,7 +19,7 @@ test('two slots: two at once with a slot and an emulator each, the third waits a
   const L = lane(), env = { FLACIE_PC_JSON: pc({ [L + 'Slots']: 2, avds: ['one', 'two'] }) }, start = (j) => run(['-Lane', L, '-Dir', dir, '-Cmd', hold(L + j)], env);
   const a = start('a'); await until(() => on(L + 'a'), 'a'); const b = start('b'); await until(() => on(L + 'b'), 'b');
   assert.equal(on(L + 'a'), '1 one'); assert.equal(on(L + 'b'), '2 two');
-  const c = start('c'); await sleep(2500); assert.equal(on(L + 'c'), '', 'the third waits');
+  const c = start('c'); await sleep(9000);   /* two PowerShells start first: over 2 s on a busy 4-core PC, and only a wait of over 2 s is said */ assert.equal(on(L + 'c'), '', 'the third waits');
   go(L + 'b'); await until(() => on(L + 'c'), 'c'); assert.equal(on(L + 'c'), '2 two'); go(L + 'a'); go(L + 'c');
   const r = await Promise.all([a, b, c]); assert.deepEqual(r.map((x) => x.code), [0, 0, 0]); assert.match(r[2].out, /waited \d+s for the lock/);
 });

@@ -91,7 +91,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, from, Seconds) is not { } mp3)
         { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
-        if (await Hear(mp3) is not { } heard)
+        if (await Hear(mp3, language: LyricsSync.Language(lines.Select(x => x.Text))) is not { } heard)
         { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
         var atSong = heard.Select(h => new LyricsSync.Heard(h.Word, h.AtMs + (long)(from * 1000))).ToList();
         var r = LyricsSync.Offset(lines, atSong);
@@ -128,16 +128,16 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     /// stretch when the lyrics were timed for another edition. Not enough found: the lyrics stay as they came, unless they plainly can't be right.</summary>
     async Task WorkWhole(UserSession s, Track t, Lyrics l, List<LyricLine> lines)
     {
-        var sw = Stopwatch.StartNew(); var first = lines[0].TimeMs;
+        var sw = Stopwatch.StartNew(); var first = lines[0].TimeMs; var language = LyricsSync.Language(lines.Select(x => x.Text));
         void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3
-            || await Hear(mp3, TimeSpan.FromMinutes(10)) is not { } heard)
+            || await Hear(mp3, TimeSpan.FromMinutes(10), language) is not { } heard)
         { if (Known(t) is null) Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }   // an older answer is better than none
         var r = LyricsLineUp.Find(lines, heard, t.DurationMs);
         var late = LyricsTiming.RunsPastEnd(lines, t.DurationMs);
         var offset = r.Sure && r.Stretches.Count == 1 && Math.Abs(r.Stretches[0].OffsetMs) >= 250 ? r.Stretches[0].OffsetMs : 0;
         var parts = r.Sure && r.Stretches.Count > 1;
-        var wrong = parts || (!r.Sure && heard.Count >= 60 && (late || r.Heard <= lines.Count / 10));
+        var wrong = parts || (!r.Sure && heard.Count >= 60 && (late || (language == "en" && r.Heard <= lines.Count / 10)));   // another language may just be heard badly: its lines stay timed
         log.LogInformation("Lyrics timing for {Artist} - {Title}: {Result}, {Heard} of {Lines} lines found, {Words} words heard, {Ms} ms", t.Artist, t.Title,
             parts ? "another edition, " + string.Join(" / ", r.Stretches.Select(x => $"{x.OffsetMs} ms from line {x.From + 1}")) : wrong ? "not these times" : !r.Sure ? "not sure, left alone" : $"{offset} ms",
             r.Heard, lines.Count, heard.Count, sw.ElapsedMilliseconds);
@@ -188,7 +188,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     async Task FitWhole(Track t, Lyrics l, byte[] bytes)
     {
         var sw = Stopwatch.StartNew();
-        if (await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3 || await Hear(mp3, TimeSpan.FromMinutes(10)) is not { } heard) return;   // asked again next time
+        if (await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3 || await Hear(mp3, TimeSpan.FromMinutes(10), LyricsSync.Language(l.Lines.Select(x => x.Text))) is not { } heard) return;   // asked again next time
         var fit = LyricsSync.Fit(l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).ToList(), heard);
         try { System.IO.File.WriteAllText(FitPath(t), JsonSerializer.Serialize(new MadeFile(fit ?? [], DateTime.UtcNow))); } catch (IOException) { }
         log.LogInformation("Lyrics lined up by ear for {Artist} - {Title}: {Result}, {Words} words heard, {Ms} ms", t.Artist, t.Title,
@@ -242,7 +242,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes) return;
         async Task<(bool Asked, LyricsWords.Fit? Fit)> Listen(double from)
         {
-            if (await Mp3Clip(bytes, from, WordsClip) is not { } mp3 || await Hear(mp3) is not { } heard) return (false, null);
+            if (await Mp3Clip(bytes, from, WordsClip) is not { } mp3 || await Hear(mp3, language: LyricsSync.Language(l.Lines.Select(x => x.Text))) is not { } heard) return (false, null);
             return (true, LyricsWords.Check(sung, [.. heard.Select(h => h with { AtMs = h.AtMs + (long)(from * 1000) })]));
         }
         // where the singing starts, and the last stretch that is sung from its first second
@@ -334,7 +334,8 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     }
 
     /// <summary>The words Whisper hears in [mp3] and when each starts (ms into the clip), or null (Whisper down, no answer in 5 minutes).</summary>
-    async Task<List<LyricsSync.Heard>?> Hear(byte[] mp3, TimeSpan? wait = null)
+    /// <summary>[language]: what the song is sung in (<see cref="LyricsSync.Language"/>), or null: the listener works it out.</summary>
+    async Task<List<LyricsSync.Heard>?> Hear(byte[] mp3, TimeSpan? wait = null, string? language = "en")
     {
         try
         {
@@ -343,7 +344,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
             form.Add(file, "audio_file", "clip.mp3");
             using var http = hf.CreateClient("whisper");
             http.Timeout = wait ?? TimeSpan.FromMinutes(5);
-            using var res = await http.PostAsync(whisper + "/asr?task=transcribe&language=en&output=json&word_timestamps=true&encode=true", form);
+            using var res = await http.PostAsync(whisper + "/asr?task=transcribe" + (language is null ? "" : "&language=" + language) + "&output=json&word_timestamps=true&encode=true", form);
             if (!res.IsSuccessStatusCode) { log.LogInformation("Lyrics timing: Whisper answered {Status}", (int)res.StatusCode); return null; }
             var o = System.Text.Json.Nodes.JsonNode.Parse(await res.Content.ReadAsStringAsync());
             // this server puts the words in a list of their own; others under each segment

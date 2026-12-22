@@ -41,4 +41,14 @@ public class LyricsLineUpTests
         var r = LyricsLineUp.Find(Song(4), [.. Enumerable.Range(0, 200).Select(i => new LyricsSync.Heard(new[] { "purple", "engine", "holiday", "seven", "marble", "the", "over" }[i * 5 % 7], i * 700))], 200_000);
         Assert.False(r.Sure);
     }
+
+    [Theory]
+    [InlineData("en", "I'm walking to the river and you|the night is long for my heart|this is the road that you know")]
+    [InlineData("de", "ich gehe mit dir und du|das Licht ist nicht mehr da|wenn wir auf der Reise sind")]
+    [InlineData("nl", "ik loop niet naar het water|een lied van jou en mij|maar dat is ook voor jou")]
+    [InlineData("fr", "je marche dans la nuit et tu|les mots pour moi|c'est une chanson que tu sais")]
+    [InlineData("es", "yo camino por el mar y tu|una noche para los dos|pero no como ayer con el")]
+    [InlineData(null, "la la la|oh oh oh|hey hey")]
+    [InlineData(null, "")]
+    public void TheListenerIsToldTheSongsLanguage(string? code, string lines) => Assert.Equal(code, LyricsSync.Language(lines.Split('|')));
 }

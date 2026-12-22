@@ -47,7 +47,7 @@ try {
       await shut();
     }
     sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); await sleep(3000);
-    for (const [w, seen] of [['Radio', /Live radio|Stations/], ['Jam', /Start a Jam|Jam code|Join/i], ['Car mode', /Leave car mode|Exit car mode|Close car mode|Car mode/i]]) {
+    for (const [w, seen] of [['Radio', /^(Radio|Find a station.*|Popular near you)$/], ['Jam', /Start a Jam|Jam code|Join/i], ['Car mode', /Leave car mode|Exit car mode|Close car mode|Car mode/i]]) {
       const n = (await open()).find((x) => label(x) === w); if (!n) { check(`4a2 ${w} opens`, false, 'no tile'); continue; }
       tapNode(n); await sleep(2500); const u = dump() ?? []; S(`menu-${w.replace(' ', '-').toLowerCase()}`);
       check(`4a2 ${w} opens its page and the menu closes`, u.some((x) => seen.test(label(x))) && !has(u, 'Sign out'), u.map(label).filter(Boolean).slice(0, 6).join(' | '));

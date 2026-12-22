@@ -29,6 +29,10 @@ class SessionPlayer(
     /** Queue indices of the items last shown, in order (what a controller's item index means). */
     private var shown: List<Int> = emptyList()
 
+    /** The queue's items as last built, by queue index: one is made again only when its song or its line changed (3r9: 101 were built anew on every step of the player). */
+    private class Built(val from: MediaItem, val line: String?, val item: MediaItemData)
+    private var built: Map<Int, Built> = emptyMap()
+
     private val handler = android.os.Handler(Looper.getMainLooper())
     /** The DJ's caption in the car's artist line changes at most every two seconds. */
     private val captionGate = CarActions.Gate()
@@ -77,6 +81,8 @@ class SessionPlayer(
         shown = if (count == 0 || cur !in 0 until count) emptyList() else QueueWindow.indices(cur, count,
             next = { i -> tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, shuffle).let { if (it == C.INDEX_UNSET) QueueWindow.NONE else it } },
             previous = { i -> tl.getPreviousWindowIndex(i, Player.REPEAT_MODE_OFF, shuffle).let { if (it == C.INDEX_UNSET) QueueWindow.NONE else it } })
+        val before = built
+        val now = HashMap<Int, Built>(shown.size * 2)
         val items = shown.map { real ->
             val mi = exo.getMediaItemAt(real)
             val t = mi.localConfiguration?.tag as? Track
@@ -92,12 +98,17 @@ class SessionPlayer(
                 c.carControllers > 0 && t != null -> try { labelOf(t) } catch (_: Exception) { null }
                 else -> null
             }
+            // the song on air changes its cover without changing its item: that one is always made again
+            val same = !(live && real == cur)
+            if (same) before[real]?.takeIf { it.from === mi && it.line == line }?.let { now[real] = it; return@map it.item }
             val art = if (live && real == cur) liveArt(t!!) else CarArt.uri(t?.artKey)
             val md = mi.mediaMetadata.buildUpon().also { b -> art?.let { b.setArtworkUri(it) }; line?.let { b.setArtist(it) } }.build()
             MediaItemData.Builder(real.toString() + "|" + (t?.path ?: mi.mediaId)).setMediaItem(mi.buildUpon().setMediaMetadata(md).build()).setMediaMetadata(md)
                 .setDurationUs(if (live) C.TIME_UNSET else ((t?.durationMs ?: 0L).takeIf { it > 0 } ?: 0L) * 1000L).setIsSeekable(!live).setIsDynamic(live)
                 .also { if (live) it.setLiveConfiguration(MediaItem.LiveConfiguration.UNSET) }.build()
+                .also { if (same) now[real] = Built(mi, line, it) }
         }
+        built = now
         val liveNow = c.current?.let(com.ipodemu.library.LiveRadio::isLive) == true
         val playing = exo.isPlaying
         val pos = c.positionMs

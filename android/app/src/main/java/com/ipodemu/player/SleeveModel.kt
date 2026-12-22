@@ -210,6 +210,15 @@ object RingSeek {
 
     /** Whether bar [i] of [n] is in the played part (its middle is at or before [played]). */
     fun isPlayed(i: Int, n: Int, played: Float): Boolean = (i + .5f) / n <= played
+
+    /** How many steps the bar being played fills in: too small to see one, and only that bar is drawn again for it. */
+    const val STEPS = 24
+
+    /** How far the next bar after the played ones is filled, 0..1 in [STEPS] steps: 1 is where it becomes a played one ([isPlayed]). */
+    fun filling(n: Int, played: Float): Float = (played * n + .5f).let { val f = it - kotlin.math.floor(it); kotlin.math.floor(f * STEPS) / STEPS }
+
+    /** How often to look, so each step is drawn: one step's time, between a frame and a tenth of a second. */
+    fun lookEveryMs(n: Int, durationMs: Long): Long = if (n <= 0 || durationMs <= 0) 100 else (durationMs / n / STEPS).coerceIn(16, 100)
 }
 
 /**

@@ -2,7 +2,8 @@
 #   -Bundle <dir>   the private half (made by make-bundle.ps1); default: the "private" folder beside this file
 #   -NoSignIn, -Branch   leave the sign-ins out; another branch than the shared one (both for the proof on GitHub)
 # Looks first, uses what is good enough, and puts everything it adds in one folder of its own (FLACie-tools), on another drive if C: is short.
-# It never changes the PC's own programs, PATH, start-up or power settings, nor an emulator, SDK or project that was there before.
+# It never changes the PC's own programs, PATH, start-up or power settings, nor a project that was there before. Old phone emulators and Android tools
+# are shown with their sizes and removed only when the owner answers Y (3z9).
 # Once the code is cloned it carries on with the newest version of itself from there, so a fix needs no new bundle.
 param([string]$Bundle = '', [switch]$NoSignIn, [switch]$FromRepo, [string]$Branch = 'ui/living-sleeve')
 $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
@@ -62,6 +63,43 @@ function Test-Sdk($d) {
   $true
 }
 $tools = if ($state) { $state.tools } else { '' }
+
+# ---- old phone emulators and Android tools: found, shown, and removed only on a Y
+function Get-DirGb($d) { $n = 0; Get-ChildItem -LiteralPath $d -Recurse -Force -File -ErrorAction SilentlyContinue | ForEach-Object { $n += $_.Length }; [math]::Round($n / 1GB, 1) }
+function Find-Old($avdDirs, $sdkDirs, $mine) {
+  $ours = { param($x) ($mine -and "$x\".StartsWith("$($mine.TrimEnd('\'))\", 'OrdinalIgnoreCase')) -or $x -match '\\FLACie-tools(-squad)?(\\|$)' }
+  $plain = { param($x) $i = Get-Item -LiteralPath $x -Force -ErrorAction SilentlyContinue; $i -and $i.PSIsContainer -and -not ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) }   # a real folder, not a link to somewhere else
+  foreach ($h in $avdDirs | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique) {
+    foreach ($a in Get-ChildItem -LiteralPath $h -Directory -Filter '*.avd' -ErrorAction SilentlyContinue) {
+      if ((& $ours $a.FullName) -or -not (& $plain $a.FullName) -or -not (Test-Path -LiteralPath "$($a.FullName)\config.ini")) { continue }
+      [pscustomobject]@{ Kind = 'Phone emulator'; Name = ($a.Name -replace '\.avd$', ''); Path = $a.FullName; Extra = "$h\$($a.Name -replace '\.avd$', '').ini"; Gb = Get-DirGb $a.FullName }
+    }
+  }
+  foreach ($d in $sdkDirs | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique) {
+    # really an Android SDK (two of its own folders), and never a whole drive
+    if ($d.Length -lt 8 -or (& $ours $d) -or -not (& $plain $d) -or @('platform-tools', 'emulator', 'system-images', 'platforms', 'build-tools' | Where-Object { Test-Path -LiteralPath "$d\$_" }).Count -lt 2) { continue }
+    [pscustomobject]@{ Kind = 'Android tools'; Name = 'Android SDK'; Path = $d; Extra = ''; Gb = Get-DirGb $d }
+  }
+}
+function Remove-Old($list) {
+  foreach ($o in $list) {
+    cmd /c "rd /s /q `"\\?\$($o.Path)`"" 2>$null
+    if (Test-Path -LiteralPath $o.Path) { Later "$($o.Name) in $($o.Path) is in use, so some of it is left: close it (or restart) and open setup.cmd again" }
+    else { if ($o.Extra) { Remove-Item -LiteralPath $o.Extra -Force -ErrorAction SilentlyContinue }; Say "removed $($o.Name) ($($o.Gb) GB)" }
+  }
+}
+if (-not $NoSignIn -and -not $env:FLACIE_OLD_ASKED) {
+  $env:FLACIE_OLD_ASKED = '1'   # asked once, not again by the newer copy this one starts
+  $old = @(Find-Old @($env:ANDROID_AVD_HOME, "$env:USERPROFILE\.android\avd") @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk", 'C:\Android\Sdk', 'C:\Android\android-sdk') $tools)
+  if ($old) {
+    Step 'Old phone emulators and Android tools'
+    foreach ($o in $old) { Say ('{0,6} GB  {1}: {2}   {3}' -f $o.Gb, $o.Kind, $o.Name, $o.Path) }
+    Say "$([math]::Round(($old | Measure-Object Gb -Sum).Sum, 1)) GB in all. FLACie brings its own, so it does not need these."
+    Say 'Removing them is for good, with anything saved inside those emulators. Android Studio, if you use it, would have to download its tools again.'
+    if ((Read-Host '   Remove all of these? Type Y and press Enter (just Enter keeps them)') -match '^\s*y(es)?\s*$') { Remove-Old $old } else { Say 'kept' }
+  }
+}
+
 if (-not $tools) {
   $sdkThere = @("$env:ANDROID_HOME", "$env:ANDROID_SDK_ROOT", "$env:LOCALAPPDATA\Android\Sdk") | Where-Object { Test-Sdk $_ } | Select-Object -First 1
   $base = 10 + $(if ($sdkThere) { 0 } else { 9 })   # tools, browsers and build caches; the SDK with its downloads

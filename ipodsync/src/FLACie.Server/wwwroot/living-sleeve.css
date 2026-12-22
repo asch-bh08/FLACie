@@ -136,7 +136,7 @@
 .ls-lyrics li { color: var(--ink-3); transform-origin: left center; transition: color .35s, transform .35s, opacity .35s; max-width: calc(100% / 1.06); }
 .ls-lyrics li.past { color: #fbeee457; }
 .ls-lyrics li.cur { color: var(--ink); transform: scale(1.06); }
-.ls-lyrics:not(.synced) li { color: var(--ink-2); font-weight: 650; font-size: .8em; }
+.ls-lyrics:not(.synced) li { color: var(--ink-2); }
 .ls-lyrics button { all: unset; cursor: pointer; } .ls-lyrics button:hover { color: var(--ink); }
 .ls-lyrics button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 6px; }
 
@@ -1121,7 +1121,7 @@ body.np-open .dj-bar { display: none; }
 .ls .ls-lyrics.synced li.cur + li + li { color: color-mix(in srgb, var(--ink) 42%, transparent); }
 .ls .ls-lyrics.synced li.past { color: color-mix(in srgb, var(--ink) 20%, transparent); filter: blur(.6px); }
 .ls .ls-lyrics.synced li button:hover { color: var(--ink); filter: none; }
-.ls .ls-lyrics:not(.synced) li { font-weight: 700; font-size: .78em; color: color-mix(in srgb, var(--ink) 78%, transparent); }
+.ls .ls-lyrics:not(.synced) li { font-weight: inherit; color: color-mix(in srgb, var(--ink) 78%, transparent); }   /* the same letters as timed lyrics (3l4) */
 @media (prefers-reduced-motion: reduce) { .ls .ls-lyrics.synced li.past { filter: none; } }
 
 /* the background visualiser: five big soft glows in the cover's colours, drifting slowly (transforms only, on the GPU), swelling a little with the

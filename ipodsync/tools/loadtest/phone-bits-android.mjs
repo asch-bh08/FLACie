@@ -1,0 +1,94 @@
+// Small phone fixes, checked on the emulator against the mock (22 Dec): the profile button (3t8), search and its keyboard (3t5), the cover back to
+// Now Playing (3t4), a film on another device (3t7), nothing under the DJ button (3n2).   run-android.ps1 -Apk <apk> -Driver phone-bits-android.mjs
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, sh, sleep, setAdb, dump, find, has, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+import { signIn } from './signin-ui.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8297)), SHOTS = arg('shots', '.'), MOCK = `http://127.0.0.1:${PORT}`;
+setAdb(arg('adb', ''));
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300'], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+requireEmulator(); await requireMock(MOCK);
+const anim = (v) => { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} ${v}`, { quiet: true }); };
+anim(1); process.on('exit', () => { try { anim(0); } catch { } });
+
+let bad = 0;
+const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); };
+const S = (n) => shot(path.join(SHOTS, n + '.png'));
+const tab = async (name) => { const n = find(dump(), name, { minY: 1800 }); if (n) tapNode(n); await sleep(1500); };
+const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }));
+const accountAt = () => dump()?.find((n) => /^Account: /.test(label(n)));
+const menuOpen = () => has(dump(), 'Sign out');
+
+try {
+  await signIn(`http://10.0.2.2:${PORT}`);
+  await tab('Home'); const got = find(dump(), 'Got it'); if (got) { tapNode(got); await sleep(700); }
+
+  // 3t8: open and close, quicker and quicker; straight after a tab change; just after a flick
+  let b = accountAt(); let opened = 0;
+  for (let i = 0; i < 5; i++) { tapAt(b.cx, b.cy); await sleep(900); if (menuOpen()) opened++; key('KEYCODE_BACK'); await sleep(700); }
+  check('3t8 the profile button opens its menu each time', opened === 5, `${opened}/5`);
+  opened = 0;
+  for (let i = 0; i < 4; i++) {
+    tapAt(b.cx, b.cy); await sleep(900);
+    sh(`input tap 540 2250; sleep 0.05; input tap ${b.cx} ${b.cy}`); await sleep(900);   // shut it, and again while it rolls up
+    if (menuOpen()) opened++; key('KEYCODE_BACK'); await sleep(900); if (menuOpen()) { key('KEYCODE_BACK'); await sleep(900); }
+  }
+  check('3t8 a tap while the menu rolls up opens it again', opened >= 3, `${opened}/4`);
+  opened = 0;
+  const lib = find(dump(), 'Library', { minY: 1800 }), home = find(dump(), 'Home', { minY: 1800 });
+  for (let i = 0; i < 6; i++) {
+    const t = i % 2 ? home : lib;
+    sh(`input tap ${t.cx} ${t.cy}; sleep 0.15; input tap ${b.cx} ${b.cy}`); await sleep(1100);
+    if (menuOpen()) opened++; else console.log(`  not open after tab ${i}`); if (menuOpen()) key('KEYCODE_BACK'); await sleep(900);
+  }
+  check('3t8 a tap while the page slides in opens it', opened === 6, `${opened}/6`);
+
+  // 3t5: typing keeps the top result in view, the keyboard's search key puts the keyboard away
+  await tab('Search');
+  const box = dump()?.find((n) => /Songs, albums, artists/.test(label(n))); tapAt(box.cx, box.cy); await sleep(1200);
+  check('3t5 the box brings the keyboard', keyboard());
+  typeText('song'); await sleep(900); typeText(' 12'); await sleep(2500);
+  S('search-typing');
+  // the keyboard's top edge: Android's own window list
+  const top = Number(/InputMethod[\s\S]{0,4000}?touchable region=SkRegion\(\(\d+,(\d+)/.exec(sh('dumpsys window windows', { quiet: true }))?.[1] ?? 1500);
+  const seen = dump()?.filter((n) => /Song 12\b/.test(label(n)) && !/EditText/.test(n.cls) && n.cy > 300) ?? [];
+  check('3t5 the top result shows above the keyboard', keyboard() && seen.some((n) => n.cy < top), `keyboard at ${top}, results at ${seen.map((n) => n.cy).slice(0, 4)}`);
+  key('KEYCODE_ENTER'); await sleep(1200);
+  check('3t5 the search key hides the keyboard', !keyboard());
+  check('3t5 the results stay', has(dump(), 'Song 12'));
+  S('search-entered');
+
+  // 3t7: a film on another device is not music; a song there is
+  const strip = async (what) => { await fetch(`${MOCK}/__session?play=${what}`); await sleep(1000); sh('am start -n app.flacie/com.ipodemu.ui.MainActivity', { quiet: true }); await tab('Home'); return waitUi((n) => has(n, 'Listening on'), what === 'song' ? 45000 : 25000, 2000); };
+  check('3t7 a song on another device shows its strip', await strip('song'));
+  S('device-song');
+  await fetch(`${MOCK}/__session?play=film`); await sleep(35000);
+  const ui = dump(); check('3t7 a film shows no strip', ui && !has(ui, 'Listening on') && !has(ui, 'Endless Voyage')); S('device-film');
+  tapNode(accountAt()); await sleep(900); tapNode(find(dump(), 'Devices')); await sleep(6000);
+  const dev = dump(); check('3t7 Devices lists Chrome without the film', has(dev, 'Chrome') && !has(dev, 'Endless Voyage')); S('devices-film');
+  await fetch(`${MOCK}/__session?play=none`);
+
+  // 3t4: the small cover on Visualisers / Info goes back to the big one
+  await tab('Search'); const row = await waitUi((n) => n.some((x) => /^Song 12\d?$/.test(label(x)) && x.cy > 500), 15000, 1000);
+  tapNode(row.find((x) => /^Song 12\d?$/.test(label(x)) && x.cy > 500)); await sleep(2500);
+  if (!find(dump(), 'Next')) sh('am start -n app.flacie/com.ipodemu.ui.MainActivity', { quiet: true });
+  const chip = dump()?.filter((n) => /now playing|open player/i.test(label(n))) ?? []; if (chip[0]) { tapNode(chip[0]); await sleep(2000); }
+  for (const p of ['Visuals', 'Info']) {
+    const pill = dump()?.find((n) => new RegExp(`^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n)));
+    if (!pill) { check(`3t4 ${p} page`, false, `no button: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 40).join(' | ')}`); continue; }
+    tapNode(pill); await sleep(1800); S(`np-${p.toLowerCase()}`);
+    const back = find(dump(), 'Back to the cover'); if (!back) { check(`3t4 ${p}: the small cover is a button`, false); continue; }
+    tapNode(back); await sleep(150); S(`np-${p.toLowerCase()}-flying`); await sleep(1300);
+    check(`3t4 ${p}: a tap on the small cover goes back`, !find(dump(), 'Back to the cover'));
+  }
+  S('np-back');
+} catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
+console.log(bad ? `${bad} failed` : 'all passed');
+process.exit(bad ? 1 : 0);

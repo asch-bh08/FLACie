@@ -886,6 +886,7 @@ body.np-open .dj-bar { display: none; }
   .ls-side-ctl { display: flex !important; flex-direction: column; gap: 10px; flex: none; padding-top: 12px; border-top: 1px solid var(--k-rim); }
   .ls-side-song { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .ls-side-song .cover { flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; }
+  .ls-side-cover { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; color: inherit; cursor: pointer; } .ls-side-cover:not(.ls-side-logo) { background: none; }
   .ls-side-song span { display: flex; flex-direction: column; min-width: 0; }
   .ls-side-song b, .ls-side-song small { white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .ls-side-song b { font: 600 16px/1.25 var(--k-sans); } .ls-side-song small { font: 14px/1.3 var(--k-sans); color: var(--dim); }

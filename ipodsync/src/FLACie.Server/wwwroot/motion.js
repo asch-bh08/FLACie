@@ -199,6 +199,21 @@
       grow.finished.then(done, done);
     });
   };
+  // the small cover on the Lyrics, Visualisers and Info pages goes back to the cover (owner, 21 Dec, 3t4): the picture grows from its place in the
+  // line into the big one while the page leaves, then lets go of it
+  addEventListener("click", e => {
+    const from = e.target.closest?.(".ls-side-cover"); if (!from || !on()) return;
+    const img = [...from.querySelectorAll("img")].reverse().find(visible), to = npCover(); if (!img || !to) return;
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), g = img.cloneNode();
+    const at = (r, round) => ({ left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: round });
+    g.removeAttribute("id"); g.className = "ls-cover-fly"; g.alt = "";
+    Object.assign(g.style, { position: "fixed", objectFit: "cover", zIndex: 9999, pointerEvents: "none", margin: 0, maxWidth: "none", ...at(b, "0px") });
+    document.body.append(g);
+    M.backToCover = { from: a.width, to: b.width, at: performance.now() };   // (the tests read it)
+    const gone = () => g.remove();
+    g.animate([at(a, "8px"), at(b, "0px")], { duration: 380, easing: ease }).finished
+      .then(() => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" }).finished).then(gone, gone);
+  }, true);
   // flacie.js calls this as the player starts to close (Back, Esc, the ⌄): the big cover flies back to the player bar
   // (no page-wide transition on close any more: its picture covered the page and ate the next click on the bar, owner 25 Nov: "…".
   // The player's own slide-down plays instead.)

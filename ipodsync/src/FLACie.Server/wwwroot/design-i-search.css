@@ -130,7 +130,7 @@
 /* the Top result song shows once its cover's colours are read, springing in with them, so its colour never changes after it appears (owner, 11 Dec:
    "…"); a cover that can't be read shows it anyway after .9 s */
 .sr-best.sr-tint:not([data-accent]) { opacity: 0; animation: sr-tint-show 0s .9s forwards; }
-.sr-best.sr-tint[data-accent] { animation: sr-tint-in .55s cubic-bezier(.2, .8, .2, 1) both; }
+.sr-best.sr-tint[data-accent] { animation: sr-tint-in .55s var(--m-ease) both; }
 @keyframes sr-tint-show { to { opacity: 1; } }
 @keyframes sr-tint-in { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sr-best.sr-tint[data-accent] { animation: none; } }

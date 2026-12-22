@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**815 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**814 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 67 % on the web, 58 % on the phone.
 
@@ -663,7 +663,6 @@ Part of: Play, pause, next, previous, Seek, Shuffle, Repeat all or one, Mini pla
 | Retro | tap | 1-pages |
 | Stop playing and close the player | tap | 1z-song-start |
 | Mini player (picture in picture) | tap | - |
-| Full screen player | tap | 1z-bar |
 | Stop | tap | 1-pages |
 | Tuck the bar away | tap | 1z-no-cut-text |
 

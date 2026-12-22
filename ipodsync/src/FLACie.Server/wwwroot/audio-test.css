@@ -48,7 +48,7 @@ body .content:has(.hp.at) { padding-bottom: calc(var(--bar) + var(--tabs) + env(
 @media (max-height: 520px) { .at-wave { display: none; } .at-lvl { height: 56px; } .at-sheet { padding-bottom: 84px; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not(.pref-calm) .at-sheet { animation: at-up .22s cubic-bezier(.2, .8, .2, 1); }
+  :root:not(.pref-calm) .at-sheet { animation: at-up var(--m-page) var(--m-ease); }
   :root:not(.pref-calm) .at.live .at-wave i { animation: at-wave 1s ease-in-out infinite alternate; }
   .at-wave i:nth-child(2) { animation-delay: -.4s !important; } .at-wave i:nth-child(3) { animation-delay: -.8s !important; } .at-wave i:nth-child(4) { animation-delay: -.2s !important; } .at-wave i:nth-child(5) { animation-delay: -.6s !important; }
 }

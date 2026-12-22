@@ -14,8 +14,8 @@
   ::view-transition-group(m-rail), ::view-transition-group(m-top), ::view-transition-group(m-bar) { z-index: 3; animation-duration: 0s; }
   ::view-transition-old(m-rail), ::view-transition-old(m-top), ::view-transition-old(m-bar) { display: none; }
   ::view-transition-new(m-rail), ::view-transition-new(m-top), ::view-transition-new(m-bar) { animation: none; }
-  :root.vt-page.vt-slide::view-transition-old(m-page) { animation: mv-slide-out .5s var(--mv-out) both; }
-  :root.vt-page.vt-slide::view-transition-new(m-page) { animation: mv-slide-in .5s var(--mv-out) both; }
+  :root.vt-page.vt-slide::view-transition-old(m-page) { animation: mv-slide-out var(--m-page) var(--m-ease) both; }
+  :root.vt-page.vt-slide::view-transition-new(m-page) { animation: mv-slide-in var(--m-page) var(--m-ease) both; }
   @keyframes mv-slide-out { to { transform: translateX(calc(var(--mv-dir, 1) * -100%)); } }
   @keyframes mv-slide-in { from { transform: translateX(calc(var(--mv-dir, 1) * 100%)); } }
   /* the chosen tab's icon hops */

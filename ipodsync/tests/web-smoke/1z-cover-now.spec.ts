@@ -24,7 +24,7 @@ test('the player and Now Playing covers load at once, the big one over the small
   await expect(page.locator('.player')).toBeVisible();
   const bar = page.locator('.player .bar-song .cover img').first();
   expect(await bar.getAttribute('loading')).not.toBe('lazy');
-  await page.locator('.player [aria-label="Full screen player"]').click();
+  await page.locator('.player [aria-label="Open Now Playing"]').click();
   const big = page.locator('.np .np-cover img');
   await expect(big.first()).toBeAttached();
   const imgs = await big.evaluateAll((els) => els.map((e) => ({ src: (e as HTMLImageElement).src, lazy: e.getAttribute('loading') })));

@@ -81,7 +81,7 @@ test('Up next: moving a song down glides the rows, and the order is right', asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await playAlbum(page);
-  await page.locator('.player [aria-label="Full screen player"]').click();
+  await page.locator('.player [aria-label="Open Now Playing"]').click();
   await expect(page.locator('.np .upnext .q-item:not(.q-played)').nth(1)).toBeVisible();
   await idle(page);
   const titles = () => page.locator('.np .upnext .q-item:not(.q-played) b').allTextContents();

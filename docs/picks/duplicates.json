@@ -1,0 +1,24 @@
+{
+ "id": "duplicates",
+ "item": "3r6",
+ "title": "Buttons that do the same thing twice",
+ "question": "The full-screen button by Stop is gone, as asked. These also have a second way that does the same. Which may go? On a computer unless it says phone; nothing goes until you pick.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Only the plain doubles",
+   "what": "The words Stop playing in the bar's More menu (the Stop button is right beside it), and the microphone at the top of the page (the bar has the same one while music plays)."
+  },
+  {
+   "key": "B",
+   "name": "A, and Now Playing's top row",
+   "what": "Also: Retro and Settings leave the top of Now Playing on a computer. Retro stays in the More menus, Settings in the side menu."
+  },
+  {
+   "key": "C",
+   "name": "Leave everything",
+   "what": "No more buttons go."
+  }
+ ],
+ "recommend": "A"
+}

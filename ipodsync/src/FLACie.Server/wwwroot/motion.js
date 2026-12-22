@@ -14,6 +14,8 @@
   const on = () => !root.classList.contains("pref-calm") && !reduce.matches;
   const vtOK = () => typeof document.startViewTransition === "function" && on();
   const spring = "cubic-bezier(.34, 1.4, .64, 1)", ease = "cubic-bezier(.2, .8, .2, 1)";
+  // the everyday times come from design/tokens.json "motion", through kit.css (3r6)
+  const time = (n, or) => parseFloat(getComputedStyle(root).getPropertyValue(n)) || or;
   // flacieMotion.runs counts the view transitions started (the tests read it); .active is true while one runs
   const M = window.flacieMotion = { runs: 0, last: null, active: false, on };
 
@@ -106,11 +108,11 @@
     if (!shown.length) return;
     // then writes
     for (const el of [...main.children, ...walked]) quiet(el);
-    let t = 0;
+    let t = 0; const ms = time("--m-page", 300);
     for (const [el, item] of shown) {
       quiet(el);
-      const len = (item ? 560 : 520) + Math.min(t, 350); if (gone >= len) { t += item ? 18 : 60; continue; }
-      const a = el.animate(M.dir && item ? [{ transform: `translateX(${M.dir * Math.min(innerWidth * .5, 90 + t * 1.6)}px)` }, { transform: "none" }] : item ? ITEM : PART, { duration: item ? 560 : 520, delay: Math.min(t, 350), easing: ease, fill: "backwards" });
+      const len = ms + Math.min(t, 350); if (gone >= len) { t += item ? 18 : 60; continue; }
+      const a = el.animate(M.dir && item ? [{ transform: `translateX(${M.dir * Math.min(innerWidth * .5, 90 + t * 1.6)}px)` }, { transform: "none" }] : item ? ITEM : PART, { duration: ms, delay: Math.min(t, 350), easing: ease, fill: "backwards" });
       a.id = "m-in";
       if (gone) a.currentTime = gone;
       t += item ? 18 : 60;

@@ -198,9 +198,9 @@
   .ls.opts-open .ls-toolset { display: flex; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 66px); right: 16px; padding: 4px; border-radius: 26px; background: color-mix(in srgb, var(--ground) 85%, #000); box-shadow: 0 10px 30px #0006; }
   .ls-side { position: fixed; inset: 0; z-index: 4;   /* the whole screen, not the body block under the top bar */
     padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px calc(env(safe-area-inset-bottom, 0px) + 12px); background: var(--ground);
-    transform: translateY(100%); visibility: hidden; transition: transform .38s cubic-bezier(.2, .8, .2, 1), visibility 0s .38s; }
+    transform: translateY(100%); visibility: hidden; transition: transform .38s var(--m-ease), visibility 0s .38s; }
   .ls.panel-open .ls-body { z-index: 5; }   /* the open sheet covers the top bar too */
-  .ls.panel-open .ls-side { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.2, .8, .2, 1); }
+  .ls.panel-open .ls-side { transform: none; visibility: visible; transition: transform .38s var(--m-ease); }
 }
 @media (max-width: 760px) and (max-height: 760px), (max-width: 1100px) and (orientation: portrait) and (max-height: 760px) {
   .ls-names h2 { font-size: 40px; } .ls-names h2.long { font-size: 32px; }
@@ -644,7 +644,7 @@ body.np-open .dj-bar { display: none; }
   .ls-volpill-num { flex: none; min-width: 3.2em; text-align: right; font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .ls-volpill-pop { position: absolute; right: 0; bottom: calc(100% + 12px); z-index: 80; display: flex; flex-direction: column; gap: 14px; width: 300px; box-sizing: border-box; padding: 16px;
     border-radius: 22px; background: color-mix(in srgb, var(--ground) 84%, #000); color: var(--ink); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent) 22%, transparent);
-    animation: ls-volpill-in .22s cubic-bezier(.3, 1.4, .5, 1); transform-origin: bottom right; }
+    animation: ls-volpill-in var(--m-open) var(--m-ease); transform-origin: bottom right; }
   @keyframes ls-volpill-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
   .ls-volpill-pop .switch-row { width: 100%; min-width: 0; margin: 0; padding: 0; background: none; gap: 12px; }
   .ls-volpill-pop .switch-row span { flex: 1; min-width: 0; }
@@ -1084,7 +1084,7 @@ body.np-open .dj-bar { display: none; }
    from the bottom like the other sheets. The Settings page's own switches and buttons are reused inside it, so it looks like them. */
 .dj-pop { position: fixed; right: 16px; bottom: 96px; z-index: 90; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(380px, calc(100vw - 32px)); max-height: min(78dvh, 720px); overflow: hidden;
   padding: 16px 18px 18px; border-radius: 22px; background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, #e8774f) 22%, transparent);
-  animation: ls-volpill-in .22s cubic-bezier(.3, 1.4, .5, 1); transform-origin: bottom right; }
+  animation: ls-volpill-in var(--m-open) var(--m-ease); transform-origin: bottom right; }
 .dj-pop .dj-pop-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
 .dj-pop input[type="range"] { accent-color: var(--np-accent, #e8774f); }
 .dj-pop .dj-pop-title { display: flex; align-items: center; gap: 8px; margin: 0; padding-right: 52px; min-height: 44px; font-size: 18px; }
@@ -1286,7 +1286,7 @@ body.np-open .dj-bar { display: none; }
    under the tabs and over the dock, and the sung line held a little above the middle (flacie.js centreLyric) */
 .ls .ls-lyrics.synced li { max-width: calc(100% / 1.04); }   /* room for the sung line's lift: its last word stays on screen (1z-lyrics-fit) */
 .ls .ls-lyrics.synced li.cur { transform: scale(1.04); transform-origin: left center; }
-.ls .ls-lyrics.synced li { transition: color .45s, transform .45s cubic-bezier(.2, .8, .2, 1), filter .45s; }
+.ls .ls-lyrics.synced li { transition: color .45s, transform .45s var(--m-ease), filter .45s; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls.lyrics-tab .ls-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ls.lyrics-tab .ls-lyrics, .ls.lyrics-tab .ls .ls-lyrics { text-align: left; align-items: flex-start;
@@ -1305,7 +1305,7 @@ body.np-open .dj-bar { display: none; }
    Lyrics: the cover's colours moving with the music behind "Flow" lyrics (no bars: "…"); the warm glow swells
    with each bass hit, the cool one breathes, a third flickers with the highs; the cover breathes with the kick; a dark scrim from the left.
    Visualisers: a calm page, the colours held still at about half strength, the graph with no box. Up next and Info: no box either. */
-.ls { --np-ease: cubic-bezier(.2, .8, .2, 1); }
+.ls { --np-ease: var(--m-ease); }
 .ls .ls-aura i:nth-child(1) { animation-duration: 22s; scale: calc(.95 + var(--aura-kick, 0) * .22 + var(--aura-lo, 0) * .1); }
 .ls .ls-aura i:nth-child(2) { animation-duration: 28s; }
 .ls .ls-aura i:nth-child(3) { animation-duration: 26s; opacity: calc(.45 + var(--aura-hi, 0) * .8); }
@@ -1353,9 +1353,9 @@ body.np-open .dj-bar { display: none; }
 /* motion: a page fades in rising 12 px (260 ms); with reduced motion everything is a plain 150 ms fade */
 @keyframes np-rise { from { opacity: 0; translate: 0 12px; } }
 @keyframes np-fade { from { opacity: 0; } }
-.ls .ls-panel > * { animation: np-rise .26s var(--np-ease) both; }
+.ls .ls-panel > * { animation: np-rise var(--m-open) var(--m-ease) both; }
 @media (prefers-reduced-motion: reduce) {
-  .ls .ls-panel > * { animation: np-fade .15s ease both; }
+  .ls .ls-panel > * { animation: np-fade var(--m-quick) var(--m-ease) both; }
   .ls .ls-lyrics.synced:has(li.cur) li { filter: none !important; transition: opacity .15s ease, color .15s ease; }
   .ls .ls-cover { scale: 1; }
 }
@@ -1386,7 +1386,7 @@ body.np-open .dj-bar { display: none; }
 .graph-box.gs .gs-strip .gtab.on { color: #fff; font-weight: 600; background: none; }
 /* the panel tabs' bar (below), so the page's two pickers read as one family */
 .graph-box.gs .gs-strip .gtab::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 6px; height: 2px; border-radius: 2px; background: var(--np-accent, #fff);
-  transform: scaleX(0); opacity: 0; transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s; }
+  transform: scaleX(0); opacity: 0; transition: transform .26s var(--m-ease), opacity .26s; }
 .graph-box.gs .gs-strip .gtab.on::after { transform: scaleX(1); opacity: 1; }
 .graph-box.gs .graph-hint { color: rgba(255,255,255,.55); font-size: 13px; line-height: 1.5; max-width: 62ch; margin: 0 auto; text-align: center; }
 /* on its own tab the graph takes the whole panel: no fixed strip height in a big empty page */
@@ -1417,7 +1417,7 @@ body.np-open .dj-bar { display: none; }
 .ls .ls-seg button:hover { color: rgba(255,255,255,.85); background: rgba(255,255,255,.05); }
 .ls .ls-seg button.on { color: #fff; background: none; border-color: transparent; font-weight: 700; }
 .ls .ls-seg button::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--np-accent, #fff);
-  transform: scaleX(0); opacity: 0; transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s; }
+  transform: scaleX(0); opacity: 0; transition: transform .26s var(--m-ease), opacity .26s; }
 .ls .ls-seg button.on::after { transform: scaleX(1); opacity: 1; }
 .ls .ls-seg button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 @media (max-width: 760px) { .ls .ls-seg button { padding: 0 10px; font-size: 14px; } .ls .ls-seg button::after { left: 10px; right: 10px; } }
@@ -1545,7 +1545,7 @@ body.np-open .dj-bar { display: none; }
    where live is red */
 .bar-live.ad-break { background: #ffc247; color: #221500; }
 /* every short message in one place (3s5 A, 22 Dec): Now Playing's chip, or the bar's second line, turns into it and back (Says.razor) */
-.says { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--np-accent); font-weight: 600; animation: says-in .22s cubic-bezier(.2, .8, .2, 1); }
+.says { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--np-accent); font-weight: 600; animation: says-in var(--m-open) var(--m-ease); }
 .says > svg { flex: none; } .says > span { min-width: 0; overflow-wrap: anywhere; }
 .says.warn { color: #ffc247; }
 .ls-chips .badge.ls-chip.says { max-width: 100%; background: var(--np-accent); color: var(--np-accent-fg); font: 600 14px/1.25 Archivo, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; }
@@ -1600,7 +1600,7 @@ body.np-open .dj-bar { display: none; }
 .viz-tile:focus-visible { outline: 2px solid var(--np-accent, #fff); outline-offset: 2px; }
 .graph-box.gs .gs-all { flex: none; width: 44px; height: 44px; border-radius: 14px; margin-right: 4px; }
 @keyframes viz-in { from { opacity: 0; transform: translateY(26px) scale(.9); } }
-@media (prefers-reduced-motion: reduce) { .viz-tile { animation: np-fade .15s ease both; transition: none; } .viz-tile:hover, .viz-tile:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .viz-tile { animation: np-fade var(--m-quick) var(--m-ease) both; transition: none; } .viz-tile:hover, .viz-tile:active { transform: none; } }
 /* (the words under an opened graph end clear of the panel's faded bottom edge: 17 Dec, 2a5) */
 .ls.viz-tab .ls-panel { -webkit-mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); }
 

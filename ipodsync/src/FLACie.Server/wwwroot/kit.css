@@ -18,6 +18,7 @@
   --k-type-display: 64px; --k-type-display-family: 'Instrument Serif'; --k-type-title: 34px; --k-type-title-family: 'Instrument Serif'; --k-type-section: 26px; --k-type-section-family: 'Instrument Serif'; --k-type-item: 15px; --k-type-item-family: 'Archivo'; --k-type-item-weight: 700; --k-type-body: 15px; --k-type-body-family: 'Archivo'; --k-type-meta: 13px; --k-type-meta-family: 'Archivo'; --k-type-label: 11px; --k-type-label-family: 'DM Mono'; --k-type-lyrics: 30px; --k-type-lyrics-family: 'Archivo'; --k-type-lyrics-weight: 800;
   --k-space-page: 32px; --k-space-section: 40px; --k-space-card: 16px; --k-gap-1: 4px; --k-gap-2: 8px; --k-gap-3: 12px; --k-gap-4: 16px; --k-gap-5: 24px;
   --k-touch: 48px; --k-press: 0.94; --k-press-icon: 0.9; --k-disabled: 0.45; --k-title-size: 34px; --k-section-size: 26px; --k-body: 15px; --k-small: 13px; --k-label-size: 11px; --k-label-track: 0.12em;
+  --m-quick: 160ms; --m-open: 240ms; --m-page: 300ms; --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1); --m-out: cubic-bezier(0.4, 0, 1, 1);
   --k-chip-px: 16px; --k-chip-gap: 8px; --k-chip-text: 15px; --k-chip-icon: 18px; --k-row-gap: 12px; --k-r-row: 16px; --k-row-px: 8px; --k-glass: #ffffff0f; --k-rim: #ffffff24;
   --k-fmt-hires: #ffc857; --k-fmt-lossless: #4ee0a1; --k-fmt-lossy: #5aa9ff;
   --t-r-toggle: 18px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
@@ -160,7 +161,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
     position: fixed !important; inset: auto 0 0 0 !important; width: auto !important; min-width: 0 !important; max-width: none !important;
     max-height: min(82vh, 680px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; z-index: 300;
     padding: 22px 12px calc(14px + env(safe-area-inset-bottom)) !important; border-radius: 22px 22px 0 0 !important;
-    box-shadow: 0 0 0 100vmax #0000008c; transform: none !important; transform-origin: bottom center; animation: k-sheet-in .24s cubic-bezier(.2, .8, .2, 1) backwards !important; }
+    box-shadow: 0 0 0 100vmax #0000008c; transform: none !important; transform-origin: bottom center; animation: k-sheet-in var(--m-page) var(--m-ease) backwards !important; }
   .account-menu::before, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu)::before, .dd-menu::before, .dl-menu::before {
     content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--k-rim); }
   .menu:not(.np-menu):not(.bar-menu):not(.pl-menu) > :is(button, a)[role=menuitem], .dd-menu .dd-opt { min-height: 52px; font-size: 16px; }
@@ -403,5 +404,5 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 
 /* menus grow out of the button that opened them (3m1; motion.js sets the transform-origin at the tap) */
 @keyframes k-from-tap { from { scale: .08; opacity: 0; } }
-.grow-from-tap.grow-from-tap { animation: k-from-tap .4s cubic-bezier(.2, .85, .25, 1) backwards !important; }
+.grow-from-tap.grow-from-tap { animation: k-from-tap var(--m-open) var(--m-ease) backwards !important; }
 @media (prefers-reduced-motion: reduce) { .grow-from-tap.grow-from-tap { animation: none !important; } }

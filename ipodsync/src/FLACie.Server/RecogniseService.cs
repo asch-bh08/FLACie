@@ -6,7 +6,7 @@ namespace FLACie.Server;
 /// <summary>
 /// "What's this song?" against the owner's own library (owner, 6 Dec: "…"). Every library song is fingerprinted once (<see cref="Fingerprint"/>), slowly in the background (one song at a time, a pause
 /// between, ffmpeg at low priority: frank also runs Jellyfin), each kept in data/fingerprints/songs so a restart carries on; the packed index
-/// (<see cref="FingerprintStore"/>, ~860 MB on disk for 14,400 songs, read where needed) is rebuilt as songs are added. A clip (any format ffmpeg reads: the phone's and the
+/// (<see cref="FingerprintStore"/>, ~860 MB on disk for 14,400 songs, read where needed) grows as songs are added. A clip (any format ffmpeg reads: the phone's and the
 /// browser's recordings) is matched against it: the song and where in it, or, when no match is sure, the best guesses.
 /// </summary>
 public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, PlaybackActivity activity, ILogger<RecogniseService> log)
@@ -85,11 +85,11 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
             }
             else { failing.Clear(); if (hashes.Count > 0) addedReal++; }   // (a silent song was read: nothing wrong with Jellyfin)
             done++; added++; Progress = (done, songs.Count, true);
-            if (addedReal > 0 && added % 500 == 0) Rebuild();
+            if (addedReal > 0 && added % 500 == 0) Grow();
             await Task.Delay(100);
         }
-        // only songs with hashes need the index made again (an unreadable song tried again changes nothing in it)
-        if (addedReal > 0 || store is null) Rebuild();
+        // only songs with hashes need adding to the index (an unreadable song tried again changes nothing in it)
+        if (addedReal > 0 || store is null) Grow();
         var real = songs.Count(t => new FileInfo(Path.Combine(SongsDir, FileName(t.Path))) is { Exists: true, Length: > 64 });
         Progress = (done, songs.Count, false);
         // nearly every song has a version 3 fingerprint WITH hashes: the first version's index goes (its ~250 MB in memory and on disk)
@@ -97,7 +97,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         {
             lock (loadGate) { oldStore = null; oldLoaded = true; }
             try { if (Directory.Exists(OldSongsDir)) Directory.Delete(OldSongsDir, true); File.Delete(OldIndexFile); } catch (IOException) { }
-            GC.Collect();
+            Memory.GiveBack();
             log.LogInformation("Fingerprinting: the first version's index is gone");
         }
         log.LogInformation("Fingerprinting: {Done} of {Total} songs ready", done, songs.Count);
@@ -114,29 +114,25 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         }
     }
 
-    /// <summary>The index made again from every song's own file (read twice, not held all at once).</summary>
-    void Rebuild()
+    /// <summary>The songs that have a file of their own but are not in the index yet, added to it (all of them, the first time).</summary>
+    void Grow()
     {
-        IEnumerable<(string, IReadOnlyList<Fingerprint.Hash>)> Songs()
+        IEnumerable<(string, byte[])> New()
         {
-            foreach (var f in Directory.EnumerateFiles(SongsDir, "*.fp"))
+            var known = (store?.Ids ?? []).Select(FileName).ToHashSet();
+            foreach (var f in new DirectoryInfo(SongsDir).EnumerateFiles("*.fp"))
             {
-                (string, IReadOnlyList<Fingerprint.Hash>)? x = null;
-                try { using var r = new BinaryReader(File.OpenRead(f)); var id = r.ReadString(); var b = r.ReadBytes(r.ReadInt32()); if (b.Length > 0) x = (id, FingerprintStore.Unpack(b)); }
+                if (f.Length <= 64 || known.Contains(f.Name)) continue;
+                (string, byte[])? x = null;
+                try { using var r = new BinaryReader(f.OpenRead()); var id = r.ReadString(); var b = r.ReadBytes(r.ReadInt32()); if (b.Length > 0) x = (id, b); }
                 catch (Exception e) when (e is IOException or EndOfStreamException) { }
                 if (x is { } y) yield return y;
             }
         }
-        // the index in use keeps answering while the new one is made (it used to be dropped first, and every listen meanwhile said "still learning",
-        // review 8 Dec); frank has the room for both for the minute it takes
+        // the index in use keeps answering while the grown one is written beside it (review, 8 Dec)
         lock (loadGate) rebuilding = true;
-        try
-        {
-            var built = FingerprintStore.Build(Songs);
-            built.Save(IndexFile);
-            store = FingerprintStore.Load(IndexFile) ?? built;   // from the file, so the hundreds of MB just built are let go
-        }
-        finally { rebuilding = false; GC.Collect(); }
+        try { store = FingerprintStore.Grow(IndexFile, New()); }
+        finally { rebuilding = false; Memory.GiveBack(); }
     }
 
     /// <summary>A whole song's hashes (read from Jellyfin or the NAS, decoded by ffmpeg), or null when it can't be read.</summary>

@@ -25,8 +25,7 @@ public class FingerprintRealTests(ITestOutputHelper out_)
         var hashed = songs.Select(kv => (kv.Key, (IReadOnlyList<Fingerprint.Hash>)Fingerprint.Of(kv.Value))).ToList();
         out_.WriteLine($"indexed {songs.Count} songs in {sw.ElapsedMilliseconds} ms, {hashed.Sum(h => h.Item2.Count) / songs.Values.Sum(v => v.Length / (double)Fingerprint.Rate):0} hashes a second");
         var file = Path.GetTempFileName();
-        FingerprintStore.Build(hashed).Save(file);
-        var ix = FingerprintStore.Load(file)!; File.Delete(file);
+        var ix = FingerprintStore.Grow(file, hashed.Select(h => (h.Key, FingerprintStore.Pack(h.Item2))))!; File.Delete(file);
         var rnd = new Random(3);
         foreach (var (k, pcm) in songs)
             foreach (var at in new[] { 20.0, 75.0, 140.0 })

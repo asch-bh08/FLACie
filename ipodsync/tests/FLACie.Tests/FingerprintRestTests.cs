@@ -40,4 +40,19 @@ public class FingerprintRestTests
         rec.Prime(me);
         await Until(() => Count(read) == 25);
     }
+
+    [Fact]
+    public async Task A_song_added_to_the_library_goes_into_the_index_that_is_there()
+    {
+        var (rec, me, read) = Make(3, readable: true);
+        var dir = Directory.CreateTempSubdirectory("flacie-grow").FullName; rec = new RecogniseService(new JellyfinClient(new HttpClient(), "dev"), null!, new DataPaths(dir), new PlaybackActivity(), NullLogger<RecogniseService>.Instance);
+        rec.ReadHashes = (_, t) => { lock (read) read.Add(t.Path); return Task.FromResult<List<Fingerprint.Hash>?>([.. Enumerable.Range(0, 50).Select(i => new Fingerprint.Hash((uint)(t.Path.GetHashCode() & 0xFFFF) + (uint)i, i))]); };
+        var file = Path.Combine(dir, "fingerprints", "index3.fp");
+        List<string> Ids() { using var ix = FingerprintStore.Load(file); return [.. (ix?.Ids ?? []).Order()]; }
+        rec.Prime(me);
+        await Until(() => !rec.Progress.Running && Count(read) == 3 && Ids().Count == 3);
+        me.AddDownloaded([new Track("/m/new.flac", "New", "A", "Album N", "A", 1, 1, 200_000, 2000, null, 0, TrackSource.Jellyfin, "/m/new.flac")]);
+        await Until(() => { rec.Prime(me); return Ids().Count == 4; });
+        Assert.Contains("/m/new.flac", Ids()); Assert.Equal(4, Count(read));   // the others were not read again
+    }
 }

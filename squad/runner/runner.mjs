@@ -398,7 +398,7 @@ export class Runner {
   async freshen() { if (!this.cfg.mainRepo) return; const g = (...a) => run('git', a, { cwd: this.cfg.mainRepo }); if ((await g('fetch', '-q')).ok) await g('merge', '-q', '--ff-only', '@{u}'); }
   async sendMockups() {
     const tool = path.join(this.cfg.mainRepo ?? '', 'squad/board/mockups-read.mjs');
-    if (!this.cfg.can?.includes('board') || Date.now() - (this.mocksAt ?? 0) < 1800000 || !fs.existsSync(tool)) return; this.mocksAt = Date.now();
+    if (!this.cfg.can?.includes('board') || Date.now() - (this.mocksAt ?? 0) < 300000 || !fs.existsSync(tool)) return; this.mocksAt = Date.now(); // a new pick needs its mockups soon
     const p = await new Promise(done => execFile(process.execPath, [tool], { env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo }, windowsHide: true, timeout: 60000, maxBuffer: 32 << 20 }, (e, out) => done(e ? null : out)));
     if (p && p !== this.mocks && (await this.call('POST', '/agent/mockups', p)).ok) this.mocks = p;
   }

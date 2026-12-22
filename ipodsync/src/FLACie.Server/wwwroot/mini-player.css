@@ -1,7 +1,7 @@
 /* F19: the mini player window (flacie-pip.js). Inlined into the window. Colours come from the cover (--np-accent, --ground set by flacie.npAccent). */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; color: #f4efe6; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden;
+body { margin: 0; color: #f4efe6; font: 14px 'Archivo', system-ui, sans-serif; overflow: hidden;
   background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--np-accent, #e8774f) 32%, transparent), transparent 70%), var(--ground, #12161a); }
 .mp { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .mp-art { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }

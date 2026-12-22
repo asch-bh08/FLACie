@@ -1288,8 +1288,8 @@ window.flacie = (() => {
       c.fillStyle = "#0d0d12"; c.fillRect(0, 0, W, W);
       if (img && img.complete && img.naturalWidth) { const r = Math.max(W / img.naturalWidth, W / img.naturalHeight); c.drawImage(img, (W - img.naturalWidth * r) / 2, (W - img.naturalHeight * r) / 2, img.naturalWidth * r, img.naturalHeight * r); }
       const g = c.createLinearGradient(0, W * 0.6, 0, W); g.addColorStop(0, "#0d0d1200"); g.addColorStop(1, "#0d0d12ee"); c.fillStyle = g; c.fillRect(0, W * 0.6, W, W * 0.4);
-      c.fillStyle = "#f2f2f6"; c.font = "600 30px system-ui,sans-serif"; c.textAlign = "left"; c.fillText((cur.title || "").slice(0, 34), 24, W - 62);
-      c.fillStyle = "#c4c4d2"; c.font = "22px system-ui,sans-serif"; c.fillText((cur.artist || "").slice(0, 44), 24, W - 28);
+      c.fillStyle = "#f2f2f6"; c.font = "600 30px Archivo,system-ui,sans-serif"; c.textAlign = "left"; c.fillText((cur.title || "").slice(0, 34), 24, W - 62);
+      c.fillStyle = "#c4c4d2"; c.font = "22px Archivo,system-ui,sans-serif"; c.fillText((cur.artist || "").slice(0, 44), 24, W - 28);
       if (isFinite(audio.duration) && audio.duration > 0) { c.fillStyle = "#ffffff30"; c.fillRect(0, W - 6, W, 6); c.fillStyle = "#ff4f7b"; c.fillRect(0, W - 6, W * audio.currentTime / audio.duration, 6); }
     }
     // F19: the window's content and styles live in flacie-pip.js and mini-player.css

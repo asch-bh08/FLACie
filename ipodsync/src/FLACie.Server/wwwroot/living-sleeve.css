@@ -1372,7 +1372,7 @@ body.np-open .dj-bar { display: none; }
 .graph-box.gs .gs-strip::-webkit-scrollbar { display: none; }
 .graph-box.gs .gs-strip::before, .graph-box.gs .gs-strip::after { content: ""; flex: 0 0 40%; }
 .graph-box.gs .gs-strip .gtab { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: none; white-space: nowrap;
-  font: 500 14px/1 inherit; font-family: inherit; color: rgba(255,255,255,.45); cursor: pointer; transition: color .25s, background .25s; }
+  font: 500 14px/1 var(--sans); color: rgba(255,255,255,.45); cursor: pointer; transition: color .25s, background .25s; }
 .graph-box.gs .gs-strip .gtab:hover { color: rgba(255,255,255,.8); }
 .graph-box.gs .gs-strip .gtab { position: relative; }
 .graph-box.gs .gs-strip .gtab.on { color: #fff; font-weight: 600; background: none; }

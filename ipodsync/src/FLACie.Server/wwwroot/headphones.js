@@ -234,7 +234,7 @@ window.hp = (() => {
     const w = cv.width = cv.clientWidth * (devicePixelRatio || 1), h = cv.height = cv.clientHeight * (devicePixelRatio || 1), g = cv.getContext("2d");
     g.clearRect(0, 0, w, h); const bins = analyser.frequencyBinCount, data = new Uint8Array(bins); analyser.getByteFrequencyData(data); const nyq = ctx.sampleRate / 2;
     const top = Math.min(48000, nyq), xOf = (f) => (Math.log(Math.max(20, f) / 20) / Math.log(top / 20)) * w;
-    g.strokeStyle = "#ffffff18"; g.fillStyle = "#ffffff77"; g.font = `${11 * (devicePixelRatio || 1)}px system-ui`; g.lineWidth = 1;
+    g.strokeStyle = "#ffffff18"; g.fillStyle = "#ffffff77"; g.font = `${11 * (devicePixelRatio || 1)}px 'DM Mono', ui-monospace, monospace`; g.lineWidth = 1;
     for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 40000].filter((f) => f < top)) { const x = xOf(f); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.fillText(f >= 1000 ? f / 1000 + "k" : f, x + 3, h - 4); }
     g.beginPath(); g.moveTo(0, h);
     for (let x = 0; x < w; x += 2) { const f = 20 * Math.pow(top / 20, x / w), i = Math.min(bins - 1, Math.round(f / nyq * bins)); g.lineTo(x, h - (data[i] / 255) * (h - 18)); }

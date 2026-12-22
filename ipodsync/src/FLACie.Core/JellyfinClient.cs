@@ -113,8 +113,12 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
     public async Task<JellyfinAccount> SignInAsync(string server, string user, string password, CancellationToken ct = default)
     {
         var s = Normalise(server);
-        var auth = await Send(HttpMethod.Post, $"{s}/Users/AuthenticateByName", null, new JsonObject { ["Username"] = user, ["Pw"] = password }, ct)
-                   ?? throw new InvalidOperationException("Empty sign-in response");
+        Task<JsonNode?> Ask() => Send(HttpMethod.Post, $"{s}/Users/AuthenticateByName", null, new JsonObject { ["Username"] = user, ["Pw"] = password }, ct);
+        JsonNode? said;
+        // the kept connection was closed by the other side (Jellyfin, a proxy) just as this went out: asked again once on a new one, instead of
+        // "can't reach the server" for a server that is there. Asking twice is harmless
+        try { said = await Ask(); } catch (HttpRequestException e) when (e.StatusCode is null && e.HttpRequestError != HttpRequestError.ConnectionError && e.HttpRequestError != HttpRequestError.NameResolutionError) { said = await Ask(); }
+        var auth = said ?? throw new InvalidOperationException("Empty sign-in response");
         return ToAccount(s, auth);
     }
 

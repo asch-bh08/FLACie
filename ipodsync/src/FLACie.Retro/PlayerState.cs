@@ -723,7 +723,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The browser ran out of live sound: written to the server's log, so a drop can be told from a station that stopped (owner, 17 Dec, 1z8).</summary>
     [JSInvokable] public void OnLiveDry(double at) => RetroHost.LiveDry?.Invoke(Current?.Title ?? "", at, LiveBehind);
     [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
-    [JSInvokable] public void OnState(bool playing) { Playing = playing; PlayTick(); Changed?.Invoke(); }
+    [JSInvokable] public void OnState(bool playing) { Playing = playing; if (playing) SleepRanOut(); PlayTick(); Changed?.Invoke(); }
     [JSInvokable] public async Task OnEnded()
     {
         if (SleepEndsHere()) { ClearPlace(); await SleepFireAsync(); return; }
@@ -948,6 +948,14 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         await SetFadeAsync(1);
         try { await audio.PauseAsync(); } catch (Exception) { }
         Changed?.Invoke();
+    }
+
+    /// <summary>A timer that ran out while the music was already paused has nothing left to stop: it is off, at full volume, when the music is played again (3v2, 22 Dec:
+    /// the next morning's first song was paused at once). Half a minute's room, so one that runs out as the next song loads still stops it.</summary>
+    void SleepRanOut()
+    {
+        if (SleepMode != SleepMode.Minutes || DateTime.UtcNow - sleepEndsUtc < TimeSpan.FromSeconds(30)) return;
+        SleepMode = SleepMode.Off; _ = SetFadeAsync(1);
     }
 
     void SleepTick()

@@ -36,9 +36,11 @@ async function openMore(page: Page) {
   await expect(menu(page)).toBeVisible();
 }
 // paused, or the mock's 3 s songs end while the menu opens and closes, and the next song (unrated) is the one it shows
+// (the button says Play for a moment after Next or Previous, before the song starts: the sound itself is what is waited for)
 async function hold(page: Page) {
-  const pause = page.locator('.ls-transport').getByRole('button', { name: 'Pause' });
-  if (await pause.isVisible()) await pause.click();
+  await page.waitForFunction(() => { const [, length, paused] = (window as any).flacie.clock(); return length > 0 && !paused; }, null, { timeout: 15_000 });
+  await page.locator('.ls-transport').getByRole('button', { name: 'Pause' }).click();
+  await page.waitForFunction(() => (window as any).flacie.clock()[2] === true);
   await expect(page.locator('.ls-transport').getByRole('button', { name: 'Play' })).toBeVisible();
 }
 const says = async (page: Page, label: string) => { await openMore(page); await expect(btn(page).locator('.menu-val')).toHaveText(label, { timeout: 15_000 }); await closeMore(page); };

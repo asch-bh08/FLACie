@@ -16,7 +16,7 @@ public static class PlaylistRecsApi
     }
 
     public static List<Track> Picks(UserSession s, Playlist p, Func<Track, Vibe?>? vibe, int n, int skip) =>
-        PlaylistRecs.Pick(s.Library, s.Resolve(p.Entries), vibe, n, skip);
+        PlaylistRecs.Pick(s.Library, s.Resolve(p.Entries), vibe, n, skip, NeverPick.Of(RetroHost.ListenLog?.Invoke(s)));
 
     public static IResult Get(UserSession? s, string? id, int? n, int? skip, Func<Track, Vibe?>? vibe)
     {

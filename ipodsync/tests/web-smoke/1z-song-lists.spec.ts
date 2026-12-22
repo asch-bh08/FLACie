@@ -48,7 +48,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await page.locator('.tracks .track-main').first().click(); await page.waitForTimeout(1200);
     for (const [name, url] of [['playlist', listUrl], ['album', albumUrl], ['favourites', '/favorites']] as const) {
       await live(page, url);
-      await page.screenshot({ path: `C:/FLACie/docs/screens-b149/lists-${name}-${w}.png` });
+      await page.screenshot({ path: `test-results/shots/lists-${name}-${w}.png` });
       // no words under icons in the list's own buttons
       const worded = await page.evaluate(() => [...document.querySelectorAll('main button, main a.k-btn-sm')].filter((b) => {
         const el = b as HTMLElement; if (!el.offsetParent) return false;

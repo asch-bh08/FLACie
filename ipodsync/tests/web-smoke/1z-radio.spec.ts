@@ -37,7 +37,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect.poll(async () => (await (await request.get(`${MOCK}/__radio/plays`)).json()).includes('lab-fr-1'), { timeout: 15_000 }).toBe(true);
     // nothing wider than the screen on a phone
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-radio-${w}.png`, fullPage: false });
+    await page.screenshot({ path: `test-results/shots/web-radio-${w}.png`, fullPage: false });
   });
 
   test(`a themed station: cover, Play, coming up (${w}x${h})`, async ({ page }) => {
@@ -58,7 +58,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await page.locator('.radio-play').click();
     await expect(page.locator('.radio-play')).toContainText('Playing', { timeout: 15_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-radio-station-${w}.png`, fullPage: false });
+    await page.screenshot({ path: `test-results/shots/web-radio-station-${w}.png`, fullPage: false });
   });
 }
 

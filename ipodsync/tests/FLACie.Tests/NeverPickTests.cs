@@ -40,6 +40,10 @@ public class NeverPickTests : IDisposable
         Assert.Contains(HomeBuilder.Build(Lib, [], [], [], Now, events: log).Single(s => s.Id == "listen-again").Tracks, never.Contains);
         foreach (var m in HomeBuilder.MoodsAvailable(Lib)) Assert.DoesNotContain(HomeBuilder.MoodTracks(Lib, m, Now, events: log), never.Contains);
 
+        var list = Lib.Songs.Take(3).ToList();
+        Assert.Contains(PlaylistRecs.Pick(Lib, list, null, 20), never.Contains);
+        Assert.DoesNotContain(PlaylistRecs.Pick(Lib, list, null, 20, never: NeverPick.Of(log)), never.Contains);
+
         var me = new UserSession("local", null, null) { Id = "np" };
         var plain = ForYouMixes.For(me, Lib, Now); var mixes = ForYouMixes.For(me, Lib, Now, log);
         Assert.NotEmpty(mixes);

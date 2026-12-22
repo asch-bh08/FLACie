@@ -490,6 +490,14 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
 
     static string T(string s) => Phonetic.CleanTitle(s).Trim();
     static bool Playable(Track t) => t.JellyfinId is { Length: > 0 } || t.FilePath is { Length: > 0 };
+    /// <summary>What the DJ may choose from by itself: the library without the songs this person said never to pick. A song, album, artist or playlist asked for by name still has them.</summary>
+    static IEnumerable<Track> Free(IDjAskUser u) => NotNever(u, u.Songs).Where(Playable);
+    static IEnumerable<Track> NotNever(IDjAskUser u, IEnumerable<Track> songs)
+    {
+        IReadOnlySet<string> never;
+        try { never = NeverPick.Of(u.Listens); } catch (Exception) { return songs; }
+        return never.Count == 0 ? songs : songs.Where(t => !never.Contains(Matching.MatchKey(t)));
+    }
 
     [GeneratedRegex(@"^(?:play |put on |give me |some )?(?:some )?more (?:from|by|of) (?:them|him|her|that artist|this artist|that band|this band|those guys|that lot)$|^play (?:them|him|her) (?:again|more)$")]
     private static partial Regex MoreFromThem();
@@ -789,7 +797,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
                 var artist = Matching.PrimaryArtist(cur.Artist);
                 // away from this song: not this artist, not its genre, and a different energy where the vibes are known
                 var e = u.VibeOf(cur)?.Energy;
-                var away = u.Songs.Where(t => Playable(t) && Matching.PrimaryArtist(t.Artist) != artist && (cur.Genre.Length == 0 || !t.Genre.Equals(cur.Genre, StringComparison.OrdinalIgnoreCase)))
+                var away = Free(u).Where(t => Matching.PrimaryArtist(t.Artist) != artist && (cur.Genre.Length == 0 || !t.Genre.Equals(cur.Genre, StringComparison.OrdinalIgnoreCase)))
                     .Where(t => e is null || u.VibeOf(t)?.Energy is not { } te || Math.Abs(te - e.Value) > 0.15)
                     .OrderBy(_ => Random.Shared.Next()).Take(15).Select(t => t.Path).ToList();
                 return away.Count == 0 ? new(DjAskDo.Next, "Okay, moving on.") : new(DjAskDo.UpNext, "Got it. Something different.", away, Replace: true);
@@ -808,17 +816,17 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             case AskIntent.MostPlayed:
             {
                 var often = text.Contains("frequent", StringComparison.OrdinalIgnoreCase);   // the row on Home by that name, not the count over the years
-                var top = (often ? u.FrequentlyPlayed(100) : u.MostPlayed(100)).Where(Playable).Select(t => t.Path).ToList();
+                var top = NotNever(u, often ? u.FrequentlyPlayed(100) : u.MostPlayed(100)).Where(Playable).Select(t => t.Path).ToList();
                 return top.Count == 0 ? DjAskAnswer.Said("I don't know what you play most yet.") : new(DjAskDo.Play, "Your most played, coming up.", top, often ? "Frequently played" : "Most played", Shuffle: true);
             }
             case AskIntent.Unheard:
             {
-                var fresh = u.Songs.Where(t => Playable(t) && !u.Heard(t)).OrderBy(_ => Random.Shared.Next()).Take(100).Select(t => t.Path).ToList();
+                var fresh = Free(u).Where(t => !u.Heard(t)).OrderBy(_ => Random.Shared.Next()).Take(100).Select(t => t.Path).ToList();
                 return fresh.Count == 0 ? DjAskAnswer.Said("You've heard everything in your library. Impressive.") : new(DjAskDo.Play, "Here's something you haven't heard yet.", fresh, "Something new to you");
             }
             case AskIntent.ShuffleLibrary:
             {
-                var all = u.Songs.Where(Playable).OrderBy(_ => Random.Shared.Next()).Take(500).Select(t => t.Path).ToList();
+                var all = Free(u).OrderBy(_ => Random.Shared.Next()).Take(500).Select(t => t.Path).ToList();
                 return all.Count == 0 ? DjAskAnswer.Said("There's nothing in your library yet.") : new(DjAskDo.Play, "Shuffling your library.", all, "Your library");
             }
             case AskIntent.Mood: return Mood(u, p.What ?? "", cur, recent);
@@ -900,7 +908,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     static IReadOnlyList<Track> Picks(IDjAskUser u, Track? cur, IReadOnlyList<string> recent, int n)
     {
         var session = recent.Count > 0 ? recent.TakeLast(20).ToList() : cur is null ? [] : [cur.Path];
-        try { return u.RecommendNext(session, n).Where(Playable).ToList(); } catch (Exception) { return []; }
+        try { return NotNever(u, u.RecommendNext(session, n)).Where(Playable).ToList(); } catch (Exception) { return []; }
     }
 
     DjAskAnswer Mood(IDjAskUser u, string what, Track? cur, IReadOnlyList<string> recent)
@@ -915,24 +923,25 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (decade is { } y)
         {
             bool InDecade(Track t) => t.Year >= y && t.Year <= y + 9;
-            bool Also(Track t) => (genres.Count == 0 || genres.Any(g => t.Genre.Contains(g, StringComparison.OrdinalIgnoreCase)))
+            bool Also(Track t) => (genres.Count == 0 || genres.Any(g => GenreParts.Says(t.Genre, g)))
                 && (energy == MoodEnergy.Any || u.VibeOf(t) is not { } v0 || (energy == MoodEnergy.Low ? v0.Energy < 0.45 : v0.Energy > 0.55));
             var era = Picks(u, cur, recent, 50).Where(t => InDecade(t) && Also(t)).ToList();
             var have = era.Select(t => t.Path).ToHashSet();
-            era.AddRange(u.Songs.Where(t => Playable(t) && !have.Contains(t.Path) && InDecade(t) && Also(t)).OrderBy(_ => Random.Shared.Next()).Take(60));
+            era.AddRange(Free(u).Where(t => !have.Contains(t.Path) && InDecade(t) && Also(t)).OrderBy(_ => Random.Shared.Next()).Take(60));
             var eraPaths = era.Select(t => t.Path).Distinct().Take(60).ToList();
             var label = $"{y % 100:00}s" + (genres.FirstOrDefault() is { } gn ? " " + gn : "");
             return eraPaths.Count == 0 ? DjAskAnswer.Said($"I couldn't find anything from the {label} in your library.")
                 : new(DjAskDo.Play, $"Some {label}, coming up.", eraPaths, Capital(label));
         }
-        bool GenreFits(Track t) => t.Genre.Length > 0 && (genres.Count > 0 ? genres : shelves.SelectMany(m => m.Genres)).Any(g => t.Genre.Contains(g, StringComparison.OrdinalIgnoreCase));
+        bool GenreFits(Track t) => t.Genre.Length > 0 && (genres.Count > 0 ? genres.Any(g => GenreParts.Says(t.Genre, g))
+            : shelves.SelectMany(m => m.Genres).Any(g => t.Genre.Contains(g, StringComparison.OrdinalIgnoreCase)));
         bool EnergyFits(Track t) => energy == MoodEnergy.Any || u.VibeOf(t) is not { } v || (energy == MoodEnergy.Low ? v.Energy < 0.45 : v.Energy > 0.55);
         bool Fits(Track t) => genres.Count > 0 ? GenreFits(t) && EnergyFits(t)
             : (GenreFits(t) && EnergyFits(t)) || (energy != MoodEnergy.Any && u.VibeOf(t) is { } v && (energy == MoodEnergy.Low ? v.Energy < 0.35 : v.Energy > 0.65));
         // the engine's picks first (they know the person's taste), then the rest of the library that fits, shuffled
         var list = Picks(u, cur, recent, 50).Where(Fits).ToList();
         var taken = list.Select(t => t.Path).ToHashSet();
-        list.AddRange(u.Songs.Where(t => Playable(t) && !taken.Contains(t.Path) && Fits(t)).OrderBy(_ => Random.Shared.Next()).Take(60));
+        list.AddRange(Free(u).Where(t => !taken.Contains(t.Path) && Fits(t)).OrderBy(_ => Random.Shared.Next()).Take(60));
         var paths = list.Select(t => t.Path).Distinct().Take(60).ToList();
         var name = genres.FirstOrDefault() ?? moods.FirstOrDefault().Word ?? words;
         if (paths.Count == 0) return DjAskAnswer.Said($"I couldn't find anything {name} in your library.");
@@ -962,7 +971,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         var byPath = new Dictionary<string, ListenEvent>(StringComparer.Ordinal);
         foreach (var e in events) if (e.Kind == ListenKind.Play) byPath[e.Path] = e;
         Track? Of(string path) => u.Find(path) ?? (byPath.TryGetValue(path, out var e) ? u.FindSong(e.Artist, e.Title) : null);
-        var learned = score.Where(x => x.Value > 0).OrderByDescending(x => x.Value).Select(x => Of(x.Key)).OfType<Track>().Where(Playable).DistinctBy(t => t.Path).ToList();
+        var learned = NotNever(u, score.Where(x => x.Value > 0).OrderByDescending(x => x.Value).Select(x => Of(x.Key)).OfType<Track>()).Where(Playable).DistinctBy(t => t.Path).ToList();
         var against = score.Where(x => x.Value < 0).Select(x => Of(x.Key)?.Path).OfType<string>().ToHashSet();
         var label = sit is "none" ? key : sit;
         if (learned.Count == 0)
@@ -970,7 +979,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             if (sit is "workout" or "chill") return Mood(u, sit, cur, recent);
             var fresh = Picks(u, cur, recent, 60).Where(t => Fits(t) && !against.Contains(t.Path)).ToList();
             var taken = fresh.Select(t => t.Path).ToHashSet();
-            fresh.AddRange(u.Songs.Where(t => Playable(t) && !taken.Contains(t.Path) && !against.Contains(t.Path) && Fits(t) && u.VibeOf(t) is not null).OrderBy(_ => Random.Shared.Next()).Take(40));
+            fresh.AddRange(Free(u).Where(t => !taken.Contains(t.Path) && !against.Contains(t.Path) && Fits(t) && u.VibeOf(t) is not null).OrderBy(_ => Random.Shared.Next()).Take(40));
             var paths = fresh.Select(t => t.Path).Distinct().Take(40).ToList();
             if (paths.Count == 0) return DjAskAnswer.Said($"I haven't got any {label} songs from you yet. Play a few and I'll learn them.");
             var feel = sit switch { "car" => "with a bit of drive", "night" => "a bit mellower", "morning" => "to ease you in", _ => energy == MoodEnergy.High ? "with some energy" : energy == MoodEnergy.Low ? "a bit calmer" : "I think you'll like" };
@@ -1319,7 +1328,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         var ask = DjAskRules.Parse($"play some {Regex.Replace(what, @"\s+(?:songs|music|tunes|tracks)$", "")} music") ?? new(AskIntent.Mood, what);
         var fill = ask.Intent is AskIntent.Mood or AskIntent.Situation ? (await RunAsync(u, ask, cur, recent, ct, text)).Paths ?? [] : [];
         if (fill.Count == 0) fill = Picks(u, cur, recent, 30).Where(Playable).Select(t => t.Path).ToList();
-        if (fill.Count == 0) fill = u.Songs.Where(Playable).OrderBy(_ => Random.Shared.Next()).Take(30).Select(t => t.Path).ToList();
+        if (fill.Count == 0) fill = Free(u).OrderBy(_ => Random.Shared.Next()).Take(30).Select(t => t.Path).ToList();
         if (fill.Count == 0) return DjAskAnswer.Said("There's nothing in your library to fill it with yet.");
         Talk.OfferRename(u.Account, name);
         var q = $"I've made {name} and it's playing. Want a different name?";

@@ -49,6 +49,9 @@ for (const [name, w, h] of sizes) {
         await page.goto(p); await page.waitForLoadState('load'); await page.waitForTimeout(700);
         const sw = await page.evaluate(() => document.documentElement.scrollWidth);
         if (sw > w + 1) bad.push(`${p}: page is ${sw} wide`);
+        // a page with a big cover lands its rows from the side (moves.js, M.land): they are measured where they come to rest, and they must be there
+        // within the landing's own 2.5 s
+        await page.waitForFunction(() => !document.documentElement.classList.contains('mv-land'), null, { timeout: 2500 }).catch(() => bad.push(`${p}: still landing after 2.5 s`));
         const out = await poking(page);
         if (out.length) bad.push(`${p}: ${out.join(', ')}`);
       }

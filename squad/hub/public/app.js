@@ -1,8 +1,16 @@
 // The Hub page. Everything from accounts, notes or the list is put in as text, never as HTML.
-import { $, EASE, ago, btn, calm, clock, cover, el, icon, iconBtn, left, ring, svg, text, title } from './ui.js';
+import { $, EASE, ago, btn, calm, clock, el, icon, iconBtn, left, ring, svg, text, title } from './ui.js';
 import { brain } from './brain.js';
+import { jarvis } from './jarvis.js';
+import { mockups, screens, shoot } from './views.js';
+import { chat } from './chat.js';
+import { letter, sign, who as split } from './people.js';
+import { machines } from './machines.js';
+import { report } from './report.js';
+import { picks } from './picks.js';
+import { short } from './links.js';
 
-const TABS = { home: 'Hub', live: 'Live now', list: 'Open list', brain: 'The brain', room: 'The room' };
+const TABS = { home: 'Hub', chat: 'Chat', live: 'Live now', list: 'Open list', brain: 'The brain', room: 'The room', picks: 'Picks', jarvis: 'Jarvis', screens: 'Screens', machines: 'Machines', mockups: 'Mockups' };
 const COLOURS = ['#e8774f', '#4fc3b8', '#b48cf2', '#ffc857', '#6db3ff', '#ff7fa3', '#9bd36a'];
 let me = {}, state = null, board = null, seq = 0, source = null, poll = null, who = null, hold = false, drawn = '';
 const colour = (id) => COLOURS[Math.max(0, state?.accounts.findIndex((a) => a.id === id) ?? 0) % COLOURS.length];
@@ -40,8 +48,9 @@ async function boot() {
   for (const e of document.querySelectorAll('.ctl')) e.hidden = !me.control;
   for (const b of document.querySelectorAll('[data-mode]')) b.disabled = !me.control;
   for (const m of [cards, streams]) { for (const c of m.values()) c.root.remove(); m.clear(); }
-  state = board = null; seq = 0; drawn = ''; $('#feed').replaceChildren(); notes.clear();
-  follow(); route();
+  state = board = null; seq = 0; drawn = ''; $('#feed').replaceChildren(); $('#sharing').hidden = true; for (const x of [notes, talk, screen, mocks, choices, talkTo, pcs, away]) x.clear();
+  for (const x of document.querySelectorAll('dialog[open]')) x.close();
+  scrollTo(0, 0); follow(); route();
 }
 function showStep(s) {
   $('#f-pass').hidden = !!s.step; $('#f-code').hidden = !s.step; $('#enrol').hidden = s.step !== 'enrol';
@@ -77,18 +86,29 @@ $('#logout').addEventListener('click', async () => { await api('logout', {}); bo
 
 // ---------- live
 function online(on) { const l = $('#live'); l.classList.toggle('off', !on); text(l, on ? 'Live' : 'Reconnecting'); }
+let downAt = null, calmUntil = 0, ran = Date.now(); // away for over a minute: what finished meanwhile is shown, not celebrated
+setInterval(() => { if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000; ran = Date.now(); }, 5000);
 function take(p) {
-  if (p.state) { state = p.state; notes.fresh(state.notesAt); drawHome(); if (board) drawList(); } // first: the room uses its names
+  if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000;
+  if (p.state) { const first = !state; state = p.state; notes.fresh(state.notesAt); drawHome(); if (first && tab === 'chat') route(); if (board && !('board' in p)) drawList(); } // first: the room uses its names
   if (p.room) { seq = Math.max(seq, p.room.at(-1).seq); drawRoom(p.room); }
-  if ('board' in p) { board = p.board; drawList(); }
+  if ('board' in p) { const old = board; board = p.board; const news = finished(old); drawDone(news); if (news.length && tab === 'list' && !hold) tickOff(news); else drawList(); }
+  if (p.machines) { pcs.take(p.machines); pcs.strip($('#strip')); talkTo.fresh(); }
+  if (p.report !== undefined) away.fresh(p.report); if (p.picks) away.again();
+  if (p.chats) talkTo.take(p.chats);
+  if (p.jarvis) talk.take(p.jarvis); else if (p.state || 'board' in p) talk.fresh();
+  if (p.picks) choices.take(p.picks);
+  if (p.screens) screen.take(p.screens);
+  if (p.state) screen.fresh();
+  if (p.mockups !== undefined) mocks.fresh(p.mockups);
 }
 function follow() {
   source = new EventSource(`/hub/api/live?since=${seq}`);
-  source.onopen = () => { online(true); clearInterval(poll); poll = null; };
+  source.onopen = () => { if (downAt && Date.now() - downAt > 60000) calmUntil = Date.now() + 20000; downAt = null; online(true); clearInterval(poll); poll = null; };
   source.onmessage = (e) => take(JSON.parse(e.data));
   source.addEventListener('bye', boot);
   source.onerror = () => {
-    online(false);
+    online(false); downAt ??= Date.now();
     if (source.readyState === EventSource.CLOSED) setTimeout(() => { if (source?.readyState === EventSource.CLOSED) boot(); }, 5000);
     poll ??= setInterval(async () => { const r = await api(`state?since=${seq}`); if (!r.error) { online(true); take(r); } }, 5000);
   };
@@ -100,7 +120,7 @@ const QUICK = ['Carry on with the board', 'Fix bugs first', 'Finish up and hand 
 const WAIT = { start: 'Starting', stop: 'Stopping', takeover: 'Taking over a task', prompt: 'Message on its way', shot: 'Taking a screenshot' };
 const STEP = { say: 'say', read: 'eye', edit: 'pencil', run: 'run', web: 'globe', done: 'check' };
 const cards = new Map(), streams = new Map();
-const name = (id) => state?.accounts.find((a) => a.id === id)?.label ?? id;
+const called = (a) => split(a.label)[0], name = (id) => { const a = state?.accounts.find((x) => x.id === id); return a ? called(a) : id; };
 const heroRing = ring(), heroPct = el('b'), heroNums = el('small');
 heroRing.mid.append(heroPct, heroNums); $('#heroring').append(heroRing.root);
 
@@ -127,7 +147,7 @@ function steps(ul, feed, first, push = true) {
   return true;
 }
 function zoom(src, from, alt) {
-  const d = $('#big'), img = $('img', d); img.alt = alt; img.src = src;
+  const d = $('#big'); delete d.dataset.live; const img = $('img', d); img.alt = alt; img.src = src;
   const grow = () => {
     d.showModal(); if (calm()) return;
     const a = from.getBoundingClientRect(), b = img.getBoundingClientRect(), s = Math.max(a.width / b.width, 0.05);
@@ -135,31 +155,31 @@ function zoom(src, from, alt) {
   };
   img.complete && img.naturalWidth ? grow() : img.addEventListener('load', grow, { once: true });
 }
+// One account, small enough to see them all at once: who, what, the newest step, its limits, and its buttons.
 function makeCard(id) {
-  const c = { name: el('h3'), state: stateChip(), art: el('div', { className: 'art' }), chip: el('span', { className: 'chip' }), task: el('span'), said: el('p', { className: 'soft' }), ul: el('ul'), meta: el('p', { className: 'cap' }), wait: el('p', { className: 'wait' }), artKey: null, first: true };
-  c.box = el('div', { className: 'steps' }, c.ul);
-  const meter = (label) => { const r = ring(); return { r, box: el('div', {}, r.root, label) }; };
-  c.five = meter('5 hours'); c.week = meter('Week'); c.reset = el('p');
-  c.body = el('div', { className: 'body' }, el('p', { className: 'task' }, c.chip, c.task), c.box, c.said, c.meta, el('div', { className: 'use' }, c.five.box, c.week.box, c.reset), c.wait);
-  c.root = tint(el('article', { className: 'card' }, c.art, c.body), id);
-  c.over = el('div', { className: 'who' }, c.name, c.state.root);
+  const c = { ava: el('span', { className: 'ava' }), dot: el('i'), name: el('h3'), mail: el('small', { className: 'mail' }), state: stateChip(), pics: el('div', { className: 'cpix' }), chip: el('span', { className: 'chip' }), task: el('span'), last: el('p', { className: 'last' }), wait: el('p', { className: 'wait' }), help: el('p', { className: 'soft' }), reset: el('p', { className: 'soft' }), artKey: null, lastKey: null };
+  const meter = (label) => { const i = el('i'), v = el('b'), box = el('div', { className: 'mtr' }, el('span', {}, label), v, el('div', { className: 'bar' }, i)); return { i, v, box }; };
+  c.five = meter('5 hours'); c.week = meter('This week');
+  const words = [el('div', { className: 'chd' }, c.ava, el('div', {}, c.name, c.mail), c.state.root), el('div', { className: 'cjob' }, el('div', {}, el('p', { className: 'task' }, c.chip, c.task), c.last, c.help, c.wait), c.pics), el('div', { className: 'mtrs' }, c.five.box, c.week.box, c.reset)];
+  c.root = tint(el('article', { className: 'card' }, ...words), id);
   if (me.control) {
     c.start = btn('play', 'Start', () => act('start', { accounts: [id] })); c.stop = btn('stop', 'Stop', () => act('stop', { accounts: [id] }));
-    c.hand = btn('swap', 'Hand over', () => act('handover', { account: id }));
-    c.web = iconBtn('camera', 'Take a screenshot', () => act('shot', { account: id, kind: 'web', page: '/' }, 'Screenshot on its way.'));
-    c.body.append(el('div', { className: 'acts' }, c.start, c.stop, c.hand, c.web), sayForm((v) => act('prompt', { accounts: [id], text: v }, 'Sent.'), 'Tell this account'));
+    c.hand = iconBtn('swap', 'Hand its task over', () => act('handover', { account: id }));
+    c.web = iconBtn('camera', 'Take a screenshot', () => pickShot(state.accounts.find((a) => a.id === id)));
+    c.root.append(el('div', { className: 'acts' }, btn('say', 'Chat', () => openChat(id), 'chatb'), c.start, c.stop, c.hand, c.web));
   }
   return c;
 }
 function drawArt(c, a) {
+  const n = state.accounts.indexOf(a), k = `${n}${called(a)}`; if (c.ava.dataset.k !== k) { c.ava.dataset.k = k; c.ava.replaceChildren(sign(n, letter(called(a)))); }
   const key = JSON.stringify(a.shots ?? null); if (key === c.artKey) return; c.artKey = key;
-  const shots = Object.entries(a.shots ?? {}).sort((x, y) => y[1].at - x[1].at), pic = ([kind, v], cls) => {
-    const src = `/hub/api/shot/${a.id}/${kind}?v=${v.at}`, b = el('button', { type: 'button', className: cls, 'aria-label': `Open the ${kind} screenshot`, onclick: () => zoom(src, b, `${a.label}: ${kind} screenshot`) }, el('img', { src, alt: '' }));
-    return b;
-  };
-  c.art.replaceChildren(shots[0] ? pic(shots[0], 'pic') : cover(a.id), ...(shots[1] ? [pic(shots[1], 'small')] : []), c.over);
+  c.pics.replaceChildren(...Object.entries(a.shots ?? {}).sort((x, y) => y[1].at - x[1].at).slice(0, 1).map(([kind, v]) => { const src = `/hub/api/shot/${a.id}/${kind}?v=${v.at}`, b = el('button', { type: 'button', className: kind, 'aria-label': `Open the ${kind} screenshot`, onclick: () => zoom(src, b, `${called(a)}: ${kind} screenshot`) }, el('img', { src, alt: '' })); return b; }));
 }
-function meter(m, v) { text(m.r.mid, v === null ? '?' : `${v}%`); m.r.root.className = `ring ${v === null ? 'none' : v >= 95 ? 'bad' : v >= 80 ? 'warn' : ''}`; m.r.set((v ?? 0) / 100); m.box.title = v === null ? 'Not known yet' : ''; }
+function drawLast(c, a) {
+  const f = (a.feed ?? []).at(-1), key = f ? `${f.at}|${f.text}` : a.lastText ?? ''; if (key === c.lastKey) return; const first = c.lastKey === null; c.lastKey = key; c.last.hidden = !key; if (!key) return;
+  c.last.replaceChildren(icon(f ? STEP[f.kind] : 'say'), el('span', {}, short(f?.text ?? a.lastText, 120))); if (!first && !calm()) c.last.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE });
+}
+function meter(m, v) { text(m.v, v === null ? 'Not known' : `${v}%`); m.box.className = `mtr ${v === null ? '' : v >= 95 ? 'bad' : v >= 80 ? 'warn' : ''}`; m.i.style.transform = `scaleX(${Math.min(1, (v ?? 0) / 100)})`; }
 
 const NUM = ['No one', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'], num = (n) => NUM[n] ?? String(n);
 function sitrep(s) {
@@ -173,35 +193,91 @@ function sitrep(s) {
 }
 function drawHome() {
   const s = state, total = (s.open ?? 0) + (s.done ?? 0), p = total ? s.done / total : 0;
-  heroRing.set(p); text(heroPct, `${Math.floor(p * 100)}%`); text(heroNums, 'done');
+  heroRing.set(p); text(heroPct, `${Math.floor(p * 100)}%`); text(heroNums, 'finished'); text($('#askline'), s.open === null ? 'The list has not arrived yet.' : counted(s)); drawParts();
   title($('#sitrep'), sitrep(s));
   const next = s.accounts.filter((a) => a.state === 'limit' && a.usage.resetsAt).sort((a, b) => a.usage.resetsAt.localeCompare(b.usage.resetsAt))[0];
-  text($('#sitmore'), [s.open === null ? 'The list has not arrived yet.' : `${s.done} done, ${s.open} to go.`, next && `${next.label} is back in ${left(next.usage.resetsAt)}.`].filter(Boolean).join(' '));
+  text($('#sitmore'), [next && `${called(next)} is back in ${left(next.usage.resetsAt)}.`].filter(Boolean).join(' '));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode));
   text($('#modehelp'), s.mode === 'together' ? 'Everyone works at once. If one hits its limit, a free one picks up its task.' : 'One works. When it hits its limit, the next one carries on.');
-  drawGrabs(s);
-  $('#noacc').hidden = s.accounts.length > 0;
+  drawGrabs(s); drawDone([]);
+  $('#sitmore').hidden = !$('#sitmore').textContent; $('#noacc').hidden = s.accounts.length > 0;
   for (const m of [cards, streams]) for (const [id, c] of m) if (!s.accounts.some((a) => a.id === id)) { c.root.remove(); m.delete(id); }
   for (const a of s.accounts) {
     let c = cards.get(a.id);
     if (!c) { c = makeCard(a.id); cards.set(a.id, c); $('#cards').append(c.root); }
-    text(c.name, a.label); c.state.set(a); drawArt(c, a);
-    c.root.classList.toggle('on', !a.offline && a.state === 'working'); c.root.classList.toggle('off', a.offline || ['stopped', 'signed-out'].includes(a.state));
+    text(c.name, called(a)); text(c.mail, split(a.label)[1]); c.state.set(a); drawArt(c, a);
+    c.root.classList.toggle('on', !a.offline && a.state === 'working'); c.root.classList.toggle('off', a.offline || ['stopped', 'signed-out'].includes(a.state)); drawLast(c, a);
     c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
-    const feed = a.feed ?? []; c.box.hidden = !feed.length; if (feed.length) { steps(c.ul, feed.slice(-6), c.first); c.first = false; }
-    c.said.hidden = feed.length > 0 || !a.lastText; text(c.said, a.lastText ?? '');
-    text(c.meta, a.lastActivity ? `Last active ${ago(a.lastActivity)}` : 'Not active yet');
+    const busy = (a.helpers ?? []).filter((h) => !h.done).length; c.help.hidden = !busy; text(c.help, busy === 1 ? '1 helper is working too' : `${busy} helpers are working too`);
     meter(c.five, a.usage.fiveHour); meter(c.week, a.usage.weekly);
-    text(c.reset, a.usage.resetsAt ? (a.state === 'limit' ? `Back in ${left(a.usage.resetsAt)}` : `Resets in ${left(a.usage.resetsAt)}`) : ''); c.reset.hidden = !a.usage.resetsAt; c.reset.title = a.usage.resetsAt ? clock(a.usage.resetsAt) : '';
+    text(c.reset, a.usage.resetsAt ? (a.state === 'limit' ? `Back in ${left(a.usage.resetsAt)}` : `The 5 hours start again in ${left(a.usage.resetsAt)}`) : ''); c.reset.hidden = !a.usage.resetsAt; c.reset.title = a.usage.resetsAt ? clock(a.usage.resetsAt) : '';
     const w = a.waiting.map((x) => WAIT[x]).filter(Boolean); text(c.wait, w.join('. ')); c.wait.hidden = !w.length;
     if (me.control) {
       const up = ['working', 'idle', 'error'].includes(a.state), rests = s.mode !== 'together' && s.active !== a.id;
       c.start.hidden = (up && !rests) || a.state === 'limit' || a.state === 'signed-out'; c.stop.hidden = !up && a.state !== 'limit'; c.hand.hidden = !a.item;
     }
   }
+  talkTo.fresh(); mind?.update?.();
   drawWho(); if (tab === 'live') drawLive();
   notes.working(s.accounts.filter((a) => a.state === 'working' && !a.offline).map((a) => [colour(a.id), a.feed ?? []]));
 }
+// Always say what is counted: the owner's asks, not steps or files.
+const counted = (s) => `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
+let part = null, partKey = '';
+function drawParts() {
+  const g = (board?.groups ?? []).map((x) => ({ name: x.name, n: x.items.length })).filter((x) => x.n), key = JSON.stringify([g, part]); if (key === partKey) return; partKey = key;
+  if (part && !g.some((x) => x.name === part)) part = null;
+  const most = Math.max(1, ...g.map((x) => x.n)), pick = (name) => { part = name; partKey = drawn = ''; drawParts(); drawList(); };
+  $('#parts').replaceChildren(...g.map((x) => { const i = el('i'); i.style.transform = `scaleX(${x.n / most})`; return el('button', { type: 'button', onclick: () => { pick(x.name); location.hash = 'list'; } }, el('span', {}, x.name), el('b', {}, `${x.n} open`), el('div', { className: 'bar' }, i)); }));
+  $('#lparts').replaceChildren(...(g.length > 1 ? [[null, 'Everything', g.reduce((n, x) => n + x.n, 0)], ...g.map((x) => [x.name, x.name, x.n])] : []).map(([k, w, n]) => el('button', { type: 'button', 'aria-pressed': String(part === k), onclick: () => pick(k) }, w, el('small', {}, String(n)))));
+}
+function findList() {
+  const q = $('#lfind').value.trim().toLowerCase().split(/\s+/).filter(Boolean); $('#groups').classList.toggle('finding', q.length > 0); let any = false;
+  for (const d of document.querySelectorAll('#groups details')) { let n = 0; for (const r of d.querySelectorAll('.item')) { const t = r.textContent.toLowerCase(), hit = q.every((w) => t.includes(w)); r.hidden = !hit; if (hit) n++; } d.hidden = !n; any ||= n > 0; if (q.length && n) { d.open = true; } }
+  $('#lnone').hidden = any || !q.length;
+}
+$('#lfind').addEventListener('input', () => { if (!$('#lfind').value) drawn = ''; if ($('#lfind').value) findList(); else drawList(); });
+// ---------- finished items. One that leaves the list while you look is ticked off in front of you.
+const byWho = (r) => (r.dropped ? 'Dropped' : r.by ? name(r.by) : 'Done');
+function finished(old) {
+  if (!old || !board || board.late || Date.now() < calmUntil) return [];
+  const has = (b, id) => b.groups.some((g) => g.items.some((i) => i.id === id)), was = new Set((old.recent ?? []).map((r) => r.id));
+  return board.recent.filter((r) => r.at && !was.has(r.id) && has(old, r.id) && !has(board, r.id));
+}
+// A tick that draws itself: two strokes growing from their ends, so only transforms move.
+const tick = (dropped) => (dropped ? el('span', { className: 'tk x' }, icon('close')) : el('span', { className: 'tk' }, el('i'), el('i')));
+let doneKey = '';
+function drawDone(news) {
+  const day = new Date().setHours(0, 0, 0, 0), list = away.done() ? [] : (board?.recent ?? []).filter((r) => r.at >= day).slice(0, 6), key = JSON.stringify([list, state?.accounts.map((a) => a.label)]);
+  if (key === doneKey && !news.length) { for (const t of document.querySelectorAll('#finished time')) text(t, ago(t.dateTime)); return; }
+  doneKey = key; $('#finished').hidden = !list.length; const fresh = new Set(news.map((r) => r.id)), ul = $('#finished ul');
+  ul.replaceChildren(...list.map((r) => {
+    const when = r.at && new Date(r.at).toISOString(), li = el('li', { className: `${r.dropped ? 'dropped' : ''} ${fresh.has(r.id) ? 'fresh' : ''}` }, tick(r.dropped), el('div', {}, el('b', {}, short(r.name, 110)), el('p', { className: 'soft' }, el('span', { className: 'by' }, byWho(r)), !r.dropped && r.where && el('span', {}, r.where), when && el('time', { dateTime: when }, ago(when)))));
+    return r.by ? tint(li, r.by) : li;
+  }));
+  if (!news.length) return;
+  const ring = heroRing.root; ring.classList.remove('bump'); void ring.offsetWidth; ring.classList.add('bump');
+  if (tab !== 'list') toast(news.length === 1 ? `${news[0].dropped ? 'Dropped' : `${news[0].by ? `${name(news[0].by)} finished` : 'Finished'}`}: ${short(news[0].name, 80)}` : `${news.length} items came off the list`);
+}
+function tickOff(news) {
+  const rows = news.map((r) => [r, document.querySelector(`#groups .item[data-id="${CSS.escape(r.id)}"]`)]).filter(([, e]) => e?.offsetParent);
+  if (!rows.length || calm()) return drawList();
+  hold = true;
+  for (const [r, e] of rows) {
+    e.classList.remove('open'); e.classList.add('ticked'); if (r.by) tint(e, r.by); const w = $('.words', e), at = w.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(w);
+    e.append(Object.assign(tick(r.dropped), { ariaHidden: 'true' }));
+    if (!r.dropped) [...g.getClientRects()].forEach((q, n) => { const s = el('span', { className: 'strike' }); Object.assign(s.style, { left: `${q.left - at.left}px`, top: `${q.top - at.top + q.height / 2 - 1}px`, width: `${q.width}px`, animationDelay: `${0.35 + n * 0.12}s` }); w.append(s); });
+    text($('.meta', e), `${byWho(r)}${r.where && !r.dropped ? `, ${r.where}` : ''}`);
+  }
+  setTimeout(() => { // it glides out and the rest closes the gap
+    for (const [, e] of rows) {
+      const h = e.offsetHeight; e.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(70px)' }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+      for (let x = e.nextElementSibling; x; x = x.nextElementSibling) x.animate([{ transform: 'none' }, { transform: `translateY(${-h}px)` }], { duration: 460, delay: 300, easing: EASE, fill: 'forwards', composite: 'add' });
+    }
+    setTimeout(() => { hold = false; drawn = ''; drawList(); }, 780);
+  }, 1500);
+}
+
 let grabKey = null, flown = null;
 function drawGrabs(s) {
   const key = JSON.stringify(s.grabs);
@@ -210,7 +286,7 @@ function drawGrabs(s) {
     $('#grabs ul').replaceChildren(...s.grabs.map((g) => tint(el('li', {}, el('span', { className: 'chip' }, g.item), el('div', {}, g.name && el('b', {}, g.name), el('div', { className: 'soft' }, g.to ? `On its way from ${name(g.from)} to ${name(g.to)}` : `From ${name(g.from)}. The next free account takes it.`))), g.from)));
   }
   const now = new Set(s.grabs.filter((g) => g.to).map((g) => `${g.item}|${g.from}|${g.to}`));
-  if (flown) for (const k of now) if (!flown.has(k)) requestAnimationFrame(() => fly(...k.split('|')));
+  if (flown) for (const k of now) if (!flown.has(k)) { requestAnimationFrame(() => fly(...k.split('|'))); }
   flown = now;
 }
 // A task changing hands: it travels from one card to the other.
@@ -233,12 +309,13 @@ function drawLive() {
   for (const a of state.accounts) {
     let c = streams.get(a.id);
     if (!c) {
-      c = { name: el('h3'), state: stateChip(), chip: el('span', { className: 'chip' }), task: el('span'), ul: el('ul'), none: el('p', { className: 'none' }, 'Nothing yet. Each step shows up here as it works.'), first: true };
+      c = { name: el('h3'), state: stateChip(), chip: el('span', { className: 'chip' }), task: el('span'), ava: el('span', { className: 'ava' }), help: el('ul', { className: 'shelp' }), ul: el('ul'), none: el('p', { className: 'none' }, 'Nothing yet. Each step shows up here as it works.'), first: true };
       c.box = el('div', { className: 'steps', tabIndex: 0, role: 'log', 'aria-label': `What ${a.label} is doing` }, c.none, c.ul);
-      c.root = tint(el('article', { className: 'stream' }, el('div', { className: 'top' }, c.name, c.state.root), el('p', { className: 'task' }, c.chip, c.task), c.box), a.id);
+      c.root = tint(el('article', { className: 'stream' }, el('div', { className: 'top' }, c.ava, c.name, c.state.root), el('p', { className: 'task' }, c.chip, c.task), c.help, c.box, btn('say', 'Open the chat', () => openChat(a.id))), a.id);
       streams.set(a.id, c); $('#streams').append(c.root);
     }
-    text(c.name, a.label); c.state.set(a); c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
+    text(c.name, called(a)); c.state.set(a); c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
+    const n = state.accounts.indexOf(a), hk = JSON.stringify([n, called(a), a.helpers]); if (c.hk !== hk) { c.hk = hk; c.ava.replaceChildren(sign(n, letter(called(a)))); c.help.replaceChildren(...(a.helpers ?? []).filter((h) => !h.done).map((h) => el('li', {}, el('a', { href: `#chat/${a.id}/${h.id}` }, el('i', { className: 'spin' }), el('span', {}, el('b', {}, short(h.name, 70)), h.last && el('small', {}, short(h.last, 80))))))); }
     c.none.hidden = a.feed.length > 0;
     const low = c.first || c.box.scrollHeight - c.box.scrollTop - c.box.clientHeight < 60;
     if (steps(c.ul, a.feed, c.first, false) && low) c.box.scrollTop = c.box.scrollHeight;
@@ -250,7 +327,7 @@ function drawWho() {
   const key = JSON.stringify([who, state.accounts.map((a) => a.label)]);
   if ($('#who').dataset.key === key) return;
   $('#who').dataset.key = key;
-  $('#who').replaceChildren(...[[null, 'Everyone'], ...state.accounts.map((a) => [a.id, a.label])].map(([id, label]) => el('button', { type: 'button', 'aria-pressed': String(who === id), onclick: () => { who = id; drawWho(); } }, label)));
+  $('#who').replaceChildren(...[[null, 'Everyone'], ...state.accounts.map((a) => [a.id, called(a)])].map(([id, label]) => el('button', { type: 'button', 'aria-pressed': String(who === id), onclick: () => { who = id; drawWho(); } }, label)));
 }
 const tell = (t) => act('prompt', { ...(who ? { accounts: [who] } : { all: true }), text: t }, 'Sent.');
 $('#quick').append(...QUICK.map((q) => btn(null, q, () => tell(`${q}.`))));
@@ -262,7 +339,7 @@ $('#big').addEventListener('click', () => $('#big').close());
 setInterval(() => { if (state && !document.hidden) drawHome(); }, 30000);
 
 // ---------- room
-const ROOM = { event: 'info', state: 'gauge', you: 'artists', handover: 'swap', watchdog: 'moon', problem: 'warn', pc: 'pc' };
+const ROOM = { event: 'info', state: 'gauge', you: 'artists', handover: 'swap', watchdog: 'moon', problem: 'warn', pc: 'pc', done: 'check', dropped: 'close' };
 function drawRoom(fresh) {
   const feed = $('#feed');
   for (const r of fresh) {
@@ -276,7 +353,7 @@ function drawRoom(fresh) {
 }
 
 // ---------- the open list. Changes show at once; they stay marked until the PC has saved them.
-const FAIL = { edit: 'The new words were not saved:', drop: 'Not marked as done:', reorder: 'Not moved:' };
+const FAIL = { edit: 'The new words were not saved:', drop: 'Not dropped:', done: 'Not marked as done:', reorder: 'Not moved:' };
 let openItem = null;
 const opened = new Map(), tag = (t) => el('span', { className: t === 'Saved' ? 'now' : 'wait' }, t);
 function merged() {
@@ -289,7 +366,7 @@ function merged() {
     const at = g.items.findIndex((i) => i.id === e.id), it = g.items[at];
     it.tag = e.status === 'done' ? 'Saved' : 'Saving'; if (board.edits.indexOf(e) > board.edits.indexOf(failed.get(e.id))) it.fail = undefined;
     if (e.op === 'edit') it.name = e.text;
-    if (e.op === 'drop') it.gone = true;
+    if (e.op === 'drop' || e.op === 'done') it.gone = true;
     if (e.op === 'reorder') { g.items.splice(at, 1); const b = e.before === null ? g.items.length : g.items.findIndex((i) => i.id === e.before); g.items.splice(b < 0 ? g.items.length : b, 0, it); }
   }
   for (const e of failed.values()) if (e.op === 'add') adds.push({ name: e.text, fail: e.out });
@@ -297,19 +374,21 @@ function merged() {
 }
 function drawList() {
   if (hold) return;
-  const box = $('#groups'), key = JSON.stringify([board, me.control, state?.accounts.map((a) => [a.label, a.item, a.state])]);
+  const box = $('#groups'), key = JSON.stringify([board, me.control, state?.done, state?.open, state?.accounts.map((a) => [a.label, a.item, a.state])]);
   if (key === drawn) return;
   drawn = key;
+  text($('#lmore'), board && state ? `${state.done} of your asks are finished so far. The top one is done next.` : ''); title($('#lcount'), board && state ? `${state.open} still open` : 'The list'); drawParts();
   if (!board) return box.replaceChildren(el('p', { className: 'empty' }, 'The list shows up when its PC is on.'));
-  const { groups, adds } = merged(), busy = new Map((state?.accounts ?? []).filter((a) => a.item && ['working', 'idle'].includes(a.state)).map((a) => [a.item, a.label]));
+  const { groups, adds } = merged(), busy = new Map((state?.accounts ?? []).filter((a) => a.item && ['working', 'idle'].includes(a.state)).map((a) => [a.item, called(a)]));
   box.replaceChildren(
     ...(adds.length ? [el('div', { className: 'adds' }, ...adds.map((a) => el('div', { className: 'item noctl' }, el('div', { className: 'txt' }, el('div', { className: 'words' }, a.name), el('div', { className: 'meta' }, a.fail === undefined ? tag(a.tag) : el('span', { className: 'fail' }, `Not saved. ${a.fail}`))))))] : []),
-    ...groups.filter((g) => g.items.length).map((g, n) => {
+    ...groups.filter((g) => g.items.length && (!part || g.name === part)).map((g, n) => {
       const items = el('div', { className: 'items' }, ...g.items.map((i, at) => row(i, at, g, busy)));
-      const d = el('details', { open: opened.get(g.name) ?? n === 0 }, el('summary', {}, el('span', {}, g.name), el('small', {}, String(g.items.filter((i) => !i.gone).length)), icon('chevron-down')), items);
-      d.addEventListener('toggle', () => opened.set(g.name, d.open));
+      const d = el('details', { open: !!part || (opened.get(g.name) ?? n === 0) }, el('summary', {}, el('span', {}, g.name), el('small', {}, String(g.items.filter((i) => !i.gone).length)), icon('chevron-down')), items);
+      d.addEventListener('toggle', () => { if (!part && !$('#lfind').value) opened.set(g.name, d.open); });
       return d;
     }));
+  box.classList.toggle('single', !!part); findList();
 }
 function row(i, at, g, busy) {
   const move = (before) => act('board', { op: 'reorder', id: i.id, before }), next = g.items;
@@ -326,7 +405,7 @@ function row(i, at, g, busy) {
   if (!i.gone) r.append(iconBtn('more', 'Change this', (e) => {
     const on = !r.classList.contains('open'); for (const x of document.querySelectorAll('.item.open')) x.classList.remove('open');
     r.classList.toggle('open', on); openItem = on ? i.id : null; e.currentTarget.setAttribute('aria-expanded', String(on));
-  }, 'plain'), el('div', { className: 'tools' }, up, down, iconBtn('pencil', 'Change the words', () => edit(i, txt, r)), iconBtn('check', 'Mark as done', () => act('board', { op: 'drop', id: i.id }, 'Marked as done.'))));
+  }, 'plain'), el('div', { className: 'tools' }, up, down, iconBtn('pencil', 'Change the words', () => edit(i, txt, r)), btn('check', 'Done', () => act('board', { op: 'done', id: i.id }, 'Marked as done.')), btn('close', 'Drop', () => act('board', { op: 'drop', id: i.id }, 'Dropped.'))));
   return r;
 }
 function edit(i, txt, r) {
@@ -363,16 +442,49 @@ $('#add').replaceWith(Object.assign(sayForm((v) => act('board', { op: 'add', tex
 $('#add textarea').maxLength = 500;
 
 // ---------- pages. The address remembers which one, so Back works: #live, #brain/docs/NAME.md
-let tab = 'home';
-const notes = brain({ api, goTo: (p) => { location.hash = p ? `brain/${encodeURI(p)}` : 'brain'; } });
+let tab = 'home', mind = null, mounting = 0;
+const goTo = (p) => { const h = p ? `brain/${encodeURI(p)}` : 'brain'; if (location.hash.slice(1) !== h) location.hash = h; };
+const openChat = (id, sub, quiet) => { const h = id ? `#chat/${id}${sub ? `/${sub}` : ''}` : '#chat'; if (quiet) { history.replaceState(null, '', h); route(); } else location.hash = h; };
+const pcs = machines({ accounts: () => state?.accounts ?? [], colour }), share = pcs.share;
+const notes = brain({ api, goTo, can: () => !!me.control, toast, loaded: () => mind?.update?.() });
+// The brain is its own part (brain3d.js): it asks for what it shows, and says what was tapped.
+async function brainOn(on) {
+  const my = ++mounting; if (!on) { try { mind?.unmount?.(); } catch { /* it is going anyway */ } mind = null; return; } if (mind) return;
+  try {
+    const { mountBrain } = await import('./brain3d.js'); if (my !== mounting) return;
+    const m = await mountBrain($('#brain'), { getState: () => state && { ...state, accounts: state.accounts.map((a) => ({ ...a, name: called(a), email: split(a.label)[1], colour: colour(a.id), use: share(a.id) })) }, getNotes: () => notes.now(), openNote: goTo, ...(me.control && { openAccount: (id) => openChat(id), openHelper: (id, helper) => openChat(id, helper), send: (id, text) => act('tell', { account: id, text }, 'Sent. It shows in the chat.') }) });
+    if (my !== mounting) return m?.unmount?.(); mind = m ?? {}; notes.flat(false);
+  } catch (e) { if (my === mounting) { console.info('The flat map stands in for the 3D brain:', e.message); $('#brain').replaceChildren(); notes.flat(true); } }
+}
+const talk = jarvis({ api, say: sayForm, toast, name, colour, state: () => state, board: () => board, goChat: openChat, at: () => tab });
+const screen = screens({ api, zoom, accounts: () => state?.accounts ?? [], name, colour });
+const mocks = mockups({ api, repo: () => (/^https:\/\//.test(me.repo ?? '') ? { url: me.repo.replace(/\/+$/, ''), branch: me.branch ?? 'HEAD' } : null) });
+const choices = picks({ api, act, toast, covered: () => away.done() });
+const talkTo = chat({ api, act, toast, state: () => state, colour, go: openChat, can: () => !!me.control, share, shoot: (a) => pickShot(a), said: () => talk.said(), stamp: () => away.stamp() });
+const away = report({ api, toast, name, colour, picksLeft: () => choices.waiting(), goList: () => { location.hash = 'list'; }, drawn: () => { doneKey = ''; drawDone([]); choices.badge(); } });
+const pickShot = shoot({ act });
+// Phones show five pages below; the rest are one tap away in here.
+$('#tomore').addEventListener('click', () => {
+  const d = $('#more'), go = (f) => () => { d.close(); f(); }, far = [...document.querySelectorAll('nav .far')].filter((b) => !b.hidden);
+  d.replaceChildren(el('div', { className: 'far4' }, ...far.map((b) => el('button', { type: 'button', onclick: go(() => { location.hash = b.dataset.go; }) }, ...[...b.childNodes].map((x) => x.cloneNode(true))))),
+    el('div', { className: 'row' }, me.repo && /^https:\/\//.test(me.repo) && el('a', { className: 'btn', href: me.repo, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), 'The repo'), btn('logout', 'Sign out', go(() => $('#logout').click()))));
+  d.showModal();
+});
+$('#more').addEventListener('click', (e) => { if (e.target === $('#more')) $('#more').close(); });
 function route() {
   let h = location.hash.slice(1); try { h = decodeURI(h); } catch { h = ''; }
   const [t, ...rest] = h.split('/'), was = tab;
+  if (t === 'agents') { location.replace(`#${['chat', ...rest].join('/')}`); return; }
   tab = Object.hasOwn(TABS, t) ? t : 'home'; $('#app').dataset.tab = tab; text($('#where'), TABS[tab]);
   for (const b of document.querySelectorAll('[data-go]')) b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (was !== tab) scrollTo(0, 0);
   if (state) { if (tab === 'live') drawLive(); if (tab === 'home') drawHome(); }
-  if (me.signedIn) notes.show(tab === 'brain', tab === 'brain' && rest.length ? rest.join('/') : null);
+  if (tab === 'home') { for (const x of document.querySelectorAll('#finished .fresh')) x.classList.remove('fresh'); }
+  if (!me.signedIn) return;
+  const on = (t) => tab === t && !!me.control; if (['chat', 'screens', 'mockups', 'picks', 'machines'].includes(tab) && !me.control) { location.hash = 'home'; return; }
+  talk.show(tab === 'jarvis', !!me.control); screen.show(on('screens')); mocks.show(on('mockups')); choices.show(on('picks')); pcs.show(on('machines')); away.show(on('home'));
+  notes.show(tab === 'brain', tab === 'brain' && rest.length ? rest.join('/') : null); brainOn(tab === 'brain');
+  talkTo.show(on('chat'), rest[0] || null, rest[1] || null);
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { location.hash = b.dataset.go; });
 addEventListener('hashchange', route);

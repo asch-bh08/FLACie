@@ -8,6 +8,8 @@ export const OFFLINE = 60_000, QUIET = 30 * MIN;
 const STATES = ['signed-out', 'stopped', 'idle', 'working', 'limit', 'error'];
 export const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$/;
 const ITEM = /^[0-9A-Za-z][0-9A-Za-z_-]{0,11}$/;
+const QID = /^[0-9][a-z][0-9][a-z]?$/;
+export const PHONE_PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'liked', 'library', 'search', 'settings', 'playing'];
 const STEPS = ['say', 'read', 'edit', 'run', 'web', 'done'];
 export const NUDGE = 'Carry on with the board. If you are working, reply in 5 words at most.';
 
@@ -16,7 +18,7 @@ const no = (m) => { throw new Refused(m); };
 
 // Outside text: one line, no control or direction characters.
 export const line = (s, n = 300) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, ' ').trim().slice(0, n) : '');
-const para = (s, n) => (typeof s === 'string' ? s.replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n) : '');
+export const para = (s, n) => (typeof s === 'string' ? s.replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n) : '');
 const time = (s) => { const t = typeof s === 'string' ? Date.parse(s) : NaN; return Number.isFinite(t) ? new Date(t).toISOString() : null; };
 const pct = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null);
 
@@ -31,7 +33,9 @@ export class Squad {
     }));
     this.d = this.file.data;
     for (const k of ['accounts', 'hosts']) this.d[k] = dict(this.d[k]);
+    this.d.queue ??= []; // what was said to an account and is not in its chat yet
     this.onChange = () => {};
+    this.onAnswer = () => {}; this.onNote = () => {}; this.onSay = () => {}; // results that belong to Jarvis and the notes
   }
 
   // ---------- small helpers
@@ -39,7 +43,8 @@ export class Squad {
   acct(id) { return (typeof id === 'string' && this.d.accounts[id]) || no('That account is not known.'); }
   online(a) { return this.now() - (this.d.hosts[a.host]?.seen ?? 0) < OFFLINE; }
   label(id) { return this.d.accounts[id]?.label ?? id; }
-  say(kind, text, account = null, at = null) {
+  say(kind, text, account = null, at = null, more = {}) {
+    this.onSay(kind, text, account, more);
     this.d.room.push({ seq: ++this.d.seq, at: at ?? new Date(this.now()).toISOString(), kind, account, text });
     if (this.d.room.length > 300) this.d.room.splice(0, this.d.room.length - 300);
     this.changed();
@@ -51,6 +56,8 @@ export class Squad {
     this.changed();
     return c.id;
   }
+  // Takes back a command that has not left yet. False when it already did.
+  unsend(id) { const i = this.d.commands.findIndex((p) => p.c.id === id && !p.sent); if (i < 0) return false; this.d.commands.splice(i, 1); this.changed(); return true; }
   pending(a, ...types) { return this.d.commands.some(({ c }) => c.account === a.id && types.includes(c.type)); }
   dropUnsent(a, ...types) {
     const gone = this.d.commands.filter((p) => !p.sent && p.c.account === a.id && types.includes(p.c.type)).map((p) => p.c.id);
@@ -64,8 +71,9 @@ export class Squad {
     const now = this.now(), d = this.d;
     const h = d.hosts[host] ??= { seen: 0, can: [], quiet: false };
     if (h.quiet) { h.quiet = false; this.say('pc', 'A PC is back online.'); }
+    if (now - h.seen >= OFFLINE) h.back = now;
     h.seen = now;
-    h.can = (Array.isArray(body.can) ? body.can : ['claude']).filter((x) => ['claude', 'phone', 'board'].includes(x));
+    h.can = (Array.isArray(body.can) ? body.can : ['claude']).filter((x) => ['claude', 'phone', 'board', 'screens'].includes(x));
     for (const r of (Array.isArray(body.results) ? body.results : []).slice(0, 200)) this.#result(host, r);
     const rejected = [];
     for (const s of (Array.isArray(body.accounts) ? body.accounts : []).slice(0, 20)) if (!this.#status(host, s)) rejected.push(line(String(s?.id), 40));
@@ -74,12 +82,28 @@ export class Squad {
       if (!text || d.accounts[e.account]?.host !== host) continue;
       if (!d.room.some((x) => x.kind === 'event' && x.account === e.account && x.at === at && x.text === text)) this.say('event', text, e.account, at);
     }
+    for (const q of (Array.isArray(body.requests) ? body.requests : []).slice(0, 20)) this.#request(host, q);
     this.settle();
     const waiting = new Set(d.commands.map((p) => p.c.id));
     const out = d.commands.filter((p) => p.c.host === host && !(p.after && waiting.has(p.after)));
     for (const p of out) p.sent = true;
     this.file.touch();
     return { commands: out.map(({ c: { host: _, ...c } }) => c), mode: d.mode, ...(rejected.length && { rejected }) };
+  }
+
+  // Something an account asks of another PC. Only for the accounts of the PC that sends it.
+  #request(host, q) {
+    const a = typeof q?.account === 'string' ? this.d.accounts[q.account] : null;
+    if (!a || a.host !== host) return;
+    try {
+      if (q.type === 'shot') this.shot(a.id, q.kind, q.page, true);
+      else if (q.type === 'done') {
+        const where = line(q.where, 200);
+        if (!QID.test(q.item ?? '') || !where) no('That is not a finished item.');
+        if (this.d.commands.some(({ c }) => c.type === 'board' && ['done', 'drop'].includes(c.op) && c.edit.id === q.item)) return;
+        this.#toBoard({ op: 'done', id: q.item, where, by: a.id });
+      }
+    } catch (e) { if (!(e instanceof Refused)) throw e; this.say('problem', `asked for something that did not work. ${e.message}`, a.id); }
   }
 
   #status(host, s) {
@@ -102,6 +126,8 @@ export class Squad {
     a.usage = { fiveHour: pct(s.usage?.fiveHour), weekly: pct(s.usage?.weekly), resetsAt: time(s.usage?.resetsAt) };
 
     a.feed = (Array.isArray(s.feed) ? s.feed : []).slice(-12).filter((f) => STEPS.includes(f?.kind)).map((f) => ({ at: time(f.at), kind: f.kind, text: line(f.text, 200) })).filter((f) => f.text);
+    a.model = line(s.model, 40) || null;
+    a.helpers = (Array.isArray(s.helpers) ? s.helpers : []).filter((h) => h && typeof h.id === 'string' && /^[\w-]{1,80}$/.test(h.id)).slice(-12).map((h) => ({ id: h.id, name: line(h.name, 80) || 'Helper', at: time(h.at), last: line(h.last, 200) || null, done: !!h.done }));
 
     const running = a.state === 'working' || a.state === 'idle';
     if (running) {
@@ -133,10 +159,16 @@ export class Squad {
     const d = this.d, i = d.commands.findIndex((p) => p.sent && p.c.id === r?.id && p.c.host === host);
     if (i < 0) return;
     const { c } = d.commands[i], ok = r.ok === true, a = d.accounts[c.account];
+    if (c.type === 'ask') { d.commands.splice(i, 1); this.changed(); return this.onAnswer(c.id, ok, typeof r.out === 'string' ? r.out.slice(0, 4000) : ''); }
     let out = line(typeof r.out === 'string' ? r.out : '', 500);
     try { const j = JSON.parse(out); out = line(j.error ?? '', 300); } catch { /* plain words already */ }
     d.commands.splice(i, 1);
     this.changed();
+    if (c.type === 'prompt') { const q = d.queue.find((x) => x.cmd === c.id); if (q) Object.assign(q, ok ? { state: 'queued', got: this.now() } : { state: 'failed', out: out || 'The PC did not take it.' }); }
+    if (c.type === 'note') {
+      if (!ok) this.say('problem', `A note was not saved. ${out}`.trim());
+      return this.onNote(c.id, ok, out);
+    }
     if (c.type === 'board') {
       const e = d.edits.find((x) => x.cmd === c.id);
       if (e) Object.assign(e, { status: ok ? 'done' : 'failed', out: ok ? '' : out || 'It could not be saved.', endedAt: this.now() });
@@ -155,20 +187,22 @@ export class Squad {
       }
       return;
     }
-    if (!ok) this.say('problem', `${{ start: 'Start', stop: 'Stop', prompt: 'A message', nudge: 'A reminder', shot: 'A screenshot' }[c.type] ?? 'Something'} did not go through. ${out}`.trim(), c.account);
+    if (!ok) this.say('problem', `${{ start: 'Start', stop: 'Stop', prompt: 'A message', nudge: 'A reminder', shot: 'A screenshot' }[c.type] ?? 'Something'} did not go through. ${out}`.trim(), c.account ?? c.forAccount ?? null);
   }
 
   // ---------- the rules. Safe to run at any time, any number of times.
   settle() {
-    const d = this.d, now = this.now();
+    const d = this.d, now = this.now(); this.#waiting();
     for (const p of d.commands.filter((x) => !x.sent && !x.after && now - x.at > 60 * MIN)) { // the PC was off all along: too old to surprise anyone with
       d.commands.splice(d.commands.indexOf(p), 1);
       const e = d.edits.find((x) => x.cmd === p.c.id);
       if (e) Object.assign(e, { status: 'failed', out: 'The PC was offline.', endedAt: now });
       const h = d.handovers.find((x) => x.cmd === p.c.id);
       if (h) { Object.assign(h, { status: 'waiting', to: null, cmd: null }); d.commands = d.commands.filter((x) => x.after !== p.c.id); }
+      if (p.c.type === 'note') this.onNote(p.c.id, false, 'The PC was offline.');
+      if (p.c.type === 'ask') this.onAnswer(p.c.id, false, '');
       if (p.c.type === 'stop' && d.accounts[p.c.account]) d.accounts[p.c.account].stopWanted = false;
-      this.say('problem', `${p.c.type === 'board' ? 'A change to the list' : `"${p.c.type}"`} was dropped: the PC was offline for an hour.`, p.c.account);
+      this.say('problem', `${{ board: 'A change to the list', note: 'A note', ask: 'A question' }[p.c.type] ?? `"${p.c.type}"`} was dropped: the PC was offline for an hour.`, p.c.account ?? p.c.forAccount ?? null);
     }
     this.#retract();
     this.#detect();
@@ -371,7 +405,37 @@ export class Squad {
     this.settle();
     return { notes: [] };
   }
-  ask(which, raw) {
+  // One account, from its chat. If it cannot listen now, the Hub keeps the message and sends it when it can.
+  tell(id, raw, by = 'you') {
+    const a = this.acct(id), text = para(raw, 4000);
+    if (!text) no('Write something first.');
+    if (this.d.queue.filter((q) => q.account === id).length >= 20) no('Twenty messages are waiting there already.');
+    const ready = this.#hears(a), q = this.#queue(a, text, by, ready ? this.prompt(a, text) : null);
+    this.say('you', `was told: ${line(text, 500)}`, id); this.settle();
+    return { id: q.id, held: !ready };
+  }
+  #hears(a) { return this.online(a) && ['idle', 'working', 'error'].includes(a.state) && !a.stopWanted; }
+  #queue(a, text, by, cmd) { const q = { id: randomUUID(), account: a.id, text, at: this.now(), by, cmd, state: cmd ? 'sending' : 'held' }; this.d.queue.push(q); this.changed(); return q; }
+  // Taken back, as long as the PC does not have it.
+  untell(id) {
+    const q = this.d.queue.find((x) => x.id === id); if (!q) no('That message is already in the chat.');
+    if (q.state === 'queued' || (q.cmd && q.state === 'sending' && !this.unsend(q.cmd))) no('The PC has it already.');
+    this.d.queue = this.d.queue.filter((x) => x !== q); this.changed(); return { text: q.text };
+  }
+  // These are in the account's chat now, so they are not waiting any more.
+  heard(id, items) {
+    const flat = (t) => t.replace(/\s+/g, ' ').trim().slice(0, 300), n = this.d.queue.length;
+    for (const x of items) if (x.who === 'you') { const t = flat(x.text), i = this.d.queue.findIndex((q) => q.account === id && ['sending', 'queued'].includes(q.state) && (!x.at || Date.parse(x.at) > q.at - 60_000) && (flat(q.text) === t || t.startsWith('(hidden'))); if (i >= 0) this.d.queue.splice(i, 1); }
+    if (this.d.queue.length !== n) this.changed();
+  }
+  #waiting() {
+    const d = this.d, now = this.now(), n = d.queue.length;
+    for (const q of d.queue) { const a = d.accounts[q.account]; if (q.state === 'held' && a && this.#hears(a)) { q.cmd = this.prompt(a, q.text); q.state = 'sending'; this.changed(); } }
+    for (const q of d.queue) if (q.state === 'sending' && !d.commands.some((p) => p.c.id === q.cmd)) Object.assign(q, { state: 'held', cmd: null }); // it never left: the PC was off
+    d.queue = d.queue.filter((q) => { const a = d.accounts[q.account]; return a && !(q.state === 'queued' && ((a.state === 'idle' && now - q.got > 90_000) || now - q.got > 720 * MIN)) && now - q.at < 7 * 1440 * MIN; });
+    if (d.queue.length !== n) this.changed();
+  }
+  ask(which, raw, by = 'you') {
     const text = para(raw, 4000), d = this.d, notes = [];
     if (!text) no('Write something first.');
     let list = this.targets(which);
@@ -384,7 +448,7 @@ export class Squad {
       const why = a.state === 'signed-out' ? 'is signed out.' : a.state === 'limit' ? 'is at its limit.' : !this.online(a) ? 'is on a PC that is offline.'
         : a.state === 'stopped' || a.stopWanted ? 'is stopped. Press Start first.' : null;
       if (why) { notes.push(`${a.label} ${why}`); continue; }
-      this.prompt(a, text); sent++;
+      this.#queue(a, text, by, this.prompt(a, text)); sent++;
       this.say('you', `was told: ${line(text, 500)}`, a.id);
     }
     if (!sent) no(notes.join(' ') || 'No accounts yet.');
@@ -405,36 +469,57 @@ export class Squad {
     this.settle();
     return { notes: [] };
   }
-  shot(id, kind, page) {
+  // The PC that has the phone emulator takes phone pictures for everyone.
+  phoneHost(a) {
+    const can = (h) => this.d.hosts[h]?.can.includes('phone') && this.now() - this.d.hosts[h].seen < OFFLINE;
+    return can(a.host) ? a.host : Object.keys(this.d.hosts).find(can) ?? null;
+  }
+  shooting(a, kind) { return this.d.commands.some(({ c }) => c.type === 'shot' && (c.forAccount ?? c.account) === a.id && (!kind || c.kind === kind)); }
+  shot(id, kind, page, byAccount = false) {
     const a = this.acct(id);
     if (!['web', 'phone'].includes(kind)) no('Pick web or phone.');
-    if (!/^[\w/#?=&.-]{0,120}$/.test(typeof (page ?? '') === 'string' ? page ?? '' : '!')) no('That page name does not work.');
+    if (kind === 'phone' ? !PHONE_PAGES.includes(page || 'home') : !/^[\w/#?=&.-]{0,120}$/.test(typeof (page ?? '') === 'string' ? page ?? '' : '!')) no('That page name does not work.');
     if (!this.online(a)) no(`${a.label}'s PC is offline.`);
-    if (kind === 'phone' && !this.d.hosts[a.host].can.includes('phone')) no(`${a.label}'s PC cannot take phone screenshots.`);
-    if (this.pending(a, 'shot')) no('A screenshot is already on its way.');
-    this.send(a.host, a.id, 'shot', { kind, page: page ?? '' });
+    if (this.shooting(a, kind)) { if (byAccount) return { notes: [] }; no('A screenshot is already on its way.'); }
+    const host = kind === 'phone' ? this.phoneHost(a) : a.host;
+    if (!host) no('No PC with the phone emulator is on right now.');
+    if (host === a.host) this.send(host, a.id, 'shot', { kind, page: page || (kind === 'phone' ? 'home' : '') });
+    else this.send(host, null, 'shot', { kind, page: page || 'home', forAccount: a.id });
     return { notes: [] };
+  }
+  // A PC may send a picture for its own account, or for another one while the Hub is asking it to.
+  mayShoot(host, id, kind) {
+    const a = this.d.accounts[id];
+    if (!a || !['web', 'phone'].includes(kind)) return false;
+    return a.host === host || (kind === 'phone' && this.d.commands.some(({ c, sent }) => sent && c.host === host && c.type === 'shot' && c.kind === kind && c.forAccount === id));
   }
 
   // ---------- the open list
   setBoard(host, b) {
     if (!this.d.hosts[host]?.can.includes('board')) no('This PC does not keep the list.');
     if (!Array.isArray(b?.groups)) no('Not a list.');
-    const n = (x) => (Number.isInteger(x) && x >= 0 ? x : 0);
+    const n = (x) => (Number.isInteger(x) && x >= 0 ? x : 0), old = this.d.board, was = new Map((old?.recent ?? []).map((x) => [x.id, x]));
+    const names = new Map((old?.groups ?? []).flatMap((g) => g.items).map((i) => [i.id, i.name])), late = this.now() - (this.d.hosts[host].back ?? 0) < 30_000; // back from a gap: old news
+    const recent = (Array.isArray(b.recent) ? b.recent : []).slice(0, 20).filter((i) => ITEM.test(i?.id ?? '')).map((i) => {
+      const where = line(i.where, 200) || null, x = { id: i.id, name: names.get(i.id) || line(i.name, 300) || i.id, where, by: ID.test(i.by ?? '') ? i.by : null, dropped: /^dropped by the owner$/i.test(where ?? '') };
+      return { ...x, name: was.get(i.id)?.name ?? x.name, at: was.get(i.id)?.at ?? (names.has(i.id) ? this.now() : null) };
+    });
+    const ticked = recent.filter((i) => names.has(i.id) && !was.has(i.id));
     this.d.board = {
-      at: this.now(), open: n(b.open), done: n(b.done),
+      at: this.now(), open: n(b.open), done: n(b.done), recent, late: late && ticked.length > 0,
       groups: b.groups.slice(0, 60).map((g) => ({
         name: line(g?.name, 120),
         items: (Array.isArray(g?.items) ? g.items : []).slice(0, 1000).filter((i) => ITEM.test(i?.id ?? ''))
           .map((i) => ({ id: i.id, name: line(i.name, 600), when: line(i.when, 60), started: i.started === true })),
       })),
     };
+    for (const i of ticked.reverse()) this.say(i.dropped ? 'dropped' : 'done', i.dropped ? `Dropped: ${i.name}` : `${i.by ? 'finished' : 'Finished:'} ${i.name}`, i.dropped ? null : i.by && this.d.accounts[i.by] ? i.by : null, null, { item: i.id, name: i.name, where: i.where });
     this.settle();
     this.changed();
   }
   edit(b) {
     const d = this.d, op = b.op;
-    if (!['add', 'edit', 'drop', 'reorder'].includes(op)) no('That change does not exist.');
+    if (!['add', 'edit', 'drop', 'done', 'reorder'].includes(op)) no('That change does not exist.');
     const e = { op };
     if (op !== 'add') { if (typeof b.id !== 'string' || !this.onBoard(b.id)) no('That item is no longer on the list.'); e.id = b.id; }
     if (op === 'add' || op === 'edit') {
@@ -442,20 +527,24 @@ export class Squad {
       if (!e.text) no('Write something first.');
       if (e.text.length > 500) no('Keep it under 500 characters.');
     }
+    if (op === 'done') e.where = 'marked done on the Hub';
     if (op === 'reorder') {
       const g = d.board.groups.find((x) => x.items.some((i) => i.id === b.id));
       if (b.before !== null && (b.before === b.id || !g.items.some((i) => i.id === b.before))) no('Items can only move inside their own group.');
       e.before = b.before;
     }
-    const hosts = Object.entries(d.hosts).filter(([, h]) => h.can.includes('board')).sort((x, y) => y[1].seen - x[1].seen);
-    if (!hosts.length) no('No PC keeps the list yet.');
-    if (d.edits.filter((x) => x.status === 'pending').length >= 100) no('Too many changes are waiting. Give it a minute.');
-    // The item's id travels inside `edit`: at the top level `id` is the command's own.
-    const cmd = this.send(hosts[0][0], null, 'board', { op, edit: e });
-    d.edits.push({ cmd, ...e, status: 'pending', at: this.now(), endedAt: null, out: '' });
-    this.say('you', { add: `You added: ${e.text}`, edit: `You reworded ${e.id}.`, drop: `You marked ${e.id} done.`, reorder: `You moved ${e.id}.` }[op]);
+    this.#toBoard(e);
+    this.say('you', { add: `You added: ${e.text}`, edit: `You reworded ${e.id}.`, drop: `You dropped ${e.id}.`, done: `You marked ${e.id} done.`, reorder: `You moved ${e.id}.` }[op]);
     return { notes: [] };
   }
+  boardHost() { return Object.entries(this.d.hosts).filter(([, h]) => h.can.includes('board')).sort((x, y) => y[1].seen - x[1].seen)[0]?.[0] ?? no('No PC keeps the list yet.'); }
+  #toBoard(e) {
+    if (this.d.edits.filter((x) => x.status === 'pending').length >= 100) no('Too many changes are waiting. Give it a minute.');
+    // The item's id travels inside `edit`: at the top level `id` is the command's own.
+    const cmd = this.send(this.boardHost(), null, 'board', { op: e.op, edit: e });
+    this.d.edits.push({ cmd, ...e, status: 'pending', at: this.now(), endedAt: null, out: '' });
+  }
+  saveNote(edit) { return this.send(this.boardHost(), null, 'note', { edit }); }
 
   // ---------- what the page sees. No PC names. The live steps can name files and words from the work, so like screenshots they are for Tailscale only.
   view(tailnet = false) {
@@ -464,11 +553,11 @@ export class Squad {
       mode: d.mode, active: d.mode === 'one-at-a-time' ? d.active : null, open: d.board?.open ?? null, done: d.board?.done ?? null,
       accounts: this.list.map((a) => ({
         id: a.id, label: a.label, state: a.state, offline: !this.online(a), task: a.task, item: a.item, branch: a.branch,
-        lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, ...(tailnet && { shots: a.shots, feed: a.feed ?? [] }),
-        waiting: [...new Set(d.commands.filter((p) => p.c.account === a.id).map((p) => p.c.type))],
+        lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, ...(tailnet && { shots: a.shots, feed: a.feed ?? [], helpers: a.helpers ?? [], pc: a.host, model: a.model ?? null, queue: d.queue.filter((q) => q.account === a.id).map(({ cmd, account, got, ...q }) => q), phone: !!this.phoneHost(a) }),
+        waiting: [...new Set(d.commands.filter((p) => (p.c.account ?? p.c.forAccount) === a.id && p.c.type !== 'ask').map((p) => p.c.type))],
       })),
       grabs: d.handovers.filter((h) => h.status !== 'taken').map((h) => ({ item: h.item, name: d.board?.groups.flatMap((g) => g.items).find((i) => i.id === h.item)?.name ?? null, from: h.from, to: h.to, at: h.at })),
     };
   }
-  boardView() { return this.d.board && { at: this.d.board.at, groups: this.d.board.groups, edits: this.d.edits }; }
+  boardView() { return this.d.board && { at: this.d.board.at, groups: this.d.board.groups, recent: this.d.board.recent ?? [], late: this.d.board.late ?? false, edits: this.d.edits }; }
 }

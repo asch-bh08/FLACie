@@ -21,7 +21,7 @@ const LOG = `import subprocess, sys, datetime
 qid, words, so = sys.argv[1], sys.argv[2], sys.argv[3]
 p = r"C:\\FLACie\\docs\\QUEUE-OPEN.md"
 s = open(p, encoding="utf-8").read(); h = s.index("## Queue"); at = s.index("\\n", h) + 1
-s = s[:at] + f'- [ ] **{qid}** (owner, 21 Dec ~10:00). So: {so}\\n' + s[at:]
+s = s[:at] + f'- [ ] **{qid}** (owner, 21 Dec ~10:00): So: {so}\\n' + s[at:]
 open(p, "w", encoding="utf-8").write(s)
 subprocess.run([sys.executable, r"C:/FLACie-handoff/board.py"], check=False)
 subprocess.run(["git", "-C", r"C:\\FLACie", "add", "docs/BOARD.md", "docs/QUEUE-OPEN.md"], check=True)
@@ -59,7 +59,7 @@ before(() => {
   const s = p('seed'); git(s, 'config', 'user.name', 't'); git(s, 'config', 'user.email', 't@localhost');
   fs.mkdirSync(path.join(s, 'docs/waves'), { recursive: true });
   const w = (f, t) => fs.writeFileSync(path.join(s, f), t);
-  w('.gitattributes', '* text=auto\n'); w('code.txt', 'one\n');
+  w('.gitattributes', '* text=auto\n'); w('code.txt', 'one\n'); w('.gitignore', 'docs/private\n');
   w('docs/QUEUE-OPEN.md', '# open\n\n## Queue\n- [ ] **3x5** (owner, 21 Dec ~09:05): "make it pretty". So: Pretty\n- [~] **3x2** (owner, 21 Dec ~09:02): "teh second". So: Two\n- [ ] **3x1** (owner, 21 Dec ~09:01): "teh first". So: One\n');
   w('docs/QUEUE-DONE.md', '# done\n\n## Done\n- [x] **3x8** [DONE: live] (owner, 20 Dec): "x". So: X\n'); w('docs/BOARD.md', '');
   w('docs/waves/NOW.md', '# Who is working\n# Remove your line\n\naccount 1 (Opus, pc) | foundation (3p5, 3p7) | squad/ (new) | since 21 Dec 22:05\n');

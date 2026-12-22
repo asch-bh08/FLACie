@@ -1,6 +1,6 @@
 # Hub
 
-One small web service to watch and control the Claude accounts that work on the app. Plain Node 20, no packages, no build step, no model calls.
+One small web service to watch and control the Claude accounts that work on the app. Plain Node 20, no packages, no build step. The Hub itself never calls a model.
 How it talks to the PCs: `../CONTRACT.md`.
 
     SQUAD_HUB_CONFIG=/etc/squad-hub/config.json node server.mjs     # run
@@ -13,18 +13,38 @@ How it talks to the PCs: `../CONTRACT.md`.
 3. `hub.service` is a systemd template. The service listens on 127.0.0.1 only; put `tailscale serve` in front of it at `/hub`.
 4. Open it on a device with Tailscale on and sign in: the first time it shows the code to add to an authenticator app.
 
-**Who can do what.** Tailscale + signed in: everything. Public side + signed in: read only, without the live steps and screenshots. The server decides, from the headers
+**Who can do what.** Tailscale + signed in: everything. Public side + signed in: read only, without the live steps, screenshots, Chat, Picks, Jarvis, Machines, Screens, Mockups, the report and private notes. The server decides, from the headers
 `tailscale serve` adds (`Tailscale-User-Login`) and Funnel marks (`Tailscale-Funnel-Request`). So never put another proxy in front that passes those
 headers through, and never bind it to anything but 127.0.0.1.
 
 **Lost the authenticator?** Stop the service, remove that user under `users` in `<dataDir>/auth.json`, start it, sign in with Tailscale on.
 
 **Files:** `server.mjs` routes and permissions, `lib/auth.mjs` sign-in, `lib/squad.mjs` handover and watchdog rules, `lib/notes.mjs` the Brain's notes,
-`public/` the page (`app.js`, `brain.js` + `graph.js` + `md.js` the Brain, `links.js` shared with the server).
-Data (`auth.json`, `squad.json`, `notes.json`, `shots/`) is private: `auth.json` holds the authenticator secret.
+`lib/orders.mjs` + `lib/jarvis.mjs` Jarvis, `lib/screens.mjs` live pictures (memory only), `lib/mockups.mjs` the mockups,
+`public/` the page (`app.js`, `jarvis.js`, `views.js` Screens and Mockups, `write.js` writing notes, `brain.js` + `graph.js` + `md.js` the Brain, `links.js` shared with the server).
+Data (`auth.json`, `squad.json`, `notes.json`, `notes-own.json`, `jarvis.json`, `picks.json`, `report.json`, `changes/`, `mockups/`, `shots/`) is private: `auth.json` holds the authenticator secret.
 
 **Notes.** The PC that keeps the list sends the output of `../board/notes-read.mjs` to `POST /agent/notes` (4 MB at most) when it changes.
 
-**A new page** (Jarvis is next): a button in `nav`, a section in `index.html`, a line in `TABS` in `app.js`, and its `#app[data-tab=...]` rule in `app.css`.
+Notes written on the Hub go to `docs/private/notes/` on that PC through `../board/note-op.mjs`, never to git (a lock marks them); until the PC confirms, they are kept in `notes-own.json`.
+
+**Jarvis.** Sit reps and plain orders ("tell account 1 to ...", "stop all") are answered from the Hub's own state. Anything else is a question for one account's PC, and orders in its
+answer wait for a Send tap. `whisperUrl` (ears) and `kokoroUrl` (voice) must be on this computer; leave them out and Jarvis is text only. Recordings are passed on and never kept.
+The talk itself is kept in `jarvis.json` (the last 60 lines) until "Clear this talk".
+
+He remembers what the talk was about ("it", "that one") for two hours. "Is X done?" and "tell me when it is" come from the list, the claims and the finished items (`lib/know.mjs`), never from a model.
+Up to 20 watches are kept in `jarvis.json`; what came true waits on Home until it is read. Hands-free listens by loudness in the page itself, no library; it needs the Jarvis page open.
+
+**Chat** (`lib/chats.mjs`, `chat.js`, `chat.css`). Memory only, 2000 items per account, dropped 10 minutes after the last reader. A message for an account that cannot listen yet waits in `squad.json` until it can.
+
+**Picks** (`lib/picks.mjs`). The questions come with the list; the answers stay here (`picks.json`) and go to every PC in each sync reply.
+
+**The report and Machines** (`lib/report.mjs`, `lib/machines.mjs`). Finished items and before/after pictures of the last 14 days; the PCs' numbers are in memory only.
+
+**The 3D Brain** (`brain3d.js`, `vendor/`) loads when its page opens. Without WebGL the flat map (`graph.js`) shows. Add or change those files, then restart: they are read at the start.
+
+**Screens.** The PC sends pictures only while someone has that page open. **Mockups** run in a sandboxed frame with no origin and no network; keep it that way.
+
+**A new page:** a button in `nav`, a section in `index.html`, a line in `TABS` in `app.js`, and its `#app[data-tab=...]` rule in `app.css`. Phones show five; class `far` puts it in the More sheet.
 
 Look, icons, logo and fonts are FLACie's own (Archivo, Instrument Serif and DM Mono: SIL Open Font License).

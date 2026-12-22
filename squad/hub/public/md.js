@@ -14,7 +14,7 @@ export function parse(md) {
       flush();
       const body = [];
       while (++i < lines.length && !lines[i].trimStart().startsWith(m[1])) body.push(lines[i]);
-      out.push({ t: 'code', text: body.join('\n') });
+      const lang = l.slice(m[0].length).trim().split(/[\s{]/)[0].slice(0, 20); out.push({ t: 'code', text: body.join('\n'), ...(lang && { lang }) });
     } else if (!l.trim()) flush();
     else if ((m = /^(#{1,6})\s+(.*)$/.exec(l))) { flush(); out.push({ t: 'h', n: m[1].length, text: m[2].replace(/\s#+$/, '') }); }
     else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); out.push({ t: 'hr' }); }
@@ -66,7 +66,7 @@ export function inline(text, find = () => null, from = '', depth = 0) {
     else if (m[4] !== undefined) {
       const url = safeUrl(m[4]), to = url ? null : find(m[4], from), label = [{ t: 'text', text: m[3] || m[4] }];
       out.push(url ? { t: 'link', url, kids: label } : to ? { t: 'note', to, kids: label } : label[0]);
-    } else if (m[5] !== undefined) { const [name, label] = m[5].split('|'), to = find(name, from); out.push(to ? { t: 'note', to, kids: [{ t: 'text', text: label ?? name }] } : { t: 'text', text: label ?? name }); }
+    } else if (m[5] !== undefined) { const [name, label] = m[5].split('|'), to = find(name, from); out.push(to ? { t: 'note', to, kids: [{ t: 'text', text: label ?? name }] } : { t: 'missing', name: name.trim(), kids: [{ t: 'text', text: label ?? name }] }); }
     else if (m[6] !== undefined) out.push({ t: 'b', kids: kids(m[6]) });
     else if (m[7] !== undefined) out.push({ t: 's', kids: kids(m[7]) });
     else if (m[8] !== undefined) out.push({ t: 'i', kids: kids(m[8]) });
@@ -76,21 +76,23 @@ export function inline(text, find = () => null, from = '', depth = 0) {
   return out;
 }
 
-export function render(md, { doc = document, find, from, open }) {
+// open(path) follows a link; create(name), when given, makes the note a [[link]] is still missing.
+export function render(md, { doc = document, find, from, open, create, code }) {
   const make = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
   const span = (n) => {
     if (n.t === 'text') return doc.createTextNode(n.text);
     if (n.t === 'code') return make('code', '', n.text);
     const kids = n.kids.map(span);
     if (n.t === 'link') { const a = make('a', 'out', ...kids); a.href = n.url; a.rel = 'noopener noreferrer'; a.target = '_blank'; return a; }
-    if (n.t === 'note') { const b = make('button', 'nlink', ...kids); b.type = 'button'; b.addEventListener('click', () => open(n.to)); return b; }
+    if (n.t === 'missing') { if (!create?.(n.name)) return make('span', '', ...kids); const b = make('button', 'nlink missing', ...kids); b.type = 'button'; b.title = 'No note yet. Tap to write it.'; b.addEventListener('click', create(n.name)); return b; }
+    if (n.t === 'note') { const b = make('button', 'nlink', ...kids); b.type = 'button'; b.dataset.to = n.to; b.addEventListener('click', () => open(n.to)); return b; }
     return make({ b: 'strong', i: 'em', s: 's' }[n.t], '', ...kids);
   };
   const words = (t) => inline(t, find, from).map(span);
   return parse(md).map((b) => {
     if (b.t === 'h') return make(`h${Math.min(6, b.n + 1)}`, '', ...words(b.text));
     if (b.t === 'hr') return make('hr');
-    if (b.t === 'code') return make('pre', '', make('code', '', b.text));
+    if (b.t === 'code') return code ? code(b.text, b.lang) : make('pre', '', make('code', '', b.text));
     if (b.t === 'quote') return make('blockquote', '', ...words(b.text));
     if (b.t === 'table') return make('div', 'tbl', make('table', '', ...b.rows.map((r, i) => make('tr', '', ...r.map((c) => make(i ? 'td' : 'th', '', ...words(c)))))));
     if (b.t === 'list') return make('ul', '', ...b.items.map((i) => {

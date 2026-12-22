@@ -33,3 +33,13 @@ export function linksOf(note, find) {
   out.delete(null); out.delete(note.path);
   return [...out];
 }
+
+// A long name made shorter at a natural place, never with dots.
+export function short(s, n = 90) {
+  if (s.length <= n) return s;
+  const c = s.slice(0, n + 1), at = Math.max(c.lastIndexOf(', '), c.lastIndexOf(': '), c.lastIndexOf('. '), c.lastIndexOf(' ('));
+  return at > 25 ? c.slice(0, at) : c.replace(/\s+\S*$/, '');
+}
+
+// "Account 2 (me@example.com)" as a name and an email.
+export const who = (label) => { const m = /^(.{0,60}?)[\s(:,-]*([^\s()<>]+@[^\s()<>]+)\)?$/.exec(label); return m ? [m[1].trim() || m[2], m[1].trim() ? m[2] : ''] : [label, '']; };

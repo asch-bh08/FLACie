@@ -34,10 +34,10 @@ export async function fakeJellyfin() {
   return { url: `http://127.0.0.1:${s.address().port}`, seen, close: () => new Promise((r) => { s.close(r); s.closeAllConnections(); }) };
 }
 
-export async function web(t, { dir = tmp(), clock = { t: T0 }, jelly } = {}) {
+export async function web(t, { dir = tmp(), clock = { t: T0 }, jelly, more = {} } = {}) {
   jelly ??= await fakeJellyfin();
   const logs = [];
-  const hub = createHub({ port: 0, dataDir: dir, publicUrl: `${ORIGIN}/hub`, jellyfinUrl: jelly.url, allowedUsers: ['Owner'], singleFrom: '2027-01-05',
+  const hub = createHub({ port: 0, dataDir: dir, publicUrl: `${ORIGIN}/hub`, jellyfinUrl: jelly.url, allowedUsers: ['Owner'], singleFrom: '2027-01-05', ...more,
     hostTokenHashes: Object.fromEntries(Object.entries(TOKENS).map(([k, v]) => [k, sha256(v)])) }, { now: () => clock.t, padMs: 0, log: (m) => logs.push(m) });
   const base = `http://127.0.0.1:${await hub.listen()}`;
   t.after(async () => { await hub.close().catch(() => {}); await jelly.close().catch(() => {}); });

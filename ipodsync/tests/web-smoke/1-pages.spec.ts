@@ -208,9 +208,13 @@ for (const width of [375, 320]) {
     }
     await page.locator('.avatar-btn').click();
     const menu = page.locator('.account-menu');
-    // the picture opens only your account (3r8); Jam and Car mode are under Devices
+    // the picture opens your account (3r8) and one row of shortcuts (4a2); Jam and Car mode are under Devices too
     await expect(menu.getByRole('menuitem', { name: /^Account/ })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /Radio|Jam|Car mode|Import|Retro|Devices$|Settings/ })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem', { name: /Import|Retro|Devices$|Settings/ })).toHaveCount(0);
+    const quick = menu.locator('.am-quick').getByRole('menuitem');
+    expect(await quick.evaluateAll((l) => l.map((e) => [e.textContent!.trim(), e.getAttribute('href')]))).toEqual([['Radio', '/radio'], ['Jam', '/jam'], ['Car mode', '/car']]);
+    const tiles = await quick.evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(), t = e.querySelector('span')!; return { y: Math.round(r.y), w: Math.round(r.width), h: r.height, whole: t.scrollWidth <= t.clientWidth + 1 && t.getClientRects().length === 1 }; }));
+    expect(new Set(tiles.map((t) => t.y)).size).toBe(1); expect(Math.max(...tiles.map((t) => t.w)) - Math.min(...tiles.map((t) => t.w))).toBeLessThanOrEqual(1); for (const t of tiles) { expect(t.h).toBeGreaterThanOrEqual(48); expect(t.whole).toBe(true); }
     await page.goto('/devices');
     for (const [name, to] of [['Jam', '/jam'], ['Car mode', '/car']]) await expect(page.locator('.dv-foot').getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute('href', to);
   });

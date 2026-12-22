@@ -67,7 +67,12 @@
                apart at the end. A popover on a PC; at phone width a bottom sheet (kit.css), as the phone's sheets *@
             <div class="account-menu am-more" role="menu" aria-label="More">
                 <div class="am-head"><button class="k-close am-close" role="menuitem" aria-label="Close" title="Close" @onclick="() => open = false"><Icon Name="x" Size="22" /></button><span class="avatar big">@Initial</span><div><b>@Session.DisplayName</b><small>@(Session.Kind == "nas" ? "NAS" : "Jellyfin")@(Session.Jellyfin is not null && Session.Nas is not null ? " and NAS" : "")</small></div></div>
-                @* only your account (3r8, pick A, 22 Dec): Radio and Import live in Library, Jam and Car mode in Devices, the rest in Settings *@
+                @* one row of shortcuts to what has no tab of its own (22 Dec, 4a2); they also stay in Library and Devices, the rest is in Settings *@
+                <div class="am-grid am-quick">
+                    <a role="menuitem" class="k-slot" href="/radio" @onclick="() => open = false"><Icon Name="radio" Size="24" /><span>Radio</span></a>
+                    @if (AppHost.Server) { <a role="menuitem" class="k-slot" href="/jam" @onclick="() => open = false"><Icon Name="jam" Size="24" /><span>Jam</span></a> }
+                    <a role="menuitem" class="k-slot" href="/car" @onclick="() => open = false"><Icon Name="car" Size="24" /><span>Car mode</span></a>
+                </div>
                 @if (AppHost.Server) { <a role="menuitem" class="am-toggle am-account" href="/account" @onclick="() => open = false"><Icon Name="artists" Size="20" /><span><b>Account</b><small>Your details, password and devices</small></span><Icon Name="chevron-right" Size="20" /></a> }
                 @* the player bar or the song's cover in the tabs, one tap here (owner, 7 Dec); the bar's ✕ does it until the next song *@
                 <button type="button" role="menuitemcheckbox" class="am-toggle" aria-checked="@(Player.BarCoverOnly ? "true" : "false")" @onclick="ToggleCoverOnly">

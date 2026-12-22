@@ -4279,18 +4279,21 @@ internal fun AccountAction() {
             open = false
             when (pick) {
                 AccountPick.ACCOUNT -> app.ui.accountOpen = true
+                AccountPick.RADIO -> { nav.nowPlaying = false; nav.push(Screen.Radio) }
+                AccountPick.JAM -> { nav.nowPlaying = false; app.ui.jamOpen = true }
+                AccountPick.CAR -> app.ui.carOpen = true
                 AccountPick.SIGN_OUT -> { app.account.signOut(); app.ui.setLogin("") }
             }
         } }
     }
 }
 
-/** What the picture at the top offers (3r8, pick A, 22 Dec; the web's TopBar.razor): your account only. Radio and Import live in the Library, Jam and
- *  Car mode in Devices, the rest in Settings. */
-enum class AccountPick { ACCOUNT, SIGN_OUT }
+/** What the picture at the top offers (3r8, 22 Dec; the web's TopBar.razor): one row of shortcuts to what has no tab of its own (4a2) and your account.
+ *  They also stay in the Library and Devices; the rest is in Settings. */
+enum class AccountPick { RADIO, JAM, CAR, ACCOUNT, SIGN_OUT }
 
-/** Sign out only when signed in. Pure, unit-tested. */
-fun accountPicks(signedIn: Boolean): List<AccountPick> = if (signedIn) listOf(AccountPick.ACCOUNT, AccountPick.SIGN_OUT) else listOf(AccountPick.ACCOUNT)
+/** A Jam and Sign out only when signed in. Pure, unit-tested. */
+fun accountPicks(signedIn: Boolean): List<AccountPick> = AccountPick.entries.filter { signedIn || (it != AccountPick.JAM && it != AccountPick.SIGN_OUT) }
 
 /** The account menu: a small card under the button, as on the web; a tap outside or Back closes it. */
 @Composable
@@ -4330,6 +4333,21 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
             Box(Modifier.fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .1f)))
             val picks = accountPicks(app.prefs.accountKind.isNotEmpty())
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (pick in picks) {
+                        val (label, glyph) = when (pick) {
+                            AccountPick.RADIO -> "Radio" to Glyph.RADIO
+                            AccountPick.JAM -> (if (app.jam.inJam) "In a Jam" else "Jam") to Glyph.JAM
+                            AccountPick.CAR -> "Car mode" to Glyph.CAR
+                            else -> continue
+                        }
+                        Column(Modifier.weight(1f).lively().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f)).semantics(mergeDescendants = true) { contentDescription = label }
+                            .clickable { onPick(pick) }.padding(horizontal = 4.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)) {
+                            GlyphIcon(glyph, Modifier.size(24.dp), sc.onBg)
+                            KitTxt(label, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold)
+                        }
+                    }
+                }
                 Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f)).semantics(mergeDescendants = true) { contentDescription = "Account" }
                     .clickable { onPick(AccountPick.ACCOUNT) }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlyphIcon(Glyph.ARTIST, Modifier.size(20.dp), sc.onBg)

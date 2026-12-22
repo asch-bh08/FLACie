@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4b3** (owner, 22 Dec ~22:04): So: Workflow: nothing stalls, fails or drags without the Hub saying so and acting on it; progress of each job is clear
 - [ ] **4b2** (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose
 - [ ] **4b1** (owner, 22 Dec ~21:47): So: Phone Home, picked: the version with two short song lines. Changes: no Play button, a tap on the big cover plays what is on it; Shuffle goes where Spin was; Spin is a double tap on the same cover; nothing crowds the cover
 - [ ] **4a7** (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)

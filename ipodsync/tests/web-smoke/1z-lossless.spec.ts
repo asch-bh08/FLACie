@@ -50,5 +50,5 @@ for (const width of [320, 390, 1366])
     expect(over).toEqual([]);
     const h = (await block.locator('select').boundingBox())!.height;
     expect(h, 'big enough to tap').toBeGreaterThanOrEqual(40);
-    if (process.env.SQUAD_SHOT_DIR) await block.screenshot({ path: `${process.env.SQUAD_SHOT_DIR}/lossless-${width}.png` });
+    if (process.env.SQUAD_SHOT_DIR) await block.screenshot({ path: `${process.env.SQUAD_SHOT_DIR}/lossless-${width}.jpg`, type: 'jpeg', quality: 85 });
   });

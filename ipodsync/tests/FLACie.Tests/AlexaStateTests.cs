@@ -304,6 +304,6 @@ public class AlexaReviewFixTests
             Assert.DoesNotContain(alexaUser.RecommendNext([b1.Path], 5), t => t.Artist == "Chems");   // never another account's songs
             Assert.Empty(new SessionAlexaUser(s, null!, null!, null!, (_, _, _, _) => { }).RecommendNext([a1.Path], 5));   // no engine wired: nothing offered
         }
-        finally { Directory.Delete(dir, true); }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }   // (the related-songs cache may still be saving there in the background)
     }
 }

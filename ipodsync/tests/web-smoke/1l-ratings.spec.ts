@@ -43,9 +43,13 @@ async function hold(page: Page) {
 }
 const says = async (page: Page, label: string) => { await openMore(page); await expect(btn(page).locator('.menu-val')).toHaveText(label, { timeout: 15_000 }); await closeMore(page); };
 
+// the mock's songs last 3 s: looped, so the song on is the same one however long the menus take
+const loopSong = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
+
 test.describe.serial('ratings', () => {
   test('stars are set, shown, written to Jellyfin and cleared', async ({ page, request }) => {
     test.setTimeout(120_000);
+    await loopSong(page);
     await signIn(page);
     await playLab(page);
     await hold(page);

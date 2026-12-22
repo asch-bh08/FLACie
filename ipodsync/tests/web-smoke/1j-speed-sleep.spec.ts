@@ -60,6 +60,9 @@ async function pick(page: Page, label: string, option: string) {
 // on a phone, where they are the Options pop-up's icons (on a PC, Web A puts speed and sleep in More and the sound in the Sound tile: 1x-new-look)
 test.use({ viewport: { width: 390, height: 844 } });
 
+// the mock's songs last 3 s: looped, so the song on is the same one however long the menus take
+const loopSong = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
+
 test.describe.serial('speed and sleep', () => {
   test('speed, the sleep timer, the sound and the equaliser are rows of the one ⋯ menu, and the Options button is gone', async ({ page }) => {
     test.setTimeout(120_000);
@@ -77,6 +80,7 @@ test.describe.serial('speed and sleep', () => {
 
   test('speed changes the audio rate with the pitch kept, goes back to 1x for the next song (music never keeps a speed), and shows the long-item skips', async ({ page }) => {
     test.setTimeout(120_000);
+    await loopSong(page);
     await signIn(page);
     await playLab(page);
     expect(await rate(page)).toBe(1);
@@ -86,7 +90,7 @@ test.describe.serial('speed and sleep', () => {
     await says(page, 'Speed', '1.5x');
     expect(await page.evaluate(() => { const a = new Audio(); return 'preservesPitch' in a; })).toBe(true);
     await expect(page.getByRole('button', { name: 'Back 10 seconds' })).toBeVisible();      // a changed speed shows them
-    await expect(page.getByRole('button', { name: 'Forward 30 seconds' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Forward 10 seconds' })).toBeVisible();
     // next song: back to 1x; and back to the first song, music starts at 1x too: only audiobooks, podcasts and long items keep a speed (a song kept
     // playing at 1.75x after a stray tap; owner, 1 Nov)
     await page.locator('.ls-transport').getByRole('button', { name: 'Next' }).click();

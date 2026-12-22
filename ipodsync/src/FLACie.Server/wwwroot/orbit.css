@@ -73,10 +73,11 @@
   /* (it slides with the translate property: "transform: none !important" here, to undo the kit's centring, also cancelled a transform animation,
      so it used to blink in with the generic pop instead. No backdrop blur: blurring the moving dials under a full-height panel every frame made it
      lag as it opened, owner 7 Dec; a near-solid panel instead) */
-  body .topbar .top-account .account-menu.am-more { transform: none !important; position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important; width: min(380px, 92vw) !important; max-height: none !important;
-    margin: 0 !important; padding: 24px 20px !important; border-radius: 22px 0 0 22px !important; border: 0 !important; border-left: 1px solid #f4efe61f !important;
+  body .topbar .top-account .account-menu.am-more { transform: none !important; position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important; width: calc(min(380px, 92vw) + env(safe-area-inset-right, 0px)) !important; max-height: none !important;
+    margin: 0 !important; padding: 24px calc(20px + env(safe-area-inset-right, 0px)) 24px 20px !important; border-radius: 22px 0 0 22px !important; border: 0 !important; border-left: 1px solid #f4efe61f !important;
     background: color-mix(in srgb, var(--surface-2) 97%, transparent) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     box-shadow: -24px 0 60px #0008 !important; overflow-y: auto; z-index: 70 !important; will-change: translate; animation: am-in-side .32s cubic-bezier(.2, .9, .3, 1) both !important; }
+  body .topbar .top-account .account-menu.am-more .am-close { right: calc(12px + env(safe-area-inset-right, 0px)); }   /* (beside a notch, 3q8) */
   body .topbar .top-account .account-menu.am-more.m-ghost { animation: am-out-side .22s cubic-bezier(.4, 0, 1, 1) forwards !important; }
   .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0006; border: 0; animation: am-fade .2s both; }
 }

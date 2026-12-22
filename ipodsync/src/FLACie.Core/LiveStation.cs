@@ -19,7 +19,7 @@ public sealed class LiveStation
 {
     /// <summary>The asker may go ahead this long after the request reached the others' devices (owner: "…").</summary>
     public const long OverrideMs = 20_000;
-    /// <summary>A device not heard from for this long has lost its signal: it does not count ("if they have no signal they wouldn't be able to listen, like DAB").</summary>
+    /// <summary>A device not heard from for this long has lost its signal: it does not count, as a DAB radio without signal hears nothing.</summary>
     public const long LostMs = 15_000;
 
     sealed class Person { public string Name = ""; public long Seen; }

@@ -162,7 +162,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     {
         var key = Matching.MatchKey(title, artist);
         var j = For(s);
-        lock (j.List) return j.List.FirstOrDefault(x => x.Title.Length > 0 && Matching.MatchKey(x.Title, x.Artist) == key);
+        lock (j.List) return j.List.FirstOrDefault(x => x.Title.Length > 0 && x.Key == key);
     }
 
     // ---- the tag under a song: "Downloading · <stage>", "Recently downloaded · 1m ago", "Couldn't download" ----

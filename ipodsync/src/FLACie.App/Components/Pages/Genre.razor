@@ -1,7 +1,7 @@
 @page "/genre/{Name}"
 @attribute [Authorize]
 @inherits UserComponent
-@{ var name = Uri.UnescapeDataString(Name); var songs = Lib.Songs.Where(t => FLACie.Core.GenreParts.Has(t.Genre, name)).ToList(); }
+@{ var name = Uri.UnescapeDataString(Name); var songs = SongsOf(name); }
 @if (songs.Count == 0)
 {
     @if (Session.Loading) { <Skeleton Label="Loading…" /> } else { <EmptyState Glyph="songs" Line="No songs with this genre."><a class="btn" href="/genres">All genres</a></EmptyState> }
@@ -28,6 +28,13 @@ else
 @code {
     [Parameter] public string Name { get; set; } = "";
 
+    // the whole library is gone through once, not at every redraw (3y8, 22 Dec)
+    List<Track> of = []; (Library?, string) ofWhat;
+    List<Track> SongsOf(string genre)
+    {
+        if (!ReferenceEquals(ofWhat.Item1, Lib) || ofWhat.Item2 != genre) { ofWhat = (Lib, genre); of = Lib.Songs.Where(t => FLACie.Core.GenreParts.Has(t.Genre, genre)).ToList(); }
+        return of;
+    }
     [Inject] IJSRuntime Js { get; set; } = default!;
     ElementReference headEl; string? headFor = "";
     // the hero takes the colours of the cover, once per cover, the way Home and the player do
@@ -54,8 +61,6 @@ else
     static string Facts(IReadOnlyList<Track> ts) => string.Join(" · ", new[] { $"{ts.Count} {(ts.Count == 1 ? "song" : "songs")}", Length(ts) }.Where(x => x.Length > 0));
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var n = Uri.UnescapeDataString(Name);
-        var k = Lib.Songs.Where(t => FLACie.Core.GenreParts.Has(t.Genre, n)).Select(t => t.ArtKey).FirstOrDefault(x => x is not null);
-        await Tint(k);
+        await Tint(SongsOf(Uri.UnescapeDataString(Name)).Select(t => t.ArtKey).FirstOrDefault(x => x is not null));
     }
 }

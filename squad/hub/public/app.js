@@ -223,8 +223,8 @@ function drawHome() {
   notes.working(s.accounts.filter((a) => a.state === 'working' && !a.offline).map((a) => [colour(a.id), a.feed ?? []]));
 }
 // Always say what is counted: the owner's asks, not steps or files.
-const share = (g) => `${Math.floor(100 * g.done / Math.max(1, g.done + g.open))}%`;
-const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${share(s.goal.app)}, the Hub and setup ${share({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
+const portion = (g) => `${Math.floor(100 * g.done / Math.max(1, g.done + g.open))}%`;
+const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${portion(s.goal.app)}, the Hub and setup ${portion({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
 let part = null, partKey = '';
 function drawParts() {
   const g = (board?.groups ?? []).map((x) => ({ name: x.name, n: x.items.length })).filter((x) => x.n), key = JSON.stringify([g, part]); if (key === partKey) return; partKey = key;

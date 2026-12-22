@@ -32,6 +32,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 
 /* ---- frame ---- */
 .app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: var(--top) 1fr; min-height: 100%; }
+/* an iPhone on its side: the page keeps clear of the notch and the rounded corners (0 everywhere else; 3q8) */
+.app:not(.frame-full) { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 .rail { position: sticky; top: var(--top); height: calc(100dvh - var(--top)); overflow-y: auto; scrollbar-width: thin; padding: 10px 12px calc(var(--bar) + 14px); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
 .rail a { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px; text-decoration: none; color: var(--dim); font-weight: 600; }
 .rail a:hover { background: var(--surface); color: var(--ink); }
@@ -365,7 +367,7 @@ button.q-row:hover { background: #ffffff12; }
 .top-search { width: 100%; max-width: 680px; justify-self: center; height: 42px; border-radius: 999px; background: var(--surface); padding: 0 8px 0 18px; }
 .top-search:focus-within { background: var(--surface-2); }
 .top-account { justify-self: end; padding-right: 0; }
-.remote-now { left: 0; right: 0; padding: 8px 20px; background: #16161bf2; border-top: 1px solid var(--line); gap: 14px; }
+.remote-now { left: 0; right: 0; padding: 8px calc(20px + env(safe-area-inset-right, 0px)) 8px calc(20px + env(safe-area-inset-left, 0px)); background: #16161bf2; border-top: 1px solid var(--line); gap: 14px; }
 .remote-now > .cover { border-radius: 8px; }
 .rn-text small:first-child { color: var(--accent-text); }
 .rn-controls .btn { background: var(--surface-3); padding: 8px 14px; font-size: 13px; }
@@ -537,7 +539,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .content { width: 100%; max-width: 1800px; margin-inline: auto; }
 /* notches and rounded corners in landscape */
 .player, .rail { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .rail { padding-left: 12px; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .rail { padding-left: 12px; } .app.full .rail { padding-left: calc(12px + env(safe-area-inset-left, 0px)); } }
 /* a phone on its side, or any window that is wide but short: slimmer bars, an icon-only rail, the player in two columns */
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --top: 48px; --bar: 60px; }
@@ -840,7 +842,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
   .app.full .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding-left: 10px; }
   .app.full .top-brand { padding-left: 4px; }
   .app.full .top-burger { display: block; }
-  .app.full .rail { position: fixed; top: var(--top); left: 0; bottom: 0; height: auto; width: 252px; z-index: 60; visibility: hidden; transform: translateX(-104%); box-shadow: none;
+  .app.full .rail { position: fixed; top: var(--top); left: 0; bottom: 0; height: auto; width: calc(252px + env(safe-area-inset-left, 0px)); z-index: 60; visibility: hidden; transform: translateX(-104%); box-shadow: none;
     transition: transform .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, visibility 0s linear .3s; }
   .app.full .remote-now { left: 0; }
   /* the menu is out of the grid (fixed), so the page would fall into the 0-width first column */
@@ -1120,7 +1122,7 @@ body:has(.remote-now.solo) .az-rail { bottom: calc(var(--tabs, 0px) + var(--remo
 /* short windows: the "Listening on" strip slims down to one line of text and its controls */
 @media (max-height: 760px) {
   :root { --remote: 46px; }
-  .remote-now { padding: 4px 16px; gap: 10px; }
+  .remote-now { padding: 4px calc(16px + env(safe-area-inset-right, 0px)) 4px calc(16px + env(safe-area-inset-left, 0px)); gap: 10px; }
   .remote-now > .cover { display: none; }
   .rn-text small:last-child { display: none; }
   .rn-controls .btn { padding: 5px 12px; }
@@ -1458,15 +1460,15 @@ main.content { min-width: 0; }
 
 /* The DJ helper (2g5/2g8): the DJ's headset in a FLACie rounded square at the bottom right, over the player bar; its card opens up out of it. The light
    is a rounded hole in a dimmed page (a huge shadow), gliding between buttons with one smooth ease. */
-.djh { position: fixed; right: 16px; bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 14px); z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.djh { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 14px); z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .djh > * { pointer-events: auto; }
 .djh-btn { position: relative; width: 48px; height: 48px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 22%, #15151c); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 8px 24px #0008; transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .32s, background .3s; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* 3s6, 22 Dec: quiet while the page scrolls or it is left alone; its tap area stays 48 px */
 .djh[data-idle]:not(.open, :hover, :focus-within) .djh-btn { transform: scale(.72); opacity: .38; }
 .djh[data-idle]:not(.open, :hover, :focus-within) .djh-btn::after { content: ""; position: absolute; inset: -10px; }
 .djb-off .djh { display: none; }
-.djb-left .djh { right: auto; left: 16px; align-items: flex-start; } .djb-left .djh-card { transform-origin: bottom left; }
-@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .djb-left .djh { left: calc(var(--rail, 0px) + 16px); } }
+.djb-left .djh { right: auto; left: calc(16px + env(safe-area-inset-left, 0px)); align-items: flex-start; } .djb-left .djh-card { transform-origin: bottom left; }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .djb-left .djh { left: calc(var(--rail, 0px) + 16px + env(safe-area-inset-left, 0px)); } }
 .djh-menu { width: min(280px, calc(100vw - 32px)); display: grid; }
 .djh-menu h2 { margin: 0; padding: 2px 10px 6px; font: 400 24px/1.2 var(--serif, serif); }
 .djh-menu button { min-height: 52px; padding: 0 10px; border: 0; border-radius: 16px; background: none; color: inherit; font: 500 15px var(--k-sans, system-ui, sans-serif); text-align: left; cursor: pointer; }
@@ -1505,7 +1507,7 @@ main.content { min-width: 0; }
 /* holding the chip at the top: one even rounded square grows out of it (owner, 18 Dec, 2g3/2g7/2g9: 232 x 222, 16 from the edges, 66 px buttons);
    the song at its top, then Pause, Shuffle, Repeat and Stop dropping in two by two. The phone's HoldBar.kt ChipHoldPanel is the same. */
 .top-account .scrim.chm-scrim, .chm-scrim { position: fixed; inset: 0; z-index: 8990; background: rgba(0, 0, 0, .45); border: 0; animation: chm-dim .3s ease both; }
-.chm { position: fixed; top: 8px; right: 16px; z-index: 8991; width: 232px; height: 222px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+.chm { position: fixed; top: 8px; right: calc(16px + env(safe-area-inset-right, 0px)); z-index: 8991; width: 232px; height: 222px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px;
   border-radius: 26px; background: rgba(26, 26, 34, .95); border: 1.5px solid color-mix(in srgb, var(--accent, #ff4d6d) 70%, transparent);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .5); transform-origin: 100% 0; animation: chm-grow .38s cubic-bezier(.2, .8, .2, 1) both; }
 .chm-song { display: flex; align-items: center; gap: 8px; min-width: 0; }

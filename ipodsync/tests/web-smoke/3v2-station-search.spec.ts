@@ -1,0 +1,68 @@
+import { test, expect } from '@playwright/test';
+import { signIn } from './sharp-helpers';
+import { setupDone } from './setup-done';
+
+// 3v2 (22 Dec), controls no test pressed: a station's Save, Only songs I have and its other stations; "Did you mean" and a filter's x; Home's New picks.
+test.use({ actionTimeout: 10_000 });
+
+test('a station: each of its stations is saved by itself, and Only songs I have plays', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/radio/station/teststation');
+  const head = page.locator('.radio-station-head h1'), others = page.locator('.radio-others button');
+  await expect(head).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Only songs I have' }).click();
+  await expect(page.locator('.player button[aria-label^="Pause"]').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Save as playlist' }).click();
+  const saved = page.locator('.radio-actions a', { hasText: 'Saved' });
+  await expect(saved).toHaveAttribute('href', /\/playlist\/.+/);
+  await expect(others).toHaveCount(2);
+  const first = await saved.getAttribute('href');
+  await others.nth(1).click();
+  await page.getByRole('button', { name: 'Save as playlist' }).click();   // the other station is not saved yet
+  await expect(saved).toHaveAttribute('href', /\/playlist\/.+/);
+  expect(await saved.getAttribute('href')).not.toBe(first);
+  await others.nth(0).click();
+  await expect(saved).toHaveAttribute('href', first!);
+  await saved.click();
+  await expect(page.locator('.tracks .track').first()).toBeVisible();
+});
+
+test('Did you mean, and a filter taken off by its x', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/songs');
+  const box = page.locator('main input[type="search"], main .x-bar input').first();
+  await box.fill('harbuor');
+  const did = page.locator('.x-did');
+  await expect(did).toBeVisible();
+  const word = (await did.locator('b').innerText()).trim();
+  await did.click();
+  await expect(box).toHaveValue(word);
+  await expect(did).toHaveCount(0);
+  await expect(page.locator('.track').first()).toContainText(new RegExp(word, 'i'));
+  // the filters: one taken off by its own x, the other stays
+  await box.fill('');
+  await page.locator('[aria-controls="x-panel"], .x-filters').first().click();
+  const quick = page.locator('.x-quick .x-qchip');
+  await quick.first().click();
+  const chips = page.locator('.x-chip[aria-label^="Remove filter"]');
+  await expect(chips).toHaveCount(1);
+  await page.locator('.x-quick[aria-label="Decade"] .x-qchip').first().click();
+  await expect(chips).toHaveCount(2);
+  const left = await chips.nth(1).getAttribute('aria-label');
+  await chips.first().click();
+  await expect(chips).toHaveCount(1);
+  await expect(chips.first()).toHaveAttribute('aria-label', left!);
+});
+
+test('Home: New picks brings other ones', async ({ page }) => {
+  await signIn(page);
+  await setupDone(page);
+  await page.goto('/');
+  const b = page.getByRole('button', { name: 'New picks' });
+  // (the first copy of the page is replaced as it goes live: tried again until the button stays)
+  await expect(() => b.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass({ timeout: 20_000 });
+  const now = () => page.locator('.htri-tiles').innerText();
+  const before = await now();
+  await b.click();
+  await expect.poll(now).not.toBe(before);
+});

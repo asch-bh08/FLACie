@@ -199,6 +199,7 @@
         status = sent ? null : $"Couldn’t reach {name}. It’s still playing here.";
         if (sent) Toast.Show($"Playing on {name}", icon: "devices", seconds: 4);
     }
+    int carrying;
     readonly HashSet<string> expanded = [];
     Timer? poll;
     static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -219,7 +220,11 @@
     // a phone's picture key is the phone's own: the song in this library has the one this server knows
     string? ArtOf(WhereState m) => (m.ItemId is { } id ? Lib.ByJellyfinId(id)?.ArtKey : null) ?? (m.Path is { } p ? Lib.ByPath(p)?.ArtKey : null) ?? (m.ArtKey is { } k && k.Contains('~') ? k : null);
 
-    void Reload() => devices = Where.Devices(Session.Id, NowMs);
+    void Reload()
+    {
+        devices = Where.Devices(Session.Id, NowMs);
+        if (filter is not null && devices.All(d => d.DeviceId != filter)) filter = null;   // its last moment is over a day old: all of them again, not an empty list
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -233,12 +238,16 @@
     async Task CarryOn(WhereState m)
     {
         status = "Finding the songs…";
+        var mine = ++carrying;
+        // what this library lacks is asked of Jellyfin together, not one song after the other
+        var asked = new Dictionary<string, Track>();
+        var missing = m.Queue.Where(k => Lib.ByJellyfinId(k) is null && Lib.ByPath(k) is null && !k.Contains('/') && !k.Contains('\\')).Distinct().ToList();
+        if (missing.Count > 0 && Live is { } l) { try { foreach (var (id, t) in await l.Connect.ResolveManyAsync(missing)) asked[id] = t; } catch (Exception) { } }
         var tracks = new List<Track>(); var at = -1;
         for (var i = 0; i < m.Queue.Count; i++)
         {
             var key = m.Queue[i];
-            Track? t = Lib.ByJellyfinId(key) ?? Lib.ByPath(key);
-            if (t is null && Live is { } l && !key.Contains('/') && !key.Contains('\\')) { try { t = await l.Connect.ResolveAsync(key); } catch (Exception) { } }
+            var t = Lib.ByJellyfinId(key) ?? Lib.ByPath(key) ?? asked.GetValueOrDefault(key);
             if (t is null) continue;
             if (i == m.Index) at = tracks.Count;
             tracks.Add(t);
@@ -248,9 +257,11 @@
         {
             Track? t = (m.ItemId is { } id ? Lib.ByJellyfinId(id) : null) ?? (m.Path is { } p ? Lib.ByPath(p) : null);
             if (t is null && m.ItemId is { } id2 && Live is { } l2) { try { t = await l2.Connect.ResolveAsync(id2); } catch (Exception) { } }
+            if (mine != carrying) return;
             if (t is null) { status = $"“{m.Title}” isn't in this library, so it can't play here."; return; }
             tracks.Insert(0, t); at = 0;
         }
+        if (mine != carrying) return;   // another moment was picked while this one's songs were looked up (3v2, 22 Dec: the slower one took the music over)
         // the device still plays: from where it is now, and it is paused (3k1: it began at the last saved second, and both played)
         var there = Live is { } lv ? Handover.StillPlaying(lv.Connect.Sessions, m.DeviceId) : null;
         var newest = devices.FirstOrDefault(d => d.DeviceId == m.DeviceId)?.States.MaxBy(x => x.At)?.Id == m.Id;

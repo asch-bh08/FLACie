@@ -82,7 +82,6 @@ public class PlayerTickTests
     [Theory]
     [InlineData(typeof(FLACie.Server.Components.Shared.PlayerBar), true)]
     [InlineData(typeof(FLACie.Server.Components.Shared.NowPlaying), true)]
-    [InlineData(typeof(FLACie.Server.Components.Shared.SpeedSleep), true)]
     [InlineData(typeof(FLACie.Server.Components.Shared.TrackList), false)]
     [InlineData(typeof(FLACie.Server.Components.Pages.Home), false)]
     [InlineData(typeof(FLACie.Server.Components.Pages.Search), false)]

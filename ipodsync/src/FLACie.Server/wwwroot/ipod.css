@@ -233,8 +233,8 @@
 /* ---------------- the free area, the zoom wrapper and the panel */
 .ipod-area { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; outline: none; overflow: hidden; position: relative; }
 .ipod-fit { display: block; flex: none; }   /* zoom is set by the page script on this wrapper (the page never re-renders its style) */
-.ipod-gear, .ipod-exit { position: fixed; top: 12px; z-index: 30; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.18); background: rgba(20,20,24,.72); color: #e8e8ec; cursor: pointer; backdrop-filter: blur(6px); }
-.ipod-gear { right: 12px; } .ipod-exit { left: 12px; }
+.ipod-gear, .ipod-exit { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 30; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.18); background: rgba(20,20,24,.72); color: #e8e8ec; cursor: pointer; backdrop-filter: blur(6px); }
+.ipod-gear { right: calc(12px + env(safe-area-inset-right, 0px)); } .ipod-exit { left: calc(12px + env(safe-area-inset-left, 0px)); }   /* (clear of an iPhone's notch, 3q8) */
 .ipod-gear:hover, .ipod-exit:hover { background: rgba(70,70,84,.9); }
 .ipod-dock { flex: 0 0 340px; margin-right: -340px; box-sizing: border-box; width: 340px; height: 100%; overflow: auto; padding: 16px 16px 24px; background: rgba(16,16,22,.94); border-left: 1px solid rgba(255,255,255,.1); transition: margin .25s ease, transform .25s ease; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: #e7e8ee; z-index: 20; }
 .ipod-dock.open { margin-right: 0; }

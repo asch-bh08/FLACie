@@ -29,6 +29,7 @@ class WhereReporter(private val app: App, scope: CoroutineScope) {
     private suspend fun tick() {
         val web = FlacieWebClient(app.prefs)
         if (!web.available) return
+        if (com.ipodemu.playback.PrivateSession.on(app.prefs.privateUntil)) return   // where it was is a history of what played (3v2, 22 Dec)
         val body = withContext(Dispatchers.Main) {
             val p = app.player
             val t = p.current ?: return@withContext null

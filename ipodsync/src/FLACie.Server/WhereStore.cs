@@ -228,7 +228,8 @@ public static class WhereApi
         if (body is null || WhereStore.From(body, nowMs) is not { } state) return Results.BadRequest();
         // a phone's id never starts with "web:": those are the browsers this server records itself
         if (state.DeviceId.StartsWith("web:", StringComparison.OrdinalIgnoreCase)) return Results.BadRequest();
-        return Results.Ok(new { kept = store.Record(s.Id, state, nowMs) });
+        // a private session keeps where a device was out as well: it is a history of what played (3v2, 22 Dec)
+        return Results.Ok(new { kept = !s.IsPrivate() && store.Record(s.Id, state, nowMs) });
     }
 
     public static IResult List(WhereStore store, UserSession? s, long nowMs) => s is null ? Results.Unauthorized() : Results.Json(new
@@ -288,7 +289,7 @@ public sealed class WhereSampler(ClientRegistry clients, WhereStore store) : Bac
     public void Sample(long nowMs)
     {
         // two tabs of one browser are one device: the one playing speaks for it
-        foreach (var g in clients.Open.Where(c => c.Player.Current is not null).GroupBy(c => (c.Session.Id, DeviceIdOf(c))))
+        foreach (var g in clients.Open.Where(c => c.Player.Current is not null && !c.Session.IsPrivate()).GroupBy(c => (c.Session.Id, DeviceIdOf(c))))
         {
             var c = g.FirstOrDefault(x => x.Player.Playing) ?? g.First();
             if (Of(c.Player, DeviceIdOf(c), c.Label, nowMs) is { } s) store.Record(c.Session.Id, s, nowMs);

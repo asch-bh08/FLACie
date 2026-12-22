@@ -30,14 +30,22 @@
     mo.observe(document.body, { childList: true, subtree: true, attributes: true });
     const t = setTimeout(() => end(test()), ms);
   });
-  // resolves once the area has changed and then stayed still for `quiet` ms; if nothing changes within `first` ms, or after `max` ms, it resolves anyway
-  const settle = (el, quiet, first, max) => new Promise(res => {
-    let qt = 0, seen = false;
-    const mo = new MutationObserver(() => { seen = true; clearTimeout(qt); qt = setTimeout(end, quiet); });
-    const end = () => { mo.disconnect(); clearTimeout(qt); clearTimeout(cap); clearTimeout(ft); res(); };
-    mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true });
-    const cap = setTimeout(end, max), ft = setTimeout(() => { if (!seen) end(); }, first);
-  });
+  // watches an area from now on; the function it gives resolves once the area has changed and then stayed still for `quiet` ms; if nothing has changed
+  // within `first` ms of asking, or after `max` ms, it resolves anyway. Only what comes and goes counts, not an attribute (a cover that has loaded).
+  // It watches from the press: the new page is often in before the browser has taken its picture of the old one, and was then waited for in vain (3y8)
+  const watch = (el, quiet) => {
+    let at = 0, qt = 0, done = null;
+    const mo = new MutationObserver(() => { at = performance.now(); if (done) { clearTimeout(qt); qt = setTimeout(done, quiet); } });
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    const drop = setTimeout(() => { if (!done) mo.disconnect(); }, 3000);   // (never asked: the browser took no picture)
+    return (first, max) => new Promise(res => {
+      let cap = 0;
+      done = () => { mo.disconnect(); clearTimeout(drop); clearTimeout(qt); clearTimeout(cap); res(); };
+      const since = performance.now() - at;
+      if (at && since >= quiet) return done();
+      qt = setTimeout(done, at ? quiet - since : first); cap = setTimeout(done, max);
+    });
+  };
 
   // a view transition of one kind; the class vt-<kind> on <html> lets the styles name the parts that take part, only while it runs
   const run = (kind, update) => {
@@ -118,6 +126,8 @@
 
   // ---- page changes: around every change of address (a link, NavigationManager, Back / Forward), not the #now-playing that only opens the player ----
   let path = location.pathname, heroFrom = null, heroAt = 0;
+  // the menu's pill slides once the new page is in: measured the moment the page was put in, it made the browser lay the whole page out twice (3y8)
+  let slides = null;
   // Retro (the iPod and its scenes) has its own moving parts, drawn every frame: going into it or out of it is left instant, so its scene is never
   // held behind a snapshot while it starts
   const retro = p => /^\/(retro|ipod)\b/i.test(p);
@@ -130,16 +140,20 @@
     M.slideFrom?.(from);
     if (!vtOK()) { if (on()) arriveAt = performance.now(); return; }
     name(hero, "m-hero");
-    run("page", async () => {
+    const main = document.querySelector("main.content") || document.body, settled = watch(main, 40);
+    slides = [];
+    const vt = run("page", async () => {
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
-      const main = document.querySelector("main.content") || document.body;
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
-      await settle(main, 40, 160, 320);
+      await settled(160, 320);
+      const waiting = slides ?? []; slides = null;
+      for (const a of waiting) if (a[0].isConnected && a[1].isConnected && a[2].isConnected) slide(...a);
       // an album's cover, or a playlist's four-cover square (else its one cover): a playlist opened with no cover flying, unlike an album (owner,
       // 19-20 Dec, 3c8: "…")
       if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible); if (to) name(to, "m-hero"); }
       choreo();   // the new page's parts start arriving as its picture is taken: the new view is live, so they play in it
     });
+    if (!vt) slides = null;
   };
   for (const k of ["pushState", "replaceState"]) {
     const orig = history[k];
@@ -551,7 +565,7 @@
     for (const el of morphs) morph(el);
     if (!M.slideFrom) for (const h of hearts) burst(h);   // (moves.js throws the sparks as it is pressed)
     if (pops.length) popIn(pops);
-    for (const [g, e] of segs) if (e.to && e.from && e.to !== e.from) slide(g, e.from, e.to);
+    for (const [g, e] of segs) if (e.to && e.from && e.to !== e.from) { if (slides) slides.push([g, e.from, e.to]); else slide(g, e.from, e.to); }
     // (an icon's first drawing is not a change: only later ones pop)
     for (const s of svgs) { if (s.__mSeen) pop(s); s.__mSeen = true; }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "aria-selected", "aria-pressed", "aria-checked", "data-dl", "aria-label"] });

@@ -78,6 +78,17 @@ inside the window, so the look and the features are identical to the web. A swit
 (the iPod tools described in `ipodsync/README.md`). The player's data (sign-in keys, caches) lives in `%LOCALAPPDATA%\FLACie\web`; it only listens on
 127.0.0.1 and stops with the app. `ipodsync\tools\build-apps.ps1 -Windows` (and the installer) publishes it into the app folder.
 
+## FLACie on an iPhone or iPad
+
+There is no App Store app. FLACie Web works as one:
+
+1. Open your FLACie address in **Safari** and sign in.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
+3. Open FLACie from its new icon: it fills the screen, without Safari's bars.
+
+Songs are controlled from the lock screen. Loudness is set with the iPhone's own buttons: Safari does not let a page change it, so the volume dial, the fade
+between songs and the evened-out volume do nothing there. Songs cannot be kept offline in the web version.
+
 ## Building
 
 - **Android app:** `cd android && ./gradlew assembleRelease` (JDK 17, Android SDK). See [android/README.md](android/README.md).

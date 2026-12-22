@@ -6,6 +6,10 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4a0** (owner, 22 Dec ~21:09): So: Extra chats on the same accounts: account 1 stays on HS-1, account 3 on the NUC, two chats with helpers on the gaming PC and one on the streaming PC, all at the same time
+- [ ] **3z9** (owner, 22 Dec ~20:58): So: The PC setup finds old phone emulators and Android tools, shows their sizes and removes them after one Y, so only the new tools are left
+- [ ] **3z8** (owner, 22 Dec ~20:49): So: Home on the web: the half-circle selector's list of songs sits awkwardly, uneven with the rest and wasting space (its own scroll bars, buttons on two rows, rows of different heights)
+- [ ] **3z7** (owner, 22 Dec ~20:49): So: Home, web and phone: the cover art itself fades out into the page's background colour (asked before, still not there)
 - [ ] **3z6** (owner, 22 Dec ~20:35): So: Account 1 keeps about 20% of every 5-hour limit free for the managing chat; its weekly limit may be used up, the owner resets it
 - [ ] **3z5** (owner, 22 Dec ~20:34): So: Lyric timing: the early/late buttons scroll out of reach before the next line, the 0.5 s step is too coarse, and synced lyrics should be right without any nudging. Web and phone.
 - [ ] **3z4** (owner, 22 Dec ~20:29): So: The gaming PC and the streaming PC carry the heavy work (about 5 phone emulators between them, web tests, many helpers); a local watchdog restarts accounts at every reset, checks which PCs are on first and decides from that; every 5-hour limit gets used fully

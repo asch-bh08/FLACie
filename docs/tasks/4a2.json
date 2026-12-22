@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "One row of Radio, Jam and Car mode in the profile menu, no more",
-   "web": null,
-   "phone": null
+   "web": "1-pages.spec.ts: the three with their links, one row, equal widths, nothing cut; seen at 390 and 1440",
+   "phone": "AccountMenuTest and a before and after picture on the emulator"
   },
   {
    "name": "Each opens its page and the menu closes",
-   "web": null,
+   "web": "1z-account-panel.spec.ts: Radio opens its page and the panel goes",
    "phone": null
   },
   {
@@ -17,8 +17,8 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "seen at 390 and 1440, 22 Dec",
+   "phone": "before and after pictures seen, same row as the web"
   }
  ]
 }

@@ -22,8 +22,8 @@
   },
   {
    "name": "Several emulators per PC, each run closes only its own",
-   "web": null,
-   "phone": null
+   "web": "run-android.test.mjs 3 of 3 and heavy.test.mjs 4 of 4 on the main PC",
+   "phone": "gaming PC: squad_phone_1:5554 and squad_phone_2:5556 on together beside one already running on 5570, two pictures in 95 s, only their own two closed"
   },
   {
    "name": "One beta at a time across PCs",

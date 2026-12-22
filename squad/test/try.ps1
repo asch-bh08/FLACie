@@ -12,16 +12,20 @@ git fetch -q origin; $head = git rev-parse "origin/$Branch"; if (-not $head) { "
 function Get-Tree($n, $sha) { $d = "C:\wt\try-$n"; if (Test-Path "$d\.git") { git -C $d checkout -q --detach --force $sha } else { git worktree add -q --detach $d $sha }; $d }
 $new = Get-Tree $As $head; "after  $(git log -1 --format='%h %s' $head)"
 $jobs = @()
-$run = { param($dir, $log, $cmd, $vars) foreach ($k in $vars.Keys) { Set-Item "env:$k" $vars[$k] }; Set-Location $dir; cmd /c "$cmd > `"$log`" 2>&1"; "$LASTEXITCODE" }
+$run = { param($dir, $log, $cmd, $vars) foreach ($k in $vars.Keys) { Set-Item "env:$k" $vars[$k] }; Set-Location $dir; cmd /c "($cmd) > `"$log`" 2>&1"; "$LASTEXITCODE" }
 $vars = @{}; foreach ($k in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','ANDROID_AVD_HOME','ANDROID_ADB_SERVER_PORT','DOTNET_ROOT','NUGET_PACKAGES','GRADLE_USER_HOME','PLAYWRIGHT_BROWSERS_PATH','npm_config_cache') { $v = [Environment]::GetEnvironmentVariable($k); if ($v) { $vars[$k] = $v } }
 if ($Specs -and -not (Test-Path "$new\ipodsync\tests\web-smoke\node_modules\@playwright\test")) { Push-Location "$new\ipodsync\tests\web-smoke"; cmd /c "npm ci --no-audit --no-fund --prefer-offline > `"$out\npm.log`" 2>&1"; Pop-Location }
 if ($Specs) { $jobs += Start-Job -Name web -ScriptBlock $run -ArgumentList $new, "$out\web.log", "node squad/test/check.mjs --here $Specs", $vars }
 if ($Unit) { $f = ($Unit -split ' ' | ForEach-Object { "--tests `"*$_`"" }) -join ' '; $jobs += Start-Job -Name unit -ScriptBlock $run -ArgumentList "$new\android", "$out\unit.log", "gradlew.bat :app:testDebugUnitTest $f -q", $vars }
 if ($Page) {
-  # both builds side by side, then the two pictures one after the other
+  # both builds side by side, then the two pictures one after the other: they share the emulator
   $build = 'cd android && gradlew.bat :app:assembleRelease -q'
-  $jobs += Start-Job -Name 'phone after' -ScriptBlock $run -ArgumentList $new, "$out\apk-after.log", "$(if ($Unit) { 'ping -n 3 127.0.0.1 >nul && ' })$build && cd .. && node squad/shots/phone-shot.mjs --page $Page --out $out\phone-after.jpg", $vars
-  if (-not $NoBefore) { $old = Get-Tree 'old' $base; $jobs += Start-Job -Name 'phone before' -ScriptBlock $run -ArgumentList $old, "$out\apk-before.log", "$build && cd .. && node squad/shots/phone-shot.mjs --page $Page --out $out\phone-before.jpg", $vars }
+  $builds = @(Start-Job -Name 'phone build after' -ScriptBlock $run -ArgumentList $new, "$out\apk-after.log", $build, $vars)
+  if (-not $NoBefore) { $old = Get-Tree "$As-old" $base; $builds += Start-Job -Name 'phone build before' -ScriptBlock $run -ArgumentList $old, "$out\apk-before.log", $build, $vars }
+  $builds | Wait-Job | Out-Null; $jobs += $builds
+  $shot = "node squad/shots/phone-shot.mjs --page $Page --out $out\phone"
+  $jobs += Start-Job -Name 'phone picture after' -ScriptBlock $run -ArgumentList $new, "$out\shot-after.log", "$shot-after.jpg", $vars; $jobs[-1] | Wait-Job | Out-Null
+  if (-not $NoBefore) { $jobs += Start-Job -Name 'phone picture before' -ScriptBlock $run -ArgumentList $old, "$out\shot-before.log", "$shot-before.jpg", $vars }
 }
 $bad = 0; $jobs | Wait-Job | Out-Null
 foreach ($j in $jobs) { $c = @(Receive-Job $j)[-1]; $s = [math]::Round(($j.PSEndTime - $j.PSBeginTime).TotalSeconds); "$(if ($c -eq '0') { 'PASS' } else { $bad = 1; 'FAIL' }) $($j.Name) $s s" }

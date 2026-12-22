@@ -410,7 +410,8 @@ export class Runner {
   async sendBoard() {
     if (!this.cfg.can?.includes('board') || !this.boardMoved()) return; this.boardAt = Date.now();
     const r = await run(process.execPath, [path.join(this.cfg.mainRepo, 'squad/board/board-read.mjs')], { env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } });
-    if (r.ok && r.out !== this.board && (await this.call('POST', '/agent/board', r.out)).ok) this.board = r.out;
+    // again every 10 minutes: a Hub that was replaced meanwhile may have read the last one the old way
+    if (r.ok && (r.out !== this.board || Date.now() - this.boardSent > 600000) && (await this.call('POST', '/agent/board', r.out)).ok) { this.board = r.out; this.boardSent = Date.now(); }
   }
   async sendNotes() {
     const tool = path.join(this.cfg.mainRepo ?? '', 'squad/board/notes-read.mjs');

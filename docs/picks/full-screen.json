@@ -65,5 +65,9 @@
    "mockup": "docs/mockups/full-screen/j.html"
   }
  ],
- "recommend": "D"
+ "recommend": "D",
+ "built": {
+  "at": "2026-12-22T14:54:10.566Z",
+  "commit": "0100d5b77"
+ }
 }

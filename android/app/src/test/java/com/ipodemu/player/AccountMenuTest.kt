@@ -11,7 +11,7 @@ class AccountMenuTest {
     // each feature the menu used to hold has its new place
     @Test fun everyFeatureHasAPlace() {
         fun src(f: String) = java.io.File("src/main/java/com/ipodemu/player/$f").readText()
-        for ((file, name) in listOf("Modern.kt" to "LibTile(\"Radio\"", "Modern.kt" to "LibTile(\"Import music\"", "DevicesUi.kt" to "\"Car mode\"", "DevicesUi.kt" to "else \"Jam\"",
+        for ((file, name) in listOf("Modern.kt" to "nav.push(Screen.Radio)", "Modern.kt" to "LibTile(\"Import music\"", "DevicesUi.kt" to "\"Car mode\"", "DevicesUi.kt" to "else \"Jam\"",
             "SettingsUi.kt" to "SettingsIndexRow(Glyph.HEADPHONES, \"Audio test\"", "SettingsUi.kt" to "SettingsIndexRow(Glyph.CASSETTE, \"Retro\"",
             "SettingsUi.kt" to "SettingsIndexRow(Glyph.DOWNLOAD, \"Downloads\"", "SettingsUi.kt" to "SettingsIndexRow(Glyph.GEAR, \"Server admin\""))
             org.junit.Assert.assertTrue("$name in $file", name in src(file))

@@ -78,3 +78,10 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
   html body .content:has(.az-rail) { padding-right: clamp(16px, 4vw, 44px) !important; }
   html body main.content:has(.az-rail) .tracks { padding-right: 0 !important; }
 }
+/* a made list: its own two buttons stay in sight under the row (3r3, 22 Dec), and the line on what is still coming stands under the facts */
+html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { grid-row: 7; grid-column: 1 / -1; margin: 4px 0 0 !important; }
+html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.made-missing { grid-row: 5; grid-column: 1 / -1; }
+@media (min-width: 761px) {
+  html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { grid-column: 2; margin-top: 10px !important; }
+  html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.made-missing { grid-row: 6; grid-column: 2; }
+}

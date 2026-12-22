@@ -2,9 +2,9 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**814 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**808 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 67 % on the web, 58 % on the phone.
+Named in a test: 66 % on the web, 58 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -88,8 +88,6 @@ Part of: Genres
 | Control | How | Test |
 |---|---|---|
 | All genres | open | - |
-| Play | tap | common word |
-| Shuffle | tap | 1c-api |
 
 ## Genres.razor
 
@@ -152,8 +150,6 @@ Part of: Made for you
 | Control | How | Test |
 |---|---|---|
 | Go home | open | - |
-| Play | tap | common word |
-| Shuffle | tap | 1z-made-playlists |
 | Fetch all … | tap | - |
 | Added | open | 1z-made-playlists |
 | Add to my playlists | tap | 1z-made-playlists |
@@ -749,14 +745,6 @@ Part of: Search, Music you do not have yet, Recent searches
 | … Artist | tap | common word |
 | … Album · … | tap | common word |
 | All results for “…” Enter | tap | - |
-
-## ShareButton.razor
-
-Part of: Share as a link
-
-| Control | How | Test |
-|---|---|---|
-| Share (2 places) | tap | 1x-new-look |
 
 ## SharePlaylist.razor
 

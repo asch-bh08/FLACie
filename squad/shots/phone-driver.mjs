@@ -60,6 +60,7 @@ const go = {
   playlist: async () => { await library(); await tap(/^Late night drive/, 300); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
+  audiotest: async () => { await go.settings(); await tap(/^About/); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 900 540 1500 250'); await tap(/^Audio test/); },
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);

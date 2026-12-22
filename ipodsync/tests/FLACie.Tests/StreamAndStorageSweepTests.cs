@@ -64,4 +64,10 @@ public class StreamAndStorageSweepTests : IDisposable
         now = now.AddSeconds(61);
         Assert.Equal(1510, storage.Quick(s).DataBytes);
     }
+
+    [Theory]
+    [InlineData("Song.aiff", true)] [InlineData("Song.AIF", true)] [InlineData("Song.dsf", true)] [InlineData("Song.mpc", true)] [InlineData("Song.wma", true)] [InlineData("Song.ape", true)]
+    [InlineData("Song.flac", false)] [InlineData("Song.mp3", false)] [InlineData("Song.m4a", false)] [InlineData("Song.opus", false)] [InlineData("Song.wav", false)]
+    public void A_format_no_browser_plays_is_converted_and_the_others_are_sent_as_they_are(string file, bool converted) =>
+        Assert.Equal(converted, MediaInfo.NotPlayableInBrowsers.Contains(MediaInfo.FromExtension(file)));
 }

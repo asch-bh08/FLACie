@@ -97,7 +97,7 @@
                     @foreach (var (id, name) in Picks())
                     {
                         var m = id; var at = n++;
-                        <button type="button" class="viz-tile @(m == "rate" ? "rate" : "")" style="--i:@at" data-viz="@m" aria-label="@name" title="@name" @onclick="() => Open(m)" @key="m">
+                        <button type="button" class="viz-tile @(m == "rate" ? "rate" : at == 0 ? "main" : "")" style="--i:@at" data-viz="@m" aria-label="@name" title="@name" @onclick="() => Open(m)" @key="m">
                             @if (m == "rate") { <span class="viz-name">@name</span><i class="viz-rate" style="--w:@(Pct((Info ?? vizInfo)?.BitrateKbps ?? 0, RateMax))%" aria-hidden="true"></i><b>@((Info ?? vizInfo)?.BitrateKbps is > 0 and var kb ? kb + " kbps" : "not known yet")</b> }
                             else { @if (!unavailable) { <canvas aria-hidden="true"></canvas> } <span class="viz-name">@name</span> }
                         </button>
@@ -263,7 +263,7 @@
     [Parameter] public string? Album { get; set; }
 
     // curve = live spectrum, leds = bars, wall = scrolling spectrogram, loud = loudness meter, stereo = phase scope and L/R meters, rate = bit rate
-    string mode = "curve";
+    string mode = "breathe";
     bool wall = true; int n;
     void Open(string m) { wall = false; Pick(m); }
     string? shown; bool unavailable;
@@ -293,6 +293,12 @@
 
     IEnumerable<(string Id, string Name)> Picks()
     {
+        // the five picked on 22 Dec first (3t1), the breathing cover the main one
+        yield return ("breathe", "Breathing cover");
+        yield return ("ribbons", "Ribbons");
+        yield return ("halo", "Round bars");
+        yield return ("hills", "Landscape");
+        yield return ("drops", "Drops");
         yield return ("curve", "Spectrum");
         yield return ("leds", "Visualizer");
         yield return ("wall", "Spectrogram");
@@ -311,10 +317,15 @@
         yield return ("rate", "Bit rate");
     }
 
-    string Title => mode switch { "rate" => "Bit rate", "curve" => "Spectrum", "leds" => "Visualizer", "wall" => "Spectrogram", "loud" => "Loudness", "ring" => "Circle", "scope" => "Waveform", "orbit" => "Orbit", "skyline" => "Skyline", "dust" => "Dust", "bars" => "Bars", "aura" => "Aura", _ => "Stereo" };
+    string Title => mode switch { "rate" => "Bit rate", "curve" => "Spectrum", "leds" => "Visualizer", "wall" => "Spectrogram", "loud" => "Loudness", "ring" => "Circle", "scope" => "Waveform", "orbit" => "Orbit", "skyline" => "Skyline", "dust" => "Dust", "bars" => "Bars", "aura" => "Aura", "breathe" => "Breathing cover", "ribbons" => "Ribbons", "halo" => "Round bars", "hills" => "Landscape", "drops" => "Drops", _ => "Stereo" };
     int SpecRate => (Info ?? vizInfo)?.SampleRateHz ?? 0;
     string Hint => mode switch
     {
+        "breathe" => "The cover itself, with light in its own colours spilling out behind it on every beat.",
+        "ribbons" => "Three ribbons in the cover's colours: the bass, the middle and the highs. Each swells with its part of the song.",
+        "halo" => "Fine bars in a ring round the cover, the bass at the bottom and the highs at the top, tall where the song is loud.",
+        "hills" => "The last few seconds as hills rolling away from you: the newest sound is nearest, the bass in the middle.",
+        "drops" => "Each beat drops a ring on still water. A quiet song stays almost still.",
         "rate" => "How much data each second of the song uses, next to common formats.",
         "curve" => $"How loud each pitch is right now: deep sounds on the left, high sounds on the right, up to half the file's own rate{(SpecRate > 0 ? $" ({(SpecRate / 2000.0).ToString("0.#")} kHz for this one)" : "")}. {(metered == true && SpecRate > 48000 ? "On mobile data it stops at about 24 kHz (the rate your speakers play at) to save a second download: the spectrum of the whole file further down shows all of it. " : "")}A lossless file usually has sound out to the right edge; an MP3 is cut off by its encoder (about 16 kHz at 128 kbps, about 20 kHz at 320 kbps: the dashed line marks it).",
         "leds" => "The song as it plays, deep sounds on the left and high ones on the right.",

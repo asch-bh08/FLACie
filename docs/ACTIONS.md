@@ -2,9 +2,9 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**828 controls on the web, 847 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**827 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 62 % on the web, 59 % on the phone.
+Named in a test: 63 % on the web, 58 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -537,11 +537,10 @@ Part of: Play, pause, next, previous, Seek, Full player, Lyrics, Up next, One or
 | Settings | tap | common word |
 | no words: Press (2 places) | press or drag | - |
 | Pause / Play (3 places) | tap | common word |
-| … Back / Music's back / Ad break / , going back now | tap | 1z-radio-breaks |
-| … Ad break … is back soon Song | tap | common word |
-| Ad break: play a song instead | tap | - |
+| Ad break Play a song | tap | - |
 | no words: Go Artist | tap | - |
 | no words: Go Album | tap | - |
+| … · … Back / Music’s back / Ad break | tap | 1z-radio-breaks |
 | Remove from liked songs / Add to liked songs (2 places) | tap | 1z-clear-buttons |
 | Back to the start of the song (2 places) | tap | - |
 | Carried on from Listen · … | tap | 1z-recognise-rounds |
@@ -932,7 +931,7 @@ Part of: Visualisers, Song info
 | Control | How | Test |
 |---|---|---|
 | kbps / not known yet | tap | 1o-ipod-desk-page |
-| All the visualisers | tap | 1z-viz-wall |
+| All the visualisers | tap | 1z-viz-picked |
 | Previous graph | tap | 1z-car |
 | Next graph | tap | - |
 | Show anyway | tap | 1p-mobile-data |
@@ -1097,7 +1096,7 @@ Part of: Devices, Carry on
 | Control | How | Test |
 |---|---|---|
 | Play here: take over …'s song | tap | - |
-| Send to …: play this device's song there | tap | - |
+| Send to …: play this device's song there | tap | 1z-devices |
 | Previous | tap | common word |
 | Play / Pause | tap | common word |
 | Next | tap | common word |
@@ -1665,13 +1664,17 @@ Part of: Audio test
 
 | Control | How | Test |
 |---|---|---|
-| ■ Stop | tap | - |
+| Frequency, 1 Hz to 44 kHz | drag | - |
 | −1 Hz | tap | - |
 | +1 Hz | tap | - |
 | ½× lower | tap | - |
 | 2× higher | tap | - |
+| Test level | drag | - |
 | no words: TestSlider (2 places) | press or drag | - |
 | no words: Test | tap | - |
+| no words: Line (3 places) | tap | - |
+| no words: Line (3 places) | press or drag | - |
+| Stop | tap | MediaKeysTest |
 
 ## HoldBar.kt
 
@@ -1798,7 +1801,7 @@ Part of: Jam
 | Leave the Jam | tap | - |
 | Start a Jam | tap | - |
 | Look again | tap | - |
-| Join | tap | sweep-jam-android |
+| Join | tap | jam-line-android |
 
 ## JellyfinSetup.kt
 
@@ -1866,11 +1869,10 @@ Part of: Live radio
 | Remove from your stations / Add to your stations | tap | - |
 | no words: StationStar | tap | - |
 | Like | tap | LikedOfflineDefaultTest |
-| Back to the radio / Play a song instead | tap | - |
 
 ## LivingSleeve.kt
 
-Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics, Visualisers, One or two columns
+Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics, Visualisers, One or two columns, Live radio
 
 | Control | How | Test |
 |---|---|---|
@@ -1878,6 +1880,8 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | One column / Side by side | tap | - |
 | Settings (2 places) | tap | common word |
 | Retro (2 places) | tap | PhoneFitTest |
+| Music’s back · / Ad break · | tap | - |
+| Ad break | tap | LiveRadioTest |
 | More options | tap | smoke-android |
 | Lyrics early | tap | - |
 | Lyrics late | tap | - |
@@ -1898,7 +1902,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Never pick this song | tap | - |
 | Rate… | tap | JellyfinGateTest |
 | The DJ and this song… | tap | - |
-| Make a version… | tap | RemixItemTest |
+| Make a version | tap | VersionSoundTest |
 | ✦ Hi-Res version… | tap | - |
 | Fix the match… | tap | SongMenuGroupsTest |
 | Volume… | tap | LevelDefaultTest |
@@ -1947,11 +1951,25 @@ Part of: Sign in
 
 | Control | How | Test |
 |---|---|---|
-| Back (3 places) | tap | common word |
-| Allow access and start | tap | - |
-| Start without access | tap | - |
-| Checking… / Sign in | tap | RecogniseTest |
-| no words: LoginChoice | tap | - |
+| Sign in with a NAS | tap | - |
+| Music on this phone | tap | - |
+| Its address / Or type its address | type | - |
+| Address (2 places) | type | JellyfinDiscoveryTest |
+| Username (2 places) | type | - |
+| Password (2 places) | type | - |
+| Shared folder | type | - |
+| Folder inside it, if there is one | type | - |
+| Back | tap | common word |
+| no words: siPress | tap | - |
+
+## MakeVersionUi.kt
+
+Part of: Versions of a song
+
+| Control | How | Test |
+|---|---|---|
+| Pause / Play | tap | common word |
+| no words: keep (2 places) | tap | - |
 
 ## MiniDock.kt
 
@@ -2062,7 +2080,7 @@ Part of: Offline music
 | Download now on mobile data (2 places) | tap | - |
 | Try the failed ones again | tap | - |
 | Remove (2 places) | tap | common word |
-| Keep it (3 places) | tap | stations-android |
+| Keep it (4 places) | tap | stations-android |
 | Remove all downloads (2 places) | tap | - |
 | Remove all (2 places) | tap | - |
 | Keep them (2 places) | tap | - |
@@ -2071,6 +2089,7 @@ Part of: Offline music
 | Remove download | tap | - |
 | Download liked songs automatically | tap | - |
 | Try again | tap | WordsTest |
+| Remove / Stop and remove | tap | - |
 | Stop and remove / Remove | tap | - |
 | no words: shelfRow (2 places) | tap | - |
 | no words: KeepNewSongsSwitch | tap | - |
@@ -2112,7 +2131,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Rate… | tap | JellyfinGateTest |
 | The DJ and this song… | tap | - |
 | ✦ Hi-Res version… (2 places) | tap | - |
-| Make a version… | tap | RemixItemTest |
+| Make a version | tap | VersionSoundTest |
 | Fix the match… | tap | SongMenuGroupsTest |
 | Get Hi-Res (2 places) | tap | - |
 | Cancel (5 places) | tap | common word |
@@ -2302,16 +2321,6 @@ Part of: What's this song?
 | no words: OtherVersions | tap | - |
 | no words: Guesses | tap | - |
 
-## RemixUi.kt
-
-Part of: Versions of a song
-
-| Control | How | Test |
-|---|---|---|
-| Close (2 places) | tap | common word |
-| Preview (10 seconds) | tap | - |
-| Make it | tap | - |
-
 ## RemoteUi.kt
 
 Part of: Remote control
@@ -2320,6 +2329,14 @@ Part of: Remote control
 |---|---|---|
 | Open Devices | tap | - |
 | Open Now Playing on … | tap | - |
+
+## Says.kt
+
+Part of: many pages (a shared piece)
+
+| Control | How | Test |
+|---|---|---|
+| no words: SaysChip | tap | - |
 
 ## SettingsUi.kt
 
@@ -2536,7 +2553,7 @@ Part of: Together
 | Control | How | Test |
 |---|---|---|
 | Join | tap | JellyfinGatePermitTest |
-| Start a jam | tap | sweep-jam-android |
+| Start a jam | tap | jam-line-android |
 | Live stations | tap | stations-android |
 | no words: TogetherScreen | tap | - |
 | no words: TogetherTile | tap | - |

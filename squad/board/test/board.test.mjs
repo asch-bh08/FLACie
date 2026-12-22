@@ -164,3 +164,9 @@ test('claim: refusals, takeover, list', async () => {
   assert.equal((await claim('c2', 'takeover', 'a2', 'account-1', 'x;y')).code, 1);
   assert.equal((await claim('c2', 'release', 'a2')).out, 'RELEASED a2');
 });
+
+test('the percentage counts only the new goal, and only real work (22 Dec)', async () => {
+  const { goalOf } = await import('../board-read.mjs');
+  const closed = ['- [x] **3r8** [DONE: by a2, live] x', '- [x] **3o8** [DONE: live] older', '- [x] **3q3** [DONE: decision, carried out] x', '- [x] **3u5** [DONE: joined into 3y8] x', '- [x] **1z9** [DONE: live] old'];
+  assert.deepEqual(goalOf(['3y8', '3o9', '3o3', '3p0', '2c9'], closed), { open: 2, done: 1, app: { open: 2, done: 1 } });
+});

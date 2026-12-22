@@ -90,7 +90,7 @@ export const FEATURES = {
     ['Names said right', 'Checks how artists and songs are pronounced', 'job:DjPronounceJob + api:/api/dj/test', 'DjPanelUi:"Device voice', 'the check runs on the server for both'],
   ],
   'Radio and together': [
-    ['Live radio', 'Real stations, with the song name; heart it; a song instead of the ad break; comes back by itself after a drop', 'page:/radio + LiveHeart:Add the song to liked songs + api:/api/radio', 'screen:Radio + LiveRadioUi:"Play a song instead'],
+    ['Live radio', 'Real stations, with the song name; heart it; a song instead of the ad break; comes back by itself after a drop', 'page:/radio + LiveHeart:Add the song to liked songs + api:/api/radio', 'screen:Radio + LivingSleeve:"Play a song instead'],
     ['Radio from a song or artist', 'An endless mix', 'page:/radio/station/{Seed}', 'screen:RadioStation'],
     ['Stations from your music', 'Everyone can tune in, vote to skip', 'page:/stations + api:/api/stations + StationAskCard:Skip it', 'screen:Stations + StationsUi:"Join everyone'],
     ['Jam', 'Listen together, one queue', 'page:/jam', 'screen:Jam'],
@@ -122,7 +122,7 @@ export const FEATURES = {
     ['Lossless upgrades', 'Old lossy songs replaced at night, a few a day', 'Admin:lossless + job:LibraryUpgradePass', null, 'by design: the server does it; set in Server admin'],
   ],
   'Extras': [
-    ['Versions of a song', 'Slowed, sped up and more, made for you', 'MakeVersionSheet:Pick a version + api:/api/remix + api:/api/remixes', 'RemixUi:"Make it'],
+    ['Versions of a song', 'Slowed, sped up and more, made for you', 'MakeVersionSheet:Pick a version + api:/api/remix + api:/api/remixes', 'MakeVersionUi:"Pick a version'],
     ['Audio test', 'Left and right, tones, sweep, for headphones', 'page:/headphones', 'screen:Headphones'],
     ['Retro', 'Classic players: iPod, hi-fi, boombox, car, MiniDisc and the desk', 'page:/retro + page:/ipod + RetroBoombox: + RetroCar: + RetroDiscman: + RetroHifi: + RetroMinidisc: + api:/desk', 'RetroActivity: + IpodPicker:"Modern theme'],
   ],
@@ -152,5 +152,5 @@ export const PARTS = {
   DeskPreamp: 'Retro', IpodTouchOs: 'Retro',
   AccountUi: 'Account', AccountCatcher: 'Account', DesignI: 'shared', DeviceFrame: 'Retro', DownloadsUi: 'Fetch missing music', ExploreChips: 'Explore', Focus: 'shared', FullPageUi: 'shared', Gestures: 'Swipes', HeadphoneTestUi: 'Audio test', HoldBar: 'Player at the top',
   HomeAllUi: 'See all of a row', JamUi: 'Jam', Kit: 'shared', LidarrSetup: 'Fetch missing music', Modern: 'Library page', PermissionUi: 'Sign in', PlaylistLookUi: 'Playlists', PopLook: 'shared', RadioUi: 'Live radio',
-  ShelfUi: 'Home', ShelfHead: 'Home', SleepTimerUi: 'Sleep timer', Snack: 'shared', SureTap: 'shared', SyncSetup: 'iPod sync', TogetherUi: 'Together',
+  ShelfUi: 'Home', ShelfHead: 'Home', SleepTimerUi: 'Sleep timer', Snack: 'shared', Says: 'shared', LiveRadioUi: 'Live radio', SureTap: 'shared', SyncSetup: 'iPod sync', TogetherUi: 'Together',
 };

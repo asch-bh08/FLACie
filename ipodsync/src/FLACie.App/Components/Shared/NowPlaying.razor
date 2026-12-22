@@ -57,27 +57,7 @@
                         }
                         else { <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" /> }
                         @if (LiveRadio.IsLive(t)) { <span class="np-live-tag" aria-hidden="true"><i></i>LIVE</span> }
-                        @* your song over a station's adverts, said in the picture itself (owner, 17 Dec, 1y0 "…", 1y2 "…");
-                           a tap on it is the way back (Up next has it as a button too) *@
-                        else if (Player.BreakOn is { } bc)
-                        {
-                            <span class="np-cover-break" aria-hidden="true" title="Back to the radio" @onclick="() => BackToStation(bc)" @onclick:stopPropagation="true"><span class="cb-in">
-                                <span class="cb-logo">@StationLogo(bc)</span>
-                                <span class="cb-words"><b>@(Player.BreakEnding ? "Music's back" : "Ad break")</b><small>@LiveRadio.SpokenName(bc.Title)@(Player.BreakEnding ? ", going back now" : " is back soon")</small></span>
-                                <span class="cb-go"><Icon Name="radio" Size="18" /><span>Back</span></span>
-                            </span></span>
-                        }
-                        @* back on the station by your own choice while its adverts are still on: it says so, and a tap puts the song back (owner, 17 Dec, 2a3) *@
-                        @if (Player.AdvertsOn is { } ao)
-                        {
-                            <span class="np-cover-break" aria-hidden="true" title="Play a song instead" @onclick="Player.AskCover" @onclick:stopPropagation="true"><span class="cb-in">
-                                <span class="cb-logo">@StationLogo(ao)</span>
-                                <span class="cb-words"><b>Ad break</b><small>@LiveRadio.SpokenName(ao.Title) is back soon</small></span>
-                                <span class="cb-go"><Icon Name="note" Size="18" /><span>Song</span></span>
-                            </span></span>
-                        }
                     </button>
-                    @if (Player.AdvertsOn is not null) { <button type="button" class="sr-only" @onclick="Player.AskCover">Ad break: play a song instead</button> }
                     <DjCaption Text="@Player.DjCaption" Class="np-dj-caption" />
                 </div>
                 <div class="ls-title">
@@ -106,6 +86,8 @@
                                 <h2 class="np-live-song">@t.Title</h2>
                                 <p class="ls-artist">@t.Artist</p>
                             }
+                            @* back on the station by your own choice while its adverts are still on: the chip says so, and a tap puts the song back *@
+                            <span class="ls-chips" data-says><Says Chip="true">@if (Player.AdvertsOn is not null) { <button type="button" class="badge ls-chip says stays" @onclick="Player.AskCover" title="Play a song instead"><Icon Name="radio" Size="16" Weight="2.2" /><span>Ad break</span><b>Play a song</b></button> }</Says></span>
                         }
                         else {
                         @if (Player.BreakOn is { } bo) { <p class="sr-only" role="status">@LiveRadio.BreakWords(bo.Title, Player.BreakEnding) This is your own song until its music is back.</p> }
@@ -115,12 +97,18 @@
                             <p class="ls-artist"><a href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true">@t.Artist</a>@if (AlbumOf(t).Length > 0) { <span class="ls-album"> · <a href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true">@AlbumOf(t)</a></span> }</p>
                             @* the artist has its line to itself; under it one chip for the file with the sound-wave mark: what it is (or Hi-Res) and its sampling, nothing
                                until this song's own facts are in, and no source word (3t2) *@
-                            <span class="ls-chips">
+                            <span class="ls-chips" data-says>
+                                <Says Chip="true">
+                                @* your song over a station's adverts: the chip says so while they last, and a tap on it is the way back (Up next has it as a button too) *@
+                                @if (Player.BreakOn is { } bc) { <button type="button" class="badge ls-chip says stays" @onclick="() => BackToStation(bc)" title="Back to the radio"><Icon Name="radio" Size="16" Weight="2.2" /><span>@(Player.BreakEnding ? "Music’s back" : "Ad break") · @LiveRadio.SpokenName(bc.Title)</span><b>Back</b></button> }
+                                else {
                                 @if (t.Source == TrackSource.Cloud) { <span class="badge cloud ls-chip">@StreamLabel.Of(t)</span> }
                                 @if (shownInfo is { Format.Length: > 0 } fi)
                                 {
                                     <span class="badge fmt ls-chip @(fi.HiRes ? "hires" : "")"><Icon Name="wave" Size="13" Weight="2.2" /><span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span>@if (shownInfo is { Sampling.Length: > 0 } si) { <span class="ls-chip-dim">@si.Sampling</span> }</span>
                                 }
+                                }
+                                </Says>
                             </span>
                         </div>
                         <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" Class="np-dl" />

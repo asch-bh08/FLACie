@@ -418,6 +418,8 @@ test.describe.serial('download tags', () => {
 
     // the transfer ends: the same song now says it was downloaded
     state.release = true; state.bytes = 0;
+    // and the bar's second line says so for a moment (22 Dec, 3s5)
+    await expect(page.locator('.player .bar-text .says')).toHaveText('Downloaded “Lantern 12”', { timeout: 60_000 });
     await expect(page.locator('.bar-text .dl-tag')).toHaveText(RECENT, { timeout: 60_000 });
     await expect(page.locator('.bar-text .dl-tag')).toHaveText(/^Recently downloaded · (just now|\d+s ago)$/);
     // asked of the file mover with the keys the user saved, and filed as "Artist - Title [Hi-Res].flac"

@@ -12,6 +12,11 @@ import java.net.URLEncoder
 
 class LyricLine(val timeMs: Long, val text: String)
 
+/** A line with each word's own time (3t1): start, end, start, end... in ms into the song, two numbers a word between spaces; null: the line lights up whole. */
+class SungLine(val timeMs: Long, val text: String, words: LongArray?) {
+    val words: LongArray? = words?.takeIf { it.isNotEmpty() && it.size == 2 * Regex("\\S+").findAll(text).count() }
+}
+
 /** [synced] = every line has a timestamp (karaoke-style highlighting); otherwise plain text. [alts]: other timings of the same song on LRCLIB, as
  *  shifts from these lines in ms ([LyricsTiming]), offered beside the lyrics. */
 class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: String, val alts: List<Long> = emptyList()) {
@@ -153,6 +158,24 @@ class LyricsProvider(private val app: App) {
                 val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }
                 val apart = if (theirs.isEmpty()) 0L else LyricsTiming.shift(own.lines, theirs) ?: return null
                 Triple(apart + o.optLong("offset"), false, null)
+            } finally { c.disconnect() }
+        } catch (_: Exception) { null }
+    }
+
+    /** The song's lines with each word's time, once FLACie Web has found them and heard them to be right in this recording (3t1; asking makes it look, once):
+     *  in the song's own time, nothing to add. Empty until then, or when there are none; null when it can't be asked. */
+    fun serverWords(t: Track): List<SungLine>? {
+        val p = app.prefs
+        if (p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
+        return try {
+            val c = URL(p.flacieWebUrl.trimEnd('/') + "/api/lyrics-sync?p=" + enc(t.path)).openConnection() as HttpURLConnection
+            c.connectTimeout = 5_000; c.readTimeout = 15_000
+            c.setRequestProperty("X-Emby-Token", p.accountToken)
+            c.setRequestProperty("X-Jellyfin-Server", p.accountServer.trimEnd('/'))
+            try {
+                if (c.responseCode != 200) return null
+                val arr = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONArray("words") ?: return emptyList()
+                List(arr.length()) { i -> arr.getJSONObject(i).let { o -> SungLine(o.optLong("t"), o.optString("text"), o.optJSONArray("w")?.let { w -> LongArray(w.length()) { w.getLong(it) } }) } }
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }

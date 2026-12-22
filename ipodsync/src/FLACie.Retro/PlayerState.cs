@@ -740,6 +740,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     [JSInvokable] public async Task OnStreamProblem(string why, string next)
     {
         var title = Current?.Title;
+        if (why == "slow") { if (Playing) Problem?.Invoke("Weak signal: waiting for the music"); return; }
         // a song that failed to load every time it was asked for (not a Jellyfin that went quiet): said, then skipped. It used to be skipped without a
         // word, so a song that never started looked like the player jumping ahead by itself (owner, 25 Nov)
         if (why == "play" && next == "skip") { Problem?.Invoke(title is null ? "A song wouldn't play, so it was skipped" : $"“{title}” wouldn't play, so it was skipped"); await OnEnded(); return; }

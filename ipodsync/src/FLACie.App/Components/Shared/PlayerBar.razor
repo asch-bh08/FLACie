@@ -24,11 +24,11 @@
                 {
                     @* live radio (owner, 13 Dec: "…"): the song on air with its cover, a LIVE badge, the station under it *@
                     <Cover @key="@(liveArt ?? Art.KeyFor(t))" ArtKey="@(liveArt ?? Art.KeyFor(t))" Station="@(liveArt is null ? LiveRadio.NameOf(t) : null)" Size="52" Eager="true" />
-                    <span class="bar-text"><b>@(liveNow is { } ln ? ln.Title : liveSays ?? t.Title)</b><small><span class="bar-live"><i></i>LIVE</span> @(liveNow is { Artist.Length: > 0 } la ? la.Artist + " · " + t.Title : liveNow is null && liveSays is null ? "On air" : t.Title)</small></span>
+                    <span class="bar-text" data-says><b>@(liveNow is { } ln ? ln.Title : liveSays ?? t.Title)</b><Says><small><span class="bar-live"><i></i>LIVE</span> @(liveNow is { Artist.Length: > 0 } la ? la.Artist + " · " + t.Title : liveNow is null && liveSays is null ? "On air" : t.Title)</small></Says></span>
                 }
                 else {
                 <Cover ArtKey="@(Art.KeyFor(t))" Size="52" Eager="true" />
-                <span class="bar-text"><b>@Title(Lib.DisplayTitle(t))</b><small>@if (Player.BreakOn is { } bo) { <span class="bar-live ad-break">AD BREAK</span> @(LiveRadio.SpokenName(bo.Title) + (Player.BreakEnding ? " is back · " : " back soon · ")) }@if (StationPlayer.For(Player).Now is { } sn) { <span class="bar-live"><i></i>LIVE</span> @(sn.Name + " · ") }@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span>
+                <span class="bar-text" data-says><b>@Title(Lib.DisplayTitle(t))</b><Says>@if (Player.BreakOn is { } bo) { <span class="says ad-break"><Icon Name="radio" Size="16" Weight="2.2" /><span>@(Player.BreakEnding ? "Music’s back" : "Ad break") · @LiveRadio.SpokenName(bo.Title)</span></span> } else { <small>@if (StationPlayer.For(Player).Now is { } sn) { <span class="bar-live"><i></i>LIVE</span> @(sn.Name + " · ") }@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }}<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></Says></span>
                 }
             </button>
             <div class="bar-controls">
@@ -210,6 +210,7 @@
         Player.PageControl = async (what, arg) => { string? say = null; await InvokeAsync(async () => say = await PageControlAsync(what, arg)); return say; };
         Player.DjAskSaid += OnDjSaid;
         Player.Problem += OnProblem;
+        Session.NewsCame += OnNews;
         Player.CoverAsked += OnCoverAsked;
     }
     [Inject] Toasts DjToast { get; set; } = default!;
@@ -217,6 +218,8 @@
     void OnDjSaid(string line) => _ = InvokeAsync(() => DjToast.Show(line));
     // the music itself failed (Jellyfin did not answer a song): said as a warning, long enough to read
     void OnProblem(string line) => _ = InvokeAsync(() => DjToast.Show(line, warn: true, seconds: 8));
+    // something finished in the background (a download, a better copy of what plays): 3s5
+    void OnNews(UserSession.News n) { if (n.SongKey is null || Player.Current is { } on && Matching.MatchKey(on) == n.SongKey) _ = InvokeAsync(() => DjToast.Show(n.Text, icon: n.Icon, seconds: 4)); }
     NowPlaying? full;
     [Inject] Sharing DjShare { get; set; } = default!;
     [Inject] JellyfinClient DjRateJf { get; set; } = default!;
@@ -469,7 +472,7 @@
         var url = AppHost.DjLine?.Invoke(text);
         _ = InvokeAsync(async () => { DjToast.Show(text); try { await PageJs.InvokeVoidAsync("flacie.djPlay", url, text, url is null, 0, 0); } catch (Exception) { } });
     }
-    public override void Dispose() { liveTimer?.Dispose(); barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
+    public override void Dispose() { liveTimer?.Dispose(); if (Session is not null) Session.NewsCame -= OnNews; barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Player.Current is { } cur)

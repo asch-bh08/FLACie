@@ -191,14 +191,21 @@ private var cutLabel = ""
 
 /** The graphs in the web's order (TrackInfoPanel.razor Picks), the same for every song. */
 internal fun infoGraphs(kbps: Int, channels: Int): List<Pair<String, String>> = buildList {
+    // the five picked on 22 Dec first (3t1), the breathing cover the main one
+    add("breathe" to "Breathing cover"); add("ribbons" to "Ribbons"); add("halo" to "Round bars"); add("hills" to "Landscape"); add("drops" to "Drops")
     add("curve" to "Spectrum"); add("leds" to "Visualizer"); add("wall" to "Spectrogram"); add("loud" to "Loudness"); add("ring" to "Circle"); add("scope" to "Waveform"); add("orbit" to "Orbit"); add("skyline" to "Skyline"); add("dust" to "Dust"); add("bars" to "Bars"); add("aura" to "Aura")
     add("stereo" to if (channels == 1) "Mono" else "Stereo")
     add("rate" to "Bit rate")
 }
 
-private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curve" -> "Spectrum"; "leds" -> "Visualizer"; "wall" -> "Spectrogram"; "loud" -> "Loudness"; "ring" -> "Circle"; "scope" -> "Waveform"; "orbit" -> "Orbit"; "skyline" -> "Skyline"; "dust" -> "Dust"; "bars" -> "Bars"; "aura" -> "Aura"; else -> "Stereo" }
+private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curve" -> "Spectrum"; "leds" -> "Visualizer"; "wall" -> "Spectrogram"; "loud" -> "Loudness"; "ring" -> "Circle"; "scope" -> "Waveform"; "orbit" -> "Orbit"; "skyline" -> "Skyline"; "dust" -> "Dust"; "bars" -> "Bars"; "aura" -> "Aura"; "breathe" -> "Breathing cover"; "ribbons" -> "Ribbons"; "halo" -> "Round bars"; "hills" -> "Landscape"; "drops" -> "Drops"; else -> "Stereo" }
 
 private fun hint(mode: String, sampleRate: Int = 0) = when (mode) {
+    "breathe" -> "The cover itself, with light in its own colours spilling out behind it on every beat."
+    "ribbons" -> "Three ribbons in the cover's colours: the bass, the middle and the highs. Each swells with its part of the song."
+    "halo" -> "Fine bars in a ring round the cover, the bass at the bottom and the highs at the top, tall where the song is loud."
+    "hills" -> "The last few seconds as hills rolling away from you: the newest sound is nearest, the bass in the middle."
+    "drops" -> "Each beat drops a ring on still water. A quiet song stays almost still."
     "rate" -> "How much data each second of the song uses, next to common formats."
     "curve" -> "How loud each pitch is right now: deep sounds on the left, high sounds on the right, up to ${if (sampleRate > 0) "%.1f".format(sampleRate / 2000.0) else "22"} kHz (half this file's sample rate). A lossless file usually has sound out to the right edge; an MP3 is cut off by its encoder (about 16 kHz at 128 kbps, about 20 kHz at 320 kbps: the dashed line marks it)."
     "leds" -> "The song as it plays, deep sounds on the left and high ones on the right."
@@ -236,7 +243,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     val accent = tint ?: sc.accent
     val toneC = tone ?: Color(0xFF24525A)
     val groundC = ground ?: Color(0xFF101416)
-    var mode by rememberSaveable { mutableStateOf("curve") }
+    var mode by rememberSaveable { mutableStateOf("breathe") }
     var full by rememberSaveable { mutableStateOf(false) }
     val info = rememberAudioInfo(app, t)
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -247,7 +254,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     cutHz = if (info.codec.equals("MP3", true) && info.kbps > 0) (if (info.kbps <= 96) 15000 else if (info.kbps <= 128) 16000 else if (info.kbps <= 160) 17500 else if (info.kbps <= 192) 19000 else if (info.kbps <= 256) 20000 else 20500) else 16000
     cutLabel = if (info.codec.equals("MP3", true) && info.kbps > 0) "${info.kbps} kbps MP3 usually ends here" else "MP3 usually ends here"
     val graphs = infoGraphs(info.kbps, info.channels)
-    if (graphs.none { it.first == mode }) mode = "curve"
+    if (graphs.none { it.first == mode }) mode = "breathe"
     if (part == "viz") {
         // the page of their own: the wall, then the chosen one (full screen opens on the same one, and the page follows where it is left)
         val own = remember { VizPick(null, false) }; val pick = LocalVizPick.current ?: own
@@ -361,7 +368,7 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
         if (h > 80.dp) Box(Modifier.fillMaxWidth().height(h).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .72f) / .28f).coerceIn(0f, 1f) }
             // the graphs with numbers get room at both sides so none is cut by the screen's edge (owner, 18 Dec, 2h5: Loudness "…"); Dust and Aura are pictures and stay edge to edge
             .padding(top = if (mode == "dust" || mode == "aura") 0.dp else 120.dp)
-            .padding(horizontal = if (mode == "dust" || mode == "aura") 0.dp else GRAPH_SIDE.dp)) { LiveGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
+            .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { LiveGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
     }
 }
 
@@ -380,14 +387,15 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Bit rate is a line across the whole row, as on the web (owner, 18 Dec, 2h5: "…")
-                items(graphs.size, key = { graphs[it].first }, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(if (graphs[it].first == "rate") maxLineSpan else 1) }) { i ->
+                items(graphs.size, key = { graphs[it].first }, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(if (graphs[it].first == "rate") maxLineSpan else if (it == 0) 2 else 1) }) { i ->
                     val (id, label) = graphs[i]
+                    val high = if (i == 0) tileH * 1.5f else tileH   // the main one, bigger
                     val shape = RoundedCornerShape(18.dp)
                     if (id == "rate") { Box(Modifier.vizIn(i)) { RateLine(info.kbps, label, accent, groundC) { pick.graph = id } }; return@items }
                     // they rise onto the wall one after another, as the web's cards (VizIn)
-                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
+                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(high).clip(shape).background(groundC.copy(alpha = .55f))
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
-                        Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
+                        Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, high - 22.dp, accent, toneC, groundC, small = true) }
                         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
                     }
                 }
@@ -764,7 +772,11 @@ private fun RateLine(kbps: Int, label: String, accent: Color, groundC: Color, on
 // dust's colours come from the cover (Dust.palette, 2e6); the three rounds a speck is drawn with
 private val DUST_WIDTH = floatArrayOf(.8f, .45f, .2f); private val DUST_ALPHA = floatArrayOf(.08f, .22f, .95f)
 
-private class GraphState {
+internal class GraphState {
+    // how many sixtieths of a second since the last drawing (VizMotion), and what the five picked ones remember (VizMore.kt)
+    private var stepNs = 0L; val more = VizMemory()
+    fun step(ns: Long): Float { val k = if (stepNs == 0L) 1f else ((ns - stepNs) / 16_666_667f).coerceIn(0f, 6f); stepNs = ns; return k }
+
     // dust's colours for the cover's accent they were made from (worked out once per cover, not per frame)
     var dustFor = 0; var dustGlow = IntArray(4); var dustCore = IntArray(4)
     // the waveform's line, kept and refilled each frame (a new Path every frame, 120 a second on the Fold, was garbage mid-animation)
@@ -847,22 +859,28 @@ internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, h
         while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) androidx.compose.runtime.withFrameNanos { ns -> if (!small || ns - frameNs > 30_000_000L) frameNs = ns }   // (the wall's: 30 a second)
     }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val (art, pal) = rememberVizLook(accent, mode == "breathe" || mode == "halo", small)
     val paint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = try { androidx.core.content.res.ResourcesCompat.getFont(ctx, com.ipodemu.R.font.dm_mono_medium) } catch (_: Exception) { android.graphics.Typeface.MONOSPACE } }
     }
     Canvas(Modifier.fillMaxWidth().height(height)) {
         @Suppress("UNUSED_EXPRESSION") frameNs
-        val g = Gfx(this, paint, accent, tone, ground, analysis, state, frameNs, playing && analysis.active, small)
+        val g = Gfx(this, paint, accent, tone, ground, analysis, state, frameNs, playing && analysis.active, small, pal, art)
         when (mode) {
-            "curve" -> g.curve(); "leds" -> g.leds(); "wall" -> g.wall(); "loud" -> g.loud(); "ring" -> g.ring(); "scope" -> g.scope(); "orbit" -> g.orbit(); "skyline" -> g.skyline(); "dust" -> g.dust(); "bars" -> g.bars(); "aura" -> g.aura(); else -> g.stereo()
+            "curve" -> g.curve(); "leds" -> g.leds(); "wall" -> g.wall(); "loud" -> g.loud(); "ring" -> g.ring(); "scope" -> g.scope(); "orbit" -> g.orbit(); "skyline" -> g.skyline(); "dust" -> g.dust(); "bars" -> g.bars(); "aura" -> g.aura()
+            "breathe" -> g.breathe(); "ribbons" -> g.ribbons(); "halo" -> g.halo(); "hills" -> g.hills(); "drops" -> g.drops(); else -> g.stereo()
         }
     }
 }
 
 @OptIn(UnstableApi::class)
-private class Gfx(
+internal class Gfx(
     val d: DrawScope, val paint: Paint, val accent: Color, val tone: Color, val ground: Color, val a: LiveAnalysis, val st: GraphState, val ns: Long, val playing: Boolean, val small: Boolean = false,
+    val pal: List<Color>, val art: androidx.compose.ui.graphics.ImageBitmap?,
 ) {
+    val k = st.step(ns)
+    /** The cover's colours along the graph, deep sounds to high ones. */
+    fun hues(x0: Float, x1: Float) = Brush.horizontalGradient(pal, startX = x0, endX = x1)
     val ink = InfoInk; val dim = InfoDim
     val w = d.size.width; val h = d.size.height
     val dp = d.density
@@ -891,7 +909,7 @@ private class Gfx(
     private fun glow(path: Path, width: Float) {
         d.drawPath(path, accent.copy(alpha = .12f), style = Stroke(width * 4f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         d.drawPath(path, accent.copy(alpha = .25f), style = Stroke(width * 2.2f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        d.drawPath(path, accent, style = Stroke(width, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        d.drawPath(path, hues(0f, w), style = Stroke(width, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 
     // spectrum: how loud each pitch is, 0 Hz on the left to the file's top on the right: a glowing line over a soft fill, the slowly falling peaks as dots
@@ -918,7 +936,7 @@ private class Gfx(
         }
         val xs = FloatArray(use); val ys = FloatArray(use)
         for (i in 0 until use) {
-            val v = a.freq[i] / 255f; st.peaks[i] = max(v, st.peaks[i] - 0.004f)
+            val v = a.freq[i] / 255f; st.peaks[i] = max(v, st.peaks[i] - 0.004f * this.k)
             xs[i] = i / (use - 1f) * w; ys[i] = bottom - v.pow(1.15f) * span
         }
         val fill = smoothPath(xs, ys, use).apply { lineTo(w, bottom); lineTo(0f, bottom); close() }
@@ -940,17 +958,17 @@ private class Gfx(
         val n = max(20, min(64, (w / (10 * dp)).toInt())); val lo = 35f; val hi = min(nyq, 18000f)
         if (st.heights.size != n) { st.heights = FloatArray(n); st.holds = FloatArray(n) }
         val slot = w / n; val bw = max(3 * dp, slot * 0.62f); val mid = (h - 16 * dp) / 2; val half = mid - 6 * dp
-        val grad = Brush.verticalGradient(0f to ink.copy(alpha = .95f), .35f to accent, .65f to accent, 1f to ink.copy(alpha = .95f), startY = mid - half, endY = mid + half)
+        val grad = Brush.verticalGradient(0f to ink.copy(alpha = .9f), .38f to ink.copy(alpha = 0f), .62f to ink.copy(alpha = 0f), 1f to ink.copy(alpha = .9f), startY = mid - half, endY = mid + half); val hue = hues(0f, w)
         for (i in 0 until n) {
             val f0 = lo * (hi / lo).pow(i / n.toFloat()); val f1 = lo * (hi / lo).pow((i + 1) / n.toFloat())
             val b0 = (f0 / nyq * a.bins).toInt(); val b1 = max(b0 + 1, kotlin.math.ceil(f1 / nyq * a.bins).toInt())
-            var m = 0; for (k in b0 until min(b1, a.bins)) m = max(m, a.freq[k])
+            var m = 0; for (q in b0 until min(b1, a.bins)) m = max(m, a.freq[q])
             // the highs carry less energy in real music, so they are lifted a little
             val v = min(1f, (m / 255f).pow(1.5f) * (1 + 0.7f * i / n))
-            st.heights[i] = max(v, st.heights[i] - 0.035f); st.holds[i] = max(st.heights[i], st.holds[i] - 0.008f)
+            st.heights[i] = VizMotion.ease(st.heights[i], v, 0.035f, k); st.holds[i] = max(st.heights[i], st.holds[i] - 0.008f * k)
             val x = i * slot + (slot - bw) / 2; val bh = max(bw, st.heights[i] * half)
             d.drawRoundRect(ink.copy(alpha = .06f), Offset(x, mid - half), Size(bw, half * 2), CornerRadius(bw / 2))
-            d.drawRoundRect(grad, Offset(x, mid - bh), Size(bw, bh * 2), CornerRadius(bw / 2))
+            d.drawRoundRect(hue, Offset(x, mid - bh), Size(bw, bh * 2), CornerRadius(bw / 2)); d.drawRoundRect(grad, Offset(x, mid - bh), Size(bw, bh * 2), CornerRadius(bw / 2))
             if (st.holds[i] > .03f) {
                 val py = st.holds[i] * half + 4 * dp
                 d.drawCircle(ink, bw / 2.4f, Offset(x + bw / 2, mid - py)); d.drawCircle(ink, bw / 2.4f, Offset(x + bw / 2, mid + py))
@@ -960,7 +978,7 @@ private class Gfx(
     }
 
     /** The average loudness (0-1) of the pitches from [f0] to [f1] Hz. */
-    private fun band(f0: Float, f1: Float): Float {
+    fun band(f0: Float, f1: Float): Float {
         val b0 = (f0 / nyq * a.bins).toInt(); val b1 = max(b0 + 1, kotlin.math.ceil(f1 / nyq * a.bins).toInt())
         var sum = 0f; var n = 0; for (k in b0 until min(b1, a.bins)) { sum += a.freq[k]; n++ }
         return if (n > 0) sum / n / 255f else 0f
@@ -973,11 +991,11 @@ private class Gfx(
         val ranges = arrayOf(30f to 160f, 160f to 2000f, 2000f to 12000f); val lift = floatArrayOf(1f, 1.5f, 2.6f)
         for (i in 0..2) {
             val e = min(1f, band(ranges[i].first, ranges[i].second).pow(1.2f) * lift[i])
-            st.bands[i] = max(e, st.bands[i] - 0.025f); val v = st.bands[i]
+            st.bands[i] = VizMotion.ease(st.bands[i], e, 0.025f, k); val v = st.bands[i]
             val r = base * (0.34f + 0.3f * i) * (1 + 0.1f * v)
             d.drawCircle(accent.copy(alpha = .08f + .12f * v), r, Offset(cx, cy), style = Stroke((6 + 14 * v) * dp))
             d.drawCircle(if (i == 1) ink.copy(alpha = .35f + .6f * v) else accent.copy(alpha = .35f + .65f * v), r, Offset(cx, cy), style = Stroke((1.5f + 3 * v) * dp))
-            if (playing) st.angles[i] += (0.004f + 0.06f * v) * (if (i == 1) -1 else 1)
+            if (playing) st.angles[i] += k * (0.004f + 0.06f * v) * (if (i == 1) -1 else 1)
             for (k in 0..2) {
                 val an = st.angles[i] + k * 2.0944f
                 d.drawCircle(if (i == 1) accent else ink, (2.5f + 4 * v) * dp, Offset(cx + kotlin.math.cos(an) * r, cy + kotlin.math.sin(an) * r))
@@ -993,16 +1011,16 @@ private class Gfx(
         val n = max(16, min(72, (w / (12 * dp)).toInt())); val lo = 35f; val hi = min(nyq, 18000f)
         if (st.heights.size != n) { st.heights = FloatArray(n); st.holds = FloatArray(n) }
         val slot = w / n; val bw = max(3 * dp, slot * 0.72f); val floor = h - 16 * dp; val top = floor - 6 * dp
-        val grad = Brush.verticalGradient(0f to ink.copy(alpha = .95f), .4f to accent, 1f to accent.copy(alpha = .6f), startY = floor - top, endY = floor)
+        val grad = Brush.verticalGradient(0f to ink.copy(alpha = .9f), .45f to ink.copy(alpha = 0f), startY = floor - top, endY = floor); val hue = hues(0f, w)
         for (i in 0 until n) {
             val f0 = lo * (hi / lo).pow(i / n.toFloat()); val f1 = lo * (hi / lo).pow((i + 1) / n.toFloat())
             val b0 = (f0 / nyq * a.bins).toInt(); val b1 = max(b0 + 1, kotlin.math.ceil(f1 / nyq * a.bins).toInt())
-            var m = 0; for (k in b0 until min(b1, a.bins)) m = max(m, a.freq[k])
+            var m = 0; for (q in b0 until min(b1, a.bins)) m = max(m, a.freq[q])
             val v = min(1f, (m / 255f).pow(1.5f) * (1 + 0.7f * i / n))
-            st.heights[i] = max(v, st.heights[i] - 0.03f); st.holds[i] = max(st.heights[i], st.holds[i] - 0.005f)
+            st.heights[i] = VizMotion.ease(st.heights[i], v, 0.03f, k); st.holds[i] = max(st.heights[i], st.holds[i] - 0.005f * k)
             val x = i * slot + (slot - bw) / 2; val bh = max(2 * dp, st.heights[i] * top)
             d.drawRoundRect(ink.copy(alpha = .05f), Offset(x, floor - top), Size(bw, top), CornerRadius(bw / 3))
-            d.drawRoundRect(grad, Offset(x, floor - bh), Size(bw, bh), CornerRadius(bw / 3))
+            d.drawRoundRect(hue, Offset(x, floor - bh), Size(bw, bh), CornerRadius(bw / 3)); d.drawRoundRect(grad, Offset(x, floor - bh), Size(bw, bh), CornerRadius(bw / 3))
             if (st.holds[i] > .02f) d.drawRect(ink, Offset(x, floor - st.holds[i] * top - 5 * dp), Size(bw, 2.5f * dp))
         }
         text("BASS", 7 * dp, h - 3 * dp); text("TREBLE", w - 7 * dp, h - 3 * dp, align = Paint.Align.RIGHT)
@@ -1011,8 +1029,8 @@ private class Gfx(
     // aura: the song as light; the bass a big glow rising from the bottom, the mids on the left, the highs on the right, in the cover's colours; as on the web
     fun aura() {
         val ranges = arrayOf(30f to 160f, 160f to 2000f, 2000f to 12000f); val lift = floatArrayOf(1f, 1.5f, 2.6f)
-        for (i in 0..2) { val e = min(1f, band(ranges[i].first, ranges[i].second).pow(1.2f) * lift[i]); st.bands[i] = max(e, st.bands[i] - 0.02f) }
-        if (playing) st.drift += 0.006f + 0.02f * st.bands[1]
+        for (i in 0..2) { val e = min(1f, band(ranges[i].first, ranges[i].second).pow(1.2f) * lift[i]); st.bands[i] = VizMotion.ease(st.bands[i], e, 0.02f, k) }
+        if (playing) st.drift += k * (0.006f + 0.02f * st.bands[1])
         val t = st.drift; val m = max(w, h)
         fun blob(x: Float, y: Float, r: Float, c: Color, al: Float) =
             d.drawCircle(Brush.radialGradient(listOf(c.copy(alpha = al.coerceIn(0f, 1f)), Color.Transparent), Offset(x, y), r), r, Offset(x, y), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
@@ -1033,16 +1051,16 @@ private class Gfx(
         val half = max(12, min(48, (w / (16 * dp)).toInt())); val n = half * 2; val lo = 35f; val hi = min(nyq, 16000f)
         if (st.heights.size != n) { st.heights = FloatArray(n); st.holds = FloatArray(n) }
         val slot = w / n; val bw = max(2 * dp, slot * 0.7f); val base = (h - 14 * dp) * 0.7f; val top = base - 8 * dp
-        val grad = Brush.verticalGradient(0f to ink.copy(alpha = .95f), .45f to accent, 1f to accent.copy(alpha = .55f), startY = base - top, endY = base)
+        val grad = Brush.verticalGradient(0f to ink.copy(alpha = .9f), .5f to ink.copy(alpha = 0f), startY = base - top, endY = base); val hue = Brush.horizontalGradient(pal.reversed() + pal.drop(1), startX = 0f, endX = w)
         for (j in 0 until half) {
             val f0 = lo * (hi / lo).pow(j / half.toFloat()); val f1 = lo * (hi / lo).pow((j + 1) / half.toFloat())
             val b0 = (f0 / nyq * a.bins).toInt(); val b1 = max(b0 + 1, kotlin.math.ceil(f1 / nyq * a.bins).toInt())
-            var m = 0; for (k in b0 until min(b1, a.bins)) m = max(m, a.freq[k])
+            var m = 0; for (q in b0 until min(b1, a.bins)) m = max(m, a.freq[q])
             val v = min(1f, (m / 255f).pow(1.6f) * (1 + 0.8f * j / half))
             for (i in intArrayOf(half - 1 - j, half + j)) {
-                st.heights[i] = max(v, st.heights[i] - 0.03f); st.holds[i] = max(st.heights[i], st.holds[i] - 0.006f)
+                st.heights[i] = VizMotion.ease(st.heights[i], v, 0.03f, k); st.holds[i] = max(st.heights[i], st.holds[i] - 0.006f * k)
                 val x = i * slot + (slot - bw) / 2; val bh = max(2 * dp, st.heights[i] * top)
-                d.drawRoundRect(grad, Offset(x, base - bh), Size(bw, bh), CornerRadius(bw / 2))
+                d.drawRoundRect(hue, Offset(x, base - bh), Size(bw, bh), CornerRadius(bw / 2)); d.drawRoundRect(grad, Offset(x, base - bh), Size(bw, bh), CornerRadius(bw / 2))
                 d.drawRect(accent.copy(alpha = .18f), Offset(x, base + 2 * dp), Size(bw, bh * 0.35f))
                 if (st.holds[i] > .03f) d.drawRect(ink, Offset(x, base - st.holds[i] * top - 4 * dp), Size(bw, 2 * dp))
             }
@@ -1057,7 +1075,7 @@ private class Gfx(
         if (st.heights.size != n) { st.heights = FloatArray(n); st.holds = FloatArray(n) }
         val cx = w / 2; val cy = h / 2; val r = min(w, h) * .24f; val room = min(w, h) * .24f
         var bass = 0; for (k in 0 until max(2, (150f / nyq * a.bins).toInt())) bass = max(bass, a.freq[k])
-        st.bass = max(bass / 255f, st.bass - .03f)
+        st.bass = VizMotion.ease(st.bass, bass / 255f, .03f, k)
         val r0 = r * (1 + .12f * st.bass * st.bass)
         d.drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .28f + .3f * st.bass), accent.copy(alpha = 0f)), Offset(cx, cy), r0 * 1.15f), r0 * 1.15f, Offset(cx, cy))
         d.drawCircle(ink.copy(alpha = .18f), r0, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(2 * dp))
@@ -1065,14 +1083,14 @@ private class Gfx(
         for (i in 0 until n) {
             val f0 = lo * (hi / lo).pow(i / n.toFloat()); val f1 = lo * (hi / lo).pow((i + 1) / n.toFloat())
             val b0 = (f0 / nyq * a.bins).toInt(); val b1 = max(b0 + 1, kotlin.math.ceil(f1 / nyq * a.bins).toInt())
-            var m = 0; for (k in b0 until min(b1, a.bins)) m = max(m, a.freq[k])
+            var m = 0; for (q in b0 until min(b1, a.bins)) m = max(m, a.freq[q])
             val v = min(1f, (m / 255f).pow(1.6f) * (1 + .8f * i / n))
-            st.heights[i] = max(v, st.heights[i] - .04f); st.holds[i] = max(st.heights[i], st.holds[i] - .01f)
+            st.heights[i] = VizMotion.ease(st.heights[i], v, .04f, k); st.holds[i] = max(st.heights[i], st.holds[i] - .01f * k)
             val len = 3 * dp + st.heights[i] * room
             for (side in intArrayOf(1, -1)) {
                 val ang = -PI.toFloat() / 2 + side * (i + .5f) / n * PI.toFloat(); val ca = kotlin.math.cos(ang); val sa = kotlin.math.sin(ang)
                 val from = r0 + 4 * dp
-                d.drawLine(if (i < n / 2) accent else ink.copy(alpha = .85f), Offset(cx + ca * from, cy + sa * from), Offset(cx + ca * (from + len), cy + sa * (from + len)), lw, StrokeCap.Round)
+                d.drawLine(hueAt(pal, i / (n - 1f)), Offset(cx + ca * from, cy + sa * from), Offset(cx + ca * (from + len), cy + sa * (from + len)), lw, StrokeCap.Round)
                 if (st.holds[i] > .05f) { val pr = r0 + 8 * dp + st.holds[i] * room; d.drawCircle(ink.copy(alpha = .7f), 1.6f * dp, Offset(cx + ca * pr, cy + sa * pr)) }
             }
         }
@@ -1195,8 +1213,8 @@ private class Gfx(
     // loudness: the level right now as a big number and a row of lit capsules with a peak tick, then the last ten seconds as a soft hill
     fun loud() {
         val (rdb, pdb) = a.levels()
-        st.avg = if (st.avg.isNaN()) rdb else st.avg + (rdb - st.avg) * 0.25f
-        st.peakHold = max(pdb, st.peakHold - 0.4f)
+        st.avg = if (st.avg.isNaN()) rdb else st.avg + (rdb - st.avg) * VizMotion.share(.75f, k)
+        st.peakHold = max(pdb, st.peakHold - 0.4f * k)
         if (playing && ns / 1_000_000 - st.lastHist > 33) {
             st.lastHist = ns / 1_000_000
             if (st.histN < st.hist.size) st.hist[st.histN++] = rdb else { System.arraycopy(st.hist, 1, st.hist, 0, st.hist.size - 1); st.hist[st.hist.size - 1] = rdb }
@@ -1237,7 +1255,7 @@ private class Gfx(
         val n = a.fftSize; var sl = 0f; var sr = 0f; var pl = 0f; var pr = 0f
         for (i in 0 until n) { val l = a.left[i]; val r = a.right[i]; sl += l * l; sr += r * r; pl = max(pl, kotlin.math.abs(l)); pr = max(pr, kotlin.math.abs(r)) }
         val rl = a.db(sqrt(sl / n)); val rr = a.db(sqrt(sr / n))
-        for (i in 0..1) { val v = if (i == 0) rl else rr; st.smoothLR[i] = if (st.smoothLR[i].isNaN()) v else st.smoothLR[i] + (v - st.smoothLR[i]) * 0.25f; st.holdLR[i] = max(a.db(if (i == 0) pl else pr), st.holdLR[i] - 0.4f) }
+        for (i in 0..1) { val v = if (i == 0) rl else rr; st.smoothLR[i] = if (st.smoothLR[i].isNaN()) v else st.smoothLR[i] + (v - st.smoothLR[i]) * VizMotion.share(.75f, k); st.holdLR[i] = max(a.db(if (i == 0) pl else pr), st.holdLR[i] - 0.4f * k) }
         val s = min(h - 6 * dp, w * 0.52f); val cx = s / 2; val cy = h / 2; val rad = s / 2 - 6 * dp
         if (playing) {
             // the tapped sound is after the player's and the phone's volume (so the meters read what the speaker plays); at a low volume the dots all

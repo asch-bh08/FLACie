@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { ALWAYS, waiting } from '../task.mjs';
+
+const tools = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const world = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-task-')); const go = (f, ...a) => spawnSync(process.execPath, [path.join(tools, f), ...a], { encoding: 'utf8', env: { ...process.env, SQUAD_WORKTREE: d, SQUAD_MAIN: '', SQUAD_SHOT_DIR: '' } }); return { d, go }; };
+
+test('an item is not done without its checklist, nor with the phone half open', () => {
+  const { d, go } = world();
+  assert.match(go('done.mjs', '3x1', 'live').stderr, /no checklist/);
+  assert.equal(go('task.mjs', 'start', '3x1', 'The button', 'The list').status, 0);
+  const n = 2 + ALWAYS.length;
+  for (let i = 1; i <= n; i++) assert.equal(go('task.mjs', 'tick', '3x1', String(i), 'web', 'spec 3x1-button').status, 0);
+  assert.deepEqual(waiting(d), [{ id: '3x1', of: n, web: n, phone: 0 }]);
+  const r = go('done.mjs', '3x1', 'live'); assert.equal(r.status, 1); assert.match(r.stderr, new RegExp(`NOT DONE, ${n} open`)); assert.match(r.stderr, /1\. The button: phone/);
+  for (let i = 1; i <= n; i++) go('task.mjs', 'tick', '3x1', String(i), 'phone', 'emulator walk list-android');
+  assert.deepEqual(waiting(d), []);
+  assert.match(go('done.mjs', '3x1', 'live').stderr, /no main checkout here/); // past the gate
+  fs.rmSync(d, { recursive: true, force: true });
+});
+test('empty words are no proof', () => {
+  const { d, go } = world(); go('task.mjs', 'start', '3x1', 'The button');
+  for (const w of ['done', 'works fine', 'none: later', 'none: not yet done', 'none:']) assert.equal(go('task.mjs', 'tick', '3x1', '1', 'phone', w).status, 1, w);
+  assert.equal(go('task.mjs', 'tick', '3x1', '1', 'phone', 'none: hovering needs a mouse').status, 0);
+  fs.rmSync(d, { recursive: true, force: true });
+});

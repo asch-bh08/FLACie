@@ -13,10 +13,10 @@ const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shot
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--wavsec', '60'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
-await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1`);
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1${process.argv.includes('--words') ? '&words=' + encodeURIComponent(DEVICE_MOCK) : ''}`);
 
 const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
@@ -79,6 +79,15 @@ const sung = (n) => n.some((x) => /city lights|heartbeat|almost home|night begin
 u = await waitUi(sung, 20000, 300);
 shot(path.join(SHOTS, '1-lyrics.png'));
 check('lyrics show', !!u && sung(u), (u ?? []).map(label).filter(Boolean).slice(0, 8).join(' | '));
+// --words (3t1): the account's FLACie Web says when each word is sung; a line half sung is shot while the song plays (a tap on the line starts it again)
+if (process.argv.includes('--words')) {
+  await sleep(5000);
+  for (const [n, re] of [['words', /^Nothing ever felt/], ['whole', /^Sing it loud/]]) {
+    const at = (dump() || []).find((x) => re.test(label(x))); if (!at) { check(`the line to tap (${n})`, false); continue; }
+    tapNode(at); await sleep(700); shot(path.join(SHOTS, `1w-${n}.png`));
+  }
+  check('word times: shot', true);
+}
 { const p = (dump() || []).find((x) => label(x) === 'Pause'); if (p) tapNode(p); await sleep(800); }
 await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
 // owner, 15 Dec (1l6, F): one row of buttons at the foot on every page, the one you are on lit

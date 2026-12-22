@@ -192,7 +192,13 @@
     IReadOnlyList<WhereDevice> devices = [];
     string? filter; string? status;
 
-    async Task Send(Live live, ConnectSession s, string name) => status = await live.Connect.SendToAsync(s) ? null : $"Couldn’t reach {name}. It’s still playing here.";
+    [Inject] Toasts Toast { get; set; } = default!;
+    async Task Send(Live live, ConnectSession s, string name)
+    {
+        var sent = await live.Connect.SendToAsync(s);
+        status = sent ? null : $"Couldn’t reach {name}. It’s still playing here.";
+        if (sent) Toast.Show($"Playing on {name}", icon: "devices", seconds: 4);
+    }
     readonly HashSet<string> expanded = [];
     Timer? poll;
     static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

@@ -201,7 +201,9 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     /** the title's icon in the "popups" look (the web's DJ pop-up has its headset beside "DJ") */
     val icon: Glyph? = null,
     /** a panel of its own controls instead of rows (the DJ panel): drawn under the title in the sheet's colours */
-    val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null) {
+    val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null,
+    /** its own controls hold the title too (Make a version: the big cover first, then the name) */
+    val bare: Boolean = false) {
     /** Whose cover colours the sheet: its own song's, and the same for a menu opened from it; none: the song playing (owner, 15 Dec, 1o1). */
     var colourOf: String? = art?.takeIf { it.isNotEmpty() }
     /** The card's first line in place of "This menu is for": a page's ⋯ says it is for the whole album or list (3l5, [PageMenuFor]). */
@@ -599,7 +601,7 @@ fun PlayerHost(nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
         // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
-        if (modern) DjHelperLayer(nav, barUp = snap.track != null)
+        if (modern && !AudioFoot.busy) Box(Modifier.padding(bottom = AudioFoot.lift)) { DjHelperLayer(nav, barUp = snap.track != null) }
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
         if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.classic ?: (s.tiles + s.items), spec = s) { nav.sheet = null } }
         nav.nameDialog?.let { done -> NameDialog(done, nav.nameDialogRename) { nav.nameDialog = null; nav.nameDialogRename = null } }
@@ -666,7 +668,7 @@ fun TopBar(title: String, nav: PlayerNav?, showBack: Boolean, actions: @Composab
 
 /** A small ring turning: the only sign a tapped song is still being found (search, owner 10 Dec night). Slower with motion off. */
 @Composable
-private fun TinySpin(modifier: Modifier, color: Color) {
+internal fun TinySpin(modifier: Modifier, color: Color) {
     val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f,
         androidx.compose.animation.core.infiniteRepeatable(tween(if (Tweaks.motion) 800 else 2400, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
     androidx.compose.foundation.Canvas(modifier.graphicsLayer { rotationZ = turn }) {
@@ -929,7 +931,7 @@ private fun trackMoreSheet(app: App, nav: PlayerNav, t: Track): SheetSpec {
     items += SheetItem("Rate…", Glyph.STAR, group = SongMenuGroups.FOR_YOU) { nav.sheet = ratingSheet(app, t) }
     if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ, group = SongMenuGroups.FOR_YOU) { nav.sheet = djSongSheet(app, t) }
     if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD, group = SongMenuGroups.MORE) { nav.sheet = hiResAsk(app, t) }
-    if (RemixUi.available(app, t)) items += SheetItem("Make a version…", Glyph.EQ, group = SongMenuGroups.MORE) { RemixUi.open(app, nav, t) }
+    if (RemixUi.available(app, t)) items += SheetItem("Make a version", Glyph.EQ, group = SongMenuGroups.MORE) { RemixUi.open(app, nav, t) }
     if (t.isMusic) items += SheetItem("Fix the match…", Glyph.INFO, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
     return SheetSpec(t.title, "More", items)
 }

@@ -131,3 +131,18 @@ test('Carry on from a phone that still plays that song: from where it is now, no
   expect(at).toBeGreaterThanOrEqual(61); expect(at).toBeLessThan(70);
   await expect.poll(async () => (await (await request.get(`${MOCK}/__session-asks`)).json()).join(), { timeout: 10_000 }).toContain('Pause');
 });
+
+// 22 Dec, 3s5: the bar says where the music went
+test('Send to the phone: the phone is told to play and the bar says so', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/songs'); await page.locator('.track').first().locator('button.track-main').click();
+  await expect(page.locator('.player .bar-text')).toBeVisible();
+  // inside the app, so the song stays on
+  await page.evaluate(() => (window as any).Blazor.navigateTo('/devices'));
+  await request.get(`${MOCK}/__session-asks`);
+  const send = page.getByRole('button', { name: /^Send to / }).first(); await expect(send).toBeVisible({ timeout: 15_000 });
+  const said = expect(page.locator('.player .bar-text .says')).toHaveText(/^Playing on \S/, { timeout: 15_000 });
+  await send.click(); await said;
+  expect(await (await request.get(`${MOCK}/__session-asks`)).json()).toContain('PlayNow');
+});

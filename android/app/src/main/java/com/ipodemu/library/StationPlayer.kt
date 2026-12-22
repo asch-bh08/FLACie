@@ -58,7 +58,7 @@ class StationPlayer(private val app: App) : PlayerController.Interceptor {
             val v = try { call(id, "beat") } catch (_: Exception) { app.ui.say("Couldn't reach that station. Try again in a minute.", warn = true); return@launch }
             if (!isActive) return@launch
             player.interceptor = this@StationPlayer; player.onAutoAdvance = { look() }
-            seen(v); load(v)
+            seen(v); load(v); app.ui.say("${v.name} is on")
             launch { ticks() }
             beats(v.id)
         }

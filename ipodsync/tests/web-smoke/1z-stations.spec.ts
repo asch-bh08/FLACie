@@ -22,7 +22,10 @@ const song = (p: Page) => p.locator('.np .ls-title h2').innerText();
 const second = (p: Page) => p.evaluate(() => ((window as any).heard as HTMLAudioElement[]).find((a) => !a.paused && a.src.includes('stream'))?.currentTime ?? -1);
 async function join(p: Page) {
   await p.goto('/stations');
-  await p.locator('.st-tile').first().click({ timeout: 30_000 });
+  const tile = p.locator('.st-tile').first(); await expect(tile).toBeVisible({ timeout: 30_000 });
+  // Now Playing's chip says which one is on (22 Dec, 3s5); looked for from the tap, it is gone in a few seconds
+  const said = expect(p.locator('.np .ls-chip.says').filter({ hasText: / is on$/ })).toBeVisible({ timeout: 15_000 });
+  await tile.click(); await said;
   await expect(p.locator('.np.ls')).toBeVisible();
   await expect(p.getByTestId('station-strip')).toBeVisible({ timeout: 15_000 });
 }

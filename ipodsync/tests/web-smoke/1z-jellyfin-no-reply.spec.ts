@@ -31,19 +31,21 @@ test('a song Jellyfin never answers for says so, is tried once more, then skippe
   });
   await page.goto('/artist/Brass%20Monkeys');
   await page.getByRole('link', { name: /Brass Album/ }).first().click();
+  await page.waitForURL(/\/album\//);
   await request.get(`${MOCK}/__stream?hang=next`);
   await page.locator('.tracks .track-main').first().click();
   await expect.poll(() => asked.length, { timeout: 5000 }).toBeGreaterThan(0);
-  const first = asked[0];
   // after Jellyfin's 15 s, the player says why and tries the song again
   const toast = page.locator('.toast');
   await expect(toast).toContainText("Couldn't reach Jellyfin", { timeout: 25_000 });
-  await expect.poll(() => asked.filter((p) => p === first).length, { timeout: 5000 }).toBeGreaterThanOrEqual(2);
+  // the song that hung is the one asked for last: the first of the album plays without Jellyfin when an earlier test left its start on the server
+  const hung = asked[asked.length - 1], since = await page.evaluate(() => performance.now());
+  await expect.poll(() => asked.filter((p) => p === hung).length, { timeout: 5000 }).toBeGreaterThanOrEqual(2);
   // that fails the same way: the song is skipped, as other playback errors are, and the next song plays
-  await expect.poll(() => asked.some((p) => p !== first), { timeout: 25_000 }).toBe(true);
-  expect(asked.filter((p) => p === first).length, 'tried once more, not over and over').toBe(2);
+  await expect.poll(() => asked[asked.length - 1] !== hung, { timeout: 25_000 }).toBe(true);
+  expect(asked.filter((p) => p === hung).length, 'tried once more, not over and over').toBe(2);
   await expect(toast).toContainText(/Couldn't reach Jellyfin.*skipped/i);
-  await expect.poll(() => page.evaluate(() => (window as any).__flaciePlayingAt || 0), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__flaciePlayingAt || 0), { timeout: 15_000 }).toBeGreaterThan(since);
   const counts = await (await request.get(`${MOCK}/__counts`)).json();
   expect(counts.streamHung).toBeGreaterThanOrEqual(2);
 });

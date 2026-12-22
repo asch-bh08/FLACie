@@ -248,8 +248,8 @@ test.describe.serial('desk look on /ipod', () => {
     const amp = page.getByTestId('desk-preamp');
     await expect(amp).toHaveAttribute('data-meter-mode', 'vu');
     await expect(amp.locator('[data-needle]')).toBeVisible();
-    // what the file is played at (the stand-in's songs are FLAC, most at 44.1 kHz 16-bit, some hi-res; the shuffle may land on any)
-    await expect(amp.getByTestId('desk-rate')).toHaveText(/^(44\.1 kHz · (16|24)-bit|(48|96|192) kHz · 24-bit)$/, { timeout: 10_000 });
+    // what the file is played at (the stand-in's songs are FLAC, most at 44.1 kHz 16-bit, some hi-res, a few lossy with no bit depth; the shuffle may land on any)
+    await expect(amp.getByTestId('desk-rate')).toHaveText(/^(44\.1|48|96|192) kHz( · (16|24)-bit)?$/, { timeout: 10_000 });
     // the spectrum: its bars on a canvas, the scale in Hz
     await amp.locator('[data-meter=spec]').click();
     await expect(amp).toHaveAttribute('data-meter-mode', 'spec');

@@ -5,6 +5,7 @@
 //   --css "...": extra styles on every page, to find out what a rule costs (run with and without)
 //   --drop "regex": takes out every style rule whose selector matches, for the same question
 //   --rules: instead of the numbers, the style rules that cost the browser most on each page (their own time, how often tried and matched)
+//   --open: instead of scrolling, how each page opens from Settings: the longest tasks of the first two seconds and what they were spent on
 // PW_CHROMIUM: a Chrome already on the machine. Only ever talks to its own servers on 127.0.0.1. About a minute for the whole set.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -44,7 +45,20 @@ const metrics = async () => Object.fromEntries((await cdp.send('Performance.getM
 const steady = async () => { let n = -1, same = 0; for (let i = 0; i < 30 && same < 3; i++) { await page.waitForTimeout(500); const k = await page.evaluate(() => document.getElementsByTagName('*').length); same = Math.abs(k - n) < 20 ? same + 1 : 0; n = k; } };
 const out = []; let dropped = 0;
 console.log(`${phone ? 'phone' : 'desktop'}, CPU slowed ${CPU}x`); console.log('page                  >25ms  slowest | work ms/s: all style layout script | long tasks | styles/s nodes');
-for (const p of PAGES) {
+if (process.argv.includes('--open')) for (const p of PAGES) {
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await page.goto(p === '/settings' ? '/library' : '/settings'); await steady();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+  await browser.startTracing(page, { categories: ['blink.user_timing', 'toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline'] });
+  await page.evaluate((h) => { performance.mark('open-start'); window.Blazor.navigateTo(h); }, p); await page.waitForTimeout(2000 + 500 * CPU);
+  const ev = JSON.parse((await browser.stopTracing()).toString()).traceEvents, main = ev.find((e) => e.name === 'open-start'), t0 = main?.ts ?? 0;
+  const mine = ev.filter((e) => e.ph === 'X' && e.pid === main?.pid && e.tid === main?.tid && e.ts >= t0), tasks = mine.filter((e) => /RunTask$/.test(e.name) && e.dur > 50_000).filter((e, i, l) => !l.some((o, j) => j < i && Math.abs(o.ts - e.ts) < 1000)).sort((x, y) => y.dur - x.dur);
+  console.log(`${p}: ${tasks.length} tasks over 50 ms, ${Math.round(tasks.reduce((n, e) => n + e.dur, 0) / 1000)} ms together`);
+  for (const t of tasks.slice(0, 5)) {
+    const kids = mine.filter((e) => e !== t && e.ts >= t.ts && e.ts + e.dur <= t.ts + t.dur && !/RunTask$/.test(e.name)).sort((x, y) => y.dur - x.dur).slice(0, 7);
+    console.log(`   at ${Math.round((t.ts - t0) / 1000)} ms, ${Math.round(t.dur / 1000)} ms: ` + kids.map((e) => `${e.name}${e.args?.elementCount ? '/' + e.args.elementCount : ''}${e.args?.data?.functionName ? ' ' + e.args.data.functionName : ''}${e.args?.data?.url ? ' ' + e.args.data.url.split('/').pop().slice(0, 30) + ':' + e.args.data.lineNumber : ''} ${Math.round(e.dur / 1000)}`).join(', '));
+  }
+}
+else for (const p of PAGES) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.goto(p); await steady(); if (arg('css')) await page.addStyleTag({ content: arg('css') }); if (arg('drop')) dropped = await page.evaluate((re) => {
     const r = new RegExp(re); let n = 0;

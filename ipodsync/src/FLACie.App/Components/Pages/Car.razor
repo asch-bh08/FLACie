@@ -58,7 +58,8 @@
 @code {
     [Inject] Toasts Toast { get; set; } = default!;
     /// <summary>The visualisers car mode goes through, a click each: the lively ones, readable at a glance (as CarMode.kt CarVisuals).</summary>
-    public static readonly (string Id, string Name)[] Visuals = [("leds", "Visualizer"), ("curve", "Spectrum"), ("wall", "Spectrogram"), ("loud", "Loudness"), ("ring", "Circle"),
+    public static readonly (string Id, string Name)[] Visuals = [("breathe", "Breathing cover"), ("ribbons", "Ribbons"), ("halo", "Round bars"), ("hills", "Landscape"), ("drops", "Drops"),
+        ("leds", "Visualizer"), ("curve", "Spectrum"), ("wall", "Spectrogram"), ("loud", "Loudness"), ("ring", "Circle"),
         ("scope", "Waveform"), ("orbit", "Orbit"), ("skyline", "Skyline"), ("bars", "Bars"), ("aura", "Aura"), ("stereo", "Stereo")];
     public static string PrevVisual(string id) { var i = Array.FindIndex(Visuals, v => v.Id == id); return Visuals[(Math.Max(i, 0) + Visuals.Length - 1) % Visuals.Length].Id; }
     /// <summary>The next visualiser after <paramref name="id"/>, round to the first after the last; an unknown one starts at the first.</summary>
@@ -70,7 +71,7 @@
     Task OnSeek(ChangeEventArgs e) { if (!SeekHold.Parse(e.Value, out var v)) return Task.CompletedTask; hold.Changed(v); return Player.Seek(v); }
     string Fill() { var d = Player.Duration; return (d > 0 ? Math.Clamp(hold.Value(Player.Position) / d * 100, 0, 100) : 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture); }
     ElementReference root;
-    string viz = "leds";
+    string viz = "breathe";
     string? shown;
     string VisualName => Visuals.FirstOrDefault(v => v.Id == viz).Name ?? "";
 

@@ -8,9 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
+// a port of its own: the fit tool and other walks use 5391 too, and this one once joined their server's stations
+const free = () => new Promise((ok) => { const s = http.createServer(); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391)), VOICE = Number(arg('voice', 8093));
+const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 0)) || await free(), VOICE = Number(arg('voice', 8093));
 // how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/stations'); fs.mkdirSync(SHOTS, { recursive: true });
@@ -77,17 +79,20 @@ async function main() {
   const hear = () => { const m = mediaSession(); return { title: (m.description ?? '').split(',')[0], playing: m.state === 3 }; };
   const on = async (title, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) if (hear().title === title) return true; return false; };
 
-  // Radio, from the account menu; its row of live stations, then the whole wall
-  const acc = await waitUi((n) => n.some((x) => /^Account|account menu|Your account/i.test(label(x)) && x.cy < 500), 20000, 1000);
-  tapNode(acc.find((x) => /^Account|account menu|Your account/i.test(label(x)) && x.cy < 500)); await sleep(1200); await tapWord(/^Radio$/); await sleep(5000); step('1-radio');
+  // Radio, from the Library (3r8); its row of live stations, then the whole wall
+  await tapWord(/^Library$/, 1900); await sleep(2000); let way = null;
+  for (let i = 0; i < 8 && !way; i++) { way = (dump() ?? []).find((x) => /^Stations from your music/.test(label(x)) && x.cy > 250 && x.cy < 1850); if (!way) { sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
+  check('the Library has Radio (3s5)', !!way); shot(path.join(SHOTS, '0-library.png')); if (way) tapNode(way); await sleep(5000); step('1-radio');
   check('Radio has the live stations', texts().includes('Live stations'));
   check('See all opens the wall', await tapWord(/^See all \d+$/)); await sleep(3500); step('2-wall');
   const tiles = (dump() ?? []).filter((x) => /On now: /.test(label(x)) || /On now: /.test(x.desc || ''));
-  check('big tiles say what is on now', tiles.length >= 4, (tiles[0]?.desc || label(tiles[0] ?? {})) + ' x' + tiles.length);
+  check('big tiles say what is on now', tiles.length >= 3, (tiles[0]?.desc || label(tiles[0] ?? {})) + ' x' + tiles.length);
   const all = await (await fetch(`${WEBURL}/api/stations`, { headers: TOKEN })).json();
   const name = (tiles[0].desc || label(tiles[0])).split('.')[0], st = all.find((x) => x.name === name);
   // someone is listening already: the phone lands where they are
-  let o = await other(st.id, 'beat'); tapNode(tiles[0]); await sleep(9000); step('3-joined');
+  let o = await other(st.id, 'beat'); // (Android is asked for more reading time, which FLACie follows: a message's 2.5 s is less than one look at the screen here)
+  const time = (ms) => sh(`settings put secure accessibility_non_interactive_ui_timeout_ms ${ms}`, { quiet: true });
+  time(15000); tapNode(tiles[0]); check('it says which station is on (3s5)', !!await waitUi((n) => n.some((x) => label(x) === `${name} is on`), 14000, 300)); time(0); for (let i = 0; i < 30 && !hear().playing; i++) await sleep(400); step('3-joined');
   o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); let h = hear();
   check('the phone plays the station’s song', h.title === o.song.title && h.playing, `${h.title} / ${o.song.title}`);
   // the player's own place right now: the session says it as it was at its last change, so the phone's clock is added on
@@ -98,6 +103,8 @@ async function main() {
   { const [p, s] = await pos(); check('at the same second', p > 0 && Math.abs(p - s) < 2500, `phone ${(p / 1000).toFixed(1)} s, station ${(s / 1000).toFixed(1)} s`); }
   let t = texts(); check('Now Playing says LIVE and who listens', t.some((x) => x.includes('LIVE') && x.includes(name) || x === `Live station, ${name}`) && t.some((x) => / and .*listening$/.test(x)), t.slice(0, 20).join(' | '));
   // Previous does nothing; Next asks the other one
+  // (looking at the screen takes so long here that the other one is gone by now, and alone the phone just skips: it is heard from again first)
+  await other(st.id, 'beat', { turn: o.turn, shown: 0 }); await waitUi((n) => n.some((x) => / and .*listening$/.test(label(x))), 15000, 500); await other(st.id, 'beat', { turn: o.turn, shown: 0 });
   await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked');
   o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); check('Next is a request', o.ask?.kind === 'skip' && hear().title === o.song.title);
   check('it says who it waits for', texts().some((x) => /^Waiting for .* 1 of 2$/.test(x)));

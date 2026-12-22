@@ -66,4 +66,13 @@ public class SlowLoadTests : IDisposable
         await s.LoadAsync(new JellyfinClient(new HttpClient(net), "dev"));
         Assert.False(told);
     }
+
+    /// <summary>22 Dec, 3w6: a first sign-in asked for its songs as background work, so they did not come while anybody else on the server was streaming.</summary>
+    [Fact]
+    public async Task The_first_songs_come_while_somebody_else_streams()
+    {
+        var gate = new JellyfinGate { Streaming = () => true }; var s = Session();
+        await s.LoadAsync(new JellyfinClient(new HttpClient(new Quiet("nothing")), "dev", gate: gate)).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Single(s.Library.Songs); Assert.Null(s.Problem);
+    }
 }

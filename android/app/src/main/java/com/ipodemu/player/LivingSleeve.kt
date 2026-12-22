@@ -650,15 +650,26 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // on a short screen the title is smaller, then one line (NowPlayingFit), so the controls below stay on screen
             val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
             SText(title, family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(fit.layout == NowPlayingFit.Layout.WIDE, screenH, t.title), fit.titleSp, if (fit.layout == NowPlayingFit.Layout.WIDE) 52f else 34f), weight = FontWeight.Normal, maxLines = if (t.title.length > SleeveText.LONG_TITLE) maxOf(fit.titleLines, 3) else fit.titleLines, spacing = -.01f, lineHeight = .98f)
+            // what is going on: a short message, or a station's ad break while it lasts, said by the chip under the artist; on a short screen with no
+            // chips the break takes the artist's line, as the way back to the station must be there (3s5 A)
+            val wide = fit.layout == NowPlayingFit.Layout.WIDE; val chips = fit.chips || wide
+            val said = app.ui.snack?.takeIf { it.quiet }; val away = snap.breakOn != null || snap.advertsOn != null
+            val onMain = Color(DesignColour.readableOn(p.main.value.toArgb()))
+            val breakChip: @Composable () -> Unit = {
+                snap.breakOn?.let { SaysChip((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(it), Glyph.RADIO, p.main.value, onMain, "Back", "Back to the radio") { app.player.backToRadio() } }
+                    ?: SaysChip("Ad break", Glyph.RADIO, p.main.value, onMain, "Play a song", "Play a song instead") { app.player.askCover() }
+            }
+            SayingSpot(chips)
             // the artist has this line to itself (owner, 21 Dec, 3t2)
-            SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
+            if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
             }, size = 15.5f, weight = FontWeight.Bold)
             // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
-            val wide = fit.layout == NowPlayingFit.Layout.WIDE
-            if (live) {
+            if (chips && said != null) SaysChip(said.text, said.glyph, if (said.warn) Kit.amber else p.main.value, if (said.warn) Kit.onAmber else onMain)
+            else if (chips && away) breakChip()
+            else if (live) {
                 // live: the station's quality ("AAC 127 kbps"), never a file's format or "Streaming"
                 if (fit.chips || wide) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q -> QualityMark(AnnotatedString(q), p.tone.value, p.toneFg.value) }
             } else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
@@ -877,9 +888,6 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
             onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
         // live radio: a LIVE tag on the cover (owner, 13 Dec)
         if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTag(Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
-        // an ad break, said in the picture itself, as on the web (owner, 17 Dec, 1y2): back to the station, or on its adverts your song again
-        val foot = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp).padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 10.dp).widthIn(max = side - 24.dp)
-        snap.breakOn?.let { CoverBreak(it, snap.breakEnding, true, foot) { app.player.backToRadio() } } ?: snap.advertsOn?.let { CoverBreak(it, false, false, foot) { app.player.askCover() } }
         // where Listen picked the song up: said in words on the cover's foot (no height of its own, so nothing below moves); a press goes back there
         if (carried != null && snap.breakOn == null) Row(
             Modifier.align(Alignment.BottomCenter).lively().padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 12.dp)
@@ -1392,9 +1400,22 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     kotlinx.coroutines.delay(60_000L * (n + 1))
                 }
             }
+            // each word's own time (3t1), asked for while the lyrics are open: the server looks and listens once, so it is asked again until it has
+            var sung by remember(t.path) { mutableStateOf<List<com.ipodemu.library.SungLine>>(emptyList()) }
+            LaunchedEffect(t.path, s.lyrics) {
+                if (live || !s.lyrics.synced) return@LaunchedEffect
+                repeat(6) { n ->
+                    kotlinx.coroutines.delay(if (n == 0) 500L else 20_000L * n)
+                    val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverWords(t) }
+                    if (!w.isNullOrEmpty()) { sung = w; return@LaunchedEffect }
+                }
+            }
             val songAt = if (live) rememberSongAt(app.player) else null
             if (live) androidx.compose.runtime.DisposableEffect(app.player) { app.player.liveWords = true; onDispose { app.player.liveWords = false } }
-            val l = remember(s.lyrics, nudge, auto, songAt, wrongTiming, fitted) {
+            // word by word only while the lyrics are not moved by hand, as on the web
+            val words = if (live || nudge != 0L || sung.isEmpty()) null else sung
+            val l = remember(s.lyrics, nudge, auto, songAt, wrongTiming, fitted, words) {
+                if (words != null) return@remember com.ipodemu.library.Lyrics(words.map { com.ipodemu.library.LyricLine(it.timeMs, it.text) }, true, s.lyrics.source)
                 // lined up to this recording by ear (3l3)
                 val f = fitted
                 if (!live && f != null) com.ipodemu.library.Lyrics(f, true, s.lyrics.source).shifted(nudge)
@@ -1441,21 +1462,25 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
                     // the sung ones dimmer; no growing
                     // (700 ms, as the list glides: owner's pick, 10 Dec night)
-                    val color by androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink),
+                    val color by androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink, words != null),
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricColour")
-                    val soft by androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current) else 0f,
+                    val soft by androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current, words != null) else 0f,
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricSoft")
                     val text = line.text.ifEmpty { "♪" }
-                    SText(
-                        AnnotatedString(text),
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    val sungWords = if (cur) words?.getOrNull(i)?.words else null
+                    val look = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
                             .then(if (l.synced && !live) Modifier.lively().clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 8.dp)
+                    val size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale)
+                    if (sungWords != null) WordFillText(text, sungWords, { app.player.positionMs }, playing,
+                        TextStyle(fontSize = size.sp, fontWeight = FontWeight.ExtraBold, fontFamily = SleeveFonts.sans, letterSpacing = 0.em, lineHeight = (size * 1.16f).sp), look)
+                    else SText(
+                        AnnotatedString(text), look,
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
-                        size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
-                        color = color, maxLines = 8, lineHeight = 1.16f, glow = LyricLook.glow(l.synced, i, current),
+                        size = size, weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
+                        color = color, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
                 }
                 // the timing check (owner, 6 Dec: Gold Dust "…"): nudge them half a second at a time,
@@ -1492,11 +1517,13 @@ private fun rememberSongAt(player: com.ipodemu.playback.PlayerController): Doubl
 }
 
 /**
+ * With each word's time ([worded], 3t1; the web's lyrics-words.css): what comes next waits evenly at .29, what was sung stays at .4, nothing blurred. Else:
  * How bright and how soft each lyric line is: "Flow" (owner's pick, 10 Dec night; the web's .ls-lyrics.synced:has(li.cur) rules): the sung line
  * full, sharp and glowing, the next three .4 / .26 / .16 and softer each time, the one just sung .22, older ones .08. Before the first line all wait at .3.
  */
 internal object LyricLook {
-    fun alpha(synced: Boolean, i: Int, current: Int): Float = when {
+    fun alpha(synced: Boolean, i: Int, current: Int, worded: Boolean = false): Float = when {
+        synced && worded && i != current -> if (i < current) .4f else .29f
         !synced -> .78f
         current < 0 -> .30f
         i == current -> 1f
@@ -1507,8 +1534,8 @@ internal object LyricLook {
         else -> .08f
     }
     /** The blur in dp (drawn on Android 12+). */
-    fun blur(synced: Boolean, i: Int, current: Int): Float = when {
-        !synced || current < 0 || i == current -> 0f
+    fun blur(synced: Boolean, i: Int, current: Int, worded: Boolean = false): Float = when {
+        !synced || worded || current < 0 || i == current -> 0f
         i == current + 1 -> .4f
         i == current + 2 -> 1.2f
         i > current -> 2.2f
@@ -1517,7 +1544,7 @@ internal object LyricLook {
     }
     /** The sung line glows, as the web's li.cur text-shadow (owner, 18 Dec, 2e8: "…"). */
     fun glow(synced: Boolean, i: Int, current: Int): Boolean = synced && current >= 0 && i == current
-    fun colour(synced: Boolean, i: Int, current: Int, ink: Color): Color = ink.copy(alpha = ink.alpha * alpha(synced, i, current))
+    fun colour(synced: Boolean, i: Int, current: Int, ink: Color, worded: Boolean = false): Color = ink.copy(alpha = ink.alpha * alpha(synced, i, current, worded))
 }
 
 /**
@@ -1709,7 +1736,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 add(MoreRow("Rate…", { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), it) }, app.userData.rating(t).takeIf { it > 0 }?.let { RatingStore.label(it) } ?: "None", true, close { nav.sheet = ratingSheet(app, t) }))
                 if (djSongAvailable(app, t)) add(MoreRow("The DJ and this song…", { GlyphIcon(Glyph.DJ, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = djSongSheet(app, t) }))
                 // the remix studio, as the song menu and the web's Now Playing menu have it (owner, 13 Dec, 1b0: "…")
-                if (RemixUi.available(app, t)) add(MoreRow("Make a version…", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, null, true, close { RemixUi.open(app, nav, t) }))
+                if (RemixUi.available(app, t)) add(MoreRow("Make a version", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, null, true, close { RemixUi.open(app, nav, t) }))
             }
             val songMore = buildList {
                 if (hiResAllowed(app, t)) add(MoreRow("✦ Hi-Res version…", { GlyphIcon(Glyph.IPOD, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = hiResAsk(app, t) }))

@@ -133,6 +133,7 @@ const stats = newStats();
 const imageSeen = new Map();   // url -> times asked
 const perSec = new Map();
 let otherPlays = '';   // what the account's other device plays (/__session)
+const sentThere = [];   // what FLACie sent that other device
 const kindOf = (p) => (p === '/Users/Me' ? 'users/me' : /^\/Items\/[^/]+\/Images\//.test(p) ? 'image' : /^\/Audio\//.test(p) ? 'stream' : /^\/Users\/[^/]+\/Items\/[^/]+$/.test(p) ? 'info' : /^\/Users\/[^/]+\/Items$/.test(p) ? 'items' : 'other');
 const resetStats = () => { Object.assign(stats, newStats(), { inFlight: stats.inFlight }); perSec.clear(); imageSeen.clear(); };
 const note = (kind) => {
@@ -148,7 +149,11 @@ const takeSlot = (cap) => new Promise((resolve) => { if (working < cap) { workin
 function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shift(); if (next) next(); else working = Math.max(0, working - 1); }
 
 const sockets = new Set();
-let lyricsOn = false;
+let lyricsOn = false, qcHold = false;
+const remix = { on: false, asked: [], at: 0 };
+const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
+  'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
+  'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again'];
 const frame = (text) => { const p = Buffer.from(text); const h = p.length < 126 ? Buffer.from([0x81, p.length]) : Buffer.from([0x81, 126, p.length >> 8, p.length & 255]); return Buffer.concat([h, p]); };
 const push = (type, data = {}) => { for (const s of sockets) try { s.write(frame(JSON.stringify({ MessageType: type, Data: data }))); } catch { } };
 
@@ -164,6 +169,14 @@ const jamLeave = (token) => { for (const g of jamGroups.values()) if (g.people.s
   g.people = g.people.filter((x) => x.token !== token); jamTell(token, { GroupId: g.id, Type: 'GroupLeft', Data: g.id });
   for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserLeft', Data: jamName(token) });
   if (!g.people.length) jamGroups.delete(g.id); } };
+// a Jam's queue and commands (3h2, jam-line-android.mjs), as in the web specs' mock: Unpause is for a moment ahead, the same one for everyone. /__jam?skew=ms moves this
+// server's clock on, so the group is suddenly that much further into the song than a phone thinks: off, as after a stall
+let jamSkew = 0;
+const jamNow = () => Date.now() + jamSkew, jamAt = (g) => (g.pos ?? 0) + (g.on ? Math.max(0, jamNow() - g.from) : 0);
+const jamQueue = (g, token, reason) => jamTell(token, { GroupId: g.id, Type: 'PlayQueue', Data: { Reason: reason, Playlist: g.queue, PlayingItemIndex: g.index, StartPositionTicks: Math.round(jamAt(g)) * 10000, IsPlaying: g.on, ShuffleMode: 'Sorted', RepeatMode: 'RepeatNone' } });
+const jamCommand = (g, what, when) => { for (const o of g.people) for (const s of jamSocks.get(o.token) ?? []) try { s.write(frame(JSON.stringify({ MessageType: 'SyncPlayCommand', Data: { GroupId: g.id, Command: what, When: new Date(when).toISOString(), PositionTicks: Math.round(g.pos) * 10000, PlaylistItemId: g.queue?.[g.index]?.PlaylistItemId } }))); } catch { } };
+const jamPlay = (g) => { if (g.on) return; g.on = true; g.from = jamNow() + 500; jamCommand(g, 'Unpause', g.from); };
+const jamPause = (g) => { g.pos = jamAt(g); g.on = false; jamCommand(g, 'Pause', jamNow()); };
 const jamJoined = (g, token) => jamTell(token, { GroupId: g.id, Type: 'GroupJoined', Data: { GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' } });
 
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
@@ -177,15 +190,22 @@ http.createServer(async (req, res) => {
   if (p === '/__stats') return json(res, 200, { ...stats, config: cfg, seconds: (Date.now() - stats.since) / 1000, sockets: sockets.size, libraryCount: songs.length,
     avgLatencyMs: stats.latencyN ? Math.round(stats.latencyMsSum / stats.latencyN) : 0 });
   if (p === '/__playlists') return json(res, 200, [...jfLists.values()]);
-  if (p === '/__jam') { if (q.has('on')) jamOn = q.get('on') === '1'; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ id: g.id, name: g.name, people: g.people.map((x) => x.name) })) }); }
+  if (p === '/__jam') { if (q.has('on')) jamOn = q.get('on') === '1'; if (q.has('skew')) jamSkew = Number(q.get('skew')) || 0; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ id: g.id, name: g.name, people: g.people.map((x) => x.name), on: !!g.on, at: Math.round(jamAt(g)) })), now: Date.now() }); }
+  if (jamOn && p === '/GetUtcTime') { const at = new Date(jamNow()).toISOString(); return json(res, 200, { RequestReceptionTime: at, ResponseTransmissionTime: at }); }
   if (jamOn && p.startsWith('/SyncPlay/')) {
     const token = jamToken(req), what = p.slice(10);
     if (what === 'List') return json(res, 200, [...jamGroups.values()].map((g) => ({ GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' })));
     const b = m === 'POST' ? await readBody(req).then((t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } }) : {};
     if (what === 'New') { jamLeave(token); const g = { id: 'jam-' + (++jamN), name: b.GroupName || 'Jam', people: [{ token, name: jamName(token) }] }; jamGroups.set(g.id, g); setTimeout(() => jamJoined(g, token), 300); }
     // (as Jellyfin does, the news comes on the socket a moment after the call is answered)
-    else if (what === 'Join') { const g = jamGroups.get(b.GroupId); if (g) { jamLeave(token); for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserJoined', Data: jamName(token) }); g.people.push({ token, name: jamName(token) }); setTimeout(() => jamJoined(g, token), 700); } }
+    else if (what === 'Join') { const g = jamGroups.get(b.GroupId); if (g) { jamLeave(token); for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserJoined', Data: jamName(token) }); g.people.push({ token, name: jamName(token) }); setTimeout(() => { jamJoined(g, token); if (g.queue) jamQueue(g, token, 'NewPlaylist'); }, 700); } }
     else if (what === 'Leave') jamLeave(token);
+    else { const g = [...jamGroups.values()].find((x) => x.people.some((y) => y.token === token));
+      if (g && what === 'SetNewQueue') { g.queue = (b.PlayingQueue ?? []).map((id, i) => ({ ItemId: id, PlaylistItemId: `${g.id}-${i}` })); g.index = b.PlayingItemPosition ?? 0; g.pos = (b.StartPositionTicks ?? 0) / 10000; g.on = false; for (const o of g.people) jamQueue(g, o.token, 'NewPlaylist'); }
+      else if (g && what === 'Unpause') jamPlay(g);
+      else if (g && what === 'Pause') { if (g.on) jamPause(g); }
+      else if (g && what === 'Seek') { g.pos = (b.PositionTicks ?? 0) / 10000; g.on = false; jamCommand(g, 'Seek', jamNow()); }
+      else if (g && what === 'Ready') { if (g.on) jamPause(g); clearTimeout(g.soon); g.soon = setTimeout(() => jamPlay(g), 400); } }
     res.writeHead(204); return res.end();
   }
   if (p === '/__listdeletes') return json(res, 200, listDeletes);   // what the phone made in Jellyfin: names, Make public, the people (2d1)
@@ -197,7 +217,7 @@ http.createServer(async (req, res) => {
     return json(res, 200, { id });
   }
   // another device of this account: /__session?play=film|song|none ("Chrome" in Jellyfin's own player); /Sessions lists it
-  if (p === '/__session') { otherPlays = q.get('play') || 'none'; return json(res, 200, { play: otherPlays }); }
+  if (p === '/__session') { if (q.has('play')) otherPlays = q.get('play') || 'none'; return json(res, 200, { play: otherPlays, sent: sentThere }); }
   if (p === '/Sessions' && m === 'GET') {
     if (!otherPlays) return json(res, 200, []);
     const item = otherPlays === 'film' ? { Id: 'film1', Name: 'Endless Voyage', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 89570000000 }
@@ -205,17 +225,25 @@ http.createServer(async (req, res) => {
     return json(res, 200, [{ Id: 'other1', UserId: me.Id, UserName: me.Name, DeviceName: 'Chrome', Client: 'Jellyfin Web', DeviceId: 'dev-chrome', SupportsRemoteControl: true,
       LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: 80880000000 * (otherPlays === 'song' ? 0.001 : 1), IsPaused: false }, ...(item ? { NowPlayingItem: item } : {}) }]);
   }
+  if (m === 'POST' && p === '/Sessions/other1/Playing') { sentThere.push(q.get('PlayCommand')); return json(res, 204, null); }   // the music sent there (3s5)
+  if (p === '/__quick') { qcHold = q.get('hold') === '1'; return json(res, 200, { hold: qcHold }); }   // the code is not approved yet (3r2)
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }
   if (p === '/__profile') { Object.assign(cfg, PROFILES[q.get('name')] ?? PROFILES.fast); return json(res, 200, cfg); }
   if (p === '/__touch') { const n = Number(q.get('n') || 1), now = new Date().toISOString(); for (let i = 0; i < n; i++) songs[(i * 7) % songs.length].DateLastSaved = now; push('LibraryChanged', { ItemsUpdated: songs.slice(0, n).map((s) => s.Id) }); return json(res, 200, { touched: n }); }
   if (p === '/__delete') { const n = Number(q.get('n') || 1); const gone = songs.splice(songs.length - n, n); push('LibraryChanged', { ItemsRemoved: gone.map((s) => s.Id) }); return json(res, 200, { removed: n, left: songs.length }); }
   // GET /__lyrics?on=1: songs answer Jellyfin's lyrics call with timed lines, one every 2.5 s (lyrics-look-android.mjs); off by default
-  if (p === '/__lyrics') { lyricsOn = q.get('on') === '1'; return json(res, 200, { lyrics: lyricsOn }); }
-  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) return json(res, 200, { Metadata: {}, Lyrics: ['Under the city lights we run', 'Every heartbeat calling out your name',
-    'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
-    'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again']
-    .map((t, i) => ({ Start: (i * 2.5 + 0.5) * 10_000_000, Text: t })) });
+  // &words=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, and says when each word is sung (a word every 0.4 s; 3t1), but every third line lights up whole
+  if (p === '/__lyrics') { lyricsOn = q.get('on') === '1'; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
+    return json(res, 200, { lyrics: lyricsOn }); }
+  // GET /__remix?web=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, with a remix studio that makes a version in about 6 s (3r1); ?asked=1 says what was asked
+  if (p === '/__remix') { if (q.get('web')) { remix.on = true; prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, remix); }
+  if (remix.on && p === '/api/remix/styles') return json(res, 200, { ready: true, styles: ['bass', 'slowed', 'deeper', 'sped'].map((id) => ({ id, name: id, about: id })) });
+  if (remix.on && m === 'POST' && p === '/api/remix') { let b = ''; for await (const c of req) b += c; remix.asked.push(JSON.parse(b)); remix.at = Date.now(); return json(res, 200, { id: 'job1' }); }
+  if (remix.on && p === '/api/remix/job1') { const n = Math.min(100, Math.round((Date.now() - remix.at) / 60)); return json(res, 200, { words: n < 100 ? `Making it ${n}%` : 'Ready', done: n >= 100, failed: false }); }
+  if (lyricsOn && p === '/api/lyrics-sync') return json(res, 200, { checked: true, offset: 0, wrong: false, lines: LYRICS.map((text, i) => ({ t: i * 2500 + 500, text })),
+    words: LYRICS.map((text, i) => ({ t: i * 2500 + 500, text, w: i % 3 === 2 ? null : text.split(' ').flatMap((_, j) => [i * 2500 + 500 + j * 280, i * 2500 + 760 + j * 280]) })) });
+  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) return json(res, 200, { Metadata: {}, Lyrics: LYRICS.map((t, i) => ({ Start: (i * 2.5 + 0.5) * 10_000_000, Text: t })) });
   if (p === '/__event') { push(q.get('type') || 'UserDataChanged'); return json(res, 200, { sockets: sockets.size }); }
 
   const kind = kindOf(p);
@@ -235,7 +263,7 @@ http.createServer(async (req, res) => {
   // Quick Connect: the mock approves a code as soon as it is asked about (so no password is ever typed on a test device)
   if (p === '/QuickConnect/Enabled') { finish(); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('true'); }
   if (p === '/QuickConnect/Initiate') { const secret = crypto.randomBytes(16).toString('hex'); qc.set(secret, 0); finish(); return json(res, 200, { Authenticated: false, Secret: secret, Code: String(100000 + Math.floor(Math.random() * 899999)), DeviceId: 'mock', AppName: 'ipodplayer' }); }
-  if (p === '/QuickConnect/Connect') { const sec = q.get('secret') ?? ''; const n = (qc.get(sec) ?? -1) + 1; if (n > 0) qc.set(sec, n); finish(); return qc.has(sec) ? json(res, 200, { Authenticated: n >= 1, Secret: sec, Code: '000000' }) : json(res, 404, {}); }
+  if (p === '/QuickConnect/Connect') { const sec = q.get('secret') ?? ''; const n = (qc.get(sec) ?? -1) + 1; if (n > 0) qc.set(sec, n); finish(); return qc.has(sec) ? json(res, 200, { Authenticated: n >= 1 && !qcHold, Secret: sec, Code: '000000' }) : json(res, 404, {}); }
   if (p === '/Users/AuthenticateWithQuickConnect' && m === 'POST') { await readBody(req); finish(); return json(res, 200, { User: me, AccessToken: 'mock-token' }); }
 
   if (p === '/System/Info/Public') return json(res, 200, { ServerName: 'Mock Jellyfin', Version: '10.10.0', Id: 'mock' });

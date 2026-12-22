@@ -227,7 +227,7 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
     ) {
         if (t == null) { EmptyState("Nothing playing"); return@Box }
         // the Modern theme's player is the Living Sleeve; it keeps clear of the system bars itself, so its colours can reach the screen's edges
-        if (LocalStyle.current.modern) { LivingSleeveBody(snap, nav); return@Box }
+        if (LocalStyle.current.modern) { androidx.compose.runtime.CompositionLocalProvider(LocalVizArt provides snap.track?.artKey) { LivingSleeveBody(snap, nav) }; return@Box }
         Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp).size(width = 38.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(sc.onBg.copy(alpha = .3f)))
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // what fits this screen and this text size (ClassicFit, unit tested): upright the cover takes what the rest leaves, and the album line, the
@@ -553,13 +553,24 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
         Row(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - BarDrag.morph(at.value.x, at.value.y, density) * 2.2f).coerceIn(0f, 1f) }.padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // (no ✕: owner, 7 Dec and again 14 Dec "…"; TalkBack gets "…" as an action of the bar instead)
             ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null && !nav.npPulling).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
+            // a short message is said here, on the second line; a longer one has the title's line too (3s5 A). Not under Now Playing: its own chip says it there
+            val said = app.ui.snack?.takeIf { it.fitsBar }; val long = said != null && said.text.length > 30
+            SayingSpot(!nav.nowPlaying, Snack.BAR)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                if (said != null && long) SaysLine(said.text, said.glyph, if (said.warn) Kit.amber else main, lines = 3)
+                else {
                 SerifTitle(t.title, size = fit.titleSp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) { Txt(snap.breakOn?.let { (if (snap.breakEnding) "Music's back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(it) + (if (snap.breakEnding) "" else " back soon") } ?: t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim) }
-                    if (fit.chip) FormatChip(remember(t.path) { trackExt(t) })
+                    val away = snap.breakOn
+                    if (said != null) SaysLine(said.text, said.glyph, if (said.warn) Kit.amber else main, Modifier.weight(1f))
+                    else DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) {
+                        if (away != null) SaysLine((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(away), Glyph.RADIO, main)
+                        else Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim)
+                    }
+                    if (fit.chip && said == null && away == null) FormatChip(remember(t.path) { trackExt(t) })
                 }
                 if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f) else DownloadTagLine(t, size = 11f) }
+                }
             }
             if (fit.devices) IconAction(Glyph.DEVICES, "Devices", { app.ui.devicesOpen = true }, tint = sc.accent)
             // talk to the DJ from anywhere, as the web's player bar (not there without FLACie Web)

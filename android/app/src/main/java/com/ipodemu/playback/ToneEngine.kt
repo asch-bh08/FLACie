@@ -55,6 +55,8 @@ class ToneEngine {
     var nowHz by mutableStateOf(0.0); private set
     /** Where a 3D test puts the sound, -1..1 across and -1..1 front (+) to back (-); null when not a 3D test. */
     var spot by mutableStateOf<Pair<Float, Float>?>(null); private set
+    /** The live spectrum ([ToneSpectrum]), about fifteen times a second; empty when nothing plays. */
+    var bars by mutableStateOf(FloatArray(0)); private set
     val playing: Boolean get() = thread != null
 
     @Volatile var level = 0.12f
@@ -73,7 +75,7 @@ class ToneEngine {
         val t = thread ?: return
         wantStop = true
         try { t.join(400) } catch (_: InterruptedException) { }
-        thread = null; status = "Stopped"; nowHz = 0.0; spot = null
+        thread = null; status = "Stopped"; nowHz = 0.0; spot = null; bars = FloatArray(0)
     }
 
     /** Update the tone of a running Tone mode without restarting it (the slider). */
@@ -94,7 +96,8 @@ class ToneEngine {
         val g = Gen(sr, mode)
         liveHz = (mode as? Mode.Tone)?.hz ?: 0.0
         track.play()
-        var fade = 0f; var out = 1f; var lastUi = 0L
+        var fade = 0f; var out = 1f; var lastUi = 0L; var lastBars = 0L
+        val spectrum = ToneSpectrum(sr)
         try {
             while (true) {
                 if (wantStop) out = 0f
@@ -103,6 +106,7 @@ class ToneEngine {
                     // 50 ms fade in on start, 60 ms fade out on stop
                     fade = if (out > 0f) min(1f, fade + 1f / (0.05f * sr)) else max(0f, fade - 1f / (0.06f * sr))
                     g.next(this)
+                    spectrum.add((if (abs(g.l) >= abs(g.r)) g.l else g.r) * fade)
                     val k = masterG * fade
                     buf[2 * i] = (g.l * k * 32767f).coerceIn(-32767f, 32767f).toInt().toShort()
                     buf[2 * i + 1] = (g.r * k * 32767f).coerceIn(-32767f, 32767f).toInt().toShort()
@@ -110,13 +114,14 @@ class ToneEngine {
                 track.write(buf, 0, buf.size)
                 val now = System.currentTimeMillis()
                 if (now - lastUi > 100) { lastUi = now; status = g.status; nowHz = g.hz; spot = g.spot }
+                if (now - lastBars > 66) { lastBars = now; bars = spectrum.bands() }
                 if (wantStop && fade <= 0f) break
                 if (g.finished) { wantStop = true }
             }
         } finally {
             try { track.stop() } catch (_: Exception) { }
             track.release()
-            if (thread === Thread.currentThread()) { thread = null; status = if (g.finished) "Finished" else "Stopped"; nowHz = 0.0; spot = null }
+            if (thread === Thread.currentThread()) { thread = null; status = if (g.finished) "Finished" else "Stopped"; nowHz = 0.0; spot = null; bars = FloatArray(0) }
         }
     }
 

@@ -1345,6 +1345,8 @@ body.np-open .dj-bar { display: none; }
 .ls-viz .graph-box:not(:fullscreen):not(.full) canvas.viz { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--np-accent, #f0963c) 50%, transparent));
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   border-bottom: 1px solid #f4efe61f; }
+/* the five of 22 Dec bring their own light: a glow of the whole picture on top of it, every frame, cost most of the landscape's time */
+.ls-viz .graph-box canvas:is(.breathe, .ribbons, .halo, .hills, .drops) { filter: none !important; }
 
 /* motion: a page fades in rising 12 px (260 ms); with reduced motion everything is a plain 150 ms fade */
 @keyframes np-rise { from { opacity: 0; translate: 0 12px; } }
@@ -1367,6 +1369,10 @@ body.np-open .dj-bar { display: none; }
   display: grid; place-items: center; cursor: pointer; transition: background .2s, color .2s; }
 .graph-box.gs .gs-step:hover, .graph-box.gs .gs-step:focus-visible { background: rgba(255,255,255,.08); color: #fff; }
 .graph-box.gs .graph-head .tag { margin-left: auto; }
+/* on a phone the full-screen button fell onto a row of its own: "Live" gives it the room (the phone app has no such word here either) */
+@media (max-width: 760px) { .graph-box.gs .graph-head .tag.live { display: none; } .graph-box.gs .graph-head .graph-full-btn { margin-left: auto; } }
+/* full screen: the X clear of the screen's edge, also while it grows a little under the mouse */
+.graph-box.gs:is(:fullscreen, .full) .graph-head { padding-inline: 8px; }
 .graph-box.gs .gs-strip { position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .graph-box.gs .gs-strip::-webkit-scrollbar { display: none; }
@@ -1385,6 +1391,7 @@ body.np-open .dj-bar { display: none; }
 .ls.viz-tab .ls-panel { display: flex; flex-direction: column; padding-bottom: 28px; }
 .ls.viz-tab .ls-viz, .ls.viz-tab .ls-viz > .info, .ls.viz-tab .ls-viz .viz-sec { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .ls.viz-tab .graph-box.gs { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 0; background: none; border: 0; }
+@media (max-height: 560px) { .ls.viz-tab .graph-box.gs { gap: 8px; } }   /* a short window: the graph stays clear of the panel's faded top when its words are scrolled to */
 /* the canvas sits in a box that takes the room, so its own pixel size never feeds back into the layout (a sharp graph, 1z-np-fits-all) */
 .graph-box .gs-graph { display: contents; }
 .ls.viz-tab .graph-box.gs .gs-graph { display: block; position: relative; flex: 1 1 0; min-height: 120px; }
@@ -1535,21 +1542,21 @@ body.np-open .dj-bar { display: none; }
 /* your own song over a station's adverts (owner, 17 Dec, 1y0, 1y2): said in the cover, a fade up from its bottom edge with the station's logo; amber in lists,
    where live is red */
 .bar-live.ad-break { background: #ffc247; color: #221500; }
-.np-cover-break { position: absolute; inset: auto 0 0; z-index: 3; container-type: inline-size; cursor: pointer; text-align: left; color: #fff; animation: cb-up .5s cubic-bezier(.16, 1, .3, 1) both; }
-.np-cover-break .cb-in { display: flex; align-items: center; gap: 12px; padding: 64px 16px 16px; background: linear-gradient(#0000, #000000b8 45%, #000000e0); }
-.np-cover-break .cb-logo { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; background: #29525e; }
-.np-cover-break .cb-logo > * { grid-area: 1 / 1; } .np-cover-break .cb-logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.np-cover-break .cb-logo .radio-q-initial { font: 800 20px/1 Archivo, system-ui, sans-serif; }
-.np-cover-break .cb-words { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
-.np-cover-break .cb-words b { font: 400 26px/1.05 "Instrument Serif", Georgia, serif; }
-.np-cover-break .cb-words small { font: 600 14px/1.25 Archivo, system-ui, sans-serif; opacity: .9; }
-.np-cover-break .cb-go { flex: none; display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 14px; border-radius: 12px; background: #ffffff2e; font: 600 14px/1 Archivo, system-ui, sans-serif; }
-.np-cover-break:hover .cb-go { background: #ffffff47; }
-@container (max-width: 330px) { .np-cover-break .cb-in { padding: 44px 12px 12px; gap: 10px; } .np-cover-break .cb-logo { display: none; } .np-cover-break .cb-words b { font-size: 22px; } .np-cover-break .cb-words small { font-size: 13px; } .np-cover-break .cb-go { padding: 0 13px; } .np-cover-break .cb-go > span { display: none; } }
-@container (max-width: 190px) { .np-cover-break .cb-in { padding: 34px 10px 9px; } .np-cover-break .cb-go { display: none; } .np-cover-break .cb-words b { font-size: 19px; } .np-cover-break .cb-words small { font-size: 11px; } }
-@keyframes cb-up { from { opacity: 0; transform: translateY(40%); } }
-:root.pref-calm .np-cover-break { animation: none; }
-@media (prefers-reduced-motion: reduce) { .np-cover-break { animation: none; } }
+/* every short message in one place (3s5 A, 22 Dec): Now Playing's chip, or the bar's second line, turns into it and back (Says.razor) */
+.says { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--np-accent); font-weight: 600; animation: says-in .22s cubic-bezier(.2, .8, .2, 1); }
+.says > svg { flex: none; } .says > span { min-width: 0; overflow-wrap: anywhere; }
+.says.warn { color: #ffc247; }
+.ls-chips .badge.ls-chip.says { max-width: 100%; background: var(--np-accent); color: var(--np-accent-fg); font: 600 14px/1.25 Archivo, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; }
+.ls-chips .badge.ls-chip.says.warn { background: #ffc247; color: #221500; }
+.ls-chips .badge.ls-chip.says.stays { min-height: 44px; padding: 6px 6px 6px 12px; cursor: pointer; }
+.ls-chips .badge.ls-chip.says.stays b { flex: none; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 16%, transparent); font-weight: 700; }
+.player .bar-text .says { flex: 0 1 100%; font-size: 14px; line-height: 1.2; text-align: left; }
+.player .bar-text:has(.says.long) > b { display: none; }   /* a longer one takes the title's line too, so nothing of it is cut */
+@media (max-width: 600px) { .player .bar-text .says.longest { font-size: 12px; } }   /* three lines on a narrow phone, inside the bar */
+.toast[data-quiet] { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); animation: none; }
+@keyframes says-in { from { opacity: 0; translate: 0 8px; } }
+:root.pref-calm .says { animation: none; }
+@media (prefers-reduced-motion: reduce) { .says { animation: none; } }
 /* the DJ's words share that edge of the picture: they go above it */
 .ls-art:has(.np-cover-break) .np-dj-caption { translate: 0 -92px; }
 /* 17 Dec recheck (1y1, 1x0): on a phone the visualisers kept 80 px of nothing under them, which squeezed every graph to a strip; the graph has it now */
@@ -1580,6 +1587,8 @@ body.np-open .dj-bar { display: none; }
   transition: transform .28s cubic-bezier(.2,1.4,.3,1), background .25s, box-shadow .25s; }
 .viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
 .viz-name { flex: none; padding: 4px 12px 9px; font-size: 14px; font-weight: 600; line-height: 1.25; }
+/* the main one, the breathing cover (3t1, 22 Dec): two columns wide (the whole row on a phone) and two rows high */
+.viz-tile.main { grid-area: span 2 / span 2; }
 .viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
 .viz-tile.rate .viz-name { padding: 0; }
 .viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }

@@ -601,11 +601,11 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
 
 /** A [SheetRise] for a sheet in a box [maxHeight] tall, fresh for each [key] (each menu opens at half height again). */
 @Composable
-fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, onDismiss: () -> Unit): SheetRise {
+fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, onDismiss: () -> Unit, open: Float = .55f): SheetRise {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
     return remember(key, maxHeight, density) {
-        with(density) { SheetRise((maxHeight * .55f).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density) { dismiss() } }
+        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density) { dismiss() } }
     }
 }
 
@@ -664,7 +664,7 @@ fun Sheet(
             s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss)
+            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare) .9f else .55f)   // (its own controls, all in sight at once)
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
                     .unfold(s, unfolded)
@@ -690,7 +690,8 @@ fun Sheet(
                 // the title and the subtitle scroll with the rows (a long subtitle was cut, and on a phone on its side at big text a fixed header
                 // left the rows no room)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
-                    if (s.art != null) {
+                    if (s.bare) Box(Modifier.height(8.dp))
+                    else if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
                         // lit as a card with a ring in the accent, saying which song this menu is for (owner, 20 Dec, 3k5: "…"); the name wraps, never "…"…"this uses so much space but I still need to know visually what
                         // I'm editing"): its cover with the kind's icon on the corner, and its name; no line of words above it (3n9)

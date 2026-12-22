@@ -177,27 +177,6 @@ internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float 
     }
 }
 
-/** The strip in the cover over a station's ad break: its logo, "Ad break", and what a tap does: back to the station ([song] playing), or your song again. */
-@Composable
-internal fun CoverBreak(station: Track, ending: Boolean, song: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val name = LiveRadio.shortName(station)
-    Row(modifier.lively().clip(RoundedCornerShape(14.dp)).background(Color(0xD9101214)).clickable(onClickLabel = if (song) "Back to the radio" else "Play a song instead", onClick = onClick)
-        .semantics(mergeDescendants = true) {}.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color.hsl(radioHue(station.title), .55f, .26f)), contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyph.RADIO, Modifier.size(18.dp), Color.White.copy(alpha = .7f))
-            if (!station.artKey.isNullOrEmpty()) RemoteArtImage(station.artKey, Modifier.size(36.dp), corner = 8.dp)
-        }
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false)) {
-            KitTxt(if (ending) "Music's back" else "Ad break", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, color = Color.White)
-            KitTxt(name + if (ending) ", going back now" else " is back soon", KitStyle.SMALL, ipod = 12.5f, color = Color.White.copy(alpha = .8f), maxLines = 2)
-        }
-        Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GlyphIcon(if (song) Glyph.RADIO else Glyph.NOTE, Modifier.size(16.dp), Color.Black)
-            KitTxt(if (song) "Back" else "Song", KitStyle.SMALL, ipod = 13f, weight = FontWeight.Bold, color = Color.Black)
-        }
-    }
-}
-
 /** The LIVE tag on the cover. */
 @Composable
 internal fun LiveTag(modifier: Modifier = Modifier) {

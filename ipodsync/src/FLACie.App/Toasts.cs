@@ -5,7 +5,11 @@ namespace FLACie.Server;
 /// <summary>A short message at the bottom of the page, with an optional action (Undo). One per browser tab; <c>ToastHost</c> draws it.</summary>
 public sealed class Toasts
 {
-    public sealed record Toast(long Id, string Text, string? ActionLabel, Action? Action, bool Warn);
+    public sealed record Toast(long Id, string Text, string? ActionLabel, Action? Action, bool Warn, string Icon = "check")
+    {
+        /// <summary>Short and with nothing to press: Now Playing's chip or the bar's second line can say it (<c>Says</c>), with no pop-up.</summary>
+        public bool Quiet => ActionLabel is null && Text.Length <= 80;
+    }
 
     public Toast? Current { get; private set; }
     public event Action? Changed;
@@ -13,9 +17,9 @@ public sealed class Toasts
     CancellationTokenSource? timer;
 
     /// <summary>The phone's timing: 2.5 s, or 5 s with an action (time to reach Undo). <paramref name="seconds"/> only for a message that needs longer.</summary>
-    public void Show(string text, string? actionLabel = null, Action? action = null, bool warn = false, double? seconds = null)
+    public void Show(string text, string? actionLabel = null, Action? action = null, bool warn = false, double? seconds = null, string? icon = null)
     {
-        var t = new Toast(++next, text, actionLabel, action, warn);
+        var t = new Toast(++next, text, actionLabel, action, warn, icon ?? (warn ? "warn" : "check"));
         Current = t; Changed?.Invoke();
         timer?.Cancel(); var cts = timer = new CancellationTokenSource();
         _ = Task.Delay(TimeSpan.FromSeconds(seconds ?? (actionLabel is null ? 2.5 : 5)), cts.Token).ContinueWith(_ => { if (!cts.IsCancellationRequested && Current?.Id == t.Id) Dismiss(); }, TaskScheduler.Default);
@@ -45,7 +49,7 @@ public sealed class Toasts
     public void Hearted(UserSession s, Track t, Action save)
     {
         Feedback.Heart(s, t); save();
-        Show(s.IsFavorite(t) ? $"Added “{t.Title}” to liked songs" : $"Removed “{t.Title}” from liked songs");
+        Show(s.IsFavorite(t) ? $"Added “{t.Title}” to liked songs" : $"Removed “{t.Title}” from liked songs", icon: s.IsFavorite(t) ? "heart-fill" : "heart");
     }
 
 }

@@ -1,5 +1,5 @@
 // A picture of one page of the phone app, on the Android emulator of the Windows PC, against the mock library.
-//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|devices|settings|menu|playing|albumplaying --out file.jpg [--apk app.apk]
+//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|devices|settings|menu|playing|albumplaying|audiotest|says-chip|says-bar|says-done|make-version|signin --out file.jpg [--apk app.apk]
 // Without --apk: the newest one built in this worktree (cd android && ./gradlew.bat :app:assembleRelease -q). Waits its turn in heavy.ps1's phone lane.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
 import { spawnSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { Refused, cli, sleep } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), tools = path.join(root, 'ipodsync', 'tools', 'loadtest');
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
-const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'devices', 'settings', 'menu', 'playing', 'albumplaying'];
+const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'devices', 'settings', 'menu', 'playing', 'albumplaying', 'audiotest', 'says-chip', 'says-bar', 'says-done', 'make-version', 'signin'];
 
 /** No emulator here: the runner asks the PC that has one, through the hub, and puts the picture in the shot folder. */
 async function ask(page, out) {
@@ -55,7 +55,7 @@ await cli(async () => {
   const j = spawnSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', windowsHide: true, env: { ...process.env, SQ_IN: png, SQ_OUT: out } });
   if (j.status !== 0) throw new Refused(`the JPEG failed: ${j.stderr.slice(0, 200)}`);
   // (installing over a running copy logs one harmless "Failed to lookup info" crash; only a real one is worth a note)
-  const crashes = /THE APP CRASHED/.test(said) ? fs.readFileSync(path.join(dir, 'crash.txt'), 'utf8').split('FATAL EXCEPTION').slice(1).filter((c) => /Process: app\.flacie/.test(c) && !/Failed to lookup info for package/.test(c)) : [];
+  const crashes = /THE APP CRASHED/.test(said) ? fs.readFileSync(path.join(dir, 'crash.txt'), 'utf8').split('FATAL EXCEPTION').slice(1).filter((c) => /Process: app\.flacie/.test(c) && !/Failed to lookup info for package|callingPackage does not match UID/.test(c)) : [];
   if (crashes.length) console.log(`note: the app crashed during the run (${path.join(dir, 'crash.txt')})`);
   console.log(`${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`);
 });

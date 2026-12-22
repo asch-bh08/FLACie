@@ -73,7 +73,7 @@ test('S11: left during the song over an ad break, Carry on on Home is the statio
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await playStation(page, 'Lab Break UK');
-  await expect(page.locator('.player .bar-text .ad-break')).toHaveText('AD BREAK', { timeout: 60_000 });
+  await expect(page.locator('.player .bar-text .ad-break')).toContainText('Ad break', { timeout: 60_000 });
   // one of the library's songs is on over the adverts: the bar names it, not the station
   await expect(page.locator('.player .bar-text b')).not.toHaveText('Lab Break UK');
   const song = (await page.locator('.player .bar-text b').textContent())!.trim();

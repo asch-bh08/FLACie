@@ -125,6 +125,9 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         if (s.Jellyfin is { } a) scans.Ask(a, file);
     }
 
+    /// <summary>The short message for a finished download; a very long name is left out, so the chip or the bar can still say it.</summary>
+    public static string DoneWords(string name) => name.Length is > 0 and <= 60 ? $"Downloaded “{name}”" : "Your download is ready";
+
     /// <summary>A job is over: stamp it and write it to the log.</summary>
     void Finish(UserSession s, DownloadJob job, Jobs jobs)
     {
@@ -149,6 +152,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
             }
             catch (Exception) { }
         // "Dad downloaded ...": only what the user asked for (searches), not songs fetched ahead for the queue, charts or imports (those have their own messages)
+        if (job.Stage == DownloadStage.Done && job.Kind == "Search") s.Tell(new(DoneWords(job.Title.Length > 0 ? job.Title : job.Label), "check"));
         if (job.Stage == DownloadStage.Done && job.Kind == "Search") digest.Done(s.Id, s.DisplayName, job.Title.Length > 0 ? $"{job.Title} - {job.Artist}" : job.Label);
         jobs.Raise();
     }

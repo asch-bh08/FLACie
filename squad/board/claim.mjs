@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { waiting } from './task.mjs';
 import { BRANCH, HERE, ID, Refused, clean, cli, gitIn, sleep } from './lib.mjs';
 
 const NOW = 'docs/waves/NOW.md', CWD = path.resolve(process.env.SQUAD_WORKTREE || HERE), git = gitIn(CWD);
@@ -93,6 +94,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await cli(asy
   if (action === 'claim') { a.item = rest[0]; a.area = clean(rest.slice(1).join(' '), 200).replace(/[|#]/g, '/'); }
   if (action === 'takeover') { [a.from, a.item] = rest; if (!ACCOUNT.test(a.from || '')) throw new Refused('bad account name'); }
   if (action !== 'release' && !ID.test(a.item || '')) throw new Refused('bad item id');
+  // the phone keeps up: with three phone halves waiting, the PC with the emulator takes one of those first (3y9)
+  if (action === 'claim' && process.env.SQUAD_MAIN) {
+    const held = new Set(current().flatMap((r) => r.items)), late = waiting(CWD).filter((w) => !held.has(w.id));
+    if (late.length >= 3 && !late.some((w) => w.id === a.item)) throw new Refused(`PHONE FIRST: ${late.map((w) => w.id).join(', ')} are finished on the web but not on the phone. Take one of those.`, 2);
+  }
   const did = await change(a);
   console.log(action === 'release' ? (did ? `RELEASED ${account}` : `${account} had no claim`) : `${action === 'claim' ? 'CLAIMED' : 'TAKEN OVER'} ${a.item} ${account}`);
   return 0;

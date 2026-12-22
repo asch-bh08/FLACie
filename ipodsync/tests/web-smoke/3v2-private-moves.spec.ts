@@ -24,6 +24,9 @@ test('a private session keeps what plays out of Recently played, on every page, 
     await expect(toggle).toHaveAttribute('aria-checked', String(on));
     await expect(toggle).toContainText(on ? 'stays out of your history' : 'shapes your mixes');
   };
+  // another test may have played Lab 7 before this one: Lab 5 goes on top first, and must still be there after
+  await lab(page); await play(page, 'Lab 5'); await page.goto('/recent');
+  const top = page.locator('main .track-title').first(); await expect(top).toHaveText(/^\s*Lab 5\s*$/, { timeout: 15_000 });
   try {
     await set(true);
     await lab(page);
@@ -31,7 +34,7 @@ test('a private session keeps what plays out of Recently played, on every page, 
     await page.locator('.player button[aria-label^="Pause"]').first().click();
     await page.goto('/recent');
     await expect(page.locator('main h1').first()).toBeVisible();
-    await expect(page.locator('main .track-title').filter({ hasText: /^\s*Lab 7\s*$/ })).toHaveCount(0);
+    await expect(top).toHaveText(/^\s*Lab 5\s*$/);
   } finally { await page.goto('/songs'); await set(false); }
   await lab(page);
   await play(page, 'Lab 6');

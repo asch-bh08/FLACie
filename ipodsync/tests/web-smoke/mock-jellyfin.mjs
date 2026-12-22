@@ -396,6 +396,8 @@ http
     // Meridian 7's lyrics have no times, as many files' do (3l4)
     if (lyricsM && lyricsM[1] === 's7') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
     if (lyricsM && tunes && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `sync line ${i + 1}` })) });   // 1s7: a line every 3 s
+    // Lab 1: the words 1z-radio-breaks saves for it, so it gets the same ones when another test had the server look them up first (22 Dec)
+    if (lyricsM && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `sync line ${i + 1} (mock lyric ${i + 1} for h1)` })) });
     if (lyricsM) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Start: i * 6_000_000, Text: `mock lyric ${i + 1} for ${lyricsM[1]}` })) });
     // one lab song's own item (its streams): the 6th fails once with HTTP 500, like a Jellyfin that hiccups during a burst of skips
     const itemM = /^\/Users\/u1\/Items\/(h[1-8])$/.exec(p);

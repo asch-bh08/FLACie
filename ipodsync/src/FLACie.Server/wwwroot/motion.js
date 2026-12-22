@@ -435,6 +435,7 @@
     if (!parent.isConnected) return;
     const g = node.cloneNode(true);
     for (const el of [g, ...g.querySelectorAll("[id], [data-testid]")]) { el.removeAttribute("id"); el.removeAttribute("data-testid"); }
+    g.classList.remove("grow-from-tap");   // (its opening, which would play once more over the closing)
     g.classList.add("m-ghost"); g.setAttribute("aria-hidden", "true"); g.inert = true;
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();

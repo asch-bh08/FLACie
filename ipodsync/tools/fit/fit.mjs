@@ -2,7 +2,7 @@
 //
 //   node ipodsync/tools/fit/fit.mjs                      every page at 11 sizes (S22 and the Fold included), every state; pictures in C:\wt\fit
 //   node ipodsync/tools/fit/fit.mjs --pages home,np      only these pages (names from pages.mjs: home search library songs albums album artist
-//                                                        playlists playlist radio settings devices jam account np np-lyrics np-info np-queue)
+//                                                        playlists playlist radio settings devices jam account np np-lyrics np-info np-queue, and the quieter ones)
 //   node ipodsync/tools/fit/fit.mjs --changed [<ref>]    only the pages your change touches (the table in pages.mjs); <ref> defaults to the
 //                                                        merge-base with origin/ui/living-sleeve, plus uncommitted and new files
 //   node ipodsync/tools/fit/fit.mjs --every              every width from 300 to 2000 px in 20 px steps, at a short and a tall height, layout
@@ -83,6 +83,7 @@ if (opt('pages')) {
     if (!pages.length && !argv.includes('--phone-only')) argv.push('--phone-only');
   }
 }
+if (EVERY && !opt('pages')) pages = pages.filter((p) => !p.quiet);
 let sizes = SIZES;
 if (opt('sizes')) { const s = opt('sizes').split(','); sizes = SIZES.filter((x) => s.includes(x[0])); }
 if (opt('zoom')) for (const z of opt('zoom').split(',').map(Number)) for (const [n, w, h] of [...sizes]) if (!/@/.test(n)) sizes.push([`${n}@${z}%`, Math.round(w * 100 / z), Math.round(h * 100 / z), z / 100]);
@@ -409,7 +410,7 @@ function checks({ np, phone }) {
 
   // small tap targets (phone widths); a link inside running text is left out
   if (phone) for (const e of ctrls) {
-    const r = e.getBoundingClientRect();
+    const r = (e.tagName === 'INPUT' && e.closest('label') || e).getBoundingClientRect();   // a tick box or a search field in its label: the whole label takes the tap
     if (getComputedStyle(e).display === 'inline' && e.tagName === 'A') continue;
     if (e.matches('.bar-progress')) continue;   // the bar's edge: a second, thin way to seek; the full-size one is in Now Playing
     if (r.width < 35.5 || r.height < 35.5) out.push(['small-tap', `${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`]);

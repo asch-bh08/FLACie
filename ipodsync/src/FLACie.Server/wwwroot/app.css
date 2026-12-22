@@ -707,7 +707,7 @@ body.np-open .np { top: 0; padding-top: var(--top); }
 .subnav a b { margin-left: 4px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .dl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 16px; }
 .dl-filter { flex: 1; min-width: 200px; max-width: 420px; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
-.dl-every { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 14px; }
+.dl-every { min-height: 36px; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 14px; }
 .dl-sec { scroll-margin-top: calc(var(--top) + 12px); }
 .dl-sec h2 small { color: var(--dim); font-weight: 600; margin-left: 6px; font-size: 14px; }
 /* a row and, beside it when it failed, its Retry button */

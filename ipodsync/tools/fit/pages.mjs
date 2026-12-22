@@ -7,6 +7,9 @@ export const PAGES = [
   { id: 'albums', route: '/albums' }, { id: 'album', route: ':album' }, { id: 'artist', route: '/artist/Hires%20Lab' }, { id: 'playlists', route: '/playlists' },
   { id: 'playlist', route: ':playlist' }, { id: 'radio', route: '/radio' }, { id: 'settings', route: '/settings' }, { id: 'devices', route: '/devices' },
   { id: 'jam', route: '/jam' }, { id: 'account', route: '/account' },
+  // the quieter pages (3g7, 22 Dec): walked at the usual sizes, left out of --every (the deploy's check stays as quick as it was) unless named
+  ...[['headphones', '/headphones'], ['artists', '/artists'], ['genres', '/genres'], ['favorites', '/favorites'], ['recent', '/recent'], ['explore', '/explore'], ['charts', '/charts'],
+    ['downloads', '/downloads'], ['import', '/import'], ['stations', '/stations'], ['dashboard', '/dashboard'], ['together', '/together']].map(([id, route]) => ({ id, route, quiet: true })),
   { id: 'np', np: true }, { id: 'np-lyrics', np: true, pane: 'Lyrics' }, { id: 'np-info', np: true, pane: 'Info' }, { id: 'np-queue', np: true, pane: 'Up next' },
 ];
 const NP = ['np', 'np-lyrics', 'np-info', 'np-queue'];
@@ -35,6 +38,8 @@ export const MAP = [
   [/Pages\/Albums?\.razor|design-i-detail\.css/i,                          ['albums', 'album'],               [],                     ["'/albums'", '/album/', 'detail-head']],
   [/Pages\/Artists?\.razor/i,                                              ['artist'],                        [],                     ['/artist/']],
   [/Pages\/Playlists?\.razor|PlaylistEdit|design-i-playlists\.css/i,       ['playlists', 'playlist'],         [],                     ["'/playlists'", '/playlist/', 'pl-grid']],
+  [/page-c\.css|PageButtons|PageCBar/i,                                     ['album', 'artist', 'playlist', 'favorites', 'recent'], [],  ['page-buttons', 'pl-hero', 'detail-head']],
+  [/Pages\/Headphones\.razor|audio-test\.css|headphones\.js/i,              ['headphones'],                    [],                     ["'/headphones'"]],
   [/Pages\/Radio|Stations|radio\.css|LiveStation/i,                        ['radio'],                         [],                     ["'/radio", 'radio-sec', 'st-row']],
   [/Pages\/Settings\.razor|settings\.css/i,                                ['settings'],                      [],                     ["'/settings"]],
   [/Pages\/Devices\.razor|devices\.css/i,                                  ['devices'],                       [],                     ["'/devices'", 'dv-']],

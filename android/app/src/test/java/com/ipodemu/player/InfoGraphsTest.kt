@@ -6,7 +6,7 @@ import org.junit.Test
 class InfoGraphsTest {
     // the web's order (TrackInfoPanel.razor Picks), with Orbit and Skyline (owner, 12 Nov: "…")
     @Test fun theGraphsInTheWebsOrder() = assertEquals(
-        listOf("curve", "leds", "wall", "loud", "ring", "scope", "orbit", "skyline", "dust", "bars", "aura", "stereo", "rate"),
+        listOf("breath", "ribbons", "round", "hills", "drops", "curve", "leds", "wall", "loud", "ring", "scope", "orbit", "skyline", "dust", "bars", "aura", "stereo", "rate"),
         infoGraphs(320, 2).map { it.first },
     )
 

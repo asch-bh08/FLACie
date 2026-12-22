@@ -34,6 +34,8 @@ export async function layerInfo(page: Page) {
         objectId: object.objectId, returnByValue: true,
         functionDeclaration: `function(){ const e = this.nodeType === 1 ? this : this.parentElement; const lcd = e && e.closest('[data-testid=ipod-lcd]'); return { inLcd: !!lcd && e !== lcd, inArea: !!(e && e.closest('.ipod-area')), name: e ? e.tagName + '.' + e.className : '' }; }`,
       });
+      const why = await cdp.send('LayerTree.compositingReasons', { layerId: l.layerId }).catch(() => null) as any;
+      r.result.value.name += ' (' + (why?.compositingReasonIds ?? []).join(', ') + ')';   // why the browser gave it a layer, for the message
       out.push({ ...r.result.value, t: l.transform || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] });
     } catch { }
   }

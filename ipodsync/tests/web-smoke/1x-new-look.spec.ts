@@ -1,5 +1,4 @@
 import { test, expect, Page } from '@playwright/test';
-import { landed } from './real-contrast';
 
 // the visualisers sit under the song's details since 9 Dec: scrolled to, as a person would, then wholly on screen. The test songs are 3 s long and
 // each new one rebuilds the panel (and its scroll), so this scrolls and looks again until it holds
@@ -185,18 +184,18 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await expect(page.locator('.ls-viz .graph-box')).toBeVisible({ timeout: 20_000 });
       const tabs = (await page.locator('.graph-tabs [role=tab]').allInnerTexts()).map((t) => t.trim());
       expect(tabs.slice(0, 3)).toEqual(['Spectrum', 'Visualizer', 'Spectrogram']);
-      await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrogram' }).click();
+      await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrogram' }).dispatchEvent('click');
       await expect(page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrogram' })).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('#viz.wall')).toBeVisible();
       // the graph on the whole screen (owner, 8 Nov): fills the screen, the tabs still switch it, and its ✕ closes it (Esc too, in a real browser)
       await page.locator('.graph-full-btn').click();
       await expect.poll(() => page.locator('#viz').evaluate((c) => c.getBoundingClientRect().height)).toBeGreaterThan(page.viewportSize()!.height * .5);
       await page.screenshot({ path: `test-results/graph-full-${page.viewportSize()!.width}.png` });
-      // the tabs are never cut off at the bottom (owner, 12 Nov)
-      await landed(page);   // (the graph is still growing to the whole screen)
-      const tr = (await page.locator('.graph-box .graph-tabs').boundingBox())!, tb = (await page.locator('.graph-box .gtab').first().boundingBox())!;
-      expect(tb.y + tb.height).toBeLessThanOrEqual(tr.y + tr.height + 0.5);
-      await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrum' }).click();
+      // the row of names is there for a screen reader only: a click on the graph's name and ‹ › are how it is switched, and those are in one line at the top, uncut
+      await expect(page.locator('.graph-box .graph-tabs')).toHaveClass(/sr-only/);
+      const head = (await page.locator('.graph-box .graph-head').boundingBox())!, step = (await page.locator('.graph-box .gs-step.next').boundingBox())!;
+      expect(head.y).toBeGreaterThanOrEqual(0); expect(step.y + step.height).toBeLessThanOrEqual(head.y + head.height + 0.5);
+      await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrum' }).dispatchEvent('click');
       await expect(page.locator('#viz.curve')).toBeVisible();
       // play / pause without leaving the graph
       await page.locator('.graph-play').click();
@@ -211,17 +210,16 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await scrolledTo(page, '.graph-transport button[aria-label^="Shuffle"]');
       await scrolledTo(page, '.graph-transport button[aria-label^="Repeat"]');
       for (const [tab, cls] of [['Circle', 'ring'], ['Waveform', 'scope'], ['Orbit', 'orbit'], ['Skyline', 'skyline'], ['Dust', 'dust'], ['Bars', 'bars'], ['Aura', 'aura']]) {
-        await page.locator('.graph-tabs [role=tab]', { hasText: tab }).click();
+        await page.locator('.graph-tabs [role=tab]', { hasText: tab }).dispatchEvent('click');
         await expect(page.locator('#viz.' + cls)).toBeVisible();
         await page.waitForTimeout(600);
         await page.screenshot({ path: `test-results/graph-${cls}-${page.viewportSize()!.width}.png` });
       }
       await page.locator('.graph-full-btn').click();
       await expect(page.locator('.graph-box.full')).toHaveCount(0);
-      // the graphs page (owner, 10 Dec night: "…"): ‹ › step through every graph, round from the last to the first,
-      // and the strip of names under the graph keeps the one shown in view
+      // the graphs page (owner, 10 Dec night: "…"): ‹ › step through every graph, round from the last to the first
       const name = page.locator('.graph-box .gs-name h4'), count = page.locator('.graph-box .gs-count');
-      await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrum' }).click();
+      await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrum' }).dispatchEvent('click');
       await expect(count).toHaveText(/^1 of \d+$/);
       await page.locator('.gs-step.next').click();
       await expect(name).toHaveText('Visualizer');
@@ -229,9 +227,6 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await page.locator('.gs-step.prev').click();
       await page.locator('.gs-step.prev').click();
       await expect(count).toHaveText(/^(\d+) of \1$/);
-      await expect.poll(() => page.locator('.gs-strip .gtab.on').evaluate((t) => {
-        const r = t.getBoundingClientRect(), s = t.parentElement!.getBoundingClientRect(); return r.left >= s.left - 1 && r.right <= s.right + 1;
-      })).toBe(true);
       // ←/→ step too while the graphs have focus
       await page.locator('.gs-step.next').focus();
       await page.keyboard.press('ArrowRight');
@@ -393,7 +388,7 @@ test.describe('the full-screen player bar on a PC', () => {
     const more = page.locator('.ls-dock .np-more button').first();
     const mb = (await more.boundingBox())!;
     await more.click();
-    await expect(page.locator('.ls-dock .np-menu')).toBeVisible(); await landed(page);   // (it grows out of its button, 3m1)
+    await page.waitForTimeout(600);   // (it grows out of the button for .4 s, 3m1)
     const menu = (await page.locator('.ls-dock .np-menu').boundingBox())!;
     // above its button, fully on screen
     expect(menu.y).toBeGreaterThanOrEqual(0); expect(menu.y + menu.height).toBeLessThanOrEqual(mb.y + 1);

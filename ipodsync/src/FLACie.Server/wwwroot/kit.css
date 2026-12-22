@@ -395,7 +395,11 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 /* Liked songs: the heart on the accent is its cover, and its title is in the accent */
 .pl-hero .pl-cover.liked-cover { display: flex !important; align-items: center; justify-content: center; background: var(--accent); color: color-mix(in srgb, var(--accent) 20%, #000); border-radius: 16px; aspect-ratio: 1; }
 .pl-hero .pl-cover.liked-cover svg { width: 40% !important; height: 40% !important; }
-.liked-hero h1, .liked-hero h1 i { color: var(--accent); }
+.liked-hero h1, .liked-hero h1 i { color: var(--accent-text, var(--accent)); }   /* (the light theme has a deeper accent for words) */
+/* on a wide screen the title stands on the foot of the cover: there the accent has gone before the title begins (it was orange on orange, 1.4 to 1) */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero.liked-hero .pl-cover.liked-cover { background: linear-gradient(var(--accent) 42%, transparent 64%) !important; align-items: flex-start; padding-top: 14px; -webkit-mask-image: none; mask-image: none; }
+}
 
 /* menus grow out of the button that opened them (3m1; motion.js sets the transform-origin at the tap) */
 @keyframes k-from-tap { from { scale: .08; opacity: 0; } }

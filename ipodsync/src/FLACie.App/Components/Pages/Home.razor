@@ -612,11 +612,11 @@ else
                 () => PlayFull(songs(), 0, title), () => ShuffleFull(songs(), title), href);
         }
         var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
-        foreach (var t in (qp?.Tracks ?? []).OrderBy(_ => rnd.Next()).Take(2)) picks.Add(Song(t, "Quick pick"));
-        for (var i = 0; i < 2; i++) if (OneOf(Lib.Songs) is { } t) picks.Add(Song(t, "Random song"));
-        foreach (var g in Lib.Albums.OrderBy(_ => rnd.Next()).Take(2))
+        foreach (var t in (qp?.Tracks ?? []).OrderBy(_ => rnd.Next()).Take(4)) picks.Add(Song(t, "Quick pick"));
+        for (var i = 0; i < 4; i++) if (OneOf(Lib.Songs) is { } t) picks.Add(Song(t, "Random song"));
+        foreach (var g in Lib.Albums.OrderBy(_ => rnd.Next()).Take(4))
             picks.Add(Many("album:" + g.Tracks[0].AlbumKey, "Album", g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist, g.Tracks, AlbumLink(g)) with { ArtKey = g.ArtKey ?? g.Tracks[0].ArtKey });
-        foreach (var p in Session.Playlists.OrderBy(_ => rnd.Next()).Take(2))
+        foreach (var p in Session.Playlists.OrderBy(_ => rnd.Next()).Take(3))
         {
             var pl = p; var l = Session.Resolve(pl.Entries).ToList();
             if (l.Count > 0) picks.Add(Many("pl:" + pl.Id, "Playlist", pl.Name, $"{l.Count} {(l.Count == 1 ? "song" : "songs")}", l, $"/playlist/{pl.Id}"));
@@ -629,7 +629,7 @@ else
             var name = (s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s) + " Radio";
             if (mine.Count > 0 || AppHost.Radio?.Peek(s) is { Count: > 0 }) picks.Add(Many("radio:" + s, "Radio station", name, "Endless station", mine, "/radio/station/" + Uri.EscapeDataString(s), Station));
         }
-        foreach (var (name, art) in RepeatArtists.OrderBy(_ => rnd.Next()).Take(2))
+        foreach (var (name, art) in RepeatArtists.OrderBy(_ => rnd.Next()).Take(3))
         {
             var n = name; var l = Lib.Songs.Where(t => t.Artist.Contains(n, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => rnd.Next()).Take(40).ToList();
             if (l.Count > 0) picks.Add(Many("artist:" + n, "Artist mix", n + " mix", $"{l.Count} songs", l, "/artist/" + Uri.EscapeDataString(n)) with { ArtKey = art ?? l[0].ArtKey });
@@ -641,10 +641,11 @@ else
             var mm = md; var l = HomeBuilder.MoodTracks(Lib, mm, DateTime.UtcNow, events: AppHost.ListenLog(Session));
             if (l.Count > 0) picks.Add(Many("mood:" + mm, "Mood", mm, $"{l.Count} songs", l));
         }
-        // twelve, every kind there is first, then the rest at random
+        // twelve with every kind there is, then up to twelve more for a wide window (flacie.js shows as many whole rows as fit, 3z8)
         var byKind = picks.GroupBy(p => p.Kind).Select(g => g.First()).ToList();
         grid = [.. byKind, .. picks.Except(byKind).OrderBy(_ => rnd.Next())];
-        grid = grid.DistinctBy(p => p.Key).Take(12).OrderBy(_ => rnd.Next()).ToList();
+        var dealt = grid.DistinctBy(p => p.Key).Take(24).ToList();
+        grid = [.. dealt.Take(12).OrderBy(_ => rnd.Next()), .. dealt.Skip(12)];
     }
 
     string? chosenArt;

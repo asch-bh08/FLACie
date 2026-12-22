@@ -4163,10 +4163,59 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
+    if (watched !== t) { watched = t; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); }
+    level(t);
+  };
+  // both columns end on the same line (3z8): the songs in whole rows of one height, the random picks in the number of columns that fills the
+  // height best with whole rows
+  let watched = null, fitted = "";
+  const seen = new MutationObserver(() => soon());
+  const more = ol => ol.toggleAttribute("data-more", ol.scrollHeight - ol.scrollTop - ol.clientHeight > 8);
+  const level = t => {
+    const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches;
+    if (!wide) {
+      t.style.minHeight = ""; fitted = ""; ol?.style.removeProperty("--row"); ol?.removeAttribute("data-more");
+      if (tiles) { tiles.removeAttribute("data-fit"); for (const x of tiles.children) x.removeAttribute("data-over"); }
+      return;
+    }
+    const at = ol ? ol.scrollTop / (parseFloat(ol.style.getPropertyValue("--row")) || 62) : 0;
+    t.style.minHeight = "";
+    const base = t.offsetHeight, songs = ol ? ol.children.length : 0;
+    // a low window: three songs at least, the page scrolls a little instead
+    const least = Math.min(songs, 3) * 60, room = ol ? ol.clientHeight : 0; let grow = ol && room < 112 && room < least ? least - room : 0;
+    if (tiles?.children.length) grow += cover(tiles, tiles.clientHeight + grow);
+    if (grow > 0) t.style.minHeight = Math.ceil(base + grow) + "px";
+    if (!ol) return;
+    const high = ol.clientHeight, rows = Math.max(1, Math.floor(high / 56)), row = songs >= rows ? Math.floor(high / rows * 100) / 100 : 62;
+    if (ol.style.getPropertyValue("--row") !== row + "px") { ol.style.setProperty("--row", row + "px"); ol.scrollTop = at * row; }
+    if (!ol._more) { ol._more = true; ol.addEventListener("scroll", () => more(ol), { passive: true }); }
+    more(ol);
+  };
+  // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
+  let extra = 0;
+  const cover = (tiles, h) => {
+    const all = [...tiles.children], w = tiles.clientWidth, key = [w, Math.round(h), all.length, all[0].textContent, all.at(-1).textContent].join("|");
+    if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
+    fitted = key; tiles.setAttribute("data-fit", ""); for (const x of all) x.removeAttribute("data-over");
+    let best = null; const gap = 14;
+    for (let c = Math.max(2, Math.ceil((w + 12) / 262)); c <= Math.max(2, Math.floor((w + 12) / 136)); c++) {
+      tiles.style.setProperty("--cols", c);
+      const tall = all.map(x => x.offsetHeight);
+      for (let r = 1, used = 0; r * c <= all.length; r++) {
+        used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
+        const spare = h - used, cost = spare < 0 ? 60 - spare * 2 : spare / Math.max(1, r - 1) + (r === 1 ? 80 : 0);
+        if (!best || cost < best.cost - 2) best = { c, n: r * c, cost, over: Math.max(0, -spare) };
+        if (spare < 0) break;
+      }
+    }
+    if (!best) { tiles.style.removeProperty("--cols"); return extra = 0; }
+    tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
+    return extra = best.over;
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
   window.addEventListener("resize", soon);
+  document.fonts?.ready.then(() => { fitted = ""; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 

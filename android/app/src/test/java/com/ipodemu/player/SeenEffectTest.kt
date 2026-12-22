@@ -20,7 +20,8 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SeenEffectTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule(order = 0) val screen = BareScreen()
+    @get:Rule(order = 1) val rule = createComposeRule()
 
     private class Owner : LifecycleOwner {
         val reg = LifecycleRegistry(this)

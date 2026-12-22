@@ -23,7 +23,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SureTapMovingTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule(order = 0) val screen = BareScreen()
+    @get:Rule(order = 1) val rule = createComposeRule()
     private val slid = mutableFloatStateOf(0f)
     private var taps = 0
 

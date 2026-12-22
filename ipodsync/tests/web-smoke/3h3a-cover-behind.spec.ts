@@ -79,3 +79,20 @@ test('drawing it costs nothing: as many frames as without it', async ({ page }) 
   console.log(`frame ms with ${on.toFixed(1)}, without ${off.toFixed(1)}`);
   expect(on).toBeLessThanOrEqual(off * 1.35 + 4);
 });
+
+test('a phone on its side: the cover has a real size beside the title, and its words stay clear of it', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await nowPlaying(page, HALVES);
+  const box = (s: string) => page.locator('.np ' + s).first().boundingBox().then((b) => b!);
+  const [cover, title, times, dock] = [await box('.ls-cover'), await box('.ls-names h2'), await box('.ls-times'), await box('.ls-play')];
+  expect(cover.width).toBeGreaterThanOrEqual(100);
+  for (const b of [title, times]) { expect(b.x).toBeGreaterThanOrEqual(cover.x + cover.width); expect(b.y + b.height).toBeLessThanOrEqual(dock.y); }
+});
+
+test('the page buttons stay where they are from one page to the next', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await nowPlaying(page, HALVES);
+  const tabs = page.locator('.np .ls-seg-f [role=tab]'), at: number[] = [];
+  for (let i = 0; i < 4; i++) { await tabs.nth(i).click(); await page.waitForTimeout(700); await page.mouse.move(700, 5); await page.waitForTimeout(400); at.push(Math.round((await tabs.first().boundingBox())!.x)); }
+  expect(new Set(at).size, `${at}`).toBe(1);
+});

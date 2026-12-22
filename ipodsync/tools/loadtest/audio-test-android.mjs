@@ -28,7 +28,13 @@ if (!await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1000)) fail('t
 const box = (n) => n.find((x) => /EditText/.test(x.cls)); let field;
 for (let i = 0; i < 4 && !field; i++) { const b = find(dump() || [], 'Sign in with Jellyfin'); if (b) tapNode(b); field = box((await waitUi((n) => !!box(n), 8000, 500)) || []); }
 if (!field) fail('the server box');
-tapAt(field.cx, field.cy); await sleep(500); typeText(`http://10.0.2.2:${PORT}`); await sleep(400); key('KEYCODE_BACK'); await sleep(500);
+const url = `http://10.0.2.2:${PORT}`; let typed = false;   // (letters are lost while the keyboard is still opening: looked at, and typed again)
+for (let i = 0; i < 4 && !typed; i++) {
+  tapAt(field.cx, field.cy); await sleep(900); key('KEYCODE_MOVE_END'); if (i) for (let k = 0; k < url.length; k += 10) sh('input keyevent ' + 'KEYCODE_DEL '.repeat(10).trim());
+  typeText(url); typed = !!await waitUi((n) => n.some((x) => label(x) === url || x.text === url), 4000, 500);
+}
+if (!typed) fail('the server address in its box');
+key('KEYCODE_BACK'); await sleep(500);
 await tap(/^Sign in with Quick Connect$/, 20000);
 await tap(/^Settings$/, 60000); await tap(/^About/);
 await sleep(1200);

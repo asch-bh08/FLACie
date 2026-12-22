@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -56,7 +56,7 @@ const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
 const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  await openSongs();
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);
@@ -90,13 +90,13 @@ if (process.argv.includes('--words')) {
 }
 { const p = (dump() || []).find((x) => label(x) === 'Pause'); if (p) tapNode(p); await sleep(800); }
 await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
-// --timing (3z5): Lyrics early and Lyrics late stay where they are while the words scroll, 0.1 s a press, held they go on; at four sizes, then the walk ends
+// --timing (3z5): Lyrics early and Lyrics late stay where they are while the words scroll, 0.1 s a press, held they go on; at four sizes (--only fold,small: those), then the walk ends
 if (process.argv.includes('--timing')) {
   const reset = () => { for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); };
   process.on('exit', reset);
   const btn = (n, w) => n.find((x) => new RegExp(`^${w}`).test(x.desc || '') || new RegExp(`^${w}`).test(label(x)));
   const shown = (n) => label(n.find((x) => /^Shown .* s (later|earlier)$/.test(label(x))) ?? { text: '' });
-  for (const [name, size, density, font] of [['usual', '1080x2400', 420, 1], ['small', '640x1136', 320, 1], ['small-big-text', '720x1280', 320, 1.3], ['fold', '1840x2208', 420, 1]]) {
+  for (const [name, size, density, font] of [['usual', '1080x2400', 420, 1], ['small', '640x1136', 320, 1], ['small-big-text', '720x1280', 320, 1.3], ['fold', '1840x2208', 420, 1]].filter(([n]) => !process.argv.includes('--only') || process.argv[process.argv.indexOf('--only') + 1].split(',').includes(n))) {
     const [w, h] = size.split('x').map(Number);
     sh(`wm size ${size}`); sh(`wm density ${density}`); sh(`settings put system font_scale ${font}`); await sleep(3500);
     let n = await waitUi((x) => !!btn(x, 'Lyrics early'), 6000, 700);
@@ -107,7 +107,7 @@ if (process.argv.includes('--timing')) {
     check(`${name}: both buttons on the screen, words above them`, !!late && early.cy < h && late.cx < w && words.some((x) => x.cy < early.cy), `${words.length} lines`);
     if (!late) { shot(path.join(SHOTS, `t-${name}-none.png`)); continue; }
     const ys = [];
-    for (const d of [-1, -1, 1, 1]) { const y = early.cy - Math.round(h * 0.12); sh(`input swipe ${Math.round(w * 0.3)} ${d < 0 ? y : y - Math.round(h * 0.18)} ${Math.round(w * 0.3)} ${d < 0 ? y - Math.round(h * 0.18) : y} 250`); await sleep(500); ys.push(btn(await dumpSure(), 'Lyrics early')?.cy); }
+    for (const d of [-1, -1, 1, 1]) { const y = early.cy - Math.round(h * 0.12); sh(`input swipe ${early.cx} ${d < 0 ? y : y - Math.round(h * 0.18)} ${early.cx} ${d < 0 ? y - Math.round(h * 0.18) : y} 250`); await sleep(500); ys.push(btn(await dumpSure(), 'Lyrics early')?.cy); }
     check(`${name}: they stay put while the words scroll`, ys.every((y) => y === early.cy), `${early.cy}: ${ys.join(' ')}`);
     tapNode(early); await sleep(600); const one = shown(await dumpSure());
     const again = btn(await dumpSure(), 'Lyrics early'); check(`${name}: still under the finger once the shift is shown`, again?.cy === early.cy, `${early.cy} / ${again?.cy}`); tapNode(again); await sleep(600); const two = shown(await dumpSure());

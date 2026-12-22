@@ -89,7 +89,7 @@ test.describe.serial('speed and sleep', () => {
     await says(page, 'Speed', '1.5x');
     expect(await page.evaluate(() => { const a = new Audio(); return 'preservesPitch' in a; })).toBe(true);
     await expect(page.getByRole('button', { name: 'Back 10 seconds' })).toBeVisible();      // a changed speed shows them
-    await expect(page.getByRole('button', { name: 'Forward 30 seconds' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Forward 10 seconds' })).toBeVisible();
     // next song: back to 1x; and back to the first song, music starts at 1x too: only audiobooks, podcasts and long items keep a speed (a song kept
     // playing at 1.75x after a stray tap; owner, 1 Nov)
     await page.locator('.ls-transport').getByRole('button', { name: 'Next' }).click();

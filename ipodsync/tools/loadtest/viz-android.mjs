@@ -93,8 +93,14 @@ const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy 
   key('KEYCODE_MEDIA_PAUSE'); await sleep(700); tapNode(b); await new Promise((r) => rec.on('exit', r)); key('KEYCODE_MEDIA_PLAY'); await sleep(800);
   try { execFileSync(adb, ['pull', '/sdcard/wall.mp4', path.join(SHOTS, 'wall-arriving.mp4')], { stdio: 'ignore' }); } catch { } }
 await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
-check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness', 'Circle', 'Waveform'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
+// 3t1 (22 Dec): the breathing cover is first and bigger than the rest, the other four picked ones after it; each on its own page, for the eye
+{ const m = tile(u2, 'Breathing cover'), o = tile(u2, 'Ribbons'); check('the breathing cover is the main one', !!m && !!o && m.cy < o.cy && m.w > o.w * 1.8 && m.h > o.h * 1.3, m && o ? `${m.w}x${m.h}, others ${o.w}x${o.h}` : 'not both there');
+  tapNode(m || { cx: 500, cy: 500 }); await sleep(2500); check('the breathing cover takes the page', !!at(await dumpSure(), 'Breathing cover')); snapAt('2a-breathe');
+  for (const name of ['Ribbons', 'Round bars', 'Landscape', 'Drops']) { sh('input swipe 850 800 250 800 160'); await sleep(name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(await dumpSure(), name)); }
+  key('KEYCODE_BACK'); await sleep(1500); sh('input swipe 540 1250 540 600 500'); await sleep(1500); u2 = await dumpSure(); }
+check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
 check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));
+for (let i = 0; i < 3 && !tile(u2, 'Circle'); i++) { sh('input swipe 540 1250 540 800 500'); await sleep(1200); u2 = await dumpSure(); }
 tapNode(tile(u2, 'Circle') || { cx: 300, cy: 900 }); await sleep(2000); u2 = await dumpSure(); snapAt('3-circle');
 check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum'));
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
@@ -112,11 +118,12 @@ print(json.dumps([lit(0.16, 0.22), lit(0.37, 0.43)]))`, f])));
   }
 }
 // 1z3 (owner, 17 Dec: "…"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round
-sh('input swipe 850 800 250 800 160'); await sleep(1800); u2 = await dumpSure(); check('all 13: after Bit rate it goes round to Spectrum', !!at(u2, 'Spectrum'));
-key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!tile(u2, 'Spectrum'));
+sh('input swipe 850 800 250 800 160'); await sleep(1800); u2 = await dumpSure(); check('all 18: after Bit rate it goes round to the breathing cover', !!at(u2, 'Breathing cover'));
+key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!tile(u2, 'Breathing cover'));
+for (let i = 0; i < 3 && !tile(u2, 'Spectrum'); i++) { sh('input swipe 540 1250 540 800 500'); await sleep(1200); u2 = await dumpSure(); }
 tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();
 { const f = find(u2, 'Full screen'); check('it has a full screen button', !!f); if (f) { tapNode(f); await sleep(2000); snapAt('9-full'); key('KEYCODE_BACK'); await sleep(1200); } }
-tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!tile(u2, 'Spectrum'));
+tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!(tile(u2, 'Spectrum') || tile(u2, 'Breathing cover')));
 
 // 2h3 + 2h5 (owner, 18 Dec) at 360 and 320 dp wide: Home with a song playing (no dark band round the player bar), the wall's Bit rate a line across
 // the row, its page's names clear of their bars, and Loudness with room at its sides. Shots for the eye; the checks are what a dump can prove.
@@ -134,7 +141,7 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     tapAt(Math.round(W * .35), b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
     u = await dumpSure(); const v = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
-    for (let i = 0; i < 4; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
+    for (let i = 0; i < 9; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
     u = await dumpSure(); snapAt(`w${dp}-wall`);
     const rate = u.find((x) => /^Bit rate, /.test(label(x)));
     check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 200 && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');

@@ -60,8 +60,10 @@ window.flacieViews = ({ freq, nyq, bandOf, rgba, hueSteps, still, art }) => {
     const lights = [[0, 1.62, .5, 0, 0], [1, 1.2, .62, Math.cos(m.t * .5) * .16, Math.sin(m.t * .5) * .12], [2, 1.2, .5, -Math.cos(m.t * .4) * .16, -Math.sin(m.t * .4) * .12]];
     g.globalCompositeOperation = "lighter";
     for (const [i, size, o, dx, dy] of lights) {
-      const R = s * size * (.66 + (calm ? .06 : .24) * e), x = cx + dx * s, y = cy + dy * s, a = o * (.26 + .3 * m.mid + .55 * e), gr = g.createRadialGradient(x, y, s * .26, x, y, R);
-      gr.addColorStop(0, rgba(c.pal[i], a)); gr.addColorStop(.55, rgba(c.pal[i], a * .34)); gr.addColorStop(1, rgba(c.pal[i], 0)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      const R = s * size * (.66 + (calm ? .06 : .24) * e), x = cx + dx * s, y = cy + dy * s, a = o * (.26 + .3 * m.mid + .55 * e), rx = f.small ? R : Math.min(R, w / 2 - Math.abs(x - cx)), ry = f.small ? R : Math.min(R, h / 2 - Math.abs(y - cy)), gr = g.createRadialGradient(0, 0, R * .16, 0, 0, R);
+      gr.addColorStop(0, rgba(c.pal[i], a)); gr.addColorStop(.55, rgba(c.pal[i], a * .34)); gr.addColorStop(1, rgba(c.pal[i], 0)); g.fillStyle = gr;
+      // it ends inside the graph's own space, so no edge cuts it (a card on the wall cuts it anyway)
+      g.save(); g.translate(x, y); g.scale(rx / R, ry / R); g.fillRect(-R, -R, R * 2, R * 2); g.restore();
     }
     g.globalCompositeOperation = "source-over";
     cover(f, cx, cy, s, Math.min(22 * dpr, s * .09), 1 + (calm ? 0 : .045 * e));
@@ -69,7 +71,7 @@ window.flacieViews = ({ freq, nyq, bandOf, rgba, hueSteps, still, art }) => {
 
   // ---- ribbons: three smooth ribbons of the cover's colours, for the bass, the middle and the highs, that swell with their part of the song ----
   const ribbons = (f) => {
-    const { g, w, h, dpr, c } = f, m = f.m, e = beat(f), calm = still() ? .4 : 1, size = Math.min(h / 420, 1.5 * dpr);
+    const { g, w, h, dpr, c } = f, m = f.m, e = beat(f), calm = still() ? .4 : 1, size = Math.min(h / 560, 1.5 * dpr);
     if (!m.e) { m.e = [0, 0, 0]; m.t = 0; }
     [[30, 160, 1], [160, 2000, 1.4], [2000, 12000, 2.4]].forEach(([a, b, up], i) => { const v = f.playing ? Math.min(1, Math.pow(bandOf(freq(), nyq(), a, b), 1.2) * up) : 0; m.e[i] += (v - m.e[i]) * (1 - Math.pow(v > m.e[i] ? .7 : .93, f.k)); });
     if (f.playing) m.t += f.k / 60 * calm * (.8 + .5 * m.e[1]);
@@ -117,13 +119,13 @@ window.flacieViews = ({ freq, nyq, bandOf, rgba, hueSteps, still, art }) => {
   // ---- drops: each beat drops a ring on still water; a quiet song stays almost still ----
   const drops = (f) => {
     const { g, w, h, dpr, c } = f, m = f.m; beat(f); m.rings ||= []; m.n ||= 0;
-    if (m.hit) { const b = m.n++; m.rings.push({ x: w / 2 + Math.sin(b * 2.4) * w * .26, y: h / 2 + Math.cos(b * 1.7) * h * .24, a: 0, p: .55 + .45 * m.raw, c: b % 3 }); if (m.rings.length > 12) m.rings.shift(); }
+    if (m.hit) { const b = m.n++; m.rings.push({ x: w / 2 + Math.sin(b * 2.4) * w * .2, y: h / 2 + Math.cos(b * 1.7) * h * .18, a: 0, p: .55 + .45 * m.raw, c: b % 3 }); if (m.rings.length > 12) m.rings.shift(); }
     g.clearRect(0, 0, w, h);
     // the water's own faint light, so a quiet part is not an empty page
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * .55); gr.addColorStop(0, rgba(c.pal[0], .1 + .1 * m.beat)); gr.addColorStop(1, rgba(c.pal[0], 0)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     if (f.playing) for (const r of m.rings) r.a += f.k / 60 * (still() ? .5 : 1);
     m.rings = m.rings.filter((r) => r.a < 4.2);
-    const reach = Math.min(w * .24, h * .42);
+    const reach = Math.min(w * .24, h * .2);
     for (const r of m.rings) for (let j = 0; j < 3; j++) {
       const q = r.a - j * .28; if (q <= 0) continue; const R = q * reach, o = Math.max(0, 1 - q / 3.6) * (1 - j * .28) * r.p;
       g.strokeStyle = rgba(c.pal[r.c], o); g.lineWidth = (2.8 - j * .7) * dpr; g.beginPath(); g.ellipse(r.x, r.y, R, R * .42, 0, 0, 7); g.stroke();

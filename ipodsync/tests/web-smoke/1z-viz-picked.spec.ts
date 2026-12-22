@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
-// @ts-ignore: the made-up beat is shared with the picture tool
-import { beatSound } from '../../../squad/shots/viz-shot.mjs';
+// @ts-ignore: a plain script, shared with the picture tool
+import { beatSound } from './beat-sound.mjs';
 
 // The five visualisers picked on 22 Dec (3t1): each draws, moves with a beat and rests in a quiet passage; and a bar falls as fast on a slow screen as on a quick one.
 async function open(page: Page) {

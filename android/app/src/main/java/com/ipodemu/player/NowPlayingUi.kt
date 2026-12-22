@@ -227,7 +227,7 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
     ) {
         if (t == null) { EmptyState("Nothing playing"); return@Box }
         // the Modern theme's player is the Living Sleeve; it keeps clear of the system bars itself, so its colours can reach the screen's edges
-        if (LocalStyle.current.modern) { LivingSleeveBody(snap, nav); return@Box }
+        if (LocalStyle.current.modern) { androidx.compose.runtime.CompositionLocalProvider(LocalVizArt provides snap.track?.artKey) { LivingSleeveBody(snap, nav) }; return@Box }
         Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp).size(width = 38.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(sc.onBg.copy(alpha = .3f)))
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // what fits this screen and this text size (ClassicFit, unit tested): upright the cover takes what the rest leaves, and the album line, the

@@ -2,9 +2,9 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**826 controls on the web, 847 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**828 controls on the web, 849 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 64 % on the web, 58 % on the phone.
+Named in a test: 63 % on the web, 58 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -134,7 +134,7 @@ Part of: Library page
 | Mixes Made for you each day | open | - |
 | song (2 places) | open | common word |
 | All / New playlist | open | 1q-dj |
-| Shared … / song | open | 2d1-share-playlist |
+| Shared … / song | open | 1z-share |
 | Live radio Real stations on air now, like a car radio | open | 3m0-page-kinds |
 | Stations from your music Not live: endless songs like ones you pick | open | 3m0-page-kinds |
 | Jams … / invite / waiting / Listen at the same time with friends | open | 1c-api |
@@ -294,7 +294,7 @@ Part of: Together
 
 | Control | How | Test |
 |---|---|---|
-| Join … | tap | 1z-jam-page |
+| Join … | tap | 1z-jam-in-line |
 | Put away the invite to … | tap | 2h0-together |
 | Start a jam Everyone in it hears the same songs | open | - |
 | Live stations Tune in with others, or start your own | open | - |
@@ -444,7 +444,7 @@ Part of: Invites
 
 | Control | How | Test |
 |---|---|---|
-| Join | tap | 1z-jam-page |
+| Join | tap | 1z-jam-in-line |
 | Not now | tap | 2h0-together |
 
 ## LibraryStatus.razor
@@ -540,7 +540,7 @@ Part of: Play, pause, next, previous, Seek, Full player, Lyrics, Up next, One or
 | Info (2 places) | tap | 1c-api |
 | Up next: … (2 places) | tap | 1z-motion |
 | no words: Show | tap | - |
-| Back to the cover | tap | - |
+| Back to the cover (3 places) | tap | - |
 | Play from this line | tap | - |
 | Lyrics early | tap | - |
 | Lyrics late | tap | - |
@@ -1150,7 +1150,7 @@ Part of: Jam
 | Control | How | Test |
 |---|---|---|
 | Leave the Jam | tap | 3d-sweep-h |
-| Start a Jam | tap | 1z-jam-page |
+| Start a Jam | tap | 1z-jam-in-line |
 | Look again | tap | - |
 | … Join | tap | common word |
 
@@ -1424,6 +1424,14 @@ Part of: Retro
 
 # Phone
 
+## AccountCatcher.kt
+
+Part of: Account
+
+| Control | How | Test |
+|---|---|---|
+| no words: AccountCatcher | tap | - |
+
 ## AccountUi.kt
 
 Part of: Account
@@ -1432,7 +1440,7 @@ Part of: Account
 |---|---|---|
 | Settings | tap | common word |
 | Sign out (2 places) | tap | AccountMenuTest |
-| Manage / Add | tap | starts-android |
+| Manage / Add | tap | BareScreen |
 | Syncing… / Sync now | tap | SyncRetryTest |
 | Sign in | tap | RecogniseTest |
 | Cancel | tap | common word |
@@ -1813,7 +1821,7 @@ Part of: many pages (a shared piece)
 | no words: SmallButton | tap | - |
 | Selected | tap | - |
 | no words: SongRow | tap | - |
-| More for … | tap | smoke-android |
+| More for … | tap | phone-bits-android |
 | no words: CloseX | tap | - |
 | no words: Sheet | press or drag | - |
 | Drag to close (2 places) | press or drag | - |
@@ -1908,6 +1916,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Close (2 places) | tap | common word |
 | Paused | tap | StationsTest |
 | no words: LivingSleeveBody | tap | - |
+| Back to the cover (2 places) | tap | phone-bits-android |
 | no words: GlassButton | tap | - |
 | no words: SleeveTopBar | tap | - |
 | no words: SleeveTitle | tap | - |
@@ -1921,7 +1930,6 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Back to the start of the song | tap | PhoneFitTest |
 | no words: SleeveSeekLine | press or drag | - |
 | no words: SleeveOutline | tap | - |
-| Back to the cover | tap | - |
 | no words: SleeveTab | tap | - |
 | Play from this line | tap | - |
 | no words: LyricsSyncButton | tap | - |
@@ -2451,7 +2459,7 @@ Part of: many pages (a shared piece)
 | Control | How | Test |
 |---|---|---|
 | no words: sureTap | tap | - |
-| no words: sureTap | press or drag | - |
+| no words: onScreen | press or drag | - |
 
 ## SyncModeUi.kt
 
@@ -2637,9 +2645,9 @@ Part of: Home screen widget
 
 | How | What |
 |---|---|
-| press or drag | ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change  |
-| keys (Enter, Space) | ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change  |
-| tap | ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change  |
+| press or drag | (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new ro |
+| keys (Enter, Space) | (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new ro |
+| tap | (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new ro |
 
 ## moves.js
 

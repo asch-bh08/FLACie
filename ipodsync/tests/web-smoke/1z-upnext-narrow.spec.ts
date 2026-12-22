@@ -16,11 +16,13 @@ test('Up next titles keep their width; the edit buttons sit over the row on hove
   const row = page.locator('.upnext li.q-item:not(.q-played)').first();
   await expect(row).toBeVisible();
   const text = row.locator('.q-row > span').first();
-  const before = (await text.boundingBox())!.width;
+  // the room it is given (a row under the mouse steps forward a little, 11B, so its box on the screen is 1 % larger)
+  const width = () => text.evaluate((e) => (e as HTMLElement).offsetWidth);
+  const before = await width();
   const rowW = (await row.boundingBox())!.width;
   expect(before).toBeGreaterThan(rowW * 0.55);   // the title's part of the row is most of it, with the buttons hidden
   await row.hover(); await page.waitForTimeout(300);
-  expect((await text.boundingBox())!.width).toBe(before);   // hovering does not squeeze it
+  expect(await width()).toBe(before);   // hovering does not squeeze it
   await expect(row.getByRole('button', { name: /Remove .* from the queue/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/upnext-hover.png' });
 });

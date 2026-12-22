@@ -255,9 +255,9 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 :root[data-theme="light"] .app::before { --glow-now: var(--glow-light, transparent); }
 :root.pref-calm .app::before { transition: none; }
 /* (Home's big cover fades into the page by itself: with the light behind it, its foot showed as a line) */
-.app.frame-full::before, body:has(.home-hero) .app::before { display: none; }
+.app.frame-full::before, .app.at-home::before { display: none; }
 /* the menu stands on the same light as the page */
-body:not(:has(.home-hero)) .app:not(.frame-full) > .rail { background: transparent; }
+.app:not(.at-home):not(.frame-full) > .rail { background: transparent; }
 /* the playing song's chip keeps the song's colours on every page */
 .top-chip { --np-accent: var(--song-accent); --np-accent-fg: var(--song-accent-fg); --accent: var(--song-accent); --accent-fg: var(--song-accent-fg); --ground: var(--song-ground); --tone: var(--song-tone); --tonefg: var(--song-tonefg); }
 

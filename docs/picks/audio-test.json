@@ -1,0 +1,39 @@
+{
+ "id": "audio-test",
+ "item": "3u0",
+ "title": "The Audio test page",
+ "question": "How should you test your headphones and speakers? The sounds in the mockups are real, and start quiet. In every version the level and Stop stay at the bottom, and tests your choice leaves out move to one \"All tests\" list.",
+ "options": [
+  {
+   "key": "A",
+   "name": "A guided check",
+   "what": "One button starts a two-minute check. It plays a sound and asks one question at a time, then says in plain words how your headphones did.",
+   "mockup": "docs/mockups/audio-test/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Tap where it should come from",
+   "what": "You see your head from above. Tap an ear, the middle or around it and the sound must come from there. Bass and treble sit under it.",
+   "mockup": "docs/mockups/audio-test/b.html"
+  },
+  {
+   "key": "C",
+   "name": "One slider, low to high",
+   "what": "Drag from the deepest to the highest sound. Mark where you start and stop hearing it; the coloured part is what you hear.",
+   "mockup": "docs/mockups/audio-test/c.html"
+  },
+  {
+   "key": "D",
+   "name": "A report you fill in",
+   "what": "The page is the result: four lines, each says what it checks. Tap one to test it and the answer stays there.",
+   "mockup": "docs/mockups/audio-test/d.html"
+  },
+  {
+   "key": "E",
+   "name": "A tidy list",
+   "what": "All of today's tests, in three groups, each with one short line. Nothing guides you; you listen and judge.",
+   "mockup": "docs/mockups/audio-test/e.html"
+  }
+ ],
+ "recommend": "D"
+}

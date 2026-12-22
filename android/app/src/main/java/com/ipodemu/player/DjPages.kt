@@ -7,6 +7,8 @@ import com.ipodemu.library.LiveRadio
 object DjPages {
     /** Now Playing's own pages, by the name of their tab. */
     val PARTS = mapOf("lyrics" to "lyrics", "visualisers" to "viz", "queue" to "queue", "info" to "info", "player" to "art")
+    /** What "open the Jam" does: in one already it is shown, not left for a new one of your own (as on the web). */
+    fun jam(arg: String, inJam: Boolean) = if (arg == "leave") "leave" else if (inJam) "show" else "start"
     val SCREENS: Map<String, Screen> = mapOf(
         "home" to Screen.Home, "library" to Screen.Sources, "settings" to Screen.Settings, "search" to Screen.Search, "devices" to Screen.Devices, "jam" to Screen.Jam,
         "downloads" to Screen.DownloadLog, "headphones" to Screen.Headphones, "import" to Screen.Import, "radio" to Screen.Radio, "stations" to Screen.Stations,

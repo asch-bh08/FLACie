@@ -12,6 +12,10 @@ class DjPagesTest {
         assertEquals(Screen.Library, DjPages.SCREENS["charts"])   // Explore, on its Charts tab
     }
 
+    @Test fun aJamYouAreInIsShownNotStartedAgain() {
+        assertEquals("show", DjPages.jam("start", inJam = true)); assertEquals("start", DjPages.jam("start", inJam = false)); assertEquals("leave", DjPages.jam("leave", inJam = true))
+    }
+
     @Test fun onlyHomeOpensHome() = assertEquals(setOf("home"), DjPages.SCREENS.filterValues { it == Screen.Home }.keys)
 
     /** The names the server can answer with, read from its own code: a new one without a page here fails. */

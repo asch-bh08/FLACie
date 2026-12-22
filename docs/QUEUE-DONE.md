@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4a8** [DONE: Review page live on the Hub, walked at PC and phone size] (owner, 22 Dec ~21:38): So: Hub: a Review page with the before and after pictures big, one at a time, saying which screen, what for, and phone or web; answer each like a decision with a what-would-you-change box that reaches the right chat; the page never moves you off the one you are on
 - [x] **3z2** [DONE: answered; account 2 told, until 23 Dec 18:00 UTC] (owner, 22 Dec ~20:22): So: The account whose week resets on 23 Dec may use many helpers until then
 - [x] **3z1** [DONE: decision: new order in docs/BOARD.md, sent to the accounts] (owner, 22 Dec ~20:21): So: Order: visible things first, then features and the back end, speed work last; betas sooner, so the difference can be tried early
 - [x] **3y9** [DONE: 5b6d9b9d9, live on the Hub 22 Dec 19:22; checklist and gate tested (task.test.mjs)] (owner, 22 Dec ~19:20): So: Better workflow: every task fully finished (each part, web and phone, with proof), improved a bit beyond the ask, and the phone never left behind; the Hub's percentage counts only the asks since 21 Dec

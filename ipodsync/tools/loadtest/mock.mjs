@@ -133,6 +133,7 @@ function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shi
 
 const sockets = new Set();
 let lyricsOn = false;
+const remix = { on: false, asked: [], at: 0 };
 const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
   'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
   'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again'];
@@ -217,6 +218,11 @@ http.createServer(async (req, res) => {
   // &words=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, and says when each word is sung (a word every 0.4 s; 3t1), but every third line lights up whole
   if (p === '/__lyrics') { lyricsOn = q.get('on') === '1'; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
     return json(res, 200, { lyrics: lyricsOn }); }
+  // GET /__remix?web=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, with a remix studio that makes a version in about 6 s (3r1); ?asked=1 says what was asked
+  if (p === '/__remix') { if (q.get('web')) { remix.on = true; prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, remix); }
+  if (remix.on && p === '/api/remix/styles') return json(res, 200, { ready: true, styles: ['bass', 'slowed', 'deeper', 'sped'].map((id) => ({ id, name: id, about: id })) });
+  if (remix.on && m === 'POST' && p === '/api/remix') { let b = ''; for await (const c of req) b += c; remix.asked.push(JSON.parse(b)); remix.at = Date.now(); return json(res, 200, { id: 'job1' }); }
+  if (remix.on && p === '/api/remix/job1') { const n = Math.min(100, Math.round((Date.now() - remix.at) / 60)); return json(res, 200, { words: n < 100 ? `Making it ${n}%` : 'Ready', done: n >= 100, failed: false }); }
   if (lyricsOn && p === '/api/lyrics-sync') return json(res, 200, { checked: true, offset: 0, wrong: false, lines: LYRICS.map((text, i) => ({ t: i * 2500 + 500, text })),
     words: LYRICS.map((text, i) => ({ t: i * 2500 + 500, text, w: i % 3 === 2 ? null : text.split(' ').flatMap((_, j) => [i * 2500 + 500 + j * 280, i * 2500 + 760 + j * 280]) })) });
   if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) return json(res, 200, { Metadata: {}, Lyrics: LYRICS.map((t, i) => ({ Start: (i * 2.5 + 0.5) * 10_000_000, Text: t })) });

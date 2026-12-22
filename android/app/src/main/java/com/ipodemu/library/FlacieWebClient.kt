@@ -116,10 +116,6 @@ class FlacieWebClient(private val prefs: Prefs) {
     fun remixStatus(id: String): RemixStatus = JSONObject(send("/api/remix/" + java.net.URLEncoder.encode(id, "UTF-8"), "GET")).let {
         RemixStatus(if (it.isNull("words")) "" else it.optString("words"), it.optBoolean("done"), it.optBoolean("failed"))
     }
-    /** The preview's address and the headers that let it be fetched. */
-    fun remixPreview(id: String): Pair<String, Map<String, String>> =
-        (prefs.flacieWebUrl.trimEnd('/') + "/api/remix/" + java.net.URLEncoder.encode(id, "UTF-8") + "/preview") to
-            mapOf("X-Emby-Token" to prefs.accountToken, "X-Jellyfin-Server" to prefs.accountServer.trimEnd('/'))
 
     /** One call; a read (GET) that fails on the way is tried again at most twice ([WebRetry]: the server restarting, a weak signal, a busy server). */
     /** Where this song's file came from, in the web Info panel's words ("Came from"), or null when the server can't say. */

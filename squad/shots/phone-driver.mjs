@@ -11,10 +11,11 @@ import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || 'home', PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`;
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'make-version' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
+if (PAGE === 'make-version') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'playlist') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
@@ -86,6 +87,28 @@ const go = {
       console.log(`the other device got: ${sent.join() || 'nothing'}; the phone ${still ? 'plays on' : 'stopped'}`);
     }
     if (!ok) { shot(path.join(arg('shots', '.'), 'phone.png')); process.exit(1); }
+  },
+  // "Make a version" (3r1): the song playing turns into Slowed at a tap, Keep has it made, and closing the sheet gives the song back
+  'make-version': async () => {
+    const speed = () => Number(/PlaybackState \{state=[\s\S]{0,120}? speed=([\d.]+)/.exec(/package=app\.flacie[\s\S]{0,2500}/.exec(sh('dumpsys media_session', { quiet: true }))?.[0] ?? '')?.[1] ?? NaN);
+    const until = async (f, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) if (await f()) return true; return false; };
+    let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const read = (re) => waitUi((x) => x.some((y) => re.test(label(y))), 25000, 500), press = async (re) => { const n = await read(re); if (!n) { shot(path.join(arg('shots', '.'), 'phone.png')); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.find((y) => re.test(label(y)))); };
+    await go.songs(); await tap(/^Song \d+$/, 500, 1850); check('the song plays as it is', await until(() => speed() === 1), String(speed()));
+    await press(/^Pause$/); await sleep(1500);
+    // the menu of the song that plays: Now Playing's own
+    await tap(/^Song \d+$/, 1930, 2130); await tap(/^More options$/); await tap(/^Make a version/, 0, 2300, true);
+    shot(path.join(arg('shots', '.'), 'phone.png')); shot(path.join(arg('shots', '.'), 'opened.png'));
+    await press(/^Slowed \+ reverb$/); check('a tap plays it slower, at once', await until(() => speed() === 0.85), String(speed()));
+    check('and Keep says what it keeps', !!await read(/^Keep slowed \+ reverb$/)); shot(path.join(arg('shots', '.'), 'phone.png'));
+    await press(/^Sped up$/); check('another one takes its place', await until(() => speed() === 1.25), String(speed()));
+    await press(/^Sped up$/); check('a second tap gives the song back', await until(() => speed() === 1), String(speed()));
+    check('nothing is made before Keep', (await (await fetch(`${MOCK}/__remix`)).json()).asked.length === 0);
+    await press(/^Bass boosted$/); await press(/^Keep bass boosted$/); check('it is made and says so', !!await read(/^In your library$/));
+    const asked = (await (await fetch(`${MOCK}/__remix`)).json()).asked; check('the studio was asked once, for the whole song', asked.length === 1 && asked[0].style === 'bass' && asked[0].preview === false && !!asked[0].item, JSON.stringify(asked));
+    await press(/^Slowed \(deeper\)$/); await until(() => speed() === 0.85); await press(/^Close$/); check('closing it gives the song back', await until(() => speed() === 1), String(speed()));
+    for (const [d, w] of [[480, 360], [540, 320]]) { sh(`wm density ${d}`); await sleep(3000); await tap(/^More options$/); await tap(/^Make a version/, 0, 2300, true); shot(path.join(arg('shots', '.'), `mv-${w}.png`)); check(`${w} dp: the four and Keep are on the screen`, (await read(/^Pick a version$/))?.filter((x) => /^(Slowed|Sped|Bass|Pick a)/.test(label(x)) && x.cy < 2400).length >= 5); await press(/^Close$/); await sleep(1200); }
+    sh('wm density reset'); console.log(ok ? 'make-version: all passed' : 'make-version: FAILED'); process.exit(ok ? 0 : 1);
   },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);

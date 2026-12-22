@@ -10,7 +10,7 @@ import { Refused, cli, sleep } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), tools = path.join(root, 'ipodsync', 'tools', 'loadtest');
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
-const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'settings', 'playing', 'audiotest', 'says-chip', 'says-bar', 'says-done'];
+const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'settings', 'playing', 'audiotest', 'says-chip', 'says-bar', 'says-done', 'make-version'];
 
 /** No emulator here: the runner asks the PC that has one, through the hub, and puts the picture in the shot folder. */
 async function ask(page, out) {

@@ -688,7 +688,8 @@ fun Sheet(
                 // the title and the subtitle scroll with the rows (a long subtitle was cut, and on a phone on its side at big text a fixed header
                 // left the rows no room)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
-                    if (s.art != null) {
+                    if (s.bare) Box(Modifier.height(8.dp))
+                    else if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
                         // lit as a card with a ring in the accent, saying which song this menu is for (owner, 20 Dec, 3k5: "…"); the name wraps, never "…"…"this uses so much space but I still need to know visually what
                         // I'm editing"): its cover with the kind's icon on the corner, and its name; no line of words above it (3n9)

@@ -149,12 +149,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     @OptIn(UnstableApi::class)
     val live = LiveAudio()
     @OptIn(UnstableApi::class)
+    private val versionSound = VersionSound()
+    @OptIn(UnstableApi::class)
     val exo: ExoPlayer = ExoPlayer.Builder(ctx)
         // the sound passes through a tap that only reads it, for the live graphs on the Info tab
         .setRenderersFactory(object : androidx.media3.exoplayer.DefaultRenderersFactory(ctx) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessorChain(androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(androidx.media3.exoplayer.audio.TeeAudioProcessor(live))).build()
+                    .setAudioProcessorChain(androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(versionSound, androidx.media3.exoplayer.audio.TeeAudioProcessor(live))).build()
         })
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
@@ -1620,8 +1622,22 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     private fun applySpeed(s: Float) {
         speed = SpeedPolicy.clamp(s)
-        meter.rate(speed, android.os.SystemClock.elapsedRealtime())
-        exo.playbackParameters = androidx.media3.common.PlaybackParameters(speed, 1f)
+        applyRate()
+    }
+
+    // "Make a version" (3r1): one song heard as one of the styles while its sheet is open. It belongs to that song: the next one is never heard as it.
+    private var versionOf: String? = null
+    private var versionId: String? = null
+    private fun version(t: Track? = current): SongVersionSound? = if (t != null && t.path == versionOf) SongVersionSound.of(versionId) else null
+    /** The song's own speed with the version's on top: what a second of music really takes. */
+    val heardSpeed: Float get() = speed * (version()?.speed ?: 1f)
+    /** Turns [t] into the version [id] at once when it is the song playing (else as it starts), or back into itself (null). */
+    fun setVersion(t: Track?, id: String?) { versionOf = t?.path?.takeIf { id != null }; versionId = id; applyRate(); fire() }
+    private fun applyRate() {
+        val v = version(); versionSound.set(v)
+        val s = speed * (v?.speed ?: 1f)
+        meter.rate(s, android.os.SystemClock.elapsedRealtime())
+        exo.playbackParameters = androidx.media3.common.PlaybackParameters(s, v?.pitch ?: 1f)
     }
 
     /** Sets the speed and remembers it for this item (and as the spoken-word default when the item is spoken). */
@@ -1812,9 +1828,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The media session and notification live in the service: a queue restored after a kill has none until something starts it. */
     private fun ensureService() { try { ctx.startService(Intent(ctx, PlaybackService::class.java)) } catch (_: Exception) {} }
-    /** Press and hold on Now Playing's cover: 2x while the finger is down, the pitch kept (Media3 time-stretches), then back to normal speed.
+    /** Press and hold on Now Playing's cover: 2x while the finger is down, the pitch kept (Media3 time-stretches), then back to the speed it had.
      *  Not in a Jam (everyone would drift apart) or while another device is being controlled. */
-    fun holdFast(on: Boolean) { if (interceptor != null && on) return; exo.setPlaybackSpeed(if (on) 2f else 1f) }
+    fun holdFast(on: Boolean) { if (interceptor != null && on) return; if (on) exo.setPlaybackSpeed(2f) else applyRate() }
 
     fun toggle() { if (interceptor?.toggle() == true) return; if (wantsToPlay) exo.pause() else if (hasQueue) { ensureService(); ensurePrepared(); rejoinIfLive(); exo.play() } }
     fun pause() { exo.pause() }

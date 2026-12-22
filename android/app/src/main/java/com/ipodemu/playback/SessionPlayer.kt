@@ -55,7 +55,7 @@ class SessionPlayer(
         var again = if (wait > 0) wait else null
         val lyrics = if (prefs.lyricsInCar && t != null) lyricsOf(t) else null
         val lyric = lyrics?.let { CarActions.lyricAt(it.lines, it.synced, c.positionMs) }
-        if (lyrics != null && exoPlaying()) CarActions.untilNextLine(lyrics.lines, lyrics.synced, c.positionMs, c.speed)?.let { again = minOf(again ?: it, it) }
+        if (lyrics != null && exoPlaying()) CarActions.untilNextLine(lyrics.lines, lyrics.synced, c.positionMs, c.heardSpeed)?.let { again = minOf(again ?: it, it) }
         again?.let { handler.postDelayed(askAgain, it) }
         // else the artist with what the file is and where it plays from (owner, 25 Nov: "…")
         // and, when the line is weak or gone, says so (owner, 9 Dec: "…")
@@ -119,13 +119,13 @@ class SessionPlayer(
             .setPlayerError(exo.playerError)
             .setRepeatMode(RepeatCycle.toPlayer(prefs.repeat))
             .setShuffleModeEnabled(prefs.shuffle)
-            .setPlaybackParameters(PlaybackParameters(c.speed, 1f))
+            .setPlaybackParameters(PlaybackParameters(c.heardSpeed, 1f))
             .setPlaylist(ImmutableList.copyOf(items))
             // the queue's heading in the car
             .setPlaylistMetadata(QUEUE_TITLE)
         if (items.isNotEmpty()) {
             b.setCurrentMediaItemIndex(QueueWindow.positionOf(shown, cur).coerceAtLeast(0))
-            b.setContentPositionMs(if (playing) PositionSupplier.getExtrapolating(pos, c.speed) else PositionSupplier.getConstant(pos))
+            b.setContentPositionMs(if (playing) PositionSupplier.getExtrapolating(pos, c.heardSpeed) else PositionSupplier.getConstant(pos))
             b.setTotalBufferedDurationMs(PositionSupplier.getConstant((exo.totalBufferedDuration).coerceAtLeast(0L)))
         }
         return b.build()

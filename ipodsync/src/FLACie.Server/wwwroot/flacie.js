@@ -1126,6 +1126,11 @@ window.flacie = (() => {
     }).catch(() => { finished = true; release(); ref.invokeMethodAsync("Ended").catch(() => { }); });
     return true;
   };
+  // One step back off the player. A menu over it that closed a moment ago still has its history entry for 0.15 s (the sheets further down): both go in
+  // one step then, or closing the player right after picking something in its menu did nothing and had to be pressed again
+  const npStep = (withMenu) => {
+    if (history.state && history.state.sheet && window.flacieSheetGone && window.flacieSheetGone(withMenu)) history.go(-2); else history.back();
+  };
   const npClosed = () => { if (npRef) try { window.flacieMotion?.npClosing?.(); } catch { } for (const el of document.querySelectorAll(".np.ls")) el.style.pointerEvents = "none"; const r = npRef; npRef = null; npPushed = false; document.body.classList.remove("np-open"); if (r) r.invokeMethodAsync("Closed").catch(() => { }); };
   // Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back instead of landing on the bare page
   let barRef = null;
@@ -1904,9 +1909,10 @@ window.flacie = (() => {
         requestAnimationFrame(wait);
       };
       window.addEventListener("popstate", after);
-      history.back();
+      npStep();
     },
-    npBack() { if (npPushed) history.back(); else npClosed(); },
+    // [button]: the player's own Close was pressed, so it closes, a menu still open or fading over it along with it (Escape closes the menu first)
+    npBack(button) { if (npPushed) npStep(button); else npClosed(); },
     // Settings' search box: keeps the groups (.set) whose text has every typed word, hides the rest, and says so when none does
     settingsFind(q) {
       const words = (q || "").toLowerCase().split(/\s+/).filter(Boolean);
@@ -2879,7 +2885,7 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
       const at = location.href;
       // (not when a menu is open again by then: a quick second press of the DJ button reopened it, this late step then took the new menu's entry,
       // and the next close stepped back off Now Playing, closing it; owner, 2 Dec: "…")
-      setTimeout(() => { if (!leaving && !pushed && !open() && location.href === at && history.state && history.state.sheet) { ignore = true; history.back(); } }, 150);
+      setTimeout(() => { if (!leaving && !pushed && Date.now() - passed > 1000 && !open() && location.href === at && history.state && history.state.sheet) { ignore = true; history.back(); } }, 150);
     }
   };
   // once a frame at most: the page changes often (the clock, lyrics), and a query per change is wasted
@@ -2887,6 +2893,12 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   const mo = new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(check); } });
   const watch = () => mo.observe(document.body, { childList: true, subtree: true });
   if (document.body) watch(); else addEventListener("DOMContentLoaded", watch, { once: true });
+  // the menu whose entry is still on top has closed: whoever steps back past it takes that entry along, and it is not taken off again here
+  let passed = 0;
+  window.flacieSheetGone = (withMenu) => {
+    const o = !!open(); if (ignore || o && !withMenu) return false;
+    pushed = o; passed = Date.now(); return true;   // (one still open is closed as its entry goes, below)
+  };
   addEventListener("popstate", () => {
     if (ignore) { ignore = false; return; }
     if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } return; }

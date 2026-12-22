@@ -55,9 +55,9 @@ test('S10: on live radio, Add to playlist puts in the song on air, not the stati
   await page.screenshot({ path: SHOTS + '/s10-radio-add-to-playlist.png' });
   await menu.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: 'Close Now Playing' }).click().catch(() => { });
-  // closing goes one step back in the history: that is let finish first, or it cuts the next page's loading short
-  await expect(page.locator('.ls-names h2')).toHaveCount(0, { timeout: 15_000 });
-  await page.waitForTimeout(500);
+  // (closed at the first press, though its menu went only a moment before: it stayed open)
+  await expect(page.locator('.ls-names h2')).toHaveCount(0, { timeout: 5_000 });
+  await page.waitForTimeout(300);
   await page.goto('/playlists');
   await page.getByText(name, { exact: true }).first().click();
   const rows = page.locator('.tracks').first().locator('.track');

@@ -171,7 +171,8 @@ test.describe.serial('the song asked for is the Top result', () => {
       const old = page.locator('.pl-grid .card').filter({ has: page.locator('.card-title', { hasText: /^2026$/ }) }).first();
       if (!(await old.isVisible().catch(() => false))) break;
       await old.click();
-      await page.locator('.pl-hero').getByRole('link', { name: 'Edit', exact: true }).click();
+      await page.locator('.pl-hero').getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+      await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
       await page.getByRole('button', { name: 'Delete playlist' }).click();
       await page.getByRole('button', { name: 'Delete', exact: true }).click();
       await page.waitForURL(/\/playlists$/);

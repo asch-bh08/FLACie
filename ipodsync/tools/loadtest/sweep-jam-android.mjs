@@ -12,7 +12,7 @@ import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, t
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391)), VOICE = Number(arg('voice', 8093));
+const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Number(process.env.FLACIE_PORT_SHIFT || 0))), VOICE = Number(arg('voice', 8093 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
 // how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/sweep-jam'); fs.mkdirSync(SHOTS, { recursive: true });
@@ -41,7 +41,7 @@ async function main() {
   const voice = http.createServer((req, res) => { req.resume(); req.on('end', () => setTimeout(() => { said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
 
   // 3. FLACie Web with the DJ: Kokoro's voice (no Cloudflare), its own data folder
-  const data = path.join(here, '.data-sweep'); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+  const data = path.join(here, `.data-sweep${Number(process.env.FLACIE_PORT_SHIFT) ? '-' + process.env.FLACIE_PORT_SHIFT : ''}`); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
   fs.writeFileSync(path.join(data, 'dj.json'), JSON.stringify({ Voice: 'kokoro:am_liam', AiLines: false, CapPercent: 50, Version: 2 }));
   const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.resolve(here, arg('pub', fs.existsSync(path.join(here, '..', '..', 'tests', 'web-smoke', '.pub-smoke')) ? '../../tests/web-smoke/.pub-smoke' : '.pub-dj')), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
     ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',

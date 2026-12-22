@@ -60,6 +60,7 @@ broke | np-queue | no visible "Up next" button in Now Playing
 cut-off | account | small "Connecting…" ends in "…"
 cut-off | devices | p.dv-note "Connecting…" ends in "…"
 cut-off | np-info | dd "Checking this device…" ends in "…"
+cut-off | np-lyrics | p.ls-hint "Looking for lyrics…" ends in "…"
 sideways | settings | the page is # wide in a # window
 small-tap | account | input.bar-progress "Seek"
 small-tap | album | button.k-plus "Add Lab 8 to a playlist"

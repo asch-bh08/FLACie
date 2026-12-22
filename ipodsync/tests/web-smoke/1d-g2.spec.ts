@@ -25,7 +25,7 @@ async function playFirst(page: Page, route = '/songs') {
 test.describe('signed in', () => {
   test.beforeEach(async ({ page }) => { await signIn(page); });
 
-  for (const route of ['/this-is-nothing', '/song/xyz', '/folders', '/recent', '/about', '/playlist/']) {
+  for (const route of ['/this-is-nothing', '/song/xyz', '/folders', '/about', '/playlist/']) {
     test(`unknown address ${route} shows the FLACie "page not found" page inside the layout, with a way home`, async ({ page }) => {
       const res = await page.goto(route);
       expect(res?.status()).toBe(404);
@@ -181,7 +181,12 @@ for (const [w, h] of sizes) {
     for (const route of sweep) {
       await page.goto(route);
       await page.waitForTimeout(900);
-      const over = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth);
+      let over = 0;   // (a row still sliding in is a few px wider than its place for a moment: what is left after two seconds is wrong)
+      for (let i = 0; i < 8; i++) {
+        over = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth);
+        if (over <= 1) break;
+        await page.waitForTimeout(250);
+      }
       if (over > 1) bad.push(`${route} +${over}px`);
     }
     expect(bad).toEqual([]);

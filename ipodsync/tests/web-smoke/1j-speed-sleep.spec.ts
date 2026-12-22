@@ -68,7 +68,7 @@ test.describe.serial('speed and sleep', () => {
     await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
     await openMore(page);
     for (const n of ['Speed', 'Sleep timer', 'Sound', 'Equaliser', 'Rate…']) await expect(pill(page, n)).toBeVisible();
-    await says(page, 'Speed', '1x'); await says(page, 'Sleep timer', 'off'); await says(page, 'Sound', 'default');
+    await says(page, 'Speed', '1x'); await says(page, 'Sleep timer', 'off'); await says(page, 'Sound', 'even out');
     // pictures for a person to look at (test-results is not kept)
     await page.screenshot({ path: 'test-results/icons.png' });
     await open(page, 'Speed'); await page.screenshot({ path: 'test-results/icons-speed.png' });
@@ -135,15 +135,16 @@ test.describe.serial('speed and sleep', () => {
     await playLab(page);
     const vol = () => page.evaluate(() => (window as any).flacie.loud() as number);
     const base = await page.evaluate(() => (window as any).flacie.volume() as number);
-    await expect.poll(vol).toBeCloseTo(base, 3);   // off by default: untouched
-    await open(page, 'Sound');
-    await menu(page).locator('.switch-row').click();
-    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);   // -6 dB
+    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);   // on by default: -6 dB
     await says(page, 'Sound', 'even out');
     await open(page, 'Sound');
     await menu(page).locator('.switch-row').click();
-    await expect.poll(vol).toBeCloseTo(base, 3);
+    await expect.poll(vol).toBeCloseTo(base, 3);   // off: untouched
     await says(page, 'Sound', 'default');
+    await open(page, 'Sound');
+    await menu(page).locator('.switch-row').click();
+    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);
+    await says(page, 'Sound', 'even out');
   });
 
   test('fade between songs fades the start of the first track of an album and is off by default', async ({ page }) => {

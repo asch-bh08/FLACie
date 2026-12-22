@@ -244,6 +244,8 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 /* ---- YT Music style player: the bar stays under the full-screen view, with a thin progress line across its top ---- */
 body.np-open { overflow: hidden; }
 img { -webkit-user-drag: none; user-select: none; }
+.cover, .card, .tile { user-select: none; -webkit-user-select: none; }   /* (a drag across covers selects nothing: 3u6) */
+::selection { background: color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
 .cover img { pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .np, .player, .rail, .track-main, .icon-btn, .play { user-select: none; -webkit-user-select: none; }
 .lyrics { user-select: text; }

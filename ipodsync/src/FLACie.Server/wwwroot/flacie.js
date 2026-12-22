@@ -2966,6 +2966,14 @@ document.addEventListener("click", (e) => {
   document.addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest(".ls-cover")) e.preventDefault(); }, true);
 })();
 
+// The mouse dragged over album art: the browser would start its own drag of the link or picture under it, and what it hangs on the pointer is a
+// white card (3u6). Never for something with a picture in it; a plain text link still drags, and so does anything of ours that asks to (draggable=true).
+addEventListener("dragstart", (e) => {
+  const t = e.target;
+  if (t.nodeType !== 1 || t.closest("[draggable=true]")) return;
+  if (t.matches("img, svg, canvas") || t.querySelector("img, .cover, canvas")) e.preventDefault();
+}, true);
+
 // Drag with the mouse like a swipe (item 28, owner 30 Nov: "…"): any row that scrolls sideways (shelves of covers, chips,
 // tabs, the circle selector on a narrow window) follows a mouse drag, glides on with the drag's speed when let go, and settles on its snap points.
 // A drag never counts as a click on what it started on; a click without moving still is one. Touch and pens scroll as they always did.

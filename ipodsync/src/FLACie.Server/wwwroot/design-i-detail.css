@@ -54,7 +54,7 @@ a.detail-shuffle { text-decoration: none; }
 }
 
 /* The one row of page buttons (PageButtons.razor; owner, 14 Dec, queue 1j7): Play, Shuffle, Radio, Download, More, each word under its
-   button, in the cover's own colours (--np-accent from the header). Play is the only filled one. */
+   button. Play alone wears the cover's colour (--np-accent from the header). */
 .page-buttons{display:flex;gap:8px;align-items:flex-start;margin:14px 0 4px;padding-bottom:20px;width:100%;max-width:520px}
 .page-buttons button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .page-buttons button:disabled{cursor:default;opacity:.55}
@@ -62,11 +62,10 @@ a.detail-shuffle { text-decoration: none; }
  background:var(--np-accent,var(--accent));color:var(--np-accent-fg,#140d0a);font-weight:700!important;font-size:16px!important;
  box-shadow:0 8px 22px color-mix(in srgb,var(--np-accent,var(--accent)) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .12s}
 .pb-play:active{transform:scale(.97)}
-.pb-sq{position:relative;flex:none;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;color:var(--fg,#f3efe8);
- background:linear-gradient(180deg,color-mix(in srgb,var(--np-accent,var(--accent)) 20%,#23262b),color-mix(in srgb,var(--np-accent,var(--accent)) 9%,#1b1d21));
- border:1px solid color-mix(in srgb,var(--np-accent,var(--accent)) 22%,rgba(255,255,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.07);transition:transform .12s,background .2s}
+.pb-sq{position:relative;flex:none;width:50px;height:50px;border-radius:14px;display:grid;place-items:center;color:var(--ink);
+ background:color-mix(in srgb,var(--ink) 12%,transparent);border:0;transition:transform .12s,background .2s}   /* (3u7: the phone's RoundButton: plain, no cover tint or rim) */
 .pb-sq:active{transform:scale(.94)}
-.pb-sq.on{background:color-mix(in srgb,var(--np-accent,var(--accent)) 30%,#23262b)}
+.pb-sq.on{background:color-mix(in srgb,var(--np-accent,var(--accent)) 30%,transparent)}
 .pb-sq > i{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font:600 10.5px/1.2 var(--sans);font-style:normal;color:var(--fg-dim,#a7a39b);white-space:nowrap;pointer-events:none}
 .pb-dl.done{color:var(--np-accent,var(--accent))}
 .pb-ring{position:absolute;inset:7px;width:calc(100% - 14px);height:calc(100% - 14px);transform:rotate(-90deg)}

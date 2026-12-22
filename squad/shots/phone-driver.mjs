@@ -121,7 +121,7 @@ const go = {
     const speed = () => Number(/PlaybackState \{state=[\s\S]{0,120}? speed=([\d.]+)/.exec(/package=app\.flacie[\s\S]{0,2500}/.exec(sh('dumpsys media_session', { quiet: true }))?.[0] ?? '')?.[1] ?? NaN);
     const until = async (f, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) if (await f()) return true; return false; };
     let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
-    const read = (re) => waitUi((x) => x.some((y) => re.test(label(y))), 25000, 500), press = async (re) => { const n = await read(re); if (!n) { shot(path.join(arg('shots', '.'), 'phone.png')); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.find((y) => re.test(label(y)))); };
+    const read = (re, ms = 25000) => waitUi((x) => x.some((y) => re.test(label(y))), ms, 500), press = async (re) => { const n = await read(re); if (!n) { shot(path.join(arg('shots', '.'), 'phone.png')); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.find((y) => re.test(label(y)))); };
     await go.songs(); await tap(/^Song \d+$/, 500, 1850); check('the song plays as it is', await until(() => speed() === 1), String(speed()));
     await press(/^Pause$/); await sleep(1500);
     // the menu of the song that plays: Now Playing's own
@@ -132,9 +132,18 @@ const go = {
     await press(/^Sped up$/); check('another one takes its place', await until(() => speed() === 1.25), String(speed()));
     await press(/^Sped up$/); check('a second tap gives the song back', await until(() => speed() === 1), String(speed()));
     check('nothing is made before Keep', (await (await fetch(`${MOCK}/__remix`)).json()).asked.length === 0);
-    await press(/^Bass boosted$/); await press(/^Keep bass boosted$/); check('it is made and says so', !!await read(/^In your library$/));
-    const asked = (await (await fetch(`${MOCK}/__remix`)).json()).asked; check('the studio was asked once, for the whole song', asked.length === 1 && asked[0].style === 'bass' && asked[0].preview === false && !!asked[0].item, JSON.stringify(asked));
-    await press(/^Slowed \(deeper\)$/); await until(() => speed() === 0.85); await press(/^Close$/); check('closing it gives the song back', await until(() => speed() === 1), String(speed()));
+    // each of the four is kept once; when one isn't, what the sheet says and a picture of it
+    const styles = [['bass', 'Bass boosted'], ['sped', 'Sped up'], ['slowed', 'Slowed + reverb'], ['deeper', 'Slowed (deeper)']], asked = async () => (await (await fetch(`${MOCK}/__remix`)).json()).asked, exactly = (t) => new RegExp(`^${t.replace(/[()+]/g, '\\$&')}$`);
+    for (const [i, [id, name]] of styles.entries()) {
+      await press(exactly(name)); await press(exactly(`Keep ${name.toLowerCase()}`)); const there = async () => (await asked()).length === i + 1;
+      // (a busy emulator loses a tap now and then: said, and pressed once more)
+      if (!await until(there, 8000)) { console.log(`note: Keep pressed twice for ${id}`); await press(exactly(`Keep ${name.toLowerCase()}`)); }
+      // (reading the screen can take half a minute while music plays and the wheel turns)
+      const came = await until(there, 8000), said = !!await read(/^In your library$/, 90000), a = (await asked()).at(-1);
+      const good = came && said && a?.style === id && a.preview === false && !!a.item; check(`${name}: made once, for the whole song, and says so`, good, good ? '' : `asked ${JSON.stringify(await asked())}, on screen: ${(dump() || []).map(label).filter(Boolean).slice(-12).join(' | ')}`);
+      if (!good) { shot(path.join(arg('shots', '.'), `keep-${id}.png`)); break; }
+    }
+    await press(/^Sped up$/); await until(() => speed() === 1.25); await press(/^Close$/); check('closing it gives the song back', await until(() => speed() === 1), String(speed()));
     for (const [d, w] of [[480, 360], [540, 320]]) { sh(`wm density ${d}`); await sleep(3000); await tap(/^More options$/); await tap(/^Make a version/, 0, 2300, true); shot(path.join(arg('shots', '.'), `mv-${w}.png`)); check(`${w} dp: the four and Keep are on the screen`, (await read(/^Pick a version$/))?.filter((x) => /^(Slowed|Sped|Bass|Pick a)/.test(label(x)) && x.cy < 2215).length >= 5); await press(/^Close$/); await sleep(1200); }
     sh('wm density reset'); console.log(ok ? 'make-version: all passed' : 'make-version: FAILED'); process.exit(ok ? 0 : 1);
   },

@@ -1,0 +1,54 @@
+// How fast the phone app opens (3y8): cold starts of one or more builds taking turns, against the mock library with 10,000 songs.
+//   run-android.ps1 -Apk <apk> -Driver cold-start.mjs [-Extra "--apks before=<a.apk>,after=<b.apk>,before=<a.apk>,after=<b.apk> --starts 8 --modes installed,profile"]
+// modes: installed = as the phone has it right after an update (nothing compiled); profile = after Android's own overnight compile of what the profile names.
+// --stacks 12: as many more starts with the main thread sampled every 100 ms, kept in <build>-<mode>-stacks.txt (names are the build's: read back with its mapping.txt).
+// Prints the middle one of --starts per build and mode: Android's TotalTime, and when each of the app's own marks (Boot.kt) came. All of it: cold-start.json.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, adb, sh, sleep, setAdb } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+import { signIn } from './signin-ui.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8497)), SHOTS = arg('shots', '.'), STARTS = Number(arg('starts', 8)), MODES = arg('modes', 'installed,profile').split(',');
+setAdb(arg('adb', ''));
+const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', arg('items', '10000')], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await fetch(`${MOCK}/__profile?name=fast`); requireEmulator(); await requireMock(MOCK);
+
+const mid = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }) : [['run', '']];
+const all = []; let last = '';
+try {
+  for (const [name, apk] of builds) {
+    if (apk && apk !== last) { const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
+    await signIn(DEVICE_MOCK); await sleep(20000);   // the library is in and saved
+    for (const mode of MODES) {
+      sh(mode === 'profile' ? `cmd package compile -m speed-profile -f ${PKG}` : `cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
+      const runs = [];
+      for (let k = 0; k < STARTS + 1; k++) {
+        sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh('logcat -c', { quiet: true });
+        const w = sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(4000);
+        const marks = {}; for (const m of sh('logcat -d -s FLACieBoot', { quiet: true }).matchAll(/(\d+) ms {2}(.+?)\s*$/gm)) marks[m[2].replace(/ took (\d+) ms$/, '')] ??= { at: Number(m[1]), took: Number(/took (\d+) ms/.exec(m[2])?.[1] ?? 0) };
+        if (k) runs.push({ total: Number(/TotalTime: (\d+)/.exec(w)?.[1] ?? NaN) || null, marks });   // the first start after an install or a compile is its own story
+      }
+      all.push({ name, mode, runs });
+      console.log(`${name} ${mode}: opens in ${mid(runs.map((r) => r.total))} ms (${runs.map((r) => r.total).join(' ')})`);
+      const keys = [...new Set(runs.flatMap((r) => Object.keys(r.marks)))].map((k) => [k, mid(runs.map((r) => r.marks[k]?.at)), mid(runs.map((r) => r.marks[k]?.took))]).sort((a, b) => a[1] - b[1]);
+      for (const [k, at, took] of keys) console.log(`   ${String(at).padStart(5)} ms  ${k}${took ? ` (${took} ms)` : ''}`);
+      console.log('   compiled: ' + [...new Set(sh(`dumpsys package ${PKG}`, { quiet: true }).match(/\[status=[^\]]+\][^\n]*/g) ?? ['?'])].join(' | ').slice(0, 300));
+      let st = ''; for (let k = 0; k < Number(arg('stacks', 0)); k++) {
+        sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh('logcat -c', { quiet: true });
+        sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(3000); st += sh('logcat -d -s FLACieStack FLACieBoot', { quiet: true });
+      }
+      if (st) fs.writeFileSync(path.join(SHOTS, `${name}-${mode}-stacks.txt`), st);
+      fs.writeFileSync(path.join(SHOTS, 'cold-start.json'), JSON.stringify(all, null, 1));
+    }
+  }
+  process.exit(0);
+} catch (e) { console.log('FAILED: ' + e.message); process.exit(1); }

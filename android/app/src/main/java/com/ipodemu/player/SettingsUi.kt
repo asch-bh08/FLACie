@@ -132,25 +132,26 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        val at = remember { HashMap<String, Int>() }
+        val spots = remember { SettingSpots() }
         // opened for one section (the DJ button's long press): there once the list has been laid out
         androidx.compose.runtime.LaunchedEffect(Unit) {
             val s = nav.settingsSection ?: return@LaunchedEffect
             nav.settingsSection = null
             androidx.compose.runtime.withFrameNanos { }
-            at[s]?.let { list.scrollToItem(it) }
+            spots.at(s)?.let { list.scrollToItem(it) }
         }
         var query by remember { mutableStateOf("") }
         val hits = remember(query) { HashSet<String>() }
         androidx.compose.runtime.CompositionLocalProvider(LocalSetQuery provides query, LocalSetHits provides hits) {
         LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = DjSpot.CLEAR_DP.dp)) {
-            if (!dashboard) item(key = "find") { SettingsFind(query) { query = it } }
+            spots.clear()
+            if (!dashboard) item(key = spots.add("find")) { SettingsFind(query) { query = it } }
             // design I, the web's Settings page (Settings.razor): a row of section chips, then each section as one panel with a serif heading and a
             // DM Mono hint, in the web's order: Playback, Music sources, Look and feel, then what only the phone has, Account and About
             if (!dashboard) {
-                if (query.isBlank()) item(key = "subnav") {
+                if (query.isBlank()) item(key = spots.add("subnav")) {
                     // the sections as one list, each with what it is set to now, as in the mockup and the web's (owner, 21 Dec, 3l5: "…"); a tap goes to that section below, where every setting is as before
-                    fun go(id: String) { val n = list.layoutInfo.totalItemsCount; val i = when (id) { "account" -> n - 2; "about" -> n - 1; else -> at[id] ?: 0 }; scope.launch { list.animateScrollToItem(i.coerceAtLeast(0)) } }
+                    fun go(id: String) { spots.at(id)?.let { i -> scope.launch { list.animateScrollToItem(i) } } }
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)).background(sc.onBg.copy(alpha = .05f))) {
                         SettingsIndexRow(Glyph.PLAY, "Playback", if (prefs.autoplay) "Autoplay on" else "Autoplay off") { go("playback") }
                         SettingsIndexRow(Glyph.DJ, "DJ", null) { go("dj") }
@@ -172,8 +173,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         }
                     }
                 }
-                at["playback"] = 1
-                item(key = "playback") {
+                item(key = spots.add("playback")) {
                     SetPanel("Playback", "How this phone plays and what comes after the last song.") {
                         SettingRow("Autoplay", if (prefs.autoplay) "On" else "Off", toggle = true, desc = "When the queue ends, carry on with different songs that go with what was playing") { prefs.autoplay = !prefs.autoplay }
                         SettingRow("Fetch ahead", if (prefs.autoplayFetch) "On" else "Off", toggle = true, desc = "Download the next few Autoplay songs you don't have yet, so they are ready when needed") { prefs.autoplayFetch = !prefs.autoplayFetch }
@@ -212,8 +212,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("Sleep timer", sleepLeft ?: "Off", chevron = true) { nav.sheet = sleepSheet(app) }
                     }
                 }
-                at["dj"] = 2
-                item(key = "dj") {
+                item(key = spots.add("dj")) {
                     // the AI DJ (docs/spec/ai-dj.md): the settings are the account's, kept on FLACie Web, so the web and Windows follow them. Loaded when
                     // this opens, saved on every change; the phone keeps the last copy for the Now Playing and car buttons
                     SetPanel("DJ", "Short spoken intros between songs, like a radio DJ. Still being worked on: it may mispronounce a name or talk at an odd moment. Saved on your account, so FLACie Web and Windows follow.") {
@@ -276,8 +275,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         if (query.isBlank()) djMsg?.let { Small(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4) }
                     }
                 }
-                at["sources"] = 3
-                item(key = "sources") {
+                item(key = spots.add("sources")) {
                     SetPanel("Library", "Where the songs come from. Your profile is kept in your ${if (prefs.accountKind == "nas") "NAS" else "Jellyfin account"}, so signing in on another device brings everything back.") {
                         // the web's facts first: who is signed in where, and how big the library is
                         val lib = app.library
@@ -319,16 +317,15 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("iPod sync", lib.syncDeviceLabel ?: "Off", chevron = true) { ui.syncSetupOpen = true }
                     }
                 }
-                at["look"] = 4
                 // each new look with a switch to go back to how it was (owner, 3 Dec: "…"); kept in the account, the web follows
-                item(key = "looks") {
+                item(key = spots.add("looks")) {
                     SetPanel("New looks", "Turn one off to have that part look as it did before. Saved in your account, so FLACie Web follows.") {
                         Looks.all.forEach { l ->
                             SettingRow(l.name, if (Looks.on(l.id)) "On" else "Off", toggle = true, desc = "${l.changed} (since ${l.since})") { Looks.set(app, l.id, !Looks.on(l.id)) }
                         }
                     }
                 }
-                item(key = "look") {
+                item(key = spots.add("look")) {
                     SetPanel("Appearance", "Personal tweaks, saved on this phone only (the web has its own in its Settings).") {
                         val accName = Tweaks.ACCENTS.firstOrNull { it.second == prefs.accentColor }?.first ?: "Custom"
                         SettingRow("Accent colour", accName, chevron = true) {
@@ -363,7 +360,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                     }
                 }
             }
-            if (dashboard) item(key = "dash-intro") {
+            if (dashboard) item(key = spots.add("dash-intro")) {
                 MonoLabel("What is in the library, how the downloads went, and the server's settings", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), size = 11f, maxLines = 3)
             }
             if (dashboard && canAdmin) {
@@ -480,7 +477,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                 }
             }
             if (!dashboard) {
-            item(key = "storage") {
+            item(key = spots.add("storage")) {
                 SetPanel("Storage", "Covers and audio kept on this phone so they show and play at once.") {
                     // covers (one 240 px picture per album, kept until the phone runs low on space), the saved song list, and audio kept for replay
                     val scope2 = androidx.compose.runtime.rememberCoroutineScope()
@@ -501,7 +498,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                     }
                 }
             }
-            item(key = "controls") {
+            item(key = spots.add("controls")) {
                 SetPanel("Controls", "Swipes and game controllers.") {
                     SettingRow("Swipe to go back", choices = listOf("Anywhere", "Left edge", "Off"), picked = prefs.swipeBack.coerceIn(0, 2), onPick = { prefs.swipeBack = it; ui.refreshFromPrefs() })
                     SettingRow("Swipe a song right", choices = SWIPE_ACTIONS, picked = prefs.swipeRowRight.coerceIn(0, 3), onPick = { prefs.swipeRowRight = it; ui.refreshFromPrefs() })
@@ -511,7 +508,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
             }
             // what FLACie may ask the Android system for: music on this phone, notifications (Android 13+). Only shown while something is off.
             if (ui.mediaAccess != com.ipodemu.Access.GRANTED || ui.notifAccess == com.ipodemu.Access.DENIED || ui.notifAccess == com.ipodemu.Access.ASK) {
-                item(key = "permissions") {
+                item(key = spots.add("permissions")) {
                     SetPanel("Permissions", "What FLACie may ask the phone for.") {
                         if (ui.mediaAccess != com.ipodemu.Access.GRANTED) SettingRow("Music on this phone", if (ui.mediaAccess == com.ipodemu.Access.DENIED) "Open settings" else "Allow", chevron = true) {
                             if (ui.mediaAccess == com.ipodemu.Access.DENIED) ui.permissions?.openAppSettings() else ui.permissions?.request(com.ipodemu.Need.MEDIA)
@@ -522,7 +519,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                     }
                 }
             }
-            item(key = "account") {
+            item(key = spots.add("account")) {
                 SetPanel("Account", null) {
                     val acct = app.account
                     if (acct.signedIn) {
@@ -533,7 +530,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                     } else SettingRow("Sign in", if (ui.guest) "Guest" else "Not signed in", chevron = true) { ui.accountOpen = true }
                 }
             }
-            item(key = "about") {
+            item(key = spots.add("about")) {
                 SetPanel("About", "What is running here.") {
                     SetFacts(listOf(
                         "Version" to remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" },
@@ -546,7 +543,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
             }
             }
             // the web's words when the search finds no row (parity list): drawn last, so every matching row has been counted
-            item(key = "none") { if (query.isNotBlank() && hits.isEmpty()) Small("No setting matches. Try another word.", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = LocalScheme.current.onBgDim) }
+            item(key = spots.add("none")) { if (query.isNotBlank() && hits.isEmpty()) Small("No setting matches. Try another word.", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = LocalScheme.current.onBgDim) }
         }
         }   // CompositionLocalProvider (Find a setting)
         }
@@ -557,6 +554,15 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
  * A Settings section as the web draws it: one rounded card with a serif heading and a one-line hint, the rows inside. The hint is a sentence, so it
  * is in the sans (owner, 9 Nov: plain sentences in the sans, mono only for short labels and numbers).
  */
+/** Where each section of Settings is in its list, noted as the list is built. The numbers were written by hand, and the search box and the section
+ *  list came in above them: every row, and the DJ button's long press, opened the section before the one asked for (3v2, 22 Dec). */
+internal class SettingSpots {
+    private val order = ArrayList<String>()
+    fun clear() = order.clear()
+    fun add(key: String): String { order += key; return key }
+    fun at(key: String): Int? = order.indexOf(key).takeIf { it >= 0 }
+}
+
 /** What Find a setting holds (owner, 25 Nov: the web has a search box in Settings, the phone did not): rows that don't match hide, and while searching
  *  the panels drop their frame and heading so only the matching rows show, one list. */
 internal val LocalSetQuery = androidx.compose.runtime.compositionLocalOf { "" }

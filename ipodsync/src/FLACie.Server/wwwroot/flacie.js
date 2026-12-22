@@ -3802,6 +3802,9 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
   addEventListener("click", (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
 })();
 
+// Search pressed on a touch screen's keyboard: the keyboard goes, so the results have the screen (3t5). With a mouse and keys the box keeps the cursor
+addEventListener("submit", (e) => { if (e.target.matches?.("form.top-search") && matchMedia("(pointer: coarse)").matches) e.target.querySelector("input")?.blur(); }, true);
+
 // A button pressed before the page is live (the server draws the page first, its buttons work once the connection is up: a moment here, seconds on a
 // weak signal) did nothing, so the profile button "sometimes doesn't work" (3t8). The last such press is kept and done as soon as the page is live
 // (MainLayout says so), on the same button, once, and only on the page it was pressed on. Links and forms work without the connection and are left alone.

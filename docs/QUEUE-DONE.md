@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3s7** [DONE: by a2, Home uses the whole screen, web live, phone in the next beta] (owner, 21 Dec ~21:00): So: Home: improve it; use space better: the app feels like it isn't full screen (wasted space), 'like a phone in GTA, not real life'.
 - [x] **3r4** [DONE: by a2, Home's half circle of picks is live on the web and in the phone app (next beta)] (owner, 21 Dec ~20:56): So: Home's circle selector (dial) needs a big rethink (needn't be a circle); phone doesn't fit, Home is wasted on it, hard to just play music; keep it simple; no small text above big text.
 - [x] **3y7** [DONE: docs/BENCHMARKS.md, measured on GitHub's machines 22 Dec] (owner, 22 Dec ~10:08): So: Before/after benchmarks: loading times and resource use, web and phone, old version against new
 - [x] **3l4** [DONE: by a1, 651d3b081 live on the web 22 Dec 09:34 and 9eae33ba0 in beta b149.110; test 3l4-plain-lyrics] (owner, 21 Dec ~11:39): So: What Is Love (7" Mix) used to have timed lyrics; now they show as plain words (scrolling, no highlight, a different font). Probably the new 3k3 'wrong timing' check marked it wrong by mistake. Bring its timed lyrics back, and the plain-words look must not differ this much.

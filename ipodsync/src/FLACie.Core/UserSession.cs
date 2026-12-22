@@ -676,6 +676,8 @@ public sealed class UserSession
     {
         get
         {
+            lock (listLock)   // (read while an import adds to them: a list changed half way through reading threw)
+            {
             var hidden = (Profile["hidden"] as JsonArray ?? []).Select(x => x?.GetValue<string>()).ToHashSet();
             return (Profile["playlists"] as JsonArray ?? []).OfType<JsonObject>().Where(o => !hidden.Contains(S(o, "id")))
                 .Select(o => new Playlist(S(o, "id"), S(o, "n"), o["m"]?.GetValue<long>() ?? 0, o["jf"] is JsonValue v && v.TryGetValue<string>(out var jfId) && jfId.Length > 0 ? jfId : null,
@@ -684,6 +686,7 @@ public sealed class UserSession
                     o["pub"] is not JsonValue pv || !pv.TryGetValue<bool>(out var pb) || pb,
                     (o["with"] as JsonArray ?? []).Select(x => x is JsonValue w && w.TryGetValue<string>(out var id) ? id : "").Where(x => x.Length > 0).ToList()))
                 .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            }
         }
     }
 
@@ -722,7 +725,7 @@ public sealed class UserSession
     {
         // new playlists are the person's own until they share them (owner, 17 Dec, 1y5)
         var o = new JsonObject { ["id"] = Guid.NewGuid().ToString("N"), ["n"] = name, ["m"] = Now(), ["jf"] = null, ["tracks"] = new JsonArray(), ["pub"] = false };
-        (Profile["playlists"] as JsonArray ?? (JsonArray)(Profile["playlists"] = new JsonArray())).Add(o);
+        lock (listLock) (Profile["playlists"] as JsonArray ?? (JsonArray)(Profile["playlists"] = new JsonArray())).Add(o);
         Changed?.Invoke();
         return Playlists.First(p => p.Id == S(o, "id"));
     }
@@ -835,15 +838,24 @@ public sealed class UserSession
     /// <summary>Takes a song back out (the Undo after an add).</summary>
     public void RemoveFromPlaylist(string id, Track t)
     {
-        if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr) return;
-        var i = tr.OfType<JsonObject>().ToList().FindIndex(x => S(x, "p") == t.Path || Matching.MatchKey(S(x, "t"), S(x, "a")) == Matching.MatchKey(t));
-        if (i >= 0) RemoveFromPlaylist(id, i);
+        lock (listLock)
+        {
+            if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr) return;
+            var i = tr.ToList().FindIndex(x => x is JsonObject e && (S(e, "p") == t.Path || Matching.MatchKey(S(e, "t"), S(e, "a")) == Matching.MatchKey(t)));
+            if (i < 0) return;
+            tr.RemoveAt(i); o["m"] = Now();
+        }
+        Changed?.Invoke();
     }
 
     public void RemoveFromPlaylist(string id, int index)
     {
-        if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr || index < 0 || index >= tr.Count) return;
-        tr.RemoveAt(index); o["m"] = Now(); Changed?.Invoke();
+        lock (listLock)
+        {
+            if (FindPlaylist(id) is not { } o || o["tracks"] is not JsonArray tr || index < 0 || index >= tr.Count) return;
+            tr.RemoveAt(index); o["m"] = Now();
+        }
+        Changed?.Invoke();
     }
 
     /// <summary>Puts an entry back at [index] (Undo after a removal); past the end, it goes last.</summary>
@@ -894,9 +906,12 @@ public sealed class UserSession
 
     public void DeletePlaylist(string id)
     {
-        if (FindPlaylist(id) is not { } o) return;
-        (Profile["playlists"] as JsonArray)!.Remove(o);
-        (Profile["deleted"] as JsonArray ?? (JsonArray)(Profile["deleted"] = new JsonArray())).Add(id);
+        lock (listLock)
+        {
+            if (FindPlaylist(id) is not { } o) return;
+            (Profile["playlists"] as JsonArray)!.Remove(o);
+            (Profile["deleted"] as JsonArray ?? (JsonArray)(Profile["deleted"] = new JsonArray())).Add(id);
+        }
         Changed?.Invoke();
     }
 

@@ -1,0 +1,39 @@
+{
+ "id": "text-sizes",
+ "item": "3t3",
+ "title": "Text sizes",
+ "question": "About 70 texts sit between the shared sizes. Which way should they go? Switch between Today and This version on five pages; tap rows to see a message.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Names 15, notes 13",
+   "what": "What you tap or look for (names, buttons, chips, values) is 15. What explains it is 13. Two sizes, so every page has the same clear order.",
+   "mockup": "docs/mockups/text-sizes/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Everything a bit smaller",
+   "what": "All the in-between text goes down to 13; only names in a list stay 15. The most fits on a small phone, chips and menus get narrower.",
+   "mockup": "docs/mockups/text-sizes/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Everything a bit bigger",
+   "what": "All the in-between text goes up to 15, explanations and messages too. Easiest to read; pages get a little longer.",
+   "mockup": "docs/mockups/text-sizes/c.html"
+  },
+  {
+   "key": "D",
+   "name": "One size for all",
+   "what": "Names and notes are both 14. Only bold and colour tell them apart. The calmest look, with less difference between a name and its note.",
+   "mockup": "docs/mockups/text-sizes/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Bigger on phones only",
+   "what": "On a phone names are 17 and notes 14, as phone apps do; a computer keeps 15 and 13. Fewer rows fit on a phone page.",
+   "mockup": "docs/mockups/text-sizes/e.html"
+  }
+ ],
+ "recommend": "A"
+}

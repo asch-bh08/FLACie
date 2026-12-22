@@ -71,7 +71,7 @@
 
     async Task Save(string what) { menu = false; try { await Js.InvokeVoidAsync("flacie.djBtn.set", what); } catch (Exception) { } }
     async Task HideToday() { await Save("hide"); Toast.Show("DJ hidden until tomorrow", "Undo", () => _ = Save("on")); }
-    async Task TurnOff() { await Save("off"); Toast.Show("DJ off. It is in Settings", "Undo", () => _ = Save("on")); }
+    async Task TurnOff() { await Save("off"); Toast.Show("DJ off. Turn it on again in Settings, Appearance", "Undo", () => _ = Save("on")); }
     Task OtherSide() => Save("side");
     void WhatCan() { menu = false; open = true; focus = true; answer = DjGuide.Unknown; act = null; }
 

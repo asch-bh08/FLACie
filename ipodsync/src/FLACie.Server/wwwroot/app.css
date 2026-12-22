@@ -791,7 +791,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .menu .menu-note { padding: 6px 12px; color: var(--faint, var(--dim)); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar) + var(--tabs, 0px) + 18px); z-index: 90; display: flex; align-items: center; gap: 12px; max-width: min(520px, calc(100vw - 32px)); padding: 10px 12px 10px 16px; background: var(--surface-3); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px #000b; font-size: 14px; animation: toast-in var(--m-open) var(--m-ease); }
 .toast.warn { border-color: #ffc857aa; }
-.toast span { min-width: 0; }
+.toast span { min-width: 0; } .toast { width: max-content; }   /* (fixed at 50%, it was given half the window only: a short line broke into three) */
 .toast button { flex: none; white-space: nowrap; /* fit: ok, one or two short words */ background: none; border: 0; color: var(--accent-text); font-weight: 700; padding: 6px 8px; border-radius: 8px; }
 .toast button:hover { background: #ffffff14; }
 .toast button.x { color: var(--dim); padding: 6px; display: grid; place-items: center; }

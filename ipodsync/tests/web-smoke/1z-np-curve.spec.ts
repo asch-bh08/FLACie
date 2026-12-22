@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import * as fs from 'fs';
 
 // Settings → Curved player (owner, 13 Nov): the full-screen player's halves turn a few degrees in from their outer edges under a deep perspective
-const COVER = fs.readFileSync('.data-real-ls/art/02444A488F2935C4E5D3FBF7CC2E56827C29D078.v3.jpg');
+const COVER = fs.readFileSync('../../src/FLACie.Server/wwwroot/desk/oak.jpg');   // (any warm picture in the repo: the real cover it used was only on one PC)
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();

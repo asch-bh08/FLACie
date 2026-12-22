@@ -3,7 +3,7 @@ import * as fs from 'fs';
 
 // owner's recording, 13 Nov: opening the player flashed teal and orange before the cover's colours, and with Swap sides on it opened the other way
 // round, then jumped. The player's first frame must already wear the song's colours and be the right way round.
-const COVER = fs.readFileSync('.data-real-ls/art/02444A488F2935C4E5D3FBF7CC2E56827C29D078.v3.jpg');
+const COVER = fs.readFileSync('../../src/FLACie.Server/wwwroot/desk/oak.jpg');   // (any warm picture in the repo: the real cover it used was only on one PC)
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();

@@ -53,6 +53,22 @@ internal object SavedStations {
 
     fun isSaved(id: String) = list.any { it.id == id }
 
+    /**
+     * Stars the server has not been told of yet (no signal, a restart), by station: saved or taken off. They are sent again each time the list is
+     * read, and stay on the list until then: the server's list used to put a station saved with no signal straight back off (22 Dec, 3v2).
+     */
+    private fun waiting(app: com.ipodemu.App) = app.getSharedPreferences("radio-waiting", 0)
+
+    private fun send(app: com.ipodemu.App, web: FlacieWebClient, id: String, on: Boolean) {
+        try { web.setRadioSaved(id, on) } catch (_: Exception) { return }
+        // (changed again meanwhile: that one still has to go)
+        val w = waiting(app); synchronized(this) { if (w.contains(id) && w.getBoolean(id, on) == on) w.edit().remove(id).apply() }
+    }
+
+    /** The server's list with what it has not heard yet put right; [known] is the phone's own list, for the stations it has just saved. */
+    internal fun merged(server: List<LiveRadio.Station>, known: List<LiveRadio.Station>, waiting: Map<String, Boolean>): List<LiveRadio.Station> =
+        server.filter { waiting[it.id] != false } + known.filter { k -> waiting[k.id] == true && server.none { it.id == k.id } }
+
     /** The phone's copy at once, then the server's (on a background thread). */
     suspend fun load(app: com.ipodemu.App) {
         if (!loaded) {
@@ -63,7 +79,8 @@ internal object SavedStations {
         }
         val web = FlacieWebClient(app.prefs)
         if (!web.available) return
-        val fromServer = try { withContext(Dispatchers.IO) { web.radioSaved() } } catch (_: Exception) { null } ?: return
+        val told = try { withContext(Dispatchers.IO) { for ((id, on) in waiting(app).all) send(app, web, id, on == true); web.radioSaved() } } catch (_: Exception) { null } ?: return
+        val fromServer = merged(told, list, waiting(app).all.mapValues { it.value == true })
         LiveRadio.remember(fromServer)
         list = fromServer
         withContext(Dispatchers.IO) { try { file(app).writeText(LiveRadio.toJson(fromServer)) } catch (_: Exception) { } }
@@ -75,10 +92,11 @@ internal object SavedStations {
         list = if (on) list + st else list.filter { it.id != st.id }
         LiveRadio.remember(listOf(st))
         val copy = list
+        synchronized(this) { waiting(app).edit().putBoolean(st.id, on).apply() }
         Thread({
             try { file(app).writeText(LiveRadio.toJson(copy)) } catch (_: Exception) { }
             val web = FlacieWebClient(app.prefs)
-            if (web.available) try { web.setRadioSaved(st.id, on) } catch (_: Exception) { }
+            if (web.available) send(app, web, st.id, on)
         }, "radio-save").apply { isDaemon = true }.start()
         app.ui.say(if (on) "${st.name} saved to Your stations" else "${st.name} taken off Your stations")
     }

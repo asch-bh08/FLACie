@@ -79,6 +79,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
     val sc = LocalScheme.current
     val lib = app.library
     var tab by rememberSaveable { mutableStateOf("Songs") }
+    LaunchedEffect(app.ui.exploreTab) { app.ui.exploreTab?.let { tab = it; app.ui.exploreTab = null } }
     var query by rememberSaveable { mutableStateOf("") }
     var letter by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf("") }
@@ -275,10 +276,11 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
     var current by rememberSaveable { mutableStateOf(0) }
     var songs by remember { mutableStateOf<List<FlacieWebClient.ChartSong>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { try { charts = withContext(Dispatchers.IO) { web.settings().available } } catch (_: Exception) { } }
-    LaunchedEffect(current) {
+    var again by remember { mutableStateOf(0) }   // Try again: what is missing is asked for once more
+    LaunchedEffect(again) { if (charts.isEmpty()) loading { web.settings().available }.onSuccess { charts = it } }
+    LaunchedEffect(current, again) {
         songs = null; error = null
-        try { songs = withContext(Dispatchers.IO) { web.chart(current) } } catch (e: Exception) { error = e.message ?: "The chart couldn't be loaded" }
+        loading { web.chart(current) }.onSuccess { songs = it }.onFailure { error = it.message ?: "" }
     }
     val libRev = LocalLibRev.current
     val owned = remember(libRev) { app.library.songs().associateBy { it.matchKey } }   // (each song's key worked out once: Track.matchKey)
@@ -287,14 +289,14 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
     }
     val list = songs
     when {
-        error != null -> EmptyState("Couldn't load the chart: " + error!!)
+        error != null -> EmptyState("Couldn't load the chart", detail = error!!.ifEmpty { null }, action = "Try again", onAction = { again++ })
         list == null -> EmptyState("Loading the chart…")
-        list.isEmpty() -> EmptyState("The chart couldn't be loaded right now")
+        list.isEmpty() -> EmptyState("The chart couldn't be loaded right now", action = "Try again", onAction = { again++ })
         else -> {
             val have = list.count { owned.containsKey(matchKey(it.title, it.artist)) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item { KitTxt("$have of ${list.size} are in your library", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim) }
-                itemsIndexed(list, key = { _, s -> "${s.rank}${s.title}" }) { _, s ->
+                itemsIndexed(list, key = { i, _ -> i }) { _, s ->
                     val mine = owned[matchKey(s.title, s.artist)]
                     val status = app.library.downloads[app.library.songKey(s.artist, s.title)]
                     val tagKey = matchKey(s.title, s.artist)

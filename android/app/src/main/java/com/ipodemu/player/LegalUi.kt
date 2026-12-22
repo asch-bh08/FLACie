@@ -70,7 +70,7 @@ fun LegalScreen(nav: PlayerNav, title: String, docs: List<Pair<String, String>>)
     val parts = remember(docs) {
         docs.map { (name, file) -> name to LegalDocs.paragraphs(try { ctx.assets.open(file).bufferedReader().use { it.readText() } } catch (_: Exception) { "" }) }
     }
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize().pageGround()) {
         TopBar(title, nav, showBack = true)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 40.dp)) {

@@ -7,12 +7,14 @@ import com.ipodemu.library.LiveRadio
 object DjPages {
     /** Now Playing's own pages, by the name of their tab. */
     val PARTS = mapOf("lyrics" to "lyrics", "visualisers" to "viz", "queue" to "queue", "info" to "info", "player" to "art")
+    /** What "open the Jam" does: in one already it is shown, not left for a new one of your own (as on the web). */
+    fun jam(arg: String, inJam: Boolean) = if (arg == "leave") "leave" else if (inJam) "show" else "start"
     val SCREENS: Map<String, Screen> = mapOf(
-        "home" to Screen.Home, "library" to Screen.Library, "settings" to Screen.Settings, "search" to Screen.Search, "devices" to Screen.Devices, "jam" to Screen.Jam,
+        "home" to Screen.Home, "library" to Screen.Sources, "settings" to Screen.Settings, "search" to Screen.Search, "devices" to Screen.Devices, "jam" to Screen.Jam,
         "downloads" to Screen.DownloadLog, "headphones" to Screen.Headphones, "import" to Screen.Import, "radio" to Screen.Radio, "stations" to Screen.Stations,
         "account" to Screen.Account, "playlists" to Screen.Lib(LibKind.PLAYLISTS), "albums" to Screen.Lib(LibKind.ALBUMS), "artists" to Screen.Lib(LibKind.ARTISTS),
         "songs" to Screen.Lib(LibKind.SONGS), "genres" to Screen.Lib(LibKind.GENRES), "liked" to Screen.Detail(DetailKind.FAVORITES),
-        "recent" to Screen.Detail(DetailKind.RECENT), "charts" to Screen.Home,
+        "recent" to Screen.Detail(DetailKind.RECENT), "charts" to Screen.Library,   // (a tab of Explore: openForDj)
     )
 }
 
@@ -30,6 +32,7 @@ internal fun openForDj(app: App, nav: PlayerNav, page: String) {
         "remix" -> song?.let { RemixUi.open(app, nav, it) }
         "car" -> app.ui.carOpen = true
         "dj" -> openDjSettings(nav)
+        "charts" -> { app.ui.exploreTab = "Charts"; go(Screen.Library) }
         else -> DjPages.SCREENS[page]?.let(::go)
     }
 }

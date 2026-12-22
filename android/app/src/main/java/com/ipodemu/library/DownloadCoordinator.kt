@@ -20,7 +20,7 @@ fun DownloadStatus.shortWord(): String = when (stage) {
     DownloadStage.DOWNLOADING -> "Getting"
     DownloadStage.IMPORTING, DownloadStage.SCANNING -> "Adding"
     DownloadStage.DONE -> "Added"
-    DownloadStage.FAILED -> "Retry"
+    DownloadStage.FAILED -> "Try again"
 }
 
 /** [newTracks] are set on a Soulseek win's DONE status: Tracks the caller can add straight to the library, playable at

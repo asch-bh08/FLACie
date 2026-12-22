@@ -58,7 +58,7 @@ export class Squad {
   }
   // Takes back a command that has not left yet. False when it already did.
   unsend(id) { const i = this.d.commands.findIndex((p) => p.c.id === id && !p.sent); if (i < 0) return false; this.d.commands.splice(i, 1); this.changed(); return true; }
-  pending(a, ...types) { return this.d.commands.some(({ c }) => c.account === a.id && types.includes(c.type)); }
+  pending(a, ...types) { return this.d.commands.some(({ c }) => c.account === a.id && c.host === a.host && types.includes(c.type)); }
   dropUnsent(a, ...types) {
     const gone = this.d.commands.filter((p) => !p.sent && p.c.account === a.id && types.includes(p.c.type)).map((p) => p.c.id);
     this.d.commands = this.d.commands.filter((p) => !gone.includes(p.c.id));
@@ -88,7 +88,7 @@ export class Squad {
     const out = d.commands.filter((p) => p.c.host === host && !(p.after && waiting.has(p.after)));
     for (const p of out) p.sent = true;
     this.file.touch();
-    return { commands: out.map(({ c: { host: _, ...c } }) => c), mode: d.mode, ...(rejected.length && { rejected }) };
+    return { commands: out.map(({ c: { host: _, ...c } }) => c), mode: d.mode, live: this.live(host), elsewhere: this.list.filter((a) => a.host !== host && a.homes?.[host]).map((a) => a.id), ...(rejected.length && { rejected }) };
   }
 
   // Something an account asks of another PC. Only for the accounts of the PC that sends it.
@@ -110,7 +110,12 @@ export class Squad {
     if (!s || !ID.test(s.id ?? '') || !STATES.includes(s.state)) return false;
     const d = this.d, now = this.now();
     let a = d.accounts[s.id];
-    if (a && a.host !== host) return false; // an account belongs to the first PC that reported it
+    if (a && a.host !== host) { // set up on a second PC as well: it waits there, and is never at work in two places
+      const h = a.homes ??= {}, had = h[host]?.state; h[host] = { state: s.state, at: now };
+      if (['working', 'idle'].includes(s.state) && !d.commands.some(({ c }) => c.host === host && c.account === a.id && c.type === 'stop')) this.send(host, a.id, 'stop', { standby: true });
+      if (had !== s.state) this.changed();
+      return true;
+    }
     if (!a) {
       if (Object.keys(d.accounts).length >= 20) return false;
       a = d.accounts[s.id] = { id: s.id, host, order: Object.keys(d.accounts).length, state: null, shots: {}, stopWanted: false, handed: null, took: null, lastItem: null, nudged: null };
@@ -201,9 +206,11 @@ export class Squad {
       if (h) { Object.assign(h, { status: 'waiting', to: null, cmd: null }); d.commands = d.commands.filter((x) => x.after !== p.c.id); }
       if (p.c.type === 'note') this.onNote(p.c.id, false, 'The PC was offline.');
       if (p.c.type === 'ask') this.onAnswer(p.c.id, false, '');
-      if (p.c.type === 'stop' && d.accounts[p.c.account]) d.accounts[p.c.account].stopWanted = false;
+      if (p.c.type === 'stop' && d.accounts[p.c.account]?.host === p.c.host) d.accounts[p.c.account].stopWanted = false;
       this.say('problem', `${{ board: 'A change to the list', note: 'A note', ask: 'A question' }[p.c.type] ?? `"${p.c.type}"`} was dropped: the PC was offline for an hour.`, p.c.account ?? p.c.forAccount ?? null);
     }
+    this.#follow();
+    this.#moves();
     this.#retract();
     this.#detect();
     if (d.mode === 'one-at-a-time') this.#single();
@@ -226,6 +233,7 @@ export class Squad {
   #detect() {
     const d = this.d;
     for (const a of this.list) {
+      if (a.moving) continue; // it takes its item along
       const down = a.state === 'limit' || (a.state === 'stopped' && a.stopWanted) || (a.state === 'signed-out' && a.handOver);
       const item = down && this.itemOf(a);
       if (!item || item === a.handed) continue;
@@ -310,6 +318,7 @@ export class Squad {
     if (!d.switched && now >= this.singleFrom) { d.switched = true; if (d.mode !== 'one-at-a-time') this.setMode('one-at-a-time', 'The date came: one account at a time from now on.'); this.changed(); }
     this.settle();
     if (now - d.sweptAt >= QUIET) { d.sweptAt = now; this.#watch(now); this.file.touch(); }
+    this.#fill(now);
     const n = d.edits.length;
     d.edits = d.edits.filter((e) => e.status === 'pending' || now - e.endedAt < (e.status === 'failed' ? 10 : 2) * MIN);
     if (n !== d.edits.length) this.changed();
@@ -404,6 +413,81 @@ export class Squad {
     this.say('you', `was told to hand over ${item}.`, a.id);
     this.settle();
     return { notes: [] };
+  }
+  // ---------- one account on several PCs
+  /** The PCs an account is set up on, the one it runs on first. */
+  homes(a) { const on = (h) => this.now() - (this.d.hosts[h]?.seen ?? 0) < OFFLINE; return [{ pc: a.host, state: a.state, on: on(a.host) }, ...Object.entries(a.homes ?? {}).map(([pc, h]) => ({ pc, state: h.state, on: on(pc) }))]; }
+  move(id, to, by = 'you') {
+    const a = this.acct(id), home = this.homes(a).find((h) => h.pc === to);
+    if (a.host === to) no(`${a.label} runs there already.`); if (a.moving) no(`${a.label} is moving already.`);
+    if (!home) no(`${a.label} is not set up on that PC yet.`); if (!home.on) no('That PC is off.');
+    if (home.state === 'signed-out') no(`${a.label} is not signed in on that PC yet.`); if (this.d.hosts[to].rest) no('You are using that PC yourself right now.');
+    const runs = ['working', 'idle', 'error', 'limit'].includes(a.state) && !a.stopWanted;
+    a.moving = { to, at: this.now(), go: runs, item: this.itemOf(a) };
+    if (this.online(a) && runs) this.#halt(a); // the PC it leaves saves and pushes its work
+    this.say(by, by === 'you' ? 'was told to move to another PC.' : 'moves to another PC.', a.id); this.settle();
+    return { notes: this.online(a) ? [] : [`Its old PC is off, so work that was not pushed stays there.`] };
+  }
+  /** What is switched on now, in words for the accounts: they work by it. */
+  live(host) {
+    const say = (h) => { const m = this.sizes?.(h); return `${m?.name ?? h}${h === host ? ' (the one you are on)' : ''}${m?.cores ? `: ${m.cores} cores` : ''}${m?.gb ? `, ${m.gb} GB` : ''}${this.d.hosts[h].can.includes('phone') ? ', phone emulator' : ''}`; };
+    const all = Object.keys(this.d.hosts), on = all.filter((h) => this.now() - this.d.hosts[h].seen < OFFLINE && !this.d.hosts[h].rest), off = all.filter((h) => !on.includes(h));
+    return `PCs on now: ${on.map(say).join('; ') || 'none'}.${off.length ? ` Off or in use by the owner: ${off.map((h) => this.sizes?.(h)?.name ?? h).join(', ')}.` : ''}`;
+  }
+  // A PC that is switched off without a word: its accounts carry on where else they are signed in, and come back when it is on again for 5 minutes.
+  #follow() {
+    const now = this.now();
+    for (const a of this.list) {
+      if (a.moving || a.stopWanted) continue; const h = this.d.hosts[a.host];
+      if (now - h.seen > 3 * MIN && ['working', 'idle', 'limit', 'error'].includes(a.state)) {
+        const to = this.homes(a).slice(1).find((x) => x.on && x.state !== 'signed-out' && !this.d.hosts[x.pc].rest); if (!to) continue;
+        const from = a.host; this.move(a.id, to.pc, 'pc'); a.away ??= from;
+      } else if (a.away && a.away !== a.host && !this.d.hosts[a.away]?.rest && a.homes?.[a.away] && a.homes[a.away].state !== 'signed-out') {
+        const b = this.d.hosts[a.away]; if (now - b.seen < OFFLINE && now - (b.back ?? 0) > 5 * MIN) { const to = a.away; a.away = null; this.move(a.id, to, 'pc'); }
+      }
+    }
+  }
+  // Every 5-hour limit is used up: an account that is behind is told to put more helpers to work, a few more each time (22 Dec).
+  #fill(now) {
+    if (this.d.mode !== 'together') return;
+    for (const a of this.list) {
+      const u = a.usage, left = Date.parse(u?.resetsAt ?? '') - now;
+      if (!(left > 25 * MIN && left <= 300 * MIN) || typeof u.fiveHour !== 'number') continue;
+      if (a.window !== u.resetsAt) { a.window = u.resetsAt; a.helpersAsked = 0; a.filledAt = now; continue; } // a new 5 hours: a look after half an hour
+      if (a.state !== 'working' || !this.#hears(a) || (u.weekly ?? 0) >= 97 || now - (a.filledAt ?? 0) < 30 * MIN || this.pending(a, 'prompt')) continue;
+      const gone = 100 * (1 - left / (300 * MIN)); if (u.fiveHour >= gone + 5) continue; // on its way to be empty before the reset
+      const most = (this.sizes?.(a.host)?.cores ?? 4) >= 8 ? 10 : 5; a.filledAt = now; a.helpersAsked = Math.min(most, (a.helpersAsked || 2) + 2);
+      this.prompt(a, `You are at ${u.fiveHour}% of this 5-hour limit and it resets in ${Math.round(left / MIN)} minutes: the rest would be lost. Keep ${a.helpersAsked} helpers busy from now on, each on its own piece in its own worktree (Sonnet for routine, Opus for design and hard logic), take more items from the top of the board, and do not wait for tests. ${this.live(a.host)}`);
+      this.say('watchdog', `has room left in its 5 hours, so it was told to use ${a.helpersAsked} helpers.`, a.id);
+    }
+  }
+  #moves() {
+    for (const a of this.list) {
+      const m = a.moving; if (!m) continue;
+      if (this.online(a) && (this.pending(a, 'stop') || (m.go && ['working', 'idle', 'error'].includes(a.state)))) {
+        if (this.now() - m.at > 10 * MIN) { a.moving = null; a.stopWanted = false; this.say('problem', 'could not move: its PC did not stop it within 10 minutes.', a.id); }
+        continue;
+      }
+      const home = a.homes?.[m.to]; a.moving = null; a.stopWanted = false; if (!home) continue;
+      a.homes[a.host] = { state: a.state, at: this.now() }; delete a.homes[m.to];
+      Object.assign(a, { host: m.to, state: home.state, item: null, lastItem: m.item, took: null, shots: {} });
+      this.say('pc', 'runs on another PC now.', a.id);
+      if (m.go) this.prompt(a, `You carry on here from another PC; your work is on ${a.branch}. First: git fetch, git status (save anything of yours that is here), then bring your branch to origin/${a.branch}. ${m.item ? `Your item is ${m.item}: read its queue line, docs/tasks/${m.item}.json and your last commits, and finish it. ` : ''}A new file that was never committed stayed on the other PC: if one is missing, write it again. Then carry on with the board.`);
+    }
+  }
+  /** The owner wants a PC for themself: its accounts move to another PC they are signed in on, or stop. Off again: they come back. */
+  rest(host, on) {
+    const h = this.d.hosts[host] ?? no('That PC is not known.'), notes = []; if (!!h.rest === on) return { notes };
+    h.rest = on; this.say('you', on ? 'You use this PC yourself now: its accounts make room.' : 'The PC is free for the accounts again.');
+    for (const a of this.list) {
+      if (on && a.host === host && !a.moving) {
+        const to = this.homes(a).slice(1).find((x) => x.on && x.state !== 'signed-out' && !this.d.hosts[x.pc].rest);
+        if (to) { this.move(a.id, to.pc, 'pc'); a.away = host; } else if (['working', 'idle', 'error', 'limit'].includes(a.state) && !a.stopWanted) { this.#halt(a); a.away = host; notes.push(`${a.label} stops. Another account can take its task.`); }
+      } else if (!on && a.away === host) {
+        a.away = null; if (a.host === host) this.start([a.id]); else if (this.online({ host }) && !a.moving && a.homes?.[host]?.state !== 'signed-out') this.move(a.id, host, 'pc');
+      }
+    }
+    this.settle(); return { notes };
   }
   // One account, from its chat. If it cannot listen now, the Hub keeps the message and sends it when it can.
   tell(id, raw, by = 'you') {
@@ -553,7 +637,7 @@ export class Squad {
       mode: d.mode, active: d.mode === 'one-at-a-time' ? d.active : null, open: d.board?.open ?? null, done: d.board?.done ?? null, goal: d.board?.goal ?? null,
       accounts: this.list.map((a) => ({
         id: a.id, label: a.label, state: a.state, offline: !this.online(a), task: a.task, item: a.item, branch: a.branch,
-        lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, ...(tailnet && { shots: a.shots, feed: a.feed ?? [], helpers: a.helpers ?? [], pc: a.host, model: a.model ?? null, queue: d.queue.filter((q) => q.account === a.id).map(({ cmd, account, got, ...q }) => q), phone: !!this.phoneHost(a) }),
+        lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, ...(tailnet && { shots: a.shots, feed: a.feed ?? [], helpers: a.helpers ?? [], pc: a.host, homes: this.homes(a), moving: a.moving?.to ?? null, model: a.model ?? null, queue: d.queue.filter((q) => q.account === a.id).map(({ cmd, account, got, ...q }) => q), phone: !!this.phoneHost(a) }),
         waiting: [...new Set(d.commands.filter((p) => (p.c.account ?? p.c.forAccount) === a.id && p.c.type !== 'ask').map((p) => p.c.type))],
       })),
       grabs: d.handovers.filter((h) => h.status !== 'taken').map((h) => ({ item: h.item, name: d.board?.groups.flatMap((g) => g.items).find((i) => i.id === h.item)?.name ?? null, from: h.from, to: h.to, at: h.at })),

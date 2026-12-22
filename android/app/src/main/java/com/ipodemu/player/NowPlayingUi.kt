@@ -365,7 +365,7 @@ private fun NpExtras(snap: PlayerSnap, nav: PlayerNav, size: Float = 44f) {
             // one size for the row (ClassicFit.extrasSize): six of them fit a phone on its side; the favourite was 40 dp, now as big as the rest
             val b = size.dp; val ic = (size * .5f).dp
             GlossButton({ app.userData.toggleFavorite(t) }, label = if (fav) "Remove from liked songs" else "Add to liked songs", size = b, primary = fav) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(ic), Color.White) }
-            GlossButton({ nav.sheet = eqSheet(app) }, label = "Equalizer", size = b) { GlyphIcon(Glyph.EQ, Modifier.size(ic), Color.White) }
+            GlossButton({ nav.sheet = eqSheet(app) }, label = "Equaliser", size = b) { GlyphIcon(Glyph.EQ, Modifier.size(ic), Color.White) }
             GlossButton({ nav.sheet = sleepSheet(app) }, label = "Sleep timer", size = b, primary = app.player.sleepMode != com.ipodemu.playback.SleepMode.OFF) { GlyphIcon(Glyph.MOON, Modifier.size(ic), Color.White) }
             // the AI DJ for this queue (lit when on); a long press opens its settings. Not there without FLACie Web
             snap.dj?.let { on ->
@@ -447,7 +447,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
     // design I (the web's bar-phone): the bar is tinted with the cover's tone, the title is serif with its last word in italics, a mono
     // format chip under the artist, play in the cover's colour; it stays where the mini player always was, just above the navigation
-    val cols = rememberCoverColours(t.artKey)
+    val cols = ThemeColour.bar(nav.pageLook, rememberCoverColours(t.artKey))
     val tone = Color(cols.tone); val main = Color(cols.main)
     val shape = RoundedCornerShape(18.dp); val whole = shape
     // instant way to the Devices screen (hand this song to another device, or take over theirs) while other devices are signed in

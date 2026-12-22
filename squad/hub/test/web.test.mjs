@@ -49,7 +49,7 @@ test('PCs: token, own accounts only, sizes and pictures', async (t) => {
   assert.equal((await w.call('POST', '/agent/sync', { body: b, headers: { 'Content-Type': 'application/json' } })).status, 401);
   assert.equal((await w.call('POST', '/agent/sync', { body: b, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer wrong-wrong-wrong-wrong' } })).status, 401);
   assert.equal((await w.agent('pc2', 'sync', { ...b, host: 'pc1' })).status, 403);
-  assert.deepEqual((await w.agent('pc2', 'sync', { ...b, host: 'pc2', can: ['claude'] })).json.rejected, ['a1']);
+  assert.deepEqual((await w.agent('pc2', 'sync', { ...b, host: 'pc2', can: ['claude'] })).json.elsewhere, ['a1']); // a second PC may hold the same account, but it only waits there
   assert.equal(w.hub.squad.d.accounts.a1.state, 'working'); assert.ok(!w.hub.squad.d.room.some((r) => r.text === 'fake'));
   assert.equal((await w.agent('pc2', 'board', board)).status, 409); assert.equal((await shot(w, 'pc2', 'a1')).status, 403);
   assert.equal((await shot(w, 'pc1', 'a1', Buffer.from('<svg onload=x>'))).status, 415); assert.equal((await shot(w, 'pc1', 'a1', Buffer.concat([JPG, Buffer.alloc(1024 * 1024)]))).status, 413);

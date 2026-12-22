@@ -176,7 +176,7 @@ fun ImportSongsScreen(id: String) {
                             KitTxt(listOfNotNull(s.artist, s.source).joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
                             KitTxt(s.why ?: s.says, KitStyle.SMALL, ipod = 12f, color = if (s.group == "have") sc.accent else sc.onBgDim, maxLines = 4)
                         }
-                        if (s.group == "failed") SmallButton("Retry", { app.library.requestDownload(s.artist, s.title, s.album, 0); app.ui.say("Looking for “${s.title}” again") })
+                        if (s.group == "failed") SmallButton("Try again", { app.library.requestDownload(s.artist, s.title, s.album, 0); app.ui.say("Looking for “${s.title}” again") })
                     }
                 }
             }

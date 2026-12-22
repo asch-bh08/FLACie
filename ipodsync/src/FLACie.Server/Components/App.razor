@@ -33,7 +33,9 @@
     @if (Look.AfterRetro is { } lb) { <link rel="stylesheet" href="@lb" data-after-retro /> } else { foreach (var f in LookBundles.After) { <link rel="stylesheet" href="@Assets[f]" data-after-retro="@(f == LookBundles.After[0])" /> } }
     <HeadOutlet @rendermode="PageMode" />
 </head>
-<body>
+@* data-enhance-nav: a link tapped before the live connection is up is an ordinary page load. Blazor would fetch that page into this one, and the connection,
+   still starting for the old address, then drew the old page over it (22 Dec, 3v2; 3v2-early-tap.spec.ts). Once live, links move in place as ever *@
+<body data-enhance-nav="false">
     <Routes @rendermode="PageMode" />
     @* Blazor shows this when the live connection drops (a restart, a lost signal); it is a quiet toast that only appears if the drop lasts *@
     <div id="components-reconnect-modal" role="status" aria-live="polite">

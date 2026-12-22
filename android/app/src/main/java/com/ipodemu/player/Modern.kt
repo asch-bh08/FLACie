@@ -174,9 +174,9 @@ private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
 fun BottomNav(nav: PlayerNav) {
     val sc = LocalScheme.current
     val cur = nav.currentTab()
-    // the plain dark of every page (3j9: a cover colours a page's buttons, never its ground)
+    // the plain dark of every page (its glow, on a short screen, goes on behind the tabs: 3u8)
     // no room for Android's own navigation here: AppRoot's safeArea keeps the tabs above it (lifting them too doubled the gap on an S22)
-    Row(Modifier.fillMaxWidth().background(Palette.bg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().pageGround().drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val press = tabPress(nav)
         // (the song's chip is at the top of the page now, not in the tabs: all five tabs stay, owner 7 Dec)
         shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight().helpSpot(t.name.lowercase())) { press(t) } }
@@ -194,7 +194,7 @@ object NavRailRule {
 @Composable
 fun NavRail(nav: PlayerNav) {
     val cur = nav.currentTab()
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(80.dp).fillMaxHeight().background(Palette.bg)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(80.dp).fillMaxHeight().pageGround()) {
         // the items share the height there is (a landscape phone is only about 400dp tall): they shrink to fit, and still scroll if even that is too much
         val itemH = ((maxHeight - 16.dp) / Tab.entries.size - 2.dp).coerceIn(50.dp, 68.dp)
         Column(

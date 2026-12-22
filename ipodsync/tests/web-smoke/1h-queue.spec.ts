@@ -30,7 +30,8 @@ async function openQueue(page: Page) {
   await expect(page.locator('.upnext li.q-item:not(.q-played)').first()).toBeVisible({ timeout: 15_000 });
 }
 
-const upNext = (page: Page) => page.locator('.upnext li.q-item:not(.q-played) .q-row b').allInnerTexts().then((a) => a.map((s) => s.trim()).filter((s) => /^Lab \d/.test(s)));
+// (textContent: a row not painted yet, content-visibility, has no innerText)
+const upNext = (page: Page) => page.locator('.upnext li.q-item:not(.q-played) .q-row b').allTextContents().then((a) => a.map((s) => s.trim()).filter((s) => /^Lab \d/.test(s)));
 const nowTitle = async (page: Page) => ((await page.locator('.ls-names h2').innerText()) || '').trim();
 
 test.describe.serial('Up next editing', () => {

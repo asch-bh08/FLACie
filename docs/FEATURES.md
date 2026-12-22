@@ -91,7 +91,7 @@ Made from the code by `node ipodsync/tools/inventory/inventory.mjs`; the words a
 | Remove duplicates |  | yes | yes |  |
 | Import a playlist | From a link (Spotify, Tidal, YouTube ...) or a file; missing songs are fetched | yes | yes |  |
 | Follow the import | What is found, coming or failed | yes | yes |  |
-| Charts | Top lists of a country as playlists, new every day | yes | partly | partly: the phone has the settings, the chart page itself is web only |
+| Charts | Top lists of a country as playlists, new every day | yes | yes |  |
 | Share inside the server | With one person or everyone | yes | yes |  |
 | Share as a link | Song, album or playlist, with a picture | yes | yes |  |
 
@@ -179,6 +179,5 @@ Made from the code by `node ipodsync/tools/inventory/inventory.mjs`; the words a
 
 ## On one side only, and not by design
 
-- **Charts**: partly: the phone has the settings, the chart page itself is web only
 - **Offline music**: phone only. the web saves files to the computer instead
 - **Phone overview**: phone only. on the web this is the Account page

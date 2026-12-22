@@ -149,3 +149,41 @@ test('an item that left the list is no longer up for grabs', () => {
 test('phone screenshots only where there is a phone', () => {
   const w = squad().add('a1', 'working', null, 'pc1', ['claude']); w.sync(); assert.throws(() => w.s.shot('a1', 'phone', 'home'), /phone/); assert.throws(() => w.s.shot('a1', 'web', '/; rm'), /page/); w.s.shot('a1', 'web', '/'); assert.equal(w.sync()[0].page, '/'); assert.ok(T0 > 0);
 });
+
+// ---------- one account on two PCs (22 Dec)
+const two = () => { const w = squad().add('a1', 'working', '3a1', 'pc1').add('a2', 'idle', null, 'pc1'); w.sync(); w.add('a1', 'stopped', null, 'pc2', ['claude']); w.sync(); return w; };
+test('move: stops and saves on the old PC first, then starts on the new one with its item; nobody else grabs it', () => {
+  const w = two(); assert.deepEqual(w.s.homes(w.s.acct('a1')).map((h) => h.pc), ['pc1', 'pc2']);
+  w.s.move('a1', 'pc2'); assert.equal(w.s.acct('a1').host, 'pc1', 'not before it has stopped');
+  w.run(6); const a = w.s.acct('a1'); assert.equal(a.host, 'pc2'); assert.equal(a.moving, null);
+  const got = w.got('a1'); assert.deepEqual(got.map((c) => c.type), ['stop', 'prompt']); assert.match(got[1].text, /Your item is 3a1/);
+  assert.equal(w.got('a2', 'takeover').length, 0); assert.equal(w.s.view().grabs.length, 0); assert.equal(a.state, 'working');
+});
+test('an account that runs on the PC where it should only wait is stopped there', () => {
+  const w = squad().add('a1', 'working', '3a1', 'pc1'); w.sync(); w.add('a1', 'working', '3a1', 'pc2', ['claude']); w.run(3);
+  assert.equal(w.s.acct('a1').host, 'pc1'); assert.equal(w.s.acct('a1').state, 'working'); assert.equal(w.sent.filter((c) => c.type === 'stop').length, 1); assert.equal(w.s.homes(w.s.acct('a1'))[1].state, 'stopped');
+});
+test('move says no when the PC is unknown, signed out, off or in use', () => {
+  const w = two(); assert.throws(() => w.s.move('a2', 'pc2'), /not set up/); assert.throws(() => w.s.move('a1', 'pc1'), /already/);
+  w.s.d.hosts.pc2.rest = true; assert.throws(() => w.s.move('a1', 'pc2'), /using that PC/); w.s.d.hosts.pc2.rest = false;
+  w.s.acct('a1').homes.pc2.state = 'signed-out'; assert.throws(() => w.s.move('a1', 'pc2'), /signed in/);
+  w.clock.t += 30 * MIN; w.sync('pc1'); assert.throws(() => w.s.move('a1', 'pc2'), /is off/);
+});
+test('the owner takes a PC: accounts move or stop, and come back afterwards', () => {
+  const w = two(); w.s.rest('pc1', true); w.run(6);
+  assert.equal(w.s.acct('a1').host, 'pc2'); assert.equal(w.s.acct('a1').state, 'working'); assert.equal(w.s.acct('a2').state, 'stopped');
+  w.s.rest('pc1', false); w.run(8);
+  assert.equal(w.s.acct('a1').host, 'pc1'); assert.equal(w.s.acct('a1').state, 'working'); assert.notEqual(w.s.acct('a2').state, 'stopped');
+});
+test('a PC switched off without a word: the account carries on elsewhere and comes back later', () => {
+  const w = two(); const both = (n) => { for (let i = 0; i < n; i++) { w.clock.t += 20000; w.sync(); w.s.tick(); } }, one = (n) => { for (let i = 0; i < n; i++) { w.clock.t += 20000; w.sync('pc2'); w.s.tick(); } };
+  one(5); assert.equal(w.s.acct('a1').host, 'pc1', 'a short break is nothing'); one(8); assert.equal(w.s.acct('a1').host, 'pc2'); assert.match(w.s.live('pc2'), /pc2 \(the one you are on\).*Off or in use by the owner: pc1/);
+  both(6); assert.equal(w.s.acct('a1').host, 'pc2', 'not at once'); both(20); assert.equal(w.s.acct('a1').host, 'pc1'); assert.equal(w.s.acct('a1').state, 'working');
+});
+test('the 5 hours are filled: behind = more helpers, a few more each half hour; ahead or nearly out of week = left alone', () => {
+  for (const [five, week, n] of [[10, 20, 3], [95, 20, 0], [10, 98, 0]]) {
+    const w = squad().add('a1', 'working', '3a1'); const u = w.acct('a1').usage; Object.assign(u, { fiveHour: five, weekly: week, resetsAt: new Date(w.clock.t + 290 * MIN).toISOString() });
+    for (let i = 0; i < 2 * 110; i++) { w.clock.t += 30000; w.set('a1', 'working'); w.sync(); w.s.tick(); }
+    const got = w.got('a1', 'prompt'); assert.equal(got.length, n, `${five}/${week}`); if (n) assert.deepEqual(got.map((c) => /Keep (\d+) helpers/.exec(c.text)[1]), ['4', '5', '5']);
+  }
+});

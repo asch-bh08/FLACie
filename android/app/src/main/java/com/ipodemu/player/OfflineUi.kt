@@ -65,7 +65,7 @@ fun OfflineScreen(nav: PlayerNav) {
     var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") tick
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize().pageGround()) {
         TopBar("Offline and storage", nav, showBack = true)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
@@ -121,7 +121,7 @@ fun OfflineScreen(nav: PlayerNav) {
                 item { SectionHeader("Offline music") }
                 if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save offline, or switch on Keep liked songs offline.", color = sc.onBgDim) } }
                 items(entries.sortedWith(compareBy({ it.state != OfflineState.DONE }, { -it.addedMs })), key = { it.key }) { e ->
-                    Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
+                    Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { askRemove(nav, m, e) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
                 }
                 if (entries.isNotEmpty()) item { Card { OfflineRow("Remove all downloads") { nav.sheet = SheetSpec("Remove all downloads?", "${OfflineMath.songs(m.doneCount)}, ${OfflineMath.formatBytes(used)}", listOf(
                     SheetItem("Remove all", Glyph.CLOSE) { m.removeAll() }, SheetItem("Keep them", Glyph.CHECK) { })) } } }
@@ -246,7 +246,7 @@ fun DownloadsScreen(nav: PlayerNav) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize().pageGround()) {
         TopBar("Offline music", nav, showBack = true) { TopAction(Glyph.GEAR, "Offline music settings") { nav.push(Screen.Offline) } }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
@@ -284,11 +284,11 @@ fun DownloadsScreen(nav: PlayerNav) {
                 // songs still to come or that failed, at most a screenful (the top card says how many there are in all)
                 if (trouble.isNotEmpty()) {
                     item { SectionHeader(if (trouble.any { it.state == OfflineState.FAILED }) "Not finished" else "On their way") }
-                    items(trouble.take(20), key = { "t" + it.key }) { e -> Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) } }
+                    items(trouble.take(20), key = { "t" + it.key }) { e -> Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { }, onRemove = { askRemove(nav, m, e) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) } }
                     if (trouble.size > 20) item { Box(Modifier.fillMaxWidth().padding(16.dp)) { Small("and ${trouble.size - 20} more", color = sc.onBgDim) } }
                 }
                 if (songs.isNotEmpty()) item { SectionHeader("Songs") }
-                items(songs, key = { "s" + it.key }) { e -> Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, songs, e, "Offline music") }, onRemove = { m.remove(e.path) }) } }
+                items(songs, key = { "s" + it.key }) { e -> Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, songs, e, "Offline music") }, onRemove = { askRemove(nav, m, e) }) } }
                 if (entries.isNotEmpty()) item { Card { OfflineRow("Remove all downloads") { nav.sheet = SheetSpec("Remove all downloads?", DownloadsOverview.storageLine(doneCount, m.usedBytes), listOf(
                     SheetItem("Remove all", Glyph.CLOSE) { m.removeAll() }, SheetItem("Keep them", Glyph.CHECK) { })) } } }
             }
@@ -303,6 +303,13 @@ private fun play(app: com.ipodemu.App, entries: List<OfflineEntry>, e: OfflineEn
     app.player.play(done.map { it.toTrack() }, i, context = context)
 }
 
+/** A song's row asks before it goes, as an album's and a playlist's do (22 Dec, 3v2: one tap on a song still waiting took it off the list). */
+private fun askRemove(nav: PlayerNav, m: com.ipodemu.library.offline.OfflineManager, e: OfflineEntry) {
+    val done = e.state == OfflineState.DONE
+    nav.sheet = SheetSpec(if (done) "Remove “${e.title}”?" else "Stop saving “${e.title}”?", if (done) OfflineMath.formatBytes(e.bytes) else null, listOf(
+        SheetItem(if (done) "Remove" else "Stop and remove", Glyph.CLOSE) { m.remove(e.path) }, SheetItem("Keep it", Glyph.CHECK) { }))
+}
+
 @Composable
 private fun OfflineRow(title: String, value: String? = null, toggle: Boolean? = null, onClick: () -> Unit) {
     IpodRow(onClick, height = 58.dp, trailing = {
@@ -313,7 +320,7 @@ private fun OfflineRow(title: String, value: String? = null, toggle: Boolean? = 
 @Composable
 private fun OfflineEntryRow(e: OfflineEntry, onPlay: () -> Unit, onRemove: () -> Unit, onRetry: () -> Unit = { }) {
     val sc = LocalScheme.current
-    // a tap plays a finished song and tries a failed one again; a long press removes it
+    // a tap plays a finished song and tries a failed one again; on one still coming, and with a long press, it asks to remove it
     IpodRow(when (e.state) { OfflineState.DONE -> onPlay; OfflineState.FAILED -> onRetry; else -> onRemove }, onLong = onRemove, height = 64.dp,
         leading = { ArtImage(e.artKey, Modifier.size(44.dp), thumb = true, corner = 6.dp) },
         trailing = {

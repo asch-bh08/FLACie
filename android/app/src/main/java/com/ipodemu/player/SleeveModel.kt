@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  */
 
 /**
- * The two colours the whole screen takes from the cover: [main] (lifted to about 66% lightness, so dark text on it is easy to read: the play
+ * The two colours the whole screen takes from the cover: [main] (at one lightness for every cover, so dark text on it is easy to read: the play
  * button, the played part of the seek bar, the glow) and [second] (the next most common hue at about 32%, the darker field in the corner).
  * Both are opaque ARGB ints. [fromCover] is false for the warm default shown when a cover has nothing usable in it.
  */
@@ -25,6 +25,8 @@ data class SleeveColours(
     val main: Int, val second: Int, val fromCover: Boolean,
     // design I: the ground (the dark colour the cover fades into), the tone (tinted buttons and chips) and the text on the tone, from the second colour where the cover has plenty of it, else the main one
     val ground: Int = argb(22, 58, 63), val tone: Int = argb(36, 82, 90), val toneFg: Int = argb(231, 243, 240),
+    // the cover's hue (degrees) and strength (0: a grey), and the glow behind the top of its page (3u8)
+    val hue: Double = 0.0, val sat: Double = 0.0, val glow: Int = argb(47, 93, 98),
 ) {
     companion object {
         val DEFAULT = SleeveColours(argb(232, 119, 79), argb(47, 93, 98), false)
@@ -130,7 +132,10 @@ data class SleeveColours(
                 fun f(m: Int): Int { val kk = (m + h / 30) % 12; return (255 * (l - a * max(-1.0, min(min(kk - 3, 9 - kk), 1.0)))).roundToInt() }
                 return argb(f(0), f(8), f(4))
             }
-            return SleeveColours(col(h1, s1, .66), col(h2, s2, .32), true, col(h3, s3, .16, .5), col(h3, s3, .26, .45), col(h3, s3, .92, .4))
+            // the accent and the glow at one lightness and strength for every cover, the hue its own (3u8, as the web's)
+            val own = col(h1, s1, .5)
+            return SleeveColours(ThemeColour.evenly(own, .79, .13), col(h2, s2, .32), true, col(h3, s3, .16, .5), col(h3, s3, .26, .45), col(h3, s3, .92, .4),
+                h1, s1, ThemeColour.evenly(own, .42, .10))
         }
     }
 }

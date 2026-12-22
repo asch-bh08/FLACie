@@ -1807,7 +1807,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                         MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Play next", onClick = close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
                         MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to queue", onClick = close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
                         MoreTile(if (fav) "Remove from liked songs" else "Add to liked songs", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f).fillMaxHeight(), word = "Like") { app.userData.toggleFavorite(t) }
-                        MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to playlist", onClick = close { nav.sheet = playlistPicker(app, nav, t) })
+                        MoreTile("Add to playlist", Glyph.PLUS, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to playlist", onClick = close { nav.sheet = playlistPicker(app, nav, t) })
                     }
                     // each group's rows keyed apart (100 a group), so the opening height can stop under a whole row
                     MoreGroup("Song", song, rise, 0)

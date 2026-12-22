@@ -3,6 +3,8 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3z2** [DONE: answered; account 2 told, until 23 Dec 18:00 UTC] (owner, 22 Dec ~20:22): So: The account whose week resets on 23 Dec may use many helpers until then
+- [x] **3z1** [DONE: decision: new order in docs/BOARD.md, sent to the accounts] (owner, 22 Dec ~20:21): So: Order: visible things first, then features and the back end, speed work last; betas sooner, so the difference can be tried early
 - [x] **3y9** [DONE: 5b6d9b9d9, live on the Hub 22 Dec 19:22; checklist and gate tested (task.test.mjs)] (owner, 22 Dec ~19:20): So: Better workflow: every task fully finished (each part, web and phone, with proof), improved a bit beyond the ask, and the phone never left behind; the Hub's percentage counts only the asks since 21 Dec
 - [x] **3o9** [DONE: joined into 3y8, 22 Dec: same work] (owner, 21 Dec ~19:00): So: Goal: whole app (web + phone) smooth, reliable, low …: not just page-open lag. Measure memory and frame times, fix leaks/heavy work, keep every look unchanged.
 - [x] **3p1** [DONE: joined into 3y8, 22 Dec: the go-ahead was used] (owner, 21 Dec ~19:03): So: Go-ahead: start goal …, same look) now, right after the current work; it covers every menu, page, option and feature, web and phone.

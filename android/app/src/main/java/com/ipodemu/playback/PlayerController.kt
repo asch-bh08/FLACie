@@ -713,7 +713,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 val id = cur?.takeIf { liveNow }?.let { LiveRadio.idOf(it.path) } ?: return "That's for DAB radio: play a station first."
                 later { djWeb.setRadioSaved(id, true); handler.post { djSay("${cur.title} is in your stations.") } }
             }
-            "jam" -> if (arg == "leave") app.jam.leave() else { app.jam.start(); app.ui.djPage = "jam" }
+            "jam" -> when (com.ipodemu.player.DjPages.jam(arg, app.jam.inJam)) { "leave" -> app.jam.leave(); "start" -> { app.jam.start(); app.ui.djPage = "jam" }; else -> app.ui.djPage = "jam" }
             "device" -> moveForDj(app, arg)
             "open" -> when {
                 cur == null && arg in DJ_NEEDS_SONG -> return "Nothing's playing yet."

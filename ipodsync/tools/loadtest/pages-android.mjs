@@ -93,5 +93,5 @@ if (n) {
 // the app goes down while it is on the screen
 sh(`am crash ${PKG}`, { quiet: true }); ui = await waitUi((u) => has(u, 'FLACie hit an error'), 20000, 1000); shot(path.join(SHOTS, '3-error-page.png'));
 check('a crash shows the error page', !!ui, (dump() || []).map(label).filter(Boolean).slice(0, 6).join(' | '));
-if (ui) { tapNode(find(ui, 'Go back home')); check('Go back home opens FLACie again', !!await waitUi((u) => has(u, 'Library') && has(u, 'Search'), 60000, 1500)); shot(path.join(SHOTS, '4-back.png')); }
+if (ui) { tapNode(find(ui, 'Go home')); check('Go home opens FLACie again', !!await waitUi((u) => has(u, 'Library') && has(u, 'Search'), 60000, 1500)); shot(path.join(SHOTS, '4-back.png')); }
 done();

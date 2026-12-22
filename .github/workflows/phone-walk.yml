@@ -1,0 +1,77 @@
+# Emulator walks on GitHub's machines: each walk gets its own emulator, up to 6 at once, so the owner's PC and its one emulator stay free.
+# Started by: node squad/test/check.mjs --walk "<driver>-android.mjs [--flag value]" ...   It pushes walk/<account> with the walks in the commit message.
+# The mock Jellyfin only: never a real server, no secrets. The APK is signed with a key made here, so it can never update a real phone.
+name: Phone walk
+
+on:
+  push:
+    branches: ["walk/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs: { walks: "${{ steps.pick.outputs.walks }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env: { MSG: "${{ github.event.head_commit.message }}" }
+        run: |
+          node -e '
+            const w = process.env.MSG.split("\n").slice(1).map((l) => l.trim()).filter(Boolean).slice(0, 6);
+            for (const l of w) if (!/^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/.test(l) || !require("fs").existsSync("ipodsync/tools/loadtest/" + l.split(" ")[0])) { console.error("not a walk: " + l); process.exit(1); }
+            if (!w.length) process.exit(1);
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "walks=" + JSON.stringify(w) + "\n");'
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -q && ls -l app/build/outputs/apk/release/
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: "android/app/build/outputs/apk/release/*.apk", retention-days: 2 }
+
+  walk:
+    needs: build
+    name: "${{ matrix.walk }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { walk: "${{ fromJSON(needs.build.outputs.walks) }}" } }
+    env: { ANDROID_AVD_HOME: /tmp/avd, WALK: "${{ matrix.walk }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: /tmp/apk }
+      - name: Start the emulator
+        timeout-minutes: 15
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          mkdir -p $ANDROID_AVD_HOME; B=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $B/sdkmanager --licenses > /dev/null || true
+          $B/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo no | $B/avdmanager create avd -n walk -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
+          nohup $ANDROID_HOME/emulator/emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/emu.log 2>&1 < /dev/null &
+          A=$ANDROID_HOME/platform-tools/adb
+          for i in $(seq 1 150); do [ "$(timeout 10 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          [ "$(timeout 10 $A shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -5 /tmp/emu.log; exit 1; }
+          M=0; [[ "$WALK" =~ ^(moves|motion|lively|dial|dial-shots|dock|viz|lyrics-look)-android ]] && M=1   # as -Motion in run-android.ps1: the app follows the phone's setting
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do $A shell settings put global $s $M; done
+          $A shell settings put system screen_off_timeout 2147483647; $A shell svc power stayon true; $A shell input keyevent KEYCODE_WAKEUP; $A shell wm dismiss-keyguard
+          for t in 1 2 3; do $A shell 'ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1' && break; $A shell svc wifi disable; sleep 3; $A shell svc wifi enable; sleep 12; done
+          $A install -r /tmp/apk/*.apk | tail -1; sleep 15
+      - name: Walk
+        run: |
+          A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"
+          timeout 2100 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1; code=$?
+          $A logcat -b crash -d | grep -A25 'Process: app\.flacie' | head -60 > /tmp/shots/crash.txt || true
+          cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300
+          ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
+          grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-260 | sed 's/^/::error title=phone walk::/' || true
+          if [ -s /tmp/shots/crash.txt ]; then echo "::error title=phone walk::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi
+          [ $code = 0 ] || { [ "$(grep -cE '\bFAIL\b' /tmp/walk.txt)" -gt 0 ] || echo "::error title=phone walk::$(tail -1 /tmp/walk.txt | cut -c1-260)"; }; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ strategy.job-index }}", path: /tmp/shots, retention-days: 3 }

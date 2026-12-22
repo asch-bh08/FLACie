@@ -27,6 +27,7 @@ object LibraryFixes {
             fun s(k: String) = if (f.isNull(k)) null else f.optString(k).takeIf { it.isNotBlank() }
             s("id")?.let { id -> out[id.lowercase()] = Fix(s("title"), s("album"), s("albumArtist"), s("artKey")) } } }
         val h = HashSet<String>(); o.optJSONArray("hidden")?.let { a -> for (i in 0 until a.length()) h.add(a.getString(i).lowercase()) }
+        if (out == fixes && h == hidden) return   // the same as before: the library is not sorted again for it (every start read them twice)
         fixes = out; hidden = h; version++
     }
 

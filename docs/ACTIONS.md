@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**827 controls on the web, 862 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**827 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 63 % on the web, 58 % on the phone.
 
@@ -1567,7 +1567,7 @@ Part of: Fetch missing music
 | Control | How | Test |
 |---|---|---|
 | All | tap | common word |
-| Retry all | tap | - |
+| Try all again | tap | WordsTest |
 | Nothing is downloading. | tap | - |
 | failed / Nothing failed. / done / Nothing downloaded yet. | tap | DownloadsViewTest |
 | Show more (… older) | tap | sweep-radio-android |
@@ -1598,7 +1598,7 @@ Part of: Explore
 
 ## ExploreUi.kt
 
-Part of: Explore
+Part of: Explore, Charts
 
 | Control | How | Test |
 |---|---|---|
@@ -1717,7 +1717,7 @@ Part of: Follow the import
 |---|---|---|
 | Choose a file | tap | - |
 | Open the playlist | tap | - |
-| Retry | tap | DownloadShortWordTest |
+| Try again | tap | LinkImportTest |
 | Replace playlists with the same name | tap | - |
 | no words: JobRow | tap | - |
 | Hide older imports / Show older imports | tap | - |
@@ -1910,7 +1910,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Speed | tap | SleepAndSpeedTest |
 | Sleep timer | tap | SettingsFindTest |
 | Sound | tap | PhoneFitTest |
-| Equaliser | tap | PopLookTest |
+| Equaliser | tap | WordsTest |
 | Stop playing | tap | HoldBarTest |
 | In a Jam / Jam | tap | - |
 | Devices (2 places) | tap | PhoneFitTest |
@@ -1918,7 +1918,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Play next | tap | smoke-android |
 | Add to queue | tap | - |
 | Remove from liked songs / Add to liked songs (2 places) | tap | WordsTest |
-| Add to playlist… | tap | sweep-radio-android |
+| Add to playlist | tap | WordsTest |
 | Close (2 places) | tap | common word |
 | Paused | tap | StationsTest |
 | no words: LivingSleeveBody | tap | - |
@@ -2047,7 +2047,7 @@ Part of: Play, pause, next, previous, Shuffle, Sleep timer, Mini player
 | Shuffle | tap | NowPlayingSlotsTest |
 | Previous | tap | common word |
 | Remove from liked songs / Add to liked songs | tap | WordsTest |
-| Equalizer | tap | SettingsFindTest |
+| Equaliser | tap | WordsTest |
 | Sleep timer | tap | SettingsFindTest |
 | More | tap | common word |
 | Add … minutes | tap | common word |
@@ -2080,7 +2080,7 @@ Part of: Offline music
 | Download now on mobile data (2 places) | tap | - |
 | Try the failed ones again | tap | - |
 | Remove (2 places) | tap | common word |
-| Keep it (3 places) | tap | stations-android |
+| Keep it (4 places) | tap | stations-android |
 | Remove all downloads (2 places) | tap | - |
 | Remove all (2 places) | tap | - |
 | Keep them (2 places) | tap | - |
@@ -2088,7 +2088,8 @@ Part of: Offline music
 | Shuffle (2 places) | tap | BrowseTreeTest |
 | Remove download | tap | - |
 | Download liked songs automatically | tap | - |
-| Try again | tap | FriendlyErrorTest |
+| Try again | tap | WordsTest |
+| Remove / Stop and remove | tap | - |
 | Stop and remove / Remove | tap | - |
 | no words: shelfRow (2 places) | tap | - |
 | no words: KeepNewSongsSwitch | tap | - |
@@ -2115,7 +2116,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Play next (4 places) | tap | smoke-android |
 | Add to queue (2 places) | tap | - |
 | Remove from liked songs / Add to liked songs (3 places) | tap | WordsTest |
-| Add to playlist… (2 places) | tap | sweep-radio-android |
+| Add to playlist (3 places) | tap | WordsTest |
 | Go to artist | tap | SongMenuGroupsTest |
 | Go to album | tap | SongMenuGroupsTest |
 | Start a radio from this | tap | SongMenuRowsTest |
@@ -2164,7 +2165,6 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Fetch all … | tap | - |
 | Download all … | tap | - |
 | Select none / Select all (2 places) | tap | PickSetTest |
-| Add to playlist | tap | sweep-radio-android |
 | Import a playlist | tap | - |
 | Paste a link | tap | - |
 | Open (2 places) | tap | common word |
@@ -2175,7 +2175,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Clear all (4 places) | tap | - |
 | Keep them (3 places) | tap | - |
 | Downloads and storage (3 places) | tap | - |
-| Retry download / Download | tap | PhoneFitTest |
+| Try again / Download | tap | WordsTest |
 | Added to my playlists / Adding… / Add to my playlists | tap | DownloadLogViewTest |
 | More | tap | common word |
 | Keep it on this phone (new songs too) | tap | - |
@@ -2197,7 +2197,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Sign out | tap | dial-android |
 | Move to top | tap | - |
 | Overview | tap | DownloadsViewTest |
-| Explore | tap | ExploreChipsTest |
+| Explore | tap | DjPagesTest |
 | Find a different match | tap | - |
 | Choose a cover | tap | - |
 | View on MusicBrainz | tap | - |
@@ -2306,10 +2306,10 @@ Part of: What's this song?
 | Song playing | tap | - |
 | Hum or sing it | tap | - |
 | Stop | tap | RecogniseTest |
-| Try again / Hum | tap | FriendlyErrorTest |
+| Try again / Hum | tap | WordsTest |
 | Stop listening | tap | recognise-android |
 | In the background | tap | recognise-android |
-| Try again | tap | FriendlyErrorTest |
+| Try again | tap | WordsTest |
 | Listen | tap | RecogniseTest |
 | From your library | tap | CoverReliabilityTest |
 | Heard at … | tap | - |
@@ -2355,7 +2355,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Download quality | tap | offline-android |
 | Streaming quality | tap | SettingsFindTest |
 | Lyrics in the car | tap | - |
-| Equaliser | tap | PopLookTest |
+| Equaliser | tap | WordsTest |
 | Fade between songs | tap | SettingsFindTest |
 | Even out volume | tap | LevelDefaultTest |
 | Volume limit | tap | - |
@@ -2405,7 +2405,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Retro (classic players, the desk and listening scenes) | tap | - |
 | Retro | tap | PhoneFitTest |
 | Player appearance | tap | - |
-| Theme | tap | - |
+| Theme | tap | LivingSleeveTest |
 | Last … downloads | tap | CoverStoreTest |
 | from ${com.ipodemu.library.OpenSourceNames.of(src).let { if (src == / else if (src == / else it }} | tap | - |
 | Download services | tap | - |

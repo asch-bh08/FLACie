@@ -2,6 +2,8 @@
 //   node squad/test/check.mjs            what this branch changes: on GitHub's machines (nothing runs here), waits for the answer
 //   node squad/test/check.mjs --full     every test there (web, unit, phone unit): before a deploy or a beta
 //   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
+//   node squad/test/check.mjs --walk "smoke-android.mjs" "moves-android.mjs --only 1A"   phone walks on GitHub's machines: up to 6 at once, an emulator each
+//   --replace   kill your run that is still going and start this one: only when its commit is known to be broken
 //   --no-wait   start it and come back later: the same command again picks the running one up
 // A pass is remembered by the code itself: the same code is never tested twice. Exit 0 = passed, 1 = failed, 2 = could not run.
 import { createHash } from 'node:crypto';
@@ -13,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
-const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), names = args.filter((a) => !a.startsWith('--'));
+const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), names = args.filter((a) => !a.startsWith('--')).map((a) => a.trim());
 const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'me', run = path.join(here, '.run', account);
 const SLUG = 'asch-bh08/FLACie', AREAS = ['ipodsync', 'android', '.github/workflows'];
 const text = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
@@ -39,7 +41,9 @@ async function failures(id) {
   }
   const seen = new Set(); return { list: out.filter((x) => !seen.has(x.key) && seen.add(x.key)), flaky, tests, jobs: jobs.length };
 }
-const find = async (branch, sha) => (await api(`repos/${SLUG}/actions/workflows/test-branch.yml/runs?branch=${encodeURIComponent(branch)}&per_page=10`)).workflow_runs.find((r) => !sha || r.head_sha === sha);
+const find = async (branch, sha, file = 'test-branch.yml') => (await api(`repos/${SLUG}/actions/workflows/${file}/runs?branch=${encodeURIComponent(branch)}&per_page=10`)).workflow_runs.find((r) => !sha || r.head_sha === sha);
+
+export const busy = (on, kind, now = Date.now()) => `NOT STARTED: your ${kind} run of commit ${on.head_sha.slice(0, 9)} is still going (${Math.round((now - Date.parse(on.run_started_at ?? on.created_at)) / 60000)} min, most take 25 to 50) and starting again would kill it. Read its answer first, keep committing meanwhile, then test everything new in ONE run. Only if that commit is known to be broken: --replace.  ${on.html_url}`;
 
 async function onGitHub() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
@@ -49,6 +53,9 @@ async function onGitHub() {
   git(['fetch', '-q', 'origin', 'ui/living-sleeve']);
   if (kind === 'touched' && !git(['diff', '--name-only', 'origin/ui/living-sleeve...HEAD', '--', ...AREAS]).out.trim()) { console.log('nothing in the app changed: nothing to test'); return 0; }
   let r = await find(branch, sha);
+  if (!r && !flag('replace')) { // starting again kills the run before: 116 of 187 runs died like that on 22 Dec, about a day of machine time
+    const on = await find(branch); if (on && on.status !== 'completed') throw new Refused(busy(on, kind), 2);
+  }
   if (!r) {
     git(['push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`]);   // this account's own test branch, nobody works on it
     for (let i = 0; i < 20 && !r; i++) { await sleep(4000); r = await find(branch, sha); }
@@ -66,6 +73,27 @@ async function onGitHub() {
   console.log(`FAILED ${kind}: ${mine.length} new, ${known} that already fail on ui/living-sleeve, ${f.tests} passed, ${min} min  ${r.html_url}`);
   for (const x of mine.slice(0, 12)) console.log(`- ${x.line}`); if (mine.length > 12) console.log(`(+${mine.length - 12} more)`);
   return mine.length ? 1 : 0;
+}
+
+/** Walks of the phone app, each on its own emulator at GitHub. The walks travel in the message of a commit that exists only on walk/<account>. */
+async function onEmulators() {
+  if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
+  if (!names.length || names.length > 6 || names.some((n) => !/^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/.test(n) || !fs.existsSync(path.join(root, 'ipodsync/tools/loadtest', n.split(' ')[0])))) throw new Refused('name 1 to 6 walks from ipodsync/tools/loadtest, for example "smoke-android.mjs --only core"', 2);
+  const tree = git(['rev-parse', 'HEAD^{tree}']).out.trim(), f = path.join(run, 'walks.json'), id = createHash('sha256').update([tree, ...names].join('\n')).digest('hex').slice(0, 24);
+  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = flag('replace') ? null : old[id], r = null;
+  if (!sha) {
+    sha = git(['commit-tree', tree, '-p', 'HEAD', '-m', ['WALK', ...names].join('\n')]).out.trim();
+    git(['push', '-q', '--force', 'origin', `${sha}:refs/heads/walk/${account}`]);   // earlier walks go on: nothing cancels them
+    fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...old, [id]: sha }));
+  }
+  for (let i = 0; i < 20 && !r; i++) { r = await find(`walk/${account}`, sha, 'phone-walk.yml').catch((e) => { if (/404/.test(e.message)) return null; throw e; }); if (!r) await sleep(4000); }
+  if (!r) throw new Refused('GitHub did not start the walk', 2);
+  if (flag('no-wait') && r.status !== 'completed') { console.log(`walking: ${r.html_url}`); return 0; }
+  for (const end = Date.now() + 80 * 60000; r.status !== 'completed'; ) { if (Date.now() > end) throw new Refused(`still walking: ${r.html_url}`, 2); await sleep(30000); r = await api(`repos/${SLUG}/actions/runs/${r.id}`); }
+  const bad = (await failures(r.id)).list, min = Math.round((Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000);
+  console.log(`${r.conclusion === 'success' ? 'PASSED' : 'FAILED'} ${names.length} walk${names.length > 1 ? 's' : ''}, ${min} min  ${r.html_url}`); for (const x of bad.slice(0, 15)) console.log(`- ${x.line}`);
+  console.log(`pictures: gh run download ${r.id} -R ${SLUG} -n shots-0 -D <empty folder>`);
+  return r.conclusion === 'success' ? 0 : 1;
 }
 
 const port = () => new Promise((ok, no) => { const s = net.createServer(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
@@ -98,4 +126,4 @@ async function onThisPC() {
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
   }, 20 * 60000);
 }
-await cli(() => flag('here') ? onThisPC() : onGitHub());
+await cli(() => flag('here') ? onThisPC() : flag('walk') ? onEmulators() : onGitHub());

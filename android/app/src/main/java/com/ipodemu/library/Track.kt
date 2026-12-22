@@ -51,6 +51,14 @@ fun sortKey(s: String): String {
     return l
 }
 
+/** [sortKey] worked out once per name: a sort asks for the same one again and again (sorting 10,000 songs asked over a million times). For one job on one thread. */
+class SortKeys {
+    private val made = HashMap<String, String>()
+    fun of(s: String): String = made.getOrPut(s) { sortKey(s) }
+    val trackOrder: Comparator<Track> = compareBy({ it.discNo }, { it.trackNo }, { of(it.title) })
+    val albumOrder: Comparator<Track> = compareBy({ of(it.album) }, { it.discNo }, { it.trackNo }, { of(it.title) })
+}
+
 private val featParen = Regex("""\s*[(\[](feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
 private val featTail = Regex("""\s+(feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE)
 private val artistSplit = Regex("""\s*(;|,|&|/|\s+x\s+|\s+(feat\.?|ft\.?|featuring|with|and)\s+)\s*""", RegexOption.IGNORE_CASE)

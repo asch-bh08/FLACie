@@ -212,22 +212,6 @@
                                     </li>
                                 }
                             </ol>
-                            @* the timing check (owner, 6 Dec: Gold Dust "…"): nudge them half a second at a
-                               time, or take another version's timing; kept per song, as on the phone *@
-                            @if (lyrics.Synced)
-                            {
-                                <div class="ls-sync" data-testid="lyrics-sync">
-                                    <button type="button" class="ls-sync-b" @onclick="() => Nudge(true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
-                                    <button type="button" class="ls-sync-b" @onclick="() => Nudge(false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
-                                    @if (nudge != 0) { <span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button> }
-                                    else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
-                                </div>
-                                @foreach (var alt in auto != 0 ? [] : lyrics.Alts ?? [])
-                                {
-                                    if (alt == nudge) continue;
-                                    <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
-                                }
-                            }
                             <p class="ls-hint ls-src">Lyrics from @lyrics.Source</p>
                         }
                     }
@@ -356,6 +340,22 @@
                         </div>
                     }
                 </div>
+                @* the timing check, under the words and never scrolled away with them (22 Dec, 3z5; kept per song, as on the phone): a tenth of a second at
+                   a time, held down it keeps going *@
+                @if (tab == "lyrics" && lyrics is { Synced: true } && !lyricsLoading)
+                {
+                    <div class="ls-sync" data-testid="lyrics-sync">
+                        <button type="button" class="ls-sync-b" @onpointerdown="() => HoldNudge(true)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
+                        <button type="button" class="ls-sync-b" @onpointerdown="() => HoldNudge(false)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
+                        @if (nudge != 0) { <span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button> }
+                        else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
+                        @foreach (var alt in auto != 0 ? [] : lyrics.Alts ?? [])
+                        {
+                            if (alt == nudge) continue;
+                            <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
+                        }
+                    </div>
+                }
                 @* ONE APP 1g-2, layout B on a phone: with Lyrics or Info open the playing song stays in reach at the sheet's foot: its line, a full-width
                    seek line with the times at its ends, previous / play / next, and Shuffle / Repeat as slots (the room under short lyrics was empty) *@
                 @if (panelOpen && tab != "queue")
@@ -1004,6 +1004,18 @@
     /// <summary>How much later this song's lyrics are shown (ms; negative: sooner), kept per song on the server.</summary>
     long nudge;
     void Nudge(bool lyricsEarly) => SetNudge(LyricsTiming.Step(nudge, lyricsEarly));
+    int holding;
+    /// <summary>One step at once, then more while the button is held.</summary>
+    async Task HoldNudge(bool lyricsEarly)
+    {
+        var mine = ++holding;
+        Nudge(lyricsEarly); StateHasChanged();
+        await Task.Delay(450);
+        while (mine == holding && lyrics is { Synced: true }) { Nudge(lyricsEarly); StateHasChanged(); await Task.Delay(110); }
+    }
+    void StopNudge() => holding++;
+    /// <summary>A press from the keyboard (a click with no pointer).</summary>
+    void KeyNudge(MouseEventArgs e, bool lyricsEarly) { if (e.Detail == 0) Nudge(lyricsEarly); }
     void SetNudge(long ms)
     {
         if (Player.Current is not { } t) return;

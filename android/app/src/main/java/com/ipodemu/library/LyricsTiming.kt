@@ -14,7 +14,7 @@ object LyricsTiming {
     fun showTimed(synced: Boolean, serverSaysWrong: Boolean): Boolean = synced && !serverSaysWrong
 
     /** One press of "Lyrics early" / "Lyrics late". */
-    const val NUDGE_STEP_MS = 500L
+    const val NUDGE_STEP_MS = 100L
     /** The furthest a nudge goes either way. */
     const val NUDGE_MAX_MS = 10_000L
     /** Another version timed closer than this is the same timing. */

@@ -99,9 +99,15 @@ async function main() {
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
   check('first-launch screen shows Sign in with Jellyfin', !!ui);
   if (!ui) { fs.writeFileSync('C:/wt/android-shots/no-login-logcat.txt', sh('logcat -d', { quiet: true }) || ''); throw new Error('no login screen (the phone\'s log: C:/wt/android-shots/no-login-logcat.txt)'); }   // 17 Dec: it once sat at Android's home page, with nothing kept to say why
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  // a tap can get lost while the emulator is still busy starting (22 Dec): again, as a person would, and it says so
+  for (let i = 0; i < 3; i++) {
+    tapNode(find(ui, 'Sign in with Jellyfin'));
+    const next = await waitUi((n) => has(n, 'Sign in with Quick Connect') && n.some((x) => /EditText/.test(x.cls)), 15000, 1000);
+    if (next) { ui = next; break; }
+    console.log(`  the tap on Sign in with Jellyfin did nothing (${i + 1})`);
+  }
   const field = ui?.find((n) => /EditText/.test(n.cls));
+  if (!field) throw new Error('the server address box never came after three taps');
   // typed again until the box holds the whole address (the emulator sometimes drops keys: "http://1" once, 12 Nov), as v1-shots does
   for (let i = 0; i < 4; i++) {
     tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);

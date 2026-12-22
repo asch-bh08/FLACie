@@ -1282,3 +1282,23 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (hover: hover) and (pointer: fine) { .shelf:hover > .arrows .icon-btn { opacity: 1; pointer-events: auto; } }
 .shelf > .arrows .icon-btn:disabled { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .shelf-head h2 .see-all .ic, .shelf > .arrows .icon-btn { transition: none; } }
+
+/* ==== The cover behind the top of Home (22 Dec, 3z7): the picture itself, sharp, edge to edge under the top bar and the menu, going out bit by bit until
+   only the page's own colour is left; no line where it ends. It scrolls away with the page. The shade over it is the page's colour, so it works light and dark. */
+.home-cover { --gap: max(0px, (100vw - var(--rail, 0px) - 2400px) / 2); position: absolute; top: calc(-1 * var(--top, 64px)); left: calc(-1 * var(--rail, 0px) - var(--gap)); right: calc(-1 * var(--gap));
+  height: clamp(420px, 122vw, 640px); z-index: -1; pointer-events: none; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, #000c 46%, #0006 68%, #0002 86%, transparent); mask-image: linear-gradient(to bottom, #000 30%, #000c 46%, #0006 68%, #0002 86%, transparent); }
+.home-cover .cover { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 0; background: none !important; box-shadow: none; }
+.home-cover .cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; border-radius: 0; }
+.home-cover .cover-ph { display: none; }
+.home-cover .cover.in { animation: home-cover-in .7s ease both; }
+.home-cover .cover.out { animation: home-cover-out .7s ease .5s both; }
+@keyframes home-cover-in { from { opacity: 0; } }
+@keyframes home-cover-out { to { opacity: 0; } }
+.home-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
+@media (min-width: 761px) { .home-cover { height: clamp(460px, 90vh, 900px); }
+  .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 48%, transparent) 26%, color-mix(in srgb, var(--bg) 56%, transparent)); } }
+/* the quiet words stand on the picture now: a step nearer the page's ink, so they read on any cover */
+.home-cover ~ .home-hero { --dim: color-mix(in srgb, var(--ink) 80%, var(--bg)); }
+:root.pref-calm .home-cover .cover { animation-duration: 1ms; animation-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .home-cover .cover { animation-duration: 1ms !important; animation-delay: 0s !important; } }

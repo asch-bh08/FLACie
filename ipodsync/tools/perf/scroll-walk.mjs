@@ -1,0 +1,74 @@
+// How smoothly every web page scrolls (3g1). Starts the mock library (--songs, 14000) and a published FLACie on this computer, scrolls each page
+// down and up with the wheel's own gesture on a slowed CPU (--cpu 4), and prints one line a page:
+//   frames over 25 ms, the slowest frame, the browser's work per second of scrolling (all / style / layout / script, ms), long tasks, style passes, nodes
+//   node tools/perf/scroll-walk.mjs --pub <folder with FLACie.Server.dll> [--size desktop|phone] [--pages /,/albums] [--cpu 4] [--json out.json]
+//   --css "...": extra styles on every page, to find out what a rule costs (run with and without)
+//   --drop "regex": takes out every style rule whose selector matches, for the same question
+//   --rules: instead of the numbers, the style rules that cost the browser most on each page (their own time, how often tried and matched)
+// PW_CHROMIUM: a Chrome already on the machine. Only ever talks to its own servers on 127.0.0.1. About a minute for the whole set.
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url)), smoke = path.join(here, '..', '..', 'tests', 'web-smoke');
+const { chromium } = createRequire(path.join(smoke, 'package.json'))('@playwright/test');
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const pub = path.resolve(arg('pub', path.join(smoke, '.pub-smoke'))), CPU = +arg('cpu', 4), phone = arg('size', 'desktop') === 'phone';
+const PAGES = arg('pages', '/,/library,/songs,/albums,/artists,/artist/Hires%20Lab,/favorites,/recent,/radio,/devices,/settings').split(',').map((p) => p.replace(/^[A-Z]:.*?\/Git\//i, '/'));   // (Git Bash turns / into its own folder)
+const rules = process.argv.includes('--rules');
+const port = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+const M = await port(), W = await port(), X = await port(), mock = `http://127.0.0.1:${M}`, base = `http://127.0.0.1:${W}`, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-scroll-'));
+const kids = []; process.on('exit', () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } });
+const start = (cmd, args, cwd, env) => kids.push(spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore', windowsHide: true }));
+const up = async (u) => { for (let i = 0; i < 300; i++) { try { if ((await fetch(u)).ok) return; } catch { } await new Promise((r) => setTimeout(r, 200)); } throw new Error('did not start: ' + u); };
+start(process.execPath, ['mock-jellyfin.mjs'], smoke, { PORT: String(M), BIG_SONGS: arg('songs', '14000') }); await up(`${mock}/__mock`);
+start('dotnet', ['FLACie.Server.dll'], pub, { ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: data,
+  FLACIE_WEB_PLAYLISTS: 'off', FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${X}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${X}`, FLACIE_RATE_SCALE: '50' }); await up(`${base}/healthz`);
+
+const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+const vp = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+const ctx = await browser.newContext({ viewport: vp, baseURL: base, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
+await ctx.route((u) => u.hostname !== '127.0.0.1' && /^https?:$/.test(u.protocol), (r) => r.abort());
+const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); page.setDefaultTimeout(30_000);
+await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForTimeout(2500);
+const done = page.locator('.admin-guide').getByRole('button', { name: 'Done' }); if (await done.isVisible()) await done.click();
+await cdp.send('Performance.enable');
+const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+const out = []; let dropped = 0;
+console.log(`${phone ? 'phone' : 'desktop'}, CPU slowed ${CPU}x`); console.log('page                  >25ms  slowest | work ms/s: all style layout script | long tasks | styles/s nodes');
+for (const p of PAGES) {
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await page.goto(p); await page.waitForTimeout(1500); if (arg('css')) await page.addStyleTag({ content: arg('css') }); if (arg('drop')) dropped = await page.evaluate((re) => {
+    const r = new RegExp(re); let n = 0;
+    const walk = (box) => { for (let i = box.cssRules.length - 1; i >= 0; i--) { const x = box.cssRules[i]; if (x.selectorText && r.test(x.selectorText)) { box.deleteRule(i); n++; } else if (x.cssRules) walk(x); } };
+    for (const s of document.styleSheets) try { walk(s); } catch { } return n; }, arg('drop'));
+  await page.waitForTimeout(400);
+  const tall = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  if (tall < 100) { console.log(`${p.padEnd(22)}nothing to scroll`); continue; }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+  await page.evaluate(() => { const g = (window.__g = { f: [], l: 0, on: true }); let t = performance.now(); const tick = (n) => { g.f.push(n - t); t = n; if (g.on) requestAnimationFrame(tick); }; requestAnimationFrame((n) => { t = n; requestAnimationFrame(tick); });
+    new PerformanceObserver((l) => { g.l += l.getEntries().length; }).observe({ entryTypes: ['longtask'] }); });
+  if (rules) await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-blink.debug', 'disabled-by-default-devtools.timeline'] });
+  const a = await metrics(), t0 = Date.now(), far = Math.min(tall, 2400);
+  for (const dy of [-far, far]) await cdp.send('Input.synthesizeScrollGesture', { x: vp.width * .6, y: vp.height * .5, yDistance: dy, speed: 1600, gestureSourceType: phone ? 'touch' : 'mouse' });
+  if (rules) {
+    const ev = JSON.parse((await browser.stopTracing()).toString()).traceEvents, sum = new Map();
+    for (const e of ev) for (const x of e.args?.selector_stats?.selector_timings ?? []) { const v = sum.get(x.selector) ?? { us: 0, n: 0, m: 0 }; v.us += x['elapsed (us)'] ?? 0; v.n += x.match_attempts ?? 0; v.m += x.match_count ?? 0; sum.set(x.selector, v); }
+    const trees = ev.filter((e) => e.name === 'UpdateLayoutTree' && e.ph === 'X');
+    console.log(`${p}: ${trees.length} style passes, ${trees.reduce((n, e) => n + (e.args?.elementCount ?? 0), 0)} elements, ${Math.round(trees.reduce((n, e) => n + e.dur, 0) / 1000)} ms; slowest: ${trees.sort((x, y) => y.dur - x.dur).slice(0, 6).map((e) => `${Math.round(e.dur / 1000)} ms/${e.args?.elementCount}`).join(', ')}`);
+    for (const [k, v] of [...sum].sort((x, y) => y[1].us - x[1].us).slice(0, 14)) console.log(`   ${(v.us / 1000).toFixed(1).padStart(7)} ms ${String(v.n).padStart(7)} tried ${String(v.m).padStart(6)} matched  ${k.slice(0, 200)}`);
+    continue;
+  }
+  const secs = (Date.now() - t0) / 1000, b = await metrics(), g = await page.evaluate(() => { window.__g.on = false; return window.__g; });
+  const per = (k) => Math.round((b[k] - a[k]) * 1000 / secs), r = { page: p, slow: Math.round(100 * g.f.filter((x) => x > 25).length / Math.max(1, g.f.length)), worst: Math.round(Math.max(...g.f)), all: per('TaskDuration'), style: per('RecalcStyleDuration'), layout: per('LayoutDuration'), script: per('ScriptDuration'), long: g.l, recalcs: Math.round((b.RecalcStyleCount - a.RecalcStyleCount) / secs), nodes: b.Nodes };
+  out.push(r);
+  console.log(`${p.padEnd(22)}${String(r.slow + '%').padStart(5)} ${String(r.worst).padStart(8)} | ${String(r.all).padStart(14)} ${String(r.style).padStart(5)} ${String(r.layout).padStart(6)} ${String(r.script).padStart(6)} | ${String(r.long).padStart(10)} | ${String(r.recalcs).padStart(6)} ${String(r.nodes).padStart(6)}`);
+}
+if (arg('drop')) console.log(`(${dropped} rules taken out)`);
+if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify(out));
+await browser.close(); for (const k of kids) k.kill('SIGKILL'); await new Promise((r) => setTimeout(r, 500)); fs.rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+process.exit(0);

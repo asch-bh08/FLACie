@@ -245,7 +245,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 body.np-open { overflow: hidden; }
 img { -webkit-user-drag: none; user-select: none; }
 .cover, .card, .tile { user-select: none; -webkit-user-select: none; }   /* (a drag across covers selects nothing: 3u6) */
-::selection { background: color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
+:root::selection { background: color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
 .cover img { pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .np, .player, .rail, .track-main, .icon-btn, .play { user-select: none; -webkit-user-select: none; }
 .lyrics { user-select: text; }

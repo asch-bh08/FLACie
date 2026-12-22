@@ -266,6 +266,9 @@ fun LibraryHome(nav: PlayerNav) {
                     if (!OfflineTile.shown(app.ui.isAdmin, app.offline.doneCount, app.offline.pendingCount, app.prefs.offlineAutoFavorites)) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)) { nav.push(Screen.Downloads) }
                     else LibTile("Offline music", Glyph.DOWNLOADED, "${com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)}, play without signal") { nav.push(Screen.Downloads) },
                     LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
+                    // these two were only in the profile menu (3r8)
+                    LibTile("Radio", Glyph.RADIO, LibMore.RADIO) { nav.push(Screen.Radio) },
+                    if (app.prefs.accountKind.isEmpty()) null else LibTile("Import music", Glyph.IMPORT, LibMore.IMPORT) { app.ui.importOpen = true },
                 ))
             }
             // yours (your own and the public ones, all in "All N"), then "Shared with you" (someone shared these with you by name) as a shelf of its own
@@ -439,6 +442,8 @@ object OfflineTile {
 
 /** The Library's Radio and Together tiles' lines, the same words as the web's (3m4). */
 object LibMore {
+    const val RADIO = "Stations, live and from your songs"
+    const val IMPORT = "Playlist links and files"
     const val LIVE = "Real stations on air now, like a car radio"
     const val MADE = "Not live: endless songs like ones you pick"
     const val JAMS = "Listen at the same time with friends"

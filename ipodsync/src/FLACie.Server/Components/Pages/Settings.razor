@@ -5,6 +5,7 @@
 @inherits UserComponent
 @inject IConfiguration Conf
 @inject DownloadPolicy Policy
+@inject IDownloads Dls
 @inject ListenLogStore Listens
 <PageTitle>Settings · FLACie</PageTitle>
 <div class="sp sp-cols">
@@ -19,7 +20,9 @@
     <a href="/settings#alexa"><Icon Name="mic" /><b>Alexa</b><small></small><Icon Name="chevron-right" /></a>
     <a href="/settings#account"><Icon Name="shield" /><b>Account</b><small></small><Icon Name="chevron-right" /></a>
     <a href="/settings#about"><Icon Name="info" /><b>About</b><small></small><Icon Name="chevron-right" /></a>
-    @if (Policy.Allowed && admin) { <a href="/downloads"><Icon Name="download" /><b>Download log</b><small></small><Icon Name="chevron-right" /></a> }
+    <a href="/headphones"><Icon Name="headphones" /><b>Audio test</b><small></small><Icon Name="chevron-right" /></a>
+    <a href="/retro"><Icon Name="retro" /><b>Retro</b><small></small><Icon Name="chevron-right" /></a>
+    @if (Policy.Allowed && admin) { var dlNow = Dls.JobsOf(Session).Count(j => !j.Finished); <a href="/downloads"><Icon Name="download" /><b>Downloads</b><small>@(dlNow > 0 ? $"{dlNow} coming in" : "")</small><Icon Name="chevron-right" /></a> }
     @if (admin) { <a href="/dashboard"><Icon Name="gauge" /><b>Server admin</b><small></small><Icon Name="chevron-right" /></a> }
 </nav>
 @* finds a setting: only the groups whose words match stay (flacie.settingsFind, in the browser, as it is typed) *@

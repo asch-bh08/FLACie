@@ -176,7 +176,14 @@
     @if (status is not null) { <p class="dv-status" role="status">@status</p> }
 </section>
 
-<p class="dv-foot"><a class="dv-btn" href="/jam"><Icon Name="jam" Size="16" /><span>Jam together</span></a></p>
+@* Jam and Car mode live here (3r8) *@
+<section class="dv-foot" aria-label="Listen together">
+    <h2>Listen <i>together</i></h2>
+    <nav class="set-index">
+        <a href="/jam"><Icon Name="jam" /><b>Jam</b><small>Everyone hears the same song</small><Icon Name="chevron-right" /></a>
+        <a href="/car"><Icon Name="car" /><b>Car mode</b><small>Big buttons for the road</small><Icon Name="chevron-right" /></a>
+    </nav>
+</section>
 </div>
 
 @code {

@@ -19,6 +19,12 @@
     @{ var waiting = FLACie.Core.InviteBook.Shared.Waiting(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
     <a class="lib-tile k-card" href="/all/mixes"><span class="lib-glyph"><Icon Name="songs" Size="22" /></span><span class="lib-tile-text"><b>Mixes</b><small>Made for you each day</small></span></a>
     <a class="lib-tile k-card" href="/recent"><span class="lib-glyph"><Icon Name="play" Size="22" /></span><span class="lib-tile-text"><b>Recently played</b><small>@Count(FLACie.Core.RecentPlays.Entries(Session.History).Count, "song")</small></span></a>
+    @* these two were only in the profile menu and the side menu (3r8) *@
+    <a class="lib-tile k-card" href="/radio" data-testid="lib-radio"><span class="lib-glyph"><Icon Name="radio" Size="22" /></span><span class="lib-tile-text"><b>Radio</b><small>Stations, live and from your songs</small></span></a>
+    @if (AppHost.Server)
+    {
+        <a class="lib-tile k-card" href="/import" data-testid="lib-import"><span class="lib-glyph"><Icon Name="import" Size="22" /></span><span class="lib-tile-text"><b>Import music</b><small>Playlist links and files</small></span></a>
+    }
 </div>
 
 <section class="lib-section">

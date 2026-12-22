@@ -3,20 +3,19 @@ package com.ipodemu.player
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** More (the account menu) offers what the web's does (TopBar.razor, ONE APP 1f), in the same order: the places as a grid, Sign out apart at the end. */
+/** The picture at the top opens only your account (3r8, 22 Dec; the web's TopBar.razor); every feature lives in Library, Devices or Settings. */
 class AccountMenuTest {
-    @Test fun anAdministratorSeesTheWebsOrder() =
-        assertEquals(listOf(AccountPick.ACCOUNT, AccountPick.SETTINGS, AccountPick.RADIO, AccountPick.JAM, AccountPick.IMPORT, AccountPick.CAR, AccountPick.AUDIO_TEST, AccountPick.RETRO,
-            AccountPick.DASHBOARD, AccountPick.DOWNLOADS, AccountPick.SIGN_OUT), accountPicks(admin = true, signedIn = true))
+    @Test fun signedInItIsTheAccountAndSignOut() = assertEquals(listOf(AccountPick.ACCOUNT, AccountPick.SIGN_OUT), accountPicks(signedIn = true))
+    @Test fun signedOutThereIsNothingToSignOutOf() = assertEquals(listOf(AccountPick.ACCOUNT), accountPicks(signedIn = false))
 
-    // Import is for everyone (owner, 30 Nov): only Server admin and Downloads are the administrators'
-    @Test fun someoneElseHasImportButNoDashboardOrDownloads() =
-        assertEquals(listOf(AccountPick.ACCOUNT, AccountPick.SETTINGS, AccountPick.RADIO, AccountPick.JAM, AccountPick.IMPORT, AccountPick.CAR, AccountPick.AUDIO_TEST, AccountPick.RETRO, AccountPick.SIGN_OUT),
-            accountPicks(admin = false, signedIn = true))
-
-    // nothing to import into without an account
-    @Test fun signedOutThereIsNothingToSignOutOfOrImportInto() =
-        assertEquals(listOf(AccountPick.ACCOUNT, AccountPick.SETTINGS, AccountPick.RADIO, AccountPick.CAR, AccountPick.AUDIO_TEST, AccountPick.RETRO), accountPicks(admin = false, signedIn = false))
+    // each feature the menu used to hold has its new place
+    @Test fun everyFeatureHasAPlace() {
+        fun src(f: String) = java.io.File("src/main/java/com/ipodemu/player/$f").readText()
+        for ((file, name) in listOf("Modern.kt" to "LibTile(\"Radio\"", "Modern.kt" to "LibTile(\"Import music\"", "DevicesUi.kt" to "\"Car mode\"", "DevicesUi.kt" to "else \"Jam\"",
+            "SettingsUi.kt" to "SettingsIndexRow(Glyph.HEADPHONES, \"Audio test\"", "SettingsUi.kt" to "SettingsIndexRow(Glyph.CASSETTE, \"Retro\"",
+            "SettingsUi.kt" to "SettingsIndexRow(Glyph.DOWNLOAD, \"Downloads\"", "SettingsUi.kt" to "SettingsIndexRow(Glyph.GEAR, \"Server admin\""))
+            org.junit.Assert.assertTrue("$name in $file", name in src(file))
+    }
 
     @Test fun anImportSaysHowFarItGot() {
         assertEquals("12 of 40", importJobLabel("running", 40, 12, 0))

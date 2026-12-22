@@ -123,7 +123,7 @@ async function accountTaps(tab) {
     if (!first) { first = acc; accAt[tab] = acc; }
     tapNode(acc); await sleep(1300);
     const v = await dumpSure();
-    const open = has(v, 'Audio test') || has(v, 'Car mode');
+    const open = has(v, 'Private session');
     if (open) opens++;
     if (i === 0) shot(S(`3d1-${tab.toLowerCase()}`));
     if (open) { key('KEYCODE_BACK'); await sleep(1300); }
@@ -140,7 +140,7 @@ for (const t of ['Home', 'Search', 'Library', 'Devices']) await accountTaps(t);
     const acc0 = accAt.Library;
     tapNav('Library'); await sleep(350);
     if (acc0) tapAt(acc0.cx, acc0.cy); await sleep(1300);
-    const v = await dumpSure(); if (has(v, 'Audio test') || has(v, 'Car mode')) { opens++; key('KEYCODE_BACK'); await sleep(1300); }
+    const v = await dumpSure(); if (has(v, 'Private session')) { opens++; key('KEYCODE_BACK'); await sleep(1300); }
     await go('Home');
   }
   check('3d1 Library: a tap just after arriving opens the menu too', opens === 5, `${opens}/5`);
@@ -154,7 +154,7 @@ for (const t of ['Home', 'Search', 'Library', 'Devices']) await accountTaps(t);
     sh(`input swipe ${W / 2} ${Math.round(H * .75)} ${W / 2} ${Math.round(H * .35)} 120`); await sleep(900);
     sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .85)} 90`);
     tapAt(acc0.cx, acc0.cy); await sleep(1300);
-    const v = await dumpSure(); const open = has(v, 'Audio test') || has(v, 'Car mode');
+    const v = await dumpSure(); const open = has(v, 'Private session');
     if (i === 0) shot(S('3d1-library-flick'));
     if (open) { opens++; key('KEYCODE_BACK'); await sleep(1300); }
   }

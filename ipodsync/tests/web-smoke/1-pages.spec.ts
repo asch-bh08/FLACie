@@ -208,9 +208,11 @@ for (const width of [375, 320]) {
     }
     await page.locator('.avatar-btn').click();
     const menu = page.locator('.account-menu');
-    for (const name of ['Devices', 'Jam', 'Audio test']) await expect(menu.getByRole('menuitem', { name })).toBeVisible();
-    await menu.getByRole('menuitem', { name: 'Devices' }).click();
-    await expect(page).toHaveURL(/\/devices/);
+    // the picture opens only your account (3r8); Jam and Car mode are under Devices
+    await expect(menu.getByRole('menuitem', { name: /^Account/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Radio|Jam|Car mode|Import|Retro|Devices$|Settings/ })).toHaveCount(0);
+    await page.goto('/devices');
+    for (const [name, to] of [['Jam', '/jam'], ['Car mode', '/car']]) await expect(page.locator('.dv-foot').getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute('href', to);
   });
 }
 

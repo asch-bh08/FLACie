@@ -59,7 +59,8 @@ test('Home: New picks brings other ones', async ({ page }) => {
   await setupDone(page);
   await page.goto('/');
   const b = page.getByRole('button', { name: 'New picks' });
-  await b.scrollIntoViewIfNeeded();
+  // (the first copy of the page is replaced as it goes live: tried again until the button stays)
+  await expect(() => b.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass({ timeout: 20_000 });
   const now = () => page.locator('.htri-tiles').innerText();
   const before = await now();
   await b.click();

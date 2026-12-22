@@ -1,6 +1,7 @@
 @page "/charts"
 @attribute [Authorize]
 @inherits UserComponent
+@inject IConfiguration Conf
 <PageTitle>Explore · FLACie</PageTitle>
 <Frame Title="Charts" />
 <MusicTabs Active="Charts" />
@@ -17,7 +18,7 @@ else
 {
     @* a list of what's popular: the daily download and the Download buttons only appear where the server downloads at all *@
     var mine = songs.Select(s => Lib.Find(s.Title, s.Artist) ?? Lib.FindLoose(s.Title, s.Artist)).ToArray();
-    <p class="hint">@mine.Count(t => t is not null) of @songs.Count are in your library.@(!Downloads.Allowed ? "" : State.Charts.Enabled ? " New ones are added to your library every day." : " Daily downloads are off (Server admin > Background downloads).")</p>
+    <p class="hint">@mine.Count(t => t is not null) of @songs.Count are in your library.@(!Downloads.Allowed ? "" : State.Charts.Enabled ? " New ones are added to your library every day." : AdminAccess.Is(Session, Conf) ? " Daily downloads are off (Server admin > Background downloads)." : "")</p>
     <ol class="chart-list">
         @for (var i = 0; i < songs.Count; i++)
         {
@@ -44,5 +45,10 @@ else
     Action? onJobs;
     protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); onJobs = () => InvokeAsync(StateHasChanged); Downloads.Subscribe(Session, onJobs); await Pick(0); }
     public override void Dispose() { if (onJobs is not null) Downloads.Unsubscribe(Session, onJobs); base.Dispose(); }
-    async Task Pick(int id) { current = id; loading = true; StateHasChanged(); songs = await ChartSvc.ChartAsync(id); loading = false; }
+    async Task Pick(int id)
+    {
+        current = id; loading = true; StateHasChanged(); var got = await ChartSvc.ChartAsync(id);
+        if (current != id) return;   // another chart was picked while this one was on its way: it answers for itself (3v2, 22 Dec)
+        songs = got; loading = false;
+    }
 }

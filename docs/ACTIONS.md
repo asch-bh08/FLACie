@@ -4,7 +4,7 @@ Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit
 
 **815 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 66 % on the web, 58 % on the phone.
+Named in a test: 67 % on the web, 58 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -1032,7 +1032,7 @@ Part of: Lossless upgrades, Server admin, Hearts copied by mistake, Notification
 | flacie | set | 1-pages |
 | Access token (only if the topic needs one…) | set | - |
 | Imports finished | set | - |
-| Daily charts | set | - |
+| Daily charts | set | 3v2-admin-forms |
 | Storage nearly full | set | - |
 | Someone signs in | set | - |
 | Server started | set | - |
@@ -1182,8 +1182,8 @@ Part of: Alexa
 | Control | How | Test |
 |---|---|---|
 | no words: Change (2 places) | change | - |
-| amzn1.ask.skill.… | set | - |
-| Save skill ID | tap | - |
+| amzn1.ask.skill.… | set | 3v2-admin-forms |
+| Save skill ID | tap | 3v2-admin-forms |
 | Create a code | tap | - |
 | Done | tap | common word |
 | Revoke access | tap | - |
@@ -1205,8 +1205,8 @@ Part of: Devices
 |---|---|---|
 | Devices, music is playing on another device / Devices | tap | 1-pages |
 | Play here (2 places) | tap | 1w-kit |
-| Send here | tap | - |
-| All devices and Jams | tap | - |
+| Send here | tap | 3v2-device-picker |
+| All devices and Jams | tap | 3v2-device-picker |
 
 ## DjSettingsSection.razor
 
@@ -1244,7 +1244,7 @@ Part of: Server admin
 | Move down | tap | 3v2-private-moves |
 | no words: Set Source | change | - |
 | your Jamendo client id | set | - |
-| Save open sources | tap | - |
+| Save open sources | tap | 3v2-admin-forms |
 | Check Jamendo ID | tap | - |
 | Import a playlist file | open | - |
 | Stop downloading when the music storage has less than | set | - |

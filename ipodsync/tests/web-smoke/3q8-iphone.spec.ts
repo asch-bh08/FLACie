@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 
 const MOCK = Number(process.env.MOCK_PORT || 8196);
-const OPUS = `http://127.0.0.1:${MOCK}/Audio/s20/stream?static=true`;
+const OPUS = `http://127.0.0.1:${MOCK}/Audio/s22/stream?static=true`;
 
 // 3q8 (22 Dec), the web app on an iPhone's home screen. Two things only Safari does, made here in Chromium.
 test('a browser that cannot play Opus or Ogg says so, and one that can does not', async ({ page, context }) => {

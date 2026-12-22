@@ -1,0 +1,24 @@
+name: Setup slots
+on:
+  push:
+    branches: ["setup-slots/**"]
+permissions:
+  contents: read
+jobs:
+  accel:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: "${{ matrix.os }}"
+    timeout-minutes: 25
+    steps:
+      - name: Can this machine accelerate an emulator?
+        shell: pwsh
+        run: |
+          "SDK $env:ANDROID_HOME"; $b = "$env:ANDROID_HOME\cmdline-tools\latest\bin"
+          Get-CimInstance Win32_Processor | Format-List Name, NumberOfCores, NumberOfLogicalProcessors, VirtualizationFirmwareEnabled, VMMonitorModeExtensions
+          Get-CimInstance Win32_ComputerSystem | Format-List HypervisorPresent, TotalPhysicalMemory
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Free
+          foreach ($f in 'HypervisorPlatform', 'VirtualMachinePlatform', 'Microsoft-Hyper-V-Hypervisor') { "$f $((Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction SilentlyContinue).State)" }
+          (1..30 | ForEach-Object { 'y' }) | & "$b\sdkmanager.bat" 'emulator' 'platform-tools' | Select-Object -Last 2
+          & "$env:ANDROID_HOME\emulator\emulator.exe" -accel-check; "accel-check exit $LASTEXITCODE"
+          Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All -NoRestart -ErrorAction Continue | Out-String
+          & "$env:ANDROID_HOME\emulator\emulator.exe" -accel-check; "accel-check after the feature: exit $LASTEXITCODE"; exit 0

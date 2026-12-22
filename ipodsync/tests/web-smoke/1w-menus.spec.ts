@@ -42,12 +42,11 @@ test('phone width: the song menu and More are bottom sheets the width of the win
   const a = await box(page, '.account-menu.am-more');
   // it drops down from the top on a phone (owner, 30 Nov: "…"; was a bottom sheet)
   expect(a.l).toBeCloseTo(0, 0); expect(a.t).toBeCloseTo(0, 0);
-  expect(await more.locator('.am-grid > .k-slot:visible').count()).toBeGreaterThanOrEqual(6);
-  const slot = await more.locator('.am-grid > .k-slot').first().evaluate((e) => ({ h: e.getBoundingClientRect().height, r: getComputedStyle(e).borderTopLeftRadius }));
-  expect(slot.h).toBeGreaterThanOrEqual(51.5); expect(slot.r).toBe('18px');
+  const row = await more.getByRole('menuitem', { name: /^Account/ }).evaluate((e) => e.getBoundingClientRect().height);
+  expect(row).toBeGreaterThanOrEqual(48);
   await expect(more.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
-  await more.getByRole('menuitem', { name: 'Devices' }).click();
-  await expect(page).toHaveURL(/\/devices/);
+  await more.getByRole('menuitem', { name: /^Account/ }).click();
+  await expect(page).toHaveURL(/\/account/);
 });
 
 test('PC: More is a panel from the right, the page still beside it (owner, 30 Nov; was a sheet centred over the page)', async ({ page }) => {
@@ -57,5 +56,5 @@ test('PC: More is a panel from the right, the page still beside it (owner, 30 No
   await page.waitForTimeout(600);
   const a = await box(page, '.account-menu.am-more');
   expect(a.r).toBeGreaterThanOrEqual(1365); expect(a.t).toBeLessThanOrEqual(1); expect(a.b).toBeGreaterThanOrEqual(898); expect(a.r - a.l).toBeLessThan(420);
-  await expect(page.locator('.account-menu').getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+  await expect(page.locator('.account-menu').getByRole('menuitem', { name: /^Account/ })).toBeVisible();
 });

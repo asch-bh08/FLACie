@@ -412,13 +412,9 @@ test.describe.serial('download tags', () => {
     await expect(page.locator('.bar-text .dl-tag')).toHaveText('Downloading 33%…', { timeout: 30_000 });
     expect(await page.locator('.bar-text .dl-tag').innerText()).not.toContain('Downloading · Downloading');
 
-    // 1o8 (owner, 15 Dec): the Downloads item in the profile menu carries a small count of the downloads running now
-    await page.getByRole('button', { name: /^Account: / }).click();
-    const dlItem = page.getByRole('menuitem', { name: /^Downloads/ });
-    await expect(dlItem).toHaveAttribute('aria-label', /^Downloads, \d+ coming in$/);
-    await expect(dlItem.locator('.k-slot-badge')).toHaveText(/^\d+$/);
-    await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
-    await expect(dlItem).toBeHidden();
+    // 1o8: how many are coming in now, on the row that opens them (3r8: in Settings, it was in the profile menu)
+    await page.evaluate(() => (window as any).Blazor.navigateTo('/settings'));
+    await expect(page.locator('.set-index').getByRole('link', { name: /^Downloads/ })).toContainText(/\d+ coming in/);
 
     // the transfer ends: the same song now says it was downloaded
     state.release = true; state.bytes = 0;

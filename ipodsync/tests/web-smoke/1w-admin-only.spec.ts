@@ -34,6 +34,9 @@ test('a normal user is offered no server-wide control in the menus', async ({ pa
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Server admin' })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Downloads' })).toHaveCount(0);
+  await open(page, '/settings');
+  await expect(page.locator('.set-index').getByRole('link', { name: 'Audio test' })).toBeVisible();
+  await expect(page.locator('.set-index').getByRole('link', { name: /Server admin|Downloads/ })).toHaveCount(0);
 });
 
 test('the admin pages tell a normal user they are for administrators and show nothing of the server', async ({ page }) => {

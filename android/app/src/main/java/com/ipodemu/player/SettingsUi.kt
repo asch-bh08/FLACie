@@ -158,7 +158,18 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingsIndexRow(Glyph.NOTE, "Library", "${"%,d".format(app.library.tracks.size)} songs") { go("sources") }
                         SettingsIndexRow(Glyph.SHIELD, "Account", null) { go("account") }
                         SettingsIndexRow(Glyph.INFO, "About", null) { go("about") }
-                        if (canAdmin) SettingsIndexRow(Glyph.GEAR, "Server admin", null) { nav.push(Screen.Dashboard) }
+                        // the rest of what the profile menu held (3r8)
+                        SettingsIndexRow(Glyph.HEADPHONES, "Audio test", null) { ui.headphonesOpen = true }
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        SettingsIndexRow(Glyph.CASSETTE, "Retro", null) { openRetro(ctx) }
+                        if (canAdmin) {
+                            // the songs coming in now (1o8): how many, on the row that opens them
+                            val coming by androidx.compose.runtime.produceState(0) {
+                                while (true) { value = app.library.runningDownloads.size + (try { app.offline.pendingCount } catch (_: Exception) { 0 }); kotlinx.coroutines.delay(1000) }
+                            }
+                            SettingsIndexRow(Glyph.DOWNLOAD, "Downloads", if (coming > 0) "$coming coming in" else null) { ui.downloadsOpen = true }
+                            SettingsIndexRow(Glyph.GEAR, "Server admin", null) { nav.push(Screen.Dashboard) }
+                        }
                     }
                 }
                 at["playback"] = 1
@@ -689,7 +700,7 @@ fun showsSources(guest: Boolean, canAdmin: Boolean): Boolean = !guest && canAdmi
 /** A link that jumps to a section of the page: a word, tall enough to touch (48 dp), not a chip (owner, 30 Nov). */
 /** One row of the sections list at the top of Settings (3l5, the mockup's Settings): the icon in the accent, the name, what it is set to, a chevron. */
 @Composable
-private fun SettingsIndexRow(glyph: Glyph, name: String, value: String?, onClick: () -> Unit) {
+internal fun SettingsIndexRow(glyph: Glyph, name: String, value: String?, onClick: () -> Unit) {
     val sc = LocalScheme.current
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).lively().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

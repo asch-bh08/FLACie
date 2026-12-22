@@ -79,9 +79,9 @@ check('"listening" finds the taste import, with its button', has(ui, 'Your liste
 ui = await look('volume'); shot(path.join(SHOTS, '0-find-volume.png'));
 check('"volume" finds the DJ volume', has(ui, 'DJ volume') && !has(ui, 'No setting matches') && !has(ui, 'Music under the DJ'));
 key('KEYCODE_BACK'); await sleep(800);
-tapNode(find(dump() || [], 'Home')); await sleep(2500);
-{ const a = (dump() || []).find((x) => /^Account|account menu|Your account/i.test(label(x)) && x.cy < 500); if (a) { tapNode(a); await sleep(2000); } }
-let n = (dump() || []).find((x) => /^Import music/.test(label(x))); shot(path.join(SHOTS, '0-menu.png')); check('the account menu leads to Import music', !!n); if (n) { tapNode(n); await sleep(3000); }
+// (3r8: Import is a tile in the Library)
+tapNode(find(dump() || [], 'Library')); await sleep(2500);
+let n = await scrollTo(/^Import music/); shot(path.join(SHOTS, '0-menu.png')); check('the Library leads to Import music', !!n); if (n) { tapNode(n); await sleep(3000); }
 n = await scrollTo(/Late Night Drive/); shot(path.join(SHOTS, '1-import.png')); check('the import has its own line', !!n);
 if (n) {
   tapNode(n); ui = await waitUi((u) => has(u, 'Downloads for Late Night Drive'), 15000, 1000) || []; await sleep(1500); ui = dump() || []; shot(path.join(SHOTS, '2-import-songs.png'));

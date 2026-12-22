@@ -17,10 +17,10 @@ test('Home does not load the Retro theme; /retro does, and a Retro link from the
   await page.goto('/'); await page.waitForTimeout(1500);
   expect(asked).toEqual([]);
   expect(await page.evaluate(() => !!(window as any).retro)).toBe(false);
-  // the account menu's Retro link: the files are fetched before the theme draws
+  // Settings' Retro link (3r8): the files are fetched before the theme draws
   await page.evaluate(() => { (window as any).__samePage = true; });   // gone after a reload: proves the move is in place
-  await page.locator('.avatar-btn').click();
-  await page.locator('.account-menu').getByRole('menuitem', { name: 'Retro' }).click();
+  await page.evaluate(() => (window as any).Blazor.navigateTo('/settings'));
+  await page.locator('.set-index').getByRole('link', { name: 'Retro' }).click();
   await page.waitForURL(/\/retro/);
   await page.waitForFunction(() => !!(window as any).retro && !!(window as any).desk, null, { timeout: 20_000 });
   expect(asked.length).toBeGreaterThanOrEqual(7);

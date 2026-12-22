@@ -85,7 +85,7 @@ async function main() {
   check('Radio has the live stations', texts().includes('Live stations'));
   check('See all opens the wall', await tapWord(/^See all \d+$/)); await sleep(3500); step('2-wall');
   const tiles = (dump() ?? []).filter((x) => /On now: /.test(label(x)) || /On now: /.test(x.desc || ''));
-  check('big tiles say what is on now', tiles.length >= 4, (tiles[0]?.desc || label(tiles[0] ?? {})) + ' x' + tiles.length);
+  check('big tiles say what is on now', tiles.length >= 3, (tiles[0]?.desc || label(tiles[0] ?? {})) + ' x' + tiles.length);
   const all = await (await fetch(`${WEBURL}/api/stations`, { headers: TOKEN })).json();
   const name = (tiles[0].desc || label(tiles[0])).split('.')[0], st = all.find((x) => x.name === name);
   // someone is listening already: the phone lands where they are

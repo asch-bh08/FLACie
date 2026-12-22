@@ -28,8 +28,9 @@ for (const model of ['ipod4', 'classic6', 'nano4']) {
     // the letter: a fast run down Songs
     const songs = page.getByTestId('ipod-row').filter({ hasText: /^Songs/ }); for (let i = 0; i < 6 && !(await songs.getAttribute('class'))?.includes('sel'); i++) await press(page, 'ArrowDown');
     await press(page, 'Enter'); await expect(title(page)).toHaveText('Songs');
-    for (let i = 0; i < 16; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(30); }
-    await expect(page.getByTestId('ipod-letter')).toHaveText(/^[A-Z#]$/, { timeout: 1500 });
+    // (on: a busy computer takes the first keys apart in time, and it only shows while the wheel runs)
+    for (let i = 0; i < 45 && !(i > 14 && await page.getByTestId('ipod-letter').count()); i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(30); }
+    await expect(page.getByTestId('ipod-letter')).toHaveText(/^[A-Z#]$/, { timeout: 1000 });
     await expect(page.getByTestId('ipod-letter')).toHaveCount(0, { timeout: 5000 });
     // Now Playing: volume, place, stars, lyrics, and round again
     await press(page, 'Enter'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1200);

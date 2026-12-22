@@ -711,7 +711,7 @@ else
     string? letter; int turnRun; DateTime turnedAt; CancellationTokenSource? letterCts;
     void ShowLetter(int n)
     {
-        var now = DateTime.UtcNow; turnRun = (now - turnedAt).TotalMilliseconds < 250 ? turnRun + Math.Abs(n) : Math.Abs(n); turnedAt = now;
+        var now = DateTime.UtcNow; turnRun = (now - turnedAt).TotalMilliseconds < 400 ? turnRun + Math.Abs(n) : Math.Abs(n); turnedAt = now;
         if (!IsArtKind || nav.Rows.Count < 40 || turnRun < 10 || nav.Current is not { } row || row.Id == "t:shuffle") return;
         letter = IpodContent.Letter(row.Label);
         letterCts?.Cancel(); letterCts = new(); var tok = letterCts.Token;

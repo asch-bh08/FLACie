@@ -125,7 +125,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
             if (System.IO.File.Exists(FitPath(t)) && JsonSerializer.Deserialize<MadeFile>(System.IO.File.ReadAllText(FitPath(t))) is { } m)
                 // could not be lined up: the words heard in this very recording, timed to it, rather than plain words that drift (owner, 21 Dec, 3m7:
                 // Heads Will Roll (A-Trak Remix) switched halfway to plain lines "…"); made once, in the background, if not yet
-                return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source) : Made(s, t);
+                // ...but when those sound like the song's own lyrics at their own times, Whisper only misheard the words: the real ones are shown (3l3)
+                return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source)
+                    : Made(s, t) is not { } made ? null : LyricsSync.SoundsRight(l.Lines, made.Lines) ? new Lyrics([.. l.Lines], true, l.Source) : made;
         }
         catch (Exception) { }
         if (whisper is null || !Wrong(t) || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;

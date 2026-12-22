@@ -140,6 +140,34 @@ public static class LyricsSync
         return [.. sung.Select((x, i) => new LyricLine(times[i], x.Text))];
     }
 
+    /// <summary>
+    /// Whether the song does follow these lines, going by how the words sound (3l3: both Heads Will Roll remixes had the right times, but over a loud beat
+    /// Whisper heard "crumbling" for "chrome", so no words agreed and the misheard ones were shown instead). [heard]: the lines made by ear. True when at
+    /// least three lines sound alike at their own time, and twice as many as at any other moment (a chorus sung over and over sounds alike everywhere).
+    /// </summary>
+    public static bool SoundsRight(IReadOnlyList<LyricLine> lines, IReadOnlyList<LyricLine> heard)
+    {
+        const int near = 1500, step = 500, farthest = 60_000;
+        var pairs = new List<(int Line, int Heard, long Off)>();
+        for (var i = 0; i < lines.Count; i++)
+            for (var j = 0; lines[i].TimeMs >= 0 && j < heard.Count; j++)
+                if (heard[j].TimeMs - lines[i].TimeMs is var off && Math.Abs(off) <= farthest + near && Alike(lines[i].Text, heard[j].Text) >= .55) pairs.Add((i, j, off));
+        int At(long o) { var p = pairs.Where(x => Math.Abs(x.Off - o) <= near).ToList(); return Math.Min(p.Select(x => x.Line).Distinct().Count(), p.Select(x => x.Heard).Distinct().Count()); }
+        var own = At(0);
+        if (own < 3) return false;
+        for (long o = 2 * near + step; o <= farthest; o += step) if (At(o) * 2 > own || At(-o) * 2 > own) return false;
+        return true;
+    }
+
+    /// <summary>How alike two lines are written, 0 to 1: the pairs of letters they share (Dice). Lines of a word or two say nothing: 0.</summary>
+    public static double Alike(string a, string b)
+    {
+        static List<string> Pairs(string s) { var k = Key(s); return [.. Enumerable.Range(0, Math.Max(0, k.Length - 1)).Select(i => k.Substring(i, 2))]; }
+        var (x, y) = (Pairs(a), Pairs(b)); var all = x.Count + y.Count;
+        if (x.Count < 4 || y.Count < 4) return 0;
+        return 2.0 * x.Count(y.Remove) / all;
+    }
+
     static IEnumerable<(int Line, long Offset)> Near(Dictionary<long, List<(int Line, long Offset)>> byBin, long b) =>
         new[] { b - 1, b, b + 1 }.SelectMany(k => byBin.TryGetValue(k, out var l) ? l : []);
 

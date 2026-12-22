@@ -6,18 +6,19 @@ const acc = (id, state = 'idle', item = null) => ({ id, label: id, state, item, 
 const board = { groups: [{ name: 'One', items: [{ id: '3a1', name: 'First', when: 'today', started: false }, { id: '3a2', name: '<img src=x>', when: '', started: true }] }], open: 2, done: 5 };
 const JPG = Buffer.concat([Buffer.from([255, 216, 255, 224]), Buffer.alloc(100)]);
 const shot = (w, host, id, raw = JPG) => w.call('PUT', `/agent/shot?account=${id}&kind=web`, { raw, headers: { Authorization: `Bearer ${TOKENS[host]}`, 'Content-Type': 'image/jpeg' } });
-const CONTROLS = { start: { all: true }, stop: { all: true }, handover: { account: 'a1' }, prompt: { all: true, text: 'hi' }, mode: { mode: 'one-at-a-time' }, board: { op: 'add', text: 'x' }, shot: { account: 'a1', kind: 'web', page: '/' } };
+const CONTROLS = { review: { id: '3a1', what: 'good' }, start: { all: true }, stop: { all: true }, handover: { account: 'a1' }, prompt: { all: true, text: 'hi' }, mode: { mode: 'one-at-a-time' }, board: { op: 'add', text: 'x' }, shot: { account: 'a1', kind: 'web', page: '/' } };
 
 async function ready(t) {
   const w = await web(t), sid = await w.signIn();
   await w.agent('pc1', 'sync', { host: 'pc1', accounts: [acc('a1', 'working', '3a1')], results: [], events: [], can: ['claude', 'board', 'phone'] });
   await w.agent('pc1', 'board', board); await shot(w, 'pc1', 'a1');
+  await w.call('PUT', '/hub/agent/change?account=a1&item=3a1&kind=web&name=home&side=after', { raw: JPG, headers: { Authorization: `Bearer ${TOKENS.pc1}`, 'Content-Type': 'image/jpeg' } });
   return { ...w, sid };
 }
 
 for (const [name, body] of Object.entries(CONTROLS)) {
   test(`${name}: needs Tailscale, a full sign-in and our own page`, async (t) => {
-    const w = await ready(t), n = () => JSON.stringify([w.hub.squad.d.commands.length, w.hub.squad.d.mode, w.hub.squad.d.edits.length, w.hub.squad.d.on]), was = n();
+    const w = await ready(t), n = () => JSON.stringify([w.hub.squad.d.commands.length, w.hub.squad.d.mode, w.hub.squad.d.edits.length, w.hub.squad.d.on, w.hub.squad.d.seq]), was = n();
     const tries = {
       'not signed in': [TAIL, ''], 'public, signed in': [PUBLIC, w.sid], 'no proxy headers': [{}, w.sid],
       'made-up login on the public side': [{ ...PUBLIC, ...TAIL }, w.sid], 'login with an empty funnel mark': [{ ...TAIL, 'Tailscale-Funnel-Request': '' }, w.sid],

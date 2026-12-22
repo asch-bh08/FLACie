@@ -125,3 +125,9 @@ test('keepFree: the account stops as at a limit with that much of the 5 hours le
   a.kill = async () => { a.child = null; }; a.saveWork = async () => true; await a.hitLimit(); assert.equal(a.st.state, 'limit'); assert.equal(a.kept(), false);
   delete a.a.keepFree; a.child = {}; assert.equal(a.kept(), false);
 });
+test("the owner's screenshots are saved beside the account's own and the message says where", async () => {
+  const { cfg, d } = setup(), r = new Runner({ ...cfg, hub: 'http://hub.test', token: 'x', host: 'pc1' }), a = r.accounts.get('a1'), id = '0b8f5a52-1111-4222-8333-123456789abc', gone = id.replace('0b8f', 'dead'), asked = [];
+  r.call = async (m, u) => { asked.push(u); return u.includes(gone) ? { ok: false } : { ok: true, headers: new Map([['content-type', 'image/png']]), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };
+  const t = await r.ownerPics(`Look:\n- {owner-pic:${id}}\n- {owner-pic:${gone}}\n- {owner-pic:../../x}`, a), f = /- (\S+\.png)/.exec(t)[1];
+  assert.deepEqual([...fs.readFileSync(f)], [1, 2, 3]); assert.ok(path.resolve(f).startsWith(path.resolve(d))); assert.match(t, /could not be fetched/); assert.match(t, /\{owner-pic:\.\.\/\.\.\/x\}/); assert.equal(asked.length, 2);
+});

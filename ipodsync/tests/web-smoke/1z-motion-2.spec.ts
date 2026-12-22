@@ -147,7 +147,7 @@ test('the Download button morphs: its width eases between the words, its fill gr
   expect(r.settled.tickMoving).toBe(0);
 });
 
-test('liking a song bursts out of its heart', async ({ page }) => {
+test('liking a song throws no sparks (the owner switched them off, 21 Dec, 3o5)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await openAlbum(page);
@@ -155,8 +155,8 @@ test('liking a song bursts out of its heart', async ({ page }) => {
   await expect(heart).toBeVisible();
   const seen = page.evaluate(() => new Promise<boolean>((res) => { const mo = new MutationObserver(() => { if (document.querySelector('.m-burst')) { mo.disconnect(); res(true); } }); mo.observe(document.body, { childList: true }); setTimeout(() => res(false), 4000); }));
   await heart.click();
-  expect(await seen).toBe(true);
-  await page.waitForTimeout(800);
+  await expect(page.locator('.tracks [aria-label="Remove from liked songs"]').first()).toBeVisible();   // liked
+  expect(await seen).toBe(false);
   await expect(page.locator('.m-burst')).toHaveCount(0);
   // (un-liked again, so the account is as it was)
   await page.locator('.tracks [aria-label="Remove from liked songs"]').first().click();

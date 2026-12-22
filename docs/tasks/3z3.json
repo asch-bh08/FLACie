@@ -27,7 +27,7 @@
   },
   {
    "name": "One beta at a time across PCs",
-   "web": null,
+   "web": "beta-lock.test.mjs, 5 of 5: two PCs at the same moment, one wins; a lock left behind; GitHub away; the dry run. Taken, renewed and freed on the real GitHub too",
    "phone": null
   },
   {
@@ -67,6 +67,21 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Two walks side by side, both green: the audio-test walk still looks for the old sign-in screen, use another or mend it",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Setup proof with the scripts that now live in the repo: GitHub run on setup-pc/a5",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "The Hub's move of an account between PCs, tried with real PCs",
    "web": null,
    "phone": null
   }

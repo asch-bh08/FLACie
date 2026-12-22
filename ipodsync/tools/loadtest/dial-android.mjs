@@ -115,7 +115,22 @@ if (both) {
     if (dj()) { await hold(); await pick('Move it to the other side'); }
   }
 }
-// 9. narrow phones
+// 9. the line above a shelf (3u2): the title opens the list, its one Play plays the row and turns into Pause, a second press pauses
+{
+  const seen = async (re) => { for (let i = 0; i < 14; i++) { h = await dumpSure(); const n = h.find((x) => re.test(x.desc || '') && x.cy > 300 && x.cy < 1500); if (n) return n; swipe(540, 1500, 540, 1050, 500); await sleep(900); } return null; };
+  for (const name of ['Mixes for you', 'Radio']) {
+    const b = await seen(new RegExp(`^(Play|Pause) ${name}$`)); check(`${name}: one Play on its line`, !!b); if (!b) continue;
+    check(`${name}: no See all button`, !h.some((x) => label(x) === 'See all'));
+    tapNode(b); let on = null; for (let i = 0; i < 8 && !on; i++) { await sleep(1500); h = await dumpSure(); on = h.find((x) => x.desc === `Pause ${name}`); }
+    check(`${name}: Play plays it`, !!on); shot(S('9-shelf-' + name.split(' ')[0]));
+    if (on) { tapNode(on); await sleep(1500); h = await dumpSure(); check(`${name}: pressed again, it pauses`, h.some((x) => x.desc === `Play ${name}`)); }
+  }
+  const t = h.find((x) => x.clickable && x.cy > 200 && x.cy < 1700 && (label(x).startsWith('Mixes for you') || label(x).startsWith('Radio')) && !/^(Play|Pause)/.test(x.desc || '')) ?? h.find((x) => label(x) === 'Radio' && x.cy > 200 && x.cy < 1700);
+  if (t) { tapNode(t); await sleep(2500); h = await dumpSure(); }
+  check('the title opens the list', !!t && !h.some((x) => /^(Play|Pause) (Radio|Mixes for you)$/.test(x.desc || ''))); shot(S('9-shelf-open'));
+  sh('input keyevent KEYCODE_BACK'); await sleep(1500); for (let i = 0; i < 10; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
+}
+// 10. narrow phones
 {
   const dens = Number((/(\d+)/.exec(sh('wm density', { quiet: true }) || '') || [0, 420])[1]);
   for (const dp of [360, 320]) {

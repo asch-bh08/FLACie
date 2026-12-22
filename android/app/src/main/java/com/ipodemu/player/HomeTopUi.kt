@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -162,14 +160,12 @@ private fun openOf(tile: HomeTop.Tile, nav: PlayerNav): (() -> Unit)? {
 }
 
 /** The picked one: its kind, name, Play / Shuffle / Spin, and its songs as the app's song rows, more on Show more (as the dial's list was). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spin: (() -> Unit)?, spinning: Boolean, backToNow: () -> Unit) {
     val app = LocalApp.current
     Head(tile.kind, tile.title, tile.sub)
     // one row of square buttons, each with its word under it (the Home mockup, owner 14 Dec)
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ActionRow {
         SquareAction(Glyph.PLAY, "Play", primary = true) { playTile(app, tile) }
         SquareAction(Glyph.SHUFFLE, "Shuffle") { shuffleTile(app, tile) }
         if (spin != null) SquareAction(Glyph.STAR, if (spinning) "Spinning" else "Spin", onClick = spin)
@@ -181,15 +177,13 @@ private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spi
 }
 
 /** Nothing picked: the song playing (or played last) with Play / Pause, and its queue under it (the web's NowView). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val inPlayer = snap.track != null
     Head(if (snap.playing) "Playing now" else if (inPlayer) "Paused" else "Played last", t.title, t.artist + if (t.album.isNotBlank()) " · " + t.album else "")
     // one row of square buttons, each with its word under it (the Home mockup, owner 14 Dec)
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ActionRow {
         SquareAction(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", primary = true) { if (inPlayer) app.player.toggle() else playFrom(app, t) }
         if (inPlayer) SquareAction(Glyph.CHEVRON, "Open player") { nav.openFromCover("home") }
     }
@@ -208,6 +202,21 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
     } else {
         val al = remember(t.path) { albumOf(app, t) }
         if (al.size > 1) Songs(al, nav, snap, "last:" + t.path, head = "From " + t.album) { i -> app.player.play(al, i, null, t.album, from = "home") }
+    }
+}
+
+/** The pick's buttons on one row, however many there are and however narrow the phone (3z8, as the web's .htri-acts): 66 dp each where that fits,
+ *  else an even share. */
+@Composable
+private fun ActionRow(buttons: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(buttons, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) { ms, c ->
+        val gap = 4.dp.roundToPx(); val n = ms.size
+        val w = HomeTop.actionWidth(c.maxWidth, n, gap, 66.dp.roundToPx())
+        val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(w)) }
+        layout(c.maxWidth, ps.maxOfOrNull { it.height } ?: 0) {
+            var x = (c.maxWidth - n * w - (n - 1).coerceAtLeast(0) * gap) / 2
+            ps.forEach { it.placeRelative(x, 0); x += w + gap }
+        }
     }
 }
 

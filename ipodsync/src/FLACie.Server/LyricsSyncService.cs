@@ -16,7 +16,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
 {
     /// <summary>What was worked out for one song: the offset to add to its lyrics (ms), how many lines agreed out of how many, the first line's time of
     /// the lyrics it was worked out on (so other copies of the lyrics can be lined up to it), and when.</summary>
-    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null, bool Wrong = false, int Rule = 0);
+    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null, bool Wrong = false, int Rule = 0, bool Moved = false);
 
     readonly string dir = Path.Combine(paths.Root, "lyrics");
     /// <summary>The Whisper service (onerahmet/openai-whisper-asr-webservice, its /asr), or null: no lyrics are lined up then.</summary>
@@ -113,6 +113,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public const int Now = 5;
     /// <summary>The song's timing was judged by an older rule: the daily sweep hears it again, a few an hour.</summary>
     public bool Stale(Track t) => whisper is not null && Known(t) is { Rule: < Now };
+    /// <summary>When the lines were moved to where they are sung (Unix ms), or 0: a nudge set by hand before that made up for the old timing, and goes (3z5).
+    /// The phone keeps its own nudges, so it is told.</summary>
+    public long MovedAt(Track t) => Known(t) is { Moved: true } a ? new DateTimeOffset(a.At.ToUniversalTime()).ToUnixTimeMilliseconds() : 0;
     /// <summary>Hears the song again now if its answer is old, and waits for it.</summary>
     public async Task HearAgain(UserSession s, Track t, Lyrics l)
     {
@@ -146,7 +149,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         catch (IOException) { }
         // moved by hand to make up for the old timing: that is put right now
         if (offset != 0 || parts) lyrics?.SetNudge(t, 0);
-        Save(new(offset, r.Heard, lines.Count, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: Now));
+        Save(new(offset, r.Heard, lines.Count, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: Now, Moved: offset != 0 || parts));
         Done?.Invoke(Key(t));
     }
 

@@ -1,5 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import fs, { mkdirSync } from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
 
 // 3z5: "Lyrics early" and "Lyrics late" stay in reach while the words scroll by, move them a tenth of a second at a time, and keep going while held.
 
@@ -37,14 +39,16 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
       const reach = async () => {
         for (const b of [early, late]) {
           await expect(b).toBeInViewport({ ratio: 1 });
-          expect(await b.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+          expect(await b.evaluate((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(top) ? 'free' : `under ${top?.tagName}.${top?.className}`; })).toBe('free');
         }
         return (await early.boundingBox())!.y;
       };
       const y = await reach();
       for (const top of [100_000, 0, 300]) { await page.locator('.ls-panel').evaluate((e, t) => { e.scrollTop = t; }, top); expect(Math.abs(await reach() - y)).toBeLessThan(1); }
 
+      const row = (await late.boundingBox())!.y;   // (the one without the mouse on it: that one lifts a little)
       await early.click(); await expect(now).toHaveText('Shown 0.1 s later');
+      await reach(); expect(Math.abs((await late.boundingBox())!.y - row)).toBeLessThan(1);   // still under the finger once the shift is shown
       await early.click(); await expect(now).toHaveText('Shown 0.2 s later');
       await late.focus(); await page.keyboard.press('Enter'); await expect(now).toHaveText('Shown 0.1 s later');
       const b = (await late.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
@@ -56,3 +60,48 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
     } finally { await request.get(`${mock}/__tunes?on=0`); }
   });
 }
+
+// The whole song is heard and its lines put where they are sung; a nudge set by hand before that goes, on the open page and (moved) on the phone. An answer
+// from an older rule is worked out again. Whisper is a stand-in here: it hears every line of the mock's song 0.4 s after the lyrics say it.
+test('lyrics put right by ear take the old nudge back, and an old answer is heard again', async ({ page }) => {
+  test.setTimeout(90_000);
+  let asked = 0, answer = () => { }; const wait = new Promise<void>((ok) => { answer = ok; });
+  const words = Array.from({ length: 12 }, (_, i) => ['mock', 'lyric', String(i + 1), 'for', 's38'].map((word, j) => ({ word, start: i * 0.6 + 0.4 + j * 0.05, end: i * 0.6 + 0.44 + j * 0.05 }))).flat();
+  const whisper = http.createServer((req, res) => { req.resume(); req.on('end', async () => { asked++; await wait; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ text: '', words, segments: [] })); }); });
+  await new Promise<void>((ok) => whisper.listen(Number(process.env.WHISPER_PORT || 8201), '127.0.0.1', ok));
+  const dir = path.join('.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'lyrics');
+  const kept = () => fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => f.endsWith('.lrc') && fs.readFileSync(path.join(dir, f), 'utf8').includes('mock lyric 1 for s38\n'))?.replace('.lrc', '') : undefined;
+  const forget = () => { const k = kept(); if (k) for (const e of ['.sync', '.fit', '.nudge', '.words']) fs.rmSync(path.join(dir, k + e), { force: true }); };
+  forget();
+  try {
+    page.setDefaultTimeout(15_000);
+    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard = this; return op.call(this); }; });
+    await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
+    const open = async () => {
+      await page.goto('/artist/Echo%20Harbour');
+      await page.locator('main a[href*="/album/"]', { hasText: 'Echo Album 2' }).first().click();
+      await page.locator('.tracks .track-main', { hasText: 'Static 38' }).first().click();
+      await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+      await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
+      await expect(page.locator('#lyrics li').first()).toContainText('for s38');
+    };
+    await open();
+    const now = page.locator('.ls-sync-now');
+    await page.getByTestId('lyrics-early').click(); await page.getByTestId('lyrics-early').click(); await expect(now).toHaveText('Shown 0.2 s later');
+    await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThan(0);
+    answer();
+    await expect(page.getByTestId('lyrics-lined-up')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.ls-sync').getByRole('button', { name: 'Reset' })).toHaveCount(0);
+    const p = await page.evaluate(() => new URL((window as any).heard.currentSrc).searchParams.get('p'));
+    const told = async () => (await page.request.get('/api/lyrics-sync?p=' + encodeURIComponent(p!))).json();
+    const first = await told();
+    expect(first).toMatchObject({ checked: true, offset: 400, wrong: false, again: false }); expect(first.moved).toBeGreaterThan(1.7e12);
+    // a nudge made after it is the person's own, and stays
+    await page.getByTestId('lyrics-late').click(); await expect(now).toHaveText('Shown 0.1 s earlier');
+    // an answer from an older rule: said to be worth asking again, and heard once more
+    const file = path.join(dir, kept() + '.sync'), old = JSON.parse(fs.readFileSync(file, 'utf8')), before = asked;
+    fs.writeFileSync(file, JSON.stringify({ ...old, Rule: 4, Moved: false, OffsetMs: 0 }));
+    expect((await told()).again).toBe(true);
+    await expect.poll(async () => { const a = await told(); return [a.again, a.offset]; }, { timeout: 30_000 }).toEqual([false, 400]);
+    expect(asked).toBeGreaterThan(before);
+  } finally { answer(); forget(); await new Promise<void>((ok) => { whisper.close(() => ok()); whisper.closeAllConnections(); }); }
+});

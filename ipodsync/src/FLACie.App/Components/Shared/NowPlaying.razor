@@ -979,9 +979,11 @@
         }
     }
     static async Task StopAura(IJSObjectReference a) { try { await a.InvokeVoidAsync("stop"); await a.DisposeAsync(); } catch (Exception) { } }
-    void TimingDone(string _) => InvokeAsync(() =>
+    void TimingDone(string _) => InvokeAsync(async () =>
     {
         if (Player.Current is not { } t || lyricsFor != LiveRadio.LyricsKey(t, onAir)) return;
+        // moved by hand to make up for the old timing: the server took that back when it put the lines right (3z5)
+        if (!LiveRadio.IsLive(t) && nudge != LyricsSvc.Nudge(t)) { nudge = LyricsSvc.Nudge(t); lyricsPushed = null; StateHasChanged(); }
         // lyrics made by ear just now for the song open with none
         if (lyrics is null && !lyricsLoading && Timing?.Made(Session, t) is { } made) { lyrics = made; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
         if (lyrics is null or { Words: not null }) return;
@@ -996,6 +998,10 @@
             if (fitted is null && lyrics.Synced) { lyrics = lyrics with { Synced = false }; auto = 0; lyricsPushed = null; StateHasChanged(); }
             return;
         }
+        // plain words, or lines lined up by ear, by an older judgement that no longer holds: the song's own lines again (3z5)
+        if (!LiveRadio.IsLive(t) && lyrics.Source != MadeLyrics.Source && await LyricsSvc.GetAsync(t, Session.Jellyfin) is { Synced: true } own && lyricsFor == t.Path
+            && lyrics is { Words: null } && !(lyrics.Synced && lyrics.Lines.SequenceEqual(own.Lines))) { lyrics = own; auto = 0; lyricsPushed = null; StateHasChanged(); }
+        if (lyrics is null) return;
         var a = Timing?.OffsetFor(Session, t, lyrics) ?? 0;
         if (a != auto) { auto = a; lyricsPushed = null; StateHasChanged(); }
     });

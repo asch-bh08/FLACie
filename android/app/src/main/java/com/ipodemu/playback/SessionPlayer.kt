@@ -119,7 +119,7 @@ class SessionPlayer(
             .setPlayerError(exo.playerError)
             .setRepeatMode(RepeatCycle.toPlayer(prefs.repeat))
             .setShuffleModeEnabled(prefs.shuffle)
-            .setPlaybackParameters(PlaybackParameters(c.speed, 1f))
+            .setPlaybackParameters(PlaybackParameters(c.heardSpeed, 1f))
             .setPlaylist(ImmutableList.copyOf(items))
             // the queue's heading in the car
             .setPlaylistMetadata(QUEUE_TITLE)

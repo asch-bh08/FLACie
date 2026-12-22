@@ -6,7 +6,17 @@ import { defineConfig } from '@playwright/test';
 // Only ever talks to the mock: global-setup.ts refuses to run unless the Jellyfin at MOCK_PORT answers GET /__mock with {"mock":true}
 // (so a tunnel to a real server on that port, or a stray process, stops the run). There is no way to point this at a real Jellyfin.
 // MOCK_PORT / WEB_PORT move both servers, so a second checkout can run its specs without reusing another run's servers (every spec follows them)
-const MOCK = Number(process.env.MOCK_PORT || 8196), WEB = Number(process.env.WEB_PORT || 5290);
+//
+// LANES (3y2): spec files run side by side, each lane with its own mock, its own FLACie Web and its own data folder, so no spec sees another's plays or
+// playlists. GitHub's machines have 4 cores and ran one browser: two lanes there, one elsewhere (SMOKE_LANES says otherwise). Playwright loads this file again in every worker with
+// TEST_PARALLEL_INDEX set: the ports are moved to that lane's here, before its specs read them.
+const LANES = Math.max(1, Number(process.env.SMOKE_LANES || (process.env.CI ? 2 : 1)));
+const first = JSON.parse(process.env.SMOKE_FIRST ??= JSON.stringify({ MOCK_PORT: Number(process.env.MOCK_PORT || 8196), WEB_PORT: Number(process.env.WEB_PORT || 5290), FM_PORT: Number(process.env.FM_PORT || 8197), WHISPER_PORT: Number(process.env.WHISPER_PORT || 8201) }));
+const lane = (n: number) => ({ mock: first.MOCK_PORT + 20 * n, web: first.WEB_PORT + 20 * n, fm: first.FM_PORT + 20 * n, whisper: first.WHISPER_PORT + 20 * n, data: n === 0 ? '.data-smoke' : `.data-smoke-${n}` });
+const mine = lane(Number(process.env.TEST_PARALLEL_INDEX || 0));
+if (process.env.TEST_PARALLEL_INDEX !== undefined)
+  Object.assign(process.env, { MOCK_PORT: String(mine.mock), WEB_PORT: String(mine.web), FM_PORT: String(mine.fm), WHISPER_PORT: String(mine.whisper), SMOKE_DATA: mine.data });
+else process.env.SMOKE_LANES = String(LANES);   // for global-setup.ts
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
@@ -14,12 +24,12 @@ export default defineConfig({
   globalSetup: './global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  workers: 1,
+  workers: LANES,
   retries: 0,
   reporter: process.env.CI ? [['github'], ['./all-failures-reporter.ts'], ['list']] : 'list',
   // PW_CHROMIUM: a Chromium already on the machine (a cloud session's /opt/pw-browsers/chromium) instead of the one 'playwright install' fetches
-  use: { baseURL: `http://127.0.0.1:${WEB}`, trace: 'retain-on-failure', screenshot: 'only-on-failure', ...(process.env.PW_CHROMIUM ? { launchOptions: { executablePath: process.env.PW_CHROMIUM } } : {}) },
-  webServer: [
+  use: { baseURL: `http://127.0.0.1:${mine.web}`, trace: 'retain-on-failure', screenshot: 'only-on-failure', ...(process.env.PW_CHROMIUM ? { launchOptions: { executablePath: process.env.PW_CHROMIUM } } : {}) },
+  webServer: Array.from({ length: LANES }, (_, n) => lane(n)).flatMap(({ mock: MOCK, web: WEB, fm: FM, whisper: WHISPER, data: DATA }, n) => [
     {
       command: 'node mock-jellyfin.mjs',
       env: { PORT: String(MOCK) },
@@ -30,27 +40,25 @@ export default defineConfig({
     {
       // the published app, as it ships in the Docker image (static files are only served from a publish)
       // SMOKE_PREBUILT: .pub-smoke is already this code (GitHub builds it once for all its machines; check.mjs keeps it by the code's hash)
-      command: (process.env.SMOKE_PREBUILT ? '' : 'dotnet publish ../../src/FLACie.Server -c Release -o .pub-smoke --nologo -v q && ') + 'cd .pub-smoke && dotnet FLACie.Server.dll',
+      command: (process.env.SMOKE_PREBUILT || n > 0 ? '' : 'dotnet publish ../../src/FLACie.Server -c Release -o .pub-smoke --nologo -v q && ') + 'cd .pub-smoke && dotnet FLACie.Server.dll',
       env: {
         ASPNETCORE_URLS: `http://127.0.0.1:${WEB}`,
         ASPNETCORE_ENVIRONMENT: 'Production',
         FLACIE_JELLYFIN_URL: `http://127.0.0.1:${MOCK}`,
         // pinned too, so a value left in the shell can not send the server's own requests to another Jellyfin (global-setup.ts also checks the mock's /__mock marker)
         FLACIE_JELLYFIN_INTERNAL_URL: `http://127.0.0.1:${MOCK}`,
-        FLACIE_DATA: '.data-smoke',
+        FLACIE_DATA: DATA,
         // F23: no outside playlists (Spotify, Deezer) in the tests: only FLACie's own lists
         FLACIE_WEB_PLAYLISTS: 'off',
         // live radio asks the mock's stand-in of radio-browser.info, never the internet
         FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${MOCK}/__radio`,
         // lyrics made by ear and their timing ask Whisper here: a stand-in that only 1z-made-lyrics.spec.ts runs (elsewhere nothing answers: no lyrics made)
-        FLACIE_WHISPER_URL: 'http://127.0.0.1:8201',
-        // the remix studio set up, with nothing listening at its helper's address: its menu, its sheet and its refusals (1z-remix-studio.spec.ts)
-        FLACIE_REMIX_URL: 'http://127.0.0.1:8499', FLACIE_REMIX_KEY: 'test-remix-key', FLACIE_CLEANUP_ROOT: '/',
+        FLACIE_WHISPER_URL: `http://127.0.0.1:${WHISPER}`,
         // a fresh install has downloads off; the specs that look at download buttons, tags and imports need them on. 1z-downloads-switch.spec.ts has a
         // block for a server started with FLACIE_DOWNLOADS=off (run it on its own ports, as that spec's header says)
         FLACIE_DOWNLOADS: process.env.FLACIE_DOWNLOADS || 'on',
         // the public music catalogs are asked at the stand-in inside 1i-download-tags.spec.ts (127.0.0.1:8197) instead of the internet: refused outside that spec
-        FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${process.env.FM_PORT || 8197}`,
+        FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${FM}`,
         // the cover cache only evicts when the disk is nearly full: a small test disk must not empty it in the middle of a run
         FLACIE_CACHE_MIN_FREE_MB: '1',
         FLACIE_CACHE_MIN_FREE_PERCENT: '0',
@@ -62,5 +70,5 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,
     },
-  ],
+  ]),
 });

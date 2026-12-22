@@ -20,7 +20,7 @@ async function signIn(page: Page) {
 function logged(kind: 'ThumbDown' | 'LessLikeThis' | 'Heart' | 'Play', title: string) {
   const mock = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
   const id = crypto.createHash('sha256').update(`jf|${mock}|u1`).digest('hex').toUpperCase();
-  const file = path.join(__dirname, '.pub-smoke', '.data-smoke', 'listen', `${id}.jsonl`);
+  const file = path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'listen', `${id}.jsonl`);
   if (!fs.existsSync(file)) return false;
   const num = { Play: 0, Heart: 1, ThumbDown: 3, LessLikeThis: 4 }[kind];
   return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))

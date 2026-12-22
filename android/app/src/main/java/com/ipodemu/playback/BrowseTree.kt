@@ -312,8 +312,10 @@ object BrowseTree {
     private fun songs(n: Int) = if (n == 1) "1 song" else "$n songs"
 
     /** The children of [parent], page [page] (0-based) of up to [pageSize] (at most [MAX_PAGE]); empty for a song or an id it does not know. */
-    fun children(parent: String, page: Int, pageSize: Int, src: BrowseSource): List<BrowseNode> {
-        val all: List<BrowseNode> = when {
+    fun children(parent: String, page: Int, pageSize: Int, src: BrowseSource): List<BrowseNode> = page(all(parent, src), page, pageSize)
+
+    /** The whole of a list, before it is cut into the pages the car asks for. */
+    fun all(parent: String, src: BrowseSource): List<BrowseNode> = when {
             parent == ROOT -> root()
             parent == HOME -> home(src)
             parent == RADIO -> radio(src)
@@ -330,6 +332,8 @@ object BrowseTree {
                 songsOf(parent, src).let { t -> if (t.isEmpty()) emptyList() else buttons(parent) + t.map { songNode(src, parent, it) } }
             else -> emptyList()
         }
+
+    fun page(all: List<BrowseNode>, page: Int, pageSize: Int): List<BrowseNode> {
         val size = pageSize.coerceIn(1, MAX_PAGE)
         val from = (page.coerceAtLeast(0).toLong() * size).coerceAtMost(all.size.toLong()).toInt()
         return all.subList(from, minOf(all.size, from + size))

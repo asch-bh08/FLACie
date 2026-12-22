@@ -19,10 +19,7 @@ async function playThenHome(page: Page, play: () => Promise<void>) {
   await play();
   await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   const close = page.getByRole('button', { name: 'Close Now Playing' });
-  if (await close.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
-    await close.click();
-    await expect(close).toBeHidden({ timeout: 10_000 });   // (closing steps back in the browser's history: going Home before that is done is called off)
-  }
+  if (await close.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) { await close.click(); await expect(close).toBeHidden(); await page.waitForTimeout(400); }   // (closing steps back in the history: let that finish)
   await page.goto('/');
   await page.waitForTimeout(2500);
   const back = page.locator('.htri-back-now');

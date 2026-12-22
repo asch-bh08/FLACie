@@ -20,7 +20,6 @@ import com.google.common.util.concurrent.SettableFuture
 import com.ipodemu.App
 import com.ipodemu.R
 import com.ipodemu.ui.MainActivity
-import java.util.concurrent.Executors
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
@@ -38,7 +37,7 @@ class PlaybackService : MediaLibraryService() {
     private var unobserve: (() -> Unit)? = null
     private var lastLayoutKey: String? = null
     /** Browsing reads the library: never on the main thread. */
-    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "browse").also { it.isDaemon = true } }
+    private val cars = CarLists()
 
     private val favCommand = SessionCommand(CMD_FAVORITE, Bundle.EMPTY)
     private val speedCommand = SessionCommand(CMD_SPEED, Bundle.EMPTY)
@@ -109,7 +108,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun <T> async(block: () -> T): ListenableFuture<T> {
         val f = SettableFuture.create<T>()
-        io.execute { try { f.set(block()) } catch (e: Throwable) { f.setException(e) } }
+        cars.answers.execute { try { f.set(block()) } catch (e: Throwable) { f.setException(e) } }
         return f
     }
 
@@ -166,7 +165,7 @@ class PlaybackService : MediaLibraryService() {
                     // the song plays on and a mix of its artist follows it (owner, 13 Dec, queue 1d0)
                     CMD_RADIO -> app.player.current?.takeIf { !com.ipodemu.library.LiveRadio.isLive(it) }?.let { t ->
                         app.player.carNote("Starting radio from “${t.title}”…")
-                        io.execute { CarRadio.startFrom(app, t) }; true
+                        cars.slow.execute { CarRadio.startFrom(app, t) }; true
                     } ?: if (app.player.current?.let { com.ipodemu.library.LiveRadio.isLive(it) } == true) {
                         // on a live station the Radio button moves on to the next station, rather than a note the car barely shows (owner, 14 Dec: "…")
                         app.player.carNote("Next station…"); app.player.next(); true
@@ -190,15 +189,22 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             async {
-                val app = App.of(this@PlaybackService)
+                val app = App.of(this@PlaybackService); val t0 = android.os.SystemClock.elapsedRealtime()
                 // the car keeps its first answer (telling it to look again did not refresh an open playlist): wait for the library rather than answer "No items"
                 if (parentId != BrowseTree.ROOT) CoverWait.until({ app.library.loaded }, 20_000)
-                val nodes = BrowseTree.children(parentId, page, pageSize, AppBrowseSource(app))
+                val all = cars.all(parentId) { BrowseTree.all(parentId, AppBrowseSource(app)) }
+                val nodes = BrowseTree.page(all, page, pageSize)
+                cars.gave(parentId, all)
                 opened.add(parentId)
                 // the covers of this page are fetched in the background, so the next look finds them
                 // (a station's logo from the web comes through ArtProvider's own fetch, not the library's covers)
                 app.art.warmAround(nodes.mapNotNull { it.artKey?.takeIf { k -> !k.startsWith("http", ignoreCase = true) } }, emptyList())
-                LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map(::nodeItem)), params)
+                val answer = LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map(::nodeItem)), params)
+                // how long the driver waited, so a slow list can be found (the log on the phone gets the ones over a second)
+                val ms = android.os.SystemClock.elapsedRealtime() - t0
+                android.util.Log.d("FLACieCar", "list $parentId page $page: ${nodes.size} of ${all.size} in $ms ms")
+                if (ms > 1000) Diag.add("car", "list ${parentId.take(24)} took $ms ms (${all.size} rows)")
+                answer
             }
 
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
@@ -282,9 +288,13 @@ class PlaybackService : MediaLibraryService() {
         val src = AppBrowseSource(App.of(this))
         // the tabs, and every list the car has opened: a playlist opened while the library was still loading showed "No items" and kept it
         val ids = (BrowseTree.LIVE + opened.toList().takeLast(60)).distinct()
-        io.execute { for (id in ids) { val n = try { BrowseTree.children(id, 0, BrowseTree.MAX_PAGE, src).size } catch (_: Exception) { 0 }; s.notifyChildrenChanged(id, n, null) } }
+        cars.slow.execute { for (id in ids) {
+            val all = try { cars.all(id) { BrowseTree.all(id, src) } } catch (_: Exception) { continue }
+            // only what really changed: a heart used to send the car back to every list it had ever opened
+            if (cars.differs(id, all)) { android.util.Log.d("FLACieCar", "changed $id"); s.notifyChildrenChanged(id, all.size.coerceAtMost(BrowseTree.MAX_PAGE), null) }
+        } }
     }
-    private fun listsChanged() { main.removeCallbacks(tellCar); main.postDelayed(tellCar, 1000) }
+    private fun listsChanged() { cars.changed(); main.removeCallbacks(tellCar); main.postDelayed(tellCar, 1000) }
 
     /**
      * Android Auto on the phone (or a car's own Android), by Media3's checks and by its package (the car connects through the older browser API).
@@ -378,7 +388,7 @@ class PlaybackService : MediaLibraryService() {
         if (micWarm) { micWarm = false; com.ipodemu.player.MicSpeech.disarm() }
         session?.release()
         session = null
-        io.shutdown()
+        cars.close()
         super.onDestroy()
     }
 

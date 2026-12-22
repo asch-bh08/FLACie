@@ -51,6 +51,25 @@ public sealed class Library
             .OrderBy(g => Matching.SortKey(g.Name)).ToList();
     }
 
+    /// <summary>
+    /// The same songs, without holding in memory twice what [others] (this account's library before, and the other accounts') hold already: a song just
+    /// like theirs is theirs, and the names a library repeats (artist, album, genre) are kept once. Of four people with 13,000 songs each more one took 33 MB; now
+    /// the others take 3 (their search words are shared too, SearchOnce).
+    /// </summary>
+    public static List<Track> Share(IReadOnlyList<Track> tracks, IReadOnlyList<Library> others)
+    {
+        var names = new Dictionary<string, string>();
+        string One(string s) { if (names.TryGetValue(s, out var had)) return had; return names[s] = s; }
+        var res = new List<Track>(tracks.Count);
+        foreach (var t in tracks)
+        {
+            Track? same = null;
+            foreach (var o in others) if (o.ByPath(t.Path) is { } h && h == t) { same = h; break; }
+            res.Add(same ?? t with { Artist = One(t.Artist), Album = One(t.Album), AlbumArtist = One(t.AlbumArtist), Genre = One(t.Genre) });
+        }
+        return res;
+    }
+
     public Track? ByPath(string path) => byPath.GetValueOrDefault(path);
     public Track? ByJellyfinId(string id) => byJellyfinId.GetValueOrDefault(id);
 
@@ -76,7 +95,11 @@ public sealed class Library
     (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) SearchOnce(string q, Func<Track, int>? boost = null)
     {
         if (SearchRank.Words(q).Length == 0) return ([], [], []);
-        songDocs ??= Songs.Select(t => new SearchRank.Doc(t.Title, t.Artist, t.Album)).ToArray();
+        if (songDocs is null)
+        {
+            var names = new Dictionary<string, (string[], string)>();
+            songDocs = Songs.Select(t => docOf.GetValue(t, x => new SearchRank.Doc(x.Title, x.Artist, x.Album, names))).ToArray();
+        }
         albumDocs ??= Albums.Select(g => new SearchRank.Doc(g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist, "")).ToArray();
         artistDocs ??= Artists.Select(g => new SearchRank.Doc(g.Name, "", "")).ToArray();
         var si = Enumerable.Range(0, Songs.Count).ToList(); var ai = Enumerable.Range(0, Albums.Count).ToList(); var ri = Enumerable.Range(0, Artists.Count).ToList();
@@ -86,6 +109,8 @@ public sealed class Library
             SearchRank.Rank(ri, i => artistDocs[i], q, 12).Select(i => Artists[i]).ToList());
     }
     SearchRank.Doc[]? songDocs, albumDocs, artistDocs;
+    // a song's words for searching stay with the song: a library built again after a sync, and another account with the same song, use them as they are
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, SearchRank.Doc> docOf = new();
 
     /// <summary>Everything the first search would otherwise stop to work out (about a second for 13,000 songs on the server), done ahead in the background.</summary>
     public void WarmSearch() { _ = SearchOnce("a"); if (Songs.Count > 0) _ = OtherVersions(Songs[0]); }
@@ -195,8 +220,8 @@ public sealed class Library
     }
     Dictionary<string, List<Track>>? byBaseTitle;
 
-    /// <summary>Jellyfin songs, then NAS songs Jellyfin doesn't have, de-duplicated.</summary>
-    public static Library Merge(IReadOnlyList<Track> jellyfin, IReadOnlyList<Track> nas)
+    /// <summary>Jellyfin songs, then NAS songs Jellyfin doesn't have, de-duplicated; a song [others] have is theirs (<see cref="Share"/>).</summary>
+    public static Library Merge(IReadOnlyList<Track> jellyfin, IReadOnlyList<Track> nas, IReadOnlyList<Library>? others = null)
     {
         jellyfin = CoverVetting.Vet(jellyfin);   // an album picture only for songs that really belong to that album (AlbumId is shared by unrelated albums on a real Jellyfin)
         // a song downloaded from search keeps the cover it was found with, not the one inside the file (owner, 6 Nov)
@@ -218,6 +243,6 @@ public sealed class Library
             if (Matching.AlbumNorm(t.Album).Length == 0 && anySong.Contains(Matching.MatchKey(t))) continue; // untagged copy of a song already here
             seen.Add(mk); anySong.Add(Matching.MatchKey(t)); acc.Add(t);
         }
-        return new Library(acc);
+        return new Library(others is null ? acc : Share(acc, others));   // (last: vetting and the fixes above make new songs of some)
     }
 }

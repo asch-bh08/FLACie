@@ -50,7 +50,7 @@ test('2B: an album page\'s songs rise in under the cover, 70 ms apart, from .3 s
   expect(d).toEqual([300, 370, 440, 510]);
 });
 
-test('a menu grows out of its button (21 Dec, 3m1) and its choices slide in one after another (owner, 16 Dec, pick B)', async ({ page }) => {
+test('a menu grows out of its button (3m1) and its choices slide in one after another', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await openAlbum(page);

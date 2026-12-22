@@ -132,7 +132,6 @@ for (const w of [1440, 390])
     expect(r.out.distinct, 'rows knocked out sideways').toBeGreaterThan(2);
   });
 
-// (the sparks were switched off by the owner on 21 Dec, 3o5: the jump stays)
 test('5A buttons: the heart jumps, without sparks', async ({ page }) => {
   await ready(page, 1440);
   await page.goto('/albums'); await page.waitForTimeout(1200);
@@ -145,7 +144,7 @@ test('5A buttons: the heart jumps, without sparks', async ({ page }) => {
   await shots(page, '5-sparks', [60, 180, 350]);
   const s = await finish(page), r = { spark: sum(s.spark), heart: sum(s.heart) };
   report('5A', r);
-  expect(await page.evaluate(() => (window as any).flacieMotion?.bursts ?? 0), 'no sparks').toBe(0);
+  expect(r.spark.distinct, 'no sparks (3o5)').toBe(0);
   expect(r.heart.distinct, 'the heart gives and springs back').toBeGreaterThan(1);
 });
 

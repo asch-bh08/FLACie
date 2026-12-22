@@ -3,7 +3,7 @@ import { test, expect, Page } from '@playwright/test';
 // Owner, 10 Dec (Chrome at about 2000x1018, "…"): the bottom dock of Now Playing sat half below the window, the Sound options button
 // poked out of the volume pill, and the first lyric line ran under the Up next / Lyrics / Visualisers / Info tabs. At every PC size: the whole dock
 // is inside the window, the pill holds its speaker, slider and Sound button, and the lyrics start below the tabs (a line scrolled up under them
-// fades out instead). A picture of each size is kept in test-results-tidy for a look.
+// fades out instead). A picture of each size is kept in test-results/tidy for a look.
 
 const sizes: [number, number][] = [[2000, 1018], [1920, 1080], [1920, 937], [1600, 900], [1440, 820], [1366, 768], [1280, 650]];
 
@@ -58,7 +58,7 @@ for (const [w, h] of sizes) {
       return out;
     });
     problems.push(...pill.map((o) => 'volume pill: ' + o));
-    await page.screenshot({ path: `test-results-tidy/np-${w}x${h}.png` });
+    await page.screenshot({ path: `test-results/tidy/np-${w}x${h}.png` });
 
     // 3. the lyrics start below the tabs
     const tab = page.locator('[role=tab]:has-text("Lyrics"):visible').first();
@@ -76,7 +76,7 @@ for (const [w, h] of sizes) {
       });
       if (lyr.gap < 0) problems.push(`lyrics: the box starts ${Math.round(-lyr.gap)}px under the tabs`);
       if (lyr.clear < 30) problems.push(`lyrics: no clear band at the top of the box (mask ${lyr.m})`);
-      await page.screenshot({ path: `test-results-tidy/np-${w}x${h}-lyrics.png` });
+      await page.screenshot({ path: `test-results/tidy/np-${w}x${h}-lyrics.png` });
     }
     expect(problems, problems.join('\n')).toEqual([]);
   });

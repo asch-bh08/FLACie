@@ -1146,6 +1146,11 @@ window.flacie = (() => {
     }).catch(() => { finished = true; release(); ref.invokeMethodAsync("Ended").catch(() => { }); });
     return true;
   };
+  // One step back off the player. A menu over it that closed a moment ago still has its history entry for 0.15 s (the sheets further down): both go in
+  // one step then, or closing the player right after picking something in its menu did nothing and had to be pressed again
+  const npStep = (withMenu) => {
+    if (history.state && history.state.sheet && window.flacieSheetGone && window.flacieSheetGone(withMenu)) history.go(-2); else history.back();
+  };
   const npClosed = () => { if (npRef) try { window.flacieMotion?.npClosing?.(); } catch { } for (const el of document.querySelectorAll(".np.ls")) el.style.pointerEvents = "none"; const r = npRef; npRef = null; npPushed = false; document.body.classList.remove("np-open"); if (r) r.invokeMethodAsync("Closed").catch(() => { }); };
   // Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back instead of landing on the bare page
   let barRef = null;
@@ -1930,9 +1935,10 @@ window.flacie = (() => {
         requestAnimationFrame(wait);
       };
       window.addEventListener("popstate", after);
-      history.back();
+      npStep();
     },
-    npBack() { if (npPushed) history.back(); else npClosed(); },
+    // [button]: the player's own Close was pressed, so it closes, a menu still open or fading over it along with it (Escape closes the menu first)
+    npBack(button) { if (npPushed) npStep(button); else npClosed(); },
     // Settings' search box: keeps the groups (.set) whose text has every typed word, hides the rest, and says so when none does
     settingsFind(q) {
       const words = (q || "").toLowerCase().split(/\s+/).filter(Boolean);
@@ -2905,7 +2911,7 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
       const at = location.href;
       // (not when a menu is open again by then: a quick second press of the DJ button reopened it, this late step then took the new menu's entry,
       // and the next close stepped back off Now Playing, closing it; owner, 2 Dec: "…")
-      setTimeout(() => { if (!leaving && !pushed && !open() && location.href === at && history.state && history.state.sheet) { ignore = true; history.back(); } }, 150);
+      setTimeout(() => { if (!leaving && !pushed && Date.now() - passed > 1000 && !open() && location.href === at && history.state && history.state.sheet) { ignore = true; history.back(); } }, 150);
     }
   };
   // once a frame at most: the page changes often (the clock, lyrics), and a query per change is wasted
@@ -2913,6 +2919,12 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   const mo = new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(check); } });
   const watch = () => mo.observe(document.body, { childList: true, subtree: true });
   if (document.body) watch(); else addEventListener("DOMContentLoaded", watch, { once: true });
+  // the menu whose entry is still on top has closed: whoever steps back past it takes that entry along, and it is not taken off again here
+  let passed = 0;
+  window.flacieSheetGone = (withMenu) => {
+    const o = !!open(); if (ignore || o && !withMenu) return false;
+    pushed = o; passed = Date.now(); return true;   // (one still open is closed as its entry goes, below)
+  };
   addEventListener("popstate", () => {
     if (ignore) { ignore = false; return; }
     if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } return; }
@@ -3568,18 +3580,37 @@ window.flacie.recogniseLive = async (net, tab) => {
 };
 
 // The player bar swipes away (owner, 7 Dec: "…"), as the phone's mini player
-// (NowPlayingUi.kt ModernMiniPlayer): it follows the finger, or a mouse drag, and fades; let go past a third of its width, or with a flick, and it
-// flies off and tucks into the song's chip at the top (PlayerBar.TuckFromSwipe); else it springs back. A tap stays a tap, the seek lines and the
-// volume are left alone, and an up-and-down move is the page's scroll. The first time the bar shows, a word on it (once ever, in this browser).
+// (NowPlayingUi.kt ModernMiniPlayer): it follows the finger, or a mouse drag, anywhere on the page and turns into the song's chip on the way (owner,
+// 20 Dec, 3f5); let go past a third of its width, 140 px up, or with a flick, and it flies to the chip's place at the top (PlayerBar.TuckFromSwipe);
+// else it springs back. A tap stays a tap, the seek lines and the volume are left alone, and only a clear pull sideways or up picks it up. The first time the bar shows, a word on it (once ever, in this browser).
 (() => {
   let ref = null, g = null, eat = false;
   const SKIP = "input, select, textarea, [contenteditable], .seek, .vol, .bar-menu, .bar-tuck-key";
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
-  const put = (bar, dx, w, dy = 0) => {
-    const f = Math.min(1, Math.max(Math.abs(dx) / w, -dy / (w * .6)));
-    bar.style.translate = dx + "px " + dy + "px"; bar.style.rotate = (dx / w * 6) + "deg"; bar.style.opacity = String(Math.max(0, 1 - f * (dy ? .6 : 1.2)));
+  // How much of the chip it is by now, 0 to 1: it starts to turn 24 px from home and is the chip 224 px away (BarDrag.morph in the phone app).
+  const morph = (dx, dy) => { const k = Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 24) / 200)); return k * k * (3 - 2 * k); };
+  // The chip it turns into: a picture of it, over the page. The real one is only there once the bar is put away.
+  const ghostOf = (bar) => {
+    const el = document.createElement("div"); el.className = "bar-ghost"; el.setAttribute("aria-hidden", "true"); el.inert = true;
+    const pic = document.createElement("span"), name = document.createElement("b"), art = bar.querySelector(".cover");
+    if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
+    name.textContent = [bar.querySelector(".bar-text b")?.textContent, bar.querySelector(".bar-text small")?.textContent].map((t) => t?.trim()).filter(Boolean).join(" \u00b7 ");
+    el.style.cssText = getComputedStyle(bar).getPropertyValue("--np-accent") ? "--np-accent:" + getComputedStyle(bar).getPropertyValue("--np-accent") : "";
+    el.append(pic, name); document.body.append(el); return el;
   };
-  const clear = (bar) => { bar.style.translate = ""; bar.style.rotate = ""; bar.style.opacity = ""; };
+  const put = (s, dx, dy) => {
+    const k = morph(dx, dy), { r, cw, ch } = s, w = r.width + (cw - r.width) * k, h = r.height + (ch - r.height) * k;
+    // narrower and lower, and always under the finger
+    const left = Math.max(0, Math.min(r.width - w, s.grab - w / 2)), top = (r.height - h) / 2;
+    s.bar.style.translate = dx + "px " + dy + "px";
+    s.bar.style.clipPath = k ? `inset(${top}px ${r.width - w - left}px ${top}px ${left}px round ${18 + k}px)` : "";
+    // the chip's body comes up over the bar at the bar's own size and shrinks with it: its edge shows all the way. The bar's words go, then the chip's come
+    s.face.style.opacity = String(Math.max(0, 1 - k * 3.5)); s.bar.style.opacity = k < .3 ? "1" : "0";
+    s.gx = r.left + dx + left; s.gy = r.top + dy + top;
+    Object.assign(s.ghost.style, { translate: s.gx + "px " + s.gy + "px", width: w + "px", height: h + "px", opacity: String(Math.min(1, k / .25)) });
+    s.ghost.style.setProperty("--in", String(Math.min(1, Math.max(0, (k - .3) / .35))));
+  };
+  const clear = (s) => { for (const p of ["translate", "opacity", "clipPath"]) s.bar.style[p] = ""; s.face.style.opacity = s.face.style.transition = ""; };
   window.flacie.barSwipe = (r) => {
     ref = r;
     if (!r) return;
@@ -3601,7 +3632,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     if (!e.isPrimary || e.button > 0 || !ref) return;
     const bar = e.target.closest?.(".player");
     if (!bar || bar.classList.contains("docked") || e.target.closest(SKIP)) return;
-    g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, up: false, on: false, pts: [[e.timeStamp, e.clientX, e.clientY]] };
+    g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, on: false, pts: [[e.timeStamp, e.clientX, e.clientY]] };
   }, true);
   addEventListener("pointermove", (e) => {
     if (!g || e.pointerId !== g.id) return;
@@ -3610,16 +3641,16 @@ window.flacie.recogniseLive = async (net, tab) => {
       // dragged up it goes into the chip too (owner, 19 Dec, 3c0: "…"): only a clear
       // 24 px mostly-upward drag counts; down, or a slant, is the page's scroll
       if (dy > 10 && dy > Math.abs(dx)) { g = null; return; }
-      if (-dy > 24 && -dy > Math.abs(dx) * 1.5) g.up = true;
-      else if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) g.up = false;
-      else { if (Math.abs(dx) > 24 || -dy > 24) g = null; return; }
-      g.on = true; g.w = g.bar.getBoundingClientRect().width || innerWidth;
+      if (!(-dy > 24 && -dy > Math.abs(dx) * 1.5) && !(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5)) { if (Math.abs(dx) > 24 || -dy > 24) g = null; return; }
+      g.on = true; g.bar.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish(); });
+      g.face = g.bar.querySelector(".bar") ?? g.bar; g.r = g.bar.getBoundingClientRect(); g.w = g.r.width || innerWidth; g.grab = g.x0 - g.r.left;
+      g.ghost = ghostOf(g.bar); g.cw = g.ghost.offsetWidth; g.ch = g.ghost.offsetHeight;
       g.bar.dataset.swiping = ""; g.bar.style.transition = "";
       g.bar.getAnimations().forEach((a) => { if (!(a instanceof CSSAnimation) && !(a instanceof CSSTransition)) a.cancel(); });   // (the hint's lean)
       try { g.bar.setPointerCapture(e.pointerId); } catch { }
       getSelection()?.removeAllRanges();
     }
-    if (g.up) { g.dx = 0; g.dy = Math.min(0, dy); put(g.bar, 0, g.w, g.dy); } else { g.dx = dx; put(g.bar, dx, g.w); }
+    g.dx = dx; g.dy = dy; put(g, dx, dy);
     g.pts.push([e.timeStamp, e.clientX, e.clientY]); while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 100) g.pts.shift();
     e.preventDefault();
   }, true);
@@ -3634,27 +3665,38 @@ window.flacie.recogniseLive = async (net, tab) => {
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
     const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
     // up needs a real pull: 140 px, or a quick flick that has gone 60 px; a short or slow lift springs back (owner, 20 Dec 3e0: "…")
-    const away = e.type === "pointerup" && (s.up ? (-s.dy > 140 || (vy < -1.2 && -s.dy > 60)) : (Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(s.dx))));
+    const away = e.type === "pointerup" && (-s.dy > 140 || (vy < -1.2 && -s.dy > 60) || Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
     delete s.bar.dataset.swiping;
     if (away) {
-      const tuck = () => {
-        ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });
-        // back in its own place once it has folded into the chip (unseen by then): the next song grows it back from there
-        let n = 0;
-        const back = () => {
-          if (s.bar.classList.contains("docked") || ++n > 40 || !s.bar.isConnected) { s.bar.style.transition = "none"; clear(s.bar); requestAnimationFrame(() => { s.bar.style.transition = ""; }); }
-          else setTimeout(back, 25);
-        };
-        back();
+      ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });
+      // the bar is the chip already: it goes out where it is, and is back in its own place, unseen, once it is put away
+      s.bar.style.transition = still() ? "none" : "opacity .1s"; s.bar.style.opacity = "0"; s.ghost.style.opacity = "1"; s.ghost.style.setProperty("--in", "1");
+      let n = 0;
+      const back = () => {
+        if (s.bar.classList.contains("docked") || ++n > 40 || !s.bar.isConnected) { s.bar.style.transition = "none"; clear(s); requestAnimationFrame(() => { s.bar.style.transition = ""; }); }
+        else setTimeout(back, 25);
       };
-      if (still()) { tuck(); return; }
-      s.bar.style.transition = "translate .16s ease-in, rotate .16s ease-in, opacity .16s ease-in";
-      if (s.up) tuck();   // up: it folds straight into the chip from where the finger left it
-      else { put(s.bar, Math.sign(s.dx || 1) * s.w * 1.1, s.w); setTimeout(tuck, 170); }
+      setTimeout(back, 100);
+      // and the chip flies to where the real one has just come up, which shows as it lands
+      let m = 0;
+      const land = () => {
+        const chip = document.querySelector(".topbar .top-chip");
+        if (!chip && ++m < 30) { setTimeout(land, 25); return; }
+        if (!chip || still()) { s.ghost.remove(); return; }
+        chip.style.visibility = "hidden";
+        const to = { left: chip.offsetLeft, width: chip.offsetWidth };
+        for (let p = chip.offsetParent; p; p = p.offsetParent) to.left += p.offsetLeft;
+        const t = chip.closest(".topbar").getBoundingClientRect(), y = t.top + (t.height - s.ch) / 2;
+        const fly = s.ghost.animate([{ translate: `${s.gx}px ${s.gy}px`, width: s.ghost.offsetWidth + "px", height: s.ghost.offsetHeight + "px" }, { translate: `${to.left}px ${y}px`, width: to.width + "px", height: s.ch + "px" }], { duration: 260, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "forwards" });
+        fly.onfinish = fly.oncancel = () => { chip.style.visibility = ""; chip.style.animation = "none"; s.ghost.remove(); };
+      };
+      land();
     } else {
-      s.bar.style.transition = still() ? "none" : "translate .38s cubic-bezier(.3, 1.35, .5, 1), rotate .38s cubic-bezier(.3, 1.35, .5, 1), opacity .2s";
-      clear(s.bar);
-      setTimeout(() => { if (s.bar.dataset.swiping === undefined) s.bar.style.transition = ""; }, 420);
+      const calm = still(), t = "cubic-bezier(.3, 1.2, .5, 1)";
+      s.ghost.style.transition = calm ? "none" : "opacity .12s"; s.ghost.style.opacity = "0"; setTimeout(() => s.ghost.remove(), 160);
+      s.bar.style.transition = calm ? "none" : `translate .34s ${t}, clip-path .3s ${t}, opacity .12s`;
+      s.face.style.transition = calm ? "none" : "opacity .2s .08s"; s.face.style.opacity = ""; s.bar.style.translate = ""; s.bar.style.opacity = ""; s.bar.style.clipPath = "inset(0 round 18px)";
+      setTimeout(() => { if (s.bar.dataset.swiping === undefined) { s.bar.style.transition = s.face.style.transition = ""; s.bar.style.clipPath = ""; } }, 380);
     }
   };
   addEventListener("pointerup", end, true);

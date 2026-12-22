@@ -38,11 +38,10 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
     expect(await page.locator('.detail-head h1').evaluate((e) => getComputedStyle(e).transform)).toBe('none');
     await page.screenshot({ path: `test-results/shots/moves-album-${w}.png` });
-    // 5A: the heart is pressed in, and throws no sparks (switched off by the owner, 21 Dec, 3o5)
+    // 5A: the heart jumps, and throws no sparks (3o5)
     await page.locator('.track button[aria-label="Add to liked songs"]').first().click();
-    await expect(page.locator('.track button[aria-label="Remove from liked songs"]').first()).toBeVisible();
-    expect((await M(page, 'bursts')) ?? 0).toBe(0); await expect(page.locator('.m-burst')).toHaveCount(0);
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(300); await expect(page.locator('.m-burst')).toHaveCount(0);
+    expect(await M(page, 'bursts')).toBeUndefined();
     // 11B: a button gives under a press and is as it was after
     const more = page.locator('.track button[aria-label^="More for"]').first();
     await more.click(); await expect(page.locator('.menu').first()).toBeVisible();

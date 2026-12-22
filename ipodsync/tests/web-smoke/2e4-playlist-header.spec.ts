@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 // 2e4 (a) (owner, 18 Dec: "…"): the web playlist page's header is the phone's: four of its albums'
 // covers (or the one cover) run edge to edge across the top and fade into the page, the name over the faded foot. On a PC the same inside the card.
-// A phone since 3k4 (page-c.css): the covers are a square of up to 150 px beside the name, unfaded, with the buttons in a row under both.
+// Since 3k4 a phone has them in a square beside the name instead, so more songs fit on the first screen.
 test.use({ locale: 'en-GB' });
 
 async function signIn(page: Page) {
@@ -49,6 +49,19 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     await expect(art).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1200);
     const hb = (await hero.boundingBox())!, ab = (await art.boundingBox())!, tb = (await hero.locator('h1').boundingBox())!;
+    if (w < 600) {
+      // a phone (3k4): the four covers in a square of up to 150 px beside the name, the buttons in one row under both
+      expect(ab.width).toBeGreaterThanOrEqual(96); expect(ab.width).toBeLessThanOrEqual(151); expect(Math.abs(ab.width - ab.height)).toBeLessThanOrEqual(1);
+      expect(tb.x).toBeGreaterThanOrEqual(ab.x + ab.width); expect(tb.y).toBeLessThan(ab.y + ab.height);
+      const row = (await hero.locator('.page-buttons').boundingBox())!;
+      expect(row.y).toBeGreaterThanOrEqual(ab.y + ab.height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      await page.screenshot({ path: `test-results/2e4-header-${w}.png` });
+      return;
+    }
+    // a PC: edge to edge across the whole card, from its top
+    { expect(Math.abs(ab.x - hb.x)).toBeLessThanOrEqual(2); expect(Math.abs(ab.x + ab.width - (hb.x + hb.width))).toBeLessThanOrEqual(2); expect(Math.abs(ab.y - hb.y)).toBeLessThanOrEqual(2); }
+    // the covers fade into the page: a fade over their foot, and the name sits on it
     const fade = await art.evaluate((e) => { const c = getComputedStyle(e); return c.maskImage || (c as any).webkitMaskImage || ''; });
     if (w < 600) {
       // a square inside the page's edge, as wide as the window allows up to 150 px

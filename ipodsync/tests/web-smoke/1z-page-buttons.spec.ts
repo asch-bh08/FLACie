@@ -65,11 +65,10 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
         await expect(buttons.nth(i), `${name} ${words[i]}`).toHaveAccessibleName(new RegExp(`^${words[i]}`));
         await expect(buttons.nth(i), `${name} ${words[i]} word`).toContainText(words[i]);
       }
-      // one line, nothing cut off
-      const boxes = await buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.right]; }));
-      const tops = boxes.map((b) => Math.round(b[0]));
-      expect(Math.max(...tops) - Math.min(...tops), `${name} one line`).toBeLessThan(12);
-      expect(Math.max(...boxes.map((b) => b[1])), `${name} fits`).toBeLessThanOrEqual(w);
+      // one line, nothing cut off: once the buttons have arrived (they come in one after another)
+      const boxes = () => buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.right]; }));
+      await expect.poll(async () => { const t = (await boxes()).map((b) => b[0]); return Math.max(...t) - Math.min(...t); }, { message: `${name} one line`, timeout: 5_000 }).toBeLessThan(12);
+      expect(Math.max(...(await boxes()).map((b) => b[1])), `${name} fits`).toBeLessThanOrEqual(w);
       // Share is in the row once, and no longer in More
       await expect(row.getByRole('button', { name: 'Share', exact: true }), name).toHaveCount(name === 'favourites' ? 0 : 1);
       // More drops a small card with the page's other choices; a second tap closes it

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
@@ -73,6 +75,26 @@ internal object BarDrag {
      *  (owner, 20 Dec 3e0: "…"; it was 56 dp or any upward flick). */
     fun away(x: Float, y: Float, vx: Float, vy: Float, barW: Float, density: Float): Boolean =
         kotlin.math.abs(x) > barW / 3 || -y > 140f * density || (kotlin.math.abs(vx) > 1600f && kotlin.math.sign(vx) == kotlin.math.sign(x) && x != 0f) || (vy < -2600f && -y > 48f * density)
+
+    /** How much of the chip the bar is by now, 0 to 1, from how far it has been carried (3f5): it starts to turn 24 dp from home and is the chip 224 dp away. */
+    fun morph(x: Float, y: Float, density: Float): Float {
+        val k = ((kotlin.math.hypot(x, y) / density - 24f) / 200f).coerceIn(0f, 1f)
+        return k * k * (3f - 2f * k)
+    }
+    /** The bar's shape on its way to the chip, inside the bar's own box: narrower and lower, and always under the finger ([grabX], where it was picked up). */
+    fun box(k: Float, w: Float, h: Float, grabX: Float, chipW: Float, chipH: Float): androidx.compose.ui.geometry.Rect {
+        val bw = w + (minOf(chipW, w) - w) * k; val bh = h + (minOf(chipH, h) - h) * k
+        val left = (grabX - bw / 2).coerceIn(0f, w - bw); val top = (h - bh) / 2
+        return androidx.compose.ui.geometry.Rect(left, top, left + bw, top + bh)
+    }
+    /** The bar flew to the chip's own place, so it only has to fade there; else it folds up to it by itself. */
+    @Volatile var landed = false
+}
+
+/** A rounded box somewhere inside what is drawn: the bar while it turns into the chip. */
+private class BoxShape(val at: androidx.compose.ui.geometry.Rect, val r: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density) =
+        androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(at, androidx.compose.ui.geometry.CornerRadius(r)))
 }
 
 @Composable
@@ -427,7 +449,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     // format chip under the artist, play in the cover's colour; it stays where the mini player always was, just above the navigation
     val cols = rememberCoverColours(t.artKey)
     val tone = Color(cols.tone); val main = Color(cols.main)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(18.dp); val whole = shape
     // instant way to the Devices screen (hand this song to another device, or take over theirs) while other devices are signed in
     val hasOthers by remember { androidx.compose.runtime.derivedStateOf { app.connect.sessions.any { !it.isSelf } } }
     // what fits (MiniFit, unit tested): at big text the download line goes and the title is smaller before the bar grows a little; on a narrow
@@ -435,14 +457,21 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val rowW = cfg.screenWidthDp - (if (cfg.screenWidthDp >= 600 || cfg.screenWidthDp >= cfg.screenHeightDp) 80 else 0)
     val fit = MiniFit.modern(rowW.toFloat(), cfg.fontScale, short, snap.dj != null, !app.ui.guest && hasOthers)
-    // swipe it off the screen, left or right, to tuck it into the song's chip at the top (owner, 7 Dec: "…"): it follows the finger and fades; let go past a third of the way, or with a flick, and it flies off; else it springs back
-    val swipeX = remember { androidx.compose.animation.core.Animatable(0f) }
-    val swipeY = remember { androidx.compose.animation.core.Animatable(0f) }
+    // picked up, it goes wherever the finger goes and turns into the song's chip on the way (owner, 20 Dec, 3f5); let go far enough, or flung, it flies to
+    // the chip's place at the top; else it springs home. Only its layer is drawn again: nothing is laid out while it moves
+    val at = remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val grab = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var carried by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val full = remember { floatArrayOf(1f, 1f) }   // the bar's own size, for the chip drawn in it
+    val flight = remember { arrayOf<kotlinx.coroutines.Job?>(null) }
     val scope = rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val barW = cfg.screenWidthDp * density
+    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current)
+    val chipW = ChipFit.MAX * density; val chipH = 40f * density
+    fun shapeNow(w: Float, h: Float) = BarDrag.box(BarDrag.morph(at.value.x, at.value.y, density), w, h, grab.floatValue, chipW, chipH)
     // a new song brings the bar back, perhaps while it was still flying off: it comes back in place, whole (review, 8 Dec)
-    LaunchedEffect(app.ui.miniTucked) { if (!app.ui.miniTucked) swipeX.snapTo(0f) }
+    LaunchedEffect(app.ui.miniTucked) { if (!app.ui.miniTucked) { flight[0]?.cancel(); at.value = androidx.compose.ui.geometry.Offset.Zero; carried = false; BarDrag.landed = false } }
     // the first time the bar shows, a word on how to put it away (once ever)
     LaunchedEffect(Unit) { if (!app.prefs.miniSwipeHinted) { app.prefs.miniSwipeHinted = true; kotlinx.coroutines.delay(1500); app.ui.say("Swipe the bar left or right to tuck it away at the top") } }
     // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
@@ -450,47 +479,63 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     var held by remember { androidx.compose.runtime.mutableStateOf(false) }
     Box(
         Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here).spot(nav.npBar)
-            .graphicsLayer {
-                translationX = swipeX.value; translationY = swipeY.value
-                val f = maxOf(kotlin.math.abs(swipeX.value) / barW, -swipeY.value / (barW * .6f)).coerceIn(0f, 1f)
-                alpha = (1f - f * .6f).coerceIn(0f, 1f); rotationZ = swipeX.value / barW * 6f; val k = 1f - .12f * f; scaleX = k; scaleY = k
-            }
+            .graphicsLayer { translationX = at.value.x; translationY = at.value.y }
             .pointerInput(barW) {   // keyed on the width: the app handles a turn or a fold itself, so the old width would stay
-                // dragged up, left or right it follows the finger and, let go far enough, goes into the chip at the top (the same fold as its ✕)
-                // (owner, 19 Dec, 3c0: "…"): it only starts to move
-                // once the finger has clearly gone one way (BarDrag), and down does nothing, so a brush or a scroll never catches it
+                // it only starts to move once the finger has clearly gone one way, up or sideways (BarDrag; owner, 19 Dec, 3c0: "only delivbrety"),
+                // so a brush or a scroll never catches it; from then on it goes anywhere
                 val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                var total = androidx.compose.ui.geometry.Offset.Zero; var live = false
+                val zero = androidx.compose.ui.geometry.Offset.Zero
+                var total = zero; var live = false; var where = zero
+                fun home() { flight[0] = scope.launch {
+                    if (Tweaks.motion) androidx.compose.animation.core.animate(androidx.compose.ui.geometry.Offset.VectorConverter, at.value, zero, animationSpec = androidx.compose.animation.core.spring(.72f, 420f)) { v, _ -> at.value = v }
+                    at.value = zero; carried = false
+                } }
                 detectDragGestures(
-                    onDragStart = { vt.resetTracking(); total = androidx.compose.ui.geometry.Offset.Zero; live = false; scope.launch { swipeX.stop(); swipeY.stop() } },
+                    onDragStart = { flight[0]?.cancel(); vt.resetTracking(); total = zero; where = zero; live = false; if (!carried) grab.floatValue = it.x },
                     onDragEnd = {
-                        val v = vt.calculateVelocity()
-                        val away = live && BarDrag.away(swipeX.value, swipeY.value, v.x, v.y, barW, density)
-                        scope.launch {
-                            if (away) {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        val v = vt.calculateVelocity(); val o = at.value
+                        if (live && BarDrag.away(o.x, o.y, v.x, v.y, barW, density)) {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            val bar = here.rect()
+                            flight[0] = scope.launch {
+                                if (Tweaks.motion && bar != null) {
+                                    // the middle of the chip at the top right, beside the account or the page's menu, from the middle of what the finger let go of
+                                    val end = BarDrag.box(1f, size.width.toFloat(), size.height.toFloat(), grab.floatValue, chipW, chipH).center
+                                    val to = androidx.compose.ui.geometry.Offset(barW - 64f * density - chipW / 2 - bar.left - end.x, statusTop + 34f * density - bar.top - end.y)
+                                    androidx.compose.animation.core.animate(androidx.compose.ui.geometry.Offset.VectorConverter, o, to, animationSpec = androidx.compose.animation.core.spring(.9f, 420f, androidx.compose.ui.geometry.Offset(6f, 6f))) { p, _ -> at.value = p }
+                                    BarDrag.landed = true
+                                }
                                 app.ui.tuckMini(true)
-                                // back in place once the bar has folded away (its exit takes 260 ms), so a bar that comes back is where it belongs
-                                kotlinx.coroutines.delay(300); swipeX.snapTo(0f); swipeY.snapTo(0f)
-                            } else { launch { swipeX.animateTo(0f, androidx.compose.animation.core.spring(.6f, 500f)) }; swipeY.animateTo(0f, androidx.compose.animation.core.spring(.6f, 500f)) }
-                        }
+                                // back in place once the bar has gone, so a bar that comes back is where it belongs
+                                kotlinx.coroutines.delay(300); at.value = zero; carried = false
+                            }
+                        } else home()
                     },
-                    onDragCancel = { scope.launch { swipeX.animateTo(0f) }; scope.launch { swipeY.animateTo(0f) } },
+                    onDragCancel = { home() },
                 ) { ch, d ->
                     total += d
-                    if (!live) live = BarDrag.deliberate(total.x, total.y, density)
+                    if (!live && BarDrag.deliberate(total.x, total.y, density)) { live = true; carried = true }
                     if (!live) return@detectDragGestures
-                    ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position)
-                    scope.launch { swipeX.snapTo(swipeX.value + d.x); swipeY.snapTo(minOf(0f, swipeY.value + d.y)) }
+                    // (its own place moves with the finger, so the speed is measured from how far it has come, not from where the finger is on it)
+                    ch.consume(); where += d; vt.addPosition(ch.uptimeMillis, where)
+                    at.value += d
                 }
             }
-            .coverShadow(18.dp, 8.dp).clip(shape)
+            // one layer for its shadow and its shape: the bar, or what it is on the way to the chip
+            .graphicsLayer {
+                shadowElevation = 8.dp.toPx(); ambientShadowColor = Color.Black; spotShadowColor = Color.Black; clip = true
+                val k = BarDrag.morph(at.value.x, at.value.y, density)
+                full[0] = size.width; full[1] = size.height
+                this.shape = if (k == 0f) whole else BoxShape(shapeNow(size.width, size.height), (18f + 2f * k) * density)
+            }
             .background(Brush.horizontalGradient(listOf(tone, Palette.surface)))
             // the progress goes all the way round the bar's edge, from the top middle clockwise, as the frame round Now Playing's cover (owner, 29 Nov);
             // the unplayed part is the bar's old rim
             .drawWithContent {
                 drawContent()
-                val ring = MiniRing.path(size.width, size.height, 1.5.dp.toPx(), 18.dp.toPx() - 1.5.dp.toPx())
+                val on = shapeNow(size.width, size.height)
+                val ring = MiniRing.path(on.width, on.height, 1.5.dp.toPx(), 18.dp.toPx() - 1.5.dp.toPx())
+                if (on.left != 0f || on.top != 0f) ring.translate(on.topLeft)
                 drawPath(ring, Color(cols.toneFg).copy(alpha = .16f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                 if (frac > 0f) {
                     val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(ring, false) }
@@ -505,7 +550,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             .combinedClickable(onClickLabel = "Open Now Playing", onClick = { nav.openNowPlayingFrom(here) }, onLongClickLabel = "Shuffle, repeat and mini player",
                 onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); held = true })
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - BarDrag.morph(at.value.x, at.value.y, density) * 2.2f).coerceIn(0f, 1f) }.padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // (no ✕: owner, 7 Dec and again 14 Dec "…"; TalkBack gets "…" as an action of the bar instead)
             ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null && !nav.npPulling).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -535,6 +580,11 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             }
             IconAction(Glyph.NEXT, "Next", { app.player.next() }, size = 44.dp, iconScale = .5f)
         }
+        // the chip it is turning into, in the middle of the shape, coming up as the bar's own words go
+        if (carried) Box(Modifier.align(Alignment.Center).size(ChipFit.MAX.dp, 40.dp).graphicsLayer {
+            translationX = shapeNow(full[0], full[1]).center.x - full[0] / 2
+            alpha = ((BarDrag.morph(at.value.x, at.value.y, density) - .35f) / .45f).coerceIn(0f, 1f)
+        }) { NowChip(snap, null, Modifier.fillMaxSize()) }
         HoldBarPanel(held, snap, main, tone) { held = false }
     }
 }

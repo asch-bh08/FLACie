@@ -32,5 +32,6 @@ for (const w of [1280, 360, 320]) {
     await row.getByRole('button', { name: 'More' }).click();
     await expect(page.locator('.pb-menu')).toBeVisible();
     await expect(page.locator('.pb-menu').getByRole('menuitem', { name: 'Share' })).toHaveCount(0);
+    await expect(page.locator('.pb-menu').getByRole('menuitem', { name: /Radio/ })).toHaveCount(1);   // Radio is in More, with what it does (3m2)
   });
 }

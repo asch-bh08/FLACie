@@ -16,7 +16,7 @@ test('Up next titles keep their width; the edit buttons sit over the row on hove
   const row = page.locator('.upnext li.q-item:not(.q-played)').first();
   await expect(row).toBeVisible();
   const text = row.locator('.q-row > span').first();
-  // the room it is given (a row under the mouse steps forward a little, 11B, so its box on the screen is 1 % larger)
+  // (its width in the layout: the row itself grows a hair under the pointer)
   const width = () => text.evaluate((e) => (e as HTMLElement).offsetWidth);
   const before = await width();
   const rowW = (await row.boundingBox())!.width;

@@ -11,9 +11,14 @@ export async function signIn(server) {
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1500);
   if (!ui) throw new Error('the sign-in screen never came');
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  const field = (n) => n?.find((x) => /EditText/.test(x.cls));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') && field(n), 30000, 1000);
+  const field = (n) => n?.find((x) => /EditText/.test(x.cls)), start = ui;
+  // a tap can get lost just after the emulator booted (22 Dec, twice; never in ten later fresh starts: first-tap-android.mjs): again, and it says so
+  for (let i = 0; i < 3; i++) {
+    tapNode(find(start, 'Sign in with Jellyfin'));
+    ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') && field(n), 15000, 1000);
+    if (ui) break;
+    console.log(`the tap on Sign in with Jellyfin did nothing (${i + 1})`);
+  }
   if (!ui) throw new Error('the server address box never came');
   for (let i = 0; ; i++) {
     const f = field(ui); tapAt(f.cx, f.cy); await sleep(700);

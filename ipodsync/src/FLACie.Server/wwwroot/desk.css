@@ -120,6 +120,7 @@
 .desk-np small { font: 800 .95cqh/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #9a7b55; }
 .desk-np b { font-size: 2.3cqh; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .desk-np span { font: 500 1.15cqh/1.3 "Helvetica Neue", Arial, sans-serif; color: #55607a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-np .np-year { font-style: normal; }
 .desk-np .np-format { margin-top: .5cqh; padding-top: .45cqh; border-top: .12cqh dashed rgba(60,70,100,.35); font: 500 1.05cqh/1.3 "IBM Plex Mono", "Consolas", monospace; color: #3a4258; white-space: normal; }
 .desk-np .np-format b { font: 700 1.05cqh/1.3 "IBM Plex Mono", "Consolas", monospace; color: var(--ink-accent, #c0392b); }
 
@@ -315,6 +316,7 @@
   .desk-ipod { left: 50%; top: 50cqh; height: 47cqh; }
   .desk-journal { left: 3%; top: max(3.4cqh, 52px); width: 19cqh; height: 14cqh; rotate: -2.5deg; }   /* (below the page's back button) */
   /* the Now Playing card opposite the note, clear of the gear: small and on its side, the cover beside the song */
+  .desk-np .np-year { display: none; }   /* (a small card: the album's name whole, rather than cut for its year) */
   .desk-np { left: auto; right: 50px; top: 3cqh; width: 19cqh; display: flex; gap: .9cqh; align-items: center; padding: .8cqh; rotate: 2deg; box-sizing: border-box; }
   .desk-np .np-art { flex: 0 0 6.4cqh; width: 6.4cqh; }
   .desk-np .np-text { flex: 1; margin-top: 0; }
@@ -354,6 +356,7 @@
   .desk-journal .j-title { left: var(--pad); right: var(--pad); top: var(--pad); font-size: max(13px, 3.1cqh); line-height: calc(var(--lh) * .8); }
   .desk-journal .j-title small { margin-top: 0; }
   .desk-journal .j-lines { left: var(--pad); top: calc(var(--pad) + var(--lh) * 1.6); width: calc(100% - var(--pad) * 2); column-gap: calc(var(--pad) * 2); height: calc(var(--lh) * 3); font-size: max(12.5px, 2.9cqh); line-height: var(--lh); }
+  .desk-np .np-year { display: none; }   /* (a small card: the album's name whole, rather than cut for its year) */
   .desk-np { left: max(20px, 3cqh); top: auto; bottom: max(14px, 4cqh); width: min(24cqh, 26cqw); padding: max(6px, 1.2cqh); rotate: 2deg; }
   .desk-np small { font-size: max(8px, 1.5cqh); } .desk-np b { font-size: max(13px, 3cqh); } .desk-np span { font-size: max(9.5px, 1.9cqh); }
   .desk-np .np-format, .desk-np .np-format b { font-size: max(9px, 1.7cqh); }

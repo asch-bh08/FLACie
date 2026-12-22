@@ -30,6 +30,7 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
     await expect(a.getByRole('button', { name: 'Create' })).toBeEnabled({ timeout: 1500 }); }).toPass({ timeout: 30_000 });
   await a.getByRole('button', { name: 'Create' }).click();
   await a.waitForURL(/\/playlist\//, { timeout: 15_000 }); await expect(a.locator('h1, h2').filter({ hasText: name }).first()).toBeVisible();   // Create opens it
+  await a.waitForTimeout(600); await a.screenshot({ path: 'test-results/share-page.png' });
   // Share is a page button of its own beside Radio (2e4), no longer in More
   await a.getByRole('button', { name: 'Share', exact: true }).first().click();
   const sheet = a.getByTestId('share-playlist');
@@ -59,5 +60,13 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
   // Escape-free close: a tap on the backdrop
   await a.locator('.shr-back').click({ position: { x: 5, y: 5 } });
   await expect(a.getByTestId('share-playlist')).toHaveCount(0);
+  // Rename from More opens the name at once, and keeps the new one
+  await a.setViewportSize({ width: 1440, height: 900 });
+  await a.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+  await a.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Rename' }).click();
+  const box = a.locator('.pl-hero').getByRole('textbox');
+  await expect(box).toBeVisible({ timeout: 5000 });
+  await box.fill(name + ' two'); await box.press('Enter');
+  await expect(a.locator('.pl-hero h1')).toHaveText(name + ' two');
   void id; void lists;
 });

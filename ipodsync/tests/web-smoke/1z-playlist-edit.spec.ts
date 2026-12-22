@@ -20,6 +20,11 @@ async function live(page: Page, url: string) {
   await ws; await page.waitForTimeout(800);
 }
 
+async function openEdit(page: Page) {
+  await page.locator('.pl-hero').getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
+}
+
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { width: 1440, height: 900 }]] as const) {
@@ -43,10 +48,9 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       await expect(page.locator('.toast')).toContainText('Added');
     }
 
-    // Edit is in the page buttons' More, on a phone as on a PC (1j7, 14 Dec: Play, Shuffle, Radio, Download, More)
+    // Edit is in the page buttons' More, on every size
     await live(page, listUrl);
-    await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
-    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await openEdit(page);
     await page.waitForURL(/\/edit$/);
     await expect(page.getByRole('heading', { name: 'Edit playlist' })).toBeVisible();
     const titles = () => page.locator('.pe-list .track-title').allInnerTexts().then((a) => a.map((x) => x.trim()));
@@ -107,8 +111,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     await expect.poll(() => page.locator('.pl-main > ol.tracks .track-title').allInnerTexts().then((a) => a.map((x) => x.trim())), { timeout: 20_000 }).toEqual(['Lab 3', 'Lab 2', 'Lab 1']);
 
     // Delete asks first, then goes to the playlists
-    await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
-    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await openEdit(page);
     await page.waitForURL(/\/edit$/);
     await page.getByRole('button', { name: 'Delete playlist' }).click();
     await page.getByRole('button', { name: 'Keep it' }).click();

@@ -67,4 +67,24 @@ public class IpodContentTests
         Assert.Equal("0:00", IpodContent.Time(-5)); Assert.Equal("3:07", IpodContent.Time(187)); Assert.Equal("1:01:01", IpodContent.Time(3661));
         Assert.Equal("1 song", IpodContent.Count(1)); Assert.Equal("0 songs", IpodContent.Count(0)); Assert.Equal("12 songs", IpodContent.Count(12));
     }
+
+    [Fact] public void ThePlaylistsMenuStartsWithTheListsFLACieKeeps()
+    {
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "ash", "T"), null);
+        Assert.Empty(IpodContent.PlaylistGroups(s));   // nothing yet: no empty lists
+        s.AddDownloaded([T("Old", "Ann", "First") with { AddedMs = 10 }, T("New", "Ann", "First") with { AddedMs = 20 }]);
+        s.ToggleFavorite(s.Library.Songs.First(t => t.Title == "Old"));
+        s.ReplacePlaylistTracks(s.PlaylistNamed("Mine").Id, s.Library.Songs);
+        var g = IpodContent.PlaylistGroups(s);
+        Assert.Equal(["Liked songs", "Recently added", "Mine"], g.Select(x => x.Name).ToArray());
+        Assert.Equal(["Old"], g[0].Tracks.Select(t => t.Title).ToArray()); Assert.Equal(["New", "Old"], g[1].Tracks.Select(t => t.Title).ToArray());
+    }
+
+    [Fact] public void TheLineBeingSungAndTheBigLetter()
+    {
+        var l = new Lyrics([new(1000, "a"), new(2000, "b")], true, "x");
+        Assert.Equal(-1, IpodContent.LyricAt(l, 500)); Assert.Equal(0, IpodContent.LyricAt(l, 1000)); Assert.Equal(1, IpodContent.LyricAt(l, 99999));
+        Assert.Equal(-1, IpodContent.LyricAt(l with { Synced = false }, 99999));
+        Assert.Equal("B", IpodContent.Letter("\"...baby\"")); Assert.Equal("#", IpodContent.Letter("99 Problems")); Assert.Null(IpodContent.Letter("..."));
+    }
 }

@@ -132,6 +132,7 @@ else
                 <li><b>Select</b>: click the middle, or Enter. <b>Back</b>: MENU, or Esc.</li>
                 <li><b>Next / previous</b>: the sides of the ring or the left/right keys; hold to seek.</li>
                 <li><b>Play / pause</b>: the bottom of the ring, or Space.</li>
+                <li>On <b>Now Playing</b> the middle goes round: volume, place in the song, stars, lyrics.</li>
                 <li>Everything is also in <b>Settings</b> on the player itself.</li>
             </ul>
             <p class="ipod-blurb">@model.Name · @model.Year. @model.Blurb</p>
@@ -240,6 +241,7 @@ else
                     }
                     @if (nav.Rows.Count == 0) { <li class="empty">@(Lib.Songs.Count == 0 ? "Loading…" : "Nothing here")</li> }
                 </ul>
+                @if (letter is { } big) { <div class="lcd-letter" data-testid="ipod-letter" aria-hidden="true">@big</div> }
                 @if (nav.Thumb is { } th) { <div class="lcd-scroll"><i style="top:@Pc(th.Start)%;height:@Pc(th.Length)%"></i></div> }
             </div>
             @if (split) { @Pane() }
@@ -291,6 +293,16 @@ else
 
     RenderFragment NowPlaying(Track t) => @<text>
         @Header("Now Playing", tall && Fam == IpodFamily.Nano && Player.Queue.Count > 1 ? (Player.Index + 1) + " of " + Player.Queue.Count : null)
+        @if (lyricsOn && deskLyrics is { } ly)
+        {
+            @* the lyrics, as the iPod's own Now Playing had them: the line before, the one being sung, what comes next; the wheel moves through them *@
+            var at = IpodContent.LyricAt(ly, Player.Position * 1000); var top = LyricTop(ly);
+            <div class="lnp-ly" data-testid="ipod-lyrics">
+                @for (var i = top; i < Math.Min(ly.Lines.Count, top + 12); i++) { <p @key="(deskLyricsFor, i)" class="@(i == at ? "on" : "")">@(ly.Lines[i].Text.Length > 0 ? ly.Lines[i].Text : "♪")</p> }
+            </div>
+        }
+        else
+        {
         <div class="lnp" data-testid="ipod-np">
             <div class="lnp-art"><Cover ArtKey="@(t.ArtKey)" Class="lcd-art" /></div>
             <div class="lnp-meta">
@@ -313,6 +325,7 @@ else
                 </div>
             }
         </div>
+        }
     </text>;
 
     // ---------------------------------------------------------------- state
@@ -444,7 +457,7 @@ else
     /// <summary>The journal's lyrics follow the song; an answer for a song that is no longer playing is dropped.</summary>
     async Task DeskLyricsFollow()
     {
-        if (!(desk || retro) || Player.Current is not { } t || t.Path == deskLyricsFor) return;
+        if (!(desk || retro || showNow) || Player.Current is not { } t || t.Path == deskLyricsFor) return;
         deskLyricsFor = t.Path; deskLyrics = null;
         Lyrics? got = null;
         try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception) { }
@@ -613,7 +626,7 @@ else
         nav.Push(title, rows, kind); tracks.Add(ts); groups.Add(gs);
     }
 
-    IReadOnlyList<Group> PlaylistGroups() => Session.Playlists.Select(p => { var ts = Session.Resolve(p.Entries); return new Group(p.Name, ts, ts.Select(t => t.ArtKey).FirstOrDefault(a => a is not null)); }).ToList();
+    IReadOnlyList<Group> PlaylistGroups() => IpodContent.PlaylistGroups(Session);
 
     IpodPlayback PlaybackInfo => IpodActions.Info(Player, prefs, Lib, Session.Playlists.Count);
 
@@ -669,12 +682,40 @@ else
     {
         if (showNow)
         {
+            if (lyricsOn) { MoveLyrics(n); Feedback("tick"); await InvokeAsync(StateHasChanged); return; }
+            if (npMode == 3) npMode = 0;   // (this song has no lyrics)
             if (npMode == 0) { var cap = prefs.VolumeLimit / 100.0; await Player.SetVolumeAsync(Math.Clamp(Player.Volume + n / 32.0, 0, cap)); }
             else if (npMode == 1) await Player.SkipByAsync(n * Math.Max(1, Player.Duration / 120.0));
             else if (Player.Current is { } cur) Rate(cur, Math.Clamp(Session.Rating(cur) + n, 0, 5));
             Feedback("tick"); Hud(); await InvokeAsync(StateHasChanged); return;
         }
-        if (nav.Turn(n)) { Feedback("tick"); await InvokeAsync(StateHasChanged); }
+        if (nav.Turn(n)) { ShowLetter(n); Feedback("tick"); await InvokeAsync(StateHasChanged); }
+    }
+
+    // ---- the lyrics on Now Playing: they follow the song; moved by the wheel they stay where they were put for a few seconds (lyrics without times: until the next song)
+    int lyricMove; string? lyricMoveFor; DateTime lyricMoved;
+    bool HasLyrics => Player.Current is { } t && deskLyricsFor == t.Path && deskLyrics is { Lines.Count: > 0 };
+    bool lyricsOn => npMode == 3 && HasLyrics;
+    int LyricTop(Lyrics l)
+    {
+        if (lyricMoveFor != deskLyricsFor || (l.Synced && (DateTime.UtcNow - lyricMoved).TotalSeconds > 4)) lyricMove = 0;
+        return Math.Clamp(Math.Max(0, IpodContent.LyricAt(l, Player.Position * 1000) - 1) + lyricMove, 0, Math.Max(0, l.Lines.Count - 1));
+    }
+    void MoveLyrics(int n)
+    {
+        var l = deskLyrics!; var now = LyricTop(l); var follow = now - lyricMove;
+        lyricMove = Math.Clamp(now + n, 0, l.Lines.Count - 1) - follow; lyricMoveFor = deskLyricsFor; lyricMoved = DateTime.UtcNow;
+    }
+
+    // ---- the big letter while the wheel runs through a long list of names, as the last classics showed it
+    string? letter; int turnRun; DateTime turnedAt; CancellationTokenSource? letterCts;
+    void ShowLetter(int n)
+    {
+        var now = DateTime.UtcNow; turnRun = (now - turnedAt).TotalMilliseconds < 400 ? turnRun + Math.Abs(n) : Math.Abs(n); turnedAt = now;
+        if (!IsArtKind || nav.Rows.Count < 40 || turnRun < 10 || nav.Current is not { } row || row.Id == "t:shuffle") return;
+        letter = IpodContent.Letter(row.Label);
+        letterCts?.Cancel(); letterCts = new(); var tok = letterCts.Token;
+        _ = Task.Delay(700, tok).ContinueWith(t => { if (!t.IsCanceled) InvokeAsync(() => { letter = null; StateHasChanged(); }); });
     }
 
     void Hud()
@@ -739,7 +780,8 @@ else
     {
         if (tool == "stopwatch") { WatchToggle(); return; }
         if (tool != "") return;
-        if (showNow) { npMode = (npMode + 1) % 3; Hud(); return; }
+        // volume, place in the song, stars, and the lyrics when the song has them
+        if (showNow) { npMode = npMode == 2 && HasLyrics ? 3 : npMode >= 2 ? 0 : npMode + 1; lyricMove = 0; Hud(); return; }
         var row = nav.Current; if (row is null) return;
         var id = row.Id;
         if (id.StartsWith("cyc:")) { await CycleSetting(id[4..]); return; }
@@ -866,7 +908,7 @@ else
     public async ValueTask DisposeAsync()
     {
         Player.Changed -= SongArrived;
-        hudCts?.Cancel(); ticker?.Dispose(); watchTimer?.Dispose();
+        hudCts?.Cancel(); letterCts?.Cancel(); ticker?.Dispose(); watchTimer?.Dispose();
         try { await Js.InvokeVoidAsync("flacie.ipodDispose"); } catch (Exception) { }
         self?.Dispose();
     }

@@ -21,9 +21,9 @@ const whisper = http.createServer((req, res) => {
 
 test.beforeAll(async () => {
   // lyrics made in an earlier run are kept by the server (data/lyrics/*.made): without clearing them it answers from them and never asks Whisper
-  const made = path.join('.pub-smoke', '.data-smoke', 'lyrics');
+  const made = path.join('.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'lyrics');
   if (fs.existsSync(made)) for (const f of fs.readdirSync(made)) if (f.endsWith('.made')) fs.rmSync(path.join(made, f));
-  await new Promise<void>((ok) => whisper.listen(8201, '127.0.0.1', ok));
+  await new Promise<void>((ok) => whisper.listen(Number(process.env.WHISPER_PORT || 8201), '127.0.0.1', ok));
   const ids = Array.from({ length: 400 }, (_, i) => 's' + (i + 1)).join(',');
   await fetch(`http://127.0.0.1:${MOCK}/__nolyrics?ids=${ids}`);
 });

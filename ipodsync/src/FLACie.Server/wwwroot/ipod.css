@@ -69,6 +69,16 @@
 .lnp-meta { display: flex; flex-direction: column; min-width: 0; }
 .lnp-meta b, .lnp-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lnp-hud { left: 0; right: 0; }
+/* the lyrics on Now Playing (the middle button's fourth stop), under the title bar */
+.lnp-ly { position: absolute; inset: 26px 0 0; padding: 8px 12px 0; overflow: hidden; text-align: center; font-size: 14px; line-height: 1.3; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.lnp-ly p { margin: 0 0 8px; opacity: .55; overflow-wrap: anywhere; }
+.lnp-ly p.on { opacity: 1; font-weight: 700; }
+.fam-mono .lnp-ly { inset: 19px 0 0; padding: 0 4px; font-size: 16px; line-height: 16px; max-height: 96px; -webkit-mask-image: none; mask-image: none; }
+.fam-mono .lnp-ly p { margin: 0; opacity: 1; }
+.fam-mono .lnp-ly p.on { font-weight: 400; background: var(--ink); color: var(--lcd); }
+/* the big letter while the wheel runs through a long list */
+.lcd-letter { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; display: grid; place-items: center; border-radius: 10px; background: rgba(20,22,28,.78); color: #fff; font-size: 40px; font-weight: 700; z-index: 3; }
+.fam-mono .lcd-letter { width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 0; background: var(--ink); color: var(--lcd); font-size: 32px; font-weight: 400; }
 .lnp-bar { position: relative; height: 10px; overflow: hidden; }
 .lnp-bar i { display: block; height: 100%; }
 .lnp-bar .knob, .lnp-bar u.knob { position: absolute; }
@@ -235,7 +245,7 @@
 .dock-cover { width: 58%; margin: 0 auto; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #22252c; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 .dock-cover .cover, .dock-art { width: 100%; height: 100%; border-radius: 0; }
 .dock-meta { display: flex; flex-direction: column; margin-top: 6px; min-width: 0; }
-.dock-meta b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dock-meta span { color: #cfd3dc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dock-meta small { color: #8e94a1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-meta b { font-size: 15px; overflow-wrap: anywhere; } .dock-meta span { color: #cfd3dc; overflow-wrap: anywhere; } .dock-meta small { color: #8e94a1; overflow-wrap: anywhere; }
 .dock-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; margin-top: 4px; } .dock-bar i { display: block; height: 100%; background: #4a9bff; }
 .dock-times { display: flex; justify-content: space-between; font-size: 11px; color: #8e94a1; }
 .dock-ctl { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 2px; }

@@ -82,6 +82,9 @@ object HomeTop {
         else -> null
     }
 
+    /** One of the pick's buttons: [full] wide, or an even share of [room] where they would not all fit on the row (3z8). */
+    fun actionWidth(room: Int, count: Int, gap: Int, full: Int): Int = if (count <= 0) full else minOf(full, (room - (count - 1) * gap) / count).coerceAtLeast(0)
+
     /** The grid's columns: two on a phone, three from 560 dp (a Fold open, a tablet). */
     /** The random picks across, as the web's .htri-tiles (owner, 19 Dec, 2i7): three on a phone; from 761 wide (the Fold open, a tablet) as many
      *  as fit at 130 wide with 12 between them. */

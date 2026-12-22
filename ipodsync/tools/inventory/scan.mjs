@@ -144,7 +144,7 @@ export function server() {
   const endpoints = [], jobs = [];
   for (const f of files('ipodsync/src/FLACie.Server', ['.cs'])) {
     const s = bare(read(f));
-    for (const m of s.matchAll(/\bMap(Get|Post|Put|Delete|Hub|Methods)(?:<\w+>)?\(\s*"([^"]+)"/g)) endpoints.push({ verb: m[1].toUpperCase(), url: m[2], file: f, line: lineAt(s, m.index) });
+    for (const m of s.matchAll(/\bMap(Get|Post|Put|Delete|Hub|Methods)(?:<\w+>)?\(\s*"([^"]+)"(?!\s*\+)/g)) endpoints.push({ verb: m[1].toUpperCase(), url: m[2], file: f, line: lineAt(s, m.index) });
     for (const m of s.matchAll(/class (\w+)[^{;]*?:\s*(?:[\w<>, ]*\b)?BackgroundService\b/g)) jobs.push({ name: m[1], file: f, line: lineAt(s, m.index) });
   }
   return { endpoints, jobs };

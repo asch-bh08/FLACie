@@ -25,18 +25,18 @@ test("Blazor's own script comes compressed, and the app's styles and scripts are
   const health = await request.get('/healthz', { headers: { 'Accept-Encoding': 'br, gzip' } });
   expect(health.headers()['content-encoding'] ?? '').toBe('');
   await signIn(page);
-  // the web fonts' sheet is one of the app's kept files (it used to be asked for again on every page load, holding the page up)
-  const fontsHref = await page.locator('link[rel=stylesheet][href*="fonts/ls/"]').getAttribute('href');
-  expect(fontsHref).toMatch(/fonts\/ls\/fonts\.[a-z0-9]{10}\.css$/);
-  const fontsCss = await request.get('/' + fontsHref);
-  expect(fontsCss.headers()['cache-control']).toContain('immutable');
-  // ... and its fonts still load from beside it
+  // the web fonts' rules come in the app's first joined sheet, kept for good (they used to be asked for again on every page load, holding the page up)
+  const first = await page.locator('link[rel=stylesheet]').first().getAttribute('href');
+  const sheet = await request.get('/' + first);
+  expect(await sheet.text()).toMatch(/@font-face[^}]*Archivo/);
+  expect(sheet.headers()['cache-control']).toContain('immutable');
+  // ... and its fonts still load
   await expect.poll(() => page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => /Archivo/.test(f.family) && f.status === 'loaded'); })).toBe(true);
   const files: { url: string; enc: string; cache: string }[] = [];
   page.on('response', (r) => { if (/\/[a-z-]+\.[a-z0-9]{10}\.(css|js)$/.test(r.url())) files.push({ url: r.url(), enc: r.headers()['content-encoding'] || '', cache: r.headers()['cache-control'] || '' }); });
   await page.reload();
   await page.waitForLoadState('load');
-  expect(files.length).toBeGreaterThan(10);
+  expect(files.length).toBeGreaterThan(3);   // (few: the stylesheets are joined, 3y7)
   for (const f of files) {
     expect(f.cache, f.url).toContain('immutable');
   }

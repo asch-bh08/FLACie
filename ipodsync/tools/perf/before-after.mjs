@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const DIRS = { before: arg('before'), after: arg('after') }, ROUNDS = Number(arg('rounds', 4)), ITEMS = Number(arg('items', 13000)), OUT = arg('out', 'before-after.json'), START = process.argv.includes('--starts');   // --starts: only the library, tap and skip times
@@ -23,7 +24,7 @@ async function round(which, n) {
   const attempt = async (k, f) => { try { await f(); } catch (e) { console.log(`  ${which} ${n}: ${k}: ${String(e.message).split('\n')[0].slice(0, 140)}`); } };
   const data = fs.mkdtempSync('/tmp/flacie-');
   const mock = spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore' });
-  await up(`${MOCK}/System/Info/Public`);
+  await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   const env = { ...process.env, ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50',
     FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' };

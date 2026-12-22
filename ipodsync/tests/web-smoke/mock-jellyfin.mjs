@@ -448,4 +448,6 @@ http
     const gone = () => jamSocks.get(token)?.delete(sock);
     sock.on('data', () => { /* the client's keep-alives are not answered */ }); sock.on('close', gone); sock.on('error', gone);
   })
-  .listen(PORT, '127.0.0.1', () => console.log(`mock jellyfin on ${PORT}`));
+  .listen(PORT, '127.0.0.1', () => console.log(`mock jellyfin on ${PORT}`))
+  // as Jellyfin's own (130 s): Node's 5 s hung up just as a sign-in or a heart went out, and that test failed
+  .keepAliveTimeout = 130_000;

@@ -30,7 +30,7 @@ export const FEATURES = {
     ['Signal path', 'What happens to the sound between the file and your ears', 'api:/api/stream/why', 'SignalUi:What this means'],
     ['Up next', 'See, move and remove what is coming, put a song on top, save it as a playlist', 'NowPlaying:Save the queue as a playlist', 'UpNextDrawer:Save the queue as a playlist + screen:Queue'],
     ['One or two columns', 'Swap sides or show one column', 'NowPlaying:Swap sides', 'LivingSleeve:"Side by side'],
-    ['Look and feel', 'Cover styles, colours, animations', 'Settings:Reset look and feel + api:/', 'SettingsUi:"Reset look and feel + MotionPicks: '],
+    ['Look and feel', 'Cover styles, colours, animations', 'Settings:Reset look and feel', 'SettingsUi:"Reset look and feel + MotionPicks: '],
   ],
   'Home and suggestions': [
     ['Home', 'Quick picks, new picks, your mixes, recently added', 'page:/ + api:/api/recommend/home', 'screen:Home + ForYouUi: + HomeTopUi:"New picks'],

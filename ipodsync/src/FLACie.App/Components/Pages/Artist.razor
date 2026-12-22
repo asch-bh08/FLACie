@@ -19,7 +19,7 @@ else
         <div class="detail-text">
             <h1 class="k-title">@Title(a.Name)</h1>
             <p class="detail-facts"><KindMark Kind="Artist" Mark="artists" />@Facts(a.Tracks, albums.Count)</p>
-            <PageButtons SaveWord="Save all their songs" Songs="a.Tracks" Context="@a.Name" RadioFrom="@a.Name" Have="a.Tracks.Count" Of="a.Tracks.Count" />
+            <PageButtons Changed="StateHasChanged" SaveWord="Save all their songs" Songs="a.Tracks" Context="@a.Name" RadioFrom="@a.Name" Have="a.Tracks.Count" Of="a.Tracks.Count" />
         </div>
     </header>
     <h2 class="section"><i>Albums</i></h2>

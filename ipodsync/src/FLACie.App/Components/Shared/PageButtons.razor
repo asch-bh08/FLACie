@@ -12,7 +12,7 @@
     @* no Download button: every song is there or comes down by itself (owner, 15 Dec: "…") *@
     @* Share in the room that was empty before More, as on the phone (owner, 18 Dec, 2e4: "…") *@
 @if (!Plain) {
-    <button class="pb-sq" @onclick='() => OnShare is not null ? OnShare() : Sharing.ShareAsync(Session, "playlist", Context, Songs)' aria-label="Share" title="Share"><Icon Name="share" Size="22" /><i>Share</i></button>
+    <button class="pb-sq" @onclick="Share" aria-label="Share" title="Share"><Icon Name="share" Size="22" /><i>Share</i></button>
 }
     <span class="pb-more">
         <button class="@($"pb-sq {(open ? "on" : "")}")" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /><i>More</i></button>
@@ -65,6 +65,9 @@
     </span>
 </div>
 @code {
+    /// <summary>After any of the page's own choices has run: the page draws itself again (<c>StateHasChanged</c>). A plain function given to a child does not do
+    /// that by itself: the DJ choice kept its old word and Share's sheet stayed shut until something else drew the page.</summary>
+    [Parameter, EditorRequired] public EventCallback Changed { get; set; }
     /// <summary>A page's own Share (a playlist's: Make public and people, 2d1); else Share sends a link.</summary>
     [Parameter] public Func<Task>? OnShare { get; set; }
     /// <summary>The words of More's "save every song to this computer" (2e5): Save whole playlist, Save album...</summary>
@@ -115,13 +118,18 @@
     static string Ring(int have, int of) => (Math.Clamp(have / (double)of, 0, 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     void Toggle() { open = !open; picking = false; asking = null; }
     void Key(KeyboardEventArgs e) { if (e.Key == "Escape") { open = false; picking = false; asking = null; } }
-    async Task Close(Func<Task> then) { open = false; picking = false; asking = null; await then(); }
+    async Task Close(Func<Task> then) { open = false; picking = false; asking = null; await then(); await Changed.InvokeAsync(); }
+    async Task Share()
+    {
+        if (OnShare is null) { await Sharing.ShareAsync(Session, "playlist", Context, Songs); return; }
+        await OnShare(); await Changed.InvokeAsync();
+    }
     async Task Run(Item it, bool sure)
     {
         if (it.Ask is not null && !sure) { asking = it; return; }
         await Close(it.Do);
     }
-    async Task Fetch() { if (OnDownload is { } d) await d(); }
+    async Task Fetch() { if (OnDownload is { } d) { await d(); await Changed.InvokeAsync(); } }
     Task PlayNext()
     {
         // the first song plays next, the rest straight after it, in order

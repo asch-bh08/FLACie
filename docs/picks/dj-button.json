@@ -1,0 +1,39 @@
+{
+ "id": "dj-button",
+ "item": "3s6",
+ "title": "The floating DJ button",
+ "question": "How should the DJ button sit on the page? Every version has the same options when you hold it, on phone and web.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Edge tab",
+   "what": "A slim tab on the edge of the screen. One tap slides the button out, a second tap opens the DJ. It slides back after 4 seconds.",
+   "mockup": "docs/mockups/dj-button/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Quiet button",
+   "what": "The same button in the same place, smaller. It shrinks and fades while you scroll or leave it alone, and wakes when you touch it.",
+   "mockup": "docs/mockups/dj-button/b.html"
+  },
+  {
+   "key": "C",
+   "name": "In the player bar",
+   "what": "Nothing floats. The DJ is a button in the bar at the bottom, beside play and next.",
+   "mockup": "docs/mockups/dj-button/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Beside the page title",
+   "what": "Nothing floats. The DJ sits at the top of the page beside your picture, and scrolls away with the title.",
+   "mockup": "docs/mockups/dj-button/d.html"
+  },
+  {
+   "key": "E",
+   "name": "A dot",
+   "what": "A small coloured dot on the edge. Tap it and the DJ grows out of it, ready to type. Closed, it is a dot again.",
+   "mockup": "docs/mockups/dj-button/e.html"
+  }
+ ],
+ "recommend": "B"
+}

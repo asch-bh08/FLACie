@@ -66,13 +66,17 @@ public sealed class UserSession
     /// <summary>Where this account's last library is kept (set by the server), so a restart shows it at once while the fresh one loads.</summary>
     public string? CachePath { get; set; }
 
+    /// <summary>The libraries of the other accounts signed in on this server (set by the server): a song they have too is kept in memory once.</summary>
+    public Func<IEnumerable<Library>>? OtherLibraries { get; set; }
+    IReadOnlyList<Library> Others => [Library, .. OtherLibraries?.Invoke() ?? []];
+
     void LoadCache()
     {
         if (CachePath is null || Library.Songs.Count > 0 || !File.Exists(CachePath)) return;
         try
         {
-            var list = System.Text.Json.JsonSerializer.Deserialize<List<Track>>(File.ReadAllText(CachePath));
-            if (list is { Count: > 0 }) { Rebuild(_ => new Library(list)); Changed?.Invoke(); }
+            List<Track>? list; using (var f = File.OpenRead(CachePath)) list = System.Text.Json.JsonSerializer.Deserialize<List<Track>>(f);
+            if (list is { Count: > 0 }) { list = Library.Share(list, Others); Rebuild(_ => new Library(list)); Changed?.Invoke(); }
         }
         catch (Exception) { }
     }
@@ -84,7 +88,7 @@ public sealed class UserSession
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
             var tmp = CachePath + ".tmp";
-            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(Library.All.Where(t => t.Source != TrackSource.Cloud).ToList()));
+            using (var f = File.Create(tmp)) System.Text.Json.JsonSerializer.Serialize(f, Library.All.Where(t => t.Source != TrackSource.Cloud));
             File.Move(tmp, CachePath, true);
             // the cursor and the set of Jellyfin ids it covers travel with the library: after a restart only what changed since is asked for
             if (SyncCursor is { } cur && CursorFile is { } cfile) SafeFile.Write(cfile, cur);
@@ -183,7 +187,7 @@ public sealed class UserSession
                 try { nasTracks = await Task.Run(() => NasClient.Scan(na), ct); }
                 catch (Exception e) { Problem = (Problem is null ? "" : Problem + " · ") + $"NAS: {e.Message}"; nasFailed = true; }
             // a failed fetch must not replace the library kept from last time with nothing
-            if (!(jfTracks.Count == 0 && nasTracks.Count == 0 && Problem is not null && Library.Songs.Count > 0)) Rebuild(old => Fresh(old, jfTracks, jfFailed, nasTracks, nasFailed));
+            if (!(jfTracks.Count == 0 && nasTracks.Count == 0 && Problem is not null && Library.Songs.Count > 0)) Rebuild(old => Fresh(old, jfTracks, jfFailed, nasTracks, nasFailed, Others));
             LoadedAt = DateTime.UtcNow; SaveCache();
             // (the play counts for the Quick picks are read by the Home page when it is opened, not here: two big requests nobody may ever need)
             if (StripQualityTags()) try { await SaveAsync(jf, ct); } catch (Exception) { }
@@ -194,10 +198,10 @@ public sealed class UserSession
 
     /// <summary>The library after a load. A source that could not be read just now keeps the songs it had: with Jellyfin and the music drive both, one of them
     /// away for a minute took all its songs out of the library (and the import sweep would fetch them again as missing).</summary>
-    public static Library Fresh(Library old, IReadOnlyList<Track> jellyfin, bool jellyfinFailed, IReadOnlyList<Track> nas, bool nasFailed)
+    public static Library Fresh(Library old, IReadOnlyList<Track> jellyfin, bool jellyfinFailed, IReadOnlyList<Track> nas, bool nasFailed, IReadOnlyList<Library>? others = null)
     {
         List<Track> Kept(TrackSource source) => old.All.Where(t => t.Source == source).ToList();
-        return Library.Merge(jellyfinFailed ? Kept(TrackSource.Jellyfin) : jellyfin, nasFailed ? Kept(TrackSource.Nas) : nas);
+        return Library.Merge(jellyfinFailed ? Kept(TrackSource.Jellyfin) : jellyfin, nasFailed ? Kept(TrackSource.Nas) : nas, others);
     }
 
     /// <summary>Where each song's real audio facts (from the library listing) are handed to, normally the server's format index.</summary>
@@ -255,7 +259,7 @@ public sealed class UserSession
         {
             var jfNow = l.All.Where(t => t.Source == TrackSource.Jellyfin && !drop.Contains(Norm(t.JellyfinId))).Concat(changed).ToList();
             var nas = l.All.Where(t => t.Source == TrackSource.Nas).ToList();
-            return Library.Merge(jfNow, nas);
+            return Library.Merge(jfNow, nas, Others);
         });
         if (knownIds is { } ids) { ids.ExceptWith(gone); foreach (var t in changed) { var n = Norm(t.JellyfinId); if (n.Length > 0) ids.Add(n); } }
         Changed?.Invoke();

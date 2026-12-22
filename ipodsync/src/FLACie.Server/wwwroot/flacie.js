@@ -3866,6 +3866,50 @@ addEventListener("input", (e) => {
 // 2e5: a page's songs saved to this computer: the browser downloads the zip the server sends (GET /api/save/{token}), the page stays as it is
 window.flacieSaveFile = (url) => { const a = document.createElement('a'); a.href = url; a.download = ''; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); };
 
+// The DJ button itself (3s6, 22 Dec): quiet 2.5 s after the last touch and while the page scrolls, awake again when touched; held for .45 s (or a right
+// click) it asks for its options. What was chosen (off, hidden until midnight, the left side) is kept in this browser.
+flacie.djBtn = (() => {
+  const KEY = "flacie.djbtn", root = document.documentElement;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { return {}; } };
+  const shown = (p = read()) => !p.off && !(p.until > Date.now());
+  const apply = () => { const p = read(); root.classList.toggle("djb-off", !shown(p)); root.classList.toggle("djb-left", !!p.left); };
+  const save = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { } apply(); };
+  apply(); document.addEventListener("visibilitychange", apply);   // (hidden until tomorrow: back when the page is looked at the next day)
+  const bound = new WeakMap();
+  const bind = (el, net) => {
+    if (!el || bound.has(el)) return false;
+    const stop = new AbortController(), on = (t, e, f, o) => t.addEventListener(e, f, { signal: stop.signal, ...o });
+    const tell = (m) => net.invokeMethodAsync(m).catch(() => { });
+    let idle, hold, held = false;
+    const quiet = () => { clearTimeout(idle); el.dataset.idle = ""; };
+    const wake = () => { clearTimeout(idle); delete el.dataset.idle; idle = setTimeout(quiet, 2500); };
+    const btn = (e) => e.target.closest(".djh-btn");
+    on(el, "pointerdown", (e) => { wake(); held = false; clearTimeout(hold); if (btn(e) && e.button === 0) hold = setTimeout(() => { held = true; tell("Held"); }, 450); });
+    for (const n of ["pointerup", "pointercancel", "pointerleave"]) on(el, n, () => clearTimeout(hold));
+    for (const n of ["pointerenter", "pointerleave", "focusin", "focusout"]) on(el, n, wake);
+    on(el, "contextmenu", (e) => { if (!btn(e)) return; e.preventDefault(); clearTimeout(hold); if (!held) tell("Held"); });
+    // the lift after a hold is not a press
+    on(el, "click", (e) => { if (held && btn(e)) { held = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
+    on(document, "scroll", quiet, { capture: true, passive: true });
+    on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.querySelector(".djh-menu")) tell("Shut"); }, { capture: true });
+    on(document, "keydown", (e) => { if (e.key === "Escape" && el.querySelector(".djh-menu")) tell("Shut"); });
+    bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); }); wake();
+    const p = read(); if (p.tip || !shown(p)) return false;
+    save({ ...p, tip: true }); setTimeout(() => tell("TipSeen"), 7000); return true;
+  };
+  return {
+    bind, gone: (el) => { bound.get(el)?.(); bound.delete(el); }, shown: () => shown(),
+    set: (what) => {
+      const p = read();
+      if (what === "hide") { const d = new Date(); p.until = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
+      else if (what === "off") p.off = true;
+      else if (what === "side") p.left = !p.left;
+      else { delete p.off; delete p.until; }
+      save(p);
+    },
+  };
+})();
+
 // The DJ helper's light (owner, 18 Dec, 2g5/2g8): the page dims, and a soft rounded light glides from the DJ button to the button asked about, with a
 // label by it. It waits a moment for a page that is still coming in; a part of Now Playing opens the player first. null clears it.
 flacie.djSpot = async (spot, label, page) => {

@@ -3,7 +3,23 @@
 @* The DJ helper (owner, 18 Dec, 2g5: "…"; 2g8: "…"). The DJ's headset in the corner of every page: ask how to do
    something, it answers in one line, goes to the page, dims the rest and a soft light glides from this button to the button you need, with a label.
    "Do it" is only there for small things (a sleep timer, listening); nothing that deletes or spends is ever done from here. *@
-<div class="djh @(open ? "open" : "")" data-testid="dj-helper">
+@* 3s6 (22 Dec, mockup B): the button is small and goes quiet while the page scrolls or it is left alone; holding it (or a right click) has its options:
+   hide it until tomorrow, the other side, what it can do, off (Settings has it back). flacie.js djBtn keeps the choices in this browser. *@
+<div class="djh @(open || menu ? "open" : "")" data-testid="dj-helper" @ref="root">
+    @if (tip && !open && !menu)
+    {
+        <p class="djh-tip" role="status"><b>This is your DJ</b> Ask it how to do anything in FLACie. Hold it to move or hide it.</p>
+    }
+    @if (menu)
+    {
+        <div class="djh-card djh-menu" role="menu" aria-label="Your DJ">
+            <h2>Your <i>DJ</i></h2>
+            <button type="button" role="menuitem" @onclick="HideToday">Hide it for now</button>
+            <button type="button" role="menuitem" @onclick="OtherSide">Move it to the other side</button>
+            <button type="button" role="menuitem" @onclick="WhatCan">What can it do?</button>
+            <button type="button" role="menuitem" @onclick="TurnOff">Turn it off</button>
+        </div>
+    }
     @if (open)
     {
         <div class="djh-card" role="dialog" aria-label="Ask the DJ how">
@@ -21,8 +37,8 @@
             }
         </div>
     }
-    <button type="button" class="djh-btn" data-help="dj-helper" aria-label="@(open ? "Close the DJ helper" : "Ask the DJ how")" title="Ask the DJ how" aria-expanded="@(open ? "true" : "false")" @onclick="Toggle">
-        <Icon Name="@(open ? "x" : "dj")" Size="24" />
+    <button type="button" class="djh-btn" data-help="dj-helper" aria-label="@(open || menu ? "Close the DJ helper" : "Ask the DJ how")" title="Ask the DJ how" aria-expanded="@(open || menu ? "true" : "false")" @onclick="Toggle">
+        <Icon Name="@(open || menu ? "x" : "dj")" Size="22" />
     </button>
 </div>
 
@@ -41,14 +57,45 @@
         _ => null,   // nowplaying: opened over the page, from the bar
     };
 
+    [Inject] Toasts Toast { get; set; } = default!;
+    ElementReference root;
+    DotNetObjectReference<DjHelper>? me;
+    bool menu, tip;
+
+    /// <summary>The button was held, or right-clicked (flacie.js).</summary>
+    [JSInvokable] public Task Held() { open = false; menu = true; tip = false; StateHasChanged(); return Task.CompletedTask; }
+    /// <summary>A press anywhere else, or Escape, while the options are up.</summary>
+    [JSInvokable] public Task Shut() { if (menu) { menu = false; StateHasChanged(); } return Task.CompletedTask; }
+    /// <summary>The first-time note has been up long enough.</summary>
+    [JSInvokable] public Task TipSeen() { if (tip) { tip = false; StateHasChanged(); } return Task.CompletedTask; }
+
+    async Task Save(string what) { menu = false; try { await Js.InvokeVoidAsync("flacie.djBtn.set", what); } catch (Exception) { } }
+    async Task HideToday() { await Save("hide"); Toast.Show("DJ hidden until tomorrow", "Undo", () => _ = Save("on")); }
+    async Task TurnOff() { await Save("off"); Toast.Show("DJ off. It is in Settings", "Undo", () => _ = Save("on")); }
+    Task OtherSide() => Save("side");
+    void WhatCan() { menu = false; open = true; focus = true; answer = DjGuide.Unknown; act = null; }
+
+    public override void Dispose()
+    {
+        try { _ = Js.InvokeVoidAsync("flacie.djBtn.gone", root); } catch (Exception) { }
+        me?.Dispose(); base.Dispose();
+    }
+
     void Toggle()
     {
+        tip = false;
+        if (menu) { menu = false; return; }
         open = !open; focus = open;
         if (!open) { answer = null; act = null; _ = Js.InvokeVoidAsync("flacie.djSpot", null, null, null); }
     }
 
     protected override async Task OnAfterRenderAsync(bool first)
     {
+        if (first)
+        {
+            me = DotNetObjectReference.Create(this);
+            try { if (await Js.InvokeAsync<bool>("flacie.djBtn.bind", root, me)) { tip = true; StateHasChanged(); } } catch (Exception) { }
+        }
         if (focus) { focus = false; try { await box.FocusAsync(); } catch (Exception) { } }
     }
 

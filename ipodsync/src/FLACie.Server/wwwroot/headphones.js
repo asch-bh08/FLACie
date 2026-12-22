@@ -51,6 +51,7 @@ window.hp = (() => {
     running = [];
     setMarker(null); status("Stopped"); document.querySelectorAll("[data-on]").forEach((b) => b.removeAttribute("data-on")); document.querySelectorAll(".hp-test.playing").forEach((r) => r.classList.remove("playing"));
     const dot = $("#hp-dot"); if (dot) dot.setAttribute("opacity", "0");
+    if (root) root.classList.remove("live", "single");
   }
 
   function status(t) { const s = $("#hp-status"); if (s) s.textContent = t; }
@@ -139,10 +140,6 @@ window.hp = (() => {
     },
     preset(btn) { setHz(+btn.dataset.hz); },
     nudge(btn) { setHz(hz * (+btn.dataset.mul || 1) + (+btn.dataset.add || 0)); },
-    tab(btn) {
-      root.querySelectorAll("[data-act=tab]").forEach((b) => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
-      root.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.to; });
-    },
     sweep(btn) {
       stop(); btn.dataset.on = "1";
       const from = +btn.dataset.from, to = +btn.dataset.to, secs = +btn.dataset.secs, c = audio();
@@ -216,9 +213,77 @@ window.hp = (() => {
       };
       move(); every(40, move);
     },
-    stop() { stop(); },
+    check(btn) { asked = []; ask(btn.dataset.check); },
+    answer(btn) {
+      const k = checking; if (!k) return;
+      asked.push(btn.textContent); const r = checks[k].hear(btn.textContent, heard);
+      if (r) finish(k, r); else ask(k);
+    },
+    stop() { stop(); closeSheet(); },
   };
   let live = null;
+
+  // ---- the report: four checks, one question at a time in the sheet; the answer stays on its line (docs/mockups/audio-test/d.html) ----
+  const LOW = [20, 25, 31, 40, 50, 63, 80, 100, 125], HIGH = [8000, 10000, 12000, 13000, 14000, 15000, 16000, 17000, 18000, 20000], STEP_MS = 1300;
+  const report = {};                                    // check -> [fine, what was heard]: kept while the app stays open
+  let checking = null, asked = [], heard = 0, opener = null;
+  const checks = {
+    sides: {
+      ask: "Which ear is it in?", answers: ["Left", "Both", "Right"],
+      play() { osc(440, "sine", asked.length ? "R" : "L"); },
+      hear() {
+        if (asked.length < 2) return null;
+        const w = asked.join();
+        return w === "Left,Right" ? [true, "Left and right are correct"] : w === "Right,Left" ? [false, "Swapped: turn the headphones round, or swap the cables"]
+          : [false, "One side leaks into the other: check the plug and mono sound"];
+      },
+    },
+    mid: {
+      ask: "Where does it sit?", answers: ["Left", "Middle", "Right"],
+      play() { osc(330, "sine", "LR"); },
+      hear: (a) => a === "Middle" ? [true, "Voices sit in the middle"] : [false, `Louder on the ${a.toLowerCase()}: check the balance and the fit`],
+    },
+    bass: {
+      ask: "Tap when you hear a deep hum", answers: ["I hear it"],
+      play() { climb(LOW, [false, "No deep sounds heard: turn it up a little and try again"]); },
+      hear: (_, f) => f <= 40 ? [true, `You hear from ${fmt(f)}: deep enough for all music`] : f <= 80 ? [true, `You hear from ${fmt(f)}: fine, the deepest notes are soft`]
+        : [false, `You hear from ${fmt(f)}: the bass is thin, check the fit`],
+    },
+    treble: {
+      ask: "Tap when it is gone", answers: ["It is gone"],
+      play() { climb(HIGH, [true, "You hear past 20 kHz: better than most people"]); },
+      hear: (_, f) => f >= 13000 ? [true, `You hear up to ${fmt(f)}: normal for a grown-up`] : [false, `You hear up to ${fmt(f)}: high sounds are soft on these`],
+    },
+  };
+  // one tone climbing through the list; reaching the end is an answer too
+  function climb(list, end) {
+    const k = checking, o = osc(list[0], "sine", "LR"); let i = 0;
+    const show = () => { heard = list[i]; o.frequency.setTargetAtTime(heard, ctx.currentTime, 0.015); const n = $("#at-now"); if (n) n.textContent = fmt(heard); };
+    show(); every(STEP_MS, () => { if (++i >= list.length) finish(k, end); else show(); });
+  }
+  function ask(k) {
+    stop(); const q = checks[k], sheet = $("#at-sheet"); if (!sheet) return;
+    if (!checking) opener = document.activeElement;
+    checking = k; $("#at-q").textContent = q.ask; $("#at-now").textContent = "";
+    $("#at-ans").replaceChildren(...q.answers.map((a) => { const b = document.createElement("button"); b.dataset.act = "answer"; b.textContent = a; return b; }));
+    sheet.hidden = false; $(".at-shade").hidden = false; root.classList.add("asking", "live");
+    q.play(); $("#at-ans button").focus({ preventScroll: true });
+  }
+  function closeSheet() {
+    if (!checking) return;
+    checking = null; $("#at-sheet").hidden = true; $(".at-shade").hidden = true; root.classList.remove("asking");
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true }); opener = null;
+  }
+  function finish(k, r) { report[k] = r; stop(); closeSheet(); showReport(); }
+  function showReport() {
+    const all = Object.keys(checks);
+    for (const k of all) {
+      const row = $(`[data-check="${k}"]`), r = report[k]; if (!row || !r) continue;
+      row.classList.toggle("good", r[0]); row.classList.toggle("bad", !r[0]); row.querySelector("em").textContent = r[1];
+    }
+    const n = all.filter((k) => report[k]).length, bad = all.filter((k) => report[k] && !report[k][0]).length, say = $("#at-say"); if (!say) return;
+    say.textContent = !n ? "Nothing tested yet" : n < all.length ? `${n} of ${all.length} done` : bad ? `${bad} ${bad > 1 ? "things" : "thing"} to look at` : "Everything sounds right";
+  }
 
   function setHz(f, fromSlider) {
     hz = Math.min(MAX_HZ, Math.max(MIN_HZ, f));
@@ -245,21 +310,22 @@ window.hp = (() => {
   function onClick(e) {
     const b = e.target.closest("[data-act]"); if (!b || !root.contains(b)) return;
     const wasOn = b.hasAttribute("data-on"), a = b.dataset.act;
-    if (wasOn && !["tab", "preset", "nudge", "stop"].includes(a)) { stop(); return; }   // pressing a playing test again stops it
-    if (!["tab", "stop", "nudge"].includes(a)) window.flacie && window.flacie.pause && window.flacie.pause();   // a test sound, not over a song
+    if (wasOn && !["preset", "nudge", "stop"].includes(a)) { stop(); return; }   // pressing a playing test again stops it
+    if (!["stop", "nudge"].includes(a)) window.flacie && window.flacie.pause && window.flacie.pause();   // a test sound, not over a song
     (acts[a] || (() => { }))(b);
-    const row = b.closest(".hp-test"); if (row && b.hasAttribute("data-on")) row.classList.add("playing");
+    if (b.hasAttribute("data-on")) root.classList.add("live", "single");   // one of "All tests": the foot shows the live spectrum and what to listen for
+    const row = b.closest(".hp-test"); if (row && b.hasAttribute("data-on")) { row.classList.add("playing"); row.scrollIntoView({ block: "nearest" }); }
   }
   function onInput(e) {
     const t = e.target;
     if (t.id === "hp-hz") { setHz(logHz(+t.value), true); fillOf(t); }
     else if (t.id === "hp-num") { const v = parseFloat(t.value); if (isFinite(v) && v > 0) setHz(v); }
-    else if (t.id === "hp-level") { level = +t.value / 100; if (master) master.gain.setTargetAtTime(gainOf(level), ctx.currentTime, 0.03); const l = $("#hp-level-label"); if (l) l.textContent = levelText(); fillOf(t); }
+    else if (t.id === "hp-level") { level = +t.value / 100; if (master) master.gain.setTargetAtTime(gainOf(level), ctx.currentTime, 0.03); t.setAttribute("aria-valuetext", levelText()); fillOf(t); }
     else if (t.name === "hp-chan") { chan = t.value; if (live && running.includes(live)) { acts.tone(root.querySelector("[data-act=tone]")); } }
     else if (t.id === "hp-wave") { wave = t.value; if (live && running.includes(live)) live.type = wave; }
   }
   const levelText = () => { const db = 20 * Math.log10(Math.max(1e-4, gainOf(level))); return level === 0 ? "off" : (db >= 0 ? "+" : "") + db.toFixed(0) + " dB"; };
-  function onKey(e) { if (e.target.id === "hp-num") return; if (e.key === "Escape") stop(); }
+  function onKey(e) { if (e.target.id === "hp-num") return; if (e.key === "Escape") acts.stop(); }
 
   return {
     // the loudest point in the live spectrum right now (0..255): a test can tell sound is really being made
@@ -269,11 +335,12 @@ window.hp = (() => {
       // the music carries on while the page is open; it pauses when a test starts (owner, 30 Nov: "…")
       root.addEventListener("click", onClick); root.addEventListener("input", onInput); document.addEventListener("keydown", onKey);
       window.addEventListener("pagehide", stop);
-      const lv = $("#hp-level"); if (lv) { lv.value = Math.round(level * 100); $("#hp-level-label").textContent = levelText(); fillOf(lv); }
-      setHz(hz); cancelAnimationFrame(raf); draw();
+      const lv = $("#hp-level"); if (lv) { lv.value = Math.round(level * 100); lv.setAttribute("aria-valuetext", levelText()); fillOf(lv); }
+      setHz(hz); showReport(); cancelAnimationFrame(raf); draw();
     },
     unmount() {
       try { stop(); } catch { }
+      checking = null; opener = null;
       cancelAnimationFrame(raf);
       if (root) { root.removeEventListener("click", onClick); root.removeEventListener("input", onInput); }
       document.removeEventListener("keydown", onKey); root = null;

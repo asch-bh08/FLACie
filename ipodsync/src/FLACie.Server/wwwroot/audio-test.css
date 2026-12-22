@@ -1,0 +1,65 @@
+/* Audio test (the picked mockup D, docs/mockups/audio-test/d.html): the page is a report of four checks, every single test sits in "All tests" under it,
+   and the level and Stop stay at the foot. The question sheet rises from behind that foot. Only transform and opacity move. */
+.hp.at { display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 760px; margin-inline: auto; min-height: calc(100dvh - var(--top) - var(--bar) - var(--tabs) - 80px); }
+body .content:has(.hp.at) { padding-bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 14px); }
+.at-lead { margin: 0 0 14px; color: var(--dim); font: 16px/1.4 var(--k-sans); }
+
+/* the four lines */
+.at-rep { display: grid; gap: 8px; }
+.at-rep button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--k-glass); color: var(--ink); text-align: left; font: 16px/1.35 var(--k-sans); cursor: pointer; }
+.at-rep button:active { transform: scale(.985); }
+.at-rep span { flex: 1; min-width: 0; } .at-rep b { font-weight: 600; } .at-rep em { display: block; font-style: normal; font-size: 14px; color: var(--dim); overflow-wrap: break-word; }
+.at-rep i { display: flex; color: var(--accent); } .at-rep u { display: flex; color: var(--dim); text-decoration: none; }
+.at-ok, .at-warn, .good .at-go, .bad .at-go { display: none; }
+.good .at-ok, .bad .at-warn { display: inline; } .at-rep .good u { color: var(--k-ok); } .at-rep .bad u { color: var(--k-amber); }
+.at-say { margin: 0; padding: 14px 0; min-height: 46px; text-align: center; color: var(--ink); font: 16px/1.3 var(--k-sans); }
+
+/* every test, a line that opens in place */
+.hp .at-all { margin: 14px 0 6px; }
+.at-list { margin-bottom: 20px; }
+.at-list details { border-top: 1px solid var(--line); } .at-list details:first-child { border-top: 0; }
+.at-list summary { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 4px; list-style: none; color: var(--ink); font: 600 16px/1.3 var(--k-sans); cursor: pointer; }
+.at-list summary::-webkit-details-marker { display: none; }
+.at-list summary svg { flex: none; color: var(--dim); transition: transform .2s ease; } .at-list details[open] summary svg { transform: rotate(180deg); }
+.at-list details[open] { padding-bottom: 14px; }
+.at-list details h2 { margin: 4px 0; }
+
+/* the foot */
+.at-dock { position: sticky; z-index: 29; margin-top: auto; bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 14px); }
+.at-bar { position: relative; z-index: 2; padding: 0 10px 0 16px; border-radius: 22px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--k-rim), 0 8px 20px #0006; }
+.at-lvl { display: flex; align-items: center; gap: 10px; height: 68px; color: var(--dim); } .at-lvl > svg { flex: none; }
+.at-lvl input { flex: 1; min-width: 0; margin: 0; }
+.hp .at-lvl input[type=range] { height: 44px; }
+.at-stop { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 15px; background: var(--k-glass); color: var(--dim); cursor: pointer; }
+.at.live .at-stop { background: var(--accent); color: var(--accent-fg, #1a120c); }
+.at-play { display: none; } .at.single .at-play { display: block; padding: 12px 6px 0 0; }
+.at-play .hp-scope { height: 64px; } .at-play span { display: block; padding-top: 8px; color: var(--ink); font: 14px/1.35 var(--k-sans); font-variant-numeric: tabular-nums; }
+
+/* one question */
+.at-shade { position: fixed; inset: 0; z-index: 28; border: 0; padding: 0; background: #0009; cursor: default; }
+.at-shade[hidden], .at-sheet[hidden] { display: none; }
+.at-sheet { position: absolute; left: -8px; right: -8px; bottom: -14px; padding: 14px 16px 98px; border-radius: 26px; background: var(--surface); box-shadow: 0 0 0 1px var(--k-rim), 0 12px 40px #0008; }
+.at-sheet h2 { margin: 0; padding-top: 6px; text-align: center; color: var(--ink); font: 400 30px/1.1 var(--k-serif); }
+.at-now { margin: 0; min-height: 52px; padding: 8px; text-align: center; color: var(--dim); font: 20px/1.35 var(--k-sans); font-variant-numeric: tabular-nums; }
+.at-wave { display: flex; align-items: center; justify-content: center; gap: 9px; height: 130px; } .at-wave i { width: 9px; height: 26px; border-radius: 5px; background: var(--accent); }
+.at-ans { display: flex; gap: 8px; }
+.at-ans button { flex: 1; min-width: 0; height: 64px; border: 0; border-radius: 18px; background: var(--k-glass); box-shadow: inset 0 0 0 1px var(--k-rim); color: var(--ink); font: 600 16px/1 var(--k-sans); cursor: pointer; }
+.at-ans button:active { transform: scale(.97); }
+@media (max-height: 520px) { .at-wave { display: none; } .at-lvl { height: 56px; } .at-sheet { padding-bottom: 84px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.pref-calm) .at-sheet { animation: at-up .22s cubic-bezier(.2, .8, .2, 1); }
+  :root:not(.pref-calm) .at.live .at-wave i { animation: at-wave 1s ease-in-out infinite alternate; }
+  .at-wave i:nth-child(2) { animation-delay: -.4s !important; } .at-wave i:nth-child(3) { animation-delay: -.8s !important; } .at-wave i:nth-child(4) { animation-delay: -.2s !important; } .at-wave i:nth-child(5) { animation-delay: -.6s !important; }
+}
+@keyframes at-up { from { transform: translateY(60px); opacity: 0; } }
+@keyframes at-wave { to { transform: scaleY(3); } }
+
+/* the DJ button stands above the foot, never on it */
+body:has(.at-dock) .djh { bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 96px); }
+body:has(.hp.asking) .djh, body:has(.hp.single) .djh { visibility: hidden; }
+
+/* the list fades out behind the foot instead of showing under it */
+.at-dock::before { content: ""; position: absolute; z-index: -1; left: -6px; right: -6px; top: 34px; bottom: -14px; background: var(--bg); pointer-events: none; }
+.at.asking .at-dock::before { display: none; }
+.at .hp-test { scroll-margin: 80px 0 250px; }   /* the row just started never hides behind the taller foot */

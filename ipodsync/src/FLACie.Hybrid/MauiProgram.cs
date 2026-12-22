@@ -52,7 +52,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ActivityLog>();
         builder.Services.AddSingleton<IDownloads, NoDownloads>();
         builder.Services.AddSingleton<IPlayerClients, NoClients>();
-        builder.Services.AddScoped<Toasts>();
+        builder.Services.AddScoped<Toasts>(); builder.Services.AddScoped<MakeVersion>();
         builder.Services.AddScoped<PageFrame>();
         builder.Services.AddScoped<ExploreState>();
 

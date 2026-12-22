@@ -14,3 +14,12 @@ public interface IRemix
     Task<RemixStart> StartAsync(UserSession s, Track song, string style, bool preview, CancellationToken ct = default);
     Task<RemixState?> StatusAsync(UserSession s, string id, CancellationToken ct = default);
 }
+
+/// <summary>The "Make a version" sheet of one browser tab: which song it is open for (MakeVersionSheet draws it, a song's menu opens it).</summary>
+public sealed class MakeVersion
+{
+    public Track? Song { get; private set; }
+    public event Action? Changed;
+    public void Open(Track song) { Song = song; Changed?.Invoke(); }
+    public void Close() { Song = null; Changed?.Invoke(); }
+}

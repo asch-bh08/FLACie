@@ -1,0 +1,161 @@
+@inherits UserComponent
+@* "Make a version" (3r1, mockup A, picked 22 Dec): the song keeps playing and turns into a version the moment one is tapped (flacie.version); tapping
+   it again gives the song back. Nothing is made until Keep, which has the server's remix studio make the file, beside the original in the library. *@
+@if (song is { } t && Studio is { } studio)
+{
+    <div class="mv-scrim" @onclick="CloseAsync"></div>
+    <section class="mv" role="dialog" aria-modal="true" aria-labelledby="mv-title" tabindex="-1" @ref="box" @onkeydown="Key">
+        <button class="mv-x" @onclick="CloseAsync" aria-label="Close" title="Close"><Icon Name="x" Size="22" /></button>
+        <Cover ArtKey="@Art.KeyFor(t)" Class="mv-cover" Eager="true" />
+        <div class="mv-head">
+            <div class="mv-words"><h2 id="mv-title">@Lib.DisplayTitle(t)</h2><p>@t.Artist</p></div>
+            <button class="mv-play" @onclick="PlayPause" aria-label="@(Sounding ? "Pause" : "Play")" title="@(Sounding ? "Pause" : "Play")"><Icon Name="@(Sounding ? "pause" : "play")" Size="24" /></button>
+        </div>
+        <div class="mv-line" aria-hidden="true"><i style="transform:scaleX(@Share)"></i></div>
+        <div class="mv-time"><span>@Clock(OnIt ? Player.Position : 0)</span><span>@Clock(Whole)</span></div>
+        <div class="mv-four" role="group" aria-label="Versions">
+            @foreach (var st in RemixStyles.All.OrderBy(x => x.Id switch { "slowed" => 0, "deeper" => 1, "sped" => 2, _ => 3 }))
+            {
+                <button class="@(style == st.Id ? "sel" : "")" aria-pressed="@(style == st.Id ? "true" : "false")" title="@st.About" data-style="@st.Id" @onclick="() => PickAsync(st.Id)">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@Mark(st.Id)" /></svg><span>@st.Name</span>
+                </button>
+            }
+        </div>
+        @if (note is { } n) { <p class="mv-note" role="status">@n</p> }
+        <button class="mv-keep" disabled="@(style is null || kept.ContainsKey(style))" @onclick="KeepAsync">
+            @if (style is null) { <span>Pick a version</span> }
+            else if (!kept.TryGetValue(style, out var done)) { <Icon Name="download" Size="20" /><span>Keep @RemixStyles.Find(style)!.Name.ToLowerInvariant()</span> }
+            else if (done) { <Icon Name="check" Size="20" /><span>In your library</span> }
+            else { <i class="mv-spin" aria-hidden="true"></i><span>@(how ?? "Keeping it")</span> }
+        </button>
+    </section>
+}
+@code {
+    [Inject] MakeVersion Versions { get; set; } = default!;
+    [Inject] Toasts Toast { get; set; } = default!;
+    [Inject] IJSRuntime Js { get; set; } = default!;
+    [Inject] IServiceProvider Host { get; set; } = default!;
+    IRemix? Studio => Host.GetService(typeof(IRemix)) as IRemix;
+
+    Track? song; string? style, note, how; ElementReference box; bool fresh, sounded;
+    /// <summary>The styles asked for since the sheet opened: false while one is being made, true once it is in the library.</summary>
+    readonly Dictionary<string, bool> kept = [];
+    CancellationTokenSource gone = new();
+
+    protected override bool FollowsTime => song is not null;
+    bool OnIt => song is not null && Player.Current?.Path == song.Path;
+    bool Sounding => OnIt && Player.Playing;
+    /// <summary>The sound comes out of this page (not another device's, not a Jam's), so it can be changed here.</summary>
+    bool Here => Player.Interceptor is null;
+    double Rate => style switch { "slowed" or "deeper" => 0.85, "sped" => 1.25, _ => 1 };
+    double Whole => OnIt && Player.Duration > 0 ? Player.Duration : (song?.DurationMs ?? 0) / 1000.0;
+    string Share => (OnIt && Whole > 0 ? Math.Clamp(Player.Position / Whole, 0, 1) : 0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+    string Clock(double s) => TimeSpan.FromSeconds(s / Rate) is var x && x.TotalHours >= 1 ? x.ToString(@"h\:mm\:ss") : x.ToString(@"m\:ss");
+    static string Mark(string id) => id switch
+    {
+        "slowed" => "M20 14.5A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10.5z",
+        "deeper" => "M3 9c3-4 6-4 9 0s6 4 9 0M3 16c3-4 6-4 9 0s6 4 9 0",
+        "sped" => "M4 6l7 6-7 6zM13 6l7 6-7 6z",
+        _ => "M4 10v4M8 6v12M12 3v18M16 8v8M20 10v4",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Versions.Changed += Opened;
+        Player.Changed += Moved;
+    }
+
+    void Opened() => InvokeAsync(async () =>
+    {
+        if (Versions.Song?.Path == song?.Path) return;
+        await SoundAsync(null);
+        gone.Cancel(); gone = new(); kept.Clear(); style = note = how = null; sounded = false;
+        song = Versions.Song; fresh = song is not null;
+        StateHasChanged();
+    });
+
+    // the next song is never heard as a version: once this one has played, the sheet goes with it
+    void Moved()
+    {
+        if (song is null) return;
+        if (OnIt) sounded = true;
+        else if (sounded) InvokeAsync(CloseAsync);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!fresh || song is null) return;
+        fresh = false;
+        try
+        {
+            await box.FocusAsync();
+            if (Art.KeyFor(song) is { Length: > 0 } key) await Js.InvokeVoidAsync("flacie.npAccent", box, "/art/" + Uri.EscapeDataString(CoverOverrides.Map(key) ?? key) + "?v=3");
+        }
+        catch (Exception) { }
+    }
+
+    Task Key(KeyboardEventArgs e) => e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    async Task CloseAsync()
+    {
+        if (song is null) return;
+        await SoundAsync(null);
+        gone.Cancel(); song = null; style = null;
+        Versions.Close();
+        StateHasChanged();
+    }
+
+    async Task SoundAsync(string? id)
+    {
+        if (song is null && id is null) return;
+        try { await Js.InvokeVoidAsync("flacie.version", id); } catch (Exception) { }
+    }
+
+    async Task PlayPause()
+    {
+        if (OnIt) { await Player.Toggle(); return; }
+        await StartAsync();
+    }
+
+    /// <summary>Another song than the one playing: it comes on next in the same queue, so nothing of the queue is lost.</summary>
+    async Task StartAsync()
+    {
+        if (song is not { } t) return;
+        if (Player.Current is null) await Player.Play([t], 0); else { Player.PlayNext(t); await Player.Next(); }
+    }
+
+    async Task PickAsync(string id)
+    {
+        style = style == id ? null : id;
+        note = Here ? null : "The music plays somewhere else: you hear the change once it's kept.";
+        if (!Here) return;
+        await SoundAsync(style);
+        if (style is null) return;
+        if (!OnIt) await StartAsync(); else if (!Player.Playing) await Player.Toggle();
+    }
+
+    async Task KeepAsync()
+    {
+        if (song is not { } t || style is not { } id || Studio is not { } studio || !kept.TryAdd(id, false)) return;
+        note = how = null; var stop = gone.Token; var name = RemixStyles.Find(id)!.Name;
+        var r = await studio.StartAsync(Session, t, id, false);
+        if (r.Id is not { } job) { kept.Remove(id); note = r.Error ?? "Couldn't start it. Try again."; return; }
+        // it goes on in Downloads whatever happens here; while the sheet is open it says how it is getting on
+        while (!stop.IsCancellationRequested)
+        {
+            var s = await studio.StatusAsync(Session, job);
+            if (stop.IsCancellationRequested) break;
+            if (s is { Done: true }) { kept[id] = true; Toast.Show($"{name} is in your library"); break; }
+            if (s is { Failed: true }) { kept.Remove(id); note = "Couldn't make this version. Try again."; break; }
+            if (style == id) how = s?.Words;
+            StateHasChanged();
+            try { await Task.Delay(1500, stop); } catch (TaskCanceledException) { break; }
+        }
+        if (stop.IsCancellationRequested) Toast.Show($"{name} is being made: it's in Downloads");
+        StateHasChanged();
+    }
+
+    public override void Dispose() { Versions.Changed -= Opened; Player.Changed -= Moved; gone.Cancel(); base.Dispose(); }
+}

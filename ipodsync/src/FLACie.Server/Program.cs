@@ -256,7 +256,7 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.Circu
 AppHost.Server = true;
 AppHost.DevicePicker = typeof(FLACie.Server.Components.Shared.DevicePicker);
 builder.Services.AddScoped<PlayerState>();
-builder.Services.AddScoped<Toasts>();
+builder.Services.AddScoped<Toasts>(); builder.Services.AddScoped<MakeVersion>();
 builder.Services.AddScoped<PageFrame>();   // the one frame: what the page on screen has declared (ONE APP 1k)
 builder.Services.AddScoped<Sharing>();
 builder.Services.AddScoped<ExploreState>();

@@ -155,6 +155,41 @@ window.flacie = (() => {
     if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { });
     eqF.forEach((f, i) => f.gain.setTargetAtTime(eqGains[i] + (i === 0 && mega ? 9 : 0), toneCtx.currentTime, 0.04));
   };
+  // "Make a version" heard at once on the song playing (3r1, 22 Dec): the speed on top of the song's own, the pitch kept or let go, and for the two that
+  // need it a bass lift or a room with a limiter behind it, after the EQ. Null = the song as it was made. Only what is heard here: the kept file is
+  // made by the server's remix studio.
+  const VERSIONS = { slowed: { r: 0.85, keep: true, bass: 2, wet: 0.4 }, deeper: { r: 0.85, keep: false, bass: 0, wet: 0 }, sped: { r: 1.25, keep: true, bass: 0, wet: 0 }, bass: { r: 1, keep: true, bass: 9, wet: 0 } };
+  let ver = null, verFx = null;
+  const keepPitch = (k) => { audio.preservesPitch = k; audio.mozPreservesPitch = k; audio.webkitPreservesPitch = k; };
+  const verGraph = () => {
+    if (verFx) return true;
+    if (!toneGraph()) return false;
+    const c = toneCtx, last = eqF[eqF.length - 1], shelf = c.createBiquadFilter(), room = c.createConvolver(), dry = c.createGain(), wet = c.createGain(), lim = c.createDynamicsCompressor();
+    shelf.type = "lowshelf"; shelf.frequency.value = 110; shelf.gain.value = 0; wet.gain.value = 0;
+    const n = Math.round(c.sampleRate * 2.4), ir = c.createBuffer(2, n, c.sampleRate);
+    for (let h = 0; h < 2; h++) { const d = ir.getChannelData(h); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / c.sampleRate * 2.6) * Math.min(1, i / 900); }
+    room.buffer = ir; lim.threshold.value = -6; lim.ratio.value = 12;
+    shelf.connect(dry); shelf.connect(room); room.connect(wet); dry.connect(lim); wet.connect(lim); lim.connect(c.destination);
+    verFx = { last, shelf, dry, wet, on: false };
+    return true;
+  };
+  const verPlug = (on) => {
+    if (!verFx || verFx.on === on) return;
+    verFx.on = on;
+    if (on) { verFx.last.connect(verFx.shelf); verFx.last.disconnect(toneCtx.destination); } else { verFx.last.connect(toneCtx.destination); verFx.last.disconnect(verFx.shelf); }
+  };
+  const setVersion = (id) => {
+    const was = ver, v = VERSIONS[id] || null, base = audio.defaultPlaybackRate / (was ? was.r : 1);
+    ver = v;
+    audio.defaultPlaybackRate = audio.playbackRate = base * (v ? v.r : 1); keepPitch(v ? v.keep : true);
+    if (v && (v.bass || v.wet) && verGraph()) {
+      if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { });
+      const t = toneCtx.currentTime, to = (p, x) => p.setTargetAtTime(x, t, 0.07);
+      // (turned down by about what the lift adds, so a bigger bass is not only a louder song)
+      to(verFx.shelf.gain, v.bass); to(verFx.dry.gain, (1 - v.wet * 0.45) * 10 ** (-v.bass / 34)); to(verFx.wet.gain, v.wet * 0.5); verPlug(true);
+    } else verPlug(false);
+    return v ? id : null;
+  };
   const eqSave = () => { try { localStorage.setItem("flacie.eq", eqGains.join(",")); localStorage.removeItem("flacie.tone"); } catch { } };
   // an EQ kept from last time is put back as the music starts (a page can only start its audio after a click or a key)
   audio.addEventListener("play", () => { if (eqF) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); } else if (!eqFlat() && toneGraph()) toneApply(); });
@@ -2433,14 +2468,15 @@ window.flacie = (() => {
     seek(s) { if (isFinite(s)) { selfSeek = false; audio.currentTime = s; } },
     // playback speed with the pitch kept (setting src reloads the element, which would reset playbackRate: the default is set too)
     rate(r) {
-      if (r === undefined || r === null) return liveHolding ? liveRateWas : audio.playbackRate;
+      if (r === undefined || r === null) return liveHolding ? liveRateWas : audio.playbackRate / (ver ? ver.r : 1);
       const x = Math.min(3, Math.max(0.5, Number(r) || 1));
       // a station banking its cushion keeps its slow silent speed: the speed asked for comes in when the sound does
       if (liveHolding) { liveRateWas = x; return x; }
-      audio.defaultPlaybackRate = x; audio.playbackRate = x;
-      audio.preservesPitch = true; audio.mozPreservesPitch = true; audio.webkitPreservesPitch = true;
-      return audio.playbackRate;
+      audio.defaultPlaybackRate = audio.playbackRate = x * (ver ? ver.r : 1); keepPitch(ver ? ver.keep : true);
+      return x;
     },
+    // "Make a version": the song playing turns into one of the styles, or back (null)
+    version(id) { return setVersion(id); },
     // on to [at] seconds with a short dip over the join (an ad break's song made shorter: a whole number of bars is left out, so the beat runs on)
     cutTo(at) {
       duckTo(0, 160);

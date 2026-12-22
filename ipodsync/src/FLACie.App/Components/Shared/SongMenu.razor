@@ -44,11 +44,10 @@
     <button role="menuitem" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
     @* "Save the file", not "Download": Download means getting a song for the library (item 37, owner: two names for two jobs) *@
     <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" title="Save this song's file to this computer" @onclick="Close"><Icon Name="download" Size="20" />Save the file</a>
-    @* the remix studio: FLACie's own versions of the song (bass boosted, slowed, sped up), each heard as a preview first *@
+    @* the remix studio: FLACie's own versions of the song (bass boosted, slowed, sped up), heard at once on the song itself (3r1) *@
     @if (Remixer is { } rx && rx.CanMake(Session, Song))
     {
-        <button role="menuitem" class="has-sub" aria-expanded="@(sub == "remix" ? "true" : "false")" @onclick='() => Sub("remix")'><Icon Name="sliders" Size="20" />Make a version… <span aria-hidden="true" class="chev">›</span></button>
-        @if (sub == "remix") { <RemixMenu Remix="rx" Session="Session" Player="Player" Song="Song" OnDone="Close" /> }
+        <button role="menuitem" @onclick="async () => { await Close(); Versions.Open(Song); }"><Icon Name="sliders" Size="20" />Make a version</button>
     }
     @if (OnMove is not null)
     {
@@ -123,6 +122,7 @@
     }
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] Toasts Toast { get; set; } = default!;
+    [Inject] MakeVersion Versions { get; set; } = default!;
     [Inject] Sharing Sharing { get; set; } = default!;
     [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] IConfiguration Conf { get; set; } = default!;

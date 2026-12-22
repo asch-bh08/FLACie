@@ -11,7 +11,7 @@ import { readPicks } from './pick.mjs';
 const FIRST = '3o9', GUIDES = new Set('3p0 3p6 3p9 3q0 3q4 3r0 3s3 3s8 3s9 3u4 3v5 3v6 3v9 3w1 3w3 3w5 3w7 3w9 3x5 3y1'.split(' '));
 const TALK = /\[DONE: (?:by [\w-]{1,20}, )?(?:joined into|decision|question|answered|replaced by|in CLAUDE\.md)/i;
 // the Hub, the accounts and the PCs: counted, but apart from the app
-const SETUP = new Set('3p5 3p7 3p8 3q1 3q2 3q5 3q6 3q7 3s2 3u1 3v7 3w0 3w2 3x0 3x1 3x2 3x3 3x4 3x6 3x7 3x8 3x9 3y0 3y2 3y3 3y4 3y5 3y6 3y7 3y9 3z1 3z2 3z3 3z4 3z6 3z9 4a0 4a8 4a9 4b0 4b2 4b3 4b4 4b5 4b6 4b7 4b8 4b9'.split(' '));
+const SETUP = new Set('3p5 3p7 3p8 3q1 3q2 3q5 3q6 3q7 3s2 3u1 3v7 3w0 3w2 3x0 3x1 3x2 3x3 3x4 3x6 3x7 3x8 3x9 3y0 3y2 3y3 3y4 3y5 3y6 3y7 3y9 3z1 3z2 3z3 3z4 3z6 3z9 4a0 4a8 4a9 4b0 4b2 4b3 4b4 4b5 4b6 4b7 4b8 4b9 4c0 4c1 4c2'.split(' '));
 export const goalOf = (open, closed) => {
   const mine = (id) => id && id.length === FIRST.length && id >= FIRST && !GUIDES.has(id), id = (l) => /^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1];
   const o = open.filter(mine), d = closed.filter((l) => mine(id(l)) && !TALK.test(l)).map(id), app = (x) => !SETUP.has(x);

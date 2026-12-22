@@ -11,15 +11,15 @@ import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || 'home', PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`;
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--colours']), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--colours']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
 if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
-if (PAGE === 'playlist') {
+if (PAGE === 'playlist' || PAGE === 'home') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
-  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [{ id: 'shot0', n: 'Late night drive', m: Date.now(), jf: null, tracks }] });
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: (PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
 }
 requireEmulator(); await requireMock(MOCK);
 
@@ -77,12 +77,25 @@ const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   for (let i = 0; i < 6; i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) sh('input swipe 540 1600 540 900 400'); await sleep(1200); }
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); fail(String(re));
 };
+// The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.
+const PROMPTS = /^(Welcome to FLACie|Setting up FLACie|This is your DJ|Got it)$/, prompt = () => (dump() || []).map(label).find((x) => PROMPTS.test(x));
+const tidy = async () => {
+  let down = 0; const see = (re) => (dump() || []).find((x) => re.test(label(x)) && x.cy > 150 && x.cy < 1950);
+  for (let i = 0; i < 8; i++) {
+    const n = see(/^(Got it|Done)$/); if (n) { tapNode(n); await sleep(900); continue; }
+    if (!(dump() || []).some((x) => /^(Welcome to FLACie|Setting up FLACie|Your music|Getting new songs|Who can do what|The DJ and Alexa|Devices and Jams)$/.test(label(x)))) break;
+    sh('input swipe 540 1500 540 900 400'); down++; await sleep(900);
+  }
+  for (let i = 0; i < down + 1; i++) { sh('input swipe 540 700 540 1700 250'); await sleep(500); }
+  for (let i = 0; i < 12 && prompt(); i++) await sleep(1200);   // (the DJ's tip goes by itself)
+};
 const library = () => tap(/^(Library|Explore)$/, 1800);
 // the thing is found first, then pressed: reading the screen takes longer than the message lasts
 const saying = async (re, press) => { await sleep(1500); const n = (dump() || []).filter((x) => re.test(label(x))).pop(); if (!n) fail(String(re)); press(n); await sleep(500); shot(path.join(arg('shots', '.'), 'phone.png')); console.log('done'); process.exit(0); };
 const hold = (n) => sh(`input swipe ${n.cx} ${n.cy} ${n.cx} ${n.cy} 900`);
 const go = {
-  home: async () => { }, library,
+  // the top of Home, once the circle selector is there: Quick picks are worked out as the app starts, so it is started again
+  home: async () => { for (let i = 0; i < 24; i++) { if ((dump() || []).some((x) => /^(Quick picks|Playlists)$/.test(label(x)) && x.cy > 150 && x.cy < 900)) return; if (i === 5 || i === 14) { sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(8000); } sh('input swipe 540 700 540 1500 250'); await sleep(1500); } fail('the circle selector on Home'); }, library,
   // Home's rows under the picks: down until a shelf's own line is in the upper half
   shelves: async () => { for (let i = 0; i < 12; i++) { const n = dump()?.find((x) => /^(Mixes for you|Radio)$/.test(label(x)) && x.cy < 1100 && x.cy > 150); if (n) return; sh('input swipe 540 1500 540 1000 500'); await sleep(900); } fail('a shelf on Home'); },
   songs: async () => { await library(); await tap(/^Songs$/, 300, 2050, true); }, albums: async () => { await library(); await tap(/^Albums$/, 300, 2050, true); }, artists: async () => { await library(); await tap(/^Artists$/, 300, 2050, true); },
@@ -181,6 +194,8 @@ const go = {
   },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);
-await go[PAGE](); await sleep(2000);
+await tidy(); await go[PAGE](); await sleep(2000);
+for (let i = 0; i < 10 && prompt(); i++) await sleep(1200);
+if (prompt()) fail(`a page without prompts: "${prompt()}" is still on it`);
 shot(path.join(arg('shots', '.'), 'phone.png'));
 console.log('done'); process.exit(0);

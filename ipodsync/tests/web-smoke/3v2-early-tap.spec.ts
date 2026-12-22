@@ -32,3 +32,26 @@ test('a link tapped before the page is live opens its page, and it stays', async
   await expect(page.locator('.tracks .track')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).stayed)).toBe(true);
 });
+
+test('a playlist name typed before the page is live counts: Create works', async ({ page }) => {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+
+  await page.routeWebSocket(/_blazor/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => { setTimeout(() => ws.send(m), 700); });
+  });
+  await page.goto('/playlists');
+  const name = 'Early ' + Date.now().toString().slice(-6), box = page.getByRole('textbox', { name: 'New playlist name' });
+  await box.fill(name);
+  await page.waitForFunction(() => (window as any).flacie && document.querySelector('button.btn.primary[type=submit]'));
+  await expect(page.getByRole('button', { name: 'Create' })).toBeEnabled({ timeout: 15_000 });
+  await expect(box).toHaveValue(name);
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page).toHaveURL(/\/playlist\//);
+});

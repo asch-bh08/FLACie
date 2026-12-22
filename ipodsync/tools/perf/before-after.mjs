@@ -1,0 +1,91 @@
+// Two builds of FLACie Web side by side: loading times and what they cost (3y7). Linux; local mock server only.
+//   node before-after.mjs --before <publish dir> --after <publish dir> [--rounds 4] [--items 13000] [--out before-after.json]
+// The builds take turns (before, after, after, before, ...), each round on an empty data folder and a new mock and browser. Medians are printed;
+// lo/hi are the lowest and highest round. Only things both builds have are timed, by the same script.
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const DIRS = { before: arg('before'), after: arg('after') }, ROUNDS = Number(arg('rounds', 4)), ITEMS = Number(arg('items', 13000)), OUT = arg('out', 'before-after.json'), START = process.argv.includes('--starts');   // --starts: only the library, tap and skip times
+const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
+const MP = 8296, WP = 5390, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`, HZ = 100;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
+const got = { before: {}, after: {} };
+const up = async (u) => { for (let i = 0; i < 600; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(50); } throw new Error('not up ' + u); };
+const cpu = (pid) => { const p = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '').split(' '); return (Number(p[11]) + Number(p[12])) / HZ; };
+const rss = (pid) => Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'))[1]) / 1024;
+
+async function round(which, n) {
+  const put = (k, v) => { if (v != null && !Number.isNaN(v)) (got[which][k] ??= []).push(v); };
+  const attempt = async (k, f) => { try { await f(); } catch (e) { console.log(`  ${which} ${n}: ${k}: ${String(e.message).split('\n')[0].slice(0, 140)}`); } };
+  const data = fs.mkdtempSync('/tmp/flacie-');
+  const mock = spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore' });
+  await up(`${MOCK}/System/Info/Public`);
+  const env = { ...process.env, ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+    FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50',
+    FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' };
+  const start = async () => { const t = Date.now(); const w = spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], env, stdio: 'ignore' }); await up(`${WEB}/healthz`); w.ms = Date.now() - t; return w; };
+  let web = await start(); put('server start, first time (ms)', web.ms);
+  const browser = await chromium.launch({ args: ['--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }), cdp = await page.context().newCDPSession(page);
+    await page.addInitScript(() => { const A = window.Audio; window.Audio = function (...a) { const el = new A(...a); (window.__audios ||= []).push(el); return el; }; window.__lcp = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch { } });
+    await cdp.send('Performance.enable');
+    const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+    await page.goto(WEB + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+    const t0 = Date.now(), c0 = cpu(web.pid);
+    await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+    put('sign in to first page (ms)', Date.now() - t0);
+    await attempt('sync', async () => {
+      await page.goto(WEB + '/songs');
+      for (;;) { const c = await page.evaluate(() => { const m = /([\d,]+)\s+songs/.exec(document.querySelector('.page-lede .sub, .page-head .sub')?.textContent ?? ''); return m ? Number(m[1].replace(/,/g, '')) : 0; }); if (c >= ITEMS) break; if (Date.now() - t0 > 90000) throw new Error('songs seen ' + c); await sleep(150); }
+      put('whole library in after sign-in (ms)', Date.now() - t0); put('server CPU for that first sync (s)', cpu(web.pid) - c0);
+    });
+    for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 2000 }).catch(() => { }); }
+    await sleep(START ? 5000 : 12000);
+    const idleA = cpu(web.pid); await sleep(8000); put('server CPU, idle (% of a core)', (cpu(web.pid) - idleA) / 8 * 100); put('server memory after first sync (MB)', rss(web.pid));
+    // pages, opened afresh: when the server's first byte came and when the biggest thing on the page was drawn
+    const pages = { Home: '/', Library: '/library', Songs: '/songs', Albums: '/albums', Artists: '/artists', Radio: '/radio', Settings: '/settings', Search: '/search?q=song%205' };
+    for (const [name, url] of Object.entries(START ? {} : pages)) await attempt(name, async () => {
+      const a = [], b = [], el = [];
+      for (let i = 0; i < 4; i++) {
+        await page.goto(WEB + url, { waitUntil: 'load' }); await sleep(900);
+        const r = await page.evaluate(() => ({ ttfb: performance.getEntriesByType('navigation')[0].responseStart, lcp: window.__lcp, n: document.querySelectorAll('*').length }));
+        if (i) { a.push(r.ttfb); if (r.lcp) b.push(r.lcp); el.push(r.n); }   // the first is a warm-up
+      }
+      put(`${name}: server answers (ms)`, median(a)); put(`${name}: drawn (ms)`, median(b)); put(`${name}: page elements`, median(el));
+    });
+    if (!START) await attempt('first visit size', async () => {
+      const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: await page.context().storageState() }), p2 = await c2.newPage(), d2 = await c2.newCDPSession(p2);
+      let bytes = 0, req = 0; await d2.send('Network.enable'); d2.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; req++; });
+      await p2.goto(WEB + '/', { waitUntil: 'load' }); await sleep(2500); put('Home, nothing cached: downloaded (KB)', bytes / 1024); put('Home, nothing cached: requests', req); await c2.close();
+    });
+    if (!START) await attempt('albums scroll', async () => {
+      await page.goto(WEB + '/albums'); await sleep(1500); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const m = await met();
+      const f = await page.evaluate(async () => { let last = performance.now(), slow = 0, all = 0; const end = last + 6000; await new Promise((ok) => { const go = (t) => { const d = t - last; last = t; all++; if (d > 50) slow++; scrollBy(0, 60); if (t < end) requestAnimationFrame(go); else ok(); }; requestAnimationFrame(go); }); return { slow, all }; });
+      const e = await met(); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      put('scrolling Albums, 4x slower PC: busy (% of the time)', (e.TaskDuration - m.TaskDuration) / 6 * 100); put('scrolling Albums, 4x slower PC: frames over 50 ms (%)', f.slow / f.all * 100);
+    });
+    await attempt('play', async () => {
+      await page.goto(WEB + '/songs'); const b = page.locator('.track button.track-main').first(); await b.waitFor(); await sleep(1500);
+      const plays = () => page.waitForFunction(() => (window.__audios || []).some((a) => !a.paused && a.currentTime > 0 && a.readyState > 2 && a.src !== window.__was), null, { timeout: 15000, polling: 20 });
+      const t = Date.now(); await b.click(); await plays(); put('tap a song to sound (ms)', Date.now() - t);
+      const sk = []; for (let i = 0; i < 6; i++) { await sleep(2500); await page.evaluate(() => { window.__was = (window.__audios || []).find((a) => !a.paused)?.src; }); const s = Date.now(); await page.getByRole('button', { name: /^Next/ }).first().click(); await plays(); sk.push(Date.now() - s); }
+      put('skip to sound (ms)', median(sk));
+    });
+    const quiet = async (k) => { await sleep(3000); const a = await met(), s = cpu(web.pid); await sleep(8000); const b = await met(); put(`${k}: browser busy (% of the time)`, (b.TaskDuration - a.TaskDuration) / 8 * 100); put(`${k}: server CPU (% of a core)`, (cpu(web.pid) - s) / 8 * 100); };
+    if (!START) await attempt('list playing', () => quiet('song playing, list on screen'));
+    await attempt('now playing', async () => { const t = Date.now(); await page.getByRole('button', { name: 'Open Now Playing' }).first().click(); await page.locator('.ls-names h2').first().waitFor(); put('open Now Playing (ms)', Date.now() - t); await quiet('Now Playing open'); });
+    await attempt('memory', async () => { await page.evaluate(() => window.gc?.()); put('browser memory, Now Playing open (MB)', (await cdp.send('Runtime.getHeapUsage')).usedSize / 1048576); });
+    put('server memory at the end (MB)', rss(web.pid));
+    await attempt('restart', async () => { web.kill('SIGKILL'); await sleep(1500); web = await start(); put('server start, library saved (ms)', web.ms); const t = Date.now(); await page.goto(WEB + '/', { waitUntil: 'load' }); put('first Home after a restart (ms)', Date.now() - t); });
+  } finally { await browser.close(); web.kill('SIGKILL'); mock.kill('SIGKILL'); await sleep(800); fs.rmSync(data, { recursive: true, force: true }); }
+}
+for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? ['after', 'before'] : ['before', 'after']) { const t = Date.now(); try { await round(w, i + 1); } catch (e) { console.log(`${w} ${i + 1} FAILED ${e.message}`); } console.log(`${w} round ${i + 1}: ${Math.round((Date.now() - t) / 1000)} s`); }
+fs.writeFileSync(OUT, JSON.stringify(got, null, 1));
+const f = (v) => v == null ? '-' : v >= 100 ? Math.round(v) : v.toFixed(1), c = (a) => a ? `${f(median(a))} (${f(Math.min(...a))}..${f(Math.max(...a))})` : '-';
+for (const k of new Set([...Object.keys(got.before), ...Object.keys(got.after)])) console.log(`ROW | ${k} | ${c(got.before[k])} | ${c(got.after[k])}`);
+process.exit(0);

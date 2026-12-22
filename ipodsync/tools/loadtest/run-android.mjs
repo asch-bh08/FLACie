@@ -82,6 +82,8 @@ function gotoExploreSongs(nodes) {
   if (chip) { tapNode(chip); return; }
   // since 29 Nov an empty Search has no Songs chip: Library's Songs tile instead (…)
   const tab = nodes.find((n) => /^library$/i.test(label(n)) && n.cy > navY());
+  // on Library already: the Songs tile is below the screen since Radio and Together came above Browse (22 Dec)
+  if (nodes.some((n) => /^New playlist$/i.test(label(n)))) { sh('input swipe 540 1700 540 700 300', { quiet: true }); return; }
   if (tab) tapNode(tab);
 }
 // memory after the app's garbage is collected (SIGUSR1 makes ART collect), the middle of three readings: one raw reading swung 142 -> 237 MB
@@ -388,7 +390,7 @@ async function scenarioIdle() {
 }
 
 async function main() {
-  fs.mkdirSync(SHOTS, { recursive: true });
+  fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync(path.dirname(path.resolve(OUT)), { recursive: true });
   try { result.versionName = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1]; } catch { }
   sh('logcat -G 16M', { quiet: true });   // the gate logs a lot: keep a whole scenario in the buffer
   await startMock();

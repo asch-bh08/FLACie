@@ -1,0 +1,43 @@
+using FLACie.Core;
+using FLACie.Server;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace FLACie.Tests;
+
+/// <summary>Fingerprinting reads whole songs from Jellyfin: it stops when nothing can be read, and then really stops, though every song that starts asks for it.</summary>
+public class FingerprintRestTests
+{
+    static (RecogniseService Rec, UserSession Me, List<string> Read) Make(int songs, bool readable)
+    {
+        var rec = new RecogniseService(new JellyfinClient(new HttpClient(), "dev"), null!, new DataPaths(Directory.CreateTempSubdirectory("flacie-rest").FullName), new PlaybackActivity(), NullLogger<RecogniseService>.Instance);
+        var me = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "tester", "tok"), null) { Id = "u1" };
+        me.AddDownloaded([.. Enumerable.Range(0, songs).Select(i => new Track($"/m/{i}.flac", $"Song {i:00}", "A", $"Album {i}", "A", 1, 1, 200_000, 2000, null, 0, TrackSource.Jellyfin, $"/m/{i}.flac"))]);
+        var read = new List<string>();
+        rec.ReadHashes = (_, t) => { lock (read) read.Add(t.Path); return Task.FromResult<List<Fingerprint.Hash>?>(readable ? [] : null); };
+        return (rec, me, read);
+    }
+    static int Count(List<string> l) { lock (l) return l.Count; }
+    static async Task Until(Func<bool> ok) { for (var i = 0; i < 200 && !ok(); i++) await Task.Delay(50); Assert.True(ok()); }
+
+    [Fact]
+    public async Task Twenty_songs_that_cannot_be_read_stop_it_for_half_an_hour_not_until_the_next_song()
+    {
+        var (rec, me, read) = Make(30, readable: false);
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc); rec.Clock = () => now;
+        rec.Prime(me);
+        await Until(() => Count(read) == 20 && !rec.Progress.Running);
+        for (var i = 0; i < 5; i++) { rec.Prime(me); await Task.Delay(60); }   // five more songs start
+        Assert.Equal(20, Count(read));
+        now += RecogniseService.RestAfterStop + TimeSpan.FromSeconds(1);
+        await Until(() => { rec.Prime(me); return Count(read) > 20; });        // and it does try again
+    }
+
+    [Fact]
+    public async Task Songs_with_nothing_to_hear_are_not_taken_for_a_server_that_is_down()
+    {
+        var (rec, me, read) = Make(25, readable: true);
+        rec.Prime(me);
+        await Until(() => Count(read) == 25);
+    }
+}

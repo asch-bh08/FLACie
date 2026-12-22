@@ -30,7 +30,7 @@ for (let a = 0; a < artists.length; a++) {
         ParentIndexNumber: 1,
         RunTimeTicks: (150 + n * 7) * 10_000_000,
         ProductionYear: 1990 + a * 7 + al * 3,
-        Path: `/music/${artists[a]}/Album ${al + 1}/${String(t).padStart(2, '0')} song ${n}.${n === 1 ? 'm4a' : 'flac'}`,
+        Path: `/music/${artists[a]}/Album ${al + 1}/${String(t).padStart(2, '0')} song ${n}.${n === 1 ? 'm4a' : n === 20 ? 'opus' : 'flac'}`,
         Genres: [genres[a]],
         DateCreated: new Date(Date.UTC(2024, a, 1 + al * 10 + t)).toISOString(),
         ImageTags: { Primary: 'x' },

@@ -3,12 +3,12 @@
   {
    "name": "One shared motion every pop-up, sheet and dialog uses",
    "web": "motion.js and design-j/k-motion.css; 3f7-motion-check allows only the shared lengths",
-   "phone": null
+   "phone": "rememberPopMove in every window and box of its own; unit test EveryPopUpMovesTest passes on GitHub"
   },
   {
    "name": "A check that fails when something opens without it",
    "web": "3f7-motion-check presses every button on the main pages at phone and PC size, GitHub run 51156660723",
-   "phone": null
+   "phone": "EveryPopUpMovesTest fails on any window without the shared motion; it passed in the full run of 22 Dec"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

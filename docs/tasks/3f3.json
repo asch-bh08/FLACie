@@ -3,12 +3,12 @@
   {
    "name": "The phone has the same fixes: the ring, pop-ups out of their button, no waits",
    "web": "none: this part is the phone's",
-   "phone": null
+   "phone": "emulator walk: song menu and account menu grow out of the button and roll up again, 19 steps passed; pictures looked at"
   },
   {
    "name": "Both sides swept for pop-ups that open or close without a motion",
-   "web": null,
-   "phone": null
+   "web": "3f7-motion-check and 3f7-close-too sweep every pop-up at PC and phone size; found and fixed: menus played their opening again as they closed",
+   "phone": "EveryPopUpMovesTest swept the source: eleven pop-ups without a motion got it"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

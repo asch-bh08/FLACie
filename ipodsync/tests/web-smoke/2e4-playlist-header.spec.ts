@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 // 2e4 (a) (owner, 18 Dec: "…"): the web playlist page's header is the phone's: four of its albums'
 // covers (or the one cover) run edge to edge across the top and fade into the page, the name over the faded foot. On a PC the same inside the card.
+// A phone since 3k4 (page-c.css): the covers are a square of up to 150 px beside the name, unfaded, with the buttons in a row under both.
 test.use({ locale: 'en-GB' });
 
 async function signIn(page: Page) {
@@ -22,7 +23,7 @@ async function live(page: Page, url: string) {
 }
 
 for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['PC', 1440, 900]] as const) {
-  test(`the playlist header is its covers fading into the page (${name})`, async ({ page }) => {
+  test(`the playlist header is its covers: beside the name on a phone, fading into the page on a PC (${name})`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -48,14 +49,27 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     await expect(art).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1200);
     const hb = (await hero.boundingBox())!, ab = (await art.boundingBox())!, tb = (await hero.locator('h1').boundingBox())!;
-    // edge to edge: across the whole page on a phone, across the whole card on a PC, from its top
-    if (w < 600) { expect(ab.x).toBeLessThanOrEqual(1); expect(ab.x + ab.width).toBeGreaterThanOrEqual(w - 1); }
-    else { expect(Math.abs(ab.x - hb.x)).toBeLessThanOrEqual(2); expect(Math.abs(ab.x + ab.width - (hb.x + hb.width))).toBeLessThanOrEqual(2); expect(Math.abs(ab.y - hb.y)).toBeLessThanOrEqual(2); }
-    // the covers fade into the page: a fade over their foot, and the name sits on it
     const fade = await art.evaluate((e) => { const c = getComputedStyle(e); return c.maskImage || (c as any).webkitMaskImage || ''; });
-    expect(fade).toContain('linear-gradient');
-    expect(tb.y).toBeLessThan(ab.y + ab.height);
-    expect(tb.y + tb.height).toBeGreaterThan(ab.y + ab.height * 0.5);
+    if (w < 600) {
+      // a square inside the page's edge, as wide as the window allows up to 150 px
+      expect(Math.abs(ab.width - ab.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(ab.width - Math.min(150, w - 184))).toBeLessThanOrEqual(1);
+      expect(ab.x).toBeGreaterThanOrEqual(8);
+      expect(fade).not.toContain('gradient');
+      // the name to its right, level with it, and the buttons under it
+      expect(tb.x).toBeGreaterThanOrEqual(ab.x + ab.width + 8);
+      expect(tb.x + tb.width).toBeLessThanOrEqual(w);
+      expect(tb.y).toBeGreaterThanOrEqual(ab.y - 1); expect(tb.y + tb.height).toBeLessThanOrEqual(ab.y + ab.height + 1);
+      const pb = (await hero.locator('.page-buttons .pb-play').first().boundingBox())!;
+      expect(pb.y).toBeGreaterThanOrEqual(ab.y + ab.height);
+    } else {
+      // across the whole card, from its top
+      expect(Math.abs(ab.x - hb.x)).toBeLessThanOrEqual(2); expect(Math.abs(ab.x + ab.width - (hb.x + hb.width))).toBeLessThanOrEqual(2); expect(Math.abs(ab.y - hb.y)).toBeLessThanOrEqual(2);
+      // the covers fade into the page: a fade over their foot, and the name sits on it
+      expect(fade).toContain('linear-gradient');
+      expect(tb.y).toBeLessThan(ab.y + ab.height);
+      expect(tb.y + tb.height).toBeGreaterThan(ab.y + ab.height * 0.5);
+    }
     // nothing runs off the side
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `test-results/2e4-header-${w}.png` });

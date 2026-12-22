@@ -1,0 +1,39 @@
+{
+ "id": "shelf-header",
+ "item": "3u2",
+ "title": "The line above every shelf",
+ "question": "Today a shelf has a title, See all, Play and two arrows in one line. Which of these should replace it on every shelf, on web and phone? Tap titles, Play and the covers; on a computer there is a Phone and Computer switch.",
+ "options": [
+  {
+   "key": "A",
+   "name": "The title opens the list",
+   "what": "Tap the title to see everything; a small arrow shows that. One round Play at the end. On a computer the scroll arrows sit on the covers and only show while you point at the row.",
+   "mockup": "docs/mockups/shelf-header/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Everything is in the row",
+   "what": "Above the row there is only a title. The row ends with a card that opens the full list, and Play sits on the first cover.",
+   "mockup": "docs/mockups/shelf-header/b.html"
+  },
+  {
+   "key": "C",
+   "name": "One shelf, several lists",
+   "what": "Shelves that belong together share one row. Tap a name to swap the covers, so Home gets much shorter.",
+   "mockup": "docs/mockups/shelf-header/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Covers play, words open",
+   "what": "A small stack of covers in front of the title plays the whole row. The title and the number behind it open the list.",
+   "mockup": "docs/mockups/shelf-header/d.html"
+  },
+  {
+   "key": "E",
+   "name": "The title is the first card",
+   "what": "No line above the row at all. Each row starts with a coloured card that holds its name, Play and the way to the full list.",
+   "mockup": "docs/mockups/shelf-header/e.html"
+  }
+ ],
+ "recommend": "A"
+}

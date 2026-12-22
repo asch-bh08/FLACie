@@ -72,7 +72,7 @@ export class Squad {
     const h = d.hosts[host] ??= { seen: 0, can: [], quiet: false };
     if (h.quiet) { h.quiet = false; this.say('pc', 'A PC is back online.'); }
     if (now - h.seen >= OFFLINE) h.back = now;
-    h.seen = now;
+    h.seen = now; h.pics = body.pics === true; // its runner can fetch the owner's screenshots
     h.can = (Array.isArray(body.can) ? body.can : ['claude']).filter((x) => ['claude', 'phone', 'board', 'screens'].includes(x));
     for (const r of (Array.isArray(body.results) ? body.results : []).slice(0, 200)) this.#result(host, r);
     const rejected = [];
@@ -490,8 +490,8 @@ export class Squad {
     this.settle(); return { notes };
   }
   // One account, from its chat. If it cannot listen now, the Hub keeps the message and sends it when it can.
-  tell(id, raw, by = 'you') {
-    const a = this.acct(id), text = para(raw, 4000);
+  tell(id, raw, by = 'you', most = 4000) {
+    const a = this.acct(id), text = para(raw, most);
     if (!text) no('Write something first.');
     if (this.d.queue.filter((q) => q.account === id).length >= 20) no('Twenty messages are waiting there already.');
     const ready = this.#hears(a), q = this.#queue(a, text, by, ready ? this.prompt(a, text) : null);

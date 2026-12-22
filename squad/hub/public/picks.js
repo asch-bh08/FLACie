@@ -85,7 +85,7 @@ export function picks({ api, act, toast, covered }) {
   }
   const waiting = () => (list ?? []).filter((p) => p.state === 'waiting').length;
   function badge() {
-    const n = waiting(); for (const b of document.querySelectorAll('.badge')) { b.hidden = !n; text(b, String(n)); }
+    const n = waiting(); for (const b of document.querySelectorAll('.badge:not(.rvb)')) { b.hidden = !n; text(b, String(n)); }
     const c = $('#yours'); c.hidden = !n || !!covered?.(); if (n) { title($('h2', c), n === 1 ? 'One thing to pick' : `${n} things to pick`); text($('p', c), list.filter((p) => p.state === 'waiting').slice(0, 3).map((p) => p.title.replace(/[?.!]+$/, '')).join(' \u00b7 ')); }
   }
 
@@ -103,6 +103,6 @@ export function picks({ api, act, toast, covered }) {
   return {
     show(on) { shown = on; if (on) show(); }, change, waiting, badge() { if (list) badge(); },
     take(v) { list = v; for (const p of list) for (const o of p.options) o.part ??= ''; badge(); show(); },
-    clear() { list = null; typed.clear(); for (const c of cards.values()) c.root.remove(); cards.clear(); for (const b of document.querySelectorAll('.badge')) b.hidden = true; $('#yours').hidden = true; },
+    clear() { list = null; typed.clear(); for (const c of cards.values()) c.root.remove(); cards.clear(); for (const b of document.querySelectorAll('.badge:not(.rvb)')) b.hidden = true; $('#yours').hidden = true; },
   };
 }

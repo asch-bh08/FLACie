@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const tools = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'ipodsync', 'tools', 'loadtest');
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from '../../ipodsync/tools/loadtest/adbui.mjs';
+import { seedProfile } from '../../ipodsync/tools/loadtest/signin-android.mjs';
 import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -14,6 +15,11 @@ const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', St
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
+if (PAGE === 'playlist') {
+  const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
+  const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [{ id: 'shot0', n: 'Late night drive', m: Date.now(), jf: null, tracks }] });
+}
 requireEmulator(); await requireMock(MOCK);
 
 const fail = (m) => { console.log(`not found: ${m}`); process.exit(1); };
@@ -43,6 +49,7 @@ const go = {
   home: async () => { }, library,
   songs: async () => { await library(); await tap(/^Songs$/, 300, 2050, true); }, albums: async () => { await library(); await tap(/^Albums$/, 300, 2050, true); }, artists: async () => { await library(); await tap(/^Artists$/, 300, 2050, true); },
   album: async () => { await go.albums(); await tap(/Album \d+/, 600); }, artist: async () => { await go.artists(); await tap(/Artist \d+/, 600); },
+  playlist: async () => { await library(); await tap(/^Playlists$/, 300, 2050, true); await tap(/Late night drive/, 300); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },

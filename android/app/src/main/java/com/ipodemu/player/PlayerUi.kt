@@ -2453,13 +2453,16 @@ private fun DetailFullPage(
         })
     }
     val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
+    val dj = rememberPlaylistDj(djKey ?: "")
     val more = listOfNotNull(
+        // the DJ on this playlist, its word says its state (in More as on the web, 3j9); keeping new songs is in Save offline
+        if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
         if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { nav.push(Screen.RadioStation(radioFrom)) } else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
-        else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }, tracks.map { com.ipodemu.library.primaryArtist(it.artist) }.distinct().size, tracks.count { it.hiRes }) +
+        else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }) +
             (if (notHere > 0) " ($notHere not in this library)" else "")
     }
     // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
@@ -2467,15 +2470,11 @@ private fun DetailFullPage(
     FullPageScaffold(
         art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) },
         // an album's cover, and a playlist's (its four-cover square or its one cover), land the cover flying in from the card that opened them (3c8)
-        actions, more, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
+        actions, more, round = kind == DetailKind.ARTIST, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
             KindFacts(kindLabel, facts, size = 13f, upper = false, maxLines = 3)
-            // the DJ on this playlist: a chip, its word says its state
-            if (userId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, full = true)
-            // a playlist from the server keeps itself up to date once kept (the hand-made one has this on its Edit page)
-            if (isList && userId == null) KeepNewSongsSwitch(tracks, listId)
         },
         after = if (kind == DetailKind.ARTIST) ({ ArtistAlbums(title, tracks, nav) }) else null,
     ) { header, state ->
@@ -2930,7 +2929,20 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
  * a bedtime list), or Auto (no entry: the DJ's own settings decide). Taps go round Auto, On, Off. [key]: the Jellyfin playlist id, else the app's own.
  */
 @Composable
-internal fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color = LocalScheme.current.accent, full: Boolean = false) {
+internal fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color = LocalScheme.current.accent) {
+    val dj = rememberPlaylistDj(key)
+    // [slot]: one of a playlist hero's equal slots (PlaylistLookUi.kt), lit in the cover's colour once this playlist has its own On or Off
+    if (slot != null) { ToolSlot(dj.label, Glyph.DJ, { dj.tap() }, slot, on = dj.on != null, accent = accent); return }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DesignChip(dj.label, dj.on != null, { dj.tap() }, icon = Glyph.DJ)
+    }
+}
+
+private class PlaylistDj(val on: Boolean?, val label: String, val tap: () -> Unit)
+
+/** The DJ's switch for one playlist: Auto, On, Off, one step a tap. An empty [key]: none, nothing is asked. */
+@Composable
+private fun rememberPlaylistDj(key: String): PlaylistDj {
     val app = LocalApp.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val web = remember { com.ipodemu.library.FlacieWebClient(app.prefs) }
@@ -2938,10 +2950,11 @@ internal fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color =
     var busy by remember { mutableStateOf(false) }
     // what the server has now (changed on the web, say), not only what this phone saw last
     LaunchedEffect(key) {
+        if (key.isEmpty()) return@LaunchedEffect
         val s = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.djSettings() } } catch (_: Exception) { null } ?: return@LaunchedEffect
         app.player.djSettingsFetched(s); if (!busy) on = s.playlists[key]
     }
-    val tap = {
+    val tap: () -> Unit = {
         if (!busy) {
             val was = on; val next = when (was) { null -> true; true -> false; false -> null }
             on = next; busy = true
@@ -2955,13 +2968,7 @@ internal fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color =
         }
     }
     val label = "DJ: " + when (on) { true -> "On"; false -> "Off"; null -> "Auto" }
-    // [slot]: one of a playlist hero's equal slots (PlaylistLookUi.kt), lit in the cover's colour once this playlist has its own On or Off
-    if (slot != null) { ToolSlot(label, Glyph.DJ, { tap() }, slot, on = on != null, accent = accent); return }
-    // a full page: the set's 32 dp chip (0z)
-    if (full) { PageChip(label, on != null, { tap() }, icon = Glyph.DJ); return }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DesignChip(label, on != null, { tap() }, icon = Glyph.DJ)
-    }
+    return PlaylistDj(on, label, tap)
 }
 
 // ---- search -------------------------------------------------------------------------------------------------------

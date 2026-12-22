@@ -150,8 +150,8 @@ test('Home shows the station playing with its logo', async ({ page }) => {
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   await page.locator('a[href="/"]').first().click();
   // (a new account's Home has the cover behind the title, one with plays has the card beside the dial as well)
-  await expect(page.locator(':is(.htri-sel.now, .home-hero-art.now) .cover-station').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(':is(.htri-sel.now .htri-sel-art, .home-hero-art.now) .cover-ph')).toHaveCount(0);
+  await expect(page.locator('.odial-mid .cover-station').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.odial-mid .cover-ph')).toHaveCount(0);
   await page.waitForTimeout(800); await page.screenshot({ path: 'test-results/shots/home-station.png' });
 });
 

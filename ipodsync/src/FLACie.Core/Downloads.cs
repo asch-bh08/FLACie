@@ -724,7 +724,8 @@ public static class Art
     public static string ExternalKey(string url) => "ex" + Convert.ToBase64String(Encoding.UTF8.GetBytes(url)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     /// <summary>A cover to be looked up in the public catalog by artist, album and title (same key format as the Android app).</summary>
     /// <summary>The cover to show for a song: its own, or (when a download left none) one looked up in the public catalog by artist, album and title.</summary>
-    public static string? KeyFor(Track t) => t.ArtKey ?? LookupKey(t.Artist, t.Album, t.Title);
+    // (a radio station without a logo is not a song: looked up as one, it waited 8 s for a catalog that has none, or got some song's cover)
+    public static string? KeyFor(Track t) => t.ArtKey is { } k ? k : LiveRadio.IsLive(t) ? null : LookupKey(t.Artist, t.Album, t.Title);
 
     public static string? LookupKey(string artist, string album, string title) => LookupKey(artist, album, title, null);
 

@@ -55,6 +55,22 @@ public class LiveTapeTests
     }
 
     [Fact]
+    public async Task Five_minutes_are_kept_for_a_listener_and_more_only_for_one_who_left_for_a_song_or_is_behind()
+    {
+        // someone who takes it as it comes
+        var t = Station(1, (0, "A - One")); var b = new byte[4170 * 2]; var r = t.Open((_, _) => { })!;
+        for (var s = 1; s < 1200; s++) { t.Add(Second(s)); await r.ReadAsync(b); }
+        Assert.InRange(t.Held, 299 * 4170, 303 * 4170);
+        // one who left for a song of their own: all of it from then on
+        t.LeftAt = 1200; r.Dispose(); r.Dispose(); for (var s = 1200; s < 1900; s++) t.Add(Second(s));
+        Assert.InRange(t.Held, 999 * 4170, 1003 * 4170);
+        // one whose player took nothing for ten minutes hears on from where it was
+        var u = Station(1, (0, "A - One")); using var slow = u.Open((_, _) => { })!; await slow.ReadAsync(b);
+        for (var s = 1; s < 600; s++) u.Add(Second(s));
+        Assert.True(await slow.ReadAsync(b) > 0); Assert.Equal(1, SecondOf(b));
+    }
+
+    [Fact]
     public async Task What_comes_in_later_follows_on_and_the_end_ends_it()
     {
         var t = Station(3, (0, "A - One")); using var r = t.Open((_, _) => { })!; var b = new byte[4170];

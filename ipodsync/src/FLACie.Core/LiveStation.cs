@@ -49,7 +49,7 @@ public sealed class LiveStation
     /// <summary>A private copy starts where the station is now, and goes its own way from there.</summary>
     public LiveStation PrivateCopy(long nowMs)
     {
-        lock (gate) { Roll(nowMs); return new LiveStation(Def, songs, nowMs, true) { index = index, startedMs = startedMs }; }
+        lock (gate) { Roll(nowMs); return new LiveStation(Def, songs, nowMs, true) { index = index, startedMs = startedMs, followed = followed }; }
     }
 
     static long Length(Track t) => Math.Max(30_000, t.DurationMs);
@@ -59,7 +59,34 @@ public sealed class LiveStation
         while (now - startedMs >= Length(songs[index])) { startedMs += Length(songs[index]); Step(); }
     }
 
-    void Step() { index = (index + 1) % songs.Count; turn++; ask = null; }
+    // a skip is about the song that just ended; a change is about what comes, so it may still be answered during the next song
+    void Step() { index = (index + 1) % songs.Count; turn++; if (ask is { } a && (a.Kind == "skip" || turn - a.Turn > 1)) ask = null; }
+
+    WeakReference<Library>? followed;
+    /// <summary>The library changed while the station was on: a song that got a better copy plays from that one, and one that is gone leaves the station
+    /// (either was silence for its whole length). Does nothing for the library it already has.</summary>
+    public void Follow(Library lib, long now)
+    {
+        // (an empty one is an account still being read)
+        if (lib.Songs.Count == 0) return;
+        Locked(() =>
+        {
+            if (followed is not null && followed.TryGetTarget(out var had) && ReferenceEquals(had, lib)) return 0;
+            followed = new(lib);
+            if (songs.All(t => lib.ByJellyfinId(t.JellyfinId ?? "") is not null)) return 0;
+            Roll(now);
+            Track? Mine(Track t) => lib.ByJellyfinId(t.JellyfinId ?? "") is not null ? t : lib.Find(t.Title, t.Artist) is { } other && StationSongs.Playable(other) ? other : null;
+            var was = songs[index]; var next = Enumerable.Range(1, songs.Count - 1).Select(i => Mine(songs[(index + i) % songs.Count])).OfType<Track>().ToList();
+            var on = Mine(was);
+            // hardly anything left: not this station's library, or one read only in part
+            if (next.Count < songs.Count / 2 || next.Count == 0) return 0;
+            songs = on is null ? next : [on, .. next]; index = 0;
+            if (ReferenceEquals(on, was)) return 0;
+            turn++;
+            if (on is null) { startedMs = now; if (ask?.Kind == "skip") ask = null; }
+            return 0;
+        });
+    }
 
     /// <summary>The people who count now. Someone who lost their signal is left out, and comes back by being heard from again.</summary>
     List<KeyValuePair<string, Person>> Here(long now) => [.. people.Where(p => now - p.Value.Seen < LostMs)];
@@ -157,7 +184,10 @@ public sealed class LiveStation
     void Settle(long now)
     {
         if (ask is not { } a) return;
-        var here = Here(now); var need = Needed(here.Count);
+        var here = Here(now);
+        // the one who asked has been gone for a minute: nobody waits for an answer, and it must not stand in the way of the next request
+        if (!people.TryGetValue(a.By, out var asker) || now - asker.Seen > 60_000) { ask = null; return; }
+        var need = Needed(here.Count);
         if (here.Count(p => a.Yes.Contains(p.Key)) >= need) Go(now);
         // enough have said no that it cannot pass
         else if (here.Count(p => SaidNo(a, p.Key)) > here.Count - need) ask = null;
@@ -246,7 +276,7 @@ public static class StationSongs
 
     public static string IdOf(string name) => string.Concat(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-');
 
-    static bool Playable(Track t) => t.JellyfinId is { Length: > 0 } && t.DurationMs is >= 45_000 and <= 1_200_000;
+    internal static bool Playable(Track t) => t.JellyfinId is { Length: > 0 } && t.DurationMs is >= 45_000 and <= 1_200_000;
 
     /// <summary>The stations this library has enough songs for (<see cref="Least"/>), topped up to <see cref="Show"/> with one for each of its biggest artists.</summary>
     public static List<StationDef> For(IReadOnlyList<Track> library)
@@ -285,36 +315,49 @@ public static class StationSongs
 /// <summary>The stations of each music server, kept while the server runs. Nothing here costs anything while nobody listens: a station is a list and a clock.</summary>
 public sealed class LiveStations
 {
-    sealed class Shelf { public List<StationDef> Defs = []; public int Songs = -1; public Dictionary<string, (LiveStation S, long Day)> On = []; }
+    sealed class Shelf { public readonly List<(int Songs, List<StationDef> Defs)> Defs = []; public readonly Dictionary<string, On> On = []; }
+    /// <summary>[Who]: the account whose library this station's songs came from, last here at [Seen].</summary>
+    sealed class On(LiveStation s, long day, string who, long seen) { public readonly LiveStation S = s; public readonly long Day = day; public string Who = who; public long Seen = seen; }
     readonly Dictionary<string, Shelf> shelves = [];
     static long Day(long now) => now / 86_400_000;
 
-    Shelf ShelfOf(string server, Library lib)
+    Shelf ShelfOf(string server) { if (!shelves.TryGetValue(server, out var s)) shelves[server] = s = new(); return s; }
+    // worked out once for each size of library: two accounts with different ones listening together had it done again at every beat
+    List<StationDef> DefsOf(string server, Library lib)
     {
-        if (!shelves.TryGetValue(server, out var s)) shelves[server] = s = new();
-        if (s.Songs != lib.Songs.Count) { s.Songs = lib.Songs.Count; s.Defs = StationSongs.For(lib.Songs); }
-        return s;
+        var defs = ShelfOf(server).Defs;
+        if (defs.Find(d => d.Songs == lib.Songs.Count).Defs is { } had) return had;
+        if (defs.Count >= 6) defs.RemoveAt(0);
+        var made = StationSongs.For(lib.Songs); defs.Add((lib.Songs.Count, made)); return made;
     }
 
     /// <summary>The ones people made through the DJ, first in the list (2b6).</summary>
     public MadeStations Made { get; set; } = new();
 
-    public IReadOnlyList<StationDef> All(string server, Library lib) { var made = Made.For(server); lock (shelves) return [.. made.Where(d => lib.Songs.Any(d.Fits)), .. ShelfOf(server, lib).Defs]; }
+    public IReadOnlyList<StationDef> All(string server, Library lib) { var made = Made.For(server); lock (shelves) return [.. made.Where(d => lib.Songs.Any(d.Fits)), .. DefsOf(server, lib)]; }
 
-    /// <summary>The station everyone on this server shares; null when the library has no such station. Its songs are shuffled afresh each day it is empty.</summary>
-    public LiveStation? Get(string server, Library lib, string id, long now)
+    /// <summary>The station everyone on this server shares; null when the library has no such station. Its songs are shuffled afresh each day it is empty.
+    /// [who]: the account asking, whose library the station keeps up with when it is the one it was made from.</summary>
+    public LiveStation? Get(string server, Library lib, string id, long now, string who = "")
     {
         var made = Made.For(server).FirstOrDefault(d => d.Id == id);
         lock (shelves)
         {
-            var shelf = ShelfOf(server, lib); var has = shelf.On.TryGetValue(id, out var on);
+            var shelf = ShelfOf(server); var on = shelf.On.GetValueOrDefault(id);
             // one of the made ones that was taken down or given new songs: it goes on for who is on it, and is gone or new for the next
-            if (id.StartsWith("made-", StringComparison.Ordinal) && (!has || !ReferenceEquals(on.S.Def, made)) && !(has && on.S.Listening(now) > 0)) { shelf.On.Remove(id); has = false; on = default; if (made is null) return null; }
-            if (has && (on.Day == Day(now) || on.S.Listening(now) > 0)) return on.S;
-            if ((made ?? shelf.Defs.FirstOrDefault(d => d.Id == id)) is not { } def) return on.S;
+            if (id.StartsWith("made-", StringComparison.Ordinal) && (on is null || !ReferenceEquals(on.S.Def, made)) && !(on is not null && on.S.Listening(now) > 0)) { shelf.On.Remove(id); on = null; if (made is null) return null; }
+            if (on is not null && (on.Day == Day(now) || on.S.Listening(now) > 0)) { KeepUp(on, lib, who, now); return on.S; }
+            if ((made ?? DefsOf(server, lib).FirstOrDefault(d => d.Id == id)) is not { } def) return on?.S;
             var songs = StationSongs.Songs(def, lib.Songs, Day(now));
-            if (songs.Count == 0) return on.S;
-            var s = new LiveStation(def, songs, now); shelf.On[id] = (s, Day(now)); return s;
+            if (songs.Count == 0) return on?.S;
+            var s = new LiveStation(def, songs, now); s.Follow(lib, now); shelf.On[id] = new(s, Day(now), who, now); return s;
         }
+    }
+
+    // another account may not see every folder, so its library says nothing about what is gone, unless the first has not been here for an hour
+    static void KeepUp(On on, Library lib, string who, long now)
+    {
+        if (on.Who != who) { if (now - on.Seen < 3_600_000 || on.S.Listening(now) > 0) return; on.Who = who; }
+        on.Seen = now; on.S.Follow(lib, now);
     }
 }

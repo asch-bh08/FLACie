@@ -77,6 +77,49 @@ public class LiveStationTests
     }
 
     [Fact]
+    public void A_request_goes_on_over_the_end_of_a_song_and_not_over_two_and_leaves_with_who_asked()
+    {
+        var s = Station(); s.Beat("a", "Ash", T0); s.Beat("b", "Sam", T0);
+        var asked = s.Change("a", "Ash", "Add Song 99 by New", e => e.AddNext([Song(99, "New")]), T0 + 1_000); var t = T0 + 1_000;
+        void Go(long to) { while (t < to) { t = Math.Min(to, t + 5_000); s.Beat("a", "Ash", t); s.Beat("b", "Sam", t); } }
+        var end = T0 + 1_000 + asked.Song.DurationMs - asked.PositionMs + 10;
+        Go(end); Assert.Equal(asked.Ask!.Id, s.Look("b", t).Ask?.Id);
+        Go(end + 200_000); Assert.Null(s.Look("b", t).Ask);
+        // the one who asked lost their signal: the other's request is not held up by it
+        s.Change("a", "Ash", "Add Song 98 by New", e => e.AddNext([Song(98, "New")]), t);
+        for (var i = 0; i < 13; i++) s.Beat("b", "Sam", t += 5_000);
+        Assert.Null(s.Look("b", t).Ask);
+    }
+
+    [Fact]
+    public void A_song_that_got_a_better_copy_plays_from_it_and_one_that_is_gone_leaves_the_station()
+    {
+        var songs = Lib(20); var s = new LiveStation(Pop, songs, T0); s.Follow(new Library(songs), T0); var was = s.Beat("a", "Ash", T0);
+        // the library read again, nothing changed: the station goes on
+        s.Follow(new Library(Lib(20)), T0 + 1_000); Assert.Equal(was.Turn, s.Look("a", T0 + 1_000).Turn);
+        // the one playing has a new file, the next is gone
+        var lib = new Library([.. songs.Where(t => t.Path != was.Next[0].Path).Select(t => t.Path == was.Song.Path ? t with { Path = "better", JellyfinId = "idbetter" } : t)]);
+        s.Follow(lib, T0 + 2_000); var now = s.Look("a", T0 + 2_000);
+        Assert.Equal("better", now.Song.Path); Assert.Equal(was.PositionMs + 2_000, now.PositionMs); Assert.NotEqual(was.Turn, now.Turn); Assert.Equal(was.Next[1].Path, now.Next[0].Path);
+        // now the one playing is gone too: the next begins
+        s.Follow(new Library([.. lib.Songs.Where(t => t.Path != "better")]), T0 + 3_000); var after = s.Look("a", T0 + 3_000);
+        Assert.Equal(now.Next[0].Path, after.Song.Path); Assert.Equal(0, after.PositionMs);
+        // a library read only in part takes nothing away
+        s.Follow(new Library([.. songs.Take(3)]), T0 + 4_000); Assert.Equal(after.Song.Path, s.Look("a", T0 + 4_000).Song.Path);
+        s.Follow(Library.Empty, T0 + 4_000); Assert.Equal(after.Song.Path, s.Look("a", T0 + 4_000).Song.Path);
+    }
+
+    [Fact]
+    public void A_station_follows_the_library_it_was_made_from_and_not_that_of_an_account_that_sees_less()
+    {
+        var songs = Lib(40); var all = new LiveStations(); var lib = new Library(songs); var id = all.All("srv", lib)[0].Id;
+        var s = all.Get("srv", lib, id, T0, "ash")!; var was = s.Beat("a", "Ash", T0);
+        var less = new Library([.. songs.Where(t => t.Path != was.Song.Path)]);
+        Assert.Same(s, all.Get("srv", less, id, T0 + 1_000, "sam")); Assert.Equal(was.Song.Path, s.Look("a", T0 + 1_000).Song.Path);
+        Assert.Same(s, all.Get("srv", less, id, T0 + 2_000, "ash")); Assert.NotEqual(was.Song.Path, s.Look("a", T0 + 2_000).Song.Path);
+    }
+
+    [Fact]
     public void A_private_copy_starts_where_the_station_is_and_its_skips_stay_in_it()
     {
         var s = Station(); s.Beat("a", "Ash", T0); var mine = s.PrivateCopy(T0 + 3_000);

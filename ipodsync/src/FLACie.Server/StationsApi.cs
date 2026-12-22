@@ -19,7 +19,7 @@ public static class StationsApi
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             var (server, now) = (StationPlayer.ServerOf(s), StationPlayer.Clock());
-            return Results.Json(StationPlayer.Stations.All(server, s.Library).Select(d => (D: d, N: StationPlayer.Stations.Get(server, s.Library, d.Id, now)?.Look("", now)))
+            return Results.Json(StationPlayer.Stations.All(server, s.Library).Select(d => (D: d, N: StationPlayer.Stations.Get(server, s.Library, d.Id, now, s.Id)?.Look("", now)))
                 .Where(x => x.N is not null).Select(x => new { id = x.D.Id, name = x.D.Name, shelf = x.D.Shelf, look = x.D.Look, title = x.N!.Song.Title, artist = x.N.Song.Artist, listening = x.N.People.Count }));
         });
 
@@ -29,13 +29,13 @@ public static class StationsApi
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             if (p is not { Length: > 0 and <= 40 }) return Results.BadRequest();
             var me = s.Id + ":" + p; var name = s.DisplayName is { Length: > 0 } n ? n : "Someone"; var now = StationPlayer.Clock();
-            var shared = StationPlayer.Stations.Get(StationPlayer.ServerOf(s), s.Library, id, now);
+            var shared = StationPlayer.Stations.Get(StationPlayer.ServerOf(s), s.Library, id, now, s.Id);
             LiveStation? st = shared;
             if (alone == true)
             {
                 foreach (var old in privates.Where(x => now - x.Value.Used > 6 * 3_600_000L).Select(x => x.Key).ToList()) privates.TryRemove(old, out _);
                 st = privates.TryGetValue(me, out var mine) && mine.Station.Def.Id == id ? mine.Station : shared?.PrivateCopy(now);
-                if (st is not null) privates[me] = (st, now);
+                if (st is not null) { privates[me] = (st, now); st.Follow(s.Library, now); }
                 shared?.Leave(me, now);
             }
             else if (privates.TryRemove(me, out _)) { }

@@ -569,7 +569,10 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 var back = tape is not null;
                 if (tape is null)
                 {
-                    var o = await IcyStream.OpenAsync(url, ctx.RequestAborted);
+                    // a station that takes the call and says nothing is not waited for: the player says so, or tries again
+                    using var slow = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted); slow.CancelAfter(TimeSpan.FromSeconds(12));
+                    IcyStream.Opened? o = null;
+                    try { o = await IcyStream.OpenAsync(url, slow.Token); } catch (OperationCanceledException) when (!ctx.RequestAborted.IsCancellationRequested) { }
                     if (o is null) { log.LogInformation("Radio: {Name} did not answer with sound", st.Name); radio.Notes?.Add($"{st.Name} did not answer with sound"); ctx.Response.StatusCode = 502; return; }
                     tape = radio.Record(who.Id, id, player, o, st, url, log);
                     body = tape.Open(Say)!;

@@ -30,7 +30,8 @@
         await base.OnInitializedAsync();
         if (Live is { } l)
         {
-            poll = new Timer(_ => { _ = l.Connect.RefreshSessionsAsync(); }, null, 1000, 4000);
+            // (not for a page whose line is lost: the server holds it a while, and it went on asking Jellyfin)
+            poll = new Timer(_ => { if (!Player.Away) _ = l.Connect.RefreshSessionsAsync(); }, null, 1000, 4000);
             tick = new Timer(_ => { if (Remote(l) is not null) InvokeAsync(StateHasChanged); }, null, 1000, 1000);
         }
     }

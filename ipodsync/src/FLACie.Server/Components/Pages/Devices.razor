@@ -213,7 +213,7 @@
         await base.OnInitializedAsync();
         Reload();
         if (Live is { } live) _ = live.Connect.RefreshSessionsAsync();
-        poll = new Timer(_ => { if (Live is { } l) _ = l.Connect.RefreshSessionsAsync(); _ = InvokeAsync(() => { Reload(); StateHasChanged(); }); }, null, 4000, 4000);
+        poll = new Timer(_ => { if (Player.Away) return; if (Live is { } l) _ = l.Connect.RefreshSessionsAsync(); _ = InvokeAsync(() => { Reload(); StateHasChanged(); }); }, null, 4000, 4000);
     }
 
     /// <summary>Plays the queue <paramref name="m"/> was playing, from that song and second, here.</summary>

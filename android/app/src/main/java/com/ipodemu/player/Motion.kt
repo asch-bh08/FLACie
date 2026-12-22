@@ -168,7 +168,7 @@ object QueueKeys {
 @Composable
 fun Modifier.pressLift(src: androidx.compose.foundation.interaction.MutableInteractionSource, to: Float = 0.96f): Modifier {
     // pressed, and where, from ONE collector (owner, 20 Dec, 3g0: scrolling was laggy): it was two coroutines per cover, and a shelf or a grid
-    // builds a cover for every card that scrolls into view. The same as collectIsPressedAsState: pressed while any press is still down.
+    // builds a cover for every card that scrolls into view. The same as Compose's own: pressed while any press is still down.
     var pressed by remember { androidx.compose.runtime.mutableStateOf(false) }
     // it leans towards the finger, with a light sliding to where it is (owner's pick 10A, gentler, 17 Dec; the web's does it under the mouse)
     var at by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }

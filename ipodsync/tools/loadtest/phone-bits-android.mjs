@@ -25,6 +25,8 @@ const tab = async (name) => { const n = find(dump(), name, { minY: 1800 }); if (
 const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }));
 const accountAt = () => dump()?.find((n) => /^Account: /.test(label(n)));
 const menuOpen = () => has(dump(), 'Sign out');
+// Back only ever shuts an open menu: on Home it would leave the app, and every later try would fail with it
+const shut = async () => { for (let k = 0; k < 3 && menuOpen(); k++) { key('KEYCODE_BACK'); await sleep(900); } };
 
 try {
   await signIn(`http://10.0.2.2:${PORT}`);
@@ -32,21 +34,22 @@ try {
 
   // 3t8: open and close, quicker and quicker; straight after a tab change; just after a flick
   let b = accountAt(); let opened = 0;
-  for (let i = 0; i < 5; i++) { tapAt(b.cx, b.cy); await sleep(900); if (menuOpen()) opened++; key('KEYCODE_BACK'); await sleep(700); }
+  for (let i = 0; i < 5; i++) { tapAt(b.cx, b.cy); await sleep(900); if (menuOpen()) opened++; await shut(); }
   check('3t8 the profile button opens its menu each time', opened === 5, `${opened}/5`);
   opened = 0;
-  for (let i = 0; i < 4; i++) {
-    tapAt(b.cx, b.cy); await sleep(900);
-    sh(`input tap 540 2250; sleep 0.05; input tap ${b.cx} ${b.cy}`); await sleep(900);   // shut it, and again while it rolls up
-    if (menuOpen()) opened++; key('KEYCODE_BACK'); await sleep(900); if (menuOpen()) { key('KEYCODE_BACK'); await sleep(900); }
+  const gaps = [0.05, 0.1, 0.15, 0.1, 0.15, 0.2];
+  for (const g of gaps) {
+    tapAt(b.cx, b.cy); await sleep(1200); if (!menuOpen()) { console.log(`  gap ${g}: the menu was not open to begin with`); continue; }
+    sh(`input tap 540 2250; sleep ${g}; input tap ${b.cx} ${b.cy}`); await sleep(900);   // shut it, and again while it rolls up
+    const again = menuOpen(); if (again) opened++; console.log(`  gap ${g} s: ${again ? 'open again' : 'stayed shut'}`); await shut();
   }
-  check('3t8 a tap while the menu rolls up opens it again', opened >= 3, `${opened}/4`);
+  check('3t8 a tap while the menu rolls up opens it again', opened === gaps.length, `${opened}/${gaps.length}`);
   opened = 0;
   const lib = find(dump(), 'Library', { minY: 1800 }), home = find(dump(), 'Home', { minY: 1800 });
   for (let i = 0; i < 6; i++) {
     const t = i % 2 ? home : lib;
     sh(`input tap ${t.cx} ${t.cy}; sleep 0.15; input tap ${b.cx} ${b.cy}`); await sleep(1100);
-    if (menuOpen()) opened++; else console.log(`  not open after tab ${i}`); if (menuOpen()) key('KEYCODE_BACK'); await sleep(900);
+    if (menuOpen()) opened++; else console.log(`  not open after tab ${i}`); await shut();
   }
   check('3t8 a tap while the page slides in opens it', opened === 6, `${opened}/6`);
 

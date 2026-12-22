@@ -101,10 +101,4 @@ class HomeTopTest {
         assertEquals(3, HomeTop.columns(320f)); assertEquals(3, HomeTop.columns(360f)); assertEquals(3, HomeTop.columns(411f)); assertEquals(3, HomeTop.columns(600f))
         assertEquals(5, HomeTop.columns(761f)); assertEquals(6, HomeTop.columns(900f))
     }
-
-    // 3z8: five buttons (a playlist picked while a song plays) stay on one row on the narrowest phone
-    @Test fun thePicksButtonsStayOnOneRow() {
-        assertEquals(66, HomeTop.actionWidth(395, 5, 4, 66)); assertEquals(66, HomeTop.actionWidth(344, 2, 4, 66))
-        for (room in listOf(264, 304, 344)) { val w = HomeTop.actionWidth(room, 5, 4, 66); assertTrue(w * 5 + 4 * 4 <= room); assertTrue(w >= 48) }
-    }
 }

@@ -26,7 +26,7 @@
                     <button class="k-btn primary radio-play" @onclick="() => Play(false)" aria-label="@(Playing ? "Playing" : "Play") @st.Name">
                         <Icon Name="@(Playing ? "wave" : "play")" Size="22" /><span>@(Playing ? "Playing" : "Play")</span>
                     </button>
-                    @if (savedId is { } sid) { <a class="k-btn" href="/playlist/@sid" role="status"><Icon Name="check" Size="20" /><span>Saved</span></a> }
+                    @if (savedIds.TryGetValue(st.Id, out var sid)) { <a class="k-btn" href="/playlist/@sid" role="status"><Icon Name="check" Size="20" /><span>Saved</span></a> }
                     else { <button class="k-btn" @onclick="Save"><Icon Name="plus" Size="20" /><span>Save as playlist</span></button> }
                     @if (have > 0) { <button class="k-btn" @onclick="() => Play(true)"><Icon Name="check" Size="20" /><span>Only songs I have</span></button> }
                 </div>
@@ -51,16 +51,19 @@
 </div>
 @code {
     [Parameter] public string Seed { get; set; } = "";
-    IReadOnlyList<RadioStations.Station>? stations; RadioStations.Station? st; string? loaded; string? savedId;
+    IReadOnlyList<RadioStations.Station>? stations; RadioStations.Station? st; string? loaded;
+    readonly Dictionary<string, string> savedIds = [];   // (station -> its playlist: each of the stations here is saved by itself, 3v2)
 
     protected override async Task OnParametersSetAsync()
     {
         if (loaded == Seed) return;
-        loaded = Seed; stations = null; st = null; savedId = null;
+        loaded = Seed; stations = null; st = null; savedIds.Clear();
         // made before: at once, with no "Making the station…" (owner, 13 Dec: "…")
         if (AppHost.Radio?.Peek(Uri.UnescapeDataString(Seed)) is { Count: > 0 } kept) { stations = kept; st = kept[0]; return; }
-        stations = AppHost.Radio is { } r ? await r.Themed(Session, Lib, Uri.UnescapeDataString(Seed), CancellationToken.None) : [];
-        st = stations.FirstOrDefault();
+        var seed = Seed;
+        var made = AppHost.Radio is { } r ? await r.Themed(Session, Lib, Uri.UnescapeDataString(seed), CancellationToken.None) : [];
+        if (seed != loaded) return;   // (another station was opened while this one was made: its answer came too late, 3v2)
+        stations = made; st = made.FirstOrDefault();
     }
 
     // the page wears the station's colour: its first cover's, as an album's page does (3u8)
@@ -92,7 +95,7 @@
         var mine = st.Songs.Select(w => Lib.Find(w.Title, w.Artist)).OfType<Track>().ToList();
         // the songs the library lacks are fetched where this server downloads, and join the playlist when they arrive
         if (Downloads.Ready(Session)) foreach (var w in st.Songs.Where(w => Lib.Find(w.Title, w.Artist) is null).Take(50)) Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, w.DurationMs, 0, 0), kind: "Playlist");
-        savedId = MadePlaylists.SaveTo(Session, new MadePlaylist(st.Id, st.Name, "Radio", mine.FirstOrDefault()?.ArtKey, mine.Select(t => t.Path).ToList())).Id;
+        savedIds[st.Id] = MadePlaylists.SaveTo(Session, new MadePlaylist(st.Id, st.Name, "Radio", mine.FirstOrDefault()?.ArtKey, mine.Select(t => t.Path).ToList())).Id;
         SaveProfile();
     }
 }

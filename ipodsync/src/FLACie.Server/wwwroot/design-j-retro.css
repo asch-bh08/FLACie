@@ -8,7 +8,7 @@
 
 /* ---- Back and Options: dark pills with a word, over any scene (the stage is dark in both themes), big enough for a thumb ---- */
 .ipod-gear, .ipod-exit {
-  top: 12px; width: auto; height: 44px; min-width: 44px; padding: 0 16px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  top: calc(12px + env(safe-area-inset-top, 0px)); width: auto; height: 44px; min-width: 44px; padding: 0 16px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(18,18,22,.86); color: #f2f1f5; backdrop-filter: none;
   font: 600 15px/1 var(--sans); letter-spacing: 0; text-decoration: none; transition: transform .18s var(--j-spring, ease), background-color .18s;
 }

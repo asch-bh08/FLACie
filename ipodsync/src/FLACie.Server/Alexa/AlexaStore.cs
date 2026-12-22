@@ -104,10 +104,22 @@ public sealed class AlexaStore
         }
     }
 
+    /// <summary>An Alexa account was linked or its link taken away (for an open Settings page).</summary>
+    public event Action? LinksChanged;
+    /// <summary>This code has not been said yet and still counts.</summary>
+    public bool Waiting(PairingCode code) { lock (gate) { Prune(); return codes.GetValueOrDefault(code.Code) == code; } }
+
     void Prune() { foreach (var k in codes.Where(c => c.Value.Expires <= clock()).Select(c => c.Key).ToList()) codes.Remove(k); }
 
     /// <summary>The Alexa account says a code. Wrong guesses are counted per Alexa account (5 in a row lock it out: six digits are not guessable at that rate).</summary>
     public AlexaLink? Redeem(string alexaUserId, string spokenCode, string locale)
+    {
+        var link = Take(alexaUserId, spokenCode, locale);
+        if (link is not null) LinksChanged?.Invoke();
+        return link;
+    }
+
+    AlexaLink? Take(string alexaUserId, string spokenCode, string locale)
     {
         var digits = new string((spokenCode ?? "").Where(char.IsDigit).ToArray());
         if (digits.Length is > 0 and < 6) digits = digits.PadLeft(6, '0');   // Alexa hears "0 1 2 3 4 5" as the number 12345
@@ -180,8 +192,13 @@ public sealed class AlexaStore
     public bool IsNotifiable(string alexaUserId) { var id = HashUser(alexaUserId); lock (gate) return links.FirstOrDefault(l => l.Id == id)?.CanNotify == true; }
 
     /// <summary>A person revokes their own link (owner must match); null owner = an administrator, any link.</summary>
-    public bool Revoke(string linkId, string? owner) { lock (gate) { var n = links.RemoveAll(l => l.Id == linkId && (owner is null || l.Owner == owner)); if (n > 0) Save(); return n > 0; } }
+    public bool Revoke(string linkId, string? owner)
+    {
+        int n; lock (gate) { n = links.RemoveAll(l => l.Id == linkId && (owner is null || l.Owner == owner)); if (n > 0) Save(); }
+        if (n > 0) LinksChanged?.Invoke();
+        return n > 0;
+    }
 
-    public bool Revoke(string linkId) { lock (gate) { var n = links.RemoveAll(l => l.Id == linkId); if (n > 0) Save(); return n > 0; } }
-    public int RevokeAll() { lock (gate) { var n = links.Count; links.Clear(); Save(); return n; } }
+    public bool Revoke(string linkId) => Revoke(linkId, null);
+    public int RevokeAll() { int n; lock (gate) { n = links.Count; links.Clear(); Save(); } LinksChanged?.Invoke(); return n; }
 }

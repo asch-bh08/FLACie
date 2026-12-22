@@ -83,7 +83,8 @@
     {
         if (Album is not { } a || ReferenceEquals(a, loadedFor)) return;
         loadedFor = a; tracks = null;
-        try { tracks = await Catalog.TracksAsync(a); } catch (Exception e) when (e is not OperationCanceledException) { tracks = []; }
+        List<CatalogSong> got; try { got = await Catalog.TracksAsync(a); } catch (Exception e) when (e is not OperationCanceledException) { got = []; }
+        if (ReferenceEquals(a, loadedFor)) tracks = got;
     }
 
     protected override async Task OnAfterRenderAsync(bool first) { if (first) try { await box.FocusAsync(); } catch (Exception) { } }

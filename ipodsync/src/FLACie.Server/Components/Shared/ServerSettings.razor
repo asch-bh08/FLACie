@@ -27,13 +27,13 @@
     <div class="set-head"><h2>Downloads</h2><p class="hint">Search finds new music and downloads it: Soulseek (slskd plus the file mover) first, Lidarr as the fallback. These are kept in your profile, so the phone's setup shows up here and the other way round. Keys stay on the server; leave a key empty to keep the saved one.</p></div>
     <div class="form">
         <p class="hint dl-rights" role="note"><b>Only download music you own or have permission to download.</b> FLACie has no music sources of its own: these are services you run yourself, and copyright law applies to what you download with them.</p>
-        <label for="sl">slskd address</label><input id="sl" @bind="slUrl" placeholder="https://host/slskd" />
-        <label for="slk">slskd API key @(Session.Services.SlskdKey.Length > 0 ? "(saved)" : "")</label><input id="slk" type="password" @bind="slKey" autocomplete="new-password" />
-        <label for="slp">slskd downloads folder <span class="opt">(as the file mover sees it)</span></label><input id="slp" @bind="slPath" placeholder="downloads" />
-        <label for="fm">File mover address</label><input id="fm" @bind="fmUrl" placeholder="https://host/filemove" />
-        <label for="fmk">File mover key @(Session.Services.FileMoverKey.Length > 0 ? "(saved)" : "")</label><input id="fmk" type="password" @bind="fmKey" autocomplete="new-password" />
-        <label for="ld">Lidarr address <span class="opt">(optional)</span></label><input id="ld" @bind="ldUrl" placeholder="https://host/lidarr" />
-        <label for="ldk">Lidarr API key @(Session.Services.LidarrKey.Length > 0 ? "(saved)" : "")</label><input id="ldk" type="password" @bind="ldKey" autocomplete="new-password" />
+        <label for="sl">slskd address</label><input id="sl" @bind="slUrl" @bind:after="() => dlSaved = false" placeholder="https://host/slskd" />
+        <label for="slk">slskd API key @(Session.Services.SlskdKey.Length > 0 ? "(saved)" : "")</label><input id="slk" type="password" @bind="slKey" @bind:after="() => dlSaved = false" autocomplete="new-password" />
+        <label for="slp">slskd downloads folder <span class="opt">(as the file mover sees it)</span></label><input id="slp" @bind="slPath" @bind:after="() => dlSaved = false" placeholder="downloads" />
+        <label for="fm">File mover address</label><input id="fm" @bind="fmUrl" @bind:after="() => dlSaved = false" placeholder="https://host/filemove" />
+        <label for="fmk">File mover key @(Session.Services.FileMoverKey.Length > 0 ? "(saved)" : "")</label><input id="fmk" type="password" @bind="fmKey" @bind:after="() => dlSaved = false" autocomplete="new-password" />
+        <label for="ld">Lidarr address <span class="opt">(optional)</span></label><input id="ld" @bind="ldUrl" @bind:after="() => dlSaved = false" placeholder="https://host/lidarr" />
+        <label for="ldk">Lidarr API key @(Session.Services.LidarrKey.Length > 0 ? "(saved)" : "")</label><input id="ldk" type="password" @bind="ldKey" @bind:after="() => dlSaved = false" autocomplete="new-password" />
         <div class="row-actions"><button class="btn primary" @onclick="SaveDownloads">Save downloads</button>@if (dlSaved) { <span class="hint">Saved.</span> }</div>
     </div>
 </section>
@@ -57,7 +57,7 @@
     }
     <div class="form">
         <label for="jm">Jamendo client ID <span class="opt">(free from devportal.jamendo.com; Jamendo stays off without one)</span></label>
-        <input id="jm" @bind="jmId" autocomplete="off" spellcheck="false" placeholder="your Jamendo client id" />
+        <input id="jm" @bind="jmId" @bind:after="() => osNote = null" autocomplete="off" spellcheck="false" placeholder="your Jamendo client id" />
         <div class="row-actions"><button class="btn primary" @onclick="SaveOpenSources">Save open sources</button><button class="btn" @onclick="CheckJamendo" disabled="@(jmId.Trim().Length == 0 || jmChecking)">Check Jamendo ID</button>@if (osNote is not null) { <span class="hint">@osNote</span> }</div>
     </div>
 </section>
@@ -66,7 +66,7 @@
     <div class="set-head"><h2>Background downloads</h2><p class="hint">Everything here happens on the server, never on your phone or this browser. <a href="/import">Import a playlist file</a> to fetch a whole list.</p></div>
     <div class="form">
         <label for="minfree">Stop downloading when the music storage has less than</label>
-        <div class="inline"><input id="minfree" type="number" min="0" max="2000" @bind="State.MinFreeGb" @bind:after="Persist" /><span class="hint">GB free</span></div>
+        <div class="inline"><input id="minfree" type="number" min="0" max="2000" @bind="MinFree" @bind:after="Persist" /><span class="hint">GB free</span></div>
     </div>
     <label class="switch-row">
         <span><b>Daily charts</b><small>Every day, download songs from the charts you choose that aren't in your library yet, while there is room. Nothing already on your storage is ever deleted.</small></span>
@@ -84,7 +84,7 @@
         </div>
         <div class="form">
             <label for="perlist">New songs per chart, per day</label>
-            <div class="inline"><input id="perlist" type="number" min="1" max="50" @bind="State.Charts.PerList" @bind:after="Persist" /></div>
+            <div class="inline"><input id="perlist" type="number" min="1" max="50" @bind="PerList" @bind:after="Persist" /></div>
         </div>
         <div class="row-actions">
             <button class="btn" @onclick="RunCharts" disabled="@chartsBusy">@(chartsBusy ? "Running…" : "Run now")</button>
@@ -139,9 +139,17 @@
     {
         await base.OnInitializedAsync();
         var d = Session.Services; (slUrl, slPath, fmUrl, ldUrl) = (d.SlskdUrl, d.SlskdPath, d.FileMoverUrl, d.LidarrUrl); LoadOpenSources();
+        if (admin && Charts.Running(Session)) _ = WatchCharts();
     }
 
-
+    /// <summary>The page was opened again while Run now is still at work: it says so until it is done (the button could be pressed, and did nothing).</summary>
+    async Task WatchCharts()
+    {
+        chartsBusy = true;
+        while (!gone && Charts.Running(Session)) await Task.Delay(1000);
+        chartsBusy = false;
+        if (!gone) StateHasChanged();
+    }
 
     // ---- open sources (Internet Archive, Audius, Jamendo): on/off, order and the Jamendo client ID ----
     // The YouTube source is not shown or offered here. A profile that already has it on keeps it on, in its place in the order: osOrder is the whole
@@ -192,6 +200,9 @@
         jmChecking = false;
     }
     void Persist() => States.Save(Session);
+    // the same limits as the phone's settings have: a typed number does not follow the box's own min and max
+    int MinFree { get => State.MinFreeGb; set => State.MinFreeGb = Math.Clamp(value, 0, 2000); }
+    int PerList { get => State.Charts.PerList; set => State.Charts.PerList = Math.Clamp(value, 1, 50); }
 
     void ToggleChart(int id, bool on)
     {
@@ -226,5 +237,6 @@
         SaveProfile();
     }
 
-    public override void Dispose() { base.Dispose(); }
+    bool gone;
+    public override void Dispose() { gone = true; base.Dispose(); }
 }

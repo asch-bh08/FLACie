@@ -535,7 +535,7 @@
     void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
     async Task Sleep(Task work) { await work; CloseMore(); }
     [Inject] JellyfinClient RateJf { get; set; } = default!;
-    // as RatingMenu: kept in the profile and written to Jellyfin when the song is a Jellyfin one (best effort)
+    // kept in the profile and written to Jellyfin when the song is a Jellyfin one (best effort)
     void Rate(Track t, int stars)
     {
         Session.SetRating(t, stars); SaveProfile();

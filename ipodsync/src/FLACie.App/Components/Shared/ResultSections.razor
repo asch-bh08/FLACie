@@ -25,9 +25,9 @@
     }
     else
     {
-        songsAll = Lib.Songs.Where(X.Allows).OrderByDescending(t => t.AddedMs).Take(60).ToList();
+        songsAll = X.AnyFilter || X.Filtering ? Lib.Songs.Where(X.Allows).OrderByDescending(t => t.AddedMs).Take(60).ToList() : Lib.NewestSongs;
         albumsAll = Lib.RecentAlbums(60);
-        artistsAll = Lib.Artists.OrderByDescending(g => g.Tracks.Count).Take(24).ToList();
+        artistsAll = Lib.BiggestArtists;
     }
     var songs = Sorted(songsAll.Where(X.Allows).ToList());
     var albums = SortedAlbums(albumsAll.Where(g => g.Tracks.Any(X.Allows)).ToList());
@@ -349,7 +349,7 @@ else
         __b.AddContent(0, (RenderFragment)(@<section aria-label="Albums" class="sr-section">
             <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Albums</i>" : "Recently added <i>albums</i>"))</h2>
             <div class="row-scroll sr-albums">
-                @foreach (var g in albums)
+                @foreach (var g in rowsWhole ? albums : albums.Take(24))
                 {
                     var gy = g.Tracks.Max(t => t.Year); var ga = g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist;
                     <a class="card kind-album" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@ga@(gy > 0 ? " · " + gy : "")</span></a>
@@ -453,8 +453,11 @@ else
     static string Lead(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? "" : s[..(i + 1)]; }
     static string Last(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? s : s[(i + 1)..]; }
     // the card wears its cover's colours, as Now Playing and the playlist page do (flacie.npAccent sets --np-accent, --tone ... on the card only)
+    /// <summary>Whether the row of albums is drawn to its end yet: not as the page opens (24 fill the widest screen), a moment after it (3y8).</summary>
+    bool rowsWhole;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender) _ = InvokeAsync(async () => { await Task.Delay(600); rowsWhole = true; StateHasChanged(); });
         if (heroArtKey == tintedFor) return;
         tintedFor = heroArtKey;
         if (heroArtKey is null) return;
@@ -545,9 +548,11 @@ else
     string PlaylistSub(FLACie.Core.Playlist p) =>
         playlistHolds.TryGetValue(p.Id, out var holds) ? "Yours · " + holds : $"Yours · {p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}";
     // each genre on its own (a tag can hold several: "Europop;Pop;Eurodance"), the commonest first with nothing typed
-    List<string> FindGenres(IReadOnlyList<string> words) =>
-        words.Count == 0
-            ? Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(12).Select(g => g.Key).ToList()
-            : Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).Where(g => FLACie.Core.Matching.SearchHit(words, g))
-                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(g => g).Take(12).ToList();
+    List<string> FindGenres(IReadOnlyList<string> words)
+    {
+        var all = X.AnyFilter || X.Filtering
+            ? Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key)
+            : Lib.GenreNames;
+        return (words.Count == 0 ? all : all.Where(g => FLACie.Core.Matching.SearchHit(words, g)).OrderBy(g => g)).Take(12).ToList();
+    }
 }

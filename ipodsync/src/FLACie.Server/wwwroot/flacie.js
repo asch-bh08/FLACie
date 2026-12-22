@@ -187,6 +187,14 @@ window.flacie = (() => {
   // the EQ (eq(), tone(), bass()): five bands the music goes through (a bass shelf, three peaks, a treble shelf), made the first time one is moved off
   // flat; what was set last time comes back. Once the music goes through them, the analysers tap the same graph (no second copy of the song: buildGraph)
   const EQ_HZ = [100, 400, 1000, 3000, 8000];
+  // a sound graph put to rest is woken: "suspended" everywhere, "interrupted" on an iPhone after a call or Siri (3q8, 22 Dec: only the first was, so
+  // with the equaliser on the music stayed silent after a call)
+  const wake = (c) => { if (c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => { }); };
+  // what this browser cannot play is told to the server, which has it converted on the way (3q8: Safari and Opus or Ogg; MediaEndpoints, "flacie.cant")
+  try {
+    const cant = [["opus", 'audio/ogg; codecs="opus"'], ["ogg", 'audio/ogg; codecs="vorbis"'], ["webm", 'audio/webm; codecs="opus"']].filter(([, t]) => !audio.canPlayType(t)).map(([k]) => k).join(".");
+    document.cookie = `flacie.cant=${cant}; path=/; max-age=${cant ? 31536000 : 0}; samesite=lax`;
+  } catch { }
   let toneCtx = null, eqF = null, eqAn = null, eqL = null, eqR = null, eqGains = [0, 0, 0, 0, 0], mega = false, toneRateHint = 0;
   try {
     const e = (localStorage.getItem("flacie.eq") || "").split(",").map(Number);
@@ -216,7 +224,7 @@ window.flacie = (() => {
   let onPlaybackGraph = null;   // (set below: the twin is let go once the music itself can be read)
   const toneApply = () => {
     if (!eqF) return;
-    if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { });
+    wake(toneCtx);
     eqF.forEach((f, i) => f.gain.setTargetAtTime(eqGains[i] + (i === 0 && mega ? 9 : 0), toneCtx.currentTime, 0.04));
   };
   // "Make a version" heard at once on the song playing (3r1, 22 Dec): the speed on top of the song's own, the pitch kept or let go, and for the two that
@@ -247,7 +255,7 @@ window.flacie = (() => {
     ver = v;
     audio.defaultPlaybackRate = audio.playbackRate = base * (v ? v.r : 1); keepPitch(v ? v.keep : true);
     if (v && (v.bass || v.wet) && verGraph()) {
-      if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { });
+      wake(toneCtx);
       const t = toneCtx.currentTime, to = (p, x) => p.setTargetAtTime(x, t, 0.07);
       // (turned down by about what the lift adds, so a bigger bass is not only a louder song)
       to(verFx.shelf.gain, v.bass); to(verFx.dry.gain, (1 - v.wet * 0.45) * 10 ** (-v.bass / 34)); to(verFx.wet.gain, v.wet * 0.5); verPlug(true);
@@ -256,7 +264,7 @@ window.flacie = (() => {
   };
   const eqSave = () => { try { localStorage.setItem("flacie.eq", eqGains.join(",")); localStorage.removeItem("flacie.tone"); } catch { } };
   // an EQ kept from last time is put back as the music starts (a page can only start its audio after a click or a key)
-  audio.addEventListener("play", () => { if (eqF) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); } else if (!eqFlat() && toneGraph()) toneApply(); });
+  audio.addEventListener("play", () => { if (eqF) { wake(toneCtx); } else if (!eqFlat() && toneGraph()) toneApply(); });
   let dotnet = null, lastSent = 0;
   const send = (m, ...a) => dotnet && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
   audio.addEventListener("timeupdate", () => {
@@ -440,7 +448,7 @@ window.flacie = (() => {
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
       if (!djCtx) djCtx = new AC();
-      if (djCtx.state === "suspended") djCtx.resume().catch(() => { });
+      wake(djCtx);
       return djCtx.state === "running" ? djCtx : null;
     } catch { return null; }
   };
@@ -649,7 +657,7 @@ window.flacie = (() => {
       const l = actx.createAnalyser(), r = actx.createAnalyser(); l.fftSize = r.fftSize = 2048; l.smoothingTimeConstant = r.smoothingTimeConstant = 0;
       src.connect(up); up.connect(split); split.connect(l, 0); split.connect(r, 1); l.connect(sink); r.connect(sink);
       an = a; anL = l; anR = r; ctxKey = key;
-      if (actx.state === "suspended") actx.resume().catch(() => { });
+      wake(actx);
       syncTwin(); warmTwin();
       return true;
     } catch { closeGraph(); return false; }
@@ -1320,7 +1328,7 @@ window.flacie = (() => {
     if (Math.abs(d) < 8) return;
     b.classList.toggle("away", d > 0 && y > 160); lastY = y;
   }, { passive: true });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !document.querySelector(".dj-pop")) window.flacie.npBack(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !outside && !document.querySelector(".dj-pop, .inv-pop")) window.flacie.npBack(); });   // (an open pop-up closes first: watchOutside)
   // keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while typing and on controls that use the key themselves.
   document.addEventListener("keydown", e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (!audio.src && !pendingLoad)) return;
@@ -1406,9 +1414,12 @@ window.flacie = (() => {
   // open one, as a tap outside it would (the press-everything test found the account menu stayed open over the page, 3 Dec)
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;   // (even when a box used Escape first: an open pop-up is what the person sees)
-    const open = Array.from(document.querySelectorAll("button.scrim, .modal-scrim")).filter(s => s.getClientRects().length > 0);
-    if (open.length) open[open.length - 1].click();
+    const open = Array.from(document.querySelectorAll("button.scrim, .modal-scrim, .shr-back")).filter(s => s.getClientRects().length > 0);
+    if (open.length) open[open.length - 1].click(); else closeInvite();
   });
+  // the Invite list (jams, live stations) has no layer behind it: a tap outside or Escape presses its own button again (3v2, 22 Dec: only that button closed it)
+  const closeInvite = () => document.querySelector(".inv:has(> .inv-pop) > button[aria-expanded=true]")?.click();
+  document.addEventListener("pointerdown", e => { if (!e.target.closest(".inv")) closeInvite(); }, true);
   // a reload keeps the #now-playing in the address but not the player; drop it
   if (location.hash === "#now-playing") history.replaceState(null, "", location.pathname + location.search);
   // ---- mini player (picture in picture): the cover, the title and a few controls in a small window that stays on top when you switch tabs or apps ----
@@ -1622,7 +1633,7 @@ window.flacie = (() => {
       // (opened at the file's own rate when it is known, so the spectrum reaches half of it: 48 kHz for a 96 kHz file)
       if (!buildGraph(toneRateHint) || !an) return null;
       // a context opened before any click (a reload in the Desk look) stays suspended: ask again once the song plays, which a click started
-      if (actx.state === "suspended" && !audio.paused) actx.resume().catch(() => { });
+      if (!audio.paused) wake(actx);
       const now = performance.now(); if (now - deskSync > 500) { deskSync = now; syncTwin(); }
       if (!deskFrame || deskFrame.freq.length !== an.frequencyBinCount) deskFrame = { freq: new Uint8Array(an.frequencyBinCount), playing: false };
       an.getByteFrequencyData(deskFrame.freq); deskFrame.playing = !audio.paused; deskFrame.rate = actx.sampleRate; deskFrame.fileRate = toneRateHint;
@@ -2031,7 +2042,7 @@ window.flacie = (() => {
         // (the lyrics page only: elsewhere the song stays off Web Audio unless the EQ is on, and the Visualisers read their own copy read ahead;
         // listening on every tab put every PC's playback through Web Audio for good, 10 Dec evening, 1z-graph-ahead / 1p-mobile-data)
         if (eqAn || !root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
-        if (toneGraph()) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); toneApply(); }
+        if (toneGraph()) { wake(toneCtx); toneApply(); }
       };
       // the cover breathes with the kick (--np-kick on the player; the finished look, 10 Dec night): set by the page-wide glows only
       const breath = el.matches(".ls-fields");
@@ -2376,6 +2387,18 @@ window.flacie = (() => {
       if (el._ne) el._ne.disconnect();
       el._ne = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { el._ne.disconnect(); el._ne = null; ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "800px" });
       el._ne.observe(el);
+    },
+    /** A long song list (TrackList, 3y8): [el] stands for the rows not drawn yet. Near the screen, [ref].More(rows) asks for as many as it takes to fill it. */
+    restOfList(el, ref) {
+      const list = el?.parentElement, first = list?.firstElementChild; if (!first || first === el) return;
+      const row = (el.getBoundingClientRect().top - first.getBoundingClientRect().top) / (list.children.length - 1);
+      if (row > 20) list.style.setProperty("--row", row.toFixed(2) + "px");
+      if (list._rest) list._rest.disconnect();
+      const io = list._rest = new IntersectionObserver(es => {
+        if (!es.some(e => e.isIntersecting)) return;
+        io.disconnect(); if (el.isConnected) ref.invokeMethodAsync("More", Math.ceil((innerHeight + 1600 - el.getBoundingClientRect().top) / Math.max(20, row))).catch(() => { });
+      }, { rootMargin: "1200px" });
+      io.observe(el);
     },
     iosMore(el, ref) {
       if (!touchOs || !el) return;
@@ -3052,7 +3075,7 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
 // gets a history entry of its own (the same address); Back pops it and closes the sheet. A sheet closed another way (a tap outside, Escape, a
 // swipe, picking something) drops its entry again, so the next Back leaves the page as before.
 (() => {
-  const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help, .dj-pop";
+  const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help, .dj-pop, .inv-pop";
   let pushed = false, ignore = false, queued = false, closing = 0, leaving = false;
   addEventListener("beforeunload", () => { leaving = true; });
   addEventListener("pageshow", () => { leaving = false; });
@@ -3061,7 +3084,7 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   // open menu's own toggle; Escape only with no player open, as Escape also closes the player
   // one way each (two would toggle a menu shut and open again): the scrim, else the list removed, else the menu's own toggle, else a tap outside
   const close = () => {
-    const scrim = document.querySelector(".top-account .scrim"); if (scrim) { scrim.click(); return; }
+    const scrim = document.querySelector(".top-account .scrim, .shr-back"); if (scrim) { scrim.click(); return; }
     const help = document.getElementById("kb-help"); if (help) { help.remove(); return; }
     const toggle = [...document.querySelectorAll('button[aria-expanded="true"]')].find((b) => b.parentElement?.querySelector(OPEN)); if (toggle) { toggle.click(); return; }
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));

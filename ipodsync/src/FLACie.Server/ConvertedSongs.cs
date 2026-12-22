@@ -1,0 +1,137 @@
+using System.Collections.Concurrent;
+
+namespace FLACie.Server;
+
+/// <summary>
+/// Songs Jellyfin converts on the way (WMA, APE ...; Opus and Ogg for Safari). As they came they had no length and no seeking, and Safari may refuse a song it cannot
+/// ask for in parts. So the conversion is written to a file here while it plays: from then on, and at once for a song read ahead, it is an ordinary MP3 (3q8, 22 Dec).
+/// One conversion a song however many ask; it stops when nobody has wanted it for a while. The files are temporary: gone at a restart, the least used first.
+/// </summary>
+public sealed class ConvertedSongs : IDisposable
+{
+    readonly ConcurrentDictionary<string, Job> jobs = new();
+    readonly string dir = Directory.CreateTempSubdirectory("flacie-converted-").FullName;
+    long clock;
+    /// <summary>What the finished files may take together, and how long a conversion nobody waits for goes on.</summary>
+    public long MaxBytes { get; init; } = 600L << 20;
+    public TimeSpan Unwanted { get; init; } = TimeSpan.FromSeconds(10);
+
+    public sealed class Job(string path)
+    {
+        internal readonly CancellationTokenSource Stop = new(TimeSpan.FromMinutes(15));
+        internal readonly TaskCompletionSource<bool> OpenedSource = new(TaskCreationOptions.RunContinuationsAsynchronously), DoneSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal int Wanted; internal long Used, Written;
+        internal volatile bool Gone;
+        public string Path => path;
+        /// <summary>True once Jellyfin sends the song; false when it did not.</summary>
+        public Task<bool> Opened => OpenedSource.Task;
+        /// <summary>True once the whole song is in the file; false when it broke off.</summary>
+        public Task<bool> Done => DoneSource.Task;
+        public bool Complete => Done.IsCompletedSuccessfully && Done.Result;
+        public FileStream OpenRead() => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, true);
+    }
+
+    /// <summary>The song's conversion: the one there is, or a new one. Dispose what comes back when done with it.</summary>
+    public Lease Want(string key, long durationMs, Func<CancellationToken, Task<HttpResponseMessage>> open)
+    {
+        lock (jobs)
+        {
+            if (!jobs.TryGetValue(key, out var job) || job.Gone)
+            {
+                jobs[key] = job = new Job(System.IO.Path.Combine(dir, Guid.NewGuid().ToString("n") + ".mp3"));
+                var mine = job; _ = Task.Run(() => RunAsync(key, mine, durationMs, open));
+            }
+            job.Wanted++; job.Used = ++clock;
+            return new Lease(this, key, job);
+        }
+    }
+
+    public sealed class Lease(ConvertedSongs owner, string key, Job job) : IDisposable
+    {
+        int over;
+        public Job Job => job;
+        public void Dispose() { if (Interlocked.Exchange(ref over, 1) == 0) owner.LetGo(key, job); }
+    }
+
+    void LetGo(string key, Job job)
+    {
+        lock (jobs) { if (--job.Wanted > 0 || job.Done.IsCompleted) return; }
+        _ = Task.Delay(Unwanted).ContinueWith(_ => { lock (jobs) { if (job.Wanted > 0 || job.Done.IsCompleted) return; Drop(key, job); } job.Stop.Cancel(); }, TaskScheduler.Default);
+    }
+
+    void Drop(string key, Job job) { job.Gone = true; if (jobs.TryGetValue(key, out var now) && now == job) jobs.TryRemove(key, out _); }
+
+    async Task RunAsync(string key, Job job, long durationMs, Func<CancellationToken, Task<HttpResponseMessage>> open)
+    {
+        var whole = false;
+        try
+        {
+            var ct = job.Stop.Token;
+            using var res = await open(ct);
+            if ((int)res.StatusCode != 200) return;
+            await using var body = await res.Content.ReadAsStreamAsync(ct);
+            await using var file = new FileStream(job.Path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1, true);
+            var buf = new byte[81920]; byte[]? first = null; int n;
+            while ((n = await body.ReadAsync(buf, ct)) > 0)
+            {
+                first ??= buf.AsSpan(0, Math.Min(n, 4096)).ToArray();
+                await file.WriteAsync(buf.AsMemory(0, n), ct);
+                Interlocked.Add(ref job.Written, n);
+                job.OpenedSource.TrySetResult(true);
+            }
+            whole = first is not null && IsWhole(first, job.Written, durationMs);
+        }
+        catch (Exception) { }
+        finally
+        {
+            lock (jobs) { if (!whole) Drop(key, job); job.DoneSource.TrySetResult(whole); }
+            job.OpenedSource.TrySetResult(false);
+            if (whole) Trim(); else Delete(job);
+        }
+    }
+
+    /// <summary>A conversion that died half way ends like a whole one; its length tells. Unknown length or bit rate: taken as whole.</summary>
+    public static bool IsWhole(ReadOnlySpan<byte> start, long bytes, long durationMs)
+    {
+        var kbps = Mp3Kbps(start);
+        return bytes > 0 && (durationMs <= 0 || kbps <= 0 || bytes * 8 / kbps >= durationMs * 95 / 100);
+    }
+
+    /// <summary>The bit rate in an MP3's first frame (after its ID3 tag); 0 when it is not there.</summary>
+    static int Mp3Kbps(ReadOnlySpan<byte> b)
+    {
+        var at = b.Length > 10 && b[0] == 'I' && b[1] == 'D' && b[2] == '3' ? 10 + (b[6] << 21 | b[7] << 14 | b[8] << 7 | b[9]) : 0;
+        if (at + 4 > b.Length || b[at] != 0xFF || (b[at + 1] & 0xE6) != 0xE2) return 0;   // (layer III only)
+        ReadOnlySpan<int> v1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0], v2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+        return ((b[at + 1] & 0x18) == 0x18 ? v1 : v2)[b[at + 2] >> 4];
+    }
+
+    /// <summary>Sends the song as it is being converted, from its start. False when the conversion broke off.</summary>
+    public static async Task<bool> FollowAsync(Job job, Stream to, CancellationToken ct)
+    {
+        await using var file = job.OpenRead();
+        var buf = new byte[81920]; long sent = 0;
+        while (true)
+        {
+            var over = job.Done.IsCompleted;   // (looked at before reading: what was written before the end is still sent)
+            int n;
+            while (sent < Interlocked.Read(ref job.Written) && (n = await file.ReadAsync(buf, ct)) > 0) { await to.WriteAsync(buf.AsMemory(0, n), ct); sent += n; }
+            if (over) return job.Complete;
+            await to.FlushAsync(ct);
+            await Task.WhenAny(job.Done, Task.Delay(50, ct)); ct.ThrowIfCancellationRequested();
+        }
+    }
+
+    void Trim()
+    {
+        lock (jobs)
+        {
+            var kept = jobs.Where(j => j.Value.Complete).OrderByDescending(j => j.Value.Used).ToList(); long sum = 0;
+            foreach (var (key, job) in kept) { sum += job.Written; if (sum > MaxBytes && job.Wanted == 0) { Drop(key, job); Delete(job); } }
+        }
+    }
+
+    static void Delete(Job job) { try { File.Delete(job.Path); } catch (Exception) { } }
+
+    public void Dispose() { foreach (var j in jobs.Values) j.Stop.Cancel(); try { Directory.Delete(dir, true); } catch (Exception) { } }
+}

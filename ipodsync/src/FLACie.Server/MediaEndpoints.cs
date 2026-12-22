@@ -29,7 +29,7 @@ public static class MediaEndpoints
 
         // pre=1 marks the page's early read of the NEXT song (a second audio element, so a skip starts at once): background work that does not count as a play, is
         // never ahead of a song someone waits for, waits out a slow Jellyfin, and asks only for the start of the file (a small Range), never the whole song.
-        app.MapGet("/stream", async (HttpContext ctx, string p, string? pre, string? wave, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, AlacCache alac, PlayTracker plays, Notifier notify, PlaybackActivity activity, SongHeadCache heads, StreamStalls stalls) =>
+        app.MapGet("/stream", async (HttpContext ctx, string p, string? pre, string? wave, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, AlacCache alac, PlayTracker plays, Notifier notify, PlaybackActivity activity, SongHeadCache heads, StreamStalls stalls, ConvertedSongs converted) =>
         {
             var s = store.For(ctx.User);
             var t = s.FindByPath(p);
@@ -140,11 +140,33 @@ public static class MediaEndpoints
             if (t.Source == TrackSource.Jellyfin && s.Jellyfin is { } a)
             {
                 // formats a browser cannot decode (WMA, APE ...) are converted to MP3 by Jellyfin on the way (no seeking inside them, but they play)
-                var transcode = MediaInfo.NotPlayableInBrowsers.Contains(MediaInfo.FromExtension(t.FilePath ?? ""));
+                var transcode = MediaInfo.Converts(t.FilePath ?? "", ctx.Request.Cookies["flacie.cant"]);
                 // the start of this song was kept by the early read: sent at once, the rest asked of Jellyfin from where it ends
                 if (!transcode && kept is { } head && SongHeadCache.Plan(ctx.Request.Headers.Range.ToString(), head.Bytes.Length, head.Total) is { } plan)
                     return await FromHead(head, plan, () => jf.Authorized(a, jf.StreamUrl(a, t.JellyfinId!)));
                 var url = transcode ? $"{a.Server}/Audio/{t.JellyfinId}/stream.mp3?AudioCodec=mp3&AudioBitRate=256000&MaxAudioChannels=2" : jf.StreamUrl(a, t.JellyfinId!);
+                if (transcode)
+                {
+                    using var want = converted.Want($"{a.Server}|{t.JellyfinId}", t.DurationMs, stop => JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), () => jf.Authorized(a, url), JellyfinFirstReply.Limit, stop));
+                    var job = want.Job;
+                    // read ahead: converted whole now. Safari (it said what it cannot play) wants a song it can ask for in parts: worth a short wait
+                    var wait = early ? 30 : ctx.Request.Cookies.ContainsKey("flacie.cant") ? 15 : 0;
+                    if (wait > 0) try { await job.Done.WaitAsync(TimeSpan.FromSeconds(wait), early ? CancellationToken.None : ctx.RequestAborted); } catch (TimeoutException) { } catch (OperationCanceledException) { return Results.Empty; }
+                    if (job.Complete) try { return Results.Stream(job.OpenRead(), "audio/mpeg", enableRangeProcessing: true); } catch (IOException) { }
+                    if (early) return Results.NoContent();
+                    try
+                    {
+                        if (await job.Opened.WaitAsync(ctx.RequestAborted))
+                        {
+                            ctx.Response.ContentType = "audio/mpeg";
+                            if (!await ConvertedSongs.FollowAsync(job, ctx.Response.Body, ctx.RequestAborted)) ctx.Abort();
+                            return Results.Empty;
+                        }
+                    }
+                    catch (OperationCanceledException) { return Results.Empty; }
+                    catch (IOException) { if (ctx.Response.HasStarted) { ctx.Abort(); return Results.Empty; } }
+                    // it could not be had: asked once more the plain way, which says why
+                }
                 var keep = early && !transcode;
                 var ended = keep ? heads.Begin(s.Id, t.Path) : null;
                 try { return await Proxy(() => jf.Authorized(a, url), !transcode, keepHead: keep); } finally { ended?.Invoke(); }

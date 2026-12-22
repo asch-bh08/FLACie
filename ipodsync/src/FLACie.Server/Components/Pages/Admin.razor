@@ -531,7 +531,7 @@ else
 
     void LateAdmin() => InvokeAsync(async () =>
     {
-        if (allowed || !AdminAccess.Is(Session, Conf)) return;
+        if (gone || allowed || !AdminAccess.Is(Session, Conf)) return;
         allowed = true; Session.Changed -= LateAdmin;
         await StartAdmin(); StateHasChanged();
     });
@@ -542,7 +542,17 @@ else
         djCfg = DjVoice.Current;
         Log.Added += OnLog;
         await Refresh2();
-        timer = new Timer(_ => InvokeAsync(Player.Away ? () => Task.CompletedTask : async () => { await Refresh2(); StateHasChanged(); }), null, 3000, 3000);
+        if (gone) return;   // the page was left while Jellyfin was still answering: this clock would have asked it on and on, for nobody (3v2, 22 Dec)
+        timer = new Timer(_ => InvokeAsync(Tick), null, 3000, 3000);
+    }
+
+    bool gone, ticking;
+    // one look at a time: a Jellyfin that takes longer than 3 s was asked again before it had answered
+    async Task Tick()
+    {
+        if (gone || ticking || Player.Away) return;
+        ticking = true;
+        try { await Refresh2(); if (!gone) StateHasChanged(); } finally { ticking = false; }
     }
 
     void OnLog() => InvokeAsync(StateHasChanged);
@@ -756,7 +766,7 @@ else
     static string Pct(long v, long max) => Math.Clamp(v * 100.0 / Math.Max(1, max), 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     static string FeedIcon(string kind) => kind switch { "play" => "play", "signin" => "artists", "import" => "download", "charts" => "chart", "server" => "settings", "alert" => "info", "admin" => "shield", _ => "note" };
 
-    public override void Dispose() { timer?.Dispose(); Log.Added -= OnLog; Session.Changed -= LateAdmin; base.Dispose(); }
+    public override void Dispose() { gone = true; timer?.Dispose(); Log.Added -= OnLog; Session.Changed -= LateAdmin; base.Dispose(); }
 
     string favFrom = ""; string? favResult; bool favBusy;
     async Task FixFavourites()

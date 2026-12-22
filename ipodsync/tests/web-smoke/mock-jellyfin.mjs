@@ -30,7 +30,7 @@ for (let a = 0; a < artists.length; a++) {
         ParentIndexNumber: 1,
         RunTimeTicks: (150 + n * 7) * 10_000_000,
         ProductionYear: 1990 + a * 7 + al * 3,
-        Path: `/music/${artists[a]}/Album ${al + 1}/${String(t).padStart(2, '0')} song ${n}.${n === 1 ? 'm4a' : 'flac'}`,
+        Path: `/music/${artists[a]}/Album ${al + 1}/${String(t).padStart(2, '0')} song ${n}.${n === 1 ? 'm4a' : n === 22 ? 'opus' : 'flac'}`,
         Genres: [genres[a]],
         DateCreated: new Date(Date.UTC(2024, a, 1 + al * 10 + t)).toISOString(),
         ImageTags: { Primary: 'x' },
@@ -140,7 +140,7 @@ let noLyrics = new Set();
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
 const wordless = 's40';
 const streamLog = [];
-const counts = { usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
+const counts = { sessions: 0, usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
 const images = new Map();
 // GET /__stream?delay=ms makes the song streams slow (ms between chunks), so a stream the server drops half way is visible as streamAborted
@@ -229,11 +229,11 @@ http
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });
     // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes them all away.
-    // ?public=1&name=..&ids=s4,s5 adds one u9 made public for everyone, shared with nobody by name (3d2: listed with the tester's own)
+    // ?public=1&name=..&ids=s4,s5 adds one u9 made public for everyone, shared with nobody by name (3d2: listed with the tester's own); &times=100 has those songs a hundred times over (3y8)
     if (p === '/__theirs') {
       if (q.get('off')) theirs = null;
       else {
-        const pub = q.get('public') === '1', one = { Id: pub ? 'plPub' + ((theirs ?? []).length + 1) : 'plDad', Name: q.get('name') || "Dad's mix", Ids: (q.get('ids') || 's1,s2,s3').split(','), Public: pub };
+        const pub = q.get('public') === '1', one = { Id: pub ? 'plPub' + ((theirs ?? []).length + 1) : 'plDad', Name: q.get('name') || "Dad's mix", Ids: Array.from({ length: Number(q.get('times') || 1) }, () => (q.get('ids') || 's1,s2,s3').split(',')).flat(), Public: pub };
         theirs = [...(theirs ?? []).filter((x) => x.Id !== one.Id), one];
       }
       return json(res, 200, { ok: true });
@@ -241,7 +241,7 @@ http
     { const t = (theirs ?? []).find((x) => p === `/Playlists/${x.Id}` || p.startsWith(`/Playlists/${x.Id}/`));
       if (t && p === `/Playlists/${t.Id}` && m === 'GET') return json(res, 200, { OpenAccess: t.Public, Shares: t.Public ? [] : [{ UserId: 'u1', CanEdit: false }], ItemIds: t.Ids });
       if (t && p === `/Playlists/${t.Id}/Users/u1` && m === 'GET') return t.Public ? json(res, 404, {}) : json(res, 200, { UserId: 'u1', CanEdit: false });
-      if (t && p === `/Playlists/${t.Id}/Items` && m === 'GET') return json(res, 200, { Items: songs.filter((x) => t.Ids.includes(x.Id)).map((x) => ({ ...x, Type: 'Audio' })), TotalRecordCount: t.Ids.length }); }
+      if (t && p === `/Playlists/${t.Id}/Items` && m === 'GET') return json(res, 200, { Items: t.Ids.map((id) => songs.find((x) => x.Id === id)).filter(Boolean).map((x) => ({ ...x, Type: 'Audio' })), TotalRecordCount: t.Ids.length }); }
     // the radio station directory's stand-in (FLACIE_RADIO_DIRECTORY): radio-browser.info's answer shape, and an endless live stream
     if (p === '/__radio/json/stations/search') {
       const u = new URL(req.url, 'http://x'); const cc = u.searchParams.get('countrycode') || ''; const tag = u.searchParams.get('tag') || ''; const name = (u.searchParams.get('name') || '').toLowerCase();
@@ -350,7 +350,7 @@ http
     if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { sessionAsks.push(p.split('/').pop()); return json(res, 204, null); }
     // the music sent there from FLACie (1z-devices.spec.ts)
     if (m === 'POST' && p === '/Sessions/sess-phone/Playing') { sessionAsks.push('PlayNow'); return json(res, 204, null); }
-    if (p === '/Sessions' && m === 'GET') {
+    if (p === '/Sessions' && m === 'GET') { counts.sessions++;
       if (!phoneSession) return json(res, 200, []);
       // ?on=film: the phone plays a film in Jellyfin's own player, which is not music (3m5)
       const np = filmSession ? { Id: 'f1', Name: 'Test Film', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 90_000_000_000 } : { ...songs.find((x) => x.Id === 's6'), ...(longSession ? { Name: LONG } : {}) };
@@ -403,6 +403,8 @@ http
       if (itemM[1] === 'h6' && !flakyFailed) { flakyFailed = true; return json(res, 500, { error: 'hiccup' }); }
       return json(res, 200, labItem(songs.find((x) => x.Id === itemM[1])));
     }
+    // a song Jellyfin takes 4 s to say it doesn't have (3v2-carry-on)
+    if (/^\/Users\/u1\/Items\/slow-\d+$/.test(p)) { await new Promise((r) => setTimeout(r, 4000)); return json(res, 404, {}); }
     // any other song's own item, as Jellyfin answers it: with its streams (CD-quality FLAC, as in the library listing)
     const songM = /^\/Users\/u1\/Items\/(s\d+)$/.exec(p);
     if (songM && songs.some((x) => x.Id === songM[1])) {

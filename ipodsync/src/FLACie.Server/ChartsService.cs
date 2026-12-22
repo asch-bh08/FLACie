@@ -69,6 +69,9 @@ public sealed class ChartsService(SessionStore sessions, UserStateStore states, 
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> busy = new();
 
+    /// <summary>A pass for this account is under way.</summary>
+    public bool Running(UserSession s) => busy.ContainsKey(s.Id);
+
     /// <summary>One pass for one account. [force] ignores "already ran today" (the Run now button).</summary>
     public async Task RunAsync(UserSession s, bool force, CancellationToken ct)
     {
@@ -81,7 +84,7 @@ public sealed class ChartsService(SessionStore sessions, UserStateStore states, 
             if (!downloads.Allowed) { cfg.LastNote = DownloadManager.OffMessage; states.Save(s); return; }
             if (!s.Services.Any) { cfg.LastNote = "Downloads aren't set up (Settings > Downloads)"; states.Save(s); return; }
             int fetched = 0, wanted = 0, read = 0; var skippedForSpace = false;
-            foreach (var id in cfg.Lists.Distinct())
+            foreach (var id in cfg.Lists.Distinct().ToList())   // a copy: a chart ticked on or off while this runs (minutes) ended the whole run (3v2, 22 Dec)
             {
                 ct.ThrowIfCancellationRequested();
                 var name = Available.FirstOrDefault(a => a.Id == id).Name ?? "Chart " + id;

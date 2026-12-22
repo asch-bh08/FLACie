@@ -11,6 +11,11 @@ public class WhereStoreTests : IDisposable
     readonly string dir = Path.Combine(Path.GetTempPath(), "flacie-where-" + Guid.NewGuid().ToString("N"));
     public void Dispose() { try { Directory.Delete(dir, true); } catch (Exception) { } }
     WhereStore Store() => new(new DataPaths(dir));
+    sealed class NoJs : Microsoft.JSInterop.IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => ValueTask.FromResult(default(T)!);
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<T>(identifier, args);
+    }
 
     const long T0 = 1_800_000_000_000;   // a fixed "now" for the tests
     const long Min = 60_000;
@@ -152,6 +157,23 @@ public class WhereStoreTests : IDisposable
         Assert.Equal(400, ((IStatusCodeHttpResult)WhereApi.Report(w, ann, Report(dev: "web:Edge on Windows"), T0)).StatusCode);
         Assert.Equal(400, ((IStatusCodeHttpResult)WhereApi.Report(w, ann, null, T0)).StatusCode);
         Assert.Empty(w.All("ann", T0));
+    }
+
+    // 3v2 (22 Dec): Devices listed what played in a private session under "Where you were"
+    [Fact]
+    public void A_private_session_is_not_kept_from_a_phone_nor_from_a_browser()
+    {
+        var w = Store(); var ann = Person("ann"); var song = new Track("/m/a.flac", "A", "X", "Y", "X", 1, 1, 200_000, 2020, null, 0, TrackSource.Local);
+        var p = new PlayerState(new NoJs()); _ = p.PlayFromAsync([song], 0, 0, true);
+        var clients = new ClientRegistry(); clients.Add(new WebClient("t1", ann, p) { Browser = "Edge", Os = "Windows" });
+        var sampler = new WhereSampler(clients, w);
+        ann.GoPrivate(true);
+        Assert.Equal(200, ((IStatusCodeHttpResult)WhereApi.Report(w, ann, Report(), T0)).StatusCode);
+        sampler.Sample(T0);
+        Assert.Empty(w.All("ann", T0));
+        ann.GoPrivate(false);
+        WhereApi.Report(w, ann, Report(), T0); sampler.Sample(T0);
+        Assert.Equal(2, w.All("ann", T0).Count);
     }
 
     [Fact]

@@ -211,6 +211,30 @@ public class AlexaNowTests
 
 public class AlexaSecurityEdgeTests
 {
+    // 22 Dec (3v2): an open Settings page hears that the code was used, instead of showing it until it is loaded again
+    [Fact] public void A_page_showing_a_code_is_told_when_an_Echo_takes_it_and_when_the_link_goes()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var now = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+            var store = new AlexaStore(new DataPaths(dir), DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(dir, "k"))), new ConfigurationBuilder().Build(), () => now);
+            var me = new JellyfinAccount("http://jf", "u1", "ash", "T");
+            var told = 0; store.LinksChanged += () => { told++; _ = store.Links; };
+            var code = store.NewCode(me);
+            Assert.True(store.Waiting(code));
+            Assert.Null(store.Redeem("A", code.Code == "000000" ? "000001" : "000000", ""));
+            Assert.Equal(0, told); Assert.True(store.Waiting(code));
+            var link = store.Redeem("A", code.Code, "")!;
+            Assert.Equal(1, told); Assert.False(store.Waiting(code));
+            Assert.False(store.Revoke(link.Id, "somebody else")); Assert.Equal(1, told);
+            Assert.True(store.Revoke(link.Id, link.Owner)); Assert.Equal(2, told);
+            var late = store.NewCode(me); now += AlexaStore.CodeLife;
+            Assert.False(store.Waiting(late));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact] public void TheLockOutEndsAfterTenMinutesSoTyposNeverShutTheOwnerOutForGood()
     {
         var dir = Directory.CreateTempSubdirectory().FullName;

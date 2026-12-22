@@ -543,7 +543,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         });
         app.MapPost("/api/radio/live/{id}/cover/began", async (HttpContext ctx, string id, string title, string artist, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : // (its beat, so a player that leaves part of it out leaves out whole bars: the phone has no measure of its own)
-                Results.Json(new { at = radio.BreakSongAt(who, id, title, artist), bpm = who.Library.Songs.FirstOrDefault(t => Matching.MatchKey(t) == Matching.MatchKey(title, artist)) is { } mine ? AppHost.Vibe?.Invoke(mine)?.Bpm ?? 0 : 0 }));
+                Results.Json(new { at = radio.BreakSongAt(who, id, title, artist), bpm = who.Library.Find(title, artist) is { } mine ? AppHost.Vibe?.Invoke(mine)?.Bpm ?? 0 : 0 }));
         // the catalog's facts of a song on air, for the phone's Info (the web asks SongFacts itself)
         app.MapGet("/api/radio/song", async (HttpContext ctx, string title, string artist, SessionStore store, JellyfinClient jf) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is null ? Results.Unauthorized() : artist.Length > 0 && AppHost.SongFacts is { } ask && await ask(artist, title) is { } f

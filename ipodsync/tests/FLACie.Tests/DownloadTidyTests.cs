@@ -145,6 +145,36 @@ public class DownloadTidyTests : IDisposable
         Assert.Equal(0, job.Failed);
     }
 
+    [Fact]
+    public async Task A_playlist_deleted_while_its_import_runs_is_not_made_again_until_it_is_tried_again()
+    {
+        var net = new YouTube(); var (m, s) = Rig(net);
+        await s.LoadAsync(new JellyfinClient(new HttpClient(net, false), "dev"));
+        var paths = new DataPaths(dir); var states = new UserStateStore(paths, new EphemeralDataProtectionProvider()); var act = new ActivityLog();
+        var notify = new Notifier(paths, new Factory(net), new EphemeralDataProtectionProvider(), new ConfigurationBuilder().Build(), NullLogger<Notifier>.Instance, act);
+        var imports = new ImportManager(m, states, new StorageGuard(states), new JellyfinClient(new HttpClient(net, false), "dev"), NullLogger<ImportManager>.Instance, notify, act);
+        var job = imports.StartLists(s, "Mine", [new ImportedPlaylist("Mine", [.. Enumerable.Range(1, 5).Select(i => new ImportedTrack("Artist", "Song " + i))])]);
+        await Until(() => net.Now > 0, "songs on their way");
+        s.DeletePlaylist(s.Playlists.Single(p => p.Name == "Mine").Id);
+        net.Go.Release(20);
+        await Until(() => job.State == "done", "the import ended");
+        Assert.DoesNotContain(s.Playlists, p => p.Name == "Mine");
+        Assert.Contains(job.Lists[0].Items, i => i.Message == "Its playlist was deleted");
+        Assert.Empty(ImportManager.Sweep(s, job.Lists[0]).Again);   // nor by the sweep, every six hours
+        imports.Retry(s, job.Id); net.Go.Release(20);
+        await Until(() => job.State == "done", "tried again");
+        Assert.Contains(s.Playlists, p => p.Name == "Mine");
+    }
+
+    [Fact]
+    public void A_song_asked_for_from_Lidarr_goes_in_its_playlist_once_it_is_here()
+    {
+        var s = new UserSession("local", null, null); var list = new ImportList { Name = "Mine", PlaylistId = s.CreatePlaylist("Mine").Id, Items = [new ImportItem { Artist = "Artist", Title = "Late", State = "requested" }] };
+        Assert.Empty(ImportManager.Sweep(s, list).Again);
+        s.AddDownloaded([new Track("/m/late.flac", "Late", "Artist", "A", "Artist", 1, 1, 200_000, 2000, null, 0, TrackSource.Nas)]);
+        Assert.Equal("Late", Assert.Single(ImportManager.Sweep(s, list).Again).Title);
+    }
+
     // ---- Soulseek ----
 
     /// <summary>A slskd with its lists. Every search finds [Files]; a transfer stays at nought until [Deliver].</summary>

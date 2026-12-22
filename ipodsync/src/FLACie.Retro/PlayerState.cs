@@ -354,7 +354,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     /// <summary>Joins this tab to the account's Connect: remote commands drive the tab that last played (or the first one open).</summary>
-    public void Bind(Connect c) { connect = c; if (c.Host is null) c.Host = this; }
+    public void Bind(Connect c) { connect = c; if (c.Host is null or PlayerState { Away: true }) c.Host = this; }
+    /// <summary>This player's page has lost its line (a closed tab, a phone asleep): another page open on the account may answer for it.</summary>
+    public bool Away { get; set; }
 
     async Task Load(bool autoplay, double startAt = 0)
     {
@@ -446,6 +448,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task ResumeAsync() { if (Current is not null) await audio.PlayAsync(); }
     public async Task SeekRawAsync(long ms) { await DjStopAsync(); await audio.SeekAsync(ms / 1000.0); Position = ms / 1000.0; Changed?.Invoke(); }
     public async Task<bool> IsBufferedAsync() => await audio.ReadyAsync();
+    public Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync() => audio.PlaceNowAsync();
 
     public async Task Next() { if (Interceptor?.Next() == true) return; djSkip = true; try { await NextAsync(); } finally { djSkip = false; } }
     public async Task Prev() { if (Interceptor?.Prev() == true) return; await PrevAsync(); }

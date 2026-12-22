@@ -19,6 +19,9 @@ public interface IPlayerHost
     Task PrevAsync();
     /// <summary>Seeks without telling a Jam about it.</summary>
     Task SeekRawAsync(long ms);
+    /// <summary>Where the sound is at this moment, asked of what plays it, and how long that took to find out besides the way there and back (both in ms);
+    /// below 0 when no sound is moving just now (it is buffering), null when it can't be asked. <see cref="PositionMs"/> is the last report, up to half a second old.</summary>
+    Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync() => Task.FromResult<(long, long)?>(null);
     void AddNext(Track t);
     void AddLast(Track t);
     /// <summary>While in a Jam the player hands its buttons to the group instead of acting on them.</summary>

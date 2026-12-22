@@ -185,20 +185,36 @@ const jamLeave = (token) => { for (const g of jamGroups.values()) if (g.people.s
   g.people = g.people.filter((x) => x.token !== token); jamTell(token, { GroupId: g.id, Type: 'GroupLeft', Data: g.id });
   for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserLeft', Data: jamName(token) });
   if (!g.people.length) jamGroups.delete(g.id); } };
+// a Jam's queue and commands (3h2, 1z-jam-in-line): Unpause is for a moment ahead, the same one for everyone, as Jellyfin does it. ?lag=ms on /__jam: the listener
+// hears of each command this much later
+let jamLag = 0;
+const jamAt = (g) => g.pos + (g.on ? Math.max(0, Date.now() - g.from) : 0);
+const jamQueue = (g, token, reason) => jamTell(token, { GroupId: g.id, Type: 'PlayQueue', Data: { Reason: reason, Playlist: g.queue, PlayingItemIndex: g.index, StartPositionTicks: Math.round(jamAt(g)) * 10000, IsPlaying: g.on, ShuffleMode: 'Sorted', RepeatMode: 'RepeatNone' } });
+const jamCommand = (g, what, when) => { for (const o of g.people) setTimeout(() => { for (const s of jamSocks.get(o.token) ?? []) try { s.write(wsFrame(JSON.stringify({ MessageType: 'SyncPlayCommand', Data: { GroupId: g.id, Command: what, When: new Date(when).toISOString(), PositionTicks: Math.round(g.pos) * 10000, PlaylistItemId: g.queue?.[g.index]?.PlaylistItemId } }))); } catch { } }, o.token === 'mock-token-listener' ? jamLag : 0); };
+const jamPlay = (g) => { if (g.on) return; g.on = true; g.from = Date.now() + 500; jamCommand(g, 'Unpause', g.from); };
+const jamPause = (g) => { g.pos = jamAt(g); g.on = false; jamCommand(g, 'Pause', Date.now()); };
 const jamJoined = (g, token) => jamTell(token, { GroupId: g.id, Type: 'GroupJoined', Data: { GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' } });
 
 http
   .createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/__jam') { if (u.searchParams.has('on')) jamOn = u.searchParams.get('on') === '1'; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ name: g.name, people: g.people.map((x) => x.name) })) }); }
+    if (u.pathname === '/__jam') { if (u.searchParams.has('on')) { jamOn = u.searchParams.get('on') === '1'; jamLag = 0; } if (u.searchParams.has('lag')) jamLag = Number(u.searchParams.get('lag')) || 0; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ name: g.name, people: g.people.map((x) => x.name), at: Math.round(jamAt(g)), on: !!g.on })) }); }
+    if (jamOn && u.pathname === '/GetUtcTime') { const at = new Date().toISOString(); return json(res, 200, { RequestReceptionTime: at, ResponseTransmissionTime: at }); }
     if (jamOn && u.pathname.startsWith('/SyncPlay/')) {
       const token = jamToken(req), what = u.pathname.slice(10);
       if (what === 'List') return json(res, 200, [...jamGroups.values()].map((g) => ({ GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' })));
       const b = req.method === 'POST' ? await readBody(req).then((t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } }) : {};
       if (what === 'New') { jamLeave(token); const g = { id: 'jam-' + (++jamN), name: b.GroupName || 'Jam', people: [{ token, name: jamName(token) }] }; jamGroups.set(g.id, g); jamJoined(g, token); }
       // (as Jellyfin does, the news comes on the socket a moment after the call is answered)
-      else if (what === 'Join') { const g = jamGroups.get(b.GroupId); if (g) { jamLeave(token); for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserJoined', Data: jamName(token) }); g.people.push({ token, name: jamName(token) }); setTimeout(() => jamJoined(g, token), 700); } }
+      else if (what === 'Join') { const g = jamGroups.get(b.GroupId); if (g) { jamLeave(token); for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserJoined', Data: jamName(token) }); g.people.push({ token, name: jamName(token) }); setTimeout(() => { jamJoined(g, token); if (g.queue) jamQueue(g, token, 'NewPlaylist'); }, 700); } }
       else if (what === 'Leave') jamLeave(token);
+      else { const g = [...jamGroups.values()].find((x) => x.people.some((y) => y.token === token));
+        if (g && what === 'SetNewQueue') { g.queue = (b.PlayingQueue ?? []).map((id, i) => ({ ItemId: id, PlaylistItemId: `${g.id}-${i}` })); g.index = b.PlayingItemPosition ?? 0; g.pos = (b.StartPositionTicks ?? 0) / 10000; g.on = false; for (const o of g.people) jamQueue(g, o.token, 'NewPlaylist'); }
+        else if (g && what === 'Unpause') jamPlay(g);
+        else if (g && what === 'Pause') { if (g.on) jamPause(g); }
+        else if (g && what === 'Seek') { g.pos = (b.PositionTicks ?? 0) / 10000; g.on = false; jamCommand(g, 'Seek', Date.now()); }
+        // everyone waits for a player that has just loaded the song, as Jellyfin's groups do, then they start together
+        else if (g && what === 'Ready') { if (g.on) jamPause(g); clearTimeout(g.soon); g.soon = setTimeout(() => jamPlay(g), 400); } }
       res.writeHead(204); return res.end();
     }
     const asListener = (req.headers.authorization || '').includes('Token="mock-token-listener"');

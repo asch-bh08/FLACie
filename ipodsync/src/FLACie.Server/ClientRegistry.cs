@@ -46,10 +46,10 @@ public static class ClientLabel
 }
 
 /// <summary>Keeps each page's <see cref="CircuitPresence"/> in step with its connection.</summary>
-public sealed class PresenceHandler(CircuitPresence presence) : Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler
+public sealed class PresenceHandler(CircuitPresence presence, PlayerState player) : Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler
 {
-    public override Task OnConnectionUpAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit c, CancellationToken ct) { presence.Up = true; return Task.CompletedTask; }
-    public override Task OnConnectionDownAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit c, CancellationToken ct) { presence.Up = false; return Task.CompletedTask; }
+    public override Task OnConnectionUpAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit c, CancellationToken ct) { presence.Up = true; player.Away = false; return Task.CompletedTask; }
+    public override Task OnConnectionDownAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit c, CancellationToken ct) { presence.Up = false; player.Away = true; return Task.CompletedTask; }
 }
 
 public sealed class ClientRegistry : IPlayerClients

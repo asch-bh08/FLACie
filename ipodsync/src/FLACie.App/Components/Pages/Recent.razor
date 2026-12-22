@@ -11,8 +11,9 @@
    buttons and the four numbers, the songs under it *@
 @* the new playlist page (owner, 13 Dec, 1b7: "…"): option C, page-c.css *@
 <div class="pl-page page-c page-recent" @ref="heroEl">
-<header class="pl-hero">
-    @{ var mosaic = tracks.Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(4).ToList(); }
+@{ var mosaic = PageBand.Covers(tracks); }
+<header class="pl-hero @PageBand.Of(mosaic.Count, "Recently played")">
+    <PageBand Arts="mosaic" />
     @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" /> }</div> }
     <Cover ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
     @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }

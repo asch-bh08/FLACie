@@ -58,6 +58,10 @@ object FullPage {
     val ROW_ACTIONS = setOf("Shuffle", "Radio", "Share")
     /** Play: a rounded square at the row's right end, where the thumb is (3j9, mockup A). */
     const val PLAY = 56f; const val PLAY_CORNER = 18f
+    /** Play's width in the header's row: wider than high (4a6); 64 where the row is short of room (the narrowest phones). */
+    fun playWidth(width: Float): Float = if (width <= 300f) 64f else 80f
+    /** Shuffle, Share and More in that row: a small faint box, drawn 40 in a 48 dp tap (4a6). */
+    const val BOX = 40f; const val BOX_CORNER = 12f; const val BOX_FILL = .08f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
     const val ROUND = 48f
     /** The header buttons are FLACie's rounded square, not circles (owner, 13 Dec, 1c0: "…"). */
@@ -77,13 +81,15 @@ object FullPage {
     )
 
     /** The list pages' cover beside the name (owner, 20 Dec, 3k2 / 3k4: SoundCloud-like, more songs on the first screen): the web's 112 dp,
-     *  96 on a narrow phone (3j9, mockup A). */
-    fun heroCover(width: Float): Float = if (width <= 340f) 96f else 112f
+     *  96 on a narrow phone (3j9, mockup A); 176 on a tablet or an open fold with the height for it, as the web's (4a4). */
+    fun heroCover(width: Float, height: Float = 0f): Float = if (roomy(width, height)) 176f else if (width <= 340f) 96f else 112f
+    /** Room for the bigger header: a phone on its side is wide but low, so it keeps the small one. */
+    fun roomy(width: Float, height: Float): Boolean = width >= 600f && height >= 600f
 
     /** The name beside the cover: smaller than the old full-width title (42 / 34 sp), held to 40 sp at the biggest font scale. */
-    fun heroTitleSp(long: Boolean, fontScale: Float = 1f): Float {
-        var sp = if (long) 26f else 32f
-        while (sp > 20f && sp * fontScale > 40f) sp -= 2f
+    fun heroTitleSp(long: Boolean, fontScale: Float = 1f, roomy: Boolean = false): Float {
+        var sp = if (roomy) (if (long) 36f else 48f) else if (long) 26f else 32f
+        while (sp > 20f && sp * fontScale > (if (roomy) 60f else 40f)) sp -= 2f
         return sp
     }
 
@@ -123,9 +129,9 @@ class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, v
 
 /** Play, the set's one coloured button: 56 dp in the cover's colour. */
 @Composable
-fun PlaySquare(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaySquare(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier, width: Float = FullPage.PLAY) {
     val shape = RoundedCornerShape(FullPage.PLAY_CORNER.dp)
-    Box(modifier.lively(sparks = true).size(FullPage.PLAY.dp).clip(shape).background(fill).focusRing(shape)
+    Box(modifier.lively(sparks = true).width(width.dp).height(FullPage.PLAY.dp).clip(shape).background(fill).focusRing(shape)
         .semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onClick), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(26.dp), ink) }
 }
 
@@ -137,6 +143,17 @@ fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier:
     Box(modifier.lively().size(FullPage.ROUND.dp).clip(shape).background(fill ?: if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = .12f)).focusRing(shape)
         .semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(FullPage.ROW_ICON.dp), ink ?: sc.onBg) }
+}
+
+/** The header row's small buttons: a faint 40 dp box with no outline, the whole 48 dp takes the tap (4a6). */
+@Composable
+fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
+    val sc = LocalScheme.current
+    val shape = RoundedCornerShape(FullPage.BOX_CORNER.dp)
+    Box(modifier.lively().size(FullPage.ROUND.dp).semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }
+        .clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).clickable(onClick = onClick).padding(((FullPage.ROUND - FullPage.BOX) / 2).dp)
+        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = FullPage.BOX_FILL)).focusRing(shape),
+        contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
 }
 
 /** The set's chip: 32 dp high, as wide as its word (it wraps rather than cut), in a 48 dp tap. */
@@ -172,7 +189,7 @@ internal fun FullPageScaffold(
     val motion = Tweaks.motion
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // the cover beside the name on the plain page, then one row of buttons (owner, 20 Dec, 3k2 / 3k4: "…"; "…"): about six songs on the first screen of a 390 x 844 phone, not two
-        val heroDp = FullPage.heroCover(maxWidth.value)
+        val heroDp = FullPage.heroCover(maxWidth.value, maxHeight.value); val pageWidth = maxWidth.value; val roomy = FullPage.roomy(maxWidth.value, maxHeight.value)
         val coverDp = heroDp + FullPage.BAR_H   // the sticky bar comes in once the cover row has gone up under it
         val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
         val state = rememberLazyListState()
@@ -197,26 +214,26 @@ internal fun FullPageScaffold(
                     }
                     Column(Modifier.weight(1f).landsName(since), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         // wraps to four lines, never "…" (NoCutText shrinks a little last)
-                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 4)
+                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, roomy), maxLines = 4)
                         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
                     }
                 }
-                // one row: Shuffle, Share and More as plain icons on the left, Play in the cover's colour at the right end (3j9, as the web's PageButtons)
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = FullPage.SIDE.dp, top = 6.dp, bottom = 6.dp),
+                // one row: Shuffle, Share and More each in a faint small box on the left, Play in the cover's colour, wide, at the right end (3j9, 4a6, as the web's PageButtons)
+                Row(Modifier.fillMaxWidth().padding(start = (FullPage.SIDE - (FullPage.ROUND - FullPage.BOX) / 2).dp, end = FullPage.SIDE.dp, top = 6.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     val sq = FullPage.ROUND
                     val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
                     row.forEachIndexed { i, a ->
                         Box(Modifier.landsButton(since, i)) {
                             if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
-                            else RoundButton(a.glyph, a.label, a.onClick, Modifier.size(sq.dp), on = a.on, fill = if (a.on) null else Color.Transparent)
+                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on)
                         }
                     }
                     Box(Modifier.landsButton(since, row.size)) {
-                        RoundButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, Modifier.size(sq.dp), fill = Color.Transparent)
+                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    PlaySquare(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1))
+                    PlaySquare(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1), FullPage.playWidth(pageWidth))
                 }
                 if (after != null) Box(Modifier.padding(horizontal = FullPage.SIDE.dp)) { after() }
             }

@@ -26,7 +26,7 @@ for (const [name, w, h, side] of [['PC 1440x900', 1440, 900, 'right'], ['phone 3
     else { expect(b.y).toBeLessThanOrEqual(1); expect(b.width).toBeGreaterThan(w - 2); expect(b.height).toBeLessThan(h); }
     // the page is still there behind it, and Sign out is in it
     await expect(menu.getByRole('menuitem', { name: /Sign out/ })).toBeVisible();
-    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-account-${w}.png` });
+    await page.screenshot({ path: `test-results/shots/web-account-${w}.png` });
     await page.mouse.click(side === 'right' ? 40 : w / 2, h - 40);
     await expect(menu).toHaveCount(0);
   });

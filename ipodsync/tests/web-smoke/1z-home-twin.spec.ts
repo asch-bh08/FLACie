@@ -46,7 +46,7 @@ test('Home\'s top adapts to the room: three columns, then two, then one', async 
       return { across, dials: [...document.querySelectorAll('.odial')].filter((d) => (d as HTMLElement).offsetParent !== null).length,
         overflow: document.documentElement.scrollWidth > innerWidth + 1 };
     });
-    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-home-twin-${w}.png` });
+    await page.screenshot({ path: `test-results/shots/web-home-twin-${w}.png` });
     console.log('TRI', w, JSON.stringify(state));
     expect(state.overflow, `${w}: page scrolls sideways`).toBe(false);
     expect(state.dials, `${w}: one dial`).toBe(1);

@@ -126,7 +126,7 @@ heroRing.mid.append(heroPct, heroNums); $('#heroring').append(heroRing.root);
 
 function sayForm(send, label, pic = 'up', does = 'Send') {
   const t = el('textarea', { rows: 1, maxLength: 4000, placeholder: label, 'aria-label': label });
-  t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) f.requestSubmit(); });
+  t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && (!matchMedia('(pointer:coarse)').matches || e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } }); // PC: Enter sends, Shift+Enter is a new line
   const f = el('form', { className: 'say', onsubmit: async (e) => { e.preventDefault(); const v = t.value.trim(); if (v && await send(v)) t.value = ''; } }, t, el('button', { className: 'icon main', 'aria-label': does }, icon(pic)));
   return f;
 }

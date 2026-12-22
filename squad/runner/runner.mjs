@@ -98,7 +98,7 @@ export class Account {
     try { fs.writeFileSync(t, JSON.stringify(s, null, 1)); fs.renameSync(t, this.file); } catch { /* a reader has it open: the next save wins */ }
   }
   async checkLogin() {
-    const r = await run(this.cfg.claude, ['auth', 'status'], { env: this.env(), timeout: 30000 });
+    const r = await run(this.cfg.claude, [...(this.cfg.claudeArgs ?? []), 'auth', 'status'], { env: this.env(), timeout: 30000 });
     let on = false; try { on = JSON.parse(r.out).loggedIn === true; } catch { /* not signed in */ }
     if (!on && !this.child) this.st.state = 'signed-out';
     else if (on && this.st.state === 'signed-out') { this.st.state = 'stopped'; this.say('signed in'); }

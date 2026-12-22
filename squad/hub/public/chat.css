@@ -42,3 +42,4 @@
   #app[data-tab=chat] #chat{display:grid;grid-template-columns:clamp(270px,24vw,340px) minmax(0,1fr);height:100dvh;overflow:hidden}
   #clist{padding:16px 10px;overflow-y:auto;background:var(--cside);scrollbar-width:thin;border-inline:1px solid var(--cline2)}#clist .dot{border-color:var(--cside)}#cshut{display:none}.ctop{padding:12px 20px}#cscroller{padding:22px 28px 30px}.cfoot{padding:6px 28px 20px}#cseek{padding:8px 20px}
 }
+.crun>summary .ti{margin-right:0}.crun>summary>span:not(.ti){margin-right:auto;text-align:left}

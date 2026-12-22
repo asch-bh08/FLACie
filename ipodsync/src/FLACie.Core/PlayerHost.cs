@@ -11,6 +11,8 @@ public interface IPlayerHost
     int Repeat { get; }
     /// <summary>True once the current song has buffered enough to start at once.</summary>
     Task<bool> IsBufferedAsync();
+    /// <summary>The page this player is on has lost its line (a closed tab, a phone asleep): another page open on the account may answer for it.</summary>
+    bool Away => false;
     Task PlayFromAsync(IReadOnlyList<Track> tracks, int index, long positionMs, bool paused);
     Task PauseAsync();
     Task ResumeAsync();

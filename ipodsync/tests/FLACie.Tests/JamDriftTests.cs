@@ -31,7 +31,7 @@ public class JamDriftTests
     }
 
     [Fact]
-    public void A_page_opened_after_the_last_one_lost_its_line_is_the_one_a_Jam_plays_through()
+    public async Task A_page_opened_after_the_last_one_lost_its_line_is_the_one_a_Jam_plays_through()
     {
         using var c = new Connect(new JellyfinClient(new HttpClient(), "dev"), new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "tester", "tok"), null) { Id = "u1" });
         var old = new PlayerState(new FakeJs()); var fresh = new PlayerState(new FakeJs());
@@ -39,5 +39,10 @@ public class JamDriftTests
         Assert.Same(old, c.Host);      // two tabs open: the first stays
         old.Away = true; fresh.Bind(c);
         Assert.Same(fresh, c.Host);    // reloaded, or closed without a word
+        old.Away = false;
+        await fresh.DisposeAsync();
+        Assert.Same(old, c.Host);      // the tab that answered was closed: the one still open does
+        await old.DisposeAsync();
+        Assert.Null(c.Host);
     }
 }

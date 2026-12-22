@@ -62,6 +62,12 @@ test('two devices in a Jam stay on the same moment: at the start, after pause an
     await b.evaluate(() => { (window as any).__sound.currentTime -= 1.5; });
     expect(Math.abs((await off(b)) ?? 9999)).toBeGreaterThan(1000);
     said.push(`stall: listener ${await inLine(b, 'listener', 20_000)}`);
+
+    // the listener reloads the page: still in the Jam, the same song in line again, and its Pause is the group's
+    await b.reload(); await b.waitForLoadState('load');
+    said.push(`reload: listener ${await inLine(b, 'listener', 30_000)}`);
+    await b.locator('.player').getByRole('button', { name: 'Pause' }).first().click();
+    await expect.poll(() => off(a), { timeout: 10_000 }).toBeNull();
     console.log('off by (ms), ' + said.join('; '));
     test.info().annotations.push({ type: 'off', description: said.join('; ') });
     (await import('node:fs')).mkdirSync('test-results', { recursive: true }); (await import('node:fs')).writeFileSync('test-results/jam-in-line.txt', said.join('\n'));

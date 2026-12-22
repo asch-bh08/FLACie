@@ -103,6 +103,7 @@ test.describe.serial('speed and sleep', () => {
 
   test('the sleep timer can be set, shows what is left, extends and turns off', async ({ page }) => {
     test.setTimeout(120_000);
+    await loopSong(page);
     await signIn(page);
     await playLab(page);
     await pick(page, 'Sleep timer', '15 minutes');

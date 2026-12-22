@@ -34,6 +34,16 @@
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "The strip stays one line high with a long device name; it was 133 px at 390 px wide (1z-devices, 22 Dec)",
    "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
   }
  ]
 }

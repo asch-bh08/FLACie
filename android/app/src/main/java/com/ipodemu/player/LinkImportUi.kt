@@ -79,9 +79,9 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, repla
         }
     }
     // follow the job the way Settings does: ask the job list every few seconds until it is over
-    LaunchedEffect(job?.id) {
-        val id = job?.id ?: return@LaunchedEffect
-        if (!showProgress) return@LaunchedEffect
+    SeenEffect(job?.id) {
+        val id = job?.id ?: return@SeenEffect
+        if (!showProgress) return@SeenEffect
         while (true) {
             delay(3000)
             val now = try { withContext(Dispatchers.IO) { web.jobs() }.firstOrNull { it.id == id } } catch (_: Exception) { null }

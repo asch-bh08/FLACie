@@ -407,7 +407,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         val scope = androidx.compose.runtime.rememberCoroutineScope()
                         var msg by remember { mutableStateOf<String?>(null) }
                         var jobs by remember { mutableStateOf<List<com.ipodemu.library.FlacieWebClient.Job>>(emptyList()) }
-                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                        SeenEffect(Unit) {
                             while (true) {
                                 if (web.available) jobs = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.jobs() } } catch (_: Exception) { jobs }
                                 kotlinx.coroutines.delay(5000)

@@ -76,7 +76,7 @@ fun RemoteMiniPlayer(id: String) {
     val s = app.connect.sessions.firstOrNull { it.id == id } ?: return
     val sc = LocalScheme.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(s.id, s.paused) { while (true) { now = System.currentTimeMillis(); delay(500) } }
+    SeenEffect(s.id, s.paused) { while (true) { now = System.currentTimeMillis(); delay(500) } }
     val est = s.estimatedMs(now)
     val frac = if (s.durationMs > 0) (est.toFloat() / s.durationMs).coerceIn(0f, 1f) else 0f
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
@@ -129,7 +129,7 @@ fun RemoteScreen() {
     val close = { ui.remoteOpen = false; ui.remoteId = null }
     BackHandler { close() }
     // keep the other devices' state fresh while this is open
-    LaunchedEffect(Unit) { while (true) { c.loadSessions(); delay(2_500) } }
+    SeenEffect(Unit) { while (true) { c.loadSessions(); delay(2_500) } }
     val s = c.sessions.firstOrNull { !it.isSelf && it.id == ui.remoteId && it.itemId != null } ?: c.remoteNow(includePaused = true)
     if (s != null) { RemoteSleeveBody(s, onClose = close, onDevices = { ui.devicesOpen = true }, onPlayHere = { c.takeOver(s); close() }); return }
     Box(Modifier.fillMaxSize().safeArea(), contentAlignment = Alignment.TopCenter) {

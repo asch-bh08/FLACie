@@ -126,9 +126,9 @@ internal fun StationTile(st: Stations.Tile, nav: PlayerNav, modifier: Modifier =
 internal fun rememberStations(): List<Stations.Tile>? {
     val app = LocalApp.current
     var list by remember { mutableStateOf(lastStations) }
-    LaunchedEffect(Unit) {
+    SeenEffect(Unit) {
         val web = FlacieWebClient(app.prefs)
-        if (!web.available) { list = emptyList(); return@LaunchedEffect }
+        if (!web.available) { list = emptyList(); return@SeenEffect }
         while (true) {
             val got = try { withContext(Dispatchers.IO) { web.stations() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (got != null) { list = got; lastStations = got } else if (list == null) list = emptyList()

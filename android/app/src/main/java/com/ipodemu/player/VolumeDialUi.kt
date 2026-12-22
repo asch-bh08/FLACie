@@ -89,7 +89,7 @@ private fun ColumnScope.VolumeDialBody(app: App, c: SheetColours) {
         press++
     }
     // the volume keys (or another app) move it while it is open
-    LaunchedEffect(Unit) {
+    SeenEffect(Unit) {
         while (true) {
             delay(300)
             if (!held) { val now = am.getStreamVolume(AudioManager.STREAM_MUSIC); if (now != step) { step = now }; level = step / steps.toFloat() }

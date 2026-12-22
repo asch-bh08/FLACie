@@ -759,7 +759,7 @@ fun EqualizerBars(modifier: Modifier = Modifier, playing: Boolean, color: Color)
     }
     // 12 steps a second by a timer (an infinite transition asked for 60 frames a second while playing: owner, 16 Dec, "heavy cpu")
     var ph by remember { mutableStateOf(0f) }
-    LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) { ph = (System.nanoTime() - t0) / 1e9f; kotlinx.coroutines.delay(83) } }
+    SeenEffect(Unit) { val t0 = System.nanoTime(); while (true) { ph = (System.nanoTime() - t0) / 1e9f; kotlinx.coroutines.delay(83) } }
     fun tri(p: Float, ms: Float) = (p * 1000f / ms % 2f).let { if (it > 1f) 2f - it else it }
     val a = .25f + .75f * tri(ph, 520f)
     val b = 1f - .7f * tri(ph, 430f)

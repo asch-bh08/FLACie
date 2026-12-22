@@ -80,13 +80,13 @@ fun DownloadsScreen() {
     val web = remember { FlacieWebClient(app.prefs) }
     var server by remember { mutableStateOf<FlacieWebClient.ServerDownloads?>(null) }
     var tick by remember { mutableStateOf(0L) }
-    LaunchedEffect(Unit) {
+    SeenEffect(Unit) {
         while (true) {
             if (web.available) server = try { withContext(Dispatchers.IO) { web.downloads() } } catch (_: Exception) { server }
             delay(4000)
         }
     }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+    SeenEffect(Unit) { while (true) { delay(1000); tick++ } }
     @Suppress("UNUSED_EXPRESSION") tick
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -228,14 +228,15 @@ private fun QuietCard(text: String) {
 fun DownloadActivityBar(onOpenOffline: () -> Unit) {
     val app = com.ipodemu.player.LocalApp.current
     val sc = LocalScheme.current
-    val state by androidx.compose.runtime.produceState<Pair<String, Boolean>?>(null) {
+    var state by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    SeenEffect(Unit) {
         while (true) {
             val fetching = app.library.runningDownloads.values.sortedBy { it.startedAt }.map { it.label to it.message }
             val m = app.offline
             val left = try { m.pendingCount } catch (_: Exception) { 0 }
             val pc = if (left > 0) m.entries.firstOrNull { it.state == com.ipodemu.library.offline.OfflineState.DOWNLOADING }?.let { (it.progress * 100).toInt() } ?: -1 else -1
             val admin = app.ui.isAdmin && !app.ui.guest
-            value = com.ipodemu.library.DownloadActivity.line(fetching, left, pc, admin)?.let { it to (admin && fetching.isNotEmpty()) }
+            state = com.ipodemu.library.DownloadActivity.line(fetching, left, pc, admin)?.let { it to (admin && fetching.isNotEmpty()) }
             delay(1000)
         }
     }

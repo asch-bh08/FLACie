@@ -339,7 +339,7 @@ private fun PlayingBars(playing: Boolean, colour: Color, modifier: Modifier) {
     // the bars only tick while they move: a paused song asked for a new frame sixty times a second for nothing
     // 12 steps a second by a timer: an infinite transition here redrew every page 60 times a second while a song played (owner, 16 Dec)
     var k by remember { mutableStateOf(0f) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) { k = ((System.nanoTime() - t0) / 1e9f) % 1f; kotlinx.coroutines.delay(83) } }
+    SeenEffect(Unit) { val t0 = System.nanoTime(); while (true) { k = ((System.nanoTime() - t0) / 1e9f) % 1f; kotlinx.coroutines.delay(83) } }
     Canvas(modifier) {
         val w = size.width / 5f
         for (i in 0 until 3) {

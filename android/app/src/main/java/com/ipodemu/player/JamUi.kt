@@ -35,7 +35,7 @@ fun JamScreen() {
     val jam = app.jam
     val sc = LocalScheme.current
     BackHandler { ui.jamOpen = false }
-    LaunchedEffect(jam.inJam) { while (!jam.inJam) { jam.loadGroups(); delay(5_000) } }
+    SeenEffect(jam.inJam) { while (!jam.inJam) { jam.loadGroups(); delay(5_000) } }
 
     // ONE APP 1k: a Standard page of the frame (the shared top bar, the tab bar, the mini player); its own header only in the iPod theme's overlay
     val frameNav = LocalPlayerNav.current

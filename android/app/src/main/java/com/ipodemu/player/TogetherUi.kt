@@ -60,7 +60,7 @@ fun TogetherScreen(nav: PlayerNav, inviteNow: Boolean = false) {
             withContext(Dispatchers.IO) { for (i in got.first.filter { !it.seen }) FlacieWebClient(app.prefs).seenInvite(i.id) }
         } else if (invites == null) invites = emptyList()
     }
-    LaunchedEffect(Unit) { while (true) { delay(15_000); tick++ } }
+    SeenEffect(Unit) { while (true) { delay(15_000); tick++ } }
     FramePage(nav, "Together") {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

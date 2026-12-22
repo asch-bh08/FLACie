@@ -143,11 +143,11 @@ fun ImportSongsScreen(id: String) {
     val web = remember { FlacieWebClient(app.prefs) }
     var im by remember(id) { mutableStateOf<FlacieWebClient.ImportSongs?>(null) }
     var gone by remember(id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(id) {
+    SeenEffect(id) {
         while (true) {
-            try { val r = withContext(Dispatchers.IO) { web.importSongs(id) }; if (r == null) { gone = "This import isn't there any more."; return@LaunchedEffect }; im = r; gone = null }
+            try { val r = withContext(Dispatchers.IO) { web.importSongs(id) }; if (r == null) { gone = "This import isn't there any more."; return@SeenEffect }; im = r; gone = null }
             catch (e: java.io.IOException) { if (im == null) gone = e.message ?: "Couldn't reach FLACie Web" }
-            if (im?.of("coming")?.isEmpty() == true) return@LaunchedEffect
+            if (im?.of("coming")?.isEmpty() == true) return@SeenEffect
             kotlinx.coroutines.delay(4_000)
         }
     }

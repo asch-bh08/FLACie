@@ -174,7 +174,7 @@ internal fun rememberSongTags(t: Track): com.ipodemu.library.SongTags? {
 internal fun rememberAudioInfo(app: com.ipodemu.App, t: Track): AudioInfo {
     @Suppress("UNUSED_VARIABLE") val factsVersion = AudioFacts.version
     var info by remember(t.path) { mutableStateOf(audioInfo(app, t)) }
-    androidx.compose.runtime.LaunchedEffect(t.path, factsVersion) {
+    SeenEffect(t.path, factsVersion) {
         var logged: AudioInfo? = null
         while (true) {
             val n = audioInfo(app, t)

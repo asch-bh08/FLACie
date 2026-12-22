@@ -321,7 +321,7 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
 @Composable
 fun rememberPosition(player: PlayerController, active: Boolean): State<Long> {
     val pos = remember { mutableLongStateOf(player.positionMs) }
-    LaunchedEffect(active) {
+    SeenEffect(active) {
         pos.longValue = player.positionMs
         // paused: a slower re-read, so a seek made while paused still moves the bar and the time
         while (isActive) { pos.longValue = player.positionMs; delay(if (active) 250 else 500) }
@@ -415,7 +415,7 @@ fun PlayerHost(nav: PlayerNav) {
         }
     }
     // the other devices' state, so the remote bar knows when something starts or stops elsewhere (quicker while one is showing)
-    LaunchedEffect(app.connect.available) {
+    SeenEffect(app.connect.available) {
         while (app.connect.available) { if (app.connect.connected) app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000) }
     }
     // a playlist link shared to FLACie: show Playlists, whose link box takes it (NewPlaylistRow)
@@ -1140,12 +1140,12 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     // checked while Home is open: every minute, every 15 s while it is down
     var webDown by remember { mutableStateOf(false) }
     val homeCtx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(online) {
-        webDown = false
-        if (!online) return@LaunchedEffect
+    LaunchedEffect(online) { webDown = false }
+    val reach = remember(online) { com.ipodemu.library.WebReach() }
+    SeenEffect(online) {
+        if (!online) return@SeenEffect
         val web = com.ipodemu.library.FlacieWebClient(com.ipodemu.App.of(homeCtx).prefs)
-        if (!web.available) return@LaunchedEffect
-        val reach = com.ipodemu.library.WebReach()
+        if (!web.available) return@SeenEffect
         while (true) {
             webDown = reach.seen(withContext(Dispatchers.IO) { web.reachable() })
             kotlinx.coroutines.delay(if (webDown) 15_000L else 60_000L)

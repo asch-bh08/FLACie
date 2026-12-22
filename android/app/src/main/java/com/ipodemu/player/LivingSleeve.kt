@@ -431,7 +431,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         val bottomClear = if (!wide) 8.dp else maxDp(nav0 + 16.dp, 16.dp)
         val pos = rememberPosition(app.player, snap.playing)
         val dur = remember { mutableLongStateOf(app.player.durationMs) }
-        LaunchedEffect(t.path) { while (true) { dur.longValue = app.player.durationMs; delay(500) } }
+        SeenEffect(t.path) { while (true) { dur.longValue = app.player.durationMs; delay(500) } }
         val scrub = remember { mutableFloatStateOf(-1f) }   // where the finger is on the frame while it is down (0..1), else -1
         if (fit.layout == NowPlayingFit.Layout.SIDE && !cramped) Row(
             // a phone on its side: the cover in its frame as tall as the screen allows on the left, the rest on the right, nothing below the fold
@@ -1529,8 +1529,8 @@ internal object LyricLook {
 internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier, levels: FloatArray? = null, tick: State<Int>? = null) {
     val time = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val moving = playing && Tweaks.motion
-    LaunchedEffect(moving) {
-        if (!moving) return@LaunchedEffect
+    SeenEffect(moving) {
+        if (!moving) return@SeenEffect
         // 20 steps a second by a timer: a frame loop here asked for 60 frames a second the whole time a song played (owner, 16 Dec)
         var last = System.nanoTime()
         while (true) {
@@ -1578,8 +1578,9 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
     val live = playing && Tweaks.motion && !calm
     if (live) {
         val analysis = remember { com.ipodemu.playback.LiveAnalysis(app.player.live) }
-        androidx.compose.runtime.DisposableEffect(analysis) { analysis.watch(true); onDispose { analysis.watch(false) } }
-        LaunchedEffect(analysis) {
+        // watched only while it is seen: with the phone locked nobody needs the sound read
+        SeenEffect(analysis) { analysis.watch(true); try { kotlinx.coroutines.awaitCancellation() } finally { analysis.watch(false) } }
+        SeenEffect(analysis) {
             val f = analysis.freq; val n = f.size
             // the bands as slices of the spectrum (2048-point at 44.1 kHz: a bin is about 21.5 Hz): to 250 Hz, to 2 kHz, to 8 kHz
             fun band(from: Int, to: Int): Float { var sum = 0; for (k in from until minOf(to, n)) sum += f[k]; return sum / (255f * maxOf(1, minOf(to, n) - from)) }
@@ -1903,7 +1904,7 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
     val latest by androidx.compose.runtime.rememberUpdatedState(s)
     val pos = remember { mutableLongStateOf(s.estimatedMs(System.currentTimeMillis())) }
     val dur = remember { mutableLongStateOf(s.durationMs) }
-    LaunchedEffect(Unit) { while (true) { val x = latest; pos.longValue = x.estimatedMs(System.currentTimeMillis()); dur.longValue = x.durationMs; delay(250) } }
+    SeenEffect(Unit) { while (true) { val x = latest; pos.longValue = x.estimatedMs(System.currentTimeMillis()); dur.longValue = x.durationMs; delay(250) } }
     val scrub = remember { mutableFloatStateOf(-1f) }
     fun seek(ms: Long) { val x = latest; if (x.controllable && x.durationMs > 0) c.seek(x, ms.coerceIn(0, x.durationMs)) }
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {

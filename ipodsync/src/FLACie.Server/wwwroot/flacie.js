@@ -281,8 +281,8 @@ window.flacie = (() => {
     setTimeout(() => { if (audio.src !== src) return; audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.setActionHandler("play", () => audio.play());
-    navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+    navigator.mediaSession.setActionHandler("play", () => window.flacie.play());
+    navigator.mediaSession.setActionHandler("pause", () => window.flacie.pause());
     navigator.mediaSession.setActionHandler("nexttrack", () => send("OnNext"));
     navigator.mediaSession.setActionHandler("previoustrack", () => send("OnPrev"));
     navigator.mediaSession.setActionHandler("seekto", e => { selfSeek = false; audio.currentTime = e.seekTime; });
@@ -1151,11 +1151,11 @@ window.flacie = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !document.querySelector(".dj-pop")) window.flacie.npBack(); });
   // keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while typing and on controls that use the key themselves.
   document.addEventListener("keydown", e => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !audio.src) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (!audio.src && !pendingLoad)) return;
     const t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select" || (t && t.isContentEditable)) return;
     const k = e.key;
-    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); if (audio.paused) audio.play().catch(() => {}); else audio.pause(); }
+    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); window.flacie.toggle(); }
     else if (k === "ArrowRight") { e.preventDefault(); audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + 5); }
     else if (k === "ArrowLeft") { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 5); }
     else if (k === "n" || k === "N") send("OnNext");
@@ -1304,7 +1304,10 @@ window.flacie = (() => {
     // Chrome can open the mini player by itself when you switch to another tab while music plays
     try { navigator.mediaSession.setActionHandler("enterpictureinpicture", () => { pip.toggle(); }); } catch { }
   }
-  let outside = null, pendingLoad = 0, lastLoadAt = -1e9;
+  let outside = null, pendingLoad = 0, pendingPlay = false, lastLoadAt = -1e9;
+  // Play or Pause pressed while a song of a burst of skips waits to load: kept for when it does. The player is silent during the wait, so Pause was taken
+  // for Play and the music went on (22 Dec, found by 1l-ratings)
+  const pendingSet = (on) => { if (!pendingLoad) return false; pendingPlay = on; send("OnState", on); return true; };
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
@@ -1389,6 +1392,7 @@ window.flacie = (() => {
         livePlayed = false; liveHoldOff();
         audio.src = url;
         liveConnectAt = isLive(url) ? performance.now() : 0;
+        autoplay = pendingPlay;
         if (autoplay) buffering(true);
         if (startAt > 0) audio.addEventListener("loadedmetadata", () => { selfSeek = true; audio.currentTime = startAt; }, { once: true });
         if (autoplay && isLive(url)) liveHold();
@@ -1398,6 +1402,7 @@ window.flacie = (() => {
       // delayed); a load that follows another within half a second drops whatever was loading and waits for the next skip: longer than the
       // gap between the skips themselves (150-800 ms). Each skip goes through the server first, so quick taps can reach here 300 ms apart, and a
       // fixed 150 ms wait let every song in such a burst open its stream (10 Dec: 20 skips opened 12 streams).
+      pendingPlay = !!autoplay;
       const now = performance.now(), gap = now - lastLoadAt, burst = gap < 500;
       lastLoadAt = now;
       if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; }
@@ -1481,9 +1486,10 @@ window.flacie = (() => {
     sheetMode() { return window.matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches; },
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
     toggle() {
+      if (pendingSet(!pendingPlay)) return;
       if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause();
     },
-    play() { if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
+    play() { if (pendingSet(true)) return; if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
     setLyrics(times) { lyr = { times, cur: -2 }; },
     clearLyrics() { lyr = null; },
     // keeps the line being sung in the middle of the lyrics panel, scrolling only that panel (never the page behind it)
@@ -2356,7 +2362,7 @@ window.flacie = (() => {
     // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "…"): a folded phone opens on the cover as before
     npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
     ready() { return audio.readyState >= 3; },
-    pause() { audio.pause(); },
+    pause() { pendingSet(false); audio.pause(); },
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
     focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },
     playing() { return !audio.paused; },

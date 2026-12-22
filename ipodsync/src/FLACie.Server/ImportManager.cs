@@ -46,13 +46,16 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
     }
 
     /// <summary>A Spotify or Deezer link, as the Import page and the phone's <c>POST /api/import/link</c> both start it (see <see cref="LinkImport"/>).</summary>
-    public Task<ImportJob> StartLinkAsync(UserSession s, PlaylistLinkReader reader, string? url, bool replace = false, CancellationToken ct = default) =>
-        LinkImport.StartAsync(reader, list =>
+    public async Task<ImportJob> StartLinkAsync(UserSession s, PlaylistLinkReader reader, string? url, bool replace = false, CancellationToken ct = default)
+    {
+        url = await reader.FollowAsync(url ?? "", ct);
+        return await LinkImport.StartAsync(reader, list =>
         {
             var job = StartLists(s, list.Name, [list], replace);
             job.Source = PlaylistLinks.Recognise(url)?.Service.ToString().ToLowerInvariant();
             return job;
         }, url, ct, s.Services);
+    }
 
     /// <summary>Picks up unfinished imports after a restart.</summary>
     public void Resume(UserSession s)
@@ -120,7 +123,11 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
     /// <summary>Tries the songs that failed again.</summary>
     public void Retry(UserSession s, string id)
     {
-        if (states.For(s).Imports.FirstOrDefault(j => j.Id == id) is not { } job || cancels.ContainsKey(id)) return;
+        if (states.For(s).Imports.FirstOrDefault(j => j.Id == id) is not { } job) return;
+        // one that has ended or was stopped may still be winding down: that run is let go, and the tap is not lost
+        if (cancels.ContainsKey(id)) { if (job.State is "running" or "waiting") return; cancels.TryRemove(id, out _); }
+        // its playlist was deleted, and it is asked for again by hand: made again, with every song it had
+        foreach (var l in job.Lists.Where(l => Left(s, l))) { l.PlaylistId = null; foreach (var i in l.Items.Where(i => i.State is "owned" or "done")) i.State = "pending"; }
         foreach (var i in job.Lists.SelectMany(l => l.Items).Where(i => i.State == "failed")) { i.State = "pending"; i.Message = null; }
         job.State = "running"; states.Save(s);
         Launch(s, job);
@@ -140,7 +147,7 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
                 log.LogWarning(e, "Import {File} stopped", job.File);
                 job.State = "cancelled"; job.Note = e.Message; states.Save(s); Changed?.Invoke(s);   // not "running" with nothing running
             }
-            finally { cancels.TryRemove(job.Id, out _); }
+            finally { cancels.TryRemove(KeyValuePair.Create(job.Id, cts)); }
         });
     }
 
@@ -154,6 +161,7 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
         foreach (var list in job.Lists)
         {
             ct.ThrowIfCancellationRequested();
+            if (Left(s, list)) continue;
             var plId = EnsurePlaylist(s, list, job.Replace);
             foreach (var item in list.Items.Where(i => i.State == "pending"))
             {
@@ -186,8 +194,8 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
         // the first time it finishes, the playlist takes the source's order and repeats (the downloads were added as they came in, at the end)
         if (!job.Mirrored) { foreach (var list in job.Lists) Heal(s, list); job.Mirrored = true; job.Healed = true; }
         await FlushAsync(s, job);
-        job.State = "done";
         job.Note = job.Failed == 0 ? null : $"{job.Failed} song{(job.Failed == 1 ? "" : "s")} couldn't be found";
+        job.State = "done";
         activity.Add("import", s.DisplayName, $"Import finished: {job.File}, {job.Total - job.Failed} of {job.Total} songs");
         _ = notify.NotifyAsync("imports", "Imports finished", $"{job.File}: {job.Total - job.Failed} of {job.Total} songs ({s.DisplayName})", job.Failed == 0 ? 3 : 4, job.Failed == 0 ? "white_check_mark" : "warning");
         states.Save(s); Changed?.Invoke(s);
@@ -195,6 +203,7 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
 
     async Task HandleAsync(UserSession s, ImportJob job, ImportList list, ImportItem item, CancellationToken ct)
     {
+        if (Left(s, list)) { item.State = "failed"; item.Message = "Its playlist was deleted"; Touch(s, job); return; }
         var plId = EnsurePlaylist(s, list, job.Replace);
         var have = Have(s, item);
         if (have is not null) { s.AddToPlaylist(plId, have); item.State = "owned"; Touch(s, job); return; }
@@ -225,6 +234,10 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
         new[] { s.Library.Find(item.Title, item.Artist), s.Library.FindLoose(item.Title, item.Artist) }.OfType<Track>()
             .Concat(s.Library.Songs.Where(x => Matching.SameSongLoosely(item.Title, item.Artist, x))).DistinctBy(t => t.Path);
 
+    /// <summary>The person deleted the playlist this list made (and has none by its name): it stays deleted. The sweep used to make it again, songs and all.</summary>
+    static bool Left(UserSession s, ImportList list) => list.PlaylistId is { } id && s.PlaylistDeleted(id)
+        && !s.Playlists.Any(p => p.Name.Equals(UserSession.CleanName(list.Name), StringComparison.OrdinalIgnoreCase));
+
     static Track? Have(UserSession s, ImportItem item) => Copies(s, item).FirstOrDefault(t => !Clip(t));
 
     /// <summary>
@@ -234,6 +247,9 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
     public static (List<ImportItem> Again, List<Track> Clips) Sweep(UserSession s, ImportList list)
     {
         var again = new List<ImportItem>(); var clips = new List<Track>();
+        if (Left(s, list)) return (again, clips);
+        // asked for from Lidarr, and here now: it goes in the playlist
+        again.AddRange(list.Items.Where(i => i.State == "requested" && Have(s, i) is not null));
         foreach (var item in list.Items.Where(i => i.State is "owned" or "done"))
         {
             if (Have(s, item) is not null) continue;

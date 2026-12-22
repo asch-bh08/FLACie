@@ -915,6 +915,12 @@ public sealed class UserSession
         Changed?.Invoke();
     }
 
+    /// <summary>The person deleted this playlist (not merely one this server has not read yet).</summary>
+    public bool PlaylistDeleted(string id)
+    {
+        lock (listLock) return FindPlaylist(id) is null && (Profile["deleted"] as JsonArray ?? []).Any(d => d?.ToString() == id);
+    }
+
     JsonObject? FindPlaylist(string id) => (Profile["playlists"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(o => S(o, "id") == id);
     static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     static PlaylistEntry Entry(JsonObject o) => new(S(o, "p"), S(o, "t"), S(o, "a"));

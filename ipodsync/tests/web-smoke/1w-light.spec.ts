@@ -46,6 +46,8 @@ const bgLuminance = (page: Page) => page.evaluate(() => {
 });
 
 const scan = async (page: Page, behind?: string) => {
+  // the pointer off the page: a list lets its other rows step back while one is pointed at (moves.css), and the last press left it on one
+  await page.mouse.move(0, 0);
   // cards further down fade in as they're scrolled to; judge them as they look once there
   await page.evaluate(() => document.getAnimations().filter((a) => a.timeline && !(a.timeline instanceof DocumentTimeline)).forEach((a) => a.cancel()));
   await landed(page);

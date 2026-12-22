@@ -372,7 +372,9 @@ public sealed class SpotifyPlaylists(HttpClient http, WebPlaylistStore store, We
         static long L(JsonNode? n, string k) => n?[k] is JsonValue v && v.TryGetValue<long>(out var x) ? x : 0;
         try
         {
-            var found = JsonNode.Parse(await http.GetStringAsync($"https://api.deezer.com/search/playlist?q={Uri.EscapeDataString(artist)}&limit=50", ct))?["data"] as JsonArray ?? [];
+            var answer = await http.GetStringAsync($"https://api.deezer.com/search/playlist?q={Uri.EscapeDataString(artist)}&limit=50", ct);
+            if (PlaylistLinks.DeezerBusy(answer)) return Saved("deezer", artist);   // asked too often just now: not "this artist has none" for a day
+            var found = JsonNode.Parse(answer)?["data"] as JsonArray ?? [];
             var lists = new List<WebPlaylist>();
             foreach (var p in found.OfType<JsonObject>())
             {

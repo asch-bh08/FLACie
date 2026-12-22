@@ -42,6 +42,14 @@ public class PlaylistLinksReaderTests
     }
 
     [Fact]
+    public void An_apple_music_artist_with_a_comma_keeps_the_whole_name()
+    {
+        static string Row(string id, string artist, params string[] links) => $$"""{"id":"{{id}}","title":"Song {{id}}","duration":1,"artistName":"{{artist}}","subtitleLinks":[{{string.Join(",", links.Select(l => "{\"title\":\"" + l + "\"}"))}}]}""";
+        var p = AppleMusicPage.Parse($"<script id=\"serialized-server-data\">[{Row("1", "Earth, Wind & Fire", "Earth, Wind & Fire")},{Row("2", "Drake & Don Toliver", "Drake", "Don Toliver")},{Row("3", "Drake & Don Toliver")}]</script>")!;
+        Assert.Equal(["Earth, Wind & Fire", "Drake", "Drake"], p.Tracks.Select(t => t.Artist));
+    }
+
+    [Fact]
     public async Task Without_download_services_or_for_another_host_it_says_so()
     {
         var reader = new PlaylistLinkReader(new DjVoiceTests.Factory(new Net()));

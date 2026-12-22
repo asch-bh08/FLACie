@@ -22,9 +22,9 @@ public static partial class PlaylistLinks
 
     [GeneratedRegex(@"^https?://(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/[^\s]*?[?&]list=([A-Za-z0-9_-]{10,64})", RegexOptions.IgnoreCase)]
     private static partial Regex YouTubeUrl();
-    [GeneratedRegex(@"^https?://(?:www\.|m\.)?soundcloud\.com/([A-Za-z0-9_-]+)/sets/([A-Za-z0-9_-]+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^https?://(?:www\.|m\.)?soundcloud\.com/([A-Za-z0-9_-]+)/sets/([A-Za-z0-9_-]+(?:/s-[A-Za-z0-9]+)?)", RegexOptions.IgnoreCase)]
     private static partial Regex SoundCloudUrl();
-    [GeneratedRegex(@"^https?://(?:geo\.)?music\.apple\.com/([a-z]{2})/(playlist|album)/[^/?#]*/((?:pl\.)?[A-Za-z0-9.]{3,64})", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^https?://(?:geo\.)?music\.apple\.com/([a-z]{2})/(playlist|album)/(?:[^/?#]*/)?(pl\.[A-Za-z0-9._-]{3,80}|\d{3,20})(?=[/?#]|$)", RegexOptions.IgnoreCase)]
     private static partial Regex AppleUrl();
     [GeneratedRegex(@"\s*[(\[](?:official\s*(?:music\s*)?(?:video|audio|visuali[sz]er|lyric video)|lyrics?(?:\s*video)?|audio|hd|hq|4k|visuali[sz]er|video|music video|explicit|clip officiel)[)\]]", RegexOptions.IgnoreCase)]
     private static partial Regex YouTubeNoise();
@@ -41,7 +41,7 @@ public static partial class PlaylistLinks
     }
     public sealed record Link(Service Service, string Kind, string Id);
 
-    [GeneratedRegex(@"open\.spotify\.com/(?:intl-[a-z]{2}/)?(?:embed/)?(playlist|album)/([A-Za-z0-9]{10,40})", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"open\.spotify\.com/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(?:embed/)?(?:user/[^/\s]+/)?(playlist|album)/([A-Za-z0-9]{10,40})", RegexOptions.IgnoreCase)]
     private static partial Regex SpotifyUrl();
     [GeneratedRegex(@"deezer\.com/(?:[a-z]{2}/)?(playlist|album)/(\d{3,20})", RegexOptions.IgnoreCase)]
     private static partial Regex DeezerUrl();
@@ -153,8 +153,8 @@ public static partial class PlaylistLinks
             foreach (var t in list.EnumerateArray())
             {
                 var title = Str(t, "title") ?? "";
-                // "subtitle" is the artists, joined with commas; the first is the lead (what a search matches best)
-                var artist = (Str(t, "subtitle") ?? "").Split(',')[0].Trim();
+                // "subtitle" is the artists; the first is the lead (what a search matches best)
+                var artist = SpotifyEmbed.LeadArtist(Str(t, "subtitle") ?? "").Replace('\u00a0', ' ').Trim();
                 if (title.Length > 0 && artist.Length > 0) tracks.Add(new(artist, title, album));
             }
         return tracks.Count == 0 ? null : new(name.Trim(), tracks);
@@ -179,6 +179,14 @@ public static partial class PlaylistLinks
     {
         using var doc = JsonDocument.Parse(json);
         return DeezerTracks(doc.RootElement, null, out next);
+    }
+
+    /// <summary>Deezer's "asked too often" or "busy" answer (sent as a normal page): the page is worth asking for again.</summary>
+    public static bool DeezerBusy(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.Object
+            && e.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var code) && code is 4 or 700;
     }
 
     static List<ImportedTrack> DeezerTracks(JsonElement page, string? albumName, out string? next)

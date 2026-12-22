@@ -107,6 +107,7 @@
         busy = true; error = null; songNote = null;
         try
         {
+            link = await Links.FollowAsync(link.Trim());   // a short link from an app's Share, read where it leads
             // one SoundCloud or YouTube song (owner, 8 Nov): fetched as it is, into the library and Search's Downloads
             if (PlaylistLinks.Recognise(link) is null && PlaylistLinks.SongLink(link) is { } one)
             {

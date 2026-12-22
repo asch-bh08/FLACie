@@ -36,7 +36,17 @@ public static class PlaylistImport
         if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return Encoding.UTF8.GetString(b, 3, b.Length - 3);
         if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE) return Encoding.Unicode.GetString(b, 2, b.Length - 2);
         if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF) return Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2);
-        try { return new UTF8Encoding(false, true).GetString(b); } catch (DecoderFallbackException) { throw new InvalidDataException("That file isn't valid UTF-8 text."); }
+        try { return new UTF8Encoding(false, true).GetString(b); } catch (DecoderFallbackException) { return Windows(b); }
+    }
+
+    // what Windows' western letters have at 0x80 to 0x9F (0: nothing there); the rest are Latin-1's
+    const string At80 = "\u20AC\0\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\0\u017D\0\0\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\0\u017E\u0178";
+
+    /// <summary>A file an older Windows player wrote (.m3u is in Windows' own letters, not UTF-8: "Beyoncé" was refused).</summary>
+    static string Windows(byte[] b)
+    {
+        var text = string.Create(b.Length, b, (to, from) => { for (var i = 0; i < from.Length; i++) to[i] = from[i] is >= 0x80 and < 0xA0 ? At80[from[i] - 0x80] : (char)from[i]; });
+        return text.Contains('\0') ? throw new InvalidDataException("That file isn't valid UTF-8 text.") : text;
     }
 
     /// <summary>Binary junk, JSON/HTML and absurdly long lines are not a playlist: refuse them instead of importing garbage "songs".</summary>
@@ -80,6 +90,7 @@ public static class PlaylistImport
         line = Regex.Replace(line, @"^\s*(\d{1,3}[.)]\s+|[-*•]\s+)", "").Trim();
         if (line.Length == 0) return null;
         var i = line.IndexOf(" - ", StringComparison.Ordinal);
+        if (i < 0) i = line.IndexOfAny(['\u2013', '\u2014']) is > 0 and var d && d + 1 < line.Length && line[d - 1] == ' ' && line[d + 1] == ' ' ? d - 1 : -1;   // a long dash, as phones and pages write it
         if (i > 0) return new(line[..i].Trim().Replace("; ", ", ").Replace(";", ","), line[(i + 3)..].Trim());
         var by = Regex.Match(line, @"^(?<t>.+?)\s+by\s+(?<a>.+)$", RegexOptions.IgnoreCase);
         if (by.Success) return new(by.Groups["a"].Value.Trim(), by.Groups["t"].Value.Trim());
@@ -96,6 +107,7 @@ public static class PlaylistImport
             var line = raw.Trim('\r', ' ');
             if (line.Length == 0) continue;
             if (line.StartsWith("#EXTINF", StringComparison.OrdinalIgnoreCase)) { info = line[(line.IndexOf(',') + 1)..].Trim(); continue; }
+            if (line.StartsWith("#PLAYLIST:", StringComparison.OrdinalIgnoreCase) && line[10..].Trim() is { Length: > 0 } own) name = own;
             if (line.StartsWith('#')) continue;
             var t = info is { Length: > 0 } ? SplitLine(info) : FromFileName(line);
             if (t is not null) tracks.Add(t);
@@ -106,8 +118,12 @@ public static class PlaylistImport
 
     static ImportedTrack? FromFileName(string path)
     {
+        var parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
         var n = Path.GetFileNameWithoutExtension(path.Replace('\\', '/'));
         n = Regex.Replace(n, @"^\d{1,3}\s*[-._ ]\s*", "");
+        // ".../Queen/A Night at the Opera/05 Bohemian Rhapsody.flac": the artist is only in the folders
+        if (parts.Length >= 3 && n.Length > 0 && !n.Contains(" - ") && !parts[^3].EndsWith(':') && !(path.StartsWith('/') && parts.Length == 3)
+            && parts[^3].ToLowerInvariant() is not ("music" or "my music" or "itunes media" or "media" or "downloads" or ".." or ".")) return new(parts[^3], n, parts[^2]);
         return SplitLine(n);
     }
 
@@ -116,7 +132,7 @@ public static class PlaylistImport
     static bool LooksLikeCsv(string text)
     {
         var first = text.Split('\n').FirstOrDefault()?.ToLowerInvariant() ?? "";
-        return first.Contains(',') && (first.Contains("track name") || first.Contains("artist name") || first.Contains("\"title\"") || first.StartsWith("title,") || first.Contains("song"));
+        return (first.Contains(',') || first.Contains(';')) && (first.Contains("track name") || first.Contains("artist name") || first.Contains("\"title\"") || first.StartsWith("title,") || first.StartsWith("title;") || first.Contains("song"));
     }
 
     static List<ImportedPlaylist> Csv(string text, string name)
@@ -124,7 +140,8 @@ public static class PlaylistImport
         var rows = CsvRows(text);
         if (rows.Count == 0) return [];
         var head = rows[0].Select(h => h.Trim().ToLowerInvariant()).ToList();
-        int Col(params string[] names) => head.FindIndex(h => names.Any(n => h == n || h.StartsWith(n)));
+        // the names in their order: an Exportify file has "Artist URI(s)" before "Artist Name(s)"
+        int Col(params string[] names) => names.Select(n => head.FindIndex(h => h == n) is >= 0 and var same ? same : head.FindIndex(h => h.StartsWith(n))).FirstOrDefault(i => i >= 0, -1);
         var ti = Col("track name", "title", "song", "name"); var ai = Col("artist name", "artist"); var li = Col("album name", "album");
         if (ti < 0) return [];
         var pl = Col("playlist");
@@ -134,20 +151,22 @@ public static class PlaylistImport
             string C(int i) => i >= 0 && i < r.Count ? r[i].Trim() : "";
             var key = pl >= 0 && C(pl).Length > 0 ? C(pl) : name;
             if (!groups.TryGetValue(key, out var l)) groups[key] = l = [];
-            l.Add(new(C(ai).Replace(";", ", "), C(ti), C(li)));
+            l.Add(new(Regex.Replace(C(ai), @"\s*;\s*", ", ").Replace("\\,", ","), C(ti), C(li)));   // Exportify writes "Tyler\, The Creator"
         }
         return groups.Select(g => new ImportedPlaylist(g.Key, g.Value)).ToList();
     }
 
     static List<List<string>> CsvRows(string text)
     {
+        // a spreadsheet set to most of Europe's ways parts the columns with ";"
+        var first = text.Split('\n')[0]; var part = first.Count(x => x == ';') > first.Count(x => x == ',') ? ';' : ',';
         var rows = new List<List<string>>(); var row = new List<string>(); var sb = new StringBuilder(); var quoted = false;
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
             if (quoted) { if (c == '"') { if (i + 1 < text.Length && text[i + 1] == '"') { sb.Append('"'); i++; } else quoted = false; } else sb.Append(c); }
             else if (c == '"') quoted = true;
-            else if (c == ',') { row.Add(sb.ToString()); sb.Clear(); }
+            else if (c == part) { row.Add(sb.ToString()); sb.Clear(); }
             else if (c == '\n') { row.Add(sb.ToString().TrimEnd('\r')); sb.Clear(); if (row.Any(x => x.Length > 0)) rows.Add(row); row = []; }
             else sb.Append(c);
         }
@@ -177,7 +196,7 @@ public static class PlaylistImport
         {
             var d = Dict(pl);
             var n = Val(d, "Name");
-            if (n.Length == 0 || d.ContainsKey("Master") || d.ContainsKey("Distinguished Kind") || skip.Contains(n)) continue;
+            if (n.Length == 0 || d.ContainsKey("Master") || d.ContainsKey("Distinguished Kind") || (d.TryGetValue("Folder", out var folder) && folder.Name == "true") || skip.Contains(n)) continue;
             var items = d.GetValueOrDefault("Playlist Items")?.Elements("dict")
                 .Select(i => Val(Dict(i), "Track ID")).Where(tracks.ContainsKey).Select(i => tracks[i]).ToList() ?? [];
             if (items.Count > 0) lists.Add(new(n, items));

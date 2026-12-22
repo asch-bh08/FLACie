@@ -22,7 +22,14 @@ public static class TasteImport
     /// <summary>What a file was: the service (null: not an export FLACie knows) and its plays.</summary>
     public sealed record Result(string? Service, IReadOnlyList<Play> Plays);
 
+    /// <summary>The file's plays that say when they were (Last.fm's "listening now" row has no date: it went in the history as 1970).</summary>
     public static Result Read(string fileName, string text)
+    {
+        var r = ReadAll(fileName, text);
+        return r with { Plays = r.Plays.Where(p => p.At > 86_400_000).ToList() };
+    }
+
+    static Result ReadAll(string fileName, string text)
     {
         var t = text.TrimStart('﻿', ' ', '\r', '\n', '\t');
         try
@@ -127,9 +134,9 @@ public static class TasteImport
             foreach (var l in lines)
             {
                 var f = Fields(l); if (f.Count < 4 || f[0].Length == 0 || f[2].Length == 0) continue;
-                plays.Add(new(f[0], f[2], Ms(f[3], "dd MMM yyyy HH:mm"), null));
+                plays.Add(new(f[0], f[2], Ms(f[3], "dd MMM yyyy HH:mm") is > 0 and var at ? at : Ms(f[3]), null));
             }
-            if (plays.Count > 0) return new("Last.fm", plays);
+            if (plays.Any(p => p.At > 0)) return new("Last.fm", plays);
         }
         return new(null, []);
     }

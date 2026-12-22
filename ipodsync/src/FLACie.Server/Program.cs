@@ -168,6 +168,7 @@ builder.Services.AddSingleton<AutoplayPlanner>();
 builder.Services.AddSingleton<ImportManager>();
 // "Paste a link" on the Import page: Spotify's embed page wants a browser's name, Deezer's API doesn't mind
 builder.Services.AddHttpClient("playlistlinks", c => { c.Timeout = TimeSpan.FromSeconds(20); c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"); });
+builder.Services.AddHttpClient("linkhops", c => c.Timeout = TimeSpan.FromSeconds(6)).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<PlaylistLinkReader>();
 builder.Services.AddSingleton<ILinkReader, LinkReader>();
 builder.Services.AddSingleton<ChartsService>();

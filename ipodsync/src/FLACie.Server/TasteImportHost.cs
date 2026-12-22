@@ -17,22 +17,22 @@ public static class TasteImportHost
 
     public sealed record Outcome(string? Service, int Read, int Added, int Missing, string Says);
 
-    /// <summary>The files inside: a zip's .json and .csv files, or the file itself.</summary>
+    /// <summary>The files inside: a zip's .json and .csv files, or the file itself. One at a time: ten years of Spotify is some 200 MB of text, which
+    /// was all held at once.</summary>
     public static IEnumerable<(string Name, string Text)> Files(string name, byte[] bytes)
     {
         if (bytes.Length > 4 && bytes[0] == 'P' && bytes[1] == 'K')
         {
             using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-            var list = new List<(string, string)>();
             foreach (var e in zip.Entries)
             {
                 if (!(e.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || e.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) || e.Length > Limit) continue;
                 using var r = new StreamReader(e.Open(), Encoding.UTF8);
-                list.Add((e.Name, r.ReadToEnd()));
+                yield return (e.Name, r.ReadToEnd());
             }
-            return list;
+            yield break;
         }
-        return [(name, Encoding.UTF8.GetString(bytes))];
+        yield return (name, Encoding.UTF8.GetString(bytes));
     }
 
     public static Outcome Run(ListenLogStore log, UserSession s, string name, byte[] bytes)

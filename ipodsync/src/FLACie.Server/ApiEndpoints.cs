@@ -284,11 +284,10 @@ public static class ApiEndpoints
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
             ctx.Response.Headers.CacheControl = "no-store";
-            if (s.PlaylistsRevision != (rev ?? "")) return Results.Json(new { rev = s.PlaylistsRevision });
             var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void On() => changed.TrySetResult();
-            s.AccountChanged += On;
-            try { await Task.WhenAny(changed.Task, Task.Delay(TimeSpan.FromSeconds(25), ctx.RequestAborted)); }
+            s.AccountChanged += On;   // before the stamp is looked at: a heart saved in between is not missed until the next round
+            try { if (s.PlaylistsRevision == (rev ?? "")) await Task.WhenAny(changed.Task, Task.Delay(TimeSpan.FromSeconds(25), ctx.RequestAborted)); }
             catch (OperationCanceledException) { }
             finally { s.AccountChanged -= On; }
             return Results.Json(new { rev = s.PlaylistsRevision });

@@ -113,7 +113,7 @@ try {
     await tab('Library'); tapNode(await down(/^Songs$/)); await sleep(1500);
     await go(/^More (options )?for /, 400, 1900); const save = await down(/^Save offline$/); if (!save) throw new Error('no Save offline in the menu'); tapNode(save); await sleep(1500);
     await go(/^Save 1 song$/); await sleep(9000);
-    key('KEYCODE_BACK'); await sleep(1500); await tab('Library'); const tile = await down(/^Offline( music)?$/); S('offline-tile');
+    key('KEYCODE_BACK'); await sleep(1500); await tab('Library'); for (let i = 0; i < 4; i++) { sh('input swipe 540 700 540 1900 200'); await sleep(700); } const tile = await down(/^Offline( music)?$/); S('offline-tile');
     check('3g9 Library has the Offline tile', !!tile); check('3g9 and it counts the song', !!find(dump(), /^1 song(,|$)/));
   }
   // 3f5: the bar is carried anywhere by the finger and is the chip on the way; let go near home it is the bar, far away it is the chip at the top

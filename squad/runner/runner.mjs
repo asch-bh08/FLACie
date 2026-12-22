@@ -171,7 +171,7 @@ export class Account {
   line(l) {
     let ev; try { ev = JSON.parse(l); } catch { return; }
     const r = readEvent(this.st, ev, this.now()); this.chat(chatItems(ev));
-    if (r === 'limit') return void this.hitLimit();
+    if (r === 'limit' || this.kept()) return void this.hitLimit();
     if (ev.type === 'assistant' && !this.busy && this.child) { this.busy = true; this.turnAt = this.now(); this.idleAt = null; this.st.state = 'working'; }   // a message that came just as the turn ended starts one by itself
     if (r === 'turn-end') {
       this.busy = false; this.fails = 0; this.idleAt = this.now(); this.st.state = 'idle';
@@ -198,6 +198,8 @@ export class Account {
     const c = this.child; this.child = null; this.busy = false; if (!c?.pid) return Promise.resolve();
     return new Promise(done => { c.once('close', done); setTimeout(done, 8000); if (WIN) execFile('taskkill', ['/T', '/F', '/PID', String(c.pid)], () => {}); else try { process.kill(-c.pid, 'SIGTERM'); } catch { c.kill(); } });
   }
+  /** `keepFree: 20` in the config leaves that much of every 5-hour limit to the owner's own chat on the same account: it stops there as at a limit. */
+  kept() { const u = this.st.usage; return this.a.keepFree > 0 && !!this.child && !this.saving && typeof u.fiveHour === 'number' && u.fiveHour >= 100 - this.a.keepFree && Date.parse(u.resetsAt ?? '') > this.now(); }
   async hitLimit() {
     if (this.saving) return; this.saving = true; this.queue = [];
     this.st.usage.resetsAt ??= iso(this.now() + 3600000);   // unknown: look again in an hour

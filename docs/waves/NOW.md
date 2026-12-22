@@ -6,4 +6,4 @@ a2 | 3z3 | PC setup 3z3/3z4 (squad/setup, heavy, run-android, ship-beta); phone:
 a6 | 3z5 | Lyrics timing: LyricsLineUp.cs, LyricsSyncService, LyricsRetimeService, lyrics part of NowPlaying.razor and LivingSleeve.kt | since 22 Dec 21:12
 a4 | 3z7 | Home cover fade. a5 lands the web layout (4a1) first in Home.razor/orbit.css; then a4 adds only the .home-cover block on top. Phone: HomeCover.kt + HomeScreen in PlayerUi.kt | since 22 Dec 21:26
 a3 | 4a3 | Library page mockups: docs/picks/library.json + html (then 3r6, 3r3, 3t9, 3h3a web go on) | since 22 Dec 21:30
-a5 | 4a4 | Album.razor, Playlist page header, design-i-playlists.css | since 22 Dec 21:34
+a5 | 4a5 | same as 4a4 | since 22 Dec 21:34

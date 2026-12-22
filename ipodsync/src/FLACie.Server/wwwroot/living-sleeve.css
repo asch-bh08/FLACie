@@ -1580,6 +1580,9 @@ body.np-open .dj-bar { display: none; }
   transition: transform .28s cubic-bezier(.2,1.4,.3,1), background .25s, box-shadow .25s; }
 .viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
 .viz-name { flex: none; padding: 4px 12px 9px; font-size: 14px; font-weight: 600; line-height: 1.25; }
+/* the main one, the breathing cover (3t1, 22 Dec): the whole row on a phone, two columns wide elsewhere, and two rows high where there are four columns */
+.viz-tile.main { grid-column: span 2; min-height: 200px; }
+@container (min-width: 680px) { .viz-tile.main { grid-row: span 2; } }
 .viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
 .viz-tile.rate .viz-name { padding: 0; }
 .viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }

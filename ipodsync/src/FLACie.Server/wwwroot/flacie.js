@@ -657,6 +657,23 @@ window.flacie = (() => {
     lutKey = key; lut = out; return out;
   };
   const labelFont = (f, size = 10.5) => { f.g.font = `500 ${size * f.dpr}px 'DM Mono', ui-monospace, monospace`; f.g.textBaseline = "alphabetic"; f.g.fillStyle = f.c.dim; };
+  // one motion for every graph (3t1, 22 Dec): up quickly but never in one jump, down like something with weight, and the same speed on a 60, 90 or 120 Hz screen
+  // and in the wall's 30 a second. vk: how many sixtieths of a second since this graph was last drawn
+  let vk = 1;
+  const vizStep = (f) => { vk = Math.max(0, Math.min(6, (f.ts - (vs.at ?? f.ts - 16.7)) / 16.7)); vs.at = f.ts; f.k = vk; f.m = vs; };
+  const vizEase = (a, v, fall) => v > a ? a + (v - a) * (1 - Math.pow(.35, vk)) : Math.max(v, a - fall * vk * (.6 + .8 * a));
+  // the cover's own colours along a graph, deep sounds to high ones
+  const hueLine = (g, c, x0, x1, a = 1) => { const gr = g.createLinearGradient(x0, 0, x1, 0), n = c.pal.length - 1; c.pal.forEach((p, i) => gr.addColorStop(n ? i / n : 0, rgba(p, a))); return gr; };
+  // the same colours as [n] steps, made once per cover
+  let stepKey = "", stepCols = [];
+  const hueSteps = (c, n) => {
+    const key = n + c.pal.join(); if (key === stepKey) return stepCols; const p = c.pal.map(rgbArr), last = p.length - 1; stepKey = key;
+    return stepCols = Array.from({ length: n }, (_, i) => { const t = i / Math.max(1, n - 1) * last, k = Math.min(last - 1, Math.floor(t)), u = t - k; return `rgb(${p[k].map((v, q) => Math.round(v + (p[k + 1][q] - v) * u)).join()})`; });
+  };
+  const vizColours = (cv) => {
+    const css = getComputedStyle(cv), v = (n, d) => css.getPropertyValue(n).trim() || d, accent = v("--accent", "#ff4d8d");
+    return { accent, dim: v("--ink-2", "") || v("--faint", "#8a8a94"), ink: v("--ink", "#f4f3f7"), tone: v("--tone", "#2a2a33"), ground: v("--ground", "#0b0b0e"), pal: [accent, v("--pal-2", accent), v("--pal-3", accent)] };
+  };
   const hzLabel = (k) => k === 0 ? "0" : (k / 1000) + "K";
 
   // ---- spectrum: how loud each pitch is, 0 Hz on the left to the file's top on the right: a glowing line over a soft fill, the slowly falling peaks as dots ----
@@ -678,11 +695,11 @@ window.flacie = (() => {
       g.textAlign = left ? "right" : "left"; g.fillStyle = c.ink; g.fillText(words, left ? x - 6 * dpr : x + 6 * dpr, top + 8 * dpr);
     }
     const pts = [];
-    for (let i = 0; i < use; i++) { const v = data[i] / 255; cp[i] = Math.max(v, cp[i] - 0.004); pts.push([i / (use - 1) * w, bottom - Math.pow(v, 1.15) * span]); }
+    for (let i = 0; i < use; i++) { const v = data[i] / 255; cp[i] = Math.max(v, cp[i] - 0.004 * vk); pts.push([i / (use - 1) * w, bottom - Math.pow(v, 1.15) * span]); }
     const path = (p) => { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) { const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2; g.quadraticCurveTo(p[i][0], p[i][1], mx, my); } };
     const grad = g.createLinearGradient(0, top, 0, bottom); grad.addColorStop(0, rgba(c.accent, .55)); grad.addColorStop(1, rgba(c.accent, 0));
     g.beginPath(); path(pts); g.lineTo(w, bottom); g.lineTo(0, bottom); g.closePath(); g.fillStyle = grad; g.fill();
-    g.save(); g.shadowColor = c.accent; g.shadowBlur = 12 * dpr; g.beginPath(); path(pts); g.strokeStyle = c.accent; g.lineWidth = 2.5 * dpr; g.lineJoin = "round"; g.stroke(); g.restore();
+    g.save(); g.shadowColor = c.accent; g.shadowBlur = 12 * dpr; g.beginPath(); path(pts); g.strokeStyle = hueLine(g, c, 0, w); g.lineWidth = 2.5 * dpr; g.lineJoin = "round"; g.stroke(); g.restore();
     // peaks: a dot every few pixels
     const every = Math.max(1, Math.round(use / (w / (5 * dpr)))); g.fillStyle = rgba(c.ink, .75);
     for (let i = 0; i < use; i += every) { const y = bottom - Math.pow(cp[i], 1.15) * span; if (y < bottom - 2 * dpr) { g.beginPath(); g.arc(i / (use - 1) * w, y, 1.3 * dpr, 0, 7); g.fill(); } }
@@ -696,16 +713,16 @@ window.flacie = (() => {
     if (!vh || vh.length !== N) { vh = new Float32Array(N); vp = new Float32Array(N); }
     g.clearRect(0, 0, w, h);
     const slot = w / N, bw = Math.max(3 * dpr, slot * 0.62), mid = (h - 16 * dpr) / 2, half = mid - 6 * dpr;
-    const grad = g.createLinearGradient(0, mid - half, 0, mid + half); grad.addColorStop(0, rgba(c.ink, .95)); grad.addColorStop(.35, c.accent); grad.addColorStop(.5, c.accent); grad.addColorStop(.65, c.accent); grad.addColorStop(1, rgba(c.ink, .95));
+    const grad = g.createLinearGradient(0, mid - half, 0, mid + half); grad.addColorStop(0, rgba(c.ink, .9)); grad.addColorStop(.38, rgba(c.ink, 0)); grad.addColorStop(.62, rgba(c.ink, 0)); grad.addColorStop(1, rgba(c.ink, .9)); const hue = hueLine(g, c, 0, w);
     for (let i = 0; i < N; i++) {
       const f0 = lo * Math.pow(hi / lo, i / N), f1 = lo * Math.pow(hi / lo, (i + 1) / N);
       const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * bins));
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.5) * (1 + 0.7 * i / N)); // the highs carry less energy in real music, so they are lifted a little
-      vh[i] = Math.max(v, vh[i] - 0.035); vp[i] = Math.max(vh[i], vp[i] - 0.008);
+      vh[i] = vizEase(vh[i], v, 0.035); vp[i] = Math.max(vh[i], vp[i] - 0.008 * vk);
       const x = i * slot + (slot - bw) / 2, bh = Math.max(bw, vh[i] * half);
       g.fillStyle = rgba(c.ink, .06); g.beginPath(); g.roundRect(x, mid - half, bw, half * 2, bw / 2); g.fill();
-      g.fillStyle = grad; g.beginPath(); g.roundRect(x, mid - bh, bw, bh * 2, bw / 2); g.fill();
+      g.fillStyle = hue; g.beginPath(); g.roundRect(x, mid - bh, bw, bh * 2, bw / 2); g.fill(); g.fillStyle = grad; g.fill();
       if (vp[i] > .03) { g.fillStyle = c.ink; const py = vp[i] * half + 4 * dpr; g.beginPath(); g.arc(x + bw / 2, mid - py, bw / 2.4, 0, 7); g.arc(x + bw / 2, mid + py, bw / 2.4, 0, 7); g.fill(); }
     }
     labelFont(f); g.textAlign = "left"; g.fillText("BASS", 7 * dpr, h - 3 * dpr); g.textAlign = "center"; g.fillText("MID", w / 2, h - 3 * dpr); g.textAlign = "right"; g.fillText("TREBLE", w - 7 * dpr, h - 3 * dpr);
@@ -749,7 +766,7 @@ window.flacie = (() => {
     an.getFloatTimeDomainData(buf);
     let pk = 0, sq = 0; for (let i = 0; i < buf.length; i++) { const v = buf[i]; if (Math.abs(v) > pk) pk = Math.abs(v); sq += v * v; }
     const rdb = db(Math.sqrt(sq / buf.length)), pdb = db(pk);
-    vs.r = vs.r === undefined ? rdb : vs.r + (rdb - vs.r) * 0.25; vs.ph = Math.max(pdb, (vs.ph ?? -90) - 0.4);
+    vs.r = vs.r === undefined ? rdb : vs.r + (rdb - vs.r) * (1 - Math.pow(.75, vk)); vs.ph = Math.max(pdb, (vs.ph ?? -90) - 0.4 * vk);
     const hist = vs.hist || (vs.hist = []);
     if (f.playing && (!vs.lh || f.ts - vs.lh > 33)) { vs.lh = f.ts; hist.push(rdb); if (hist.length > 300) hist.shift(); }
     const lo = -60, X = (d) => Math.max(0, Math.min(1, (d - lo) / -lo));
@@ -785,14 +802,14 @@ window.flacie = (() => {
     let sl = 0, sr = 0, slr = 0, pl = 0, pr = 0;
     for (let i = 0; i < bl.length; i++) { const l = bl[i], r = br[i]; sl += l * l; sr += r * r; slr += l * r; if (Math.abs(l) > pl) pl = Math.abs(l); if (Math.abs(r) > pr) pr = Math.abs(r); }
     const rl = db(Math.sqrt(sl / bl.length)), rr = db(Math.sqrt(sr / br.length)), corr = sl + sr > 1e-9 ? slr / Math.sqrt(Math.max(1e-12, sl * sr)) : 0;
-    vs.sm = vs.sm || [rl, rr, pl, pr]; vs.sm[0] += (rl - vs.sm[0]) * 0.25; vs.sm[1] += (rr - vs.sm[1]) * 0.25;
-    vs.pk = vs.pk || [-90, -90]; vs.pk[0] = Math.max(db(pl), vs.pk[0] - 0.4); vs.pk[1] = Math.max(db(pr), vs.pk[1] - 0.4);
-    vs.cor = vs.cor === undefined ? corr : vs.cor + (corr - vs.cor) * 0.1;
+    vs.sm = vs.sm || [rl, rr, pl, pr]; const near = 1 - Math.pow(.75, vk); vs.sm[0] += (rl - vs.sm[0]) * near; vs.sm[1] += (rr - vs.sm[1]) * near;
+    vs.pk = vs.pk || [-90, -90]; vs.pk[0] = Math.max(db(pl), vs.pk[0] - 0.4 * vk); vs.pk[1] = Math.max(db(pr), vs.pk[1] - 0.4 * vk);
+    vs.cor = vs.cor === undefined ? corr : vs.cor + (corr - vs.cor) * (1 - Math.pow(.9, vk));
     const s = Math.min(h - 6 * dpr, Math.floor(w * 0.52)), cx = s / 2, cy = h / 2, R = s / 2 - 6 * dpr;
     if (!vs.sc || vs.sc.width !== s || vs.sc.height !== s) { vs.sc = document.createElement("canvas"); vs.sc.width = s; vs.sc.height = s; }
     const sg = vs.sc.getContext("2d"), gx = s / 2;
     // the trail fades slowly, so the cloud reads as a shape, not a flicker
-    sg.globalCompositeOperation = "destination-out"; sg.fillStyle = "rgba(0,0,0,.12)"; sg.fillRect(0, 0, s, s); sg.globalCompositeOperation = "source-over";
+    sg.globalCompositeOperation = "destination-out"; sg.fillStyle = `rgba(0,0,0,${1 - Math.pow(.88, vk)})`; sg.fillRect(0, 0, s, s); sg.globalCompositeOperation = "source-over";
     // 2e9 (owner, 18 Dec: "…"): the cloud is scaled to the song's own level (its recent peak), so it fills the disc whatever the
     // volume; it was drawn at the raw level and shrank to a small blob in the middle
     let peak = 0; for (let i = 0; i < bl.length; i++) { const m = Math.max(Math.abs(bl[i]), Math.abs(br[i])); if (m > peak) peak = m; }
@@ -831,22 +848,23 @@ window.flacie = (() => {
     g.clearRect(0, 0, w, h);
     const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.24, room = Math.min(w, h) * 0.24;
     let bass = 0; for (let k = 0; k < Math.max(2, Math.floor(150 / nyq * bins)); k++) bass = Math.max(bass, data[k]); bass /= 255;
-    vs.b = Math.max(bass, (vs.b || 0) - 0.03);
+    vs.b = vizEase(vs.b || 0, bass, 0.03);
     const r0 = R * (1 + 0.12 * Math.pow(vs.b, 2));
     const glow = g.createRadialGradient(cx, cy, r0 * 0.2, cx, cy, r0 * 1.15); glow.addColorStop(0, rgba(c.accent, 0.28 + 0.3 * vs.b)); glow.addColorStop(1, rgba(c.accent, 0));
     g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, r0 * 1.15, 0, 7); g.fill();
     g.strokeStyle = rgba(c.ink, 0.18); g.lineWidth = 2 * dpr; g.beginPath(); g.arc(cx, cy, r0, 0, 7); g.stroke();
+    const cols = hueSteps(c, N);
     g.lineCap = "round"; g.lineWidth = Math.max(2 * dpr, (2 * Math.PI * r0 / (N * 2)) * 0.55);
     for (let i = 0; i < N; i++) {
       const f0 = lo * Math.pow(hi / lo, i / N), f1 = lo * Math.pow(hi / lo, (i + 1) / N);
       const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * bins));
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.6) * (1 + 0.8 * i / N));
-      vh[i] = Math.max(v, vh[i] - 0.04); vp[i] = Math.max(vh[i], vp[i] - 0.01);
+      vh[i] = vizEase(vh[i], v, 0.04); vp[i] = Math.max(vh[i], vp[i] - 0.01 * vk);
       const len = 3 * dpr + vh[i] * room;
       for (const side of [1, -1]) {
         const a = -Math.PI / 2 + side * (i + 0.5) / N * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
-        g.strokeStyle = i / N < 0.5 ? c.accent : rgba(c.ink, 0.85);
+        g.strokeStyle = cols[i];
         g.beginPath(); g.moveTo(cx + ca * (r0 + 4 * dpr), cy + sa * (r0 + 4 * dpr)); g.lineTo(cx + ca * (r0 + 4 * dpr + len), cy + sa * (r0 + 4 * dpr + len)); g.stroke();
         if (vp[i] > 0.05) { const pr = r0 + 8 * dpr + vp[i] * room; g.fillStyle = rgba(c.ink, 0.7); g.beginPath(); g.arc(cx + ca * pr, cy + sa * pr, 1.6 * dpr, 0, 7); g.fill(); }
       }
@@ -890,11 +908,11 @@ window.flacie = (() => {
     const bands = [[30, 160], [160, 2000], [2000, 12000]], lift = [1, 1.5, 2.6];
     for (let i = 0; i < 3; i++) {
       const e = Math.min(1, Math.pow(bandOf(data, nyq, bands[i][0], bands[i][1]), 1.2) * lift[i]);
-      vs.e[i] = Math.max(e, vs.e[i] - 0.025); const v = vs.e[i];
+      vs.e[i] = vizEase(vs.e[i], e, 0.025); const v = vs.e[i];
       const r = base * (0.34 + 0.3 * i) * (1 + 0.1 * v);
       g.lineWidth = (6 + 14 * v) * dpr; g.strokeStyle = rgba(c.accent, 0.08 + 0.12 * v); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
       g.lineWidth = (1.5 + 3 * v) * dpr; g.strokeStyle = i === 1 ? rgba(c.ink, 0.35 + 0.6 * v) : rgba(c.accent, 0.35 + 0.65 * v); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
-      if (f.playing) vs.a[i] += (0.004 + 0.06 * v) * (i === 1 ? -1 : 1);
+      if (f.playing) vs.a[i] += vk * (0.004 + 0.06 * v) * (i === 1 ? -1 : 1);
       g.fillStyle = i === 1 ? c.accent : c.ink;
       for (let k = 0; k < 3; k++) { const an2 = vs.a[i] + k * 2.0944; g.beginPath(); g.arc(cx + Math.cos(an2) * r, cy + Math.sin(an2) * r, (2.5 + 4 * v) * dpr, 0, 7); g.fill(); }
     }
@@ -909,16 +927,16 @@ window.flacie = (() => {
     if (!vh || vh.length !== N) { vh = new Float32Array(N); vp = new Float32Array(N); }
     g.clearRect(0, 0, w, h);
     const slot = w / N, bw = Math.max(2 * dpr, slot * 0.7), base = (h - 14 * dpr) * 0.7, top = base - 8 * dpr;
-    const grad = g.createLinearGradient(0, base - top, 0, base); grad.addColorStop(0, rgba(c.ink, .95)); grad.addColorStop(.45, c.accent); grad.addColorStop(1, rgba(c.accent, .55));
+    const grad = g.createLinearGradient(0, base - top, 0, base); grad.addColorStop(0, rgba(c.ink, .9)); grad.addColorStop(.5, rgba(c.ink, 0)); const hue = [hueLine(g, c, w / 2, 0), hueLine(g, c, w / 2, w)];
     for (let j = 0; j < half; j++) {
       const f0 = lo * Math.pow(hi / lo, j / half), f1 = lo * Math.pow(hi / lo, (j + 1) / half);
       const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * bins));
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.6) * (1 + 0.8 * j / half));
       for (const i of [half - 1 - j, half + j]) {
-        vh[i] = Math.max(v, vh[i] - 0.03); vp[i] = Math.max(vh[i], vp[i] - 0.006);
+        vh[i] = vizEase(vh[i], v, 0.03); vp[i] = Math.max(vh[i], vp[i] - 0.006 * vk);
         const x = i * slot + (slot - bw) / 2, bh = Math.max(2 * dpr, vh[i] * top);
-        g.fillStyle = grad; g.beginPath(); g.roundRect(x, base - bh, bw, bh, [bw / 2, bw / 2, 0, 0]); g.fill();
+        g.fillStyle = hue[i < half ? 0 : 1]; g.beginPath(); g.roundRect(x, base - bh, bw, bh, [bw / 2, bw / 2, 0, 0]); g.fill(); g.fillStyle = grad; g.fill();
         g.fillStyle = rgba(c.accent, 0.18); g.fillRect(x, base + 2 * dpr, bw, bh * 0.35);
         if (vp[i] > .03) { g.fillStyle = c.ink; g.fillRect(x, base - vp[i] * top - 4 * dpr, bw, 2 * dpr); }
       }
@@ -986,16 +1004,16 @@ window.flacie = (() => {
     if (!vh || vh.length !== N) { vh = new Float32Array(N); vp = new Float32Array(N); }
     g.clearRect(0, 0, w, h);
     const slot = w / N, bw = Math.max(3 * dpr, slot * 0.72), floor = h - 16 * dpr, top = floor - 6 * dpr;
-    const grad = g.createLinearGradient(0, floor - top, 0, floor); grad.addColorStop(0, rgba(c.ink, .95)); grad.addColorStop(.4, c.accent); grad.addColorStop(1, rgba(c.accent, .6));
+    const grad = g.createLinearGradient(0, floor - top, 0, floor); grad.addColorStop(0, rgba(c.ink, .9)); grad.addColorStop(.45, rgba(c.ink, 0)); const hue = hueLine(g, c, 0, w);
     for (let i = 0; i < N; i++) {
       const f0 = lo * Math.pow(hi / lo, i / N), f1 = lo * Math.pow(hi / lo, (i + 1) / N);
       const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * bins));
       let m = 0; for (let k = b0; k < b1 && k < bins; k++) m = Math.max(m, data[k]);
       const v = Math.min(1, Math.pow(m / 255, 1.5) * (1 + 0.7 * i / N));
-      vh[i] = Math.max(v, vh[i] - 0.03); vp[i] = Math.max(vh[i], vp[i] - 0.005);
+      vh[i] = vizEase(vh[i], v, 0.03); vp[i] = Math.max(vh[i], vp[i] - 0.005 * vk);
       const x = i * slot + (slot - bw) / 2, bh = Math.max(2 * dpr, vh[i] * top);
       g.fillStyle = rgba(c.ink, .05); g.beginPath(); g.roundRect(x, floor - top, bw, top, bw / 3); g.fill();
-      g.fillStyle = grad; g.beginPath(); g.roundRect(x, floor - bh, bw, bh, [bw / 3, bw / 3, 2 * dpr, 2 * dpr]); g.fill();
+      g.fillStyle = hue; g.beginPath(); g.roundRect(x, floor - bh, bw, bh, [bw / 3, bw / 3, 2 * dpr, 2 * dpr]); g.fill(); g.fillStyle = grad; g.fill();
       if (vp[i] > .02) { g.fillStyle = c.ink; g.fillRect(x, floor - vp[i] * top - 5 * dpr, bw, 2.5 * dpr); }
     }
     labelFont(f); g.textAlign = "left"; g.fillText("BASS", 7 * dpr, h - 3 * dpr); g.textAlign = "right"; g.fillText("TREBLE", w - 7 * dpr, h - 3 * dpr);
@@ -1005,8 +1023,8 @@ window.flacie = (() => {
     const { g, w, h, dpr, c } = f, data = freqData(), nyq = actx.sampleRate / 2;
     if (!vs.e) vs.e = [0, 0, 0];
     const parts = [[30, 160, 1], [160, 2000, 1.5], [2000, 12000, 2.6]];
-    for (let i = 0; i < 3; i++) { const e = Math.min(1, Math.pow(bandOf(data, nyq, parts[i][0], parts[i][1]), 1.2) * parts[i][2]); vs.e[i] = Math.max(e, vs.e[i] - 0.02); }
-    vs.t = (vs.t || 0) + (f.playing ? 0.006 + 0.02 * vs.e[1] : 0);
+    for (let i = 0; i < 3; i++) { const e = Math.min(1, Math.pow(bandOf(data, nyq, parts[i][0], parts[i][1]), 1.2) * parts[i][2]); vs.e[i] = vizEase(vs.e[i], e, 0.02); }
+    vs.t = (vs.t || 0) + (f.playing ? vk * (0.006 + 0.02 * vs.e[1]) : 0);
     g.clearRect(0, 0, w, h);
     g.save(); g.globalCompositeOperation = "lighter";
     const blob = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -1023,6 +1041,13 @@ window.flacie = (() => {
   };
 
   const views = { curve: drawCurve, leds: drawLeds, wall: drawWall, loud: drawLoud, stereo: drawStereo, ring: drawRing, scope: drawScope, orbit: drawOrbit, skyline: drawSkyline, dust: drawDust, bars: drawBars, aura: drawAura };
+  // the five picked on 22 Dec (3t1) live in viz-more.js, fetched the first time the graphs are opened
+  let moreViews = null;
+  const vizMore = () => moreViews ||= new Promise((ok) => {
+    const s = document.createElement("script"); s.src = window.flacieVizMore || "viz-more.js"; s.onload = () => { try { Object.assign(views, window.flacieViews({ freq: freqData, nyq: () => actx.sampleRate / 2, bandOf, rgba, hueSteps, still, art: () => vizArt })); } catch { } ok(); };
+    s.onerror = () => { moreViews = null; ok(); }; document.head.append(s);
+  });
+  let vizArt = "";   // the playing song's cover
   let lastSync = 0;
   const vizDraw = (ts) => {
     if (!vizOn) return;
@@ -1059,12 +1084,11 @@ window.flacie = (() => {
     // the colours are read off the graph itself, so inside the player they are the cover's (accent, tone, ground): twice a second, not every frame (each
     // read made the browser work out the page's styles again)
     if (!vizCol || ts - vizColAt > 500 || ts < vizColAt) {
-      vizColAt = ts; const css = getComputedStyle(cv), v = (n, d) => css.getPropertyValue(n).trim() || d;
-      vizCol = { accent: v("--accent", "#ff4d8d"), dim: v("--ink-2", "") || v("--faint", "#8a8a94"), ink: v("--ink", "#f4f3f7"), tone: v("--tone", "#2a2a33"), ground: v("--ground", "#0b0b0e") };
+      vizColAt = ts; vizCol = vizColours(cv);
     }
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
-    views[vizStyle](vizF);
+    vizStep(vizF); views[vizStyle]?.(vizF);
   };
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
@@ -1078,8 +1102,7 @@ window.flacie = (() => {
     if (ts - lastSync > 200) { lastSync = ts; syncTwin(); wallFind(); }
     if (!wallTiles.length) return;
     if (!wallCol || ts - wallColAt > 500 || ts < wallColAt) {
-      wallColAt = ts; const css = getComputedStyle(wallTiles[0].cv), v = (n, d) => css.getPropertyValue(n).trim() || d;
-      wallCol = { accent: v("--accent", "#ff4d8d"), dim: v("--ink-2", "") || v("--faint", "#8a8a94"), ink: v("--ink", "#f4f3f7"), tone: v("--tone", "#2a2a33"), ground: v("--ground", "#0b0b0e") };
+      wallColAt = ts; wallCol = vizColours(wallTiles[0].cv);
     }
     wallTurn ^= 1;
     const keep = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT, vizCut], dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1090,7 +1113,7 @@ window.flacie = (() => {
       if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; t.mem = null; }
       [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT] = t.mem || [{}, null, null, null, null, 0, 0, performance.now()];
       wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused; wallF.c = wallCol;
-      try { views[t.id](wallF); } catch { }
+      try { vizStep(wallF); views[t.id](wallF); } catch { }
       t.mem = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT];
     });
     [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT, vizCut] = keep;
@@ -1105,7 +1128,7 @@ window.flacie = (() => {
     wallTiles = cvs.map(cv => {
       const g = cv.getContext("2d"); g.fillText = () => { };   // no tiny scale labels in a tile: its name is under it
       return { cv, g, id: cv.parentElement.dataset.viz, box: [cv.clientWidth, cv.clientHeight], seen: true, mem: null };
-    }).filter(t => views[t.id]);
+    });
     const of = el => wallTiles.find(t => t.cv === el);
     wallRo = new ResizeObserver(es => es.forEach(e => { const t = of(e.target); if (t) t.box = [e.target.clientWidth, e.target.clientHeight]; }));
     wallIo = new IntersectionObserver(es => es.forEach(e => { const t = of(e.target); if (t) t.seen = e.isIntersecting; }));
@@ -1501,14 +1524,14 @@ window.flacie = (() => {
     },
     // live radio: the song on air changes with no new load; the mini player, the lock screen and the tab follow it (owner, 14 Dec: "…": it kept the station's name and a broken picture while Now Playing showed the song)
     nowMeta(title, artist, art) {
-      pip.meta(title, artist, art);
+      vizArt = art || ""; pip.meta(title, artist, art);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, artwork: art ? [{ src: art, sizes: "500x500", type: "image/jpeg" }] : [] });
       document.title = title ? `${title} · ${artist}` : "FLACie";
     },
     load(ref, url, title, artist, album, art, autoplay, dur, startAt, nextUrl) {
       dotnet = ref;
       swapMatch = 1; swapGain = 1;
-      pip.meta(title, artist, art);
+      vizArt = art || ""; pip.meta(title, artist, art);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album, artwork: art ? [{ src: art, sizes: "500x500", type: "image/jpeg" }] : [] });
       document.title = title ? `${title} · ${artist}` : "FLACie";
       const open = () => {
@@ -1544,7 +1567,7 @@ window.flacie = (() => {
     viz(id, style, rate, cutHz, cutLabel) {
       window.flacie.centreStrip();
       vizCut = cutHz | 0; vizCutLabel = cutLabel || "";
-      vizStyle = views[style] ? style : "curve"; vs = {}; vizRate = rate | 0;
+      vizStyle = style; vs = {}; vizMore().then(() => { if (!views[vizStyle]) vizStyle = "curve"; }); vizRate = rate | 0;
       wallOn = false; wallDrop();
       if (!buildGraph(vizRate) || !an) return false;
       if (vizFromBox) { growFrom(document.querySelector(".graph-box.gs .gs-graph"), vizFromBox, 460); vizFromBox = null; }
@@ -1554,7 +1577,7 @@ window.flacie = (() => {
     vizStop() { vizOn = wallOn = false; wallDrop(); vizFromBox = null; closeGraph(); },
     // the wall of every graph; false when this browser can't do it
     vizWall(rate) {
-      vizOn = false; vizRate = rate | 0;
+      vizOn = false; vizRate = rate | 0; vizMore();
       if (!buildGraph(vizRate) || !an) return false;
       wallFind();
       if (vizFromBox) { growFrom(document.querySelector('.viz-tile[data-viz="' + vizFromId + '"]'), vizFromBox, 420); vizFromBox = null; }

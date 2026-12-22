@@ -39,7 +39,7 @@ test('with no file details the Visualisers draw, and Info shows the song and fil
   await expect(page.locator('canvas#viz')).toBeVisible({ timeout: 8_000 });
   await expect(page.getByText('Reading the file…')).toHaveCount(0);
   // the bit rate is one of them, read or not (owner, 17 Dec, 1z3: "…")
-  await expect(page.locator('.gs-count')).toHaveText('1 of 13');
+  await expect(page.locator('.gs-count')).toHaveText('6 of 18');
   // the Info tab: what the library knows of the song is there from the start (owner, 17 Dec, 1z2: "…"), only the file's part waits
   await page.getByRole('tab', { name: 'Info' }).click();
   const info = page.locator('.np .info');

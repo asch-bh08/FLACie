@@ -77,8 +77,10 @@ const go = {
     process.on('exit', () => time(0)); time(20000); let ok = true;
     {
       await fetch(`${MOCK}/__session?play=idle`); await go.songs(); await tap(/^Song \d+$/, 500, 1850);
+      await press(/^Pause$/); await sleep(1500);   // (the screen often can't be read while music plays)
       const more = (dump() || []).find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1850); if (!more) fail('a song\'s More'); tapNode(more); await sleep(1500);
       await tap(/^Save offline/, 0, 2300, true); await press(/^Save 1 song$/); ok = await read(/^Saved .+ offline$/, 'saved') && ok;
+      await press(/^Play$/); await sleep(1500);
       await tap(/^Devices$/, 1800); await press(/^Send to /); ok = await read(/^Playing on Chrome$/, 'device') && ok;
       const sent = (await (await fetch(`${MOCK}/__session`)).json()).sent, still = mediaSession().state === 3; if (!sent.includes('PlayNow') || still) ok = false;
       console.log(`the other device got: ${sent.join() || 'nothing'}; the phone ${still ? 'plays on' : 'stopped'}`);

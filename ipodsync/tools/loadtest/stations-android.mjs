@@ -8,9 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
+// a port of its own: the fit tool and other walks use 5391 too, and this one once joined their server's stations
+const free = () => new Promise((ok) => { const s = http.createServer(); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391)), VOICE = Number(arg('voice', 8093));
+const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 0)) || await free(), VOICE = Number(arg('voice', 8093));
 // how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/stations'); fs.mkdirSync(SHOTS, { recursive: true });
@@ -89,7 +91,7 @@ async function main() {
   // someone is listening already: the phone lands where they are
   let o = await other(st.id, 'beat'); // (Android is asked for more reading time, which FLACie follows: a message's 2.5 s is less than one look at the screen here)
   const time = (ms) => sh(`settings put secure accessibility_non_interactive_ui_timeout_ms ${ms}`, { quiet: true });
-  time(15000); tapNode(tiles[0]); check('it says which station is on (3s5)', !!await waitUi((n) => n.some((x) => label(x) === `${name} is on`), 14000, 300)); time(0); step('3-joined');
+  time(15000); tapNode(tiles[0]); check('it says which station is on (3s5)', !!await waitUi((n) => n.some((x) => label(x) === `${name} is on`), 14000, 300)); time(0); for (let i = 0; i < 30 && !hear().playing; i++) await sleep(400); step('3-joined');
   o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); let h = hear();
   check('the phone plays the station’s song', h.title === o.song.title && h.playing, `${h.title} / ${o.song.title}`);
   // the player's own place right now: the session says it as it was at its last change, so the phone's clock is added on

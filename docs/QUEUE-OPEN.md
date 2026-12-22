@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4c2** (owner, 22 Dec ~23:12): So: Mockups may differ slightly when labels and arrows on the picture show what is different, not text; and whatever the owner says anywhere reaches the Hub and every account
 - [ ] **4c1** (owner, 22 Dec ~23:11): So: Mockups to pick from must look clearly different at a glance; the phone Home set all looked the same, and a set already picked should leave the page
 - [ ] **4c0** (owner, 22 Dec ~23:10): So: Pictures for the before and after pages never show the welcome, setup guide, tips or prompts; before and after show the same page in the same state
 - [ ] **4b9** (owner, 22 Dec ~22:54): So: Once a day each account looks at where time and usage went and builds the tool or automation that saves the most

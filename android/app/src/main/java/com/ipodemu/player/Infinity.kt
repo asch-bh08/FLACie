@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -132,7 +133,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     val swap = remember { androidx.compose.animation.core.Animatable(1f) }
     val cur = all[pick]
     val mid = centre ?: cur
-    LaunchedEffect(mid.key) { onChosen(mid.artKey) }
+    LaunchedEffect(mid.key, mid.artKey) { onChosen(mid.artKey) }   // (a live station stays the same one while its songs change)
     val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .82f, stiffness = 380f)
     // the newest lists: the ring's touch handler lives across recompositions, and Quick picks are rebuilt when the song changes (same count, other songs)
     val allNow = androidx.compose.runtime.rememberUpdatedState(all)
@@ -264,7 +265,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
 @Composable
 private fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier) {
     val round = (side * .15f).dp
-    Box(modifier.lively(sparks = true).size(side.dp).coverShadow(round, 16.dp).clip(RoundedCornerShape(round))
+    // (Home's picture behind the top hangs on this cover: HomeCover.kt)
+    Box(modifier.onPlaced { HomeCoverSpot.placed(it) }.lively(sparks = true).size(side.dp).coverShadow(round, 16.dp).clip(RoundedCornerShape(round))
         .clickable(onClick = item.play).semantics { contentDescription = (if (playing) "Pause " else "Play ") + item.title; role = Role.Button }, contentAlignment = Alignment.Center) {
         ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
         Box(Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {

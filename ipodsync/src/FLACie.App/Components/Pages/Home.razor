@@ -23,7 +23,7 @@ else
 {
 @* a slow glow in the cover's colours behind the whole of Home (owner, 12 Nov: "aliveness, vibeyness") *@
 <div class="home-aura" aria-hidden="true"><i></i><i></i><i></i></div>
-@* the cover itself behind the top of Home, fading out into the page (22 Dec, 3z7): the song playing, else the one played last, else the dial's pick, as on
+@* the cover itself behind the top of Home, fading out into the page (22 Dec, 3z7): the chosen one, the song playing or played last until another is picked, as on
    the phone (PlayerUi.kt HomeCover). The one before stays under it until the new one has faded in *@
 @if (Backdrop() is { } shownArt)
 {
@@ -513,8 +513,9 @@ else
 
     // the song in the middle when nothing is picked: the one in the player, or played last
     string? backNow, backWas;
-    /// <summary>The cover behind the top of Home (3z7). A live station's logo is no cover: the song it plays, else nothing.</summary>
-    string? Backdrop() => (Player.Current is { } p && !(LiveRadio.IsLive(p) && ReferenceEquals(Shown(p), p)) ? Shown(p).ArtKey : null) is { Length: > 0 } now ? now
+    /// <summary>The cover behind the top of Home (3z7): the chosen one, big in the half circle. A live station's logo is no cover: then the song played last.</summary>
+    string? Backdrop() => sel is { } s ? s.ArtKey ?? chosenArt
+        : Player.Current is { } p && !(LiveRadio.IsLive(p) && ReferenceEquals(Shown(p), p)) && Shown(p).ArtKey is { Length: > 0 } now ? now
         : LastPlayed?.ArtKey ?? chosenArt;
 
     Track? MiddleTrack() => sel is null ? Player.Current ?? LastPlayed : null;

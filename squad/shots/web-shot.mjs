@@ -1,8 +1,9 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums --size phone|desktop --out file.jpg [--build] [--full] [--colours] [--to <css>] [--click <css>]
+//   node squad/shots/web-shot.mjs --page /albums --size phone|desktop --out file.jpg [--build] [--full] [--covers] [--hide <css selector>] [--to <css>] [--click <css>]
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
+import { coverPng } from '../../ipodsync/tools/loadtest/covers.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -94,9 +95,8 @@ await cli(async () => {
         .catch((e) => { throw new Refused(/Executable doesn't exist/.test(e.message) ? 'No Chromium here: run "npx playwright install chromium" in ipodsync/tests/web-smoke' : `the browser did not start: ${e.message.split('\n')[0]}`, 3); });
       const ctx = await browser.newContext({ ...SIZES[size], baseURL: base });
       await ctx.route((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
-      // --colours: every cover a picture of its own (the mock's are one see-through dot), for pages that show or wear their cover
-      if (flag('colours')) await ctx.route('**/art/**', (r) => { let h = 7; for (const c of new URL(r.request().url()).pathname) h = (h * 31 + c.charCodeAt(0)) >>> 0; const u = h % 360, v = (u + 150) % 360;
-        return r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="hsl(${u},60%,42%)"/><circle cx="${250 + h % 300}" cy="300" r="190" fill="hsl(${v},75%,62%)"/><path d="M0 560 220 330 420 590 590 430 800 640V800H0Z" fill="hsl(${u},55%,20%)"/><path d="M60 60H330M60 100H240" stroke="#fff" stroke-width="16"/></svg>` }); });
+      // --covers: every cover a made-up album cover that looks like a real one (the mock's are one see-through dot), for pages that show or wear their cover
+      if (flag('covers')) await ctx.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng(new URL(r.request().url()).pathname) }));
       const p = await ctx.newPage();
       if (!/^\/(login|signin)\b/.test(page)) {
         await p.goto('/login'); await p.locator('#jf-form summary').click();
@@ -109,6 +109,7 @@ await cli(async () => {
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => i.loading !== 'lazy' && !i.complete).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
       await sleep(1500);   // (the page's own opening motion)
+      if (arg('hide')) await p.addStyleTag({ content: `${arg('hide')} { visibility: hidden !important; }` });   // what is behind it, alone
       if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size === 'desktop') { await t.hover(); await p.waitForTimeout(500); } }
       if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200); }
       let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }

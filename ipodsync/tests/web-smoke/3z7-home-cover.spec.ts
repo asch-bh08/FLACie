@@ -1,13 +1,13 @@
 import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
+import { coverPng } from '../../tools/loadtest/covers.mjs';
 
 // 22 Dec, 3z7: the cover itself is behind the top of Home and fades out into the page's own colour; it follows the song and scrolls away with the page.
 
-const pic = (hue: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="hsl(${hue},70%,45%)"/><circle cx="380" cy="230" r="150" fill="hsl(${(hue + 150) % 360},80%,65%)"/></svg>`;
 
 async function signIn(page: Page) {
   // every cover a picture of its own: the mock's are one see-through dot
-  await page.route('**/art/**', (r) => { let h = 7; for (const c of new URL(r.request().url()).pathname) h = (h * 31 + c.charCodeAt(0)) >>> 0; return r.fulfill({ contentType: 'image/svg+xml', body: pic(h % 360) }); });
+  await page.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng(new URL(r.request().url()).pathname) }));
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
   await page.locator('#user').fill('tester');
@@ -23,7 +23,7 @@ async function play(page: Page, n: number) {
   await expect(page.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
 }
 
-for (const [name, width, height] of [['phone', 390, 844], ['small', 320, 568], ['desktop', 1440, 900], ['wide', 2560, 1200]] as const) {
+for (const [name, width, height] of [['phone', 390, 844], ['tablet', 820, 1180], ['small', 320, 568], ['desktop', 1440, 900], ['wide', 2560, 1200]] as const) {
   test(`the cover fades into the page behind Home, ${name}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
@@ -37,7 +37,7 @@ for (const [name, width, height] of [['phone', 390, 844], ['small', 320, 568], [
       return { left: r.left, right: r.right, top: r.top + scrollY, h: r.height, mask: s.maskImage || s.webkitMaskImage, clicks: s.pointerEvents, over: document.documentElement.scrollWidth - innerWidth };
     });
     // edge to edge, up under the top bar, and its mask ends at nothing
-    expect(m.left).toBeLessThanOrEqual(0); expect(m.right).toBeGreaterThanOrEqual(width - 20); expect(m.top).toBeLessThanOrEqual(0);
+    expect(m.left).toBeLessThanOrEqual(0); expect(m.left).toBeGreaterThan(-3); expect(m.right).toBeGreaterThanOrEqual(width - 20); expect(m.top).toBeLessThanOrEqual(0);
     expect(m.h).toBeGreaterThan(380); expect(m.mask).toMatch(/rgba\(0, 0, 0, 0\)\)$/); expect(m.clicks).toBe('none'); expect(m.over).toBeLessThanOrEqual(0);
     await page.waitForTimeout(1500); await page.screenshot({ path: `test-results/shots/3z7-${name}.png` });
     // it goes away with the page

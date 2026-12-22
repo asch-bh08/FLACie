@@ -6,7 +6,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
-- [ ] **3z2** (owner, 22 Dec ~20:22): So: The account whose week resets on 23 Dec may use many helpers until then
 - [ ] **3z0** (owner, 22 Dec ~20:16): So: Everything to a far higher bar, not just finished: (1) re-check the app items ticked before the checklist existed, on the phone and the web, and reopen any with a gap: 3p2, 3p3, 3r4, 3r8, 3s6, 3s7, 3t2, 3t4, 3t5, 3t7, 3t8, 3u3, 3u6, 3u7, 3v0, 3v3, 3w8. (2) every task from now on is compared with the best app at that one thing and passes a fresh pair of eyes
 - [ ] **3y8** [takes in 3o9, 3p1, 3u5] (owner, 22 Dec ~15:23): So: Confirms and widens 3u5/3g1: optimise every part of the app on every platform: web on a computer, web on a phone, the Android app, the Windows app, Android Auto, and the server. Every page and action: opening, scrolling, tap to sound, memory, processor, battery. Same look. Start with what docs/BENCHMARKS.md shows slower (Home, Search, Now Playing opening, tap to sound) and the live server's 3.4 GB. Done = a before/after number for each page and platform, none worse than 16 Dec.
 - [ ] **3y6** (owner, 22 Dec ~09:22): So: Take the owner's old messages and prompts out of the public repo's whole history; repo stays public

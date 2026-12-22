@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 // (named 1w- so it runs before 2-login, whose wrong-password tests lock this address out of signing in for 15 minutes)
 import AxeBuilder from '@axe-core/playwright';
+import { judgeFades } from './real-contrast';
 
 // Accessibility (the 1.0 bar): every main page passes axe's WCAG 2 A and AA checks, on a phone and on a PC.
 
@@ -50,7 +51,7 @@ const scan = async (page: Page) => {
   // every one is put where it lands once scrolled to, and judged there
   await page.evaluate(() => { for (const a of document.getAnimations()) if (a.timeline && !(a.timeline instanceof DocumentTimeline)) a.cancel(); });
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  return r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× e.g. ${v.nodes[0]?.target.join(" ")}: ${v.nodes[0]?.any[0]?.message ?? ""}`);
+  return (await judgeFades(page, r.violations)).map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× e.g. ${v.nodes[0]?.target.join(" ")}: ${v.nodes[0]?.any[0]?.message ?? ""}`);
 };
 
 const pages = ['/', '/search', '/search?q=Lab', '/songs', '/albums', '/artists', '/playlists', '/favorites', '/settings', '/artist/Hires%20Lab', '/retro', '/ipod',
@@ -125,7 +126,8 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     await live(page, url);
     const found = await scan(page);
     // and its Edit page
-    await page.locator('.pl-hero').getByRole('link', { name: 'Edit', exact: true }).click();
+    await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await page.waitForURL(/\/edit$/);
     await expect(page.locator('.pe-row')).toHaveCount(1);
     const foundEdit = await scan(page);

@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 // (named 1w- so it runs before 2-login, whose wrong-password tests lock this address out of signing in for 15 minutes)
 import AxeBuilder from '@axe-core/playwright';
+import { judgeFades } from './real-contrast';
 
 // The light theme (the 1.0 plan: light, dark and system themes everywhere, as the phone has): Settings → Appearance → Theme picks Dark, Light
 // or System (follows the computer). It is set on the page before it is first drawn, so a light page never flashes dark. Every main page
@@ -51,7 +52,7 @@ const scan = async (page: Page, behind?: string) => {
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   if (behind) axe.exclude(behind);   // covered by what is open on top, and dimmed under it
   const r = await axe.analyze();
-  return r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× e.g. ${v.nodes[0]?.target.join(" ")}: ${v.nodes[0]?.any[0]?.message ?? ""}`);
+  return (await judgeFades(page, r.violations)).map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× e.g. ${v.nodes[0]?.target.join(" ")}: ${v.nodes[0]?.any[0]?.message ?? ""}`);
 };
 
 test('Settings → Appearance → Theme switches between Dark, Light and System, and is kept', async ({ page }) => {

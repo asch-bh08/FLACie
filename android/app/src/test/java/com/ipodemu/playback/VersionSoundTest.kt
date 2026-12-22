@@ -29,7 +29,7 @@ class VersionSoundTest {
     @Test fun bass_boosted_lifts_the_low_end_against_the_middle() {
         val lift = gainDb(VersionSound.BASS, 45.0) - gainDb(VersionSound.BASS, 1000.0)
         assertTrue("$lift dB", lift in 7.0..9.5)
-        assertTrue("the middle only a little quieter", gainDb(VersionSound.BASS, 1000.0) in -3.5..-1.0)
+        assertTrue("the middle quieter by the web's figure", gainDb(VersionSound.BASS, 1000.0) in -5.8..-4.8)
     }
 
     @Test fun a_loud_song_never_goes_over_full_scale() {

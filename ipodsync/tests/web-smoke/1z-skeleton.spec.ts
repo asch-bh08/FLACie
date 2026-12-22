@@ -5,9 +5,9 @@ import { test, expect } from '@playwright/test';
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 
-test('Home shows placeholder covers while the profile loads, then the real page', async ({ page, request }) => {
+test('Home shows placeholder covers while the profile loads, says so when that takes long, then the real page', async ({ page, request }) => {
   test.setTimeout(90_000);
-  await request.get(`${MOCK}/__prefs?delay=6000`);
+  await request.get(`${MOCK}/__prefs?delay=20000`);
   try {
     await page.goto('/login');
     await page.locator('#jf-form summary').click();
@@ -22,10 +22,15 @@ test('Home shows placeholder covers while the profile loads, then the real page'
     await expect(skel).toHaveAttribute('role', 'status');
     await expect(skel).toContainText('Loading your music');
     expect(await skel.locator('.skel-card').count()).toBeGreaterThanOrEqual(4);
-    // still: nothing in it animates for ever
-    expect(await skel.evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity).length)).toBe(0);
+    // still: nothing in it animates for ever, but the circle of covers and the dots that say it is waiting
+    expect(await skel.evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity && !(a.effect as KeyframeEffect).target?.closest('.skel-dial, .busy-dots')).map((a) => (a as CSSAnimation).animationName))).toEqual([]);
     await page.screenshot({ path: 'test-results/skeleton-home.png' });
-    await expect(skel).toBeHidden({ timeout: 20_000 });
+    // 3w6: Jellyfin slow to answer kept Home on these cards for minutes. After ten seconds it shows what there is and says what it waits for
+    const slow = page.getByText('taking a long time to answer');
+    await expect(slow).toBeVisible({ timeout: 14_000 });
+    await expect(skel).toBeHidden();
+    await page.screenshot({ path: 'test-results/skeleton-slow.png' });
+    await expect(slow).toBeHidden({ timeout: 20_000 });
     await expect(page.getByRole('group', { name: 'Moods' })).toBeVisible();
   } finally {
     await request.get(`${MOCK}/__prefs?delay=0`);

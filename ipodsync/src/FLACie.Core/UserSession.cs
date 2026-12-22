@@ -106,10 +106,24 @@ public sealed class UserSession
     }
 
 
+    /// <summary>How long a page shows its loading cards alone. After that it shows what there is and says what it waits for (3w6: Home stood on
+    /// "Loading your music" for as long as Jellyfin gave no answer, a minute for each question).</summary>
+    public static int SlowAfterMs = 10_000;
+    public const string SlowMessage = "Jellyfin is taking a long time to answer. FLACie is still trying.";
+    /// <summary>True while a load goes on that has not brought the profile or the first songs in <see cref="SlowAfterMs"/>.</summary>
+    public bool Overdue { get; private set; }
+    void InTime(string? problem) { if (!Overdue && Problem != SlowMessage) return; Overdue = false; if (Problem == SlowMessage) Problem = problem; }
+
     public async Task LoadAsync(JellyfinClient jf, CancellationToken ct = default)
     {
         await gate.WaitAsync(ct);
         Loading = true; LoadCache(); Changed?.Invoke();
+        using var over = new CancellationTokenSource();
+        _ = Task.Delay(SlowAfterMs, over.Token).ContinueWith(_ =>
+        {
+            if (over.IsCancellationRequested || (ProfileLoaded && Library.Songs.Count > 0)) return;
+            Overdue = true; Problem ??= SlowMessage; Changed?.Invoke();
+        }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
         // with a saved library to show, the refresh is background work; with nothing to show yet, the person is waiting for it
         using var prio = JellyfinGate.Use(Library.Songs.Count > 0 ? GatePriority.Background : GatePriority.Visible);
         try
@@ -123,10 +137,15 @@ public sealed class UserSession
             if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
             // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
             if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
-            if (Jellyfin is { } adm && !await CheckAdminAsync(jf, adm, ct))
+            // (asked beside the library, not before it: each question may take a minute when Jellyfin hangs)
+            var admin = Jellyfin is { } adm ? AdminAsync(adm) : Task.CompletedTask;
+            async Task AdminAsync(JellyfinAccount adm)
+            {
+                if (await CheckAdminAsync(jf, adm, ct)) return;
                 // Jellyfin did not answer (just after a restart it often can't): asked again a few times, instead of counting an administrator as not one for
                 // the whole session (the owner lost the Alexa settings that way after a deploy)
                 _ = Task.Run(async () => { foreach (var wait in new[] { 5, 20, 60 }) { await Task.Delay(TimeSpan.FromSeconds(wait)); if (await CheckAdminAsync(jf, adm, CancellationToken.None)) { Changed?.Invoke(); return; } } });
+            }
 
             // the other account comes back from the profile: a NAS sign-in gets the Jellyfin account and vice versa
             if (Jellyfin is null && Profile["account"] is JsonObject acc && acc["token"]?.GetValue<string>() is { Length: > 0 } tok)
@@ -135,7 +154,7 @@ public sealed class UserSession
                 Nas = new NasAccount(host, S(ns, "share"), S(ns, "folder"), S(ns, "user"), S(ns, "pass"), S(ns, "domain"));
 
             List<Track> jfTracks = [], nasTracks = []; bool jfFailed = false, nasFailed = false;
-            Problem = profileProblem;
+            if (Problem != SlowMessage || profileProblem is not null) Problem = profileProblem;   // (still waiting for the songs: it goes on saying so)
             if (Jellyfin is { } ja)
                 try
                 {
@@ -151,7 +170,7 @@ public sealed class UserSession
                         var listing = await jf.ListAudioAsync(ja, null, ct, firstSync ? partial =>
                         {
                             if (partial.Count <= published) return;
-                            published = partial.Count; Rebuild(_ => Library.Merge(partial, [])); Changed?.Invoke();
+                            published = partial.Count; Rebuild(_ => Library.Merge(partial, [])); InTime(profileProblem); Changed?.Invoke();
                         } : null, FactsSink);
                         jfTracks = listing.Tracks; SyncCursor = listing.MaxSaved;
                         knownIds = listing.Tracks.Select(t => Norm(t.JellyfinId)).Where(s => s.Length > 0).ToHashSet();
@@ -159,6 +178,7 @@ public sealed class UserSession
                 }
                 catch (UnauthorizedAccessException) { if (Kind == "nas") Jellyfin = null; else throw; }
                 catch (Exception e) { Problem = $"Jellyfin: {e.Message}"; jfFailed = true; }
+            InTime(profileProblem);
             if (Nas is { } na)
                 try { nasTracks = await Task.Run(() => NasClient.Scan(na), ct); }
                 catch (Exception e) { Problem = (Problem is null ? "" : Problem + " · ") + $"NAS: {e.Message}"; nasFailed = true; }
@@ -167,8 +187,9 @@ public sealed class UserSession
             LoadedAt = DateTime.UtcNow; SaveCache();
             // (the play counts for the Quick picks are read by the Home page when it is opened, not here: two big requests nobody may ever need)
             if (StripQualityTags()) try { await SaveAsync(jf, ct); } catch (Exception) { }
+            await admin;
         }
-        finally { Loading = false; gate.Release(); Changed?.Invoke(); }
+        finally { over.Cancel(); InTime(null); Loading = false; gate.Release(); Changed?.Invoke(); }
     }
 
     /// <summary>The library after a load. A source that could not be read just now keeps the songs it had: with Jellyfin and the music drive both, one of them

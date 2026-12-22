@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { setupDone } from './setup-done';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -149,6 +150,7 @@ test('Home shows the station playing with its logo', async ({ page }) => {
   await page.getByRole('list', { name: 'DAB stations' }).getByRole('button', { name: /^Play Lab FM/ }).first().click();
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   await page.locator('a[href="/"]').first().click();
+  await setupDone(page);   // Home's top waits for the setup guide's Done
   // (a new account's Home has the cover behind the title, one with plays has the card beside the dial as well)
   await expect(page.locator('.odial-mid .cover-station').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.odial-mid .cover-ph')).toHaveCount(0);

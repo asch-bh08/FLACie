@@ -33,10 +33,16 @@ for (let i = 0; i < 4 && !field; i++) {
   field = box((await waitUi((n) => !!box(n), 12000, 1000)) || []);
 }
 if (!field) fail('the server box');
-tapAt(field.cx, field.cy); await sleep(600); typeText(`http://10.0.2.2:${PORT}`); await sleep(600); key('KEYCODE_BACK'); await sleep(800);
+// (a busy emulator loses letters: read back what is in the box, and typed again when it is not the whole address)
+const URL_ = `http://10.0.2.2:${PORT}`; let typed = '';
+for (let i = 0; i < 4 && typed !== URL_; i++) {
+  tapAt(field.cx, field.cy); await sleep(800); if (typed) { key('KEYCODE_MOVE_END'); for (let k = 0; k < typed.length + 3; k++) key('KEYCODE_DEL'); }
+  typeText(URL_); for (let k = 0; k < 6 && typed !== URL_; k++) { await sleep(800); typed = box(dump() || [])?.text ?? ''; }
+}
+if (typed !== URL_) fail(`the whole address in the server box ("${typed}")`); key('KEYCODE_BACK'); await sleep(800);
 ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000); if (!ui) fail('the sign-in button');
 tapNode(find(ui, 'Sign in with Quick Connect'));
-await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in'), 60000, 1500);
+if (!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in'), 60000, 1500)) fail('Home: the sign-in did not go through');
 await sleep(6000);
 
 // `scroll`: the thing may be below the screen (the Library's tiles)
@@ -49,7 +55,7 @@ const go = {
   home: async () => { }, library,
   songs: async () => { await library(); await tap(/^Songs$/, 300, 2050, true); }, albums: async () => { await library(); await tap(/^Albums$/, 300, 2050, true); }, artists: async () => { await library(); await tap(/^Artists$/, 300, 2050, true); },
   album: async () => { await go.albums(); await tap(/Album \d+/, 600); }, artist: async () => { await go.artists(); await tap(/Artist \d+/, 600); },
-  playlist: async () => { await library(); await tap(/^Playlists$/, 300, 2050, true); await tap(/Late night drive/, 300); },
+  playlist: async () => { await library(); await tap(/^Playlists\b/, 250, 2050); await tap(/Late night drive/, 300); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },

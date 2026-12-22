@@ -118,9 +118,6 @@ fun PlayerNav.goToHelp(page: String?, playing: Boolean = true, carOpen: () -> Un
  *  above it: the button sits higher over the mini bar on a wide screen, and a fixed gap let X, Y and Z run under it (fit check, 21 Dec). */
 object DjSpot {
     var top by androidx.compose.runtime.mutableFloatStateOf(Float.NaN)
-    /** A page with a bar of its own at the foot (Audio test): the button stands this much higher, or is [away] while that page asks something. */
-    var lift by mutableStateOf(0.dp)
-    var away by mutableStateOf(false)
     /** Room left at the end of a long page so its last rows scroll clear of the DJ helper button (3n2: it covered Settings' "Fetch ahead" switch
      *  and the Devices words): the button's 52 dp and its gap. */
     const val CLEAR_DP = 76
@@ -247,7 +244,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
             }
         }
         if (menu) Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { menu = false })
-        if ((shown && !DjSpot.away && !nav.nowPlaying) || open) Column(Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = (if (barUp) 168.dp else 92.dp) + DjSpot.lift), horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if ((shown && !nav.nowPlaying) || open) Column(Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = if (barUp) 168.dp else 92.dp), horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tip && !open && !menu) Column(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 KitTxt("This is your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))
                 KitTxt("Ask it how to do anything in FLACie. Hold it to move or hide it.", KitStyle.SMALL, ipod = 14f, color = Color(0xFF17171E), maxLines = 4)

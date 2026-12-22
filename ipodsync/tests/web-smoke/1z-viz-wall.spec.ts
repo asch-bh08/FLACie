@@ -24,12 +24,12 @@ for (const [w, h, across] of [[1920, 1080, 4], [1280, 720, 0], [390, 844, 2], [3
     const own = page.locator('.ls-actions').getByRole('button', { name: 'Visualisers', exact: true });
     if (await own.isVisible()) await own.click(); else await page.getByRole('tab', { name: 'Visualisers' }).click();
     const tiles = page.locator('.viz-tile');
-    await expect(tiles).toHaveCount(18, { timeout: 20_000 });
+    await expect(tiles).toHaveCount(13, { timeout: 20_000 });
     await page.waitForTimeout(1500);
     // they draw something, each in its own canvas (the test songs are silent, and Dust is only what is heard)
     const drawn = () => page.locator('.viz-tile canvas').evaluateAll((cs) => cs.map((c) => {
       const cv = c as HTMLCanvasElement; if (!cv.width) return -1; const d = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i]) n++; return n; }));
-    await expect.poll(async () => { const d = await drawn(); return d.length === 17 && d.filter((n) => n > 0).length; }, { timeout: 15_000 }).toBeGreaterThanOrEqual(w < 600 ? 3 : 12);
+    await expect.poll(async () => { const d = await drawn(); return d.length === 12 && d.filter((n) => n > 0).length; }, { timeout: 15_000 }).toBeGreaterThanOrEqual(w < 600 ? 4 : 11);
     await page.screenshot({ path: `test-results/shots/viz-wall-${w}.png` });
     // whole rows, no name cut off, nothing past the sides
     const at = await tiles.evaluateAll((ts) => ts.map((t) => { const r = t.getBoundingClientRect(), n = t.querySelector('.viz-name')!; return { x: r.left, r: r.right, y: r.top, h: r.height, cut: n.scrollWidth > n.clientWidth + 1 }; }));
@@ -38,16 +38,16 @@ for (const [w, h, across] of [[1920, 1080, 4], [1280, 720, 0], [390, 844, 2], [3
     // into one, and it fills the place the wall had
     await page.locator('.viz-tile[data-viz="dust"]').click();
     await expect(page.locator('#viz.dust')).toBeVisible();
-    await expect(page.locator('.gs-name h4')).toHaveText('Dust'); await expect(page.locator('.gs-count')).toHaveText(/ of 18$/);
+    await expect(page.locator('.gs-name h4')).toHaveText('Dust'); await expect(page.locator('.gs-count')).toHaveText(/ of 13$/);
     await page.waitForTimeout(900);
     await page.screenshot({ path: `test-results/shots/viz-one-${w}.png` });
     await page.getByRole('button', { name: 'All the visualisers' }).click();
-    await expect(tiles).toHaveCount(18); await expect(page.locator('#viz')).toHaveCount(0);
+    await expect(tiles).toHaveCount(13); await expect(page.locator('#viz')).toHaveCount(0);
     // the bit rate has no moving graph: it opens its bars
     await page.locator('.viz-tile[data-viz="rate"]').click();
     await expect(page.locator('.bars .bar-row')).toHaveCount(4);
     await page.getByRole('button', { name: 'All the visualisers' }).click();
-    await expect(tiles).toHaveCount(18);
-    await expect.poll(async () => (await drawn()).filter((n) => n > 0).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(w < 600 ? 3 : 12);
+    await expect(tiles).toHaveCount(13);
+    await expect.poll(async () => (await drawn()).filter((n) => n > 0).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(w < 600 ? 4 : 11);
     expect(errors).toEqual([]);
   });

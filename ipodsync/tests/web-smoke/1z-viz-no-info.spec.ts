@@ -34,12 +34,12 @@ test('with no file details the Visualisers draw, and Info shows the song and fil
   await expect(page.getByText('Velvet 1').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Visualisers' }).click();
   // the wall of them all, then one, well before the read could have ended
-  await expect(page.locator('.viz-tile')).toHaveCount(18, { timeout: 8_000 });
+  await expect(page.locator('.viz-tile')).toHaveCount(13, { timeout: 8_000 });
   await page.locator('.viz-tile[data-viz="curve"]').click();
   await expect(page.locator('canvas#viz')).toBeVisible({ timeout: 8_000 });
   await expect(page.getByText('Reading the file…')).toHaveCount(0);
   // the bit rate is one of them, read or not (owner, 17 Dec, 1z3: "…")
-  await expect(page.locator('.gs-count')).toHaveText('6 of 18');
+  await expect(page.locator('.gs-count')).toHaveText('1 of 13');
   // the Info tab: what the library knows of the song is there from the start (owner, 17 Dec, 1z2: "…"), only the file's part waits
   await page.getByRole('tab', { name: 'Info' }).click();
   const info = page.locator('.np .info');

@@ -28,7 +28,7 @@ test('the wall reads the sound once a frame, not once a tile', async ({ page }) 
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   const own = page.locator('.ls-actions').getByRole('button', { name: 'Visualisers', exact: true });
   if (await own.isVisible()) await own.click(); else await page.getByRole('tab', { name: 'Visualisers' }).click();
-  await expect(page.locator('.viz-tile')).toHaveCount(18, { timeout: 20_000 });
+  await expect(page.locator('.viz-tile')).toHaveCount(13, { timeout: 20_000 });
   await page.waitForTimeout(1500);
   const m = await page.evaluate(async () => {
     const w = window as any, r0 = w.__reads, f0 = w.__frames, t0 = performance.now();

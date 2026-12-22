@@ -135,6 +135,7 @@ const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.allo
   return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); })();
 let flakyFailed = false;
 const radioAsks = [], radioPlays = [];
+let longSession = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
 let noLyrics = new Set();
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
 const wordless = 's40';
@@ -342,8 +343,8 @@ http
       let r = null; try { r = JSON.parse(body || '{}').Rating ?? null; } catch { }
       (globalThis.__ratings ??= {})[id] = r; return json(res, 204, {});
     }
-    // Devices (1z-devices.spec.ts): GET /__sessions?on=1 makes /Sessions list a phone of this account playing "Static 6"; ?on=0 (the default) lists none
-    if (p === '/__sessions') { phoneSession = q.get('on') === '1' || q.get('on') === 'film'; filmSession = q.get('on') === 'film'; return json(res, 200, { on: phoneSession }); }
+    // Devices (1z-devices.spec.ts): GET /__sessions?on=1 makes /Sessions list a phone of this account playing "Static 6"; ?on=0 (the default) lists none, &long=1: with a very long title and device name
+    if (p === '/__sessions') { phoneSession = q.get('on') === '1' || q.get('on') === 'film'; filmSession = q.get('on') === 'film'; longSession = q.get('long') === '1'; return json(res, 200, { on: phoneSession }); }
     // GET /__session-asks: what that phone was told to do (Pause, Stop, ...) since the last look
     if (p === '/__session-asks') return json(res, 200, sessionAsks.splice(0));
     if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { sessionAsks.push(p.split('/').pop()); return json(res, 204, null); }
@@ -352,8 +353,8 @@ http
     if (p === '/Sessions' && m === 'GET') {
       if (!phoneSession) return json(res, 200, []);
       // ?on=film: the phone plays a film in Jellyfin's own player, which is not music (3m5)
-      const np = filmSession ? { Id: 'f1', Name: 'Test Film', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 90_000_000_000 } : songs.find((x) => x.Id === 's6');
-      return json(res, 200, [{ Id: 'sess-phone', UserId: 'u1', UserName: 'tester', DeviceName: 'Pixel 8', DeviceId: 'phone-1', Client: 'FLACie', SupportsRemoteControl: true,
+      const np = filmSession ? { Id: 'f1', Name: 'Test Film', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 90_000_000_000 } : { ...songs.find((x) => x.Id === 's6'), ...(longSession ? { Name: LONG } : {}) };
+      return json(res, 200, [{ Id: 'sess-phone', UserId: 'u1', UserName: 'tester', DeviceName: longSession ? LONG : 'Pixel 8', DeviceId: 'phone-1', Client: 'FLACie', SupportsRemoteControl: true,
         LastActivityDate: new Date(Date.now() - 30_000).toISOString(), NowPlayingItem: np, PlayState: { PositionTicks: 61 * 10_000_000, IsPaused: false },
         NowPlayingQueue: ['s6', 's7', 's8'].map((Id) => ({ Id })) }]);
     }

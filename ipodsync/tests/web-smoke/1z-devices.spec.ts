@@ -132,6 +132,23 @@ test('Carry on from a phone that still plays that song: from where it is now, no
   await expect.poll(async () => (await (await request.get(`${MOCK}/__session-asks`)).json()).join(), { timeout: 10_000 }).toContain('Pause');
 });
 
+// 22 Dec, 3k1: a very long title and device name at every width, and the other device going away
+test('the strip keeps its buttons on the screen with very long names, and goes when the other device does', async ({ page, request }) => {
+  try {
+    await request.get(`${MOCK}/__sessions?on=1&long=1`);
+    await signIn(page);
+    const strip = page.locator('.remote-now'); await expect(strip).toContainText('A very long name', { timeout: 15_000 });
+    for (const [width, height] of [[320, 568], [390, 844], [820, 1180], [1920, 1080]]) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(500);
+      const r = await strip.evaluate((e) => ({ over: e.scrollWidth - e.clientWidth, high: e.getBoundingClientRect().height,
+        off: [...e.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((b) => b.width && (b.left < 0 || b.right > innerWidth || b.bottom > innerHeight)).length }));
+      expect(r.over, `${width} px: nothing sticks out`).toBeLessThanOrEqual(1); expect(r.off, `${width} px: every button on the screen`).toBe(0); expect(r.high, `${width} px: one strip, not a block`).toBeLessThan(100);
+    }
+    await request.get(`${MOCK}/__sessions?on=0`);
+    await expect(strip).toHaveCount(0, { timeout: 12_000 });
+  } finally { await request.get(`${MOCK}/__sessions?on=1`); }
+});
+
 // 22 Dec, 3s5: the bar says where the music went
 test('Send to the phone: the phone is told to play and the bar says so', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });

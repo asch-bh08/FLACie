@@ -141,7 +141,9 @@ const go = {
   'one-cover': async () => {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); await go.songs(); await sleep(4000); pic('phone'); pic('before');
     await fetch(`${MOCK}/__cover?v=2`); await tap(/^Song \d+$/, 500, 1850); await sleep(4000); await tap(/^Song \d+$/, 1930, 2130); await sleep(6000); pic('now-playing');
-    await tap(/^More options$/); await sleep(1500); pic('menu'); key('KEYCODE_BACK'); await sleep(1500); key('KEYCODE_BACK'); await sleep(2500); pic('bar'); console.log('one-cover: pictures taken'); process.exit(0);
+    await tap(/^More options$/); await sleep(1500); pic('menu'); key('KEYCODE_BACK'); await sleep(1500);
+    await tap(/^Lyrics$/); await sleep(5000); pic('lyrics');   // (its small cover is the place the report was about)
+    for (let i = 0; i < 3 && !await waitUi((x) => x.some((y) => /^Devices$/.test(label(y))), 6000, 700); i++) { key('KEYCODE_BACK'); await sleep(1500); } await sleep(1000); pic('bar'); console.log('one-cover: pictures taken'); process.exit(0);
   },
   // "Make a version" (3r1): the song playing turns into Slowed at a tap, Keep has it made, and closing the sheet gives the song back
   'make-version': async () => {

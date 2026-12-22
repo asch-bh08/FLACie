@@ -315,19 +315,21 @@ public sealed class Connect : IDisposable
         await Task.Delay(800); await LoadSessionsAsync();
     }
 
-    /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here.</summary>
-    public async Task SendToAsync(ConnectSession s)
+    /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here. False when it could not be sent: it plays on here.</summary>
+    public async Task<bool> SendToAsync(ConnectSession s)
     {
-        if (host is not { } p || p.Current?.JellyfinId is not { } cur) return;
+        if (host is not { } p || p.Current?.JellyfinId is not { } cur) return false;
         var every = p.Queue.Select(t => t.JellyfinId).OfType<string>().ToList();
         // the ids travel in the URL: a window around the current song, not a whole shuffled library
         var ids = every.Skip(Math.Max(0, every.IndexOf(cur) - 5)).Take(100).ToList();
-        await PostSafe($"/Sessions/{s.Id}/Playing?PlayCommand=PlayNow&ItemIds={string.Join(",", ids)}&StartIndex={Math.Max(0, ids.IndexOf(cur))}&StartPositionTicks={p.PositionMs * 10_000}", null);
-        await p.PauseAsync();
-        await Task.Delay(1200); await LoadSessionsAsync();
+        var sent = await PostSafe($"/Sessions/{s.Id}/Playing?PlayCommand=PlayNow&ItemIds={string.Join(",", ids)}&StartIndex={Math.Max(0, ids.IndexOf(cur))}&StartPositionTicks={p.PositionMs * 10_000}", null);
+        if (sent) { await p.PauseAsync(); await Task.Delay(1200); }
+        await LoadSessionsAsync();
+        return sent;
     }
 
-    public async Task PostSafe(string path, JsonNode? body) { try { await jf.PostAsync(Account, path, body); } catch { } }
+    /// <summary>True when Jellyfin took it.</summary>
+    public async Task<bool> PostSafe(string path, JsonNode? body) { try { await jf.PostAsync(Account, path, body); return true; } catch { return false; } }
 }
 
 /// <summary>The cover for another device's song: the one this library shows for that Jellyfin item, else Jellyfin's own picture (owner, 13 Dec, 1b3: one cover per song).</summary>

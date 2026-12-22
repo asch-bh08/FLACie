@@ -63,7 +63,7 @@ public sealed class Notifier
             var token = newToken is null ? cfg.Token : newToken.Length == 0 ? "" : Protect(newToken.Trim());
             cfg = JsonSerializer.Deserialize<NotifyConfig>(JsonSerializer.Serialize(c))!;
             cfg.Url = cfg.Url.Trim().TrimEnd('/'); cfg.Topic = cfg.Topic.Trim().Trim('/'); cfg.Token = token;
-            try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, JsonSerializer.Serialize(cfg)); } catch (Exception e) { log.LogWarning(e, "Saving notification settings failed"); }
+            try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); SafeFile.Write(file, JsonSerializer.Serialize(cfg)); } catch (Exception e) { log.LogWarning(e, "Saving notification settings failed"); }
         }
     }
 

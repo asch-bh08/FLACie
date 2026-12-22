@@ -84,6 +84,6 @@ public sealed class PublicAddress
 
     void Save()
     {
-        try { File.WriteAllText(file, JsonSerializer.Serialize(saved)); } catch (Exception) { }
+        try { SafeFile.Write(file, JsonSerializer.Serialize(saved)); } catch (Exception) { }
     }
 }

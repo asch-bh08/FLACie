@@ -125,13 +125,17 @@ public sealed class UserStateStore(DataPaths paths, Microsoft.AspNetCore.DataPro
                 if (st.Version < UserState.CurrentVersion)
                 {
                     st.Version = UserState.CurrentVersion;
-                    lock (gate) { try { File.WriteAllText(f, JsonSerializer.Serialize(st, Json)); } catch (Exception) { } }
+                    Write(f, st);
                 }
                 return st;
             }
         }
-        catch (Exception) { }
-        // a file that is there but can't be read is an existing account: it keeps working as it did (the next save writes it out afresh)
+        catch (Exception)
+        {
+            // kept aside, so what was in it can still be got back: the next save writes the file afresh
+            if (existed) try { File.Copy(FileOf(s), FileOf(s) + $".damaged-{DateTime.UtcNow:yyyyMMddHHmmss}", true); } catch (Exception) { }
+        }
+        // a file that is there but can't be read is an existing account: it keeps working as it did
         return existed ? new UserState() : UserState.NewAccount();
     });
 
@@ -169,7 +173,17 @@ public sealed class UserStateStore(DataPaths paths, Microsoft.AspNetCore.DataPro
     public void Save(UserSession s)
     {
         var st = For(s);
-        lock (gate) { try { File.WriteAllText(FileOf(s), JsonSerializer.Serialize(st, Json)); } catch (Exception) { } }
+        Write(FileOf(s), st);
+    }
+
+    void Write(string file, UserState st)
+    {
+        lock (gate)
+            for (var attempt = 1; ; attempt++)
+                try { string json; lock (st) json = JsonSerializer.Serialize(st, Json); SafeFile.Write(file, json); return; }
+                // a list that changed while it was being written out (an import's songs arrive meanwhile): once more
+                catch (InvalidOperationException) when (attempt < 5) { Thread.Sleep(5 * attempt); }
+                catch (Exception e) { Console.WriteLine($"Saving {Path.GetFileName(file)} failed: {e.Message}"); return; }
     }
 }
 

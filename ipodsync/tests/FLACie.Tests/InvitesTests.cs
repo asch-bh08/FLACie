@@ -52,4 +52,19 @@ public class InvitesTests
 
     [Fact] public void A_name_nobody_has_is_nobody()
         => Assert.Null(People.Find("bartholomew", [Dad, Mum, Sam]));
+
+    [Fact] public async Task The_open_line_answers_when_an_invite_comes_and_never_misses_one()
+    {
+        var book = new InviteBook(); var long_ = TimeSpan.FromSeconds(20);
+        var wait = book.WaitAsync(Dad.Id, "", () => 1, long_);
+        Assert.False(wait.IsCompleted);
+        var a = book.Send(Mum.Id, "Mum", Dad.Id, "jam", "g", "J", at: 1);
+        Assert.Equal(a.Id, Assert.Single(await wait.WaitAsync(TimeSpan.FromSeconds(5))).Id);
+        // one sent while the line is being opened (the clock is read between the two): heard at once
+        Invite? b = null;
+        var second = await book.WaitAsync(Dad.Id, a.Id, () => { b ??= book.Send(Mum.Id, "Mum", Dad.Id, "station", "s", "S", at: 2); return 3; }, long_).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(b!.Id, second[0].Id);
+        // nothing new: the list as it is, when the time is up
+        Assert.Equal(2, (await book.WaitAsync(Dad.Id, b.Id, () => 3, TimeSpan.FromMilliseconds(50))).Count);
+    }
 }

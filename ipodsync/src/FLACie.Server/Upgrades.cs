@@ -384,9 +384,9 @@ public sealed class UpgradeWorker(
         {
             if (copies[i] is not { } copy) continue;
             var e = group[i];
-            var old = i == 0 ? first : await fm.ProbeAsync(e.File, ct);
-            if (old is null || old.Gone) { await fm.RetireAsync(copy.File, ct); continue; }
-            var said = await ApplyAsync(s, fm, e, old, copy, true, ct);
+            var old = i == 0 ? first : await fm.ProbeAsync(e.File);
+            if (old is null || old.Gone) { await fm.RetireAsync(copy.File); continue; }
+            var said = await ApplyAsync(s, fm, e, old, copy, true);
             if (said.StartsWith("swapped", StringComparison.Ordinal)) swapped++;
             logger?.LogInformation("Upgrade (album): {Note}", said);
         }
@@ -399,12 +399,14 @@ public sealed class UpgradeWorker(
         // any lossless copy, a Hi-Res one preferred when it is there. It was a Hi-Res-only search first, then a lossless one: twice the asking for fewer finds
         var copy = await fetch(s, e, true, ct);
         if (copy is null) return Later(e, "no lossless copy on Soulseek yet");
-        return await ApplyAsync(s, fm, e, old, copy, true, ct);
+        return await ApplyAsync(s, fm, e, old, copy, true);
     }
 
-    /// <summary>A copy that arrived for [e]: read back and checked, then swapped in (or moved aside with the reason).</summary>
-    async Task<string> ApplyAsync(UserSession s, IFileMover fm, UpgradeEntry e, ProbeFacts old, UpgradeCopy copy, bool lossless, CancellationToken ct)
+    /// <summary>A copy that arrived for [e]: read back and checked, then swapped in (or moved aside with the reason). Never stopped half way (the song's
+    /// time limit, the server stopping), which would leave both files in the library or neither: every step has its own time limit.</summary>
+    async Task<string> ApplyAsync(UserSession s, IFileMover fm, UpgradeEntry e, ProbeFacts old, UpgradeCopy copy, bool lossless)
     {
+        var ct = CancellationToken.None;
         var name = $"{e.Title} · {e.Artist}";
         var facts = await fm.ProbeAsync(copy.File, ct);
         // a copy just moved into the library can't always be read at once: three more tries a few seconds apart before giving up on it
@@ -443,9 +445,11 @@ public sealed class UpgradeWorker(
             e.LastError = fm.LastError ?? "";
             return Later(e, "the old file's tags could not be copied onto the new one");
         }
-        if (!await fm.RetireAsync(e.File, ct))
+        if (!await RetiredAsync(fm, e.File))
         {
-            await fm.RetireAsync(copy.File, ct);
+            // no answer, and the old file was still there: it may yet be moved, so the new copy stays:
+            // two copies for a while, never none
+            if (!fm.Unanswered) await fm.RetireAsync(copy.File, ct);
             logger?.LogWarning("Upgrade: {Name}: {Why} ({Said})", name, "the old file could not be moved aside", fm.LastError ?? "no reason given");
             e.LastError = fm.LastError ?? "";
             return Later(e, "the old file could not be moved aside");
@@ -483,6 +487,18 @@ public sealed class UpgradeWorker(
         }
         store.Remove(e);
         return $"upgraded {name} to Hi-Res";
+    }
+
+    /// <summary>Moves the old file aside. With no answer (a drive waking up takes longer than the request waits) the file itself says whether it was done.</summary>
+    async Task<bool> RetiredAsync(IFileMover fm, string file)
+    {
+        if (await fm.RetireAsync(file)) return true;
+        for (var i = 0; i < 3 && fm.Unanswered; i++)
+        {
+            if (await fm.ProbeAsync(file) is { Gone: true }) return true;
+            await Task.Delay(ReadBackWait);
+        }
+        return false;
     }
 
     static bool HiRes(ProbeFacts f) => f.BitDepth > 16 || f.SampleRate > 48_000;

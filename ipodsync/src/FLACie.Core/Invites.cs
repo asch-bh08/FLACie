@@ -42,6 +42,21 @@ public sealed class InviteBook
         lock (list) { list.RemoveAll(x => now - x.At > LifeMs); return list.OrderByDescending(x => x.At).ToList(); }
     }
 
+    /// <summary>[toId]'s invites: at once when the newest is not [newest] (the one they know), else as soon as one arrives, or after [most].</summary>
+    public async Task<IReadOnlyList<Invite>> WaitAsync(string toId, string newest, Func<long> now, TimeSpan most, CancellationToken ct = default)
+    {
+        var got = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void On(string to) { if (to == toId) got.TrySetResult(); }
+        Sent += On;   // before looking: one that arrives in between is not missed until the next round
+        try
+        {
+            if ((For(toId, now()).FirstOrDefault()?.Id ?? "") == newest) await got.Task.WaitAsync(most, ct);
+        }
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
+        finally { Sent -= On; }
+        return For(toId, now());
+    }
+
     readonly ConcurrentDictionary<string, byte> seen = new();
 
     /// <summary>"Not now" on the drop-in notice (owner, 18 Dec, 2h0): the invite stays waiting on Together, it only stops dropping in.</summary>

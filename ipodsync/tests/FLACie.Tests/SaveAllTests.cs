@@ -31,4 +31,21 @@ public class SaveAllTests
         Assert.Equal("80s - 90s rally.zip", SaveLinks.ZipName("80s - 90s rally"));
         Assert.Equal("What_ Mix.zip", SaveLinks.ZipName("What? Mix"));
     }
+
+    // 3s4: a song downloaded a moment ago (Jellyfin has not scanned it in yet) was left out of every zip as "could not be read"
+    [Fact]
+    public void A_song_just_downloaded_is_asked_of_the_file_mover()
+    {
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u", "Dad", "tok"), null) { Id = "u" };
+        new DownloadServices("", "", "", "http://fm", "secret", "", "", "").WriteTo(s.Profile);
+        var jf = new JellyfinClient(new HttpClient(), "dev");
+        Track Cloud(string url) => new(url, "Song", "Artist", "", "Artist", 0, 0, 1000, 0, null, 0, TrackSource.Cloud);
+        var mine = Cloud("http://fm/file?path=Artist%2FArtist%20-%20Song.m4a");
+        var ask = SaveLinks.RequestFor(s, mine, jf)!;
+        Assert.Equal(mine.Path, ask.RequestUri!.OriginalString);
+        Assert.Equal("secret", Assert.Single(ask.Headers.GetValues("X-Api-Key")));
+        Assert.Equal("01 Artist - Song.m4a", SaveLinks.EntryName(1, 9, mine));
+        Assert.Null(SaveLinks.RequestFor(s, Cloud("http://elsewhere/file?path=a.m4a"), jf));   // the key goes to the person's own file mover only
+        Assert.Contains("/Audio/ida/", SaveLinks.RequestFor(s, T("a", "A", "x.flac"), jf)!.RequestUri!.ToString());
+    }
 }

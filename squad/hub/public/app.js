@@ -103,6 +103,7 @@ function take(p) {
   if (p.jarvis) talk.take(p.jarvis); else if (p.state || 'board' in p) talk.fresh();
   if (p.picks) choices.take(p.picks);
   if (p.review) looks.take(p.review);
+  if (p.said) drawHeard(p.said);
   if (p.screens) screen.take(p.screens);
   if (p.state) screen.fresh();
   if (p.mockups !== undefined) mocks.fresh(p.mockups);
@@ -493,6 +494,12 @@ const talk = jarvis({ api, say: sayForm, toast, name, colour, state: () => state
 const screen = screens({ api, zoom, accounts: () => state?.accounts ?? [], name, colour });
 const mocks = mockups({ api, repo: () => (/^https:\/\//.test(me.repo ?? '') ? { url: me.repo.replace(/\/+$/, ''), branch: me.branch ?? 'HEAD' } : null) });
 const choices = picks({ api, act, toast, covered: () => away.done() });
+// Everything the owner said, wherever it was, newest first.
+function drawHeard(l) {
+  $('#heard').hidden = !l.length; const u = $('#heard ul');
+  const make = (x) => el('li', {}, el('p', {}, x.item && el('span', { className: 'chip' }, x.item), x.text), x.means && el('p', { className: 'soft' }, `Understood as: ${x.means}`), el('p', { className: 'soft' }, `${ago(new Date(x.at).toISOString())}, ${x.where}`));
+  const more = l.length > 4 && el('li', { className: 'more' }, btn(null, `Show ${l.length - 4} more`, () => u.replaceChildren(...l.map(make)), 'quiet')); u.replaceChildren(...l.slice(0, 4).map(make), ...(more ? [more] : []));
+}
 const looks = review({ api, toast, name, colour, accounts: () => state?.accounts ?? [] });
 const talkTo = chat({ api, act, toast, state: () => state, colour, go: openChat, can: () => !!me.control, share, shoot: (a) => pickShot(a), screen: (id) => seeScreen(id), said: () => talk.said(), stamp: () => away.stamp() });
 const away = report({ api, toast, name, colour, picksLeft: () => choices.waiting(), goList: () => { location.hash = 'list'; }, drawn: () => { doneKey = ''; drawDone([]); choices.badge(); } });

@@ -375,11 +375,11 @@ export class Runner {
       await this.progress(); const accounts = [...this.accounts.values()].map(({ work, st: { wanted, _claims, later, ...s } }) => ({ ...s, ...(work && { work }) }));
       const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.runs ? { runs: this.runs } : {}), ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
-      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks);
+      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks); this.keepSaid(j.said);
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
       for (const a of this.accounts.values()) { a.oneAtATime = j.mode === 'one-at-a-time'; a.live = typeof j.live === 'string' ? oneLine(j.live, 600) : ''; } this.elsewhere = Array.isArray(j.elsewhere) ? j.elsewhere : [];
       for (const c of j.commands ?? []) this.take(c);
-      await this.sendChats(this.chats); await this.sendShots(); await this.sendChanges(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
+      await this.sendChats(this.chats); await this.sendShots(); await this.sendChanges(); await this.sendSaid(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
     } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; this.watch([]); }
     finally { this.syncing = false; }
   }
@@ -459,6 +459,16 @@ export class Runner {
   keepPicks(p) {
     if (!Array.isArray(p)) return; const s = JSON.stringify(p.filter(x => /^[a-z0-9][a-z0-9-]{1,40}$/.test(x?.id ?? '')).map(x => ({ id: x.id, choice: String(x.choice).slice(0, 8), note: String(x.note ?? '').slice(0, 1000), at: x.at }))); if (s === this.picksText) return;
     const f = path.join(this.cfg.stateDir, 'picks.json'); fs.writeFileSync(`${f}.tmp`, s); fs.renameSync(`${f}.tmp`, f); this.picksText = s;
+  }
+  /** What the owner said anywhere (4c2): said.mjs list and pick.mjs list read this file. */
+  keepSaid(l) {
+    if (!Array.isArray(l)) return; const s = JSON.stringify(l.slice(-60)); if (s === this.saidText) return;
+    const f = path.join(this.cfg.stateDir, 'said.json'); fs.writeFileSync(`${f}.tmp`, s); fs.renameSync(`${f}.tmp`, f); this.saidText = s;
+  }
+  /** What the owner told a chat on this PC, passed on by it with said.mjs add. */
+  async sendSaid() {
+    const d = path.join(this.cfg.stateDir, 'said-out'); if (!fs.existsSync(d)) return;
+    for (const f of fs.readdirSync(d).filter(x => x.endsWith('.json')).sort().slice(0, 10)) { const p = path.join(d, f), r = await this.call('POST', '/agent/said', fs.readFileSync(p)); if (r.ok || r.status === 400) fs.unlinkSync(p); }
   }
   picksAt() { const d = path.join(this.cfg.mainRepo, 'docs/picks'); try { return fs.readdirSync(d).map(f => f + fs.statSync(path.join(d, f)).mtimeMs).join(); } catch { return ''; } }
   /** Other PCs' pushes reach the main checkout by fast-forward only; anything in the way = left alone. */

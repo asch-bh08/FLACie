@@ -98,6 +98,7 @@
   <nav aria-label="Pages">
     <button data-go="home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
     <button data-go="chat" class="ctl"><svg class="ic"><use href="#i-say"/></svg><span>Chat</span></button>
+    <button data-go="review" class="ctl"><svg class="ic"><use href="#i-eye"/></svg><span>Review</span><i class="badge rvb" hidden></i></button>
     <button data-go="picks" class="ctl"><svg class="ic"><use href="#i-check"/></svg><span>Picks</span><i class="badge" hidden></i></button>
     <button data-go="jarvis"><svg class="ic"><use href="#i-dj"/></svg><span>Jarvis</span></button>
     <button data-go="brain"><svg class="ic"><use href="#i-brain"/></svg><span>Brain</span></button>
@@ -114,6 +115,7 @@
     <section id="home" class="pane">
       <ul id="news" aria-label="News from Jarvis" hidden></ul>
       <div id="away" hidden></div>
+      <button id="looks" class="yours looks" type="button" data-go="review" hidden><span class="cap">Before and after</span><h2 class="display"></h2><p></p><svg class="ic"><use href="#i-back"/></svg></button>
       <button id="yours" class="yours" type="button" data-go="picks" hidden><span class="cap">Your picks</span><h2 class="display"></h2><p></p><svg class="ic"><use href="#i-back"/></svg></button>
       <div class="hero"><h2 id="sitrep" class="display"></h2><p id="sitmore" class="soft"></p></div>
       <div class="hkeys">
@@ -136,6 +138,7 @@
       </div>
     </section>
 
+    <section id="review" class="pane"></section>
     <section id="picks" class="pane">
       <div class="ptop"><div><h2 id="pcount" class="display"></h2><p id="pmore" class="soft"></p></div><button class="btn" type="button" data-change><svg class="ic"><use href="#i-pencil"/></svg>Change something</button></div>
       <div data-of="waiting"></div>

@@ -19,8 +19,6 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 9.0.x }
-      # the machines also have .NET 10, whose compiler refuses code that 9 (what FLACie ships with) accepts
-      - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: ipodsync/tests/web-smoke/package-lock.json }
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium

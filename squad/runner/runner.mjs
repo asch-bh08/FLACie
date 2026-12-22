@@ -270,7 +270,7 @@ export class Runner {
     if (c.type === 'start') return { ok: await a.start() };
     if (c.type === 'stop') { await a.stop(c.standby === true); return { ok: true }; }
     if (c.type === 'nudge' && !a.busy && a.st.wanted && a.ahead()) { a.short = 0; return { ok: true, out: 'pacing its week: carries on by itself' }; }
-    if (c.type === 'prompt' || c.type === 'nudge') { if (!c.text) return { ok: false, out: 'empty' }; return { ok: await a.start(String(c.text)) }; }
+    if (c.type === 'prompt' || c.type === 'nudge') { if (!c.text) return { ok: false, out: 'empty' }; return { ok: await a.start(await this.ownerPics(String(c.text), a)) }; }
     if (c.type === 'takeover') {
       if (!/^[\w-]{1,20}$/.test(c.from) || !/^[\w-]{0,12}$/.test(c.item ?? '') || !/^squad\/[\w-]{1,30}$/.test(c.branch)) return { ok: false, out: 'bad takeover' };
       return { ok: await a.start(`Account ${c.from} hit its limit or was stopped. Take over its item ${c.item} now: run "node squad/board/claim.mjs takeover ${this.accounts.get(c.account).a.id} ${c.from} ${c.item}", save your own work, then "git fetch" and merge origin/${c.branch} into your branch, read its last commits and the queue line for ${c.item}, and finish it.`) };
@@ -365,7 +365,7 @@ export class Runner {
     const ev = this.events.splice(0, 50), res = this.results.splice(0, 50), ask = this.collect();
     try {
       const accounts = [...this.accounts.values()].map(({ st: { wanted, _claims, ...s } }) => s);
-      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
+      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
       const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks);
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
@@ -374,6 +374,15 @@ export class Runner {
       await this.sendChats(this.chats); await this.sendShots(); await this.sendChanges(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
     } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; this.watch([]); }
     finally { this.syncing = false; }
+  }
+  /** The owner's screenshots in a message: saved beside this account's own, and the message says where. */
+  async ownerPics(text, a) {
+    for (const [mark, id] of text.matchAll(/\{owner-pic:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\}/g)) {
+      let at = '(this screenshot could not be fetched: say so in your answer)';
+      try { const r = await this.call('GET', `/agent/owner-pic?id=${id}`); if (r.ok) { const d = path.join(a.dir, 'from-owner'); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, `${id}.${/png/.test(r.headers.get('content-type') ?? '') ? 'png' : 'jpg'}`); fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); at = f.replace(/\\/g, '/'); } } catch { /* said in the message */ }
+      text = text.replace(mark, () => at);
+    }
+    return text;
   }
   async sendShots() {
     for (const a of this.accounts.values()) {

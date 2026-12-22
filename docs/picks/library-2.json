@@ -1,0 +1,39 @@
+{
+ "id": "library-2",
+ "item": "4a3",
+ "title": "The Library page, round two",
+ "question": "Closer to today’s page, with the covers of the first round’s A and a clear order: what gets full covers, a small preview, or only words. Which split? Stations from your music has its own icon now, a note going round, on the phone or with the side menu closed.",
+ "options": [
+  {
+   "key": "F",
+   "name": "Today’s page, in order",
+   "what": "Full covers: playlists. Small preview: Liked, Recently played, New songs and Mixes, in today’s cards with real covers for the icon. Only words: Artists, Albums, Songs, Genres.",
+   "mockup": "docs/mockups/library-2/f.html"
+  },
+  {
+   "key": "G",
+   "name": "The wall plus an All page",
+   "what": "The words on top from the first round’s A stay. All shows full covers for playlists, one line of small covers for Liked, Albums and Artists, and only words for the rest.",
+   "mockup": "docs/mockups/library-2/g.html"
+  },
+  {
+   "key": "H",
+   "name": "Boxes by weight",
+   "what": "Today’s boxes, but sized by what matters: one big box with playlist covers, four middle ones with a preview, four small ones with only a name and a number.",
+   "mockup": "docs/mockups/library-2/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Wall and side column",
+   "what": "Playlists as a wall. Beside it on a PC, below it on the phone: Liked, your last three songs and small previews. Artists, Albums, Songs and Genres are only words.",
+   "mockup": "docs/mockups/library-2/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Covers, then one list",
+   "what": "One row of extra big playlist covers to swipe. Under it one calm list: the top four lines show a preview at the end, the last four are only words.",
+   "mockup": "docs/mockups/library-2/j.html"
+  }
+ ],
+ "recommend": "F"
+}

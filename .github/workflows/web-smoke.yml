@@ -48,7 +48,8 @@ jobs:
           esac
           echo "specs=$SPECS" >> "$GITHUB_OUTPUT"; echo "shards=$ALL" >> "$GITHUB_OUTPUT"; echo "phone=$P" >> "$GITHUB_OUTPUT"; echo "::notice title=picked::$(echo $SPECS | wc -w) specs named, shards $ALL, phone $P"
       - name: Unit tests
-        run: dotnet test ipodsync/tests/FLACie.Tests/FLACie.Tests.csproj --logger "console;verbosity=minimal" 2>&1 | tee /tmp/unit.txt; code=${PIPESTATUS[0]}; grep -E "^\s+Failed " /tmp/unit.txt | head -10 | sed 's/^ */::error title=unit::/' || true; grep -E "^(Passed|Failed)!" /tmp/unit.txt | sed 's/^/::notice title=unit::/' || true; exit $code
+        run: |
+          dotnet test ipodsync/tests/FLACie.Tests/FLACie.Tests.csproj --logger "console;verbosity=minimal" 2>&1 | tee /tmp/unit.txt; code=${PIPESTATUS[0]}; grep -E "^\s+Failed " /tmp/unit.txt | head -10 | sed 's/^ */::error title=unit::/' || true; grep -E "^(Passed|Failed)!" /tmp/unit.txt | sed 's/^/::notice title=unit::/' || true; exit $code
       - name: Publish the web app
         if: ${{ !cancelled() && steps.pick.outputs.shards != '[]' }}
         run: dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tests/web-smoke/.pub-smoke --nologo -v q
@@ -95,4 +96,5 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Phone unit tests
-        run: chmod +x gradlew; ./gradlew :app:testDebugUnitTest 2>&1 | tee /tmp/phone.txt | tail -60; code=${PIPESTATUS[0]}; grep -E "FAILED$|^e: |What went wrong" /tmp/phone.txt | head -10 | sed 's/^/::error title=phone::/' || true; exit $code
+        run: |
+          chmod +x gradlew; ./gradlew :app:testDebugUnitTest 2>&1 | tee /tmp/phone.txt | tail -60; code=${PIPESTATUS[0]}; grep -E "FAILED$|^e: |What went wrong" /tmp/phone.txt | head -10 | sed 's/^/::error title=phone::/' || true; exit $code

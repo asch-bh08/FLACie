@@ -3784,6 +3784,8 @@ window.flacie.recogniseLive = async (net, tab) => {
     Object.assign(s.ghost.style, { translate: s.gx + "px " + s.gy + "px", width: w + "px", height: h + "px", opacity: String(Math.min(1, k / .25)) });
     s.ghost.style.setProperty("--in", String(Math.min(1, Math.max(0, (k - .3) / .35))));
   };
+  // far enough to be put away when it is let go, held still (a flick has its own rule)
+  const far = (s) => -s.dy > 140 || Math.abs(s.dx) > s.w / 3;
   const clear = (s) => { for (const p of ["translate", "opacity", "clipPath"]) s.bar.style[p] = ""; s.face.style.opacity = s.face.style.transition = ""; };
   window.flacie.barSwipe = (r) => {
     ref = r;
@@ -3825,6 +3827,8 @@ window.flacie.recogniseLive = async (net, tab) => {
       getSelection()?.removeAllRanges();
     }
     g.dx = dx; g.dy = dy; put(g, dx, dy);
+    // a light tick where letting go starts to put it away, and where it stops to: felt, so the eyes can stay on the page
+    if (far(g) !== !!g.far) { g.far = !g.far; try { navigator.vibrate?.(8); } catch { } }
     g.pts.push([e.timeStamp, e.clientX, e.clientY]); while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 100) g.pts.shift();
     e.preventDefault();
   }, true);
@@ -3839,7 +3843,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
     const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
     // up needs a real pull: 140 px, or a quick flick that has gone 60 px; a short or slow lift springs back (owner, 20 Dec 3e0: "…")
-    const away = e.type === "pointerup" && (-s.dy > 140 || (vy < -1.2 && -s.dy > 60) || Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
+    const away = e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
     delete s.bar.dataset.swiping;
     if (away) {
       ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });
@@ -3875,6 +3879,8 @@ window.flacie.recogniseLive = async (net, tab) => {
   };
   addEventListener("pointerup", end, true);
   addEventListener("pointercancel", end, true);
+  // Escape while it is carried: home it goes, whatever is let go later
+  addEventListener("keydown", (e) => { if (e.key !== "Escape" || !g?.on) return; e.preventDefault(); e.stopPropagation(); const id = g.id; end({ type: "pointercancel", pointerId: id, timeStamp: e.timeStamp, clientX: g.x0 + g.dx, clientY: g.y0 + g.dy }); addEventListener("pointerup", () => { eat = true; setTimeout(() => { eat = false; }, 350); }, { capture: true, once: true }); }, true);
   addEventListener("click", (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
   // a cover picture would start the browser's own picture drag under a mouse
   addEventListener("dragstart", (e) => { if (e.target.closest?.(".player")) e.preventDefault(); }, true);

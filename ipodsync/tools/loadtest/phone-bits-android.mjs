@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8297)), SHOTS = arg('shots', '.'), MOCK = `http://127.0.0.1:${PORT}`;
 setAdb(arg('adb', ''));
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(process.argv.join(' ').includes('barhard') ? ['--long', '1'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 requireEmulator(); await requireMock(MOCK);
@@ -160,6 +160,22 @@ try {
     console.log(`bar drag: ${num(/Total frames rendered: (\d+)/)} frames, janky ${g.match(/Janky frames: \d+ \(([\d.]+%)\)/)?.[1]}, 50th ${num(/50th percentile: (\d+)ms/)} ms, 90th ${num(/90th percentile: (\d+)ms/)} ms, 95th ${num(/95th percentile: (\d+)ms/)} ms`);
     if (!seen(CHIP)) { sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); }
     await sleep(1500); S('bar-chip'); const c = seen(CHIP); check('3f5 let go far away it is the chip at the top', !!c && c.cy < 420 && !seen(BAR), c ? `at ${c.cx},${c.cy}` : 'no chip');
+  }
+  // 3f5, the hard cases: a name far too long for the bar and for the chip, and no connection at all while it is carried
+  if (PARTS.includes('barhard')) {
+    const BAR = /\. Open Now Playing$/, LONGNAME = /^(Smack That|The Boy Is Mine|Everything Now)/, seen = (re) => dump()?.find((n) => re.test(label(n)));
+    await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    tapNode(n); await sleep(1500); let row = null; for (let i = 0; i < 8 && !row; i++) { row = dump()?.find((x) => LONGNAME.test(label(x)) && x.cy > 500 && x.cy < 1800); if (!row) { sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
+    if (!row) throw new Error('no song with a long name'); tapNode(row); await sleep(3500);
+    const b = seen(BAR); if (!b) throw new Error('no bar'); const x = 330, y = b.cy; S('barhard-bar');
+    sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(1500);
+    try {
+      sh([`input motionevent DOWN ${x} ${y}`, ...[[0, -60], [40, -300], [160, -700]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`)].join('; ')); await sleep(400); S('barhard-carried');
+      sh([[60, -300], [4, -20]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`).join('; ')); await sleep(500); sh(`input motionevent UP ${x + 4} ${y - 20}`); await sleep(1300); S('barhard-home');
+      const h = seen(BAR); check('3f5 long name, no connection: carried home it is the bar again', !!h && Math.abs(h.cy - y) < 6);
+      sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1500); S('barhard-chip');
+      const c = seen(/Hold for the song menu/); check('3f5 long name, no connection: let go far away it is the chip', !!c && c.cy < 420 && !seen(BAR));
+    } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
   }
   // 3r9: the lists Android Auto asks for, through the app's own probe (there is no car here): each list's time, and taps while the lists change
   if (PARTS.includes('car')) {

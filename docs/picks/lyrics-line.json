@@ -1,0 +1,39 @@
+{
+ "id": "lyrics-line",
+ "item": "3t1",
+ "title": "How lyrics move",
+ "question": "How should the line being sung look and move? Tap a line to jump to it. On songs without word timings, whole lines light up instead.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Word fill",
+   "what": "Each word fills with light as it is sung. The line sits still while it fills, then the page glides up once.",
+   "mockup": "docs/mockups/lyrics/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Soft focus",
+   "what": "The line being sung is large and sharp. The further a line is, the softer and smaller it gets.",
+   "mockup": "docs/mockups/lyrics/b.html"
+  },
+  {
+   "key": "C",
+   "name": "One line at a time",
+   "what": "Only this line, very large, with the next one small under it. Words rise in as they are sung.",
+   "mockup": "docs/mockups/lyrics/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Moving light",
+   "what": "The page never jumps: it moves at an even pace, and a warm light rests on the line being sung.",
+   "mockup": "docs/mockups/lyrics/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Word pop",
+   "what": "Words lift a little as they are sung and settle again. Good for fast songs.",
+   "mockup": "docs/mockups/lyrics/e.html"
+  }
+ ],
+ "recommend": "A"
+}

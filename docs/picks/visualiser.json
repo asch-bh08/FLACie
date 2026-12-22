@@ -1,0 +1,39 @@
+{
+ "id": "visualiser",
+ "item": "3t1",
+ "title": "The visualizer",
+ "question": "Which should be the main visualizer? The others you like can stay as extra ones: say so in the notes.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Ribbons",
+   "what": "Three smooth ribbons of the cover's colours that swell with the bass.",
+   "mockup": "docs/mockups/visualiser/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Breathing cover",
+   "what": "The cover itself, with light spilling out behind it on every beat.",
+   "mockup": "docs/mockups/visualiser/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Round bars",
+   "what": "Fine bars in a ring round the cover, tall where the sound is loud.",
+   "mockup": "docs/mockups/visualiser/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Landscape",
+   "what": "The last seconds of sound as hills that roll away from you.",
+   "mockup": "docs/mockups/visualiser/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Drops",
+   "what": "Each beat drops a ring on still water. Quiet songs stay almost still.",
+   "mockup": "docs/mockups/visualiser/e.html"
+  }
+ ],
+ "recommend": "B"
+}

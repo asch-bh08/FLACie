@@ -1205,6 +1205,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (max-width: 760px) {
   .home-hero:has(> .home-tri) { padding-inline: 12px; }
   .htri-tiles { gap: 12px 8px; }
+  .htri-tile:nth-child(n+13) { display: none; }
   .htri-tile .cover { border-radius: 10px; }
   .htri-tile-title { font-size: 13px; }
   .home-hero ~ .shelf { margin: 22px calc(-1 * clamp(16px, 4vw, 44px)) 0; }
@@ -1220,7 +1221,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 40px); }
   .htri-grid { grid-column: 2; grid-row: 1 / -1; }
   .htri-mid, .htri-grid { overflow-y: auto; scrollbar-width: thin; }
-  .htri-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .htri-tiles { grid-template-columns: repeat(auto-fill, minmax(max(140px, 7.6vw), 1fr)); padding-bottom: 36px; }
+  .htri-grid { -webkit-mask-image: linear-gradient(to top, transparent, #000 44px); mask-image: linear-gradient(to top, transparent, #000 44px); }   /* the picks scroll here: the last row fades out instead of being cut */
 }
 /* the songs in a column a third of the screen wide: the badges and the add button make way for the name (they pushed it to one letter a line);
    the heart and the menu stay */

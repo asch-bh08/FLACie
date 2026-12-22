@@ -64,6 +64,7 @@
 @media (prefers-reduced-motion: reduce) { .radio-cover, .radio-row-btn, .radio-song, .radio-cover.big, .radio-live-dot::before { animation: none; transition: none; } }
 /* Home's radio row: the station covers in the row's own sideways scroll */
 .radio-row-tiles { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; padding: 6px 2px 12px; }
+.row-scroll.radio-row-tiles { padding-left: 8px; scroll-padding-left: 8px; }   /* in line with its heading: it began 6 px to the left (22 Dec) */
 .radio-row-tiles .radio-tile { flex: none; width: 168px; }
 /* your own live stations in Home's row, the same size as the made stations' tiles */
 .radio-row-tiles .radio-pop-card { flex: none; width: 168px; }

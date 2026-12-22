@@ -122,6 +122,8 @@ test.describe('touch: the scenes answer a finger', () => {
 
   test('hi-fi: taps work START, the switches and the crate; fingers turn the knobs and the tuning dial and move the pitch slider', async ({ page }) => {
     const errors = consoleErrors(page);
+    // the mock's songs last 3 s and a new song starts at normal speed: played over and over here, so the pitch set by the finger is still there to read
+    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
     await signIn(page); await open(page, 'hifi', [844, 390]);
     await expect.poll(() => playing(page)).toBe('true');
     await ctl(page, 'play').tap(); await expect.poll(() => playing(page)).toBe('false');

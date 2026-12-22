@@ -13,6 +13,8 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1000);
 }
 
+// the mock's songs last 3 s: played over and over in a test about ONE song, or on a slow machine the next one has started before the test has looked
+const stay = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
 async function playLab(page: Page) {
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
@@ -77,6 +79,7 @@ test.describe.serial('speed and sleep', () => {
 
   test('speed changes the audio rate with the pitch kept, goes back to 1x for the next song (music never keeps a speed), and shows the long-item skips', async ({ page }) => {
     test.setTimeout(120_000);
+    await stay(page);
     await signIn(page);
     await playLab(page);
     expect(await rate(page)).toBe(1);

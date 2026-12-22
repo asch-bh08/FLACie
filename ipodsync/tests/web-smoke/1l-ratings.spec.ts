@@ -12,6 +12,8 @@ async function signIn(page: Page) {
   await page.waitForLoadState('load');
   await page.waitForTimeout(1000);
 }
+// the mock's songs last 3 s: played over and over in a test about ONE song, or on a slow machine the next one has started before the test has looked
+const stay = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
 async function playLab(page: Page) {
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
@@ -46,6 +48,7 @@ const says = async (page: Page, label: string) => { await openMore(page); await 
 test.describe.serial('ratings', () => {
   test('stars are set, shown, written to Jellyfin and cleared', async ({ page, request }) => {
     test.setTimeout(120_000);
+    await stay(page);
     await signIn(page);
     await playLab(page);
     await hold(page);

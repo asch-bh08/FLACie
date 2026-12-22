@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Now Playing, the lyrics' small cover, the song's menu and the bar show one cover: that of the copy that plays",
-   "web": null,
+   "web": "1z-one-cover at PC and phone size: bar, menu and lyrics show the same picture, 22 Dec",
    "phone": null
   },
   {
    "name": "Found why they differed, the choice of a tagged copy checked as a cause",
-   "web": null,
+   "web": "Read in the code: the web's covers all come from the key of the song that plays; the tagged copy is only used for the text in Info",
    "phone": null
   },
   {

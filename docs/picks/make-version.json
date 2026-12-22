@@ -1,0 +1,39 @@
+{
+ "id": "make-version",
+ "item": "3r1",
+ "title": "Make a version",
+ "question": "Slowed, sped up, more bass. In all five you hear it at once on the song that is playing, with no wait for a preview, and nothing is saved until you press Keep. The same on web and phone. Which one? Press play in each: there is sound.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Try it on the song playing",
+   "what": "The song keeps playing and turns into the version the moment you tap one. Nothing is made until you press Keep. Made for one hand: four big buttons under the cover.",
+   "mockup": "docs/mockups/make-version/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Turn it yourself",
+   "what": "Three sliders: speed, bass and room. You hear each one as you move it. The ready-made styles are small buttons that set the sliders for you.",
+   "mockup": "docs/mockups/make-version/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Swipe the cover",
+   "what": "Every version is a cover of its own, side by side. Swipe and it plays. The original is always the first one, so you can go back and forth to compare.",
+   "mockup": "docs/mockups/make-version/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Say it",
+   "what": "Type or tap how you want it: slower, more bass, dreamy. Each word is added on top of the last, and tapping one again takes it off.",
+   "mockup": "docs/mockups/make-version/d.html"
+  },
+  {
+   "key": "E",
+   "name": "A list on the song",
+   "what": "The versions stand in the song’s own menu as rows, each with Play and Keep beside it. The one playing has the moving bars. The plainest one.",
+   "mockup": "docs/mockups/make-version/e.html"
+  }
+ ],
+ "recommend": "A"
+}

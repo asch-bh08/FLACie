@@ -2,9 +2,9 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**827 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**815 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 63 % on the web, 58 % on the phone.
+Named in a test: 66 % on the web, 58 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -110,7 +110,7 @@ Part of: Home, See all of a row
 | lists / picks | press or drag | 1y-home |
 | Playlists | tap | 1y-home |
 | Quick picks | tap | 1z-home-dial-actions |
-| New picks | tap | - |
+| New picks | tap | 3v2-station-search |
 | no words: Select | tap | - |
 | Got it | tap | 1y-welcome |
 | no words: Pick | tap | - |
@@ -228,8 +228,8 @@ Part of: Radio from a song or artist
 | Back to Radio | open | - |
 | Playing / Play | tap | 1d-g2 |
 | Saved | open | 1h-queue |
-| Save as playlist | tap | - |
-| Only songs I have | tap | - |
+| Save as playlist | tap | 3v2-station-search |
+| Only songs I have | tap | 3v2-station-search |
 | no words: () => st = o | tap | - |
 
 ## Recent.razor
@@ -425,8 +425,8 @@ Part of: Explore
 |---|---|---|
 | Clear search | tap | 1n-search-typing |
 | Filters… / ( ActiveCount active) | tap | 1w-light |
-| Did you mean … ? | tap | - |
-| Remove filter … | tap | - |
+| Did you mean … ? | tap | 3v2-station-search |
+| Remove filter … | tap | 3v2-station-search |
 | Clear all | tap | 1z-fav-clear |
 | no words: Set (4 places) | tap | - |
 | Custom audio specs… / ( SpecCount ) | tap | - |
@@ -526,7 +526,7 @@ Part of: Error pages
 
 ## NowPlaying.razor
 
-Part of: Play, pause, next, previous, Seek, Full player, Lyrics, Up next, One or two columns
+Part of: Play, pause, next, previous, Seek, Playback speed, Sleep timer, Full player, Lyrics, Up next, One or two columns
 
 | Control | How | Test |
 |---|---|---|
@@ -558,8 +558,8 @@ Part of: Play, pause, next, previous, Seek, Full player, Lyrics, Up next, One or
 | no words: Show | tap | - |
 | Back to the cover (3 places) | tap | - |
 | Play from this line | tap | - |
-| Lyrics early | tap | - |
-| Lyrics late | tap | - |
+| Lyrics early | tap | 3v2-song-menu |
+| Lyrics late | tap | 3v2-song-menu |
 | Reset | tap | 1m-ipod |
 | Use it | tap | - |
 | Save these stations to Your stations | tap | - |
@@ -677,15 +677,6 @@ Part of: Playlist suggestions
 | Added / Add / to this playlist | tap | 1z-clear-buttons |
 | Refresh | tap | 1w-kit |
 
-## RatingMenu.razor
-
-Part of: Rate a song
-
-| Control | How | Test |
-|---|---|---|
-| no words: Rate | tap | - |
-| Clear the rating | tap | - |
-
 ## Recognise.razor
 
 Part of: What's this song?
@@ -725,7 +716,7 @@ Part of: Search
 
 | Control | How | Test |
 |---|---|---|
-| Did you mean … ? | tap | - |
+| Did you mean … ? | tap | 3v2-station-search |
 | no words: Pick Kind | tap | - |
 | … Playlist … (2 places) | open | common word |
 | song / songs / @onclick:stopPropagation title= / Pause (3 places) | tap | - |
@@ -810,16 +801,16 @@ Part of: Less like this, never pick, Song menu, The DJ and this song, Save the f
 | Create | send | 1q-dj |
 | New playlist name | set | 1q-dj |
 | Add to … | tap | 1w-a11y |
-| Go to artist … | tap | - |
-| Go to album … | tap | - |
+| Go to artist … | tap | 3v2-song-menu |
+| Go to album … | tap | 3v2-song-menu |
 | Start a radio from this | tap | 3l5-song-menu |
 | Song info › | tap | - |
 | Share | tap | 1x-new-look |
-| Save the file | tap | - |
+| Save the file | tap | 3v2-private-moves |
 | Make a version | tap | 1z-remix-studio |
 | Move to top | tap | 1z-playlist-undo |
-| Move up | tap | - |
-| Move down | tap | - |
+| Move up | tap | 3v2-private-moves |
+| Move down | tap | 3v2-private-moves |
 | Remove from playlist | tap | 1z-playlist-undo |
 | Not for me… › | tap | 1z-thumbs-down |
 | Less like this | tap | 1z-thumbs-down |
@@ -848,23 +839,6 @@ Part of: Even out volume
 | Even out volume | change | 1x-new-look |
 | Off | tap | common word |
 | Close | tap | common word |
-
-## SpeedSleep.razor
-
-Part of: Playback speed, Sleep timer
-
-| Control | How | Test |
-|---|---|---|
-| no words: Pick Speed | tap | - |
-| Add … minutes | tap | common word |
-| End of this song | tap | 1j-speed-sleep |
-| End of this album | tap | - |
-| … minutes | tap | common word |
-| Turn off | tap | 1j-speed-sleep |
-| Even out volume | change | 1x-new-look |
-| Off | tap | common word |
-| Back 10 seconds | tap | 1j-speed-sleep |
-| Forward 30 seconds | tap | - |
 
 ## StationAskCard.razor
 
@@ -921,7 +895,7 @@ Part of: Player at the top, Private session
 | Close | tap | common word |
 | Account Your details, password and devices | tap | - |
 | Player at the top … / A small chip by your account, no bar / Off: the bar; swipe it away for the chip | tap | 1z-bar-dock |
-| Private session … / On: what you play stays out of your history / Off: what you play shapes your mixes | tap | - |
+| Private session … / On: what you play stays out of your history / Off: what you play shapes your mixes | tap | 3v2-private-moves |
 | Sign out | tap | 1w-menus |
 
 ## TrackInfoPanel.razor
@@ -1266,8 +1240,8 @@ Part of: Server admin
 | https://host/lidarr | set | - |
 | Lidarr API key … | set | - |
 | Save downloads | tap | 1i-download-tags |
-| Move up | tap | - |
-| Move down | tap | - |
+| Move up | tap | 3v2-private-moves |
+| Move down | tap | 3v2-private-moves |
 | no words: Set Source | change | - |
 | your Jamendo client id | set | - |
 | Save open sources | tap | - |
@@ -2629,7 +2603,7 @@ Part of: Home screen widget
 |---|---|
 | tap | a tile pressed, or the way back to the wall: where it is now is where the other grows out of (before the page  |
 | the browser's Back | Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back |
-| keys (Escape) | the floating search box gets a band behind it once the page moves under it (the mood chips showed round it, ow |
+| keys (Escape) | (an open pop-up closes first: watchOutside) |
 | keys | keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while ty |
 | press or drag | / jumps to the search box; ? lists the shortcuts (a small dialog, Escape or a click outside closes it). Not wh |
 | keys (Escape, /, ?) | / jumps to the search box; ? lists the shortcuts (a small dialog, Escape or a click outside closes it). Not wh |

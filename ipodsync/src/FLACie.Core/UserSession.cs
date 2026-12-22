@@ -34,9 +34,31 @@ public sealed class UserSession
     public bool SignInRefused { get; private set; }
     public void MarkSignInRefused() { SignInRefused = true; Changed?.Invoke(); }
     /// <summary>A private session (owner, 17 Dec, 2c4): while on, what plays is kept out of the listening history and what FLACie learns from it. It ends
-    /// when turned off, or by itself after six hours, so it is never forgotten on.</summary>
-    public DateTime? PrivateUntil { get; private set; }
-    public void GoPrivate(bool on, DateTime? nowUtc = null) { PrivateUntil = on ? (nowUtc ?? DateTime.UtcNow).AddHours(6) : null; Changed?.Invoke(); }
+    /// when turned off, or by itself after six hours, so it is never forgotten on. Kept beside the saved library: a restarted server ended it unsaid (3v2, 22 Dec).</summary>
+    public DateTime? PrivateUntil
+    {
+        get
+        {
+            if (!privateRead) { privateRead = true; try { if (PrivateFile is { } f && File.Exists(f) && long.TryParse(File.ReadAllText(f), out var ticks)) privateUntil = new DateTime(ticks, DateTimeKind.Utc); } catch (Exception) { } }
+            return privateUntil;
+        }
+    }
+    DateTime? privateUntil; bool privateRead;
+    string? PrivateFile => CachePath is { } c ? Path.Combine(Path.GetDirectoryName(c)!, Id + ".private") : null;
+    public void GoPrivate(bool on, DateTime? nowUtc = null)
+    {
+        privateRead = true; privateUntil = on ? (nowUtc ?? DateTime.UtcNow).AddHours(6) : null;
+        try
+        {
+            if (PrivateFile is { } f)
+            {
+                if (privateUntil is { } until) { Directory.CreateDirectory(Path.GetDirectoryName(f)!); SafeFile.Write(f, until.Ticks.ToString()); }
+                else File.Delete(f);
+            }
+        }
+        catch (Exception) { }   // a full disk: it is on until the server restarts
+        Changed?.Invoke();
+    }
     public bool IsPrivate(DateTime? nowUtc = null) => PrivateUntil is { } until && (nowUtc ?? DateTime.UtcNow) < until;
     /// <summary>What Jellyfin counts this user has played (all apps), for the Quick picks. Empty for a NAS-only sign-in or until it has been read.</summary>
     public IReadOnlyList<JfPlay> PlayStats { get; private set; } = [];
@@ -669,6 +691,7 @@ public sealed class UserSession
     /// [again]: a repeat-one round, always another play (a start of the same song within a minute is otherwise taken as the same start).</summary>
     public bool RecordPlay(Track t, bool again = false)
     {
+        if (IsPrivate()) return false;
         var arr = Profile["history"] as JsonArray ?? (JsonArray)(Profile["history"] = new JsonArray());
         if (!again && arr.Count > 0 && arr[0] is JsonObject last && S(last, "p") == t.Path && Now() - (last["w"]?.GetValue<long>() ?? 0) < 60_000) return false;
         arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["w"] = Now() });
@@ -939,4 +962,15 @@ public sealed class UserSession
 
     public Track? ResolveEntry(PlaylistEntry e) => Library.Resolve(e.Path, e.Title, e.Artist) ?? Library.FindLoose(e.Title, e.Artist);
     public IReadOnlyList<Track> Resolve(IEnumerable<PlaylistEntry> entries) => entries.Select(ResolveEntry).OfType<Track>().ToList();
+
+    /// <summary>Which of the playlist's own entries row [i] of the songs shown is, or -1. The rows leave out songs not in this library, and a song in the list twice
+    /// is two rows: the second row is the second entry (3v2, 22 Dec: moving or removing it did that to the first).</summary>
+    public int EntryOfRow(Playlist p, IReadOnlyList<Track> shown, int i)
+    {
+        if (i < 0 || i >= shown.Count) return -1;
+        var copy = shown.Take(i).Count(t => t.Path == shown[i].Path); var at = -1;
+        for (var n = 0; n < p.Entries.Count; n++)
+            if (ResolveEntry(p.Entries[n])?.Path == shown[i].Path) { at = n; if (copy-- == 0) break; }
+        return at;
+    }
 }

@@ -147,9 +147,7 @@ else
     // the list shows only songs this library has; the playlist's own order also holds the ones it doesn't, so the move is made on the real entries
     void Move(FLACie.Core.Playlist p, IReadOnlyList<Track> tracks, int from, int to)
     {
-        int At(Track t) => p.Entries.FindIndex(e => e.Path == t.Path || (e.Title == t.Title && e.Artist == t.Artist));
-        if (from < 0 || to < 0 || from >= tracks.Count || to >= tracks.Count) return;
-        Session.MoveInPlaylist(p.Id, At(tracks[from]), At(tracks[to])); SaveProfile();
+        Session.MoveInPlaylist(p.Id, Session.EntryOfRow(p, tracks, from), Session.EntryOfRow(p, tracks, to)); SaveProfile();
     }
     readonly HashSet<string> asked = [];
     // a failed song of the import is tried again; its row follows the new job
@@ -177,7 +175,7 @@ else
     void Remove(FLACie.Core.Playlist p, IReadOnlyList<Track> tracks, int i)
     {
         var t = tracks[i];
-        var at = p.Entries.FindIndex(e => e.Path == t.Path || (e.Title == t.Title && e.Artist == t.Artist));
+        var at = Session.EntryOfRow(p, tracks, i);
         if (at < 0) return;
         var entry = p.Entries[at];
         Session.RemoveFromPlaylist(p.Id, at);

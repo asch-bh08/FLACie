@@ -75,9 +75,12 @@
     :root:not(.pref-calm) .tracks:hover > .track:not(:hover):not(:focus-within) { opacity: .93; }   /* (.86 left the quality tags at 4.0:1 in the light look, 4.2 in the dark; they need 4.5) */
     :root:not(.pref-calm) .track:hover .cover { scale: 1.13; rotate: -2.5deg; }
     :root:not(.pref-calm) .track:hover .track-text { translate: 5px 0; }
-    @keyframes mv-btn { from { opacity: .2; transform: translateX(18px) scale(.6); } }
-    :root:not(.pref-calm) .track:hover > :is(.icon-btn, .k-plus) { animation: mv-btn .46s var(--mv-spring) backwards; }
-    :root:not(.pref-calm) .track:hover > .k-plus { animation-delay: .04s; } :root:not(.pref-calm) .track:hover > .icon-btn:last-of-type { animation-delay: .08s; }
+    /* the icon in the button is what moves: with the button itself moving, a quick press on it missed for the first 0.1 s (3v2, 22 Dec) */
+    @keyframes mv-btn { from { transform: translateX(18px) scale(.6); } }
+    @keyframes mv-btn-in { from { opacity: .2; } }
+    :root:not(.pref-calm) .track:hover > :is(.icon-btn, .k-plus) { animation: mv-btn-in .46s var(--mv-spring) var(--mv-wait, 0s) backwards; }
+    :root:not(.pref-calm) .track:hover > :is(.icon-btn, .k-plus) > svg { animation: mv-btn .46s var(--mv-spring) var(--mv-wait, 0s) backwards; }
+    .track > .k-plus { --mv-wait: .04s; } .track > .icon-btn:last-of-type { --mv-wait: .08s; }
   }
 
   /* 8F, waiting: the circle of covers spins faster and faster ... */

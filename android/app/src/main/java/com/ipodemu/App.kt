@@ -99,8 +99,8 @@ class App : Application() {
         }
         ui.setLogin(prefs.loginMode)
         lyrics = com.ipodemu.library.LyricsProvider(this)
-        // fetch lyrics as each song starts, so they are ready (and cached) before Now Playing asks
-        player.onTrackStarted = { t -> userData.meta.putIfAbsent(t.path, t.title to t.artist); userData.recordPlay(t.path); warmAroundCurrent(); bg.launch { lyrics.get(t) }; plays.started(t, bg); ui.permissions?.playbackStarted() }
+        // fetch lyrics as each song starts, so they are ready (and cached) before Now Playing asks. A private session keeps songs out of Recently played too (3v2, 22 Dec)
+        player.onTrackStarted = { t -> userData.meta.putIfAbsent(t.path, t.title to t.artist); if (!com.ipodemu.playback.PrivateSession.on(prefs.privateUntil)) userData.recordPlay(t.path); warmAroundCurrent(); bg.launch { lyrics.get(t) }; plays.started(t, bg); ui.permissions?.playbackStarted() }
         // the seek bar's exact shape, measured from the sound as each song is heard (screen on or off)
         bg.launch { try { com.ipodemu.player.WaveAnalyzer.hear(this@App) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
         account = com.ipodemu.library.AccountSync(this)
@@ -126,7 +126,7 @@ class App : Application() {
             other(library.findSong(e.title, e.artist)) ?: other(library.findLoose(e.title, e.artist))
                 ?: library.songs().firstOrNull { it.title.equals(e.title, ignoreCase = true) && other(it) != null }
         }
-        player.onPlayEnded = { t, heard -> if (t.isMusic) userData.recordHeard(com.ipodemu.library.matchKey(t.title, t.artist), heard, t.durationMs / 1000.0); listened(com.ipodemu.library.ListenKind.PLAY, t, heard) }
+        player.onPlayEnded = { t, heard -> if (t.isMusic && !com.ipodemu.playback.PrivateSession.on(prefs.privateUntil)) userData.recordHeard(com.ipodemu.library.matchKey(t.title, t.artist), heard, t.durationMs / 1000.0); listened(com.ipodemu.library.ListenKind.PLAY, t, heard) }
         userData.onListen = { kind, path, playlist -> library.resolve(path, userData.meta[path])?.let { listened(kind, it, context = playlist) } }
         listenWriter.launch { sendListensSoon() }
         // playback problems go to FLACie Web once a minute when there are any (kept while there is no signal)

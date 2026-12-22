@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 // Starts a fake Jellyfin (mock-jellyfin.mjs) and FLACie Web pointed at it, then drives the real pages in Chromium.
 // Needs the .NET 9 SDK. Run: npm ci && npx playwright install chromium && npm test
@@ -16,7 +18,16 @@ const lane = (n: number) => ({ mock: first.MOCK_PORT + 20 * n, web: first.WEB_PO
 const mine = lane(Number(process.env.TEST_PARALLEL_INDEX || 0));
 if (process.env.TEST_PARALLEL_INDEX !== undefined)
   Object.assign(process.env, { MOCK_PORT: String(mine.mock), WEB_PORT: String(mine.web), FM_PORT: String(mine.fm), WHISPER_PORT: String(mine.whisper), SMOKE_DATA: mine.data });
-else process.env.SMOKE_LANES = String(LANES);   // for global-setup.ts
+else {
+  process.env.SMOKE_LANES = String(LANES);   // for global-setup.ts
+  // two stations made for one search (outside playlists are off here, so FLACie would make one): read as the server starts, so written before it (3v2-station-search)
+  const songs = (from: number) => ['Brass Monkeys', 'Cobalt Sky'].flatMap((Artist) => ['Harbour', 'Lantern', 'Velvet', 'Orbit'].flatMap((w) => Array.from({ length: 60 }, (_, i) => ({ Title: `${w} ${i + from}`, Artist, DurationMs: 0 }))));
+  const list = [{ Id: 'test-one', Name: 'Test Station One', Lists: 1, Songs: songs(1) }, { Id: 'test-two', Name: 'Test Station Two', Lists: 1, Songs: songs(2) }];
+  for (let n = 0; n < LANES; n++) {
+    const dir = path.join(__dirname, '.pub-smoke', lane(n).data); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'radio-stations.json'), JSON.stringify({ teststation: { At: new Date().toISOString(), List: list } }));
+  }
+}
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',

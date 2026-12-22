@@ -23,8 +23,17 @@ else
 {
 @* a slow glow in the cover's colours behind the whole of Home (owner, 12 Nov: "aliveness, vibeyness") *@
 <div class="home-aura" aria-hidden="true"><i></i><i></i><i></i></div>
+@* the cover itself behind the top of Home, fading out into the page (22 Dec, 3z7): the song playing, else the one played last, else the dial's pick, as on
+   the phone (PlayerUi.kt HomeCover). The one before stays under it until the new one has faded in *@
+@if (Backdrop() is { } shownArt)
+{
+    if (shownArt != backNow) { backWas = backNow; backNow = shownArt; }
+    <div class="home-cover" aria-hidden="true">
+        @foreach (var a in new[] { backWas, backNow }) { if (a is { Length: > 0 }) { <Cover @key="a" ArtKey="@a" Full="true" Class="@(a == backNow ? "in" : "out")" /> } }
+    </div>
+}
 <header class="home-hero" @ref="heroEl">
-    @* (3r4 and 3s7, 22 Dec: no greeting and no picture behind it; the half circle starts right under the top bar) *@
+    @* (3r4 and 3s7, 22 Dec: no greeting; the half circle starts right under the top bar) *@
     <h1 class="sr-only">Home</h1>
     @* not while the setup guide is up (owner, 6 Dec: "…") *@
     @if (!(Waiting || (shelves.Count == 0 && building)) && Lib.Songs.Count > 0 && !AdminGuide.Open(Session, Conf))
@@ -503,6 +512,11 @@ else
     }
 
     // the song in the middle when nothing is picked: the one in the player, or played last
+    string? backNow, backWas;
+    /// <summary>The cover behind the top of Home (3z7). A live station's logo is no cover: the song it plays, else nothing.</summary>
+    string? Backdrop() => (Player.Current is { } p && !(LiveRadio.IsLive(p) && ReferenceEquals(Shown(p), p)) ? Shown(p).ArtKey : null) is { Length: > 0 } now ? now
+        : LastPlayed?.ArtKey ?? chosenArt;
+
     Track? MiddleTrack() => sel is null ? Player.Current ?? LastPlayed : null;
     // what the half circle's big cover shows when it isn't its own pick: a random pick, or that song; one tap plays or pauses it
     Orbit.Item? Middle(bool bare) => sel is { FromDial: false } s ? new Orbit.Item(s.Key, s.ArtKey, s.Title, s.Sub, s.Play, Warm: s.Warm)
@@ -671,7 +685,7 @@ else
         if (!below && shelves.Count > 0) { await Task.Delay(120); below = true; StateHasChanged(); return; }
         if (Session is null) return;
         // the hero takes its colours from that cover, once per cover
-        var art = (chosenArt ?? LastPlayed?.ArtKey) is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;
+        var art = Backdrop() is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;
         if (art != heroFor) { heroFor = art; try { await Js.InvokeVoidAsync("flacie.npAccent", heroEl, art); } catch (Exception) { } }
         var slot = HomeBuilder.Slot(DateTime.UtcNow);
         if (slot != tasteSlot && Lib.Songs.Count > 0) { tasteSlot = slot; _ = LoadTasteAsync(); }

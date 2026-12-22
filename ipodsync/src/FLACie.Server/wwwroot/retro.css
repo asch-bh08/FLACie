@@ -735,7 +735,7 @@
   .dm-open { width: 44px; height: 76px; right: -14px; top: 26%; }
   .rm-keys button { min-width: 44px; min-height: 44px; }
   .dm-remote { aspect-ratio: 2.1; }
-  @container retro (max-width: 360px) { .dm-front { left: 6%; right: 6%; } }   /* the smallest phones: the five keys are 240 px, BASS BOOST hung over the edge (3t9) */
+  @container retro (max-width: 360px) { .dm-front { left: 4%; right: 6%; } .dm-keys { gap: 0; } .dm-keys button.bass { min-width: 46px; padding: 0 2px; } }   /* the smallest phones: the five keys are 240 px, BASS BOOST hung over the edge (3t9) */
   .dm-cd { min-height: 44px; }
   @container retro (aspect-ratio < 23 / 20) { .dm-player { top: 36%; } .dm-remote { width: min(80cqw, 38cqh); top: 62%; } }
   @container retro (aspect-ratio >= 23 / 20) and (max-height: 520px) {

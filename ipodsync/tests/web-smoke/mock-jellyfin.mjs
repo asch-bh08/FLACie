@@ -399,6 +399,8 @@ http
       if (itemM[1] === 'h6' && !flakyFailed) { flakyFailed = true; return json(res, 500, { error: 'hiccup' }); }
       return json(res, 200, labItem(songs.find((x) => x.Id === itemM[1])));
     }
+    // a song Jellyfin takes 4 s to say it doesn't have (3v2-carry-on)
+    if (/^\/Users\/u1\/Items\/slow-\d+$/.test(p)) { await new Promise((r) => setTimeout(r, 4000)); return json(res, 404, {}); }
     // any other song's own item, as Jellyfin answers it: with its streams (CD-quality FLAC, as in the library listing)
     const songM = /^\/Users\/u1\/Items\/(s\d+)$/.exec(p);
     if (songM && songs.some((x) => x.Id === songM[1])) {

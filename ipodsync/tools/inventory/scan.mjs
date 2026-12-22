@@ -150,6 +150,28 @@ export function server() {
   return { endpoints, jobs };
 }
 
+/** What no page or screen file shows: gestures and keys in the web's scripts, what Alexa understands, what the car's screen offers. */
+export function hidden() {
+  const EVENTS = { pointerdown: 'press or drag', touchstart: 'press or drag', wheel: 'wheel', keydown: 'keys', contextmenu: 'right click or hold', dblclick: 'double click', click: 'tap', dragstart: 'drag', popstate: "the browser's Back" };
+  const scripts = [], alexa = new Set(), car = [];
+  for (const f of WEB.flatMap((d) => files(d, ['.js'])).filter((x) => x.includes('/wwwroot/') && !/icons\.g/.test(x))) {
+    const s = read(f), lines = s.split('\n');
+    for (const m of s.matchAll(/([\w.]+)\??\.?addEventListener\(\s*["'](\w+)["']/g)) {
+      if (!EVENTS[m[2]]) continue;
+      const n = lineAt(s, m.index), said = []; const own = / \/\/ (.+)$/.exec(lines[n - 1]);
+      if (own) said.push(own[1]);
+      for (let k = n - 2, gone = 0; !said.length && k >= 0 && gone < 25; k--, gone++) if (/^\s*(\/\/|\*|\/\*)/.test(lines[k])) { let j = k; while (j > 0 && /^\s*(\/\/|\*|\/\*)/.test(lines[j - 1])) j--; said.push(lines.slice(j, k + 1).map((x) => x.replace(/^\s*[/*]+\s?/, '').replace(/\*\/\s*$/, '')).join(' ')); }
+      const keys = m[2] === 'keydown' ? [...new Set([...s.slice(m.index, m.index + 900).matchAll(/\bkey === (["'])(.+?)\1/g)].map((x) => (x[2] === ' ' ? 'Space' : x[2])))] : [];
+      scripts.push({ file: f, how: EVENTS[m[2]], keys, about: clean(said[0] ?? '').replace(/\((?:owner|queue)[^)]*\)?/gi, '').replace(/\s+/g, ' ').trim() });
+    }
+  }
+  for (const f of files('ipodsync/src', ['.cs', '.json'])) if (/alexa/i.test(f)) for (const m of read(f).matchAll(/"((?:AMAZON\.)?[A-Z][A-Za-z]+)Intent"/g)) alexa.add(m[1].replace('AMAZON.', '').replace(/([a-z])([A-Z])/g, '$1 $2'));
+  for (const f of files('android/app/src/main/java/com/ipodemu/playback', ['.kt'])) if (/\/(CarActions|CarRadio|CarDjMic|BrowseTree|AppBrowseSource)\.kt$/.test(f)) {
+    const s = bare(read(f)); for (const m of s.matchAll(/(?:_NAME = |\b(?:folder|node|item|row|Node|Entry|button|title)\([^"\n]{0,60}|title = |setDisplayName\()"([A-Z][^"]{2,60})"/g)) car.push(clean(m[1]));
+  }
+  return { scripts, alexa: [...alexa].sort(), car: [...new Set(car)] };
+}
+
 /** The text of every test, by kind: to say whether a control is named in one. */
 export function tests() {
   const of = (list) => list.map((f) => ({ name: path.basename(f).replace(/\.(spec\.ts|kt|cs|mjs)$/, ''), text: read(f) }));

@@ -6,7 +6,7 @@ Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit
 
 Named in a test: 64 % on the web, 58 % on the phone.
 
-Not in here: gestures and keys that live only in JavaScript, what Android Auto and Alexa show, and system parts such as the lock screen.
+At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
 # Web
 
@@ -2563,3 +2563,97 @@ Part of: Home screen widget
 | Background opacity | drag | - |
 | no words: SwitchRow | tap | - |
 | no words: at (2 places) | press or drag | - |
+
+# Gestures and keys in the web's scripts
+
+54 places. "What" is the note the code has above it, cut short.
+
+## flacie-pip.js
+
+| How | What |
+|---|---|
+| double click | the speaker steps through levels, its number on it; a double click is full, the wheel goes 5 at a time |
+| wheel | the speaker steps through levels, its number on it; a double click is full, the wheel goes 5 at a time |
+| tap | the speaker steps through levels, its number on it; a double click is full, the wheel goes 5 at a time |
+
+## flacie.js
+
+| How | What |
+|---|---|
+| tap | a tile pressed, or the way back to the wall: where it is now is where the other grows out of (before the page  |
+| the browser's Back | Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back |
+| keys (Escape) | the floating search box gets a band behind it once the page moves under it (the mood chips showed round it, ow |
+| keys | keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while ty |
+| press or drag | / jumps to the search box; ? lists the shortcuts (a small dialog, Escape or a click outside closes it). Not wh |
+| keys (Escape, /, ?) | / jumps to the search box; ? lists the shortcuts (a small dialog, Escape or a click outside closes it). Not wh |
+| press or drag | a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already han |
+| keys (Escape) | a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already han |
+| keys | any pop-up or dialog with a "tap outside to close" layer (button.scrim, .modal-scrim: the account menu, More,  |
+| press or drag | the phone player: a sideways swipe moves between Lyrics, the cover, Info and Up next (never skips the song) |
+| press or drag | - |
+| the browser's Back | the player slides away first, then the page changes ; at most 450 ms, then the page changes anyway |
+| keys | the keys the device uses are the device's alone: a focused button must not also click on Enter or Space, and t |
+| press or drag | the coast of a flick: slows down exponentially (350 ms), at most 40 rows in all, ends at a hair above standsti |
+| keys | letters typed before the page went live (carried over from the server-drawn box, see textBoxCarry) or while th |
+| press or drag | the screen's own points per screen pixel (the fit's zoom and the screen's scale), and the way the device lies  |
+| tap | the screen's own points per screen pixel (the fit's zoom and the screen's scale), and the way the device lies  |
+| press or drag | after the click that opened it has finished, or it would close at once |
+| keys | after the click that opened it has finished, or it would close at once |
+| press or drag | The Edit playlist page's rows, moved by their ≡ handle (as the phone's EditPlaylistScreen). Dragging only shif |
+| keys (ArrowUp) | - |
+| tap | a link into Retro: fetch first, then let Blazor move (in place) |
+| tap | The cover's double tap (3c1): the -10 s / +10 s tag shows at once, drawn here in the browser; the skip itself  |
+| press or drag | Press and hold Now Playing's cover: the song runs at 2x (the pitch kept) until the finger or mouse lets go, th |
+| tap | a finger that slides away (a swipe) is not a hold |
+| right click or hold | a long press on a phone opens the browser's picture menu: not on the cover |
+| press or drag | every volume slider: a press puts the level where it is pressed, then a drag moves it by the drag times the ga |
+| wheel | the wheel on any volume bar or the dial: 2% a notch, up to three times that when the wheel is spun fast (notch |
+| press or drag | a small press of the knob for each click (an animation of its own: no forced layout on every notch) |
+| wheel | - |
+| keys (Home, End) | - |
+| press or drag | Home's half circles on a phone-width browser (4 Dec, as the phone app): a sideways swipe on one side turns it  |
+| press or drag | a mouse resting on a cover makes it the big one (the ring holds still under the pointer; it turns that cover t |
+| tap | a drag is not a click: the cover under the pointer at its end is not picked |
+| keys (ArrowRight, ArrowDown, ArrowLeft, ArrowUp, Enter, Space) | a drag is not a click: the cover under the pointer at its end is not picked |
+| tap | it follows the button if the page moves under it, and goes when the button is pressed |
+
+## headphones.js
+
+| How | What |
+|---|---|
+| tap | the music carries on while the page is open; it pauses when a test starts |
+| keys | the music carries on while the page is open; it pauses when a test starts |
+
+## motion.js
+
+| How | What |
+|---|---|
+| press or drag | ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change  |
+| keys (Enter, Space) | ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change  |
+| tap | ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change  |
+
+## moves.js
+
+| How | What |
+|---|---|
+| press or drag | a wide row or card moves a little, a small button more: the edge moves about the same few pixels |
+| tap | a wide row or card moves a little, a small button more: the edge moves about the same few pixels |
+| tap | not while the page or a column is scrolling (3e4: covers sliding under a still mouse started a lean on every o |
+
+## retro.js
+
+| How | What |
+|---|---|
+| wheel | a knob or dial turned by the wheel (data-wheel) keeps the page from scrolling under it: Blazor's own wheel lis |
+| keys | (the key is sent cancelable and already cancelled, which the page's own shortcuts (flacie.js: the arrows seek  |
+| press or drag | (the key is sent cancelable and already cancelled, which the page's own shortcuts (flacie.js: the arrows seek  |
+| tap | (the key is sent cancelable and already cancelled, which the page's own shortcuts (flacie.js: the arrows seek  |
+| press or drag | a fader under a finger: its cap (a fifth of the slider's height, riding four of its own heights) goes to where |
+
+# Alexa understands
+
+Add To Playlist, Ask Dj, Ask How, Ask What, Ask Who, Ask Why, Cancel, Choose, Dislike, Help, Is It Ready, Like, Link, Loop Off, Loop On, Name, Navigate Home, Next, No, Pause, Play, Play Album, Play Artist, Play Last Download, Play Library, Play Playlist, Play Recent, Play Similar, Play Song, Previous, Repeat, Resume, Shuffle Off, Shuffle On, Start Over, Stop, Whats Downloading, Whats Playing, Yes
+
+# On the car's screen (Android Auto)
+
+Home, Playlists, Library, Albums, Artists, Liked songs, Recently played, Start radio from this song, Next station

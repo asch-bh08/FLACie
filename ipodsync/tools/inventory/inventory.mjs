@@ -4,7 +4,7 @@
 //   node ipodsync/tools/inventory/inventory.mjs --check   only says what is wrong; exit 1 if a page, screen, job or address is in no feature, or a proof is gone
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, files, web, phone, server, tests } from './scan.mjs';
+import { ROOT, files, hidden, web, phone, server, tests } from './scan.mjs';
 import { FEATURES, PARTS } from './features.mjs';
 
 const w = web(), p = phone(), s = server(), t = tests();
@@ -66,7 +66,7 @@ const n = (on, f) => all.filter((a) => a.on === on && f(a)).length, pct = (on) =
 
 let out = `# Every action in FLACie\n\nMade from the code by \`node ipodsync/tools/inventory/inventory.mjs\`: do not edit by hand, run it again.\n\n` +
   `**${n('web', () => true)} controls on the web, ${n('phone', () => true)} on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.\n\n` +
-  `Named in a test: ${pct('web')} % on the web, ${pct('phone')} % on the phone.\n\nNot in here: gestures and keys that live only in JavaScript, what Android Auto and Alexa show, and system parts such as the lock screen.\n`;
+  `Named in a test: ${pct('web')} % on the web, ${pct('phone')} % on the phone.\n\nAt the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.\n`;
 for (const on of ['web', 'phone']) {
   out += `\n# ${on === 'web' ? 'Web' : 'Phone'}\n`;
   for (const f of [...new Set(all.filter((a) => a.on === on).map((a) => a.file))]) {
@@ -77,6 +77,13 @@ for (const on of ['web', 'phone']) {
     for (const g of Object.values(group)) out += `| ${md(g.label)}${g.n > 1 ? ` (${g.n} places)` : ''} | ${g.how} | ${g.test.name ?? (g.test.only ? 'common word' : '-')} |\n`;
   }
 }
+const h = hidden();
+out += `\n# Gestures and keys in the web's scripts\n\n${h.scripts.length} places. "What" is the note the code has above it, cut short.\n`;
+for (const f of new Set(h.scripts.map((x) => x.file))) {
+  out += `\n## ${path.basename(f)}\n\n| How | What |\n|---|---|\n`;
+  for (const l of new Set(h.scripts.filter((x) => x.file === f).map((x) => `| ${x.how}${x.keys.length ? ` (${x.keys.join(', ')})` : ''} | ${md(x.about) || '-'} |`))) out += l + '\n';
+}
+out += `\n# Alexa understands\n\n${h.alexa.join(', ')}\n\n# On the car's screen (Android Auto)\n\n${h.car.map(md).join(', ')}\n`;
 fs.writeFileSync(path.join(ROOT, 'docs/ACTIONS.md'), out);
 
 const gap = rows.filter((r) => r.note.startsWith('partly: ') || ((!r.web || !r.phone) && !r.note.startsWith('by design')));

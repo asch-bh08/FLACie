@@ -2,13 +2,22 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**824 controls on the web, 847 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**826 controls on the web, 847 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 64 % on the web, 58 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
 # Web
+
+## PageGuard.razor
+
+Part of: Error pages
+
+| Control | How | Test |
+|---|---|---|
+| Try again | tap | - |
+| Go Home | open | - |
 
 ## Album.razor
 
@@ -525,7 +534,7 @@ Part of: Play, pause, next, previous, Seek, Full player, Lyrics, Up next, One or
 | no words: Player (4 places) | tap | - |
 | Repeat all / Repeat one / Repeat off (2 places) | tap | 1x-new-look |
 | Back 10 seconds | tap | 1j-speed-sleep |
-| Forward 10 seconds | tap | - |
+| Forward 10 seconds | tap | 1j-speed-sleep |
 | Lyrics (2 places) | tap | 1w-kit |
 | Visualisers (2 places) | tap | 1p-mobile-data |
 | Info (2 places) | tap | 1c-api |
@@ -839,7 +848,7 @@ Part of: Playback speed, Sleep timer
 | Even out volume | change | 1x-new-look |
 | Off | tap | common word |
 | Back 10 seconds | tap | 1j-speed-sleep |
-| Forward 30 seconds | tap | 1j-speed-sleep |
+| Forward 30 seconds | tap | - |
 
 ## StationAskCard.razor
 

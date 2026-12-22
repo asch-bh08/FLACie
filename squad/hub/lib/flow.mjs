@@ -94,7 +94,7 @@ export class Flow {
       if (!r.who || !up(s.d.accounts[r.who])) { r.who = (up(own) ? own : s.list.filter((a) => up(a) && s.online(a) && ['working', 'idle'].includes(a.state)).sort((x, y) => (x.usage?.fiveHour ?? 0) - (y.usage?.fiveHour ?? 0))[0])?.id ?? null; r.told = null; }
       const again = this.d.runs.find((x) => keyOf(x) === k && x.at > r.at && !['success', 'cancelled', ...BAD].includes(x.state));
       if (r.who && !again && (!r.told || (!r.again && now - r.told > RED))) (mine[r.who] ??= []).push(r);
-      add({ id: `red-${r.id}`, who: r.who, item: null, since: r.since, tests: r.failed, shared: !ownerOf(r.branch), text: `${r.name}: ${r.failed.length ? `${r.failed.length}${r.failed.length === 12 ? ' or more' : ''} failed` : 'failed'}${ownerOf(r.branch) ? '' : ', in the shared code'}.`, did: again ? 'Being tested again now.' : r.told ? 'Its chat is told to find the cause.' : null });
+      add({ id: `red-${r.id}`, who: r.who, item: null, since: r.since, tests: r.failed, shared: /^ui\//.test(r.branch), text: `${r.name}: ${r.failed.length ? `${r.failed.length}${r.failed.length === 12 ? ' or more' : ''} failed` : 'failed'}${/^ui\//.test(r.branch) ? ', in the shared code' : ''}.`, did: again ? 'Being tested again now.' : r.told ? 'Its chat is told to find the cause.' : null });
     }
     for (const [id, l] of Object.entries(mine)) {
       const a = s.d.accounts[id]; if (!s.online(a) || !['working', 'idle'].includes(a.state) || s.pending(a, 'prompt')) continue; // told when it is back

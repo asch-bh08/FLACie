@@ -7,6 +7,7 @@ type Edges = { top: number; bottom: number; left: number; right: number };
 const devices: [string, number, number, Edges][] = [
   ['iPhone', 393, 852, { top: 59, bottom: 34, left: 0, right: 0 }],
   ['iPhone on its side', 852, 393, { top: 0, bottom: 21, left: 59, right: 59 }],
+  ['big iPhone on its side', 956, 440, { top: 0, bottom: 21, left: 62, right: 62 }],
   ['iPad', 834, 1194, { top: 24, bottom: 20, left: 0, right: 0 }],
   ['iPad on its side', 1194, 834, { top: 24, bottom: 20, left: 0, right: 0 }],
 ];
@@ -51,6 +52,12 @@ for (const [name, width, height, edges] of devices) {
     await expect(page.locator('.ls')).toBeVisible();
     await page.waitForTimeout(900);
     for (const b of await covered(page, edges)) wrong.push(`full-screen player: ${b}`);
+    wrong.push(...await page.evaluate(() => {
+      const all = [...document.querySelectorAll('.ls-top button, .ls-transport button, .ls-dock button, .ls-actions button')].filter((e) => (e as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true } as any))
+        .map((e) => ({ n: e.getAttribute('aria-label') || e.className, b: e.getBoundingClientRect() })).filter(({ b }) => b.width > 2 && b.height > 2);
+      return all.flatMap((x, i) => all.slice(i + 1).filter((y) => x.b.left < y.b.right - 1 && y.b.left < x.b.right - 1 && x.b.top < y.b.bottom - 1 && y.b.top < x.b.bottom - 1).map((y) => `full-screen player: ${x.n} on ${y.n}`));
+    }));
+    if (width > height && height < 500) await page.screenshot({ path: `test-results/shots/${name.replace(/ /g, '-')}.jpg`, type: 'jpeg', quality: 85 });
     expect(wrong.join('\n')).toBe('');
   });
 }

@@ -99,8 +99,8 @@ await cli(async () => {
         await p.goto('/login'); await p.locator('#jf-form summary').click();
         await p.locator('#user').fill('tester'); await p.locator('#password').fill('pw');
         await p.locator('#jf-form button[type="submit"]').click(); await p.waitForURL((u) => !u.pathname.startsWith('/login')); await p.waitForLoadState('load');
-        const done = p.locator('.admin-guide').getByRole('button', { name: 'Done' });   // the first-run guide would cover Home
-        if (await done.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await done.click(); await sleep(500); }
+        // the first visit's guide and welcome would cover Home (4c0)
+        for (const [where, name, ms] of [['.admin-guide', 'Done', 4000], ['section.welcome', 'Got it', 2000]]) { const b = p.locator(where).getByRole('button', { name }); if (await b.waitFor({ timeout: ms }).then(() => true, () => false)) { await b.click(); await b.waitFor({ state: 'detached', timeout: 5000 }).catch(() => { }); } }
       }
       const r = await p.goto(page, { waitUntil: 'load' });
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
@@ -108,6 +108,11 @@ await cli(async () => {
       await sleep(1500);   // (the page's own opening motion)
       if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size === 'desktop') { await t.hover(); await p.waitForTimeout(500); } }
       if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200); }
+      // never a picture with the first visit's guide, welcome or tip in it (4c0): a tip goes by itself, the rest is an error
+      if (!/^\/(login|signin)\b/.test(page)) {
+        await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
+        for (const s of ['.admin-guide', 'section.welcome', '.djh-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
+      }
       let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }
       if (buf.length >= 1_000_000) throw new Refused('the picture is over 1 MB: leave out --full');
       fs.writeFileSync(out, buf);

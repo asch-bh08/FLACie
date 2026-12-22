@@ -78,7 +78,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await page.waitForTimeout(1500);   // (Home's rows settle)
     const tiles = row.locator('.radio-tile');
     expect(await tiles.count()).toBeGreaterThanOrEqual(1);
-    await expect(row.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/radio');
+    await expect(row.locator('.shelf-head a.see-all')).toHaveAttribute('href', '/radio');   // the title is the way in (3u2)
     await tiles.first().click();
     await expect(page.locator('.radio-station-head h1')).toBeVisible({ timeout: 30_000 });
   });

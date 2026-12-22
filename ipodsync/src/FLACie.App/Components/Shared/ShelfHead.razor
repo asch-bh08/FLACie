@@ -1,0 +1,22 @@
+@* The line above a shelf (3u2, pick A, 22 Dec): the title opens the whole list (a small arrow says so), one round Play at the end.
+   The arrows that scroll the row are not here: they sit on the covers (Arrows.razor, after the row). *@
+<div class="shelf-head">
+    <div>
+        <h2>@if (Href is not null) { <a class="see-all" href="@Href" title="@("See all: " + Name)">@ChildContent<Icon Name="chevron-right" Size="20" /></a> } else { @ChildContent }</h2>
+        @if (!string.IsNullOrEmpty(Sub)) { <small>@Sub</small> }
+    </div>
+    @if (OnPlay.HasDelegate)
+    {
+        <button class="k-btn-sm shelf-play @(Playing ? "is" : "")" data-np @onclick="OnPlay" aria-label="@((Playing ? "Pause " : "Play ") + Name)" title="@(Playing ? "Pause" : "Play all")"><Icon Name="@(Playing ? "pause" : "play")" Size="20" /></button>
+    }
+</div>
+@code {
+    /// <summary>The shelf's name, for the buttons' labels.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string? Sub { get; set; }
+    /// <summary>Where the title leads; null: a shelf with nothing more to see.</summary>
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public bool Playing { get; set; }
+    [Parameter] public EventCallback OnPlay { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

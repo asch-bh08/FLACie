@@ -19,7 +19,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
     await page.goto('/'); await page.waitForTimeout(2500);
-    const links = page.locator('section.shelf a.see-all');
+    const links = page.locator('section.shelf a.see-all:not([href="/radio"])');   // (Radio's title leads to the Radio page)
     const n = await links.count();
     expect(n, 'See all links on Home shelves').toBeGreaterThanOrEqual(2);
     const hrefs: string[] = [];

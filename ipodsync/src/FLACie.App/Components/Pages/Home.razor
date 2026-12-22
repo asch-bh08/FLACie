@@ -113,7 +113,7 @@ else
 @if (mood is null && Mixes() is { Count: > 0 } fy)
 {
     <section class="shelf mix-shelf" aria-label="Mixes for you">
-        <div class="shelf-head"><div><h2>Mixes for <i>you</i></h2><small>New every day, from what you play</small></div><span class="shelf-nav"><a class="k-btn-sm see-all" href="/all/mixes">See all</a><Arrows /></span></div>
+        <ShelfHead Name="Mixes for you" Sub="New every day, from what you play" Href="/all/mixes" Playing="@ShelfOn("Mixes for you")" OnPlay="@(() => PlayShelf(fy.SelectMany(m => m.Tracks), "Mixes for you"))">Mixes for <i>you</i></ShelfHead>
         <div class="row-scroll radio-row-tiles mix-row" role="group" aria-label="Mixes">
             @foreach (var mx in fy)
             {
@@ -129,12 +129,13 @@ else
                 </a>
             }
         </div>
+        <Arrows />
     </section>
 }
 @if (moods.Count > 0)
 {
     <section class="shelf mood-shelf" aria-label="Browse by mood">
-        <div class="shelf-head"><div><h2>Browse by <i>mood</i></h2></div><span class="shelf-nav"><Arrows /></span></div>
+        <ShelfHead Name="Browse by mood">Browse by <i>mood</i></ShelfHead>
         <div class="row-scroll mood-cards" role="group" aria-label="Moods">
             @for (var mi = 0; mi < moods.Count; mi++)
             {
@@ -147,13 +148,14 @@ else
                 </button>
             }
         </div>
+        <Arrows />
     </section>
 }
 @* Radio on Home (owner, 12 Dec, 0s/0t: "…"): the stations row, then the whole Radio page *@
 @if (Lib.Songs.Count > 0)
 {
     <section class="shelf radio-shelf" aria-label="Radio">
-        <div class="shelf-head"><div><h2><i>Radio</i></h2><small>Endless stations, and DAB radio near you</small></div><a class="k-btn-sm" href="/radio">See all</a></div>
+        <ShelfHead Name="Radio" Sub="Endless stations, and DAB radio near you" Href="/radio" Playing="@(radioShelf is not null && ShelfOn(radioShelf))" OnPlay="PlayRadioShelf"><i>Radio</i></ShelfHead>
         <div class="row-scroll radio-row-tiles" role="group" aria-label="Radio stations">
             @* your favourite live stations, then your most played, first in the row (owner, 14 Dec: "…") *@
             @foreach (var st in MyStations()) { <LiveStationCard Station="st" From="MyStations()" /> }
@@ -165,6 +167,7 @@ else
             }
             <a class="radio-tile" href="/radio" style="--rt-h:200"><span class="radio-cover"><span class="radio-tag">Live</span><span class="radio-cover-name">DAB radio</span></span></a>
         </div>
+        <Arrows />
     </section>
 }
 @if (mood is not null)
@@ -187,7 +190,7 @@ else
     @if (RepeatArtists is { Count: > 0 } reps)
     {
         <section class="shelf" aria-label="Artists on repeat">
-            <div class="shelf-head"><div><h2>Artists on <i>repeat</i></h2></div><span class="shelf-nav"><a class="k-btn-sm see-all" href="/all/artists">See all</a></span></div>
+            <ShelfHead Name="Artists on repeat" Href="/all/artists" Playing="@ShelfOn("Artists on repeat")" OnPlay="PlayRepeatArtists">Artists on <i>repeat</i></ShelfHead>
             <div class="row-scroll artist-bubbles">
                 @for (var ri = 0; ri < reps.Count; ri++)
                 {
@@ -197,6 +200,7 @@ else
                     <a class="artist-bubble @(on ? "playing" : "")" style="--i:@ri" href="/artist/@Uri.EscapeDataString(name)"><Cover ArtKey="@art" Class="round" /><span>@name</span></a>
                 }
             </div>
+            <Arrows />
         </section>
     }
     @* the rest of the shelves, after the ones Home puts at the top *@
@@ -302,13 +306,9 @@ else
     </text>;
     RenderFragment ShelfView(Shelf sh) => @<text>
         <section class="shelf" aria-label="@sh.Title">
-    <div class="shelf-head">
-        <div><h2>@Serif(sh.Title)</h2>@if (sh.Subtitle.Length > 0) { <small>@sh.Subtitle</small> }</div>
-        <span class="shelf-nav">
-            @if (sh.Tracks.Count > 0) { <button class="k-btn-sm shelf-play" data-np @onclick="() => PlayFull(sh.Tracks, 0, sh.Title)" aria-label="Play all" title="Play all"><Icon Name="play" Size="20" /></button> }
-            @if (sh.Id != "quick-picks") { <a class="k-btn-sm see-all" href="/all/@Uri.EscapeDataString(sh.Id)">See all</a><Arrows /> }
-        </span>
-    </div>
+    @{ var all = sh.Tracks.Count > 0 ? sh.Tracks : sh.Albums.SelectMany(g => g.Tracks).ToList(); }
+    <ShelfHead Name="@sh.Title" Sub="@sh.Subtitle" Href="@(sh.Id == "quick-picks" ? null : "/all/" + Uri.EscapeDataString(sh.Id))" Playing="@ShelfOn(sh.Title)"
+               OnPlay="@(all.Count > 0 ? EventCallback.Factory.Create(this, () => PlayShelf(all, sh.Title)) : default)">@Serif(sh.Title)</ShelfHead>
     @if (sh.Id == "quick-picks")
     {
         <ul class="pick-grid">
@@ -345,6 +345,7 @@ else
                 </button>
             }
         </div>
+        <Arrows />
     }
     else
     {
@@ -358,6 +359,7 @@ else
                 </a>
             }
         </div>
+        <Arrows />
     }
 </section>
     </text>;
@@ -370,6 +372,28 @@ else
     // the song's address, for flacie.js to fetch its start when the pointer rests on it (so it starts at once when pressed, not after the server's first byte)
     static string Warm(Track t) => "/stream?p=" + Uri.EscapeDataString(t.Path);
     async Task PlayFull(IReadOnlyList<Track> list, int index, string? context) { await Player.Play(list, index, context, listenContext: "home"); Player.RequestFullScreen(); }
+    // a shelf's one round Play (3u2): the whole row, one after another; pressed again while it plays, it pauses
+    bool ShelfOn(string name) => Player.Playing && Player.Context == name;
+    async Task PlayShelf(IEnumerable<Track> songs, string name)
+    {
+        if (Player.Context == name && Player.Current is not null) { Player.Toggle(); return; }
+        if (songs.DistinctBy(t => t.Path).ToList() is { Count: > 0 } list) await PlayFull(list, 0, name);
+    }
+    Task PlayRepeatArtists() => PlayShelf(Lib.Songs.Where(t => RepeatArtists.Any(a => t.Artist.Contains(a.Name, StringComparison.OrdinalIgnoreCase))).OrderBy(_ => Random.Shared.Next()).Take(100), "Artists on repeat");
+    /// <summary>What the Radio shelf's Play started, so its button can show Pause.</summary>
+    string? radioShelf;
+    async Task PlayRadioShelf()
+    {
+        if (radioShelf is not null && Player.Context == radioShelf && Player.Current is not null) { Player.Toggle(); return; }
+        if (MyStations() is { Count: > 0 } mine) { radioShelf = "DAB radio"; await PlayFull(mine.Select(LiveRadio.AsTrack).ToList(), 0, radioShelf); return; }
+        // the first station of the row that has songs: its made station when ready, else the library's own songs of that kind; none: the Radio page
+        foreach (var s in RadioSeeds())
+            if (StationSongs(s) is { Count: > 0 } q) { radioShelf = StationName(s); await PlayFull(q, 0, radioShelf); return; }
+        Nav.NavigateTo("/radio");
+    }
+    static string StationName(string s) => (s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s) + " Radio";
+    IReadOnlyList<Track> StationSongs(string s) => AppHost.Radio?.Peek(s) is { Count: > 0 } st && RadioStations.Queue(st[0].Songs.Take(40), (a, b) => Lib.Find(a, b), false) is { Count: > 0 } q ? q
+        : Lib.Songs.Where(t => t.Genre.Equals(s, StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(s, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => Random.Shared.Next()).Take(40).ToList();
     async Task ShuffleFull(IReadOnlyList<Track> list, string? context) { await Player.ShuffleAll(list, context, listenContext: "home"); Player.RequestFullScreen(); }
 
     // a title in the serif with its last word in italics ("Listen <i>again</i>")

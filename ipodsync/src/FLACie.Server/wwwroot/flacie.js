@@ -1553,6 +1553,14 @@ window.flacie = (() => {
     // the full-screen player is a history entry, so the browser's Back button closes it
     // the arrows in a shelf heading scroll the row below it, a page at a time
     scrollRow(btn, dir) { const row = btn.closest(".shelf")?.querySelector(".row-scroll"); if (row) row.scrollBy({ left: dir * row.clientWidth * 0.85, behavior: "smooth" }); },
+    // the arrows on a shelf's covers (3u2): at the middle of the first cover, and only the ways there is more row to see
+    shelfArrows(shelf) {
+      const ar = shelf?.querySelector(":scope > .arrows"), row = ar?.previousElementSibling; if (!row) return;
+      const card = row.querySelector(".cover, .radio-cover, .mood-tile") || row.firstElementChild; if (!card) return;
+      const c = card.getBoundingClientRect(), s = shelf.getBoundingClientRect(), left = row.scrollLeft, most = row.scrollWidth - row.clientWidth;
+      ar.style.top = Math.round(c.top - s.top + c.height / 2) + "px";
+      ar.firstElementChild.disabled = left < 8; ar.lastElementChild.disabled = left > most - 8;
+    },
     // the phone player: a sideways swipe moves between Lyrics, the cover, Info and Up next (never skips the song)
     paneSwipe(el, ref) {
       if (!el || el._swipe) return; el._swipe = true;
@@ -4008,3 +4016,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
+
+// the shelf arrows are placed when a mouse or a key comes to a shelf, and again as its row moves (nothing runs while Home just stands there)
+{
+  const at = e => { const s = e.target.closest?.(".shelf"); if (s) window.flacie?.shelfArrows?.(s); };
+  let last = null;
+  document.addEventListener("pointerover", e => { if (e.pointerType !== "mouse") return; const s = e.target.closest?.(".shelf"); if (s !== last) { last = s; at(e); } }, { passive: true });
+  document.addEventListener("focusin", at);
+  const mouse = matchMedia("(hover: hover) and (pointer: fine)");
+  document.addEventListener("scroll", e => { if (mouse.matches && e.target.classList?.contains("row-scroll")) at(e); }, { capture: true, passive: true });
+}

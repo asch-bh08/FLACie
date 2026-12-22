@@ -36,7 +36,7 @@ test('at a limit: tracked work is pushed before "limit" is reported, new files a
   fs.writeFileSync(path.join(wt, 'a.txt'), 'changed'); fs.writeFileSync(path.join(wt, 'new.txt'), 'x'); a.st.item = '3u7';
   await a.start('LIMIT'); await until(() => a.st.state === 'limit');
   assert.equal(g(path.join(d, 'remote'), 'show', 'squad/a1:a.txt'), 'changed'); assert.throws(() => g(path.join(d, 'remote'), 'show', 'squad/a1:new.txt')); assert.ok(ev.some(e => /1 new files/.test(e.text)));
-  assert.equal(await a.start('go'), false); assert.equal(a.child, null);
+  assert.equal(await a.start(), false); assert.equal(a.child, null);
   skew = 3 * 3600e3; await a.tick(); await until(() => a.st.state === 'idle' && /limit has reset/.test(a.st.lastText)); assert.equal(a.st.item, null); await a.stop();
 });
 test('one at a time: a reset account waits for the hub', async () => {
@@ -88,10 +88,10 @@ test('a weekly pace holds new turns only while ahead of the line', async () => {
   a.st.usage.weekly = 40; await a.tick(); assert.equal(sent.length, 0); assert.equal((await r.command({ type: 'nudge', account: a.a.id, text: 'go' })).ok, true); assert.equal(sent.length, 0);
   now = t0 + 4 * h; await a.tick(); assert.equal(sent.length, 1); now = t0 + 11 * h; a.st.usage.weekly = 99; assert.equal(a.ahead(), false);
 });
-test('an account that hangs for 90 minutes is restarted, a slow build is left alone', async () => {
+test('an account that hangs for an hour is restarted, a slow build is left alone', async () => {
   const { cfg } = setup(); const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), t0 = Date.parse('2026-12-22T00:00:00Z'); let now = t0, killed = 0; a.now = () => now; const sent = [];
   a.prompt = t => sent.push(t); a.kill = async () => { killed++; a.child = null; a.busy = false; }; a.child = {}; a.busy = true; a.turnAt = t0; a.st.wanted = true; a.st.state = 'working'; a.st.lastActivity = new Date(t0).toISOString();
-  now = t0 + 80 * 60000; await a.tick(); assert.equal(killed, 0); now = t0 + 91 * 60000; await a.tick(); assert.equal(killed, 1); assert.match(sent[0], /nothing happened for 90 minutes/);
+  now = t0 + 55 * 60000; await a.tick(); assert.equal(killed, 0); now = t0 + 61 * 60000; await a.tick(); assert.equal(killed, 1); assert.match(sent[0], /nothing happened for an hour/);
 });
 test('the chat: says and tools kept in order with numbers, secrets hidden, pages by number', async () => {
   const { cfg } = setup(); const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), id = a.a.id; const say = t => ({ type: 'assistant', message: { content: [{ type: 'text', text: t }] } });
@@ -130,4 +130,23 @@ test("the owner's screenshots are saved beside the account's own and the message
   r.call = async (m, u) => { asked.push(u); return u.includes(gone) ? { ok: false } : { ok: true, headers: new Map([['content-type', 'image/png']]), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };
   const t = await r.ownerPics(`Look:\n- {owner-pic:${id}}\n- {owner-pic:${gone}}\n- {owner-pic:../../x}`, a), f = /- (\S+\.png)/.exec(t)[1];
   assert.deepEqual([...fs.readFileSync(f)], [1, 2, 3]); assert.ok(path.resolve(f).startsWith(path.resolve(d))); assert.match(t, /could not be fetched/); assert.match(t, /\{owner-pic:\.\.\/\.\.\/x\}/); assert.equal(asked.length, 2);
+});
+
+test('progress: the last own commit and the proven parts; automatic saves and claims do not count', async () => {
+  const { cfg, wt, g } = setup(), r = new Runner(cfg), a = r.accounts.get('a1'); a.st.item = '3u7'; const at = Number(g(wt, 'log', '-1', '--format=%ct')) * 1000;
+  fs.mkdirSync(path.join(wt, 'docs/tasks'), { recursive: true }); fs.writeFileSync(path.join(wt, 'docs/tasks/3u7.json'), JSON.stringify({ parts: [{ name: 'x', web: 'seen' }, { name: 'y' }] }));
+  for (const m of ['WIP a1: stopped', 'NOW: a1 claim 3u7']) execFileSync('git', ['commit', '-q', '--allow-empty', '-m', m], { cwd: wt, env: { ...process.env, GIT_COMMITTER_DATE: '2030-01-01T00:00:00Z' } });
+  await r.progress(); assert.deepEqual(a.work, { at, item: '3u7', of: 2, web: 1, phone: 0 });
+});
+test('GitHub runs: only the PC with the list reads them, and what failed is named, without line numbers or noise', async () => {
+  const { cfg } = setup(); const plain = new Runner(cfg); await plain.readRuns(); assert.equal(plain.runs, undefined);
+  const gh = async (...a) => ({ ok: true, out: a[0] === 'run' ? JSON.stringify({ jobs: [{ databaseId: 5, name: 'browser 7', conclusion: 'failure' }, { databaseId: 6, name: 'build', conclusion: 'success' }, { databaseId: 7, name: 'walk', conclusion: 'failure' }] }) : JSON.stringify(a[1].includes('/5/') ? [{ annotation_level: 'failure', title: '', message: 'Process completed with exit code 1.' }, { annotation_level: 'warning', title: 'w', message: 'old node' }, { annotation_level: 'failure', title: 'a.spec.ts:91:5 › opens', message: 'Error' }, { annotation_level: 'failure', title: 'a.spec.ts:91:5 › opens', message: 'Retry' }] : []) });
+  assert.deepEqual(await plain.failedNames(gh, 1), ['a.spec.ts › opens', 'the job "walk"']);
+});
+
+test('a message to a chat at its limit is kept over a restart of the runner and comes first after the reset', async () => {
+  const { cfg } = setup(); let now = Date.now(); const a = mk(cfg, { now: () => now }); a.st.state = 'limit'; a.st.wanted = true; a.st.usage.resetsAt = new Date(now + 3600e3).toISOString();
+  assert.equal(await a.start('build 4b1'), true); assert.equal(await a.start('and 4b2'), true); assert.equal(await a.start('Carry on with the board.'), false); assert.equal(a.child, null);
+  const b = mk(cfg, { now: () => now }), got = []; assert.equal(b.st.state, 'limit'); b.prompt = t => got.push(t); await b.tick(); assert.equal(got.length, 0); now += 2 * 3600e3; await b.tick();
+  assert.equal(got.length, 1); assert.match(got[0], /build 4b1[^]*and 4b2/); assert.equal(b.st.later, undefined); await b.tick(); assert.equal(got.filter(t => /4b1/.test(t)).length, 1);
 });

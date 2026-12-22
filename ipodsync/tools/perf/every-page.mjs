@@ -1,5 +1,6 @@
 // Every page and the everyday actions of FLACie Web, two builds side by side, on a computer's size and a phone's (3y8). Linux; local mock server only.
-//   node every-page.mjs --before <publish dir> --after <publish dir> [--rounds 3] [--items 13000] [--sizes desktop,phone] [--only regex] [--out every-page.json]
+//   node every-page.mjs --before <publish dir> --after <publish dir> [--rounds 3] [--items 13000] [--sizes desktop,phone] [--only regex] [--part 1/4|actions] [--out every-page.json]
+// --part takes a quarter of the pages, or only the actions, so several machines can share the work (every-page.workflow.yml beside this file).
 // Each round: a new mock, an empty data folder and a new browser; the builds take turns. A page: when the server answers, when its biggest thing is drawn,
 // how much of the time the browser is busy and how many frames are late while it is scrolled (4x slower PC). An action: from the press, timed inside the
 // page, to what it is for. Middle values are printed; WORSE = more than 10 % and more than the spread of the rounds.
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const DIRS = { before: arg('before'), after: arg('after') }, ROUNDS = +arg('rounds', 3), ITEMS = +arg('items', 13000), OUT = arg('out', 'every-page.json'), only = new RegExp(arg('only', '.'), 'i');
+const DIRS = { before: arg('before'), after: arg('after') }, ROUNDS = +arg('rounds', 3), ITEMS = +arg('items', 13000), OUT = arg('out', 'every-page.json'), only = new RegExp(arg('only', '.'), 'i'), PART = arg('part', ''), [NTH, OF] = PART.split('/').map(Number);
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
 const MP = 8297, WP = 5391, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
@@ -48,15 +49,16 @@ async function round(which, n, size) {
       'Search, empty': '/search', 'Search, results': '/search?q=song%205', Charts: '/charts', Radio: '/radio', 'Radio station': '/radio/station/Chill', Stations: '/stations', Devices: '/devices', Jam: '/jam', 'Listen together': '/together', Settings: '/settings', Account: '/account', Downloads: '/downloads', Import: '/import',
       'Server admin': '/admin', Dashboard: '/dashboard', 'Audio test': '/headphones', 'Car mode': '/car', Retro: '/retro' };
     const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value])); await cdp.send('Performance.enable');
-    for (const [name, url] of Object.entries(PAGES)) await attempt(name, async () => {
+    for (const [name, url] of Object.entries(PAGES).filter((_, i) => PART !== 'actions' && (!OF || i % OF === NTH - 1))) await attempt(name, async () => {
       if (!url) throw new Error('no such link'); const a = [], b = [];
-      for (let i = 0; i < 4; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); } }
+      for (let i = 0; i < 3; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); } }
       put(which, K(`${name}: server answers (ms)`), median(a)); put(which, K(`${name}: drawn (ms)`), median(b));
       if (await page.evaluate(() => document.documentElement.scrollHeight - innerHeight) < 300) return;
       await sleep(800); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const m = await met();
-      const f = await page.evaluate(() => new Promise((ok) => { let last = performance.now(), slow = 0, all = 0; const end = last + 3000; const go = (t) => { const d = t - last; last = t; all++; if (d > 50) slow++; scrollBy(0, 24); t < end ? requestAnimationFrame(go) : ok(slow / all * 100); }; requestAnimationFrame(go); }));
-      const e = await met(); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); put(which, K(`${name}: scrolling, browser busy (%)`), (e.TaskDuration - m.TaskDuration) / 3 * 100); put(which, K(`${name}: scrolling, late frames (%)`), f);
+      const f = await page.evaluate(() => new Promise((ok) => { let last = performance.now(), slow = 0, all = 0; const end = last + 2000; const go = (t) => { const d = t - last; last = t; all++; if (d > 50) slow++; scrollBy(0, 24); t < end ? requestAnimationFrame(go) : ok(slow / all * 100); }; requestAnimationFrame(go); }));
+      const e = await met(); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); put(which, K(`${name}: scrolling, browser busy (%)`), (e.TaskDuration - m.TaskDuration) / 2 * 100); put(which, K(`${name}: scrolling, late frames (%)`), f);
     });
+    if (OF) return;
     // the actions, a few times each; what is pressed and what must then be there exist in both builds
     const act = async (name, times, before, press, goal) => attempt(name, async () => { const t = []; for (let i = 0; i < times; i++) { await before(i); t.push(await page.evaluate(([p, g, i]) => window.__time(new Function('i', p).bind(null, i), new Function('i', 'return ' + g).bind(null, i)), [press, goal, i])); await sleep(900); } if (t.every((x) => x == null)) throw new Error('never happened'); put(which, K(name), median(t)); });
     const at = (u) => async () => { await page.goto(WEB + u); await sleep(2200); };
@@ -76,4 +78,5 @@ async function round(which, n, size) {
 for (const size of arg('sizes', 'desktop,phone').split(',')) for (let i = 0; i < ROUNDS; i++) for (const w of (i % 2 ? ['after', 'before'] : ['before', 'after']).filter((x) => DIRS[x])) { const t = Date.now(); try { await round(w, i + 1, size); } catch (e) { console.log(`${w} ${i + 1} ${size} FAILED ${String(e.message).split('\n')[0]}`); } console.log(`${w} round ${i + 1} ${size}: ${((Date.now() - t) / 1000).toFixed(0)} s`); fs.writeFileSync(OUT, JSON.stringify(got, null, 1)); }
 const f = (v) => v == null ? '-' : v >= 20 ? Math.round(v) : v.toFixed(1), c = (a) => a ? `${f(median(a))} (${f(Math.min(...a))}..${f(Math.max(...a))})` : '-';
 for (const k of new Set([...Object.keys(got.before), ...Object.keys(got.after)])) { const b = got.before[k], a = got.after[k], worse = a && b && median(a) > median(b) * 1.1 && median(a) - median(b) > 3 && Math.min(...a) > median(b); console.log(`ROW | ${k} | ${c(b)} | ${c(a)} |${worse ? ' WORSE' : ''}`); }
+if (process.env.GITHUB_ACTIONS) { const m = (a) => a ? [median(a), Math.min(...a), Math.max(...a)].map((x) => +x.toFixed(1)).join(' ') : '-'; console.log(`::notice title=every-page ${arg('sizes', '')} ${PART}::${[...new Set([...Object.keys(got.before), ...Object.keys(got.after)])].map((k) => `${k} ¦ ${m(got.before[k])} ¦ ${m(got.after[k])}`).join('%0A').replace(/%(?!0A)/g, '%25')}`); }
 process.exit(0);

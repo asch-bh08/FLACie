@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3y7** [DONE: docs/BENCHMARKS.md, measured on GitHub's machines 22 Dec] (owner, 22 Dec ~10:08): So: Before/after benchmarks: loading times and resource use, web and phone, old version against new
 - [x] **3l4** [DONE: by a1, 651d3b081 live on the web 22 Dec 09:34 and 9eae33ba0 in beta b149.110; test 3l4-plain-lyrics] (owner, 21 Dec ~11:39): So: What Is Love (7" Mix) used to have timed lyrics; now they show as plain words (scrolling, no highlight, a different font). Probably the new 3k3 'wrong timing' check marked it wrong by mistake. Bring its timed lyrics back, and the plain-words look must not differ this much.
 - [x] **3t5** [DONE: by a1, 8dc6ff5a3 live on the web 22 Dec 09:34 (test 1z-search-keyboard); phone in beta b149.110, emulator check] (owner, 21 Dec ~21:06): So: Search: pressing search/enter hides the keyboard so results show; the top result stays visible even with the keyboard up.
 - [x] **3t8** [DONE: by a1, fb96acbd1 live on the web 22 Dec 09:34 (test 1z-early-tap); phone in beta b149.110, emulator check] (owner, 21 Dec ~21:06): So: The profile/account button sometimes doesn't respond.

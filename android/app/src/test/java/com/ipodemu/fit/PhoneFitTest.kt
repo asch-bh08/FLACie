@@ -84,6 +84,7 @@ class PhoneFitTest {
                 "devices" to { go(Screen.Devices) },
                 "together" to { go(Screen.Together()) },
                 "settings" to { go(Screen.Settings) },
+                "audio test" to { go(Screen.Headphones) },
                 "account" to { go(Screen.Account) },
                 "downloads" to { go(Screen.Downloads) },
                 "np" to { go(Screen.Home); FitHooks.nav?.nowPlaying = true },

@@ -64,6 +64,16 @@ const go = {
   // the picture at the top opened; Devices at its foot
   menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
+  // Audio test (3u0): as it opens; two checks answered; one being asked; one of "All tests" playing
+  audiotest: async () => { await go.settings(); await tap(/^Audio test$/, 300, 2050, true); },
+  audiodone: async () => {
+    const said = async (w) => { if (!await waitUi((n) => has(n, w), 10000, 800)) fail(w); };
+    await go.audiotest(); await tap(/^Left and right$/); await tap(/^Left$/); await tap(/^Right$/); await said('Left and right are correct'); await said('1 of 4 done');
+    await tap(/^The middle$/); await tap(/^Left$/); await said('Louder on the left: check the balance and the fit'); await said('2 of 4 done');
+    await tap(/^High sounds$/); await said('You hear past 20 kHz: better than most people');   // nobody taps: the end of the climb is an answer
+  },
+  audioask: async () => { await go.audiotest(); await tap(/^Deep sounds$/); },
+  audioplay: async () => { await go.audiotest(); await tap(/^Bass$/, 300, 1700, true); await tap(/^Kick drum loop$/, 300, 1900, true); },
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);

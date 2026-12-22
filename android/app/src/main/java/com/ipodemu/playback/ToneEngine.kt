@@ -30,6 +30,8 @@ class ToneEngine {
         data class Tone(val hz: Double, val wave: Wave, val chan: Chan) : Mode
         data class Sweep(val from: Double, val to: Double, val secs: Double, val chan: Chan) : Mode
         data class Steps(val list: List<Double>, val chan: Chan) : Mode
+        /** One tone climbing through the list without a break, [secs] on each (the Deep and High checks). */
+        data class Climb(val list: List<Double>, val secs: Double) : Mode
         data class Noise(val pink: Boolean, val chan: Chan) : Mode
         data object Alternate : Mode
         data object Kick : Mode
@@ -55,6 +57,8 @@ class ToneEngine {
     var nowHz by mutableStateOf(0.0); private set
     /** Where a 3D test puts the sound, -1..1 across and -1..1 front (+) to back (-); null when not a 3D test. */
     var spot by mutableStateOf<Pair<Float, Float>?>(null); private set
+    /** The sound now as [BANDS] bars, 0..1, low to high (20 Hz to 40 kHz): the picture at the foot of Audio test. */
+    var bars by mutableStateOf(FloatArray(0)); private set
     val playing: Boolean get() = thread != null
 
     @Volatile var level = 0.12f
@@ -63,9 +67,10 @@ class ToneEngine {
     @Volatile private var thread: Thread? = null
     @Volatile private var wantStop = false
 
-    fun start(mode: Mode) {
+    /** [onEnd]: the sound ran to its own end (not stopped); called on the audio thread. */
+    fun start(mode: Mode, onEnd: () -> Unit = {}) {
         stop(); wantStop = false
-        val t = Thread { run(mode) }.also { it.isDaemon = true; it.name = "tone-engine" }
+        val t = Thread { run(mode, onEnd) }.also { it.isDaemon = true; it.name = "tone-engine" }
         thread = t; t.start()
     }
 
@@ -73,7 +78,7 @@ class ToneEngine {
         val t = thread ?: return
         wantStop = true
         try { t.join(400) } catch (_: InterruptedException) { }
-        thread = null; status = "Stopped"; nowHz = 0.0; spot = null
+        thread = null; status = "Stopped"; nowHz = 0.0; spot = null; bars = FloatArray(0)
     }
 
     /** Update the tone of a running Tone mode without restarting it (the slider). */
@@ -82,7 +87,7 @@ class ToneEngine {
 
     // ---- the audio thread ----
 
-    private fun run(mode: Mode) {
+    private fun run(mode: Mode, onEnd: () -> Unit) {
         val sr = 96000   // so tones up to 44 kHz can exist; the phone's output may still cut them lower
         val frames = 1024
         val buf = ShortArray(frames * 2)
@@ -92,6 +97,7 @@ class ToneEngine {
             .setBufferSizeInBytes(max(AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT), frames * 4 * 2))
             .setTransferMode(AudioTrack.MODE_STREAM).build()
         val g = Gen(sr, mode)
+        val seen = FloatArray(4096); var at = 0
         liveHz = (mode as? Mode.Tone)?.hz ?: 0.0
         track.play()
         var fade = 0f; var out = 1f; var lastUi = 0L
@@ -104,19 +110,20 @@ class ToneEngine {
                     fade = if (out > 0f) min(1f, fade + 1f / (0.05f * sr)) else max(0f, fade - 1f / (0.06f * sr))
                     g.next(this)
                     val k = masterG * fade
+                    seen[at] = (if (abs(g.l) > abs(g.r)) g.l else g.r) * fade; at = (at + 1) % seen.size
                     buf[2 * i] = (g.l * k * 32767f).coerceIn(-32767f, 32767f).toInt().toShort()
                     buf[2 * i + 1] = (g.r * k * 32767f).coerceIn(-32767f, 32767f).toInt().toShort()
                 }
                 track.write(buf, 0, buf.size)
                 val now = System.currentTimeMillis()
-                if (now - lastUi > 100) { lastUi = now; status = g.status; nowHz = g.hz; spot = g.spot }
+                if (now - lastUi > 100) { lastUi = now; status = g.status; nowHz = g.hz; spot = g.spot; bars = spectrum(seen, at, sr) }
                 if (wantStop && fade <= 0f) break
                 if (g.finished) { wantStop = true }
             }
         } finally {
             try { track.stop() } catch (_: Exception) { }
             track.release()
-            if (thread === Thread.currentThread()) { thread = null; status = if (g.finished) "Finished" else "Stopped"; nowHz = 0.0; spot = null }
+            if (thread === Thread.currentThread()) { thread = null; status = if (g.finished) "Finished" else "Stopped"; nowHz = 0.0; spot = null; bars = FloatArray(0); if (g.finished) onEnd() }
         }
     }
 
@@ -172,6 +179,10 @@ class ToneEngine {
                     val a = (min(1.0, tt / 0.05) * min(1.0, max(0.0, (1.95 - tt) / 0.25))).toFloat().coerceAtLeast(0f)
                     hz = f; status = "${fmtHz(f)}  (${idx + 1} of ${mode.list.size}): do you hear it, and is it steady?"
                     phase += f / sr; place(sin(2 * PI * phase).toFloat() * a * safe(f), mode.chan)
+                }
+                is Mode.Climb -> {
+                    val idx = (t / mode.secs).toInt(); if (idx >= mode.list.size) { finished = true; l = 0f; r = 0f; return }
+                    val f = mode.list[idx]; hz = f; status = fmtHz(f); phase += f / sr; place(sin(2 * PI * phase).toFloat() * safe(f), Chan.LR)
                 }
                 is Mode.Noise -> { status = if (mode.pink) "Pink noise" else "White noise"; place(if (mode.pink) pink() else white() * 0.6f, mode.chan) }
                 Mode.Alternate -> {
@@ -279,6 +290,17 @@ class ToneEngine {
     }
 
     companion object {
+        const val BANDS = 36
+        const val BAND_LOW = 20.0
+        const val BAND_HIGH = 40000.0
+        private val HANN = FloatArray(4096) { (0.5 - 0.5 * cos(2 * PI * it / 4096)).toFloat() }
+        /** How strong each band is in the last samples ([at]: the oldest one), on a 60 dB scale. One Goertzel filter a band. */
+        fun spectrum(x: FloatArray, at: Int, sr: Int): FloatArray = FloatArray(BANDS) { b ->
+            val f = BAND_LOW * (BAND_HIGH / BAND_LOW).pow((b + 0.5) / BANDS); val c = 2 * cos(2 * PI * f / sr); var s1 = 0.0; var s2 = 0.0
+            for (i in x.indices) { val s0 = x[(at + i) % x.size] * HANN[i * 4096 / x.size] + c * s1 - s2; s2 = s1; s1 = s0 }
+            val amp = kotlin.math.sqrt(max(0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) * 4 / x.size
+            (1 + 20 * kotlin.math.log10(amp + 1e-9) / 60).toFloat().coerceIn(0f, 1f)
+        }
         private val GROOVE = doubleArrayOf(41.2, 41.2, 49.0, 55.0, 41.2, 61.7, 55.0, 49.0)
         private val CHIME = doubleArrayOf(523.3, 659.3, 784.0, 1046.5, 1318.5, 1568.0, 2093.0, 2637.0)
         // a one-pole low-pass at about 220 Hz for the groove's bass (48 kHz; close enough at 44.1)

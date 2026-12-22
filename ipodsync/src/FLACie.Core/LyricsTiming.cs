@@ -9,7 +9,7 @@ namespace FLACie.Core;
 public static class LyricsTiming
 {
     /// <summary>One press of "Lyrics early" / "Lyrics late".</summary>
-    public const long NudgeStepMs = 500;
+    public const long NudgeStepMs = 100;
     /// <summary>The furthest a nudge goes either way.</summary>
     public const long NudgeMaxMs = 10_000;
     /// <summary>Another version timed closer than this is the same timing.</summary>

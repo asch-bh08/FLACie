@@ -109,7 +109,14 @@ export class Account {
     this.st.wanted = true; this.short = 0;
     if (this.st.state === 'limit' && !this.resetPassed()) { if (text && !/^Carry on with the board/.test(text)) { (this.st.later ??= []).push(String(text)); this.st.later = this.st.later.slice(-20); this.save(); this.say('at its limit: the message is kept and comes first after the reset'); return true; } this.say('at its limit: starts by itself at the reset'); return false; }
     if (!this.child && !await this.checkLogin()) { this.say('not signed in yet'); return false; }
-    this.prompt(`${text ?? this.firstPrompt()}${this.where()}`); return true;
+    this.prompt(`${text ?? this.firstPrompt()}${this.where()}${this.behind()}${this.timeCheck()}`); return true;
+  }
+  /** Everyone builds on the newest shared code (4b7): said when a chat's branch is well behind it. */
+  behind() { return this.work?.behind > 15 ? `\n\nYour branch is ${this.work.behind} commits behind origin/ui/living-sleeve: merge it before you build or test.` : ''; }
+  /** Once a day the first chat of each account looks for the tool that would save the most time and usage (4b9). `"daily": true` in the config. */
+  timeCheck() {
+    if (!this.a.daily || this.now() - (Date.parse(this.st.timeCheckAt ?? '') || 0) < 22 * 36e5) return ''; this.st.timeCheckAt = iso(this.now()); this.save();
+    return '\n\nThe daily time check is due: at your next break between two pieces of work, follow .claude/skills/save-time/SKILL.md (45 minutes at most), then carry on.';
   }
   /** Which PCs are on, from the Hub's last answer. */
   where() { return this.live ? `\n\n${this.live} Plan by that: heavy work (Gradle, emulators, Playwright) only on a PC that is on, else GitHub's machines (squad/test/check.mjs).` : '';
@@ -382,8 +389,14 @@ export class Runner {
     await Promise.all([...this.accounts.values()].map(async a => {
       const g = await run('git', ['log', '-1', '--no-merges', '--first-parent', '--invert-grep', '--grep=^WIP ', '--grep=^NOW', '--grep=^Queue', '--format=%ct'], { cwd: a.a.worktree, timeout: 10000 }), item = a.st.item; let t = null;
       if (/^[\w-]{1,12}$/.test(item ?? '')) try { t = JSON.parse(fs.readFileSync(path.join(a.a.worktree, 'docs/tasks', `${item}.json`), 'utf8')).parts; } catch { /* no checklist yet */ }
-      a.work = { at: Number(g.out.trim()) * 1000 || null, item, ...(Array.isArray(t) ? { of: t.length, web: t.filter(p => p.web).length, phone: t.filter(p => p.phone).length } : {}) };
+      const b = await run('git', ['rev-list', '--count', 'HEAD..origin/ui/living-sleeve'], { cwd: a.a.worktree, timeout: 10000 });
+      a.work = { at: Number(g.out.trim()) * 1000 || null, item, ...(Number(b.out.trim()) ? { behind: Number(b.out.trim()) } : {}), ...(Array.isArray(t) ? { of: t.length, web: t.filter(p => p.web).length, phone: t.filter(p => p.phone).length } : {}) };
     }));
+  }
+  /** Old build folders and releases go by themselves, twice a day (4b7): squad/setup/keep.mjs. */
+  async tidy() {
+    const f = path.join(this.cfg.mainRepo ?? '', 'squad/setup/keep.mjs'); if (!this.cfg.mainRepo || !fs.existsSync(f)) return;
+    const r = await run(process.execPath, [f], { cwd: this.cfg.mainRepo, timeout: 600000 }); console.log(`${iso()} tidy: ${oneLine(r.out.trim().split('\n').at(-1) || r.err, 160)}`);
   }
   /** The test runs on GitHub, every 2 minutes, with the names of what failed. Only on the PC that keeps the list. */
   async readRuns() {
@@ -477,7 +490,7 @@ export class Runner {
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
     this.machine = new Machine(this.cfg.host, () => [...this.accounts.values()].filter(a => a.child?.pid).map(a => [a.a.id, a.child.pid])); this.machine.start();
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);
-    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
+    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
     const bye = async () => { this.watch([]); this.machine.stop(); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
     process.on('SIGINT', bye); process.on('SIGTERM', bye);
   }

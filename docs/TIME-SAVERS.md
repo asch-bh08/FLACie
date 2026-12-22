@@ -1,0 +1,8 @@
+# Time savers
+
+One line per tool or automation built by the daily time check (`.claude/skills/save-time`, 4b9). Before and after are measured. No commands, names or private words here.
+
+| Day | Who | What wasted time | What was built | Before | After |
+|---|---|---|---|---|---|
+| 22 Dec | main | A chat sat waiting for tests, often in plain sleep | Rule: never wait, the runner brings the answer; one command checks a small change on a fast PC | 14 h a day over two chats | to be measured 23 Dec |
+| 22 Dec | main | One phone emulator at a time per PC | Each run gets its own emulator, up to 4 on a fast PC | 1 at a time | 3 at once, two pictures in 95 s |

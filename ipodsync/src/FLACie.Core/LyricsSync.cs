@@ -198,6 +198,20 @@ public static class LyricsSync
     public static string Key(string w) => new([.. w.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant)]);
 }
 
+public static class LyricsShown
+{
+    /// <summary>[l] as it is shown anywhere but on the lyrics page itself (the mini player, Retro): in this recording's own time, moved by the person's nudge;
+    /// plain words when the song doesn't follow them (3z5: these places left the timing out).</summary>
+    public static Lyrics? Shown(this ILyricsTiming? timing, UserSession s, Track t, Lyrics? l, long nudge)
+    {
+        if (l is not { Synced: true } || LiveRadio.IsLive(t)) return l;
+        var shift = nudge;
+        if (timing?.Wrong(t) == true) { if (timing.Fitted(s, t, l) is { Synced: true } fit) l = fit; else return l with { Synced = false }; }
+        else shift += timing?.OffsetFor(s, t, l, played: true) ?? 0;
+        return shift == 0 ? l : l with { Lines = [.. l.Lines.Select(x => x.TimeMs < 0 ? x : x with { TimeMs = Math.Max(0, x.TimeMs + shift) })], Words = null };
+    }
+}
+
 /// <summary>Works out and keeps how far each song's lyrics are off its recording (the server's LyricsSyncService); the web player and the phone show
 /// lyrics moved by it.</summary>
 public interface ILyricsTiming

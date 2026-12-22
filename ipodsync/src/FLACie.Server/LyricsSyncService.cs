@@ -133,7 +133,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3
             || await Hear(mp3, TimeSpan.FromMinutes(10), language) is not { } heard)
         { if (Known(t) is null) Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }   // an older answer is better than none
-        var r = LyricsLineUp.Find(lines, heard, t.DurationMs);
+        var r = LyricsLineUp.Find(l.Lines, heard, t.DurationMs);
         var late = LyricsTiming.RunsPastEnd(lines, t.DurationMs);
         var offset = r.Sure && r.Stretches.Count == 1 && Math.Abs(r.Stretches[0].OffsetMs) >= 250 ? r.Stretches[0].OffsetMs : 0;
         var parts = r.Sure && r.Stretches.Count > 1;

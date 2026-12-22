@@ -51,4 +51,30 @@ public class LyricsLineUpTests
     [InlineData(null, "la la la|oh oh oh|hey hey")]
     [InlineData(null, "")]
     public void TheListenerIsToldTheSongsLanguage(string? code, string lines) => Assert.Equal(code, LyricsSync.Language(lines.Split('|')));
+
+    [Fact]
+    public void ARestMovesWithItsStretch()
+    {
+        var song = Song(4); song.Insert(12, new(song[11].TimeMs + 2000, ""));
+        var r = LyricsLineUp.Find(song, [.. song.Where(l => l.Text.Length > 0).SelectMany(l => Sing(l, l.TimeMs - 1100))], 200_000);
+        Assert.Equal(song.Count, r.Lines.Count); Assert.Equal("", r.Lines[12].Text); Assert.Equal(song[12].TimeMs - 1100, r.Lines[12].TimeMs); Assert.Equal(song.Count - 1, r.Of);
+    }
+
+    sealed class Timing(long offset, bool wrong, Lyrics? fitted) : ILyricsTiming
+    {
+        public long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false) => offset;
+        public bool Wrong(Track t) => wrong;
+        public Lyrics? Fitted(UserSession s, Track t, Lyrics l) => fitted;
+        public event Action<string>? Done { add { } remove { } }
+    }
+
+    [Fact]
+    public void TheMiniPlayerAndRetroShowTheLinesWhereTheyAreSung()
+    {
+        var l = new Lyrics([new(1000, "one"), new(5000, "two")], true, "x"); var t = new Track("/a", "a", "b", "c", "b", 1, 1, 60_000, 2000, null, 0, TrackSource.Local);
+        Assert.Equal([1500L, 5500L], new Timing(400, false, null).Shown(null!, t, l, 100)!.Lines.Select(x => x.TimeMs));
+        Assert.False(new Timing(0, true, null).Shown(null!, t, l, 0)!.Synced);
+        Assert.Equal(7100, new Timing(0, true, new([new(7000, "one")], true, "x")).Shown(null!, t, l, 100)!.Lines[0].TimeMs);
+        Assert.Equal([1100L, 5100L], ((ILyricsTiming?)null).Shown(null!, t, l, 100)!.Lines.Select(x => x.TimeMs));
+    }
 }

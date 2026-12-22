@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **3y7** (owner, 22 Dec ~10:08): So: Before/after benchmarks: loading times and resource use, web and phone, old version against new
 - [ ] **3y6** (owner, 22 Dec ~09:22): So: Take the owner's old messages and prompts out of the public repo's whole history; repo stays public
 - [ ] **3y5** (owner, 22 Dec ~00:25): So: Hub: Jarvis answers with context and says when something is done and by whom; a chat app for every account; a real 3D Brain; nothing private on GitHub; better pages
 - [ ] **3y4** (owner, 21 Dec ~23:55): So: Hub shows each machine's CPU, memory, GPU, storage and what uses it, per machine and account; go-ahead for a cloud session used wisely (no account is cloud only); tune the PCs for the night

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3s6** [DONE: by a2, The DJ button's new look, web live, phone in the next beta] (owner, 21 Dec ~21:00): So: Floating DJ helper: improve it a lot, … there and easy; press-and-hold for options including turning it off.
 - [x] **3s7** [DONE: by a2, Home uses the whole screen, web live, phone in the next beta] (owner, 21 Dec ~21:00): So: Home: improve it; use space better: the app feels like it isn't full screen (wasted space), 'like a phone in GTA, not real life'.
 - [x] **3r4** [DONE: by a2, Home's half circle of picks is live on the web and in the phone app (next beta)] (owner, 21 Dec ~20:56): So: Home's circle selector (dial) needs a big rethink (needn't be a circle); phone doesn't fit, Home is wasted on it, hard to just play music; keep it simple; no small text above big text.
 - [x] **3y7** [DONE: docs/BENCHMARKS.md, measured on GitHub's machines 22 Dec] (owner, 22 Dec ~10:08): So: Before/after benchmarks: loading times and resource use, web and phone, old version against new

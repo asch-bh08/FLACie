@@ -80,7 +80,11 @@ export function find(nodes, s, opts = {}) {
 export const tapAt = (x, y) => sh(`input tap ${x} ${y}`);
 export function tapNode(n) { tapAt(n.cx, n.cy); }
 export function tapText(s, opts) { const n = find(dump(), s, opts); if (!n) return false; tapNode(n); return true; }
-export function typeText(s) { sh(`input text '${s.replace(/ /g, '%s')}'`); }
+export function typeText(s) {
+  sh(`input text '${s.replace(/ /g, '%s')}'`);
+  // a slow emulator still types when the command is back: an address cut short is another server (22 Dec), so it is waited for
+  if (/^https?:/.test(s)) for (let i = 0; i < 12; i++) { if ((dump() || []).some((n) => (n.text || label(n) || '').includes(s))) return; sh('sleep 0.4'); }
+}
 export const key = (k) => sh(`input keyevent ${k}`);
 export function shot(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

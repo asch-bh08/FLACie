@@ -36,7 +36,7 @@ for (let i = 0; i < 4 && !typed; i++) {
 }
 if (!typed) fail('the server address in its box');
 key('KEYCODE_BACK'); await sleep(500);
-await tap(/^Sign in with Quick Connect$/, 20000);
+await tap(/^(Continue: )?Sign in with Quick Connect$/, 20000);
 
 const DAD = { Authorization: 'MediaBrowser Client="test", Device="test", DeviceId="dad", Version="1", Token="mock-token-dad"', 'content-type': 'application/json' };
 const jam = async (q = '') => (await fetch(`${MOCK}/__jam${q}`)).json(), dad = (what, body = {}) => fetch(`${MOCK}/SyncPlay/${what}`, { method: 'POST', headers: DAD, body: JSON.stringify(body) });

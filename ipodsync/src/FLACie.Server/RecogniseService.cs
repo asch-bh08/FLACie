@@ -9,7 +9,7 @@ namespace FLACie.Server;
 /// (<see cref="FingerprintStore"/>, ~860 MB on disk for 14,400 songs, read where needed) is rebuilt as songs are added. A clip (any format ffmpeg reads: the phone's and the
 /// browser's recordings) is matched against it: the song and where in it, or, when no match is sure, the best guesses.
 /// </summary>
-public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, ILogger<RecogniseService> log)
+public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, ILogger<RecogniseService> log, PlaybackActivity activity)
 {
     readonly string dir = Path.Combine(paths.Root, "fingerprints");
     // version 3's songs and index (7 Dec); the first version's ("songs", "index.fp") answer until every song has been done again, then go
@@ -61,6 +61,8 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         {
             var f = Path.Combine(SongsDir, FileName(t.Path));
             if (Done(f)) continue;
+            // each one is a whole file read from Jellyfin and decoded: never while a song is playing (it read straight through them, 22 Dec, 1g-burst)
+            await activity.WaitIdleAsync(TimeSpan.FromSeconds(3), CancellationToken.None);
             var hashes = await HashesOf(latest ?? s, t);
             using (var w = new BinaryWriter(File.Create(f))) { w.Write(t.Path); var b = FingerprintStore.Pack(hashes ?? []); w.Write(b.Length); w.Write(b); }
             if (hashes is null or { Count: 0 })

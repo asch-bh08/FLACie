@@ -16,7 +16,7 @@ async function signIn(page: Page) {
 }
 
 for (const w of [1280, 360, 320]) {
-  test(`page buttons: Play, Shuffle, Radio, Share, More at ${w}`, async ({ page }) => {
+  test(`page buttons: Play, Shuffle, Share, More at ${w}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     await signIn(page);
     await page.goto('/albums');
@@ -26,11 +26,12 @@ for (const w of [1280, 360, 320]) {
     const row = page.locator('.page-buttons');
     await expect(row.getByRole('button', { name: 'More' })).toBeVisible({ timeout: 20_000 });
     const names = await row.locator(':scope > button, :scope > .pb-more > button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-    expect(names).toEqual(['Play', 'Shuffle', 'Radio', 'Share', 'More']);
+    expect(names).toEqual(['Play', 'Shuffle', 'Share', 'More']);
     const out = await row.locator('button').evaluateAll((els, vw) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > vw || r.left < 0); }).map((e) => e.getAttribute('aria-label')), w);
     expect(out).toEqual([]);
     await row.getByRole('button', { name: 'More' }).click();
     await expect(page.locator('.pb-menu')).toBeVisible();
     await expect(page.locator('.pb-menu').getByRole('menuitem', { name: 'Share' })).toHaveCount(0);
+    await expect(page.locator('.pb-menu').getByRole('menuitem', { name: /Radio/ })).toHaveCount(1);   // Radio is in More, with what it does (3m2)
   });
 }

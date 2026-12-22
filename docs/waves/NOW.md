@@ -3,3 +3,4 @@
 
 a2 | 3t3 | Landing 3t3 and 3u8 (phone), 3v2 early tap (App.razor body tag); now 3v2 PHONE sweep: OfflineUi.kt, ExploreUi.kt, DjPages.kt | since 22 Dec 18:48
 a1 | 3h2 | a2: squad/a1 is IN on the shared branch (3t1, 3u0 phone, 3s5, 3r1, 3r2): merge it, don't build those again. Now group 2: Jam in line 3h2, covers 3g4 (ArtCache), other device's strip 3k1; web deploy | since 22 Dec 19:17
+a3 | 3r6 | Landing squad/a3, then the look on the web: 3r6, 3r3, 3t9 (retro), 3h3a (Now Playing background): NowPlaying.razor, app css, web motion | since 22 Dec 20:21

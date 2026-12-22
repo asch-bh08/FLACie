@@ -81,7 +81,7 @@ async function main() {
 
   // Radio, from the Library (3r8); its row of live stations, then the whole wall
   await tapWord(/^Library$/, 1900); await sleep(2000); let way = null;
-  for (let i = 0; i < 8 && !way; i++) { way = (dump() ?? []).find((x) => /^Radio(,|$)/.test(label(x)) && x.cy > 250 && x.cy < 1850); if (!way) { sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
+  for (let i = 0; i < 8 && !way; i++) { way = (dump() ?? []).find((x) => /^Stations from your music/.test(label(x)) && x.cy > 250 && x.cy < 1850); if (!way) { sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
   check('the Library has Radio (3s5)', !!way); shot(path.join(SHOTS, '0-library.png')); if (way) tapNode(way); await sleep(5000); step('1-radio');
   check('Radio has the live stations', texts().includes('Live stations'));
   check('See all opens the wall', await tapWord(/^See all \d+$/)); await sleep(3500); step('2-wall');

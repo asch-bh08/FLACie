@@ -175,7 +175,7 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
             Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(scheme.top, scheme.bottom), endY = if (modern) size.height * 0.55f else Float.POSITIVE_INFINITY)) }.let { if (mode == 1) it else it.safeArea() }) {
                 CompositionLocalProvider(LocalPlayerNav provides nav) { PlayerHost(nav) }
                 StationAskCard(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
-                SnackHost(ui, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp))
+                SnackHost(ui, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp), covered = nav.sheet != null || nav.nameDialog != null || ui.pickerOpen || ui.devicesOpen)
                 InviteBanner(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
                 PlaylistShareHost()
                 BackHandler(enabled = !ui.pickerOpen && nav.stack.size == 1 && nav.top == Screen.Home && !nav.nowPlaying && nav.sheet == null && nav.nameDialog == null) { activity.moveTaskToBack(true) }

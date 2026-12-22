@@ -650,15 +650,26 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // on a short screen the title is smaller, then one line (NowPlayingFit), so the controls below stay on screen
             val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
             SText(title, family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(fit.layout == NowPlayingFit.Layout.WIDE, screenH, t.title), fit.titleSp, if (fit.layout == NowPlayingFit.Layout.WIDE) 52f else 34f), weight = FontWeight.Normal, maxLines = if (t.title.length > SleeveText.LONG_TITLE) maxOf(fit.titleLines, 3) else fit.titleLines, spacing = -.01f, lineHeight = .98f)
+            // what is going on: a short message, or a station's ad break while it lasts, said by the chip under the artist; on a short screen with no
+            // chips the break takes the artist's line, as the way back to the station must be there (3s5 A)
+            val wide = fit.layout == NowPlayingFit.Layout.WIDE; val chips = fit.chips || wide
+            val said = app.ui.snack?.takeIf { it.quiet }; val away = snap.breakOn != null || snap.advertsOn != null
+            val onMain = Color(DesignColour.readableOn(p.main.value.toArgb()))
+            val breakChip: @Composable () -> Unit = {
+                snap.breakOn?.let { SaysChip((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(it), Glyph.RADIO, p.main.value, onMain, "Back", "Back to the radio") { app.player.backToRadio() } }
+                    ?: SaysChip("Ad break", Glyph.RADIO, p.main.value, onMain, "Play a song", "Play a song instead") { app.player.askCover() }
+            }
+            SayingSpot(chips)
             // the artist has this line to itself (owner, 21 Dec, 3t2)
-            SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
+            if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
             }, size = 15.5f, weight = FontWeight.Bold)
             // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
-            val wide = fit.layout == NowPlayingFit.Layout.WIDE
-            if (live) {
+            if (chips && said != null) SaysChip(said.text, said.glyph, if (said.warn) Kit.amber else p.main.value, if (said.warn) Kit.onAmber else onMain)
+            else if (chips && away) breakChip()
+            else if (live) {
                 // live: the station's quality ("AAC 127 kbps"), never a file's format or "Streaming"
                 if (fit.chips || wide) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q -> QualityMark(AnnotatedString(q), p.tone.value, p.toneFg.value) }
             } else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
@@ -877,9 +888,6 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
             onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
         // live radio: a LIVE tag on the cover (owner, 13 Dec)
         if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTag(Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
-        // an ad break, said in the picture itself, as on the web (owner, 17 Dec, 1y2): back to the station, or on its adverts your song again
-        val foot = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp).padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 10.dp).widthIn(max = side - 24.dp)
-        snap.breakOn?.let { CoverBreak(it, snap.breakEnding, true, foot) { app.player.backToRadio() } } ?: snap.advertsOn?.let { CoverBreak(it, false, false, foot) { app.player.askCover() } }
         // where Listen picked the song up: said in words on the cover's foot (no height of its own, so nothing below moves); a press goes back there
         if (carried != null && snap.breakOn == null) Row(
             Modifier.align(Alignment.BottomCenter).lively().padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 12.dp)

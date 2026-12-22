@@ -113,6 +113,7 @@ if (both) {
     await pick('Move it to the other side'); check('it moves to the left', !!dj() && dj().cx < 540 && x0 > 540, `${x0} -> ${dj()?.cx}`);
     await hold(); await pick('Hide it for now'); check('hidden', !dj()); await pick('Undo'); check('Undo has it back', !!dj());
     if (dj()) { await hold(); await pick('Move it to the other side'); }
+    if (dj()) { await hold(); await pick('Turn it off'); check('turned off it is gone', !dj()); await pick('Undo'); check('Undo turns it on again', !!dj()); }
   }
 }
 // 9. the line above a shelf (3u2): the title opens the list, its one Play plays the row and turns into Pause, a second press pauses
@@ -129,6 +130,16 @@ if (both) {
   if (t) { tapNode(t); await sleep(2500); h = await dumpSure(); }
   check('the title opens the list', !!t && !h.some((x) => /^(Play|Pause) (Radio|Mixes for you)$/.test(x.desc || ''))); shot(S('9-shelf-open'));
   sh('input keyevent KEYCODE_BACK'); await sleep(1500); for (let i = 0; i < 10; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
+}
+// 9b. Artists on repeat, See all (3u3): a picture for the eye, the artists must be round
+{
+  let more = null; for (let i = 0; i < 16 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && x.clickable && x.cy > 300 && x.cy < 1800); if (!more) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
+  if (more) {
+    tapNode(more); await sleep(3000); h = await dumpSure();
+    check('Artists on repeat: See all opens', h.some((x) => /artists? you play most/.test(label(x)))); shot(S('9b-artists'));
+    sh('input keyevent KEYCODE_BACK'); await sleep(1500);
+  } else check('Artists on repeat is on Home', false);
+  for (let i = 0; i < 12; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
 // 10. where everything lives (3r8): the picture opens only your account; Import is in the Library, Jam and Car mode in Devices, the rest in Settings
 {

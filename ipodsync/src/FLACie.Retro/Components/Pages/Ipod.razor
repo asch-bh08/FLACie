@@ -454,6 +454,20 @@ else
         return $"/desk/disc/{release}";
     }
 
+    [Inject] IServiceProvider Services { get; set; } = default!;
+    ILyricsTiming? deskTiming; bool timingHooked;
+    /// <summary>The server just put a song's lines where they are sung: the ones on the desk and the screen are read again (3z5).</summary>
+    void DeskTimed(string _) => InvokeAsync(async () =>
+    {
+        if (Player.Current is not { } t || deskLyricsFor != t.Path) return;
+        try
+        {
+            var l = deskTiming.Shown(Session, t, await LyricsSvc.GetAsync(t, Session.Jellyfin), LyricsSvc.Nudge(t));
+            if (deskLyricsFor != t.Path || l is null || (deskLyrics is { } d && d.Synced == l.Synced && d.Lines.SequenceEqual(l.Lines))) return;
+            deskLyrics = l; StateHasChanged();
+        }
+        catch (Exception) { }
+    });
     /// <summary>The journal's lyrics follow the song; an answer for a song that is no longer playing is dropped.</summary>
     async Task DeskLyricsFollow()
     {
@@ -461,6 +475,8 @@ else
         deskLyricsFor = t.Path; deskLyrics = null;
         Lyrics? got = null;
         try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception) { }
+        if (!timingHooked) { timingHooked = true; deskTiming = Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming; if (deskTiming is not null) deskTiming.Done += DeskTimed; }
+        got = deskTiming.Shown(Session, t, got, LyricsSvc.Nudge(t));
         if (DeskLyrics.Accept(t.Path, Player.Current?.Path)) { deskLyrics = got; await InvokeAsync(StateHasChanged); }
     }
     IpodFamily Fam => model.Family;
@@ -908,6 +924,7 @@ else
     public async ValueTask DisposeAsync()
     {
         Player.Changed -= SongArrived;
+        if (deskTiming is not null) deskTiming.Done -= DeskTimed;
         hudCts?.Cancel(); letterCts?.Cancel(); ticker?.Dispose(); watchTimer?.Dispose();
         try { await Js.InvokeVoidAsync("flacie.ipodDispose"); } catch (Exception) { }
         self?.Dispose();

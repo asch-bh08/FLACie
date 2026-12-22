@@ -24,7 +24,8 @@ public static class LyricsLineUp
 
     public static Result Find(IReadOnlyList<LyricLine> lyrics, IReadOnlyList<LyricsSync.Heard> heardWords, long durationMs)
     {
-        var lines = lyrics.Where(l => l.TimeMs >= 0 && l.Text.Length > 0).ToList();
+        var lines = lyrics.Where(l => l.TimeMs >= 0).ToList();   // an empty line is a rest: it moves with its stretch, so the line before doesn't stay lit through a solo
+        var sung = lines.Count(l => LyricsSync.Key(l.Text).Length > 0);
         var heard = heardWords.Select(h => (W: LyricsSync.Key(h.Word), h.AtMs)).Where(h => h.W.Length > 0).ToList();
         var alike = new Dictionary<(string, string), bool>();
         bool Like(string a, string b) { if (a == b) return true; if (!alike.TryGetValue((a, b), out var v)) alike[(a, b)] = v = Close(a, b); return v; }
@@ -60,9 +61,9 @@ public static class LyricsLineUp
         var runs = Runs(found);
         // one or two lines on their own are a mishearing, not a stretch
         while (runs.Count > 1 && runs.Any(r => r.Count < Fewest)) { var weak = runs.Where(r => r.Count < Fewest).SelectMany(r => r).ToHashSet(); found = [.. found.Where(f => !weak.Contains(f))]; if (found.Count == 0) break; runs = Runs(found); }
-        if (found.Count == 0) return new([.. lines], [], 0, lines.Count);
+        if (found.Count == 0) return new([.. lines], [], 0, sung);
         var stretches = runs.Select(r => new Stretch(r[0].Line, Middle(r.Select(x => x.Offset)), r.Count)).ToList();
-        return new(Put(lines, runs, stretches, durationMs), stretches, found.Count, lines.Count);
+        return new(Put(lines, runs, stretches, durationMs), stretches, found.Count, sung);
     }
 
     static List<List<(int Line, long Offset)>> Runs(List<(int Line, long Offset)> found)

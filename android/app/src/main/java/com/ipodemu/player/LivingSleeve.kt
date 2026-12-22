@@ -104,6 +104,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
@@ -1417,19 +1418,21 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             var nudge by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(app.lyrics.nudge(if (live) t0 else t)) }   // a station's own lag is the nudge, kept for the station
             // lined up with this recording by FLACie Web (it listened to the song once), for the few songs whose lyric sources disagree; looked at again
             // a minute later while the lyrics are open, as the server may still be listening
-            var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(0L) }
-            var wrongTiming by remember(t.path) { mutableStateOf(false) }
+            val kept = remember(t.path) { if (live) null else app.lyrics.timing(t) }   // the last answer: right at once, and offline (3z5)
+            var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(kept?.offsetMs ?: 0L) }
+            var linedUp by remember(t.path) { mutableStateOf(kept?.linedUp == true) }
+            var wrongTiming by remember(t.path) { mutableStateOf(kept?.wrong == true) }
             // lyrics timed for another version, lined up to this one by ear on the server (3l3): shown as they are
-            var fitted by remember(t.path) { mutableStateOf<List<com.ipodemu.library.LyricLine>?>(null) }
+            var fitted by remember(t.path) { mutableStateOf<List<com.ipodemu.library.LyricLine>?>(kept?.lines) }
             LaunchedEffect(t.path, s.lyrics) {
                 if (live || !s.lyrics.synced) return@LaunchedEffect
-                repeat(4) { n ->
-                    val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverTiming(t, s.lyrics) }
-                    if (o != null) { auto = o.offsetMs; wrongTiming = o.wrong; fitted = o.lines
-                        if (app.lyrics.dropOldNudge(t, o.movedAt)) nudge = 0L
+                repeat(16) { n ->
+                    val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.refreshTiming(t, s.lyrics) }
+                    if (o != null) { auto = o.offsetMs; linedUp = o.linedUp; wrongTiming = o.wrong; fitted = o.lines
+                        nudge = app.lyrics.nudge(t)   // one from before the lines were put right is gone
                         // still being lined up by ear: asked again, as the server may still be listening
                         if (!o.wrong && !o.again) return@LaunchedEffect }
-                    kotlinx.coroutines.delay(60_000L * (n + 1))
+                    kotlinx.coroutines.delay((30_000L * (n + 1)).coerceAtMost(120_000L))
                 }
             }
             // each word's own time (3t1), asked for while the lyrics are open: the server looks and listens once, so it is asked again until it has
@@ -1516,6 +1519,15 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         color = color, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
                 }
+                // another version's timing: once in a song at most, so at the end of the words, leaving them the room (3z5; as on the web)
+                if (l.synced && auto == 0L && fitted == null && s.lyrics.alts.isNotEmpty()) item {
+                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
+                            KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
+                            LyricsSyncButton("Use it", "Show the lyrics ${com.ipodemu.library.LyricsTiming.describe(alt)}") { nudge = alt; app.lyrics.setNudge(if (live) t0 else t, alt) }
+                        }
+                    }
+                }
                 item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
             }
             // the timing check, under the words and never scrolled away with them (22 Dec, 3z5; as on the web): a tenth of a second at a time, held down
@@ -1524,16 +1536,12 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(if (live) t0 else t, ms) }
                 // what the two buttons did goes beside them, or above them on a narrow screen: they stay under the finger when it comes and goes
                 val said: (@Composable () -> Unit)? = if (nudge != 0L) ({
-                    KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim)
+                    KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
                     LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
-                }) else if (auto != 0L) ({ KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim) }) else null
+                }) else if (linedUp) ({ KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim) }) else null
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     val beside = maxWidth >= 460.dp * LocalDensity.current.fontScale
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (auto == 0L && fitted == null) for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
-                            KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
-                            LyricsSyncButton("Use it", "Show the lyrics ${com.ipodemu.library.LyricsTiming.describe(alt)}") { set(alt) }
-                        }
                         if (!beside && said != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { said() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             LyricsSyncButton("Lyrics early", "The words come before the singing: show them later", held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }

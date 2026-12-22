@@ -54,9 +54,17 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
       const b = (await late.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
       await expect(now).toHaveText(/Shown (0\.[5-9]|1\.\d) s earlier/); await page.mouse.up();
       await page.waitForTimeout(400); const held = await now.textContent(); await page.waitForTimeout(500); expect(await now.textContent()).toBe(held);
+      // the right mouse button does nothing, and a hold ends with the song: the next one keeps its own times
+      await late.click({ button: 'right' }); await page.waitForTimeout(700); expect(await now.textContent()).toBe(held);
       mkdirSync('test-results/shots', { recursive: true });
       await page.screenshot({ path: `test-results/shots/3z5-timing-${name}.jpg`, type: 'jpeg', quality: 75 });
       await reset.click(); await expect(now).toHaveCount(0);
+      const title = page.locator('.ls-lyrics.synced li').first(), first = await title.textContent();
+      const c = (await early.boundingBox())!; await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await page.mouse.down(); await expect(now).toHaveText(/later/);
+      const press = (n: string) => page.evaluate((w) => { ([...document.querySelectorAll(`.ls [aria-label="${w}"]`)] as HTMLElement[]).find((e) => e.offsetParent)!.click(); }, n);
+      await press('Next'); await expect(title.filter({ hasText: first! })).toHaveCount(0); await page.waitForTimeout(500);
+      await press('Previous'); await expect(title).toHaveText(first!); const kept = await now.textContent(); await page.waitForTimeout(600); expect(await now.textContent()).toBe(kept);
+      await page.mouse.up(); await reset.click(); await expect(now).toHaveCount(0);
     } finally { await request.get(`${mock}/__tunes?on=0`); }
   });
 }

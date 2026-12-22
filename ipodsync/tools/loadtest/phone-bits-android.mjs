@@ -148,6 +148,29 @@ try {
     console.log(`  lists the car was sent back to: ${told}`);
     check('3r9 the probe ran to its end', /probe done/.test(log)); check('3r9 no tap waits half a second while lists change', slow < 500, `slowest ${slow} ms`);
   }
+  // 3u5: what the app costs, as numbers to compare two builds by: processor time a minute with Now Playing in sight, locked while it plays, locked
+  // and paused; memory after a round of the tabs; what keeps the phone awake once it is paused
+  if (PARTS.includes('energy')) {
+    const pid = () => sh(`pidof ${PKG}`, { quiet: true }).trim().split(' ')[0];
+    const ticks = () => { const f = sh(`cat /proc/${pid()}/stat`, { quiet: true }).replace(/^.*\) /s, '').split(' '); return Number(f[11]) + Number(f[12]); };   // user + system, 100 a second
+    const cost = async (name, secs = 60) => { const a = ticks(), t = Date.now(); await sleep(secs * 1000); const ms = (ticks() - a) * 10 / ((Date.now() - t) / 60000); console.log(`  cpu ${name}: ${Math.round(ms)} ms a minute`); return ms; };
+    const mem = (name) => { const m = sh(`dumpsys meminfo ${PKG}`, { quiet: true }), k = (re) => Math.round(Number(m.match(re)?.[1] ?? NaN) / 1024); console.log(`  memory ${name}: ${k(/TOTAL PSS:\s+(\d+)/)} MB, Java ${k(/Java Heap:\s+(\d+)/)}, native ${k(/Native Heap:\s+(\d+)/)}, graphics ${k(/Graphics:\s+(\d+)/)}`); };
+    const awake = () => (sh('dumpsys power', { quiet: true }).match(/^\s+\w*WAKE_LOCK.*$/gm) ?? []).filter((l) => /flacie|ExoPlayer|AudioMix/i.test(l)).map((l) => l.trim().slice(0, 90));
+    const state = () => /state=(?:PlaybackState \{state=)?(?:PLAYING\()?3/.test(sh('dumpsys media_session', { quiet: true }));
+    mem('at the start');
+    await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(3500);
+    check('3u5 it plays', state());
+    const b = dump()?.find((x) => /\. Open Now Playing$/.test(label(x))); if (b) tapNode(b); await sleep(4000); S('energy-np');
+    await cost('Now Playing in sight');
+    key('KEYCODE_SLEEP'); await sleep(6000); await cost('locked, playing'); console.log(`  still playing: ${state()}`);
+    key('KEYCODE_MEDIA_PAUSE'); await sleep(15000); const idle = await cost('locked, paused');
+    const locks = awake(); console.log(`  kept awake by: ${locks.join(' | ') || 'nothing'}`);
+    check('3u5 nothing keeps the phone awake once paused', locks.length === 0); check('3u5 locked and paused it rests', idle < 600, `${Math.round(idle)} ms a minute`);
+    key('KEYCODE_WAKEUP'); await sleep(800); sh('wm dismiss-keyguard', { quiet: true }); await sleep(1500); key('KEYCODE_BACK'); await sleep(1500);
+    for (let k = 0; k < 3; k++) for (const t of ['Home', 'Search', 'Library']) { await tab(t); sh('input swipe 540 1700 540 600 250'); await sleep(900); sh('input swipe 540 1700 540 600 250'); await sleep(900); }
+    mem('after three rounds of the tabs');
+  }
 } catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
 console.log(bad ? `${bad} failed` : 'all passed');
 process.exit(bad ? 1 : 0);

@@ -153,7 +153,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
         // through the server when there is one: it then knows the stations and plays them for the phone, and says the song on air (owner, 13 Dec);
         // the directory itself when there isn't (or the server didn't answer)
         val found = try { withContext(Dispatchers.IO) { if (web.available) web.radioLive(country, tag, find.trim()).takeIf { it.isNotEmpty() } else null } } catch (_: Exception) { null }
-        live = found ?: try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, tag, find.trim()) } } catch (_: Exception) { failed = true; emptyList() }
+        live = found ?: loading { LiveRadio.fetch(country, tag, find.trim()) }.getOrElse { failed = true; emptyList() }
         live?.let(LiveRadio::remember)
     }
     // local radio for a region (owner, 13 Dec: "…"): picked, or found from the phone's rough area

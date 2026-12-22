@@ -123,7 +123,8 @@
 .ls-hint { color: var(--ink-2); font-size: 15px; }
 .ls-src { font-size: var(--k-type-meta); color: var(--ink-3); margin-top: 24px; }
 /* the lyrics' timing: Lyrics early / Lyrics late, the shift, another version's timing (6 Dec) */
-.ls-sync { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+/* what doesn't fit beside the two buttons goes above them: they stay under the finger when it comes and goes (3z5) */
+.ls-sync { flex: none; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 8px; padding-top: 10px; }
 .ls-sync-b { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink);
   font: inherit; font-size: var(--k-type-meta); cursor: pointer; }
 .ls-sync-b:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
@@ -248,7 +249,7 @@
   .ls-play svg { width: 30px; height: 30px; }
   /* the panel */
   .ls-side { margin-top: 8px; padding: 22px 24px 0; border-radius: 26px; background: #00000033; overflow: hidden; }
-  .ls-panel { padding-top: 18px; }
+  .ls-panel { padding-top: 18px; } .ls-sync { padding-bottom: 20px; }
   /* the lyrics start near the top of the panel instead of a third of the way down */
   .ls .ls-lyrics { padding-top: 4vh; }
 }
@@ -880,7 +881,7 @@ body.np-open .dj-bar { display: none; }
 /* the sheet's foot with Lyrics / Info open on a phone: the song, a full-width seek line, the transport with Shuffle and Repeat as slots at its ends */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls.panel-open .ls-side { display: flex; flex-direction: column; }
-  .ls.panel-open .ls-side > :not(.ls-side-head):not(.ls-side-ctl) { flex: 1 1 auto; min-height: 0; }
+  .ls.panel-open .ls-side > :not(.ls-side-head):not(.ls-side-ctl):not(.ls-sync) { flex: 1 1 auto; min-height: 0; }
   .ls-side-ctl { display: flex !important; flex-direction: column; gap: 10px; flex: none; padding-top: 12px; border-top: 1px solid var(--k-rim); }
   .ls-side-song { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .ls-side-song .cover { flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; }

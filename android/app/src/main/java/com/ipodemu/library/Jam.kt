@@ -159,12 +159,21 @@ class Jam(private val app: App) {
                 }
             }
             if (cmd == "Seek") reportReady(posMs)
-            // a second on, back into line if the start landed off (owner, 20 Dec, 3h2: after pause and play the Jam drifted apart)
-            if (cmd == "Unpause") {
-                delay(1000)
-                withContext(Dispatchers.Main) {
-                    if (playing) JamDrift.fix(JamDrift.expected(posMs, whenMs, serverNow()), app.player.positionMs, JamDrift.PHONE_TOLERANCE_MS)?.let { app.player.rawSeek(it) }
-                }
+            if (cmd == "Unpause") keepInLine(posMs, whenMs)
+        }
+    }
+
+    /** After the group unpauses, until its next command: a second on, a few seconds on and then every 15 s this phone checks where it is against where the group is, and
+     *  goes back into line when it is off (a start that landed late, a stall on a weak signal, a call that held the music: 3h2; the web's Jam.KeepInLine). */
+    private suspend fun keepInLine(posMs: Long, whenMs: Long) {
+        val song = playlist.getOrNull(playingIndex)?.playlistItemId
+        val line = JamLine(posMs, whenMs)
+        while (true) {
+            delay(line.waitMs())
+            if (!inJam || playlist.getOrNull(playingIndex)?.playlistItemId != song) return   // (the next song has its own unpause)
+            withContext(Dispatchers.Main) {
+                val p = app.player
+                if (playing && p.wantsToPlay) line.look(serverNow(), if (p.isPlaying) p.positionMs else null, p.durationMs)?.let { p.rawSeek(it) }
             }
         }
     }
@@ -253,6 +262,30 @@ class Jam(private val app: App) {
  *  JamDrift, the same rule; owner, 20 Dec, 3h2). */
 object JamDrift {
     const val PHONE_TOLERANCE_MS = 150L
+    /** When to look next: soon after a start or a seek, then every 15 seconds. */
+    fun checkAfterMs(round: Int, tries: Int): Long = if (round <= 0 || tries in 1..2) 1200 else if (round < 3) 3000 else 15_000
     fun expected(groupPosMs: Long, whenMs: Long, nowMs: Long): Long = groupPosMs + maxOf(0L, nowMs - whenMs)
     fun fix(expectedMs: Long, actualMs: Long, toleranceMs: Long): Long? = if (kotlin.math.abs(expectedMs - actualMs) > toleranceMs) expectedMs else null
+}
+
+/** One stretch of playing in a Jam, from the group's unpause at [whenMs] (server time) at [groupPosMs]: when to look, and where to seek if the phone is off. Each seek
+ *  teaches the next one how far ahead to aim (a seek takes a moment to sound). After three in a row that did not help the phone is left alone: a skip every
+ *  few seconds is worse to listen to. */
+class JamLine(private val groupPosMs: Long, private val whenMs: Long) {
+    private var round = 0
+    private var tries = 0
+    private var aim = 0L
+    fun waitMs(): Long = JamDrift.checkAfterMs(round, tries)
+
+    /** [actualMs] is where the phone is, null while it is still loading. The place to seek to, or null to leave it. */
+    fun look(nowMs: Long, actualMs: Long?, durationMs: Long): Long? {
+        if (actualMs == null) { round = 0; return null }   // still loading: looked at again soon
+        round++
+        val group = JamDrift.expected(groupPosMs, whenMs, nowMs)
+        if (JamDrift.fix(group, actualMs, JamDrift.PHONE_TOLERANCE_MS) == null) { tries = 0; return null }
+        if (tries >= 3) return null
+        if (tries++ > 0) aim = (aim + group - actualMs).coerceIn(0, 1500)   // still off after a seek: that seek's aim was off by this much
+        val to = group + aim
+        return if (durationMs > 0 && to > durationMs - 1500) null else to   // the song is all but over
+    }
 }

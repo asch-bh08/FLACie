@@ -347,7 +347,7 @@
                     <div class="ls-sync" data-testid="lyrics-sync">
                         <button type="button" class="ls-sync-b" @onpointerdown="() => HoldNudge(true)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
                         <button type="button" class="ls-sync-b" @onpointerdown="() => HoldNudge(false)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
-                        @if (nudge != 0) { <span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button> }
+                        @if (nudge != 0) { <span class="ls-sync-said"><span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button></span> }
                         else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
                         @foreach (var alt in auto != 0 ? [] : lyrics.Alts ?? [])
                         {

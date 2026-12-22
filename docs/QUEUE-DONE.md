@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3u7** [DONE: by a1, 54486ffd9, live on the web 22 Dec 09:34, test 3u6-cover-drag] (owner, 21 Dec ~21:10): So: Web page buttons (Shuffle, Share, More) still have tinted 'shaded' backgrounds that were removed on mobile; match the rest of the app.
 - [x] **3y3** [DONE: Hub live with the report, pictures, picks and list; b149.110] (owner, 21 Dec ~23:54): So: By morning: full Hub, a sit rep waiting on it, before/after pictures of every change, and the list; accounts use the new test tools as soon as they exist
 - [x] **3y2** [DONE: 5928b311: tests on GitHub's machines, check.mjs, picture tools; used by all accounts all night] (owner, 21 Dec ~23:52): So: Make every test and screenshot tool faster and cheaper in usage, web and phone
 - [x] **3g9** [DONE: by a2, in the betas since b149.103, checked on the emulator 22 Dec 07:10] [20 Dec BUILT f2328091: Library Offline tile for anyone with songs offline/coming or liked-auto on; proof OfflineTileTest; NOT in a beta yet] (owner, 20 Dec ~16:56): So: consistent pages; Library must always show Offline/Downloaded music when anything is downloaded (on dad's phone it was missing while auto-download of liked songs was on), and the auto-download switch should be reachable from there, not buried in Settings

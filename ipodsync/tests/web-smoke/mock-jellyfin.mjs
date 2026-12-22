@@ -10,6 +10,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const alacFile = fs.readFileSync(path.join(here, 'fixtures', 'tone-alac.m4a'));
 
 const PORT = Number(process.env.PORT || 8196);
+const coverDir = path.join(here, 'fixtures', 'covers');
+const realCovers = process.argv.includes('--shots') || process.env.MOCK_COVERS === '1' ? fs.readdirSync(coverDir).filter((f) => f.endsWith('.jpg')).sort().map((f) => fs.readFileSync(path.join(coverDir, f))) : [];
 const artists = ['Aurora Vale', 'Brass Monkeys', 'Cobalt Sky', 'Delta Hum', 'Echo Harbour'];
 const genres = ['Rock', 'Jazz', 'Electronic', 'Pop', 'Classical'];
 const words = ['Sunrise', 'Harbour', 'Static', 'Velvet', 'Lantern', 'Meridian', 'Orbit', 'Paper'];
@@ -466,6 +468,9 @@ http
       if (images.has(key)) counts.imageRepeats++;
       images.set(key, (images.get(key) || 0) + 1);
       if (q.get('maxWidth')) counts.imageRow++; else counts.imageFull++;
+      // --shots (squad/shots/web-shot.mjs, or MOCK_COVERS=1): the drawn covers of fixtures/covers, one per album, so a picture shows what a real library looks like
+      if (realCovers.length) { const id = p.split('/')[2], s = songs.find((x) => x.Id === id), of = s ? s.AlbumArtist + s.Album : id; let h = 7; for (const c of of) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(realCovers[(Math.imul(h ^ h >>> 15, 0x9E3779B1) >>> 12) % realCovers.length]); }
       res.writeHead(200, { 'content-type': 'image/png' });
       return res.end(png);
     }

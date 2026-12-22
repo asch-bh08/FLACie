@@ -89,22 +89,33 @@
     record OutsideSong(string Title, string Artist, string Album, string Cover);
     OutsideSong? outside;
     readonly List<(Track, int, double)> guesses = [];
-    DotNetObjectReference<Recognise>? me;
+    // each listen (a song, a tab, a hum) has a number: what an earlier one still says once another has begun is not listened to, and its recording stops
+    // ("Hum it" tapped while listening left the first recording on, and its answer took the hum's place)
+    int turn;
+    /// <summary>What the browser's recorder talks to, for one listen.</summary>
+    public sealed class Ear(Recognise r, int turn)
+    {
+        bool Mine => r.open && r.turn == turn;
+        [JSInvokable] public bool Stopped() => !Mine;
+        [JSInvokable] public Task Level(double v) => Mine ? r.Level(v) : Task.CompletedTask;
+        [JSInvokable] public Task<bool> Heard(string json) => Mine ? r.Heard(json) : Task.FromResult(true);
+    }
 
     int round = 1;
     readonly List<RecogniseRounds.Go> goes = [];
     async Task Open(bool fromTab)
     {
+        var mine = ++turn;
         open = true; focusBox = true; tab = fromTab; state = "listen"; hummed = null; humError = null; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; heardFrom = null; goes.Clear();
         StateHasChanged();
-        me ??= DotNetObjectReference.Create(this);
+        using var ear = DotNetObjectReference.Create(new Ear(this, mine));
         // quick checks (owner, 7 Dec: "…"): the browser keeps recording and asks every 2.5 s with what it has heard so far; each answer
         // comes to Heard, which tells it to stop the moment one is sure (RecogniseRounds), or it stops after 30 s
         string? json = null;
-        try { json = await Js.InvokeAsync<string>("flacie.recogniseLive", TimeSpan.FromSeconds(75), me, fromTab); }
+        try { json = await Js.InvokeAsync<string>("flacie.recogniseLive", TimeSpan.FromSeconds(75), ear, fromTab); }
         catch (Exception) { }
+        if (!open || turn != mine) return;
         state = "done";
-        if (!open) return;
         if (goes.Count == 0)
         {
             error = json is null ? "FLACie couldn't listen." : System.Text.Json.Nodes.JsonNode.Parse(json)?["error"]?.GetValue<string>() ?? "FLACie couldn't hear anything.";
@@ -137,18 +148,18 @@
 
     List<(Track, int)>? hummed;
     string? humError;
-    int humGo, humTicks;
+    int humTicks;
     /// <summary>Hum to search: 12 s of humming or singing, then the songs whose tune is closest (queue 1b5).</summary>
     async Task Hum()
     {
-        var go = ++humGo;
+        var mine = ++turn;
         open = true; state = "hum"; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); hummed = null; humError = null; humTicks = 0;
         StateHasChanged();
-        me ??= DotNetObjectReference.Create(this);
+        using var ear = DotNetObjectReference.Create(new Ear(this, mine));
         string? json = null;
-        try { json = await Js.InvokeAsync<string>("flacie.hum", TimeSpan.FromSeconds(60), me); }
+        try { json = await Js.InvokeAsync<string>("flacie.hum", TimeSpan.FromSeconds(60), ear); }
         catch (Exception) { }
-        if (!open || go != humGo || state != "hum") return;
+        if (!open || turn != mine) return;
         state = "done"; hummed = [];
         var o = json is null ? null : System.Text.Json.Nodes.JsonNode.Parse(json);
         humError = json is null ? "FLACie couldn't listen." : o?["error"]?.GetValue<string>();
@@ -158,7 +169,7 @@
     }
 
     /// <summary>One check's answer, from the browser: true when the answer is sure and the listening can stop.</summary>
-    [JSInvokable] public Task<bool> Heard(string json)
+    Task<bool> Heard(string json)
     {
         var o = System.Text.Json.Nodes.JsonNode.Parse(json);
         done = o?["progress"]?["done"]?.GetValue<int>() ?? 0; total = o?["progress"]?["total"]?.GetValue<int>() ?? 0;
@@ -190,10 +201,7 @@
 
     DownloadJob? OutsideJob(OutsideSong o) => Dls?.JobFor(Session, o.Artist, o.Title);
 
-    /// <summary>Whether the listening was closed (the browser stops recording).</summary>
-    [JSInvokable] public bool Stopped() => !open;
-
-    [JSInvokable] public Task Level(double v) { heardFrom ??= DateTime.UtcNow; if (state == "hum") humTicks++; levels.Add(v); if (levels.Count > 40) levels.RemoveAt(0); if (levels.Count == 100) state = "check"; StateHasChanged(); return Task.CompletedTask; }
+    Task Level(double v) { heardFrom ??= DateTime.UtcNow; if (state == "hum") humTicks++; levels.Add(v); if (levels.Count > 40) levels.RemoveAt(0); if (levels.Count == 100) state = "check"; StateHasChanged(); return Task.CompletedTask; }
 
     async Task PlayAt(Track t, double seconds)
     {
@@ -213,5 +221,5 @@
 
     void Close() { open = false; StateHasChanged(); }
     static string Clock(double s) => $"{(int)s / 60}:{(int)s % 60:00}";
-    public override void Dispose() { me?.Dispose(); if (onDls is not null) Dls?.Unsubscribe(Session, onDls); base.Dispose(); }
+    public override void Dispose() { open = false; if (onDls is not null) Dls?.Unsubscribe(Session, onDls); base.Dispose(); }
 }

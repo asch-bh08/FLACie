@@ -24,7 +24,9 @@ test('humming shows the closest songs; none is said plainly', async ({ page }) =
   await page.evaluate((p) => {
     const w = window as any; w.__hums = 0;
     // listening for music never finishes here: the hum is what's tested
-    w.flacie.recogniseLive = async (net: any) => { while (!(await net.invokeMethodAsync('Stopped').catch(() => true))) await new Promise((r) => setTimeout(r, 200)); return JSON.stringify({ error: 'Stopped.' }); };
+    w.flacie.recogniseLive = async (net: any) => { while (!(await net.invokeMethodAsync('Stopped').catch(() => true))) await new Promise((r) => setTimeout(r, 200)); w.__stopped = true;
+      // an answer of the listen before, come in late: it must not take the hum's place
+      w.__late = await net.invokeMethodAsync('Heard', JSON.stringify({ found: { path: p, sure: 99, at: 1 } })).catch(() => 'gone'); return JSON.stringify({ ok: true }); };
     w.flacie.hum = async (net: any) => {
       w.__hums++;
       for (let i = 0; i < 5; i++) { await net.invokeMethodAsync('Level', 0.5); await new Promise((r) => setTimeout(r, 100)); }
@@ -33,6 +35,8 @@ test('humming shows the closest songs; none is said plainly', async ({ page }) =
   }, path!);
   await page.getByRole('button', { name: "What's this song?" }).first().click();
   await page.getByRole('button', { name: /Hum or sing it instead/ }).click();
+  // the recording for the song stops as soon as the hum begins (it went on, with the mic, till its 30 s were over)
+  await expect.poll(() => page.evaluate(() => (window as any).__stopped), { timeout: 3_000 }).toBe(true);
   const row = page.locator('.rec-full .rec-guess');
   await expect(row).toHaveCount(1, { timeout: 15_000 });
   await expect(page.locator('.rec-full .rec-title')).toContainText('tune');

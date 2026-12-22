@@ -1,0 +1,39 @@
+{
+ "id": "home-picker",
+ "item": "3r4",
+ "title": "The top of Home",
+ "question": "What should replace the circle at the top of Home? In every version one tap plays, and the greeting row is gone.",
+ "options": [
+  {
+   "key": "A",
+   "name": "One big card",
+   "what": "One mix fills the top. Tap anywhere on it to play. Swipe sideways for the next one.",
+   "mockup": "docs/mockups/home-picker/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Tiles that play",
+   "what": "Eight things you like, all on screen at once. Tap one and it plays. The buttons above swap the set.",
+   "mockup": "docs/mockups/home-picker/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Cover stack",
+   "what": "A stack of covers like records. Tap the front one to play, flick it away for the next.",
+   "mockup": "docs/mockups/home-picker/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Say what you want",
+   "what": "One sentence and one play button. Tap a coloured word to change it.",
+   "mockup": "docs/mockups/home-picker/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Half circle",
+   "what": "The circle, cut to fit the phone. Slide the covers round, tap the middle to play.",
+   "mockup": "docs/mockups/home-picker/e.html"
+  }
+ ],
+ "recommend": "B"
+}

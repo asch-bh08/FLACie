@@ -56,9 +56,9 @@ for (const [w, h] of [[1920, 1080], [800, 900]] as const) {
     await more.click();
     const menu = page.locator('[role=menu]').first();
     await expect(menu).toBeVisible({ timeout: 5_000 });
-    const onTop = await menu.evaluate((m) => { const r = m.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 120);
-      const el = document.elementFromPoint(x, y); return !!el && m.contains(el); });
-    expect(onTop).toBeTruthy();
+    const onTop = () => menu.evaluate((m) => { const r = m.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 120);
+      const el = document.elementFromPoint(x, y); return !el ? `nothing at ${Math.round(x)},${Math.round(y)}` : m.contains(el) ? 'the menu' : `${el.tagName}.${el.getAttribute('class')} at ${Math.round(x)},${Math.round(y)}`; });
+    await expect.poll(onTop, { timeout: 4_000 }).toBe('the menu');   // (it grows out of its button since 21 Dec: judged where it ends up)
     // Shuffle plays the pick (the menu's sheet can cover the button at this width, so the click goes to it directly)
     await mid.locator('.htri-acts .ocap-act', { hasText: 'Shuffle' }).dispatchEvent('click');
     await expect(page.locator('.np, .player-bar, [data-np-bar]').first()).toBeVisible({ timeout: 15_000 });

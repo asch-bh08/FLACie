@@ -21,21 +21,25 @@ async function open(page: Page, song: string) {
   await page.goto('/artist/Echo%20Harbour');
   await page.locator('main a[href*="/album/"]', { hasText: 'Echo Album 2' }).first().click();
   await page.locator('.tracks .track-main', { hasText: song }).first().click();
-  await page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().evaluate((b) => (b as HTMLElement).click());
   await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
-  await page.locator('.ls-seg [role=tab][aria-label="Lyrics"]').first().click();
+  await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
   await expect(page.locator('#lyrics li').first()).toBeVisible();
+  await page.evaluate(() => (window as any).heard.pause());
 }
 
 for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) test(`words fill as they are sung (${size.width} wide)`, async ({ page }) => {
   test.setTimeout(90_000);
+  // a test song lasts 3 s: it goes round, so the lyrics stay this song's
+  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard = this; return op.call(this); }; });
+  page.setDefaultTimeout(15_000);
   await page.setViewportSize(size); await signIn(page);
   await open(page, 'Static 38');
   await expect(page.locator('#lyrics')).not.toHaveClass(/worded/);   // nothing known about its words: whole lines
   const lines = await page.locator('#lyrics li').allInnerTexts();
   // the server's own name for the song is the one it kept its lyrics under
-  const kept = fs.readdirSync(lyricsDir).find((f) => f.endsWith('.lrc') && /mock lyric \d+ for s38\b/.test(fs.readFileSync(path.join(lyricsDir, f), 'utf8')))!;
+  const kept = fs.readdirSync(lyricsDir).find((f) => f.endsWith('.lrc') && fs.readFileSync(path.join(lyricsDir, f), 'utf8').includes(lines[0].trim() + '\n'))!;
   const file = path.join(lyricsDir, kept.replace('.lrc', '.words'));
+  expect(kept).toBeTruthy();
   // a line every 0.6 s, its words one after another in the first 0.4 s
   const Lines = lines.map((t, i) => { const w = t.trim().split(/\s+/); return { Pieces: w.map((x, j) => ({ At: i * 600 + Math.round(j * 400 / w.length), End: i * 600 + Math.round((j + 1) * 400 / w.length), Text: x + ' ' })) }; });
   fs.writeFileSync(file, JSON.stringify({ Lines, At: new Date().toISOString() }));
@@ -44,7 +48,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     await expect(page.locator('#lyrics')).toHaveClass(/worded/);
     const words = lines[2].trim().split(/\s+/).length;
     const at = async (s: number) => {
-      await page.evaluate((s) => { (document.querySelector('audio') as HTMLAudioElement).currentTime = s; }, s);
+      await page.evaluate((s) => { (window as any).heard.currentTime = s; }, s);
       await expect(page.locator('#lyrics li').nth(2)).toHaveClass(/cur/);
       await page.waitForTimeout(400);   // (four looks a second while paused)
       return page.locator('#lyrics li').nth(2).locator('.lw').evaluateAll((l) => l.map((w) => parseFloat(getComputedStyle(w).backgroundPositionX)));
@@ -63,6 +67,6 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     expect((await at(1.2 + 0.05)).at(-1)).toBe(100);
     // a line pressed plays from it, as ever
     await page.locator('#lyrics li button').nth(4).click();
-    await expect.poll(() => page.evaluate(() => (document.querySelector('audio') as HTMLAudioElement).currentTime)).toBeGreaterThan(2.3);
+    await expect.poll(() => page.evaluate(() => (window as any).heard.currentTime)).toBeGreaterThan(2.3);
   } finally { fs.rmSync(file, { force: true }); }
 });

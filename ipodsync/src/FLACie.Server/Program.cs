@@ -429,7 +429,7 @@ app.MapGet("/api/whoami", (HttpContext ctx) => Results.Json(new { ip = ctx.Conne
 // what this server asks of Jellyfin, for the administrators: calls in the last minute by kind, so an overload can be traced next time
 app.MapGet("/api/admin/load", (HttpContext ctx, SessionStore store, JellyfinClient jf, PlaybackActivity act, FormatProbeService probe, FormatIndex idx, IConfiguration conf, JellyfinGate gate, CacheService cache, RateLimits limits) =>
     !AdminAccess.Is(store.For(ctx.User), conf) ? Results.StatusCode(403)
-    : Results.Json(new { jellyfinCallsLastMinute = jf.Stats.LastMinute(), jellyfinCallsSinceStart = jf.Stats.Totals(), openStreams = act.OpenStreams, busy = act.Busy, probePending = probe.Pending, indexed = idx.Count, backingOff = idx.MissCount, desktopShell = ChartsService.InDesktopShell, gate = gate.Metrics(), cache = cache.Report(),
+    : Results.Json(new { jellyfinCallsLastMinute = jf.Stats.LastMinute(), jellyfinCallsSinceStart = jf.Stats.Totals(), openStreams = act.OpenStreams, busy = act.Busy, probePending = probe.Pending, indexed = idx.Count, backingOff = idx.MissCount, unread = FormatProbeService.Unread(store.For(ctx.User), idx), desktopShell = ChartsService.InDesktopShell, gate = gate.Metrics(), cache = cache.Report(),
         rateLimitKeys = limits.KeyCounts() })).RequireAuthorization();   // (addresses and accounts each limit is counting right now: bounded, see RateLimits)
 LibraryFixesApi.Map(app);   // version names, album fixes and hidden copies for the phone
 app.MapGet("/healthz", () => Results.Ok("ok")).RateLimited("public");

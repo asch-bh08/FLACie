@@ -65,6 +65,9 @@ public sealed class FormatProbeService(SessionStore sessions, InfoService info, 
         return allOk;
     }
 
+    /// <summary>How many songs the next pass would ask about: neither known nor waiting out a back-off.</summary>
+    public static int Unread(UserSession s, FormatIndex index) { var now = DateTime.UtcNow; return s.Library.Songs.Count(t => Probeable(t) && !index.Has(t) && index.Due(t, now)); }
+
     public async Task PassAsync(UserSession s, CancellationToken ct)
     {
         using var prio = JellyfinGate.Use(GatePriority.Background);

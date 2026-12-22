@@ -83,4 +83,32 @@ public class SearchRankTests
         Assert.Same(lana, SearchRankTop.Artist([Artist("Lana", 3), lana], "lana del ray", []));
         Assert.Null(SearchRankTop.Artist([Artist("Del Amitri", 9)], "lana del ray", []));
     }
+
+    // 22 Dec (3g1): only songs a lift could bring among the best are asked about, and the last searches are kept: neither may change an answer
+    [Fact]
+    public void The_best_are_the_same_as_when_every_match_is_lifted_and_sorted()
+    {
+        var rnd = new Random(4);
+        for (var round = 0; round < 40; round++)
+        {
+            var hits = Enumerable.Range(0, rnd.Next(1, 400)).Select(i => (At: i, Score: rnd.Next(1, round % 2 == 0 ? 12 : 160))).ToArray(); var asked = 0;
+            int Lift(int i) => i % 7 == 0 ? 90 : i % 5;   // (more than the most allowed counts as the most)
+            var want = hits.OrderByDescending(h => h.Score + Math.Clamp(Lift(h.At), 0, SearchRank.MaxBoost)).Take(24).Select(h => h.At);
+            Assert.Equal(want, SearchRank.Best(hits, 24, i => { asked++; return Lift(i); }));
+            Assert.InRange(asked, 0, hits.Length);
+        }
+    }
+
+    [Fact]
+    public void A_library_asked_the_same_again_says_the_same_and_still_puts_the_persons_own_first()
+    {
+        var lib = new Library(Enumerable.Range(0, 300).Select(i => new Track($"p{i}", $"Song {i % 150}", $"Artist {i}", $"Album {i % 30}", $"Artist {i}", 1, 1, 100_000 + i * 6000, 2000, null, i, TrackSource.Jellyfin)).ToList());
+        var first = lib.Search("song 5");
+        Assert.Equal("p37", lib.Search("Song  37", t => t.Path == "p37" ? 40 : 0).Songs[0].Path);
+        Assert.Equal("p187", lib.Search("song 37", t => t.Path == "p187" ? 40 : 0).Songs[0].Path);   // another person's lift, the same kept matches
+        for (var i = 0; i < 30; i++) lib.Search("album " + i);   // (more than are kept)
+        var again = lib.Search("song 5");
+        Assert.Equal(first.Songs, again.Songs); Assert.Equal(first.Albums, again.Albums); Assert.Equal(first.Artists, again.Artists);
+        Assert.Empty(lib.Search(" ?! ").Songs);
+    }
 }

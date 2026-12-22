@@ -94,7 +94,24 @@ public sealed class Library
 
     (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) SearchOnce(string q, Func<Track, int>? boost = null)
     {
-        if (SearchRank.Words(q).Length == 0) return ([], [], []);
+        var typed = string.Join(' ', SearchRank.Words(q));
+        if (typed.Length == 0) return ([], [], []);
+        var (songs, albums, artists) = HitsOf(typed);
+        return (
+            OneVersion(OneCopy(SearchRank.Best(songs, 100, boost == null ? null : i => boost(Songs[i])).Select(i => Songs[i]))),
+            SearchRank.Best(albums, 24).Select(i => Albums[i]).ToList(),
+            SearchRank.Best(artists, 12).Select(i => Artists[i]).ToList());
+    }
+
+    sealed record Found((int At, int Score)[] Songs, (int At, int Score)[] Albums, (int At, int Score)[] Artists)
+    { public void Deconstruct(out (int At, int Score)[] songs, out (int At, int Score)[] albums, out (int At, int Score)[] artists) => (songs, albums, artists) = (Songs, Albums, Artists); }
+    // the last searches' matches, the newest at the end: one search page asks for the same words three times, and again once it is live (3g1, 22 Dec)
+    readonly List<(string Typed, Found Found)> found = [];
+    const int FoundKept = 12;
+
+    Found HitsOf(string typed)
+    {
+        lock (found) { var at = found.FindIndex(f => f.Typed == typed); if (at >= 0) { var had = found[at]; found.RemoveAt(at); found.Add(had); return had.Found; } }
         if (songDocs is null)
         {
             var names = new Dictionary<string, (string[], string)>();
@@ -102,11 +119,10 @@ public sealed class Library
         }
         albumDocs ??= Albums.Select(g => new SearchRank.Doc(g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist, "")).ToArray();
         artistDocs ??= Artists.Select(g => new SearchRank.Doc(g.Name, "", "")).ToArray();
-        var si = Enumerable.Range(0, Songs.Count).ToList(); var ai = Enumerable.Range(0, Albums.Count).ToList(); var ri = Enumerable.Range(0, Artists.Count).ToList();
-        return (
-            OneVersion(OneCopy(SearchRank.Rank(si, i => songDocs[i], q, 100, boost: boost == null ? null : i => boost(Songs[i])).Select(i => Songs[i]))),
-            SearchRank.Rank(ai, i => albumDocs[i], q, 24).Select(i => Albums[i]).ToList(),
-            SearchRank.Rank(ri, i => artistDocs[i], q, 12).Select(i => Artists[i]).ToList());
+        static (int, int)[] In(SearchRank.Doc[] docs, string typed) => SearchRank.Hits(docs, d => d, typed);
+        var now = new Found(In(songDocs, typed), In(albumDocs, typed), In(artistDocs, typed));
+        lock (found) { if (found.Count >= FoundKept) found.RemoveAt(0); found.Add((typed, now)); }
+        return now;
     }
     SearchRank.Doc[]? songDocs, albumDocs, artistDocs;
     // a song's words for searching stay with the song: a library built again after a sync, and another account with the same song, use them as they are

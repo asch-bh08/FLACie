@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Tidy page buttons (owner, 14 Dec, queue 1j7: "…"): album, playlist, artist and
-// favourites all carry the same one row: Play, Shuffle, Radio, More, each with its word under it (no Download: owner, 15 Dec, 1p1), in the same places on every page.
+// favourites all carry the same one row: Play, Shuffle, Radio, More, icons with their word on pointing at them since 3j9 (no Download: owner, 15 Dec, 1p1), in the same places on every page.
 // Everything else moved into More, a small card that drops down under the button.
 test.use({ locale: 'en-GB' });
 
@@ -57,13 +57,13 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       await page.goto(url);
       const row = page.getByRole('group', { name: 'Page buttons' });
       await expect(row, name).toBeVisible({ timeout: 20_000 });
-      // the same five, in the same order, each with its word; Liked songs has no Radio or Share (owner, 21 Dec, 3l5: the mockup)
+      // the same ones, in the same order; Liked songs has no Radio or Share (owner, 21 Dec, 3l5: the mockup)
       const words = name === 'favourites' ? WORDS.filter((x) => x !== 'Share') : WORDS;
       const buttons = row.locator(':scope > button, :scope > .pb-more > button');
       await expect(buttons, name).toHaveCount(words.length);
       for (let i = 0; i < words.length; i++) {
         await expect(buttons.nth(i), `${name} ${words[i]}`).toHaveAccessibleName(new RegExp(`^${words[i]}`));
-        await expect(buttons.nth(i), `${name} ${words[i]} word`).toContainText(words[i]);
+        await expect(buttons.nth(i), `${name} ${words[i]} on pointing at it`).toHaveAttribute('title', words[i]);   // icons only since 3j9
       }
       // one line, nothing cut off: once the buttons have arrived (they come in one after another)
       const boxes = () => buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.right]; }));

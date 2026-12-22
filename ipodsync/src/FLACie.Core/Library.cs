@@ -113,7 +113,9 @@ public sealed class Library
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, SearchRank.Doc> docOf = new();
 
     /// <summary>Everything the first search would otherwise stop to work out (about a second for 13,000 songs on the server), done ahead in the background.</summary>
-    public void WarmSearch() { _ = SearchOnce("a"); if (Songs.Count > 0) _ = OtherVersions(Songs[0]); }
+    public void WarmSearch() { if (Interlocked.Exchange(ref warmed, 1) == 1) return; _ = SearchOnce("a"); if (Songs.Count > 0) _ = OtherVersions(Songs[0]); }
+
+    int warmed;   // every page asks for this as it opens: once a library is enough (it ranked all 14,000 songs again on each page, 3y7)
 
     /// <summary>Every other copy and version of the song (same song whatever the mix or edit, same lead artist: <see cref="Matching.SongKey"/>)
     /// besides [t]: "…" and "Dreamer (Janice Robinson Vocal)" are versions of "Dreamer".</summary>

@@ -192,6 +192,8 @@ const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) =>
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const authed = (req, u) => isDad(req) || /Token="mock-token"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token' || u.searchParams.get('ApiKey') === 'mock-token' || u.searchParams.get('api_key') === 'mock-token';
 
+// a phone that drops its line in the middle of a request must not end the test server: it died so on GitHub after twenty quick skips, and the app fell silent (22 Dec)
+for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) => { if (x?.code === 'EADDRINUSE') { console.error(String(x)); process.exit(1); } console.error('mock went on after: ' + (x?.stack ?? x)); });
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname, q = u.searchParams, m = req.method;
   if (p === '/__mock') return json(res, 200, { mock: true });   // marker: every test harness checks this before it talks to a Jellyfin

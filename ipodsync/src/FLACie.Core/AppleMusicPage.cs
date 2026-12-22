@@ -44,13 +44,17 @@ public static partial class AppleMusicPage
             if (S(e, "title") is { Length: > 0 } title && S(e, "artistName") is { Length: > 0 } artist && e.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number)
             {
                 if (seen.Add(S(e, "id") ?? title + "|" + artist))
-                    into.Add(new(SpotifyEmbed.Clean(Lead(artist)), SpotifyEmbed.Clean(title)));
+                    into.Add(new(SpotifyEmbed.Clean(FirstLink(e) is { } own && artist.StartsWith(own, StringComparison.Ordinal) ? own : Lead(artist)), SpotifyEmbed.Clean(title)));
                 return;
             }
             foreach (var p in e.EnumerateObject()) Walk(p.Value, into, seen, depth + 1);
         }
         else if (e.ValueKind == JsonValueKind.Array) foreach (var x in e.EnumerateArray()) Walk(x, into, seen, depth + 1);
     }
+
+    /// <summary>The first artist by itself, as the page links each one ("Earth, Wind &amp; Fire" is one artist, "Drake &amp; Don Toliver" two).</summary>
+    static string? FirstLink(JsonElement e) => e.TryGetProperty("subtitleLinks", out var l) && l.ValueKind == JsonValueKind.Array && l.GetArrayLength() > 0
+        && l[0].ValueKind == JsonValueKind.Object && S(l[0], "title") is { Length: > 0 } t ? t : null;
 
     /// <summary>"Drake & Don Toliver" -> "Drake": the lead artist, as a search matches best.</summary>
     static string Lead(string artists) => Regex.Split(artists, @"\s*(?:,|&| x | feat\.? | ft\.? )\s*", RegexOptions.IgnoreCase)[0].Trim();

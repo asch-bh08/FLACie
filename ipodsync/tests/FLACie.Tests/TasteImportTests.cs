@@ -53,6 +53,13 @@ public class TasteImportTests
         Assert.All(ap.Plays, p => Assert.Equal(("Akon", "Lonely"), (p.Artist, p.Title)));
     }
 
+    [Fact] public void A_song_playing_while_the_list_was_made_has_no_date_and_is_left_out()
+    {
+        var r = TasteImport.Read("scrobbles.csv", "uts,utc_time,artist,track\n,,Akon,Lonely\n1709317320,\"01 Mar 2024, 18:22\",Akon,Smack That\n");
+        Assert.Equal("Smack That", Assert.Single(r.Plays).Title);
+        Assert.Null(TasteImport.Read("numbers.csv", "a,b,c,d\ne,f,g,h\n").Service);   // any table of four columns was "Last.fm", played in 1970
+    }
+
     [Fact] public void Something_else_is_said_plainly()
     {
         var r = TasteImport.Read("notes.txt", "hello there");

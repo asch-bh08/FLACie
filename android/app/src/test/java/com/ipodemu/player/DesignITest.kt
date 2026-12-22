@@ -40,18 +40,4 @@ class DesignITest {
     @Test fun serifTitleKeepsTheText() {
         assertEquals("Pick up where you left off", serifTitle("Pick up where you left off", 2).text)
     }
-
-    @Test fun greetingByHour() {
-        assertEquals("Good morning", HomeWords.greeting(5))
-        assertEquals("Good morning", HomeWords.greeting(11))
-        assertEquals("Good afternoon", HomeWords.greeting(12))
-        assertEquals("Good afternoon", HomeWords.greeting(17))
-        assertEquals("Good evening", HomeWords.greeting(18))
-        assertEquals("Good evening", HomeWords.greeting(2))
-    }
-
-    @Test fun headlineNeedsSomethingToPickUp() {
-        assertEquals("Pick up where you left off", HomeWords.headline(true))
-        assertEquals("Put something on", HomeWords.headline(false))
-    }
 }

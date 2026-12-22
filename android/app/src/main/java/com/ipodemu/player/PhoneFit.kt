@@ -151,32 +151,6 @@ object MiniFit {
 }
 
 /**
- * Home's hero (the last cover under the search pill, the greeting and the serif headline). Upright it is 300 dp; on its side it is at most 60% of
- * the height, so the chips and the first shelf show under it. The headline (40 sp) is smaller when its two lines would not fit the hero over the
- * search pill and the greeting, and is kept under 52 sp as drawn at big text sizes.
- */
-object HomeFit {
-    data class Hero(val height: Float, val headlineSp: Float)
-
-    const val TOP = 6f + 48f
-
-    fun hero(width: Float, height: Float, fontScale: Float = 1f): Hero {
-        // (owner, 2 Dec: "…"): upright the hero is 300 dp, its cover filling it, with the words and the two
-        // buttons in one band at its foot, so it holds no empty band either
-        if (width <= height) return Hero(300f, 30f)
-        val fs = fontScale.coerceAtLeast(.85f)
-        // 240 upright (owner, 12 Nov: the 300 left an empty band over the greeting: "misused space")
-        val h = if (width > height) (height * .6f).coerceIn(180f, 240f) else 240f
-        var sp = 40f
-        fun need() = TOP + fitLine(11f, fs) + 6f + 2 * sp * 1.05f * fs + 8f
-        while (sp > 24f && (need() > h || sp * fs > 52f)) sp -= 2f
-        // upright, no taller than the greeting and headline need, plus a little air (owner, 1 Dec: the phone still had an empty band over the
-        // greeting, which the web had closed): the rest of Home gets the room
-        return Hero(if (width > height) h else minOf(h, need() + 16f), sp)
-    }
-}
-
-/**
  * The song lists (Songs, an album's or a playlist's songs, search's library rows, Up next). A row's trailing cluster (downloaded mark, heart, time,
  * the ⋯ button) took about 140 dp at font scale 1.5, leaving a 320 dp phone's title six letters; the time goes when the width per unit of text is
  * short (it is in the song's menu and on Now Playing).

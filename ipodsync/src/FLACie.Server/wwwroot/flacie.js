@@ -3253,50 +3253,27 @@ addEventListener("dragstart", (e) => {
   }, true);
 })();
 
-// Home's circle selector, mockup 11 (OrbitDial.razor; owner, 6 Dec): one ring of every Quick pick then every playlist round the big cover, only the
-// seven round the top out. The turning runs here, every frame, so it keeps up with the pointer; where it stops is told to the page (Settled), which
-// changes the big cover. A mouse drag anywhere on the ring turns it (round, or a straight swipe sideways); a mouse resting on a cover makes it the big one; on a touch screen up and down stay the page's scroll and a sideways or round
-// drag turns it. It snaps cover by cover, never moves on its own, and the arrow keys turn it a cover at a time.
+// Home's half circle (3r4, 22 Dec; OrbitDial.razor): the covers in an arc over the big one, five out at a time. The turning runs here, every frame, so
+// it keeps up with the pointer; where it stops is told to the page (Settled), which changes the big cover. A drag sideways or round slides them; on a
+// touch screen up and down stay the page's scroll. It settles cover by cover, never moves on its own, and the arrow keys turn it a cover at a time.
 (() => {
-  // no fixed number out (owner, 7 Dec: "…"): as many covers as the ring's size fits sit round it, a cover's width apart,
-  // and only one slot at its foot is left open, for the count line. lay() works out d.step and d.vis from the size; these are the starting values
-  const STEP0 = Math.PI * 0.76 / 3, VIS0 = 3.45;
+  // 40 degrees between covers: two each side of the top
+  const STEP0 = Math.PI * 2 / 9, VIS0 = 2.6;
   const wrap = (o, n) => { o = ((o % n) + n) % n; return o >= n / 2 ? o - n : o; };
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dials = new Set();
   function lay(d) {
     const W = d.stage.clientWidth, H = d.stage.clientHeight; if (!W || !H) return;
-    const half = Math.min(W, H) / 2;
-    // a full ring, no gap (owner, 7 Dec: "…"; "…"): every cover round it, smaller covers when there are more than fit at
-    // full size (not under 44 px); only past that does the ring turn through more than it shows, the one at its foot changing as it turns
     const n0 = d.stage.querySelectorAll(".odial-item").length;
-    let cd = Math.min(half * .36, 118), R = half - cd * .55 - 2;
-    const each = 2 * Math.PI * R / Math.max(n0, 1) / 1.1;
-    if (n0 && each < cd) { cd = Math.max(44, each); R = half - cd * .55 - 2; }
-    d.cd = cd; d.R = R; d.cx = W / 2; d.cy = H / 2;
-    // (the big cover leaves 30 px of the ring's inside under it for the count line, so the line never sits on the covers at the foot)
-    d.S = Math.min((d.R - d.cd * .62) * 1.38, W * .5, 2 * (d.R - d.cd * .5 - 30));
-    const fit = Math.max(4, Math.floor(2 * Math.PI * d.R / (d.cd * 1.1)));
-    if (n0 <= fit) { d.step = 2 * Math.PI / Math.max(n0, 4); d.vis = n0 + 1; }
-    // (an odd number of slots: the same count each side of the top, every slot filled)
-    else { const k = fit % 2 ? fit : fit - 1; d.step = 2 * Math.PI / k; d.vis = (k - 1) / 2 + .45; }
-    // the count line goes inside the ring, under the big cover, where it misses every cover; else just under the dial (owner, 7 Dec: "…")
-    const cnt = d.stage.querySelector(".odial-count");
-    if (cnt) {
-      const w = (cnt.offsetWidth || 150) / 2 + 4, y0 = d.S / 2 + 6, y1 = y0 + (cnt.offsetHeight || 22) + 8, h = d.cd / 2;
-      let hit = false;
-      for (let o = -Math.floor(Math.min(n0, 64) / 2); o <= Math.floor(Math.min(n0, 64) / 2) && !hit; o++) {
-        if (Math.abs(o) > d.vis) continue;
-        const a = -Math.PI / 2 + o * d.step, x = d.R * Math.cos(a), y = d.R * Math.sin(a);
-        if (x + h > -w && x - h < w && y + h > y0 && y - h < y1) hit = true;
-      }
-      d.stage.classList.toggle("count-out", hit);
-    }
+    const cd = Math.max(48, Math.min(96, W * .155)), R = W / 2 - cd * .6;
+    d.cd = cd; d.R = R; d.cx = W / 2; d.cy = R + cd * .62;
+    d.S = W * .37; d.step = STEP0;
+    // few covers: one that turns past the end comes in at the other, so it is faded out by the time it jumps there
+    d.vis = Math.min(VIS0, n0 % 2 ? n0 / 2 : n0 / 2 + .3);
     d.items = [...d.stage.querySelectorAll(".odial-item")]; d.n = d.items.length;
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");
-    const tr = d.stage.querySelector(".odial-track");
-    if (tr) { const o = 2 * d.R + d.cd * 1.05; tr.style.width = tr.style.height = o + "px"; tr.style.borderWidth = d.cd * 1.05 + "px"; }
+    d.stage.style.setProperty("--odial-top", (cd * 1.3) + "px");
     d.dirty = true;
   }
   function draw(d) {
@@ -3304,10 +3281,8 @@ addEventListener("dragstart", (e) => {
     d.items.forEach((el, k) => {
       const STEP = d.step || STEP0, VIS = d.vis || VIS0;
       const o = wrap(k - d.p, n), a = -Math.PI / 2 + o * STEP, f = Math.min(1, Math.abs(o) / VIS);
-      // every cover round the ring at full strength; only the ones turning through the gap at the foot (where the count line sits) fade, quickly
-      // (owner, 7 Dec: "…")
-      const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .3));   // (1 for all of them while every cover fits round the ring)
-      el.style.transform = `translate(${(d.cx + d.R * Math.cos(a) - d.cd / 2).toFixed(1)}px,${(d.cy + d.R * Math.sin(a) - d.cd / 2).toFixed(1)}px) scale(${(1 - .12 * f * f).toFixed(3)})`;
+      const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .3));   // (the ones at the ends fade as they turn away)
+      el.style.transform = `translate(${(d.cx + d.R * Math.cos(a) - d.cd / 2).toFixed(1)}px,${(d.cy + d.R * Math.sin(a) - d.cd / 2).toFixed(1)}px) scale(${(1.12 - Math.min(3, Math.abs(o)) * .16).toFixed(3)})`;
       el.style.opacity = op.toFixed(3); el.style.zIndex = String(30 - Math.round(f * 10));
       el.style.visibility = op < .03 ? "hidden" : "visible"; el.tabIndex = op < .5 ? -1 : 0;
     });

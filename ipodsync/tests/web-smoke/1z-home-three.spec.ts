@@ -39,7 +39,7 @@ const cuts = (page: Page) => page.evaluate(() => {
   return out;
 });
 
-test('three even columns: the dial, the pick and its songs, a labelled grid; tabs spin the dial; a tile fills the middle', async ({ page }) => {
+test('the half circle with the pick under it, a labelled grid beside them; tabs spin the dial; a tile fills the middle', async ({ page }) => {
   test.setTimeout(180_000);
   await seed();
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -54,10 +54,9 @@ test('three even columns: the dial, the pick and its songs, a labelled grid; tab
   const boxes = await cols.evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
   const triBox = (await tri.boundingBox())!;
   console.log('COLS', JSON.stringify(boxes), 'TRI', JSON.stringify(triBox));
-  // side by side, in order, even (within a fifth of each other), filling the row
-  expect(boxes[0].x).toBeLessThan(boxes[1].x); expect(boxes[1].x).toBeLessThan(boxes[2].x);
-  const ws = boxes.map((b) => b.w); expect(Math.min(...ws) / Math.max(...ws)).toBeGreaterThan(0.8);
-  expect(ws.reduce((a, b) => a + b, 0)).toBeGreaterThan(triBox.width * 0.85);
+  // the pick under the half circle, the grid beside both and wider (3s7, 22 Dec)
+  expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].y + boxes[0].h - 1); expect(Math.abs(boxes[1].x - boxes[0].x)).toBeLessThan(2);
+  expect(boxes[2].x).toBeGreaterThan(boxes[0].x + boxes[0].w); expect(boxes[2].w).toBeGreaterThan(boxes[0].w);
   // and most of the first screen's height
   expect(Math.max(...boxes.map((b) => b.h))).toBeGreaterThan(900 * 0.55);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

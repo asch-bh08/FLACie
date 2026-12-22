@@ -19,7 +19,7 @@ async function signIn(page: Page) {
 const shown = (page: Page) => page.locator('.odial:visible').first().locator('.odial-item').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .05).length);
 
 for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280, 720], ['phone 390x844', 390, 844], ['Fold open 673x841', 673, 841]] as const) {
-  test(`the dial on a ${name}: a full ring, resting the mouse on a cover picks it, a click picks, the middle plays, all on screen`, async ({ page }) => {
+  test(`the dial on a ${name}: five covers in a half circle, resting the mouse on a cover picks it, a click picks, the middle plays, all on screen`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -28,9 +28,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     await expect(dial).toBeVisible({ timeout: 30_000 });
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await dial.locator('.odial-item').count();
-    // a full ring, no cap (owner, 7 Dec): every cover while they fit, else every place filled (an odd number, the same each side of the top)
-    const out = await shown(page);
-    expect(out === total || (out >= 9 && out % 2 === 1), `${out} of ${total} out`).toBe(true);
+    // five out at a time, all of them when there are fewer; every one whole and inside the page
+    expect(await shown(page)).toBe(Math.min(5, total));
     // (the name in the middle column since 12 Dec)
     const title = page.locator('.htri-mid .htri-title');
     const first = await title.textContent();
@@ -65,7 +64,7 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
   });
 }
 
-test('the dial turns with a drag round it, and the switch jumps to the playlists', async ({ page }) => {
+test('the half circle slides with a sideways drag, and the switch jumps to the playlists', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
@@ -73,23 +72,24 @@ test('the dial turns with a drag round it, and the switch jumps to the playlists
   await expect(dial).toBeVisible({ timeout: 30_000 });
   const stage = dial.locator('.odial-stage');
   await stage.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
-  const count = dial.locator('.odial-count');
-  const before = await count.textContent();
-  // from the right of the ring round to below it: a quarter turn, several covers
+  const picked = page.locator('.htri-mid .htri-title');
+  await dial.locator('.odial-item[data-i="0"]').click();
+  const before = (await picked.textContent())!;
+  // a sideways drag over the big cover: two covers on, and it is a slide, not a press on play
   const b = (await stage.boundingBox())!;
-  const cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = b.width * .4;
-  await page.mouse.move(cx + r, cy);
-  await page.mouse.down();
-  for (let i = 1; i <= 12; i++) { const a = (i / 12) * Math.PI / 2; await page.mouse.move(cx + r * Math.cos(a), cy + r * Math.sin(a)); await page.waitForTimeout(30); }
-  await page.mouse.up();
-  await expect(count).not.toHaveText(before!, { timeout: 5000 });
+  const x = b.x + b.width / 2, y = b.y + b.height * .6;
+  await page.mouse.move(x, y); await page.mouse.down();
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(x - i * 15, y); await page.waitForTimeout(20); }
+  await page.waitForTimeout(150); await page.mouse.up();
+  await expect(picked).not.toHaveText(before, { timeout: 5000 });
+  expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(false);
   // the tabs over the dial (since 12 Dec): the other set, and the middle says which it is
   const tabs = page.locator('.htri-tabs [role=tab]:not([disabled])');
   if (await tabs.count() === 2) {
     const other = page.locator('.htri-tabs [role=tab][aria-selected=false]');
     const lists = /playlists/i.test((await other.textContent()) ?? '');
     await other.click();
-    await expect(page.locator('.htri-dial .odial-count')).toHaveText(lists ? /^Playlists/ : /^Quick picks/, { timeout: 5000 });
+    await expect(other).toHaveCount(1);
     await expect(page.locator('.htri-mid .htri-kind')).toHaveText(lists ? /playlist/i : /quick pick|playing now/i, { timeout: 5000 });
   }
 });

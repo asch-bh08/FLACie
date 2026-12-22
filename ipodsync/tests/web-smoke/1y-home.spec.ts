@@ -53,17 +53,16 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   test.describe(`Home at ${w} x ${h}`, () => {
     test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: w, height: h }); await signIn(page); });
 
-    test('a cover hero with a mono greeting, a serif headline and Shuffle all; the mood chips; serif shelf titles', async ({ page }) => {
+    test('no greeting over the half circle; the mood chips; serif shelf titles', async ({ page }) => {
       // the page is read once it is live (the first copy shown on load is replaced when the live connection starts)
       const ws = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 });
       await page.goto('/');
       await ws; await page.waitForTimeout(800);
       const hero = page.locator('.home-hero');
       await expect(hero).toBeVisible({ timeout: 15_000 });
-      expect(await hero.locator('.home-greet').evaluate((e) => getComputedStyle(e).fontFamily)).toContain('DM Mono');
-      const h1 = hero.locator('h1');
-      expect(await h1.evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
-      await expect(h1.locator('i')).toHaveCount(1);
+      // (3r4, 22 Dec: the greeting is gone; the heading is there for a screen reader only)
+      await expect(hero.locator('.home-greet')).toHaveCount(0);
+      await expect(hero.locator('h1')).toHaveText('Home');
       // (no Shuffle all in the hero since 3 Dec: owner, "…")
       await expect(page.locator('.home-hero .shuffle-all')).toHaveCount(0);
       await expect(page.getByRole('group', { name: 'Moods' })).toBeVisible();

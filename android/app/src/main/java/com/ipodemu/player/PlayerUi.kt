@@ -1201,17 +1201,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
         val homeList = rememberAheadListState()
         val homeScope = androidx.compose.runtime.rememberCoroutineScope()
         LazyColumn(Modifier.fillMaxSize(), state = homeList, contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (modern) item(key = "hero", contentType = "hero") {
-                val last = snap.track ?: recentsKey?.let { lib.byPath()[it] ?: lib.resolve(it, app.userData.meta[it]) }
-                // the covers behind the greeting crossfade through what you play most and Quick picks (owner, 12 Nov; as the web's hero)
-                // the song playing now is the backdrop, panning slowly (owner, 12 Nov); with nothing playing the covers you play most take turns
-                val nowArt = snap.track?.artKey
-                val heroArts = remember(last?.artKey, shelves, nowArt) {
-                    if (nowArt != null) listOf(nowArt)
-                    else (listOfNotNull(last?.artKey) + shelves.filter { it.id == "frequently-played" || it.id == "quick-picks" }.flatMap { sh -> sh.tracks.mapNotNull { it.artKey } }).distinct().take(5)
-                }
-                HomeHero(last, nav, onShuffleAll = { val s = lib.songs(); if (s.isNotEmpty()) app.player.shuffleAll(s) }, arts = heroArts) { AccountAction() }
-            }
+            if (modern) item(key = "hero", contentType = "hero") { HomeHero(nav) { AccountAction() } }
             if (!online) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             // the internet is fine but FLACie Web doesn't answer: the web's own words (parity list, 15 Dec)
             else if (webDown) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), text = "Can't reach FLACie. Still trying…") }
@@ -1272,13 +1262,13 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             if (modern && mood == null && forYou.isNotEmpty()) {
                 item(key = "mix-head", contentType = "shelf-head") {
                     // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
-                    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("Mixes for you") }
+                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Mixes for you", 12.dp) }
                         SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.MIXES)) })
                     }
                 }
                 item(key = "mix-row", contentType = "mix-row") {
-                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(forYou.size, key = { "mix-" + forYou[it].id }) { i ->
                             val m = forYou[i]
                             val covers = remember(m.id, m.tracks.size) { m.tracks.asSequence().mapNotNull { it.artKey }.distinct().take(4).toList().let { if (it.size in 2..3) it.take(1) else it } }
@@ -1296,9 +1286,9 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // the moods (owner, 12 Nov: "…"): smaller cards in one row that scrolls, each with a fan of covers from its own
             // songs, so you can see what is in it; a card again goes back to everything. As on the web
             if (modern && moodList.isNotEmpty()) {
-                item(key = "mood-head", contentType = "shelf-head") { SectionHeader("Browse by mood") }
+                item(key = "mood-head", contentType = "shelf-head") { SectionHeader("Browse by mood", 12.dp) }
                 item(key = "mood-cards", contentType = "mood-cards") {
-                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(moodList.size, key = { moodList[it] }) { i ->
                             val m = moodList[i]
                             MoodTile(m, i, mood == m, moodCovers[m].orEmpty(), Modifier.width(190.dp)) { mood = if (mood == m) null else m }
@@ -1309,8 +1299,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // Radio on Home (owner, 12 Dec, 0s/0t: "…"), as the web's row: station covers, then Live radio; See all opens Radio
             if (modern) {
                 item(key = "radio-head", contentType = "shelf-head") {
-                    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("Radio") }
+                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Radio", 12.dp) }
                         SmallButton("See all", { nav.push(Screen.Radio) })
                     }
                 }
@@ -1319,7 +1309,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     // your live stations first: saved, then most played (owner, 14 Dec: "…")
                     LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
                     val mine = (SavedStations.list + FrequentStations.list).distinctBy { it.id }.take(6)
-                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(mine.size, key = { "mine-" + mine[it].id }) { i ->
                             PopularStationCard(mine[i], snap, Modifier.width(140.dp)) {
                                 val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
@@ -1367,8 +1357,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            SectionHeader(mname)
-                            KitTxt("New picks each day", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.padding(start = 16.dp, top = 0.dp, bottom = 8.dp).offset(y = (-6).dp))
+                            SectionHeader(mname, 12.dp)
+                            KitTxt("New picks each day", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.padding(start = 12.dp, top = 0.dp, bottom = 8.dp).offset(y = (-6).dp))
                         }
                         if (ts.isNotEmpty()) {
                             if (modern) AccentPlay("Play all") { app.player.play(ts, 0, null, mname, from = "home") }
@@ -1377,8 +1367,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     }
                 }
                 item {
-                    SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(130.dp)) { app.player.play(ts, i, null, mname, from = "home") } }
+                    SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(122.dp)) { app.player.play(ts, i, null, mname, from = "home") } }
                     }
                 }
             }
@@ -1387,13 +1377,13 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 if (reps.isNotEmpty()) {
                     item(key = "repeat-head", contentType = "shelf-head") {
                     // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
-                    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("Artists on repeat") }
+                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Artists on repeat", 12.dp) }
                         SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.ARTISTS)) })
                     }
                 }
                     item(key = "repeat", contentType = "repeat") {
-                        SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(reps.size) { i ->
                                 val (name, art) = reps[i]
                                 // the artist playing now has a ring that turns; they pop in one after another (owner, 12 Nov: "alive")
@@ -1413,7 +1403,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 Column(Modifier.entranceRise(entrance, i + 2).riseIn(key = sh.id, riseDp = 24f)) {
                     if (sh.id == "quick-picks") {
                         Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { SectionHeader(sh.title) }
+                            Box(Modifier.weight(1f)) { SectionHeader(sh.title, 12.dp) }
                             if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") } else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
                         QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
@@ -1421,8 +1411,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     // as the web's shelf head (parity list 1j): the title, its subtitle under it, and Play all on every song shelf
                     Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            SectionHeader(sh.title)
-                            if (sh.subtitle.isNotBlank()) KitTxt(sh.subtitle, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.padding(start = 16.dp, top = 0.dp, bottom = 8.dp).offset(y = (-6).dp))
+                            SectionHeader(sh.title, 12.dp)
+                            if (sh.subtitle.isNotBlank()) KitTxt(sh.subtitle, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.padding(start = 12.dp, top = 0.dp, bottom = 8.dp).offset(y = (-6).dp))
                         }
                         if (sh.tracks.isNotEmpty()) {
                             if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }
@@ -1430,10 +1420,10 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         }
                         if (modern) Box(Modifier.padding(start = 8.dp)) { SmallButton("See all", { nav.push(Screen.HomeAll(sh.id)) }) }
                     }
-                    SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // keyed by the song, so when the shelf is rebuilt a card stays with its own song and a press lands on the one drawn under the finger
-                        if (sh.tracks.isNotEmpty()) items(sh.tracks.distinctBy { it.path }, key = { it.path }) { t -> TrackCard(t, Modifier.width(130.dp)) { playShelf(app, sh.tracks, t, sh.title) } }
-                        else items(sh.albums, key = { it.tracks.first().albumKey }) { g -> AlbumCard(g, Modifier.width(150.dp)) { nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) } }
+                        if (sh.tracks.isNotEmpty()) items(sh.tracks.distinctBy { it.path }, key = { it.path }) { t -> TrackCard(t, Modifier.width(122.dp)) { playShelf(app, sh.tracks, t, sh.title) } }
+                        else items(sh.albums, key = { it.tracks.first().albumKey }) { g -> AlbumCard(g, Modifier.width(122.dp)) { nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) } }
                     }
                 }
                     }
@@ -1456,50 +1446,13 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     }
 }
 
-/**
- * Home's top in design I (J-Home-phone): the last-played cover full width, fading into the ground; over it Search and the account;
- * then a DM Mono greeting, the serif headline with its last words in italics, and Shuffle all in the cover's colour, with
- * Resume (tinted) beside it when there is a song to go back to. It is at the top of the screen, well clear of the bottom 100 dp.
- */
+/** Home's top line: the search box (a tap opens the keyboard, the results show as you type) and the account; the half circle starts right under it
+ *  (3r4 and 3s7, 22 Dec: no greeting). */
 @Composable
-private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, arts: List<String> = emptyList(), account: @Composable () -> Unit) {
-    val app = LocalApp.current
-    val sc = LocalScheme.current
-    val cols = rememberCoverColours(last?.artKey)
-    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
-    // on its side the hero is shorter (it filled a landscape phone), and the headline is smaller when its two lines would not fit (HomeFit)
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val hero = remember(cfg.screenWidthDp, cfg.screenHeightDp, cfg.fontScale) { HomeFit.hero(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), cfg.fontScale) }
-    Column {
-        // with no covers to show yet (a new account, nothing played) the hero is only as tall as its words and buttons: its full height was an
-        // empty band of colour at the top of Home (sweep 5 Dec, S22)
-        // (a song loaded: only the search box and the greeting up here, so the dial with the song in its middle comes right up)
-        val loaded = rememberSnap(app.player, app.prefs).track != null
-        // no cover picture behind the greeting any more, and no colour of its own: Home's background shows through, the cover's colour fading to the
-        // plain dark (owner, 20 Dec, 3c6: "…"), so the hero is only as tall as its words
-        Box(Modifier.fillMaxWidth().height(if (loaded) 128.dp else minOf(hero.height, 224f).dp)) {
-            // the web's top bar: the search box at the left (a tap opens Search), then Settings and the account
-            Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                // a place to type, right here (owner, 2 Dec: "…"): the
-                // results show under the hero as you type; the same query as Search, so "All results" carries on there
-                HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth()) }
-                // (no Settings cog here: Settings is always a tab at the bottom, and two cogs on one screen was one icon too many: owner, 7 Nov)
-                account()
-            }
-            // the words and the two buttons in one band at the hero's foot (owner, 2 Dec: "…"): the greeting, a one-line headline, and Shuffle all / Resume beside it, over the cover
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-                val who = remember { app.prefs.accountUserName.ifBlank { if (app.prefs.accountKind == "nas") app.prefs.nasUsername else "" } }
-                // a song loaded: no Playing now words or card up here (owner, 15 Dec: "…"); it's the one in the dial's middle under this, with its queue
-                val snap = rememberSnap(app.player, app.prefs)
-                // the greeting in the headline's serif and size (owner, 15 Dec: "…"); two lines
-                // rather than ever cut a long name
-                SerifTitle(HomeWords.greeting(hour) + if (who.isNotBlank()) ", $who" else "", size = minOf(hero.headlineSp, 30f), maxLines = 2, italicWords = if (who.isNotBlank()) 1 else 0)
-                if (snap.track == null) {
-                    SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 8.dp, bottom = 12.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
-                    HeroButtons(cols, last, onShuffleAll, nav)
-                }
-            }
-        }
+private fun HomeHero(nav: PlayerNav, account: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth()) }
+        account()
     }
 }
 
@@ -1642,37 +1595,10 @@ private fun DropRow(onClick: () -> Unit, desc: String, lead: @Composable () -> U
     }
 }
 
-/** Shuffle all and Resume, side by side at the foot of Home's hero. */
 @Composable
-private fun HeroButtons(cols: SleeveColours, last: Track?, onShuffleAll: () -> Unit, nav: PlayerNav) {
-    val app = LocalApp.current
-    val sc = LocalScheme.current
-    // (no Shuffle all: owner, 3 Dec, "…") the song to carry on, across the whole width with its cover (owner: "…"), as the web's Carry on card
-    if (last == null) return
-    val playingIt = app.player.current?.path == last.path && app.player.isPlaying
-    Row(Modifier.lively().fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x40000000)).border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(20.dp))
-        .clickable {
-            // the song still loaded opens the player (resuming it); one from history starts again
-            if (app.player.current?.path == last.path) { if (!app.player.isPlaying) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true }
-            else app.player.play(listOf(last), 0, null, "Recently Played")
-        }.semantics { contentDescription = (if (playingIt) "Playing now: " else "Carry on: ") + last.title + " by " + last.artist }
-        .padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        ArtImage(last.artKey, Modifier.size(60.dp), corner = 12.dp)
-        Column(Modifier.weight(1f)) {
-            KitTxt(last.title, KitStyle.BODY, ipod = 18f, weight = FontWeight.Bold, maxLines = 1)
-            KitTxt((if (playingIt) "Playing now · " else "Carry on · ") + last.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
-        }
-        Box(Modifier.size(48.dp).clip(CircleShape).background(Color(cols.main)), contentAlignment = Alignment.Center) {
-            GlyphIcon(if (playingIt) Glyph.PAUSE else Glyph.PLAY, Modifier.size(20.dp), Color(DesignColour.readableOn(cols.main)))
-        }
-    }
-}
-
-
-@Composable
-fun SectionHeader(text: String) {
+fun SectionHeader(text: String, side: androidx.compose.ui.unit.Dp = 16.dp) {
     // design I: shelf and section titles are serif headings (last word italic); the iPod skins keep their small caps
-    if (LocalStyle.current.modern) { Section(text, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)); return }
+    if (LocalStyle.current.modern) { Section(text, Modifier.padding(start = side, end = side, top = 24.dp, bottom = if (side < 16.dp) 8.dp else 12.dp)); return }
     KitTxt(text.uppercase(), KitStyle.LABEL, ipod = 12f, modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp), color = Palette.faint, weight = FontWeight.Bold)
 }
 

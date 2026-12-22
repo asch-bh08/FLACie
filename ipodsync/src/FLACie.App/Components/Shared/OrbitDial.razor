@@ -1,9 +1,6 @@
-@* Home's circle selector, mockup 11 (owner, 6 Dec: "…"): ONE ring
-   round the big cover holding every Quick pick and then every playlist, but only the seven round the top are out; they shrink and fade toward the
-   sides and the rest wait behind the middle. A drag round the ring turns it (flacie.js orbitDial: the turning runs in the browser, so it keeps up
-   with the finger), it snaps cover by cover, and drifts slowly on its own; a click on any cover picks it and turns it to the top. The switch jumps
-   to Quick picks or Your playlists and lights up for the half the pick is in; the line under the ring says where you are. The big cover in the
-   middle (a rounded square) plays; pointing at a cover never changes it. The phone app has the same dial (player/Infinity.kt). *@
+@* Home's half circle (3r4, 22 Dec, mockup E): the covers in an arc over one big cover, five of them out at a time and the rest waiting off its ends.
+   A sideways drag slides them round (flacie.js orbitDial: it runs in the browser, so it keeps up with the finger) and it settles cover by cover; a tap
+   on a cover brings it to the middle; one tap on the big cover plays. The phone app has the same (player/Infinity.kt). *@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
 <section class="odial @Class" aria-label="@(Lists.Count == 0 ? "Quick picks" : Picks.Count == 0 ? "Your playlists" : "Quick picks and your playlists")">
@@ -12,30 +9,20 @@
         @if (Lists.Count > 0) { <button type="button" role="tab" class="@(cur >= Picks.Count ? "on" : "")" aria-selected="@(cur >= Picks.Count ? "true" : "false")" @onclick="() => Jump(Picks.Count)">Your playlists</button> }
     </div>
     <div class="odial-stage" @ref="stage" tabindex="0" aria-label="Turn with the arrow keys; Enter plays the one in the middle" data-odial>
-        <span class="odial-track" aria-hidden="true"></span>
         @for (var i = 0; i < All.Count; i++)
         {
             var at = i; var item = All[i];
-            <button type="button" class="odial-item @(at == cur ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key" data-warm="@item.Warm"
+            <button type="button" class="odial-item @(at == cur && Centre is null ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key" data-warm="@item.Warm"
                     aria-pressed="@(at == cur ? "true" : "false")" aria-label="@((at >= Picks.Count ? "Playlist " : "") + item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                     @onclick="() => Pick(at)">
                 <Cover ArtKey="@item.ArtKey" Size="96" />
             </button>
         }
-        <span class="odial-notch" aria-hidden="true"></span>
-        @* where we are, in the gap at the foot of the ring (owner, 7 Dec: the covers there were faded for nothing; the ring is full now and only
-           this line's room is left open) *@
-        @if (Current is not null)
-        {
-            <div class="odial-count" aria-hidden="true">@(cur < Picks.Count ? $"Quick picks  {cur + 1}/{Picks.Count}" : $"Playlists  {cur - Picks.Count + 1}/{Lists.Count}")</div>
-        }
-        @if (Current is { } c)
+        @if ((Centre ?? Current) is { } c)
         {
             <div class="odial-mid">
-                <Cover ArtKey="@c.ArtKey" Full="true" />
-                <button type="button" class="odial-play" data-np data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"></button>
-                @* the name and a play button on the cover itself (owner, 6 Dec: "…") *@
-                <div class="odial-label" aria-hidden="true"><span class="odial-label-text"><b>@c.Title</b>@if (c.Sub.Length > 0) { <small>@c.Sub</small> }</span><span class="odial-label-play"><Icon Name="play" Size="22" /></span></div>
+                <Cover ArtKey="@c.ArtKey" Station="@(Centre is null ? null : CentreStation)" Full="true" />
+                <button type="button" class="odial-play" data-np="@(c.Now && Centre is not null ? null : "")" data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@((Playing ? "Pause " : "Play ") + c.Title)" title="@(Playing ? "Pause" : "Play")"><span class="odial-play-mark"><Icon Name="@(Playing ? "pause" : "play")" Size="26" /></span></button>
             </div>
         }
     </div>
@@ -55,6 +42,12 @@
     /// <summary>The name and songs of the picked one under (or, with room, beside) the dial; off when Home shows them between two dials.</summary>
     [Parameter] public bool Text { get; set; } = true;
     [Parameter] public string Class { get; set; } = "";
+    /// <summary>In the middle instead of the picked cover: a random pick, or the song playing.</summary>
+    [Parameter] public Orbit.Item? Centre { get; set; }
+    /// <summary>The live station's name when the middle is one (its logo stands in for a cover).</summary>
+    [Parameter] public string? CentreStation { get; set; }
+    /// <summary>The one in the middle is playing: a tap pauses it.</summary>
+    [Parameter] public bool Playing { get; set; }
     /// <summary>The picked one changed (Home's middle between two dials).</summary>
     [Parameter] public EventCallback<Orbit.Item?> OnItem { get; set; }
     /// <summary>The picked cover changed: Home takes its colours from it (as the phone app).</summary>
@@ -95,7 +88,7 @@
     /// <summary>A mouse rested on a cover: it becomes the big one in the middle (owner, 6 Dec: "…").</summary>
     [JSInvokable] public Task Hovered(int i) { if (i != cur) { Pick(i); StateHasChanged(); } return Task.CompletedTask; }
     /// <summary>Enter on the ring plays the one in the middle.</summary>
-    [JSInvokable] public Task PlayCurrent() => Current?.Play() ?? Task.CompletedTask;
+    [JSInvokable] public Task PlayCurrent() => (Centre ?? Current)?.Play() ?? Task.CompletedTask;
 
     bool spinning;
     /// <summary>Spin: the ring whirls round two or three times, slowing, ticking past each cover, and lands on one chosen at random (never the one

@@ -27,14 +27,14 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 
-test('Home\'s top adapts to the room: three columns, then two, then one', async ({ page }) => {
+test('Home\'s top adapts to the room: two columns, then one', async ({ page }) => {
   test.setTimeout(180_000);
   await seed();
   await page.setViewportSize({ width: 1920, height: 1080 });
   await signIn(page);
   const tri = page.locator('.home-tri');
   await expect(tri).toBeVisible({ timeout: 30_000 });
-  for (const [w, h, want] of [[1920, 1080, 3], [1600, 900, 3], [1366, 768, 3], [1100, 800, 2], [800, 900, 2], [390, 844, 1]] as const) {
+  for (const [w, h, want] of [[1920, 1080, 2], [1600, 900, 2], [1366, 768, 2], [1100, 800, 2], [800, 900, 2], [390, 844, 1]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(900);
     await tri.evaluate((e) => e.scrollIntoView({ block: 'start' }));

@@ -231,13 +231,6 @@ object DetailFacts {
     }
 }
 
-/** The greeting over Home in DM Mono, by the hour (morning before noon, afternoon until six, evening after). */
-object HomeWords {
-    fun greeting(hour: Int): String = when (hour) { in 5..11 -> "Good morning"; in 12..17 -> "Good afternoon"; else -> "Good evening" }
-    /** The headline: "…" with something to pick up, else an invitation to start. */
-    fun headline(hasRecent: Boolean): String = if (hasRecent) "Pick up where you left off" else "Put something on"
-}
-
 /** Colour sums shared by the design's pieces (plain ARGB ints, so they can be unit-tested). */
 object DesignColour {
     /** The text colour that reads on [argb]: near-black when it is light, white when it is dark (the colour where both contrast alike is luminance 0.18). */

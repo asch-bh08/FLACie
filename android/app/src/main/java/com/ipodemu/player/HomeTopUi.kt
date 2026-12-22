@@ -101,8 +101,8 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         var held by remember { mutableStateOf<Triple<InfinityItem, (() -> Unit)?, Boolean>?>(null) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) {
-                InfinityPair(picks, lists, onMore = { t -> openTrackSheet(app, nav, t) }, onChosen = { art -> app.ui.homePickArt = art }, nav = nav,
-                    listsFirst = true, centre = centre,
+                InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
+                    centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
                     onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
                     below = { cur, spin, spinning -> SideEffect { if (held?.first?.key != cur.key || held?.third != spinning) held = Triple(cur, spin, spinning) } })
             }
@@ -116,16 +116,11 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         }
         return
     }
-    InfinityPair(picks, lists, onMore = { t -> openTrackSheet(app, nav, t) }, onChosen = { art -> app.ui.homePickArt = art }, nav = nav,
-        listsFirst = true, centre = centre,
+    InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
+        centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
         below = { cur, spin, spinning ->
-            // the name, buttons and list start a little up into the circle's foot (the Home mockup, owner 14 Dec: "saving space"), but clear of the
-            // cover at the bottom of the ring: 64 dp put the name over it (owner, 15 Dec: "Clipping"); now 10 dp under the dial's count line
-            val pull = with(androidx.compose.ui.platform.LocalDensity.current) { (-10).dp.roundToPx() }   // (12 dp up still met the dial's count line: emulator, 15 Dec)
-            Column(Modifier.layout { m, c -> val pl = m.measure(c); layout(pl.width, (pl.height - pull).coerceAtLeast(0)) { pl.place(0, -pull) } }) {
-                words(cur, spin, spinning)
-            }
+            Column(Modifier.padding(top = 8.dp)) { words(cur, spin, spinning) }
         })
 }
 
@@ -324,11 +319,11 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
     val grid by HomeTopState.grid
     if (grid.isEmpty()) return
     Row(Modifier.fillMaxWidth().layout { m, c ->
-        // the tiles' room: the page less its 16 dp each side
-        HomeTop.columns(c.maxWidth / density - 32f).let { if (it != HomeTopState.cols.intValue) HomeTopState.cols.intValue = it }
+        // the tiles' room: the page less its 12 dp each side
+        HomeTop.columns(c.maxWidth / density - 24f).let { if (it != HomeTopState.cols.intValue) HomeTopState.cols.intValue = it }
         val p = m.measure(c); layout(p.width, p.height) { p.place(0, 0) }
-    }.padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { SectionHeader("Random picks") }
+    }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { SectionHeader("Random picks", 12.dp) }
         SmallButton("New picks", { deal++ })
     }
 }
@@ -338,7 +333,7 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
 private fun HomePicksRow(row: List<HomeTop.Tile>, cols: Int, index: Int, onPicked: () -> Unit) {
     val arts by HomeTopState.arts
     var picked by HomeTopState.picked
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (index == 0) 0.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (index == 0) 0.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         row.forEach { p -> PickTile(p, arts[p.key], picked?.key == p.key, Modifier.weight(1f)) { picked = p; onPicked() } }
         repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
     }

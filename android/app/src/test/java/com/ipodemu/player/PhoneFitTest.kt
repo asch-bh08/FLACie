@@ -104,26 +104,6 @@ class PhoneFitTest {
         }
     }
 
-    // ---- Home ----
-
-    // 240 upright since 12 Nov (the owner: the 300 left an empty band over the greeting)
-    @Test fun homeHeroIsAsBeforeOnAnOrdinaryPhone() {
-        // upright: 300 dp, the cover big (owner, 2 Dec: "…"), a one-line 30 sp headline with Shuffle all and
-        // Resume in the same band at its foot (so no empty band either)
-        HomeFit.hero(412f, 915f, 1f).let { assertEquals(30f, it.headlineSp); assertEquals(300f, it.height) }
-        HomeFit.hero(320f, 568f, 1f).let { assertEquals(30f, it.headlineSp); assertEquals(300f, it.height) }
-    }
-
-    @Test fun homeHeroLeavesRoomOnItsSideAndTheHeadlineFitsIt() {
-        for ((w, h) in listOf(568f to 320f, 640f to 360f, 915f to 412f, 320f to 568f, 360f to 640f)) for (fs in scales) {
-            val p = HomeFit.hero(w, h, fs)
-            val at = "${w}x$h at $fs: $p"
-            if (w > h) assertTrue(at, p.height <= h * .6f + .5f)
-            assertTrue(at, HomeFit.TOP + fitLine(11f, fs) + 6f + 2 * p.headlineSp * 1.05f * fs + 8f <= p.height + .5f)
-            assertTrue(at, p.headlineSp * fs <= 52f || p.headlineSp == 24f)
-        }
-    }
-
     // ---- album and artist pages ----
 
     @Test fun detailCoverLeavesPlayOnScreenOnItsSide() {

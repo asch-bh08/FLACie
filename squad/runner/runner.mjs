@@ -39,6 +39,7 @@ export function readEvent(st, ev, now = Date.now()) {
     const key = String(r.rateLimitType ?? '').startsWith('seven_day') ? 'weekly' : 'fiveHour';
     if (pct !== null) st.usage[key] = pct;
     for (const [w, k] of [['five_hour', 'fiveHour'], ['seven_day', 'weekly']]) { const u = r.unifiedWindows?.[w]?.utilization; if (typeof u === 'number') st.usage[k] = Math.round(u * 100); }
+    const w5 = r.unifiedWindows?.five_hour, r5 = w5?.resetsAt ?? w5?.resets_at ?? w5?.reset; if (typeof r5 === 'number') st.usage.resetsAt = iso(r5 * (r5 < 1e12 ? 1000 : 1));
     const reset = r.resetsAt ? iso(r.resetsAt * (r.resetsAt < 1e12 ? 1000 : 1)) : null;
     if (r.status === 'rejected') { st.usage[key] = 100; st.usage.resetsAt = reset; return 'limit'; }
     if (reset && key === 'fiveHour') st.usage.resetsAt = reset;
@@ -199,7 +200,7 @@ export class Account {
     return new Promise(done => { c.once('close', done); setTimeout(done, 8000); if (WIN) execFile('taskkill', ['/T', '/F', '/PID', String(c.pid)], () => {}); else try { process.kill(-c.pid, 'SIGTERM'); } catch { c.kill(); } });
   }
   /** `keepFree: 20` in the config leaves that much of every 5-hour limit to the owner's own chat on the same account: it stops there as at a limit. */
-  kept() { const u = this.st.usage; return this.a.keepFree > 0 && !!this.child && !this.saving && typeof u.fiveHour === 'number' && u.fiveHour >= 100 - this.a.keepFree && Date.parse(u.resetsAt ?? '') > this.now(); }
+  kept() { const u = this.st.usage; return this.a.keepFree > 0 && !!this.child && !this.saving && typeof u.fiveHour === 'number' && u.fiveHour >= 100 - this.a.keepFree; }   // an old reset time: hitLimit looks again in an hour
   async hitLimit() {
     if (this.saving) return; this.saving = true; this.queue = [];
     this.st.usage.resetsAt ??= iso(this.now() + 3600000);   // unknown: look again in an hour

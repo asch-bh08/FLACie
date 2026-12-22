@@ -121,7 +121,7 @@ test('a long chat is closed between items, a short one kept', async () => {
 test('keepFree: the account stops as at a limit with that much of the 5 hours left, and only then', async () => {
   const { cfg } = setup(); cfg.accounts[0].keepFree = 20; const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), now = Date.parse('2026-12-22T00:00:00Z'); a.now = () => now; a.child = {};
   a.st.usage = { fiveHour: 79, weekly: 99, resetsAt: '2026-12-22T02:00:00Z' }; assert.equal(a.kept(), false); a.st.usage.fiveHour = 80; assert.equal(a.kept(), true);
-  a.st.usage.resetsAt = '2026-12-21T23:00:00Z'; assert.equal(a.kept(), false, 'an old number'); a.st.usage.resetsAt = '2026-12-22T02:00:00Z';
+  a.st.usage.resetsAt = '2026-12-21T23:00:00Z'; assert.equal(a.kept(), true, 'an old reset time does not switch it off'); a.st.usage.resetsAt = '2026-12-22T02:00:00Z';
   a.kill = async () => { a.child = null; }; a.saveWork = async () => true; await a.hitLimit(); assert.equal(a.st.state, 'limit'); assert.equal(a.kept(), false);
   delete a.a.keepFree; a.child = {}; assert.equal(a.kept(), false);
 });

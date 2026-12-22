@@ -2,9 +2,9 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**814 controls on the web, 864 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**812 controls on the web, 865 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 67 % on the web, 58 % on the phone.
+Named in a test: 67 % on the web, 59 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -88,8 +88,6 @@ Part of: Genres
 | Control | How | Test |
 |---|---|---|
 | All genres | open | - |
-| Play | tap | common word |
-| Shuffle | tap | 1c-api |
 
 ## Genres.razor
 
@@ -152,8 +150,6 @@ Part of: Made for you
 | Control | How | Test |
 |---|---|---|
 | Go home | open | - |
-| Play | tap | common word |
-| Shuffle | tap | 1z-made-playlists |
 | Fetch all … | tap | - |
 | Added | open | 1z-made-playlists |
 | Add to my playlists | tap | 1z-made-playlists |
@@ -624,7 +620,7 @@ Part of: The carousel
 
 ## PageButtons.razor
 
-Part of: many pages (a shared piece)
+Part of: Share as a link, many pages (a shared piece)
 
 | Control | How | Test |
 |---|---|---|
@@ -704,6 +700,7 @@ Part of: Remote control
 
 | Control | How | Test |
 |---|---|---|
+| Listening on …: …. Open Devices | open | 1z-devices |
 | Previous on … | tap | - |
 | … on … / Play / Pause | tap | common word |
 | Next on … | tap | - |
@@ -749,14 +746,6 @@ Part of: Search, Music you do not have yet, Recent searches
 | … Artist | tap | common word |
 | … Album · … | tap | common word |
 | All results for “…” Enter | tap | - |
-
-## ShareButton.razor
-
-Part of: Share as a link
-
-| Control | How | Test |
-|---|---|---|
-| Share (2 places) | tap | 1x-new-look |
 
 ## SharePlaylist.razor
 
@@ -892,6 +881,9 @@ Part of: Player at the top, Private session
 | Account: | tap | 1z-early-tap |
 | Close menu | tap | - |
 | Close | tap | common word |
+| Radio | tap | 1-pages |
+| Jam | tap | common word |
+| Car mode | tap | 1-pages |
 | Account Your details, password and devices | tap | - |
 | Player at the top … / A small chip by your account, no bar / Off: the bar; swipe it away for the chip | tap | 1z-bar-dock |
 | Private session … / On: what you play stays out of your history / Off: what you play shapes your mixes | tap | 3v2-private-moves |
@@ -922,7 +914,7 @@ Part of: Select many songs
 
 | Control | How | Test |
 |---|---|---|
-| Select … | tap | 1d-g2 |
+| Select … | tap | 1-pages |
 | Tick / Play / by | tap | - |
 | version / versions | tap | 1d-g2 |
 | Remove from liked songs / Add to liked songs | tap | 1z-clear-buttons |
@@ -1437,7 +1429,7 @@ Part of: Car mode
 | Shuffle on / Shuffle off | tap | ShuffleTest |
 | Remove from liked songs / Add to liked songs | tap | WordsTest |
 | no words: CarScreen | press or drag | - |
-| Exit car mode | tap | - |
+| Exit car mode | tap | phone-bits-android |
 | Graph: | tap | - |
 | Graph: | press or drag | - |
 | no words: CarScreen | tap | - |
@@ -1772,7 +1764,7 @@ Part of: Jam
 |---|---|---|
 | jam | tap | common word |
 | Leave the Jam | tap | - |
-| Start a Jam | tap | - |
+| Start a Jam | tap | phone-bits-android |
 | Look again | tap | - |
 | Join | tap | jam-line-android |
 
@@ -2210,6 +2202,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | no words: ShowMoreRow | tap | - |
 | no words: QueueScreen (2 places) | tap | - |
 | Account: … / Account / Menu open | tap | PhoneFitTest |
+| no words: AccountMenu | tap | - |
 | Account | tap | PhoneFitTest |
 | Player as a chip at the top, ${if (coverOnly) / else | tap | CarListsTest |
 | Private session, ${if (priv) / else | tap | CarListsTest |
@@ -2470,7 +2463,7 @@ Part of: iPod sync
 
 | Control | How | Test |
 |---|---|---|
-| Exit | tap | - |
+| Exit | tap | phone-bits-android |
 | Looking… / iPod plugged into this device (USB) | tap | DownloadLogViewTest |
 | Or an iPod folder on this device | type | - |
 | Open (2 places) | tap | common word |

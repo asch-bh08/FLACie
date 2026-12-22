@@ -82,6 +82,17 @@ object BrowseProbe {
                     // the queue saved before the next start reads it for Continue (a skip's burst holds the save back; the app was force-stopped in between)
                     Thread.sleep(2500); Handler(android.os.Looper.getMainLooper()).post { app.player.persistNow() }; Thread.sleep(1500)
                 }
+                // 3r9: a driver tapping about while the lists change underneath (hearts, a sync): how long each tap waits, and how often the car is sent back to look again
+                val many = (kids("albums", 30) + kids("artists", 30)).map { it.mediaId }; many.forEach { kids(it, 100) }
+                val app = App.of(ctx); val waits = ArrayList<Long>()
+                repeat(3) { r ->
+                    Handler(android.os.Looper.getMainLooper()).post { app.library.songs().getOrNull(r)?.let { app.userData.toggleFavorite(it) } }
+                    Thread.sleep(1050)   // the refresh of everything the car has opened starts now
+                    for (id in listOf("albums", many[r], "artists", many[many.size - 1 - r], "playlists")) {
+                        val t0 = android.os.SystemClock.elapsedRealtime(); kids(id, 100); waits += android.os.SystemClock.elapsedRealtime() - t0
+                    }
+                }
+                waits.sort(); Log.i(TAG, "taps while lists change: ${waits.size}, middle ${waits[waits.size / 2]} ms, slowest ${waits.last()} ms, after opening ${many.size} lists")
                 Log.i(TAG, "probe done")
             } catch (e: Throwable) { Log.e(TAG, "probe failed", e) }
         }.start()

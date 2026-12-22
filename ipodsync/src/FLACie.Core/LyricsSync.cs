@@ -174,6 +174,26 @@ public static class LyricsSync
     static List<string> Words(string s) => s.Split([' ', '\t', '-', '/', ',', '.', '!', '?', ';', ':', '"', '(', ')', '[', ']'], StringSplitOptions.RemoveEmptyEntries)
         .Select(Key).Where(w => w.Length > 0).ToList();
 
+    static readonly (string Code, string[] Words)[] Common =
+    [
+        ("en", ["the", "and", "you", "my", "i'm", "it's", "of", "to", "is", "your", "that", "with", "for", "this", "don't"]),
+        ("de", ["ich", "und", "nicht", "du", "das", "der", "ist", "mich", "dich", "ein", "wir", "mir", "auf", "mit", "wenn"]),
+        ("nl", ["ik", "het", "niet", "een", "van", "je", "jij", "mij", "dat", "en", "voor", "maar", "wij", "naar", "ook"]),
+        ("fr", ["je", "et", "les", "pas", "tu", "est", "une", "dans", "pour", "moi", "que", "toi", "qui", "mais", "c'est"]),
+        ("es", ["que", "el", "los", "no", "te", "mi", "por", "una", "y", "con", "tu", "como", "pero", "yo", "para"]),
+        ("it", ["che", "non", "di", "il", "per", "sono", "ma", "mi", "ti", "una", "come", "io", "della", "gli", "questo"]),
+        ("pt", ["que", "eu", "não", "você", "uma", "com", "meu", "pra", "mais", "o", "e", "minha", "por", "os", "em"]),
+        ("sv", ["jag", "och", "det", "att", "är", "inte", "du", "som", "på", "min", "mig", "dig", "vi", "för", "har"]),
+    ];
+    /// <summary>What lyrics are written in, by their most common small words ("en", "de"...), or null when it isn't plain (3z5). The listener was always told
+    /// English, so a German song's lines were hardly ever found in it.</summary>
+    public static string? Language(IEnumerable<string> lines)
+    {
+        var words = lines.SelectMany(l => l.ToLowerInvariant().Replace('\u2019', '\'').Split([' ', ',', '.', '!', '?', '(', ')', '"', '-', ';', ':'], StringSplitOptions.RemoveEmptyEntries)).ToList();
+        var count = Common.Select(c => (c.Code, N: words.Count(c.Words.Contains))).OrderByDescending(c => c.N).ToList();
+        return count[0].N >= 4 && count[0].N * 2 >= count[1].N * 3 ? count[0].Code : null;
+    }
+
     /// <summary>A word as compared: lower case letters and digits, an apostrophe's ending dropped ("it's" = "its", "comin'" = "comin").</summary>
     public static string Key(string w) => new([.. w.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant)]);
 }

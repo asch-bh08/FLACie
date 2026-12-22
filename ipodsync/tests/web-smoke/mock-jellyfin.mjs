@@ -344,6 +344,8 @@ http
     // GET /__session-asks: what that phone was told to do (Pause, Stop, ...) since the last look
     if (p === '/__session-asks') return json(res, 200, sessionAsks.splice(0));
     if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { sessionAsks.push(p.split('/').pop()); return json(res, 204, null); }
+    // the music sent there from FLACie (1z-devices.spec.ts)
+    if (m === 'POST' && p === '/Sessions/sess-phone/Playing') { sessionAsks.push('PlayNow'); return json(res, 204, null); }
     if (p === '/Sessions' && m === 'GET') {
       if (!phoneSession) return json(res, 200, []);
       // ?on=film: the phone plays a film in Jellyfin's own player, which is not music (3m5)

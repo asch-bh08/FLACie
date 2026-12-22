@@ -389,6 +389,14 @@ public static class Handover
         return durationMs > 0 ? Math.Min(at, durationMs) : at;
     }
 
+    /// <summary>The device a moment of "Where you were" comes from, when it is playing right now: carrying on from there pauses it, so the music is in one place.</summary>
+    public static ConnectSession? StillPlaying(IReadOnlyList<ConnectSession> sessions, string? deviceId) =>
+        deviceId is null ? null : sessions.FirstOrDefault(s => !s.IsSelf && s.ItemId is not null && !s.Paused && s.DeviceId == deviceId);
+
+    /// <summary>Where a moment carries on: where the device is now when it still plays that song and the moment is its newest, else the moment's own second.</summary>
+    public static long CarryOnAt(long momentMs, string? momentItem, bool newest, ConnectSession? playing, long asOfMs, long nowMs) =>
+        newest && playing is { } s && s.ItemId == momentItem ? StartAt(s.PositionMs, s.Paused, asOfMs, nowMs, s.DurationMs) : momentMs;
+
     /// <summary>A started player reports what it plays whether or not its live link is up: the reports are plain requests.</summary>
     public static bool ShouldReport(bool started, bool linkUp) => started;
 }

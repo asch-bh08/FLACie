@@ -238,8 +238,13 @@
             if (t is null) { status = $"“{m.Title}” isn't in this library, so it can't play here."; return; }
             tracks.Insert(0, t); at = 0;
         }
-        await Player.CarryOnAsync(tracks, at, m.PositionMs, m.Context);
-        status = $"Carrying on: {m.Title}, {DeviceLabels.Where(m.PositionMs, m.Context)}.";
+        // the device still plays: from where it is now, and it is paused (3k1: it began at the last saved second, and both played)
+        var there = Live is { } lv ? Handover.StillPlaying(lv.Connect.Sessions, m.DeviceId) : null;
+        var newest = devices.FirstOrDefault(d => d.DeviceId == m.DeviceId)?.States.MaxBy(x => x.At)?.Id == m.Id;
+        var from = Handover.CarryOnAt(m.PositionMs, m.ItemId, newest, there, there is null ? 0 : new DateTimeOffset(Live!.Connect.SessionsAsOf).ToUnixTimeMilliseconds(), NowMs);
+        await Player.CarryOnAsync(tracks, at, from, m.Context);
+        status = $"Carrying on: {m.Title}, {DeviceLabels.Where(from, m.Context)}.";
+        if (there is not null) await Live!.Connect.CommandAsync(there, "Pause");
     }
 
     public override void Dispose() { poll?.Dispose(); base.Dispose(); }

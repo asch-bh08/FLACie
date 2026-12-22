@@ -65,7 +65,8 @@ for (const width of [1280, 390]) {
     await expect(ph.locator('.dv-song b')).toHaveText('Static 6');
     for (const label of ['Play here', 'Previous', 'Pause', 'Next']) await expect(ph.getByRole('button', { name: label, exact: false }).first()).toBeVisible();
     // nothing plays here, so the phone that is playing is shown first, its time as "1:05 of 3:30" (owner, 21 Dec, 3l5: the mockup's Devices)
-    expect((await ph.boundingBox())!.y).toBeLessThan((await cards.first().boundingBox())!.y);
+    // (asked again when a redraw takes a card away at that moment)
+    await expect(async () => { const [p, own] = [await ph.boundingBox(), await cards.first().boundingBox()]; expect(p).not.toBeNull(); expect(own).not.toBeNull(); expect(p!.y).toBeLessThan(own!.y); }).toPass({ timeout: 10_000 });
     await expect(ph.locator('.dv-time')).toContainText(' of ');
     // the tablet is not in the sessions: an offline card with where it left off
     const tab = page.locator('.dv-card.away[data-device="Galaxy Tab"]');
@@ -96,3 +97,37 @@ for (const width of [1280, 390]) {
     expect(problems).toEqual([]);
   });
 }
+
+// Taking the music over from a phone that is playing (3k1): from the second it is at, and it is told to stop, whichever button is pressed.
+// The mock's phone is always at 1:01 of "Static 6".
+const loads = (page: Page) => page.evaluate(() => { const f = (window as any).flacie; (window as any).__loads = []; const real = f.load.bind(f);
+  f.load = (...a: any[]) => { (window as any).__loads.push({ title: a[2], startAt: a[8] }); return real(...a); }; });
+const first = (page: Page) => expect.poll(() => page.evaluate(() => (window as any).__loads[0]?.title), { timeout: 15_000 }).toBe('Static 6')
+  .then(() => page.evaluate(() => (window as any).__loads[0].startAt as number));
+
+test('the strip above the bar shows the phone that plays; Play here goes on from its second and stops it', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const strip = page.locator('.remote-now');
+  await expect(strip).toContainText('Listening on Pixel 8', { timeout: 15_000 });
+  await expect(strip).toContainText('Static 6');
+  await loads(page); await request.get(`${MOCK}/__session-asks`);
+  await strip.getByRole('button', { name: 'Play here' }).click();
+  const at = await first(page);
+  expect(at).toBeGreaterThanOrEqual(61); expect(at).toBeLessThan(70);
+  await expect.poll(async () => (await (await request.get(`${MOCK}/__session-asks`)).json()).join(), { timeout: 10_000 }).toContain('Stop');
+});
+
+test('Carry on from a phone that still plays that song: from where it is now, not its last saved second, and it is paused', async ({ page, request }) => {
+  await report(request, { deviceId: 'phone-1', device: 'Pixel 8', kind: 'Phone', title: 'Static 6', artist: 'Aurora Vale', itemId: 's6',
+    positionMs: 51_000, durationMs: 210_000, paused: false, queue: ['s6', 's7', 's8'], index: 0, context: 'Road trip' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  await page.goto('/devices');
+  await expect(page.locator('.dv-card[data-device="Pixel 8"] .dv-song b')).toHaveText('Static 6', { timeout: 15_000 });
+  await loads(page); await request.get(`${MOCK}/__session-asks`);
+  await page.getByRole('button', { name: /Carry on from Static 6/ }).first().click();
+  const at = await first(page);
+  expect(at).toBeGreaterThanOrEqual(61); expect(at).toBeLessThan(70);
+  await expect.poll(async () => (await (await request.get(`${MOCK}/__session-asks`)).json()).join(), { timeout: 10_000 }).toContain('Pause');
+});

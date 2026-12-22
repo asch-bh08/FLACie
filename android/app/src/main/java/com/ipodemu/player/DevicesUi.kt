@@ -82,8 +82,9 @@ fun DevicesScreen() {
     fun carryOn(m: WhereYouWere.Moment) {
         status = "Finding the songs…"
         scope.launch {
-            val ok = try { c.carryOn(withContext(Dispatchers.IO) { web.whereOne(m.id) }) } catch (_: Exception) { false }
-            status = if (ok) "Carrying on: ${m.title}, ${WhereYouWere.where(m.positionMs, m.context)}." else "“${m.title}” can't be found here right now."
+            val from = where.firstOrNull { d -> d.moments.any { it.id == m.id } }
+            val at = try { c.carryOn(withContext(Dispatchers.IO) { web.whereOne(m.id) }, from?.deviceId, from?.moments?.maxByOrNull { it.at }?.id == m.id) } catch (_: Exception) { null }
+            status = if (at != null) "Carrying on: ${m.title}, ${WhereYouWere.where(at, m.context)}." else "“${m.title}” can't be found here right now."
         }
     }
 

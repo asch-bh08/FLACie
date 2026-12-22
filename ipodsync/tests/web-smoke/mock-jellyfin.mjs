@@ -156,7 +156,7 @@ const withSources = (x) => ((x.Id.startsWith('s') || x.Id.startsWith('p')) && x.
   : x);
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 let filmSession = false;
-let phoneSession = false;
+let phoneSession = false; const sessionAsks = [];
 const me = { Id: 'u1', Name: 'tester', Policy: { IsAdministrator: true } };
 // listener / pw: a normal user (not an administrator) with the same library, for the admin-only checks (ONE APP 1i)
 const listener = { Id: 'u2', Name: 'listener', Policy: { IsAdministrator: false } };
@@ -339,6 +339,9 @@ http
     }
     // Devices (1z-devices.spec.ts): GET /__sessions?on=1 makes /Sessions list a phone of this account playing "Static 6"; ?on=0 (the default) lists none
     if (p === '/__sessions') { phoneSession = q.get('on') === '1' || q.get('on') === 'film'; filmSession = q.get('on') === 'film'; return json(res, 200, { on: phoneSession }); }
+    // GET /__session-asks: what that phone was told to do (Pause, Stop, ...) since the last look
+    if (p === '/__session-asks') return json(res, 200, sessionAsks.splice(0));
+    if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { sessionAsks.push(p.split('/').pop()); return json(res, 204, null); }
     if (p === '/Sessions' && m === 'GET') {
       if (!phoneSession) return json(res, 200, []);
       // ?on=film: the phone plays a film in Jellyfin's own player, which is not music (3m5)

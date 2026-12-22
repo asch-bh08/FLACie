@@ -11,4 +11,18 @@ public class HandoverStartTests
     [Fact] public void A_paused_device_is_still_where_it_stopped() => Assert.Equal(60_000, Handover.StartAt(60_000, true, 1_000, 11_000, 240_000));
     [Fact] public void Never_past_the_end_of_the_song() => Assert.Equal(240_000, Handover.StartAt(235_000, false, 0, 30_000, 240_000));
     [Fact] public void An_unknown_length_is_not_a_limit() => Assert.Equal(90_000, Handover.StartAt(60_000, false, 0, 30_000, 0));
+
+    // "Carry on" from Where you were, while that device still plays
+    static ConnectSession On(string item, bool paused = false, string device = "phone-1", bool self = false) =>
+        new("s1", "Phone", "FLACie", "Dad", self, true, item, "T", "A", 70_000, 240_000, paused, [], DeviceId: device);
+    [Fact] public void Carrying_on_goes_from_where_the_device_is_now() => Assert.Equal(72_000, Handover.CarryOnAt(60_000, "a", true, On("a"), 1_000, 3_000));
+    [Fact] public void An_older_moment_keeps_its_own_second() => Assert.Equal(60_000, Handover.CarryOnAt(60_000, "a", false, On("a"), 1_000, 3_000));
+    [Fact] public void Another_song_on_the_device_keeps_the_moments_second() => Assert.Equal(60_000, Handover.CarryOnAt(60_000, "a", true, On("b"), 1_000, 3_000));
+    [Fact] public void Only_that_device_and_only_while_it_plays()
+    {
+        Assert.NotNull(Handover.StillPlaying([On("a")], "phone-1"));
+        Assert.Null(Handover.StillPlaying([On("a")], "tablet"));
+        Assert.Null(Handover.StillPlaying([On("a", paused: true)], "phone-1"));
+        Assert.Null(Handover.StillPlaying([On("a", self: true)], "phone-1"));
+    }
 }

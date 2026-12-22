@@ -162,7 +162,7 @@ class JellyfinConnect(private val app: App) {
 
     /** Devices, "Where you were": plays the queue a device had at that moment, from that song and second, under the name it came from (owner, 25 Nov).
      *  False when not even the song can be found here. */
-    suspend fun carryOn(f: WhereYouWere.Full): Boolean {
+    suspend fun carryOn(f: WhereYouWere.Full, deviceId: String? = null, newest: Boolean = false): Long? {
         val byPath = app.library.byPath()
         val tracks = mutableListOf<Track>(); var at = -1
         f.queue.forEachIndexed { i, k ->
@@ -171,11 +171,15 @@ class JellyfinConnect(private val app: App) {
         }
         if (at < 0) {
             val m = f.moment
-            val t = m.itemId?.let { app.library.jellyfinTrack(it) ?: if (available) streamTrack(it) else null } ?: m.path?.let { byPath[it] } ?: return false
+            val t = m.itemId?.let { app.library.jellyfinTrack(it) ?: if (available) streamTrack(it) else null } ?: m.path?.let { byPath[it] } ?: return null
             tracks.add(0, t); at = 0
         }
-        withContext(Dispatchers.Main) { app.player.playFrom(tracks, at, f.moment.positionMs); app.player.contextName = f.moment.context }
-        return true
+        // the device still plays: from where it is now, and it is paused (3k1: it began at the last saved second, and both played)
+        val there = Handover.stillPlaying(sessions, deviceId)
+        val from = Handover.carryOnAt(f.moment.positionMs, f.moment.itemId, newest, there, System.currentTimeMillis())
+        withContext(Dispatchers.Main) { app.player.playFrom(tracks, at, from); app.player.contextName = f.moment.context }
+        there?.let { command(it, "Pause") }
+        return from
     }
 
     /** Sends what plays here to [s] (same song, same second) and pauses it here. */
@@ -305,6 +309,12 @@ object Handover {
         val at = posMs + if (paused) 0L else maxOf(0L, nowMs - asOfMs)
         return if (durationMs > 0) minOf(at, durationMs) else at
     }
+    /** The device a "Where you were" moment comes from, when it is playing right now: carrying on from there pauses it. */
+    fun stillPlaying(sessions: List<JellyfinConnect.Session>, deviceId: String?): JellyfinConnect.Session? =
+        if (deviceId == null) null else sessions.firstOrNull { !it.isSelf && it.itemId != null && !it.paused && it.deviceId == deviceId }
+    /** Where a moment carries on: where the device is now when it still plays that song and the moment is its newest, else the moment's own second. */
+    fun carryOnAt(momentMs: Long, momentItem: String?, newest: Boolean, playing: JellyfinConnect.Session?, nowMs: Long): Long =
+        if (newest && playing != null && playing.itemId == momentItem) startAt(playing.positionMs, playing.paused, playing.at, nowMs, playing.durationMs) else momentMs
     /** Reports go by plain requests, so they carry on while the live link is down. */
     fun shouldReport(available: Boolean, linkUp: Boolean): Boolean = available
 }

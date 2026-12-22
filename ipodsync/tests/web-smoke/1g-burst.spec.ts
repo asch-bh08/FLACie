@@ -77,7 +77,7 @@ test.describe.serial('beta 52 load', () => {
     // nothing is left running on the server
     await expect.poll(async () => (await (await page.request.get('/api/admin/load')).json()).openStreams, { timeout: 15_000 }).toBe(0);
     const load = await (await page.request.get('/api/admin/load')).json();
-    expect(load.gate.peakInFlight, 'most requests at once').toBeLessThanOrEqual(8);
+    expect(load.gate.peakInFlight, 'most requests at once').toBeLessThanOrEqual(9);   // eight, and the one slot kept for the song being played (JellyfinGate.Cap, 9 Dec)
     expect(load.gate.inFlight).toBe(0);
     expect(load.gate.breaker).toBeDefined();
   });

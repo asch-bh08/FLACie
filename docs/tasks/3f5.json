@@ -3,7 +3,7 @@
   {
    "name": "The bar follows the finger anywhere on the screen and turns into the chip on the way",
    "web": "3f5-bar-carried at PC and phone size, GitHub run 51156660723",
-   "phone": null
+   "phone": "emulator walk of 22 Dec: carried up it narrows and becomes the chip under the finger, carried home it is the bar, let go far away it is the chip at the top; pictures looked at"
   },
   {
    "name": "Even under the finger: no late or uneven frames while it is carried",
@@ -18,7 +18,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": null,
-   "phone": null
+   "phone": "same walk on a 320 dp phone with text at 130 %: passed, nothing cut off in the pictures"
   },
   {
    "name": "Not slower than before, opening and scrolling",

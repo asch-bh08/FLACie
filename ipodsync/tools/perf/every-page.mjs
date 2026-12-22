@@ -16,6 +16,7 @@ const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/pac
 const MP = 8297, WP = 5391, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
 const up = async (u) => { for (let i = 0; i < 600; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(100); } throw new Error('not up ' + u); };
+const all = new Set(); process.on('exit', () => { for (const k of all) try { k.kill('SIGKILL'); } catch { } }); for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(1));
 const got = { before: {}, after: {} }, put = (w, k, v) => { if (v != null && Number.isFinite(v)) (got[w][k] ??= []).push(v); };
 
 async function round(which, n, size) {
@@ -24,6 +25,7 @@ async function round(which, n, size) {
   await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK, 'the mock library');
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', env: { ...process.env, ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
+  kids.forEach((k) => all.add(k));
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   try {
     await up(WEB + '/healthz');
@@ -48,7 +50,7 @@ async function round(which, n, size) {
     const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value])); await cdp.send('Performance.enable');
     for (const [name, url] of Object.entries(PAGES)) await attempt(name, async () => {
       if (!url) throw new Error('no such link'); const a = [], b = [];
-      for (let i = 0; i < 4; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(700); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); } }
+      for (let i = 0; i < 4; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); } }
       put(which, K(`${name}: server answers (ms)`), median(a)); put(which, K(`${name}: drawn (ms)`), median(b));
       if (await page.evaluate(() => document.documentElement.scrollHeight - innerHeight) < 300) return;
       await sleep(800); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const m = await met();
@@ -60,13 +62,13 @@ async function round(which, n, size) {
     const at = (u) => async () => { await page.goto(WEB + u); await sleep(2200); };
     const sound = "([...window.__p].some(a => !a.paused && !a.muted && a.currentTime > 0.02 && a.readyState > 2) && [...window.__p].filter(a => !a.paused).map(a => a.src).join())";
     for (const [name, to, on] of [['Library', '/library', '/'], ['Search', '/search', '/'], ['Settings', '/settings', '/'], ['Devices', '/devices', '/'], ['Home', '/', '/settings']])
-      await act(`go to ${name} (ms)`, 3, at(on), `document.querySelector('.rail a[href="${to}"]').click()`, `location.pathname === '${to}' && !!document.querySelector('.rail a[href="${to}"].active') && !!document.querySelector('main h1, main .home-hero, main input')`);
+      await act(`go to ${name} (ms)`, 3, at(on), `document.querySelector('.rail a[href="${to}"]').click()`, `location.pathname === '${to}' && !!document.querySelector('.rail a[href="${to}"].active') && (document.querySelector('main')?.innerText.length ?? 0) > 20`);
     await act('open an album from Albums (ms)', 3, at('/albums'), `document.querySelectorAll('main a[href*="album/"]')[i + 2].click()`, `location.pathname.startsWith('/album/') && !!document.querySelector('main .track')`);
     await act('tap a song to sound (ms)', 3, at('/songs'), `document.querySelectorAll('.track button.track-main')[i + 2].click()`, sound);
     await act('Next to sound (ms)', 5, async () => { }, `document.querySelector('.player button[aria-label^="Next"]').click()`, sound);
     await act('pause (ms)', 3, async (i) => { if (i) { await page.evaluate(() => [...window.__p].find((a) => a.src)?.play()); await sleep(600); } }, `[...document.querySelectorAll('.player button')].find(b => /^Pause/.test(b.getAttribute('aria-label') ?? '')).click()`, `[...window.__p].every(a => a.paused)`);
     await act("open a song's menu (ms)", 3, at('/songs'), `document.querySelectorAll('.track button[aria-haspopup="menu"], .track button[aria-label^="More"]')[i + 1].click()`, `!!document.querySelector('[role=menu]')?.getBoundingClientRect().height`);
-    await act('like a song (ms)', 3, async () => { }, `(window.__h = document.querySelectorAll('.track button[aria-pressed]')[i + 4], window.__w = window.__h.getAttribute('aria-pressed'), window.__h.click())`, `window.__h && window.__h.getAttribute('aria-pressed') !== window.__w`);
+    await act('like a song (ms)', 3, async () => { }, `(window.__h = document.querySelectorAll('.track button[aria-label*="liked songs"], .track button[aria-label*="favourites"]')[i + 4], window.__w = window.__h.getAttribute('aria-label'), window.__h.click())`, `window.__h && window.__h.getAttribute('aria-label') !== window.__w`);
     await act('open Now Playing (ms)', 3, async (i) => { await at('/songs')(); await page.locator('.track button.track-main').nth(i).click(); await sleep(1500); }, `[...document.querySelectorAll('.player button')].find(b => /^Open Now Playing/.test(b.getAttribute('aria-label') ?? '')).click()`, `!!document.querySelector('.ls-names h2')`);
     await attempt('type a search', async () => { await at('/search')(); const box = page.locator('main input[type="search"], .topbar input').first(); const t = []; for (const q of ['song 12', 'artist 01', 'album 7']) { await box.fill(''); await sleep(600); const was = Date.now(); await box.pressSequentially(q, { delay: 30 }); await page.waitForFunction((s) => [...document.querySelectorAll('main .track, main .result, main [class*=result]')].some((e) => e.innerText?.toLowerCase().includes(s.split(' ')[1])), q, { polling: 'raf' }); t.push(Date.now() - was - q.length * 30); } put(which, K('type a search, last letter to results (ms)'), median(t)); });
   } finally { await browser.close(); for (const k of kids) k.kill('SIGKILL'); await sleep(700); fs.rmSync(data, { recursive: true, force: true }); }

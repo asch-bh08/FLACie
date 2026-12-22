@@ -82,7 +82,8 @@ public sealed class HybridAutoplay(WebCatalog catalog) : IAutoplayPlanner
         if (cache.TryGetValue(key, out var c)) return c;
         List<CatalogSong> songs;
         try { songs = await catalog.RelatedAsync(seed.Artist, seed.Title, 24, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { songs = []; }
-        return cache[key] = songs;
+        if (songs.Count > 0) cache[key] = songs;   // (nothing found is as a rule a lookup that failed: asked again with the next song that starts)
+        return songs;
     }
     public IReadOnlyList<CatalogSong> Fetching(UserSession s, IEnumerable<CatalogSong> suggested) => [];
     public void Prefetch(UserSession s, IEnumerable<CatalogSong> wanted, int max, Action onEach) { }

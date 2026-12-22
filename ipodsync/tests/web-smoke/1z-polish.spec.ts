@@ -69,17 +69,16 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
 test.describe('phone only', () => {
   test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 390, height: 844 }); await signIn(page); });
 
-  test('song rows: the source badge sits under the title, titles keep the full width', async ({ page }) => {
+  test('song rows: title and artist only, titles keep the full width', async ({ page }) => {
     await live(page, '/songs');
     const row = page.locator('.tracks .track').first();
     await expect(row).toBeVisible();
-    const src = row.locator('.track-text .track-src');
-    await expect(src).toBeVisible();
-    expect((await src.innerText()).trim().length).toBeGreaterThan(0);
+    await expect(row.locator('.track-text .track-src')).toBeHidden();   // (no source word on a phone's rows, 13 Dec, plan C3)
     await expect(row.locator('.pills .badge:not(.fmt)')).toBeHidden();
     const title = (await row.locator('.track-title').boundingBox())!;
-    const time = (await row.locator('.track-time').boundingBox())!;
-    expect(time.x - (title.x + title.width)).toBeLessThan(30);
+    await expect(row.locator('.track-time')).toBeHidden();   // (nor the time)
+    const tag = (await row.locator('.pills .badge.fmt').first().boundingBox())!;
+    expect(tag.x - (title.x + title.width)).toBeLessThan(30);
     await page.screenshot({ path: 'test-results/shots/polish-songs-390.png' });
   });
 

@@ -697,7 +697,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
 
     // ---- from flacie.js ----
 
-    [JSInvokable] public void OnTime(double pos, double dur) { RetroHost.Heartbeat?.Invoke(); CountHeard(pos); Position = pos; if (dur > 0 && !double.IsInfinity(dur)) Duration = dur; Stash(false); RememberPlace(); SleepTick(); PlayTick(); if (djFor is null && OwnDj && DjNearEnd()) DjAhead(); Ticking = true; try { Changed?.Invoke(); } finally { Ticking = false; } }
+    [JSInvokable] public void OnTime(double pos, double dur) { if (Current is not { } on || !LiveRadio.IsLive(on)) RetroHost.Heartbeat?.Invoke(); CountHeard(pos); Position = pos; if (dur > 0 && !double.IsInfinity(dur)) Duration = dur; Stash(false); RememberPlace(); SleepTick(); PlayTick(); if (djFor is null && OwnDj && DjNearEnd()) DjAhead(); Ticking = true; try { Changed?.Invoke(); } finally { Ticking = false; } }
     /// <summary>On live radio: how many seconds behind the station's live sound this player is (its cushion and any gaps); the live lyrics allow for it.</summary>
     public double LiveBehind { get; private set; }
     /// <summary>This player's own name on a live station's stream: two devices of one account on the same station are each at their own moment of it.</summary>

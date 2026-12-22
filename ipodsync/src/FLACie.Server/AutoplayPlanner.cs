@@ -11,16 +11,19 @@ namespace FLACie.Server;
 public sealed class AutoplayPlanner(WebCatalog catalog, DownloadManager downloads, UserStateStore states, StorageGuard guard) : IAutoplayPlanner
 {
     readonly ConcurrentDictionary<string, (DateTime At, TimeSpan Keep, List<CatalogSong> Songs)> cache = new();
+    public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
 
     public async Task<List<CatalogSong>> RelatedAsync(Track seed, CancellationToken ct = default)
     {
         var key = Matching.MatchKey(seed);
-        if (cache.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < c.Keep) return c.Songs;
-        // a lookup that failed (offline, refused) is not "nothing goes with this song": asked again a minute later, not half an hour
-        List<CatalogSong> songs; var keep = TimeSpan.FromMinutes(30);
-        try { songs = await catalog.RelatedAsync(seed.Artist, seed.Title, 24, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { songs = []; keep = TimeSpan.FromMinutes(1); }
+        if (cache.TryGetValue(key, out var c) && Clock() - c.At < c.Keep) return c.Songs;
+        List<CatalogSong> songs;
+        try { songs = await catalog.RelatedAsync(seed.Artist, seed.Title, 24, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { songs = []; }
+        // nothing found is as a rule a lookup that failed (offline, refused: the catalog answers those with nothing, not with an error), so it is asked again
+        // a minute later, not after half an hour
+        var keep = songs.Count == 0 ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(30);
         if (cache.Count > 300) cache.Clear();
-        cache[key] = (DateTime.UtcNow, keep, songs);
+        cache[key] = (Clock(), keep, songs);
         return songs;
     }
 

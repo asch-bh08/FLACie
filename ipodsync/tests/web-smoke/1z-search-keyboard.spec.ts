@@ -23,6 +23,8 @@ test.describe('a phone', () => {
     await expect(top).toBeVisible({ timeout: 20_000 });
     expect(await typing(page)).toBe(true);   // still typing: the results came by themselves
     await page.waitForTimeout(800);
+    await page.screenshot({ path: 'test-results/shots/3t5-typing.png' });
+    expect((await box.boundingBox())!.y, 'the box is still in view').toBeGreaterThanOrEqual(0);
     const r = (await top.boundingBox())!;
     expect(r.y).toBeGreaterThanOrEqual(0); expect(r.y + r.height, 'the whole card above the keyboard').toBeLessThanOrEqual(500);
     await page.keyboard.press('Enter');

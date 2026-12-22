@@ -166,6 +166,37 @@ public class DownloadPolicyTests : IDisposable
         Assert.Empty(m.JobsOf(s));
     }
 
+    /// <summary>Counts the lookups; answers nothing while [Down] (no connection), else one song by the artist asked for.</summary>
+    sealed class Flaky : HttpMessageHandler
+    {
+        public bool Down = true; public int Asked;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Asked);
+            if (Down) throw new HttpRequestException("no connection");
+            var deezer = r.RequestUri!.Host.Contains("deezer");
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(deezer
+                ? """{"data":[{"title":"Another One","duration":200,"artist":{"name":"Artist"},"album":{"title":"Album"}}]}""" : "{}") });
+        }
+    }
+
+    [Fact]
+    public async Task Autoplay_asks_again_a_minute_after_a_lookup_that_found_nothing_and_keeps_a_good_one_half_an_hour()
+    {
+        var (m, _, _) = Manager(new DownloadPolicy(new DataPaths(dir), Conf()));
+        var states = new UserStateStore(new DataPaths(dir), new EphemeralDataProtectionProvider());
+        var net = new Flaky(); var now = new DateTime(2026, 12, 22, 6, 0, 0, DateTimeKind.Utc);
+        var planner = new AutoplayPlanner(new WebCatalog(new HttpClient(net)) { Retry = new RetryPolicy { Delay = (_, _) => Task.CompletedTask } }, m, states, new StorageGuard(states)) { Clock = () => now };
+        var seed = new Track("/p/1", "Title", "Artist", "Album", "Artist", 1, 1, 200_000, 2001, null, 0, TrackSource.Jellyfin);
+        Assert.Empty(await planner.RelatedAsync(seed));
+        net.Down = false; var asked = net.Asked;
+        Assert.Empty(await planner.RelatedAsync(seed)); Assert.Equal(asked, net.Asked);   // not at once
+        now = now.AddSeconds(61);
+        Assert.Equal("Another One", Assert.Single(await planner.RelatedAsync(seed)).Title);
+        asked = net.Asked; now = now.AddMinutes(20);
+        Assert.Single(await planner.RelatedAsync(seed)); Assert.Equal(asked, net.Asked);
+    }
+
     // ---- the automatic downloads of a new account, and of an existing one ----
 
     [Fact]

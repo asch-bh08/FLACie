@@ -3804,6 +3804,19 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
 
 // Search pressed on a touch screen's keyboard: the keyboard goes, so the results have the screen (3t5). With a mouse and keys the box keeps the cursor
 addEventListener("submit", (e) => { if (e.target.matches?.("form.top-search") && matchMedia("(pointer: coarse)").matches) e.target.querySelector("input")?.blur(); }, true);
+// While typing there, the top result is brought above the keyboard once it is drawn: the page moves up by what is missing, the box stays in view (3t5)
+let topResultLook = 0;
+addEventListener("input", (e) => {
+  const box = e.target.closest?.(".page-search"); if (!box || !matchMedia("(pointer: coarse)").matches) return;
+  clearInterval(topResultLook); let looks = 0;
+  topResultLook = setInterval(() => {
+    const card = document.querySelector('section[aria-label="Top result"] .sr-hero');
+    if (++looks > 12 || !box.contains(document.activeElement)) return clearInterval(topResultLook);
+    if (!card) return;
+    const missing = card.getBoundingClientRect().bottom + 8 - (window.visualViewport?.height ?? innerHeight), room = box.getBoundingClientRect().top - 8;
+    if (missing > 1 && room > 1) scrollBy({ top: Math.min(missing, room), behavior: "instant" });
+  }, 250);
+}, true);
 
 // A button pressed before the page is live (the server draws the page first, its buttons work once the connection is up: a moment here, seconds on a
 // weak signal) did nothing, so the profile button "sometimes doesn't work" (3t8). The last such press is kept and done as soon as the page is live

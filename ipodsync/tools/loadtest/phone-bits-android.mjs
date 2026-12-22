@@ -37,7 +37,8 @@ try {
   for (let i = 0; i < 5; i++) { tapAt(b.cx, b.cy); await sleep(900); if (menuOpen()) opened++; await shut(); }
   check('3t8 the profile button opens its menu each time', opened === 5, `${opened}/5`);
   opened = 0;
-  const gaps = [0.05, 0.1, 0.15, 0.1, 0.15, 0.2];
+  // (under a tenth of a second is no person's second tap: Android still sends it to the menu's window, 22 Dec)
+  const gaps = [0.15, 0.2, 0.25, 0.15, 0.2, 0.3];
   for (const g of gaps) {
     tapAt(b.cx, b.cy); await sleep(1200); if (!menuOpen()) { console.log(`  gap ${g}: the menu was not open to begin with`); continue; }
     sh(`input tap 540 2250; sleep ${g}; input tap ${b.cx} ${b.cy}`); await sleep(900);   // shut it, and again while it rolls up
@@ -74,7 +75,7 @@ try {
   S('device-song');
   await fetch(`${MOCK}/__session?play=film`); await sleep(35000);
   const ui = dump(); check('3t7 a film shows no strip', ui && !has(ui, 'Listening on') && !has(ui, 'Endless Voyage')); S('device-film');
-  tapNode(accountAt()); await sleep(900); tapNode(find(dump(), 'Devices')); await sleep(6000);
+  await tab('Devices'); await sleep(5000);
   const dev = dump(); check('3t7 Devices lists Chrome without the film', has(dev, 'Chrome') && !has(dev, 'Endless Voyage')); S('devices-film');
   await fetch(`${MOCK}/__session?play=none`);
 

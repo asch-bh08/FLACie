@@ -268,6 +268,8 @@ class PlayerNav {
     /** The song whose menu was opened last (its row is lit while a menu is open: [HeldSong]). */
     var heldPath by mutableStateOf<String?>(null)
     val top: Screen get() = stack.last()
+    /** The profile button was tapped while the pages slide past each other: when (uptime); the arriving page's button opens its menu ([AccountAsk], 3t8). */
+    var accountAskAt by androidx.compose.runtime.mutableLongStateOf(0L)
     var nowPlaying by mutableStateOf(false)
     /** Where the bar (or the chip, or Home's card) that opened Now Playing was, in the root: the player grows out of it and shrinks back into it
      *  (owner, 13 Dec, motion pick 1B; openNowPlayingFrom). Kept between openings: the bar comes back to the same place. */
@@ -522,11 +524,12 @@ fun PlayerHost(nav: PlayerNav) {
                     }) {
                         // each screen on the back stack keeps its saved state (a list's scroll position), so Back returns to the same place in it
                         val key = "${nav.stack.size}:$shown"
-                        androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back) { stateHolder.SaveableStateProvider(key) { ScreenContent(shown, nav, snap) } }
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back, LocalPageLeaving provides leaving) { stateHolder.SaveableStateProvider(key) { ScreenContent(shown, nav, snap) } }
                         // the song's chip at the top right while no header shows it (the page scrolled, or one without it, as Settings and Search)
                         if (modern && !leaving) PinnedChip(snap, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 12.dp))
                     }
                 }
+                AccountCatcher(sliding = tabs.leaving != null, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding())
             }
             // music playing on another of this user's devices while this phone is quiet: a remote bar instead (Spotify Connect style)
             // only WHICH device (not its moving position) is read here, so the poll every few seconds does not recompose the whole screen
@@ -4318,6 +4321,11 @@ internal fun AccountAction() {
     // rolling up: a tap on the button now opens it again, afresh ([opened] counts the openings), instead of only hurrying it shut (3t8)
     var closing by remember { mutableStateOf(false) }
     var opened by remember { mutableIntStateOf(0) }
+    // tapped while this page was still sliding in: its menu opens now (never the leaving page's, which would go with it)
+    val leaving = LocalPageLeaving.current
+    LaunchedEffect(nav?.accountAskAt, leaving) {
+        if (nav != null && !leaving && AccountAsk.fresh(nav.accountAskAt, android.os.SystemClock.uptimeMillis())) { nav.accountAskAt = 0L; closing = false; opened++; open = true }
+    }
     Box {
         // as on the web: the account button opens a small menu (it opened the Account page); Settings is in it, so it is a tap away on every screen
         // bigger to press (owner, 13 Dec: "…"): a 56 dp target, a 40 dp dot, drawn above the hero

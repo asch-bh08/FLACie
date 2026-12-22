@@ -54,6 +54,8 @@ fun rememberEntrance(): Long {
 
 /** True on a page that came in by Back (PageMove.BACK): its rows were seen already, so they do not cascade again. */
 val LocalPageBack = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** Whether this page is the one sliding out: its buttons go with it. */
+val LocalPageLeaving = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /**
  * A row or a card coming in with the screen: it rises from 14 dp below and from see-through, landing with the one spring, one after another 40 ms

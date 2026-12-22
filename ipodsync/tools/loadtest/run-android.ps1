@@ -39,6 +39,8 @@ function Stop-Emulator {
 try {
   if (-not $Reuse) {
     $online = (& $adb devices) -match 'emulator-\d+\s+device'
+    # (the run before may still be closing its own: up to 40 s for that)
+    for ($i = 0; $online -and $i -lt 20; $i++) { Start-Sleep -Seconds 2; $online = (& $adb devices) -match 'emulator-\d+\s+device' }
     if ($online) { throw 'an emulator is already online: another run owns it (use -Reuse to drive it anyway)' }
     # only an emulator this run boots is shut down at the end: refusing because another run owns one must leave that one alone (25 Nov: a refused run used to shut down the other run's emulator here)
     $script:ownsEmulator = $true

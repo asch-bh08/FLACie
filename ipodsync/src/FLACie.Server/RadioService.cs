@@ -247,11 +247,14 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         if (h is not { On: "song", Title.Length: > 0 } || l.Said.Heard(pos) is not { Raw.Length: > 0 } now) return h;
         return l.Sound.StartOf(now.Raw, pos) is { } start ? h with { SongAt = start } : l.Sound.Unsure(now.Raw) ? h with { SongAt = null } : h;
     }
+    /// <summary>A stream that names its songs has done so by this second.</summary>
+    public const double FirstWordSecs = 4;
     public LiveHeard? Heard(string user, string id, string player, double pos)
     {
         if (!lines.TryGetValue((user, id, player), out var l) || l.Said.Heard(pos) is not { } m)
             // the stream itself says nothing: its network's list, when that has the song (queue 1a9a)
-            return NowOn(id) is { } n ? new(n.Artist, n.Title, NowArt(id), "song", null, null, false) : null;
+            // (not in the first seconds: the stream's own word is on its way, and the list's song, up to a minute old, came up only to go again; 22 Dec, 1w9)
+            return pos >= FirstWordSecs && NowOn(id) is { } n ? new(n.Artist, n.Title, NowArt(id), "song", null, null, false) : null;
         var ev = m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? e : null;
         var kind = m.Ad ? "ad" : LiveTimeline.Kind(ev?.Type ?? "");
         if (m.Raw.Length == 0 && kind is "" or "song" && Marks(id, m.Url)) kind = "live";
@@ -511,7 +514,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             // began / the naming stopped
             if (pos is { } at && radio.Heard(who, id, p ?? "", at, words == 1) is { } h)
                 return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On == "live" ? "talk" : h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt, wait = radio.AdWait(id) });
-            return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
+            return (pos is null or >= RadioService.FirstWordSecs) && radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
         });
         // the phone's ad break: the DJ's words over it and for the way back, with their clips (asked for now, so they are ready when the break is heard)
         app.MapGet("/api/radio/live/{id}/break", async (HttpContext ctx, string id, string? title, string? artist, SessionStore store, JellyfinClient jf, RadioService radio) =>

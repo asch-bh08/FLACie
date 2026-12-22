@@ -46,7 +46,7 @@ const smoke = path.join(repo, 'ipodsync', 'tests', 'web-smoke');
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
-const OUT = opt('out', 'C:\\wt\\fit');
+const OUT = opt('out', process.platform === 'win32' ? 'C:\\wt\\fit' : '/tmp/fit');
 const WEB = Number(process.env.WEB_PORT || 5391), MOCK = Number(process.env.MOCK_PORT || 8291);
 const BASE = `http://127.0.0.1:${WEB}`;
 const EVERY = flag('every');

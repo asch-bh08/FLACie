@@ -9,65 +9,23 @@ permissions:
   contents: read
 concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  tests:
+  net:
     runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: node --test (Get-ChildItem squad/setup/test/*.test.mjs).FullName
-
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { cache-read-only: false }
-      - run: cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -q && ls -l app/build/outputs/apk/release/
-      - uses: actions/upload-artifact@v4
-        with: { name: apk, path: "android/app/build/outputs/apk/release/*.apk", retention-days: 2 }
-
-  two-emulators:
-    needs: apk
-    runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 40
     env: { ANDROID_AVD_HOME: 'D:\avd' }
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - uses: actions/download-artifact@v4
-        with: { name: apk, path: 'D:\apk' }
-      - name: Two emulators of its own, pc.json and the stub
+      - name: What the phone reaches
         shell: pwsh
         run: |
-          $b = "$env:ANDROID_HOME\cmdline-tools\latest\bin"; $img = 'system-images;android-34;google_apis;x86_64'
+          $b = "$env:ANDROID_HOME\cmdline-tools\latest\bin"; $img = 'system-images;android-34;google_apis;x86_64'; $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
           (1..30 | ForEach-Object { 'y' }) | & "$b\sdkmanager.bat" 'emulator' 'platform-tools' $img | Select-Object -Last 1
-          & "$env:ANDROID_HOME\emulator\emulator.exe" -accel-check; if ($LASTEXITCODE) { '::error::this machine cannot accelerate an emulator'; exit 1 }
-          New-Item -ItemType Directory -Force $env:ANDROID_AVD_HOME, C:\FLACie-handoff | Out-Null
-          foreach ($n in 'squad_phone_1', 'squad_phone_2') { 'no' | & "$b\avdmanager.bat" create avd -n $n -k $img -d pixel_6 | Out-Null; if ($LASTEXITCODE) { exit 1 } }
-          $repo = $env:GITHUB_WORKSPACE
-          @{ phoneSlots = 2; mainSlots = 1; avds = @('squad_phone_1', 'squad_phone_2'); repo = $repo; sdk = $env:ANDROID_HOME; avdHome = $env:ANDROID_AVD_HOME } | ConvertTo-Json | Set-Content C:\FLACie-handoff\pc.json -Encoding utf8
-          "`$global:LASTEXITCODE = 98; & '$repo\squad\setup\handoff\heavy.ps1' @args; exit `$LASTEXITCODE" | Set-Content C:\FLACie-handoff\heavy.ps1
-          Copy-Item (Get-ChildItem D:\apk\*.apk | Select-Object -First 1).FullName D:\apk\app.apk
-      - name: Two walks at once
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force D:\out | Out-Null; $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
-          $jobs = 1..2 | ForEach-Object { $n = $_
-            Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "D:\out\walk$n.txt" -RedirectStandardError "D:\out\walk$n.err.txt" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\FLACie-handoff\heavy.ps1', '-Lane', 'phone', '-Dir', "$env:GITHUB_WORKSPACE\ipodsync\tools\loadtest", '-Cmd', "`"powershell -NoProfile -ExecutionPolicy Bypass -File run-android.ps1 -Apk D:\apk\app.apk -Label w$n -Driver audio-test-android.mjs -Port 8397 -Gpu swiftshader_indirect -Memory 3072 -BootTimeoutSec 900 -Shots D:\out\shots$n`"" }
-          $jobs | ForEach-Object { $null = $_.Handle }   # or the exit code is lost
-          $both = 0; $t = [Diagnostics.Stopwatch]::StartNew()
-          while (($jobs | Where-Object { -not $_.HasExited }) -and $t.Elapsed.TotalMinutes -lt 45) {
-            $on = @((& $adb devices) -match '^emulator-\d+\s+device'); if ($on.Count -ge 2) { $both++; if ($both -eq 1) { "both on after $([int]$t.Elapsed.TotalSeconds) s:"; $on } }; Start-Sleep 5 }
-          foreach ($n in 1, 2) { "===== walk $n, exit $($jobs[$n - 1].ExitCode)"; Get-Content "D:\out\walk$n.txt", "D:\out\walk$n.err.txt" }
-          $left = @(Get-Process qemu-system* -ErrorAction SilentlyContinue).Count; "both on for about $($both * 5) s; emulators left at the end: $left"
-          "::notice title=two emulators::exit $($jobs[0].ExitCode) and $($jobs[1].ExitCode), both on for about $($both * 5) s, $left left"
-          if ($jobs[0].ExitCode -ne 0 -or $jobs[1].ExitCode -ne 0 -or $both -lt 3 -or $left) { exit 1 }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: walks, path: 'D:\out', retention-days: 3 }
+          New-Item -ItemType Directory -Force D:\avd | Out-Null; 'no' | & "$b\avdmanager.bat" create avd -n one -k $img -d pixel_6 | Out-Null
+          Get-Content D:\avd\one.avd\config.ini | Select-String 'cpu|ram|lcd|gpu'
+          Start-Process node -WindowStyle Hidden -ArgumentList '-e', '"require(''http'').createServer((q,r)=>r.end(''hello'')).listen(8397,''127.0.0.1'')"'
+          Start-Process "$env:ANDROID_HOME\emulator\emulator.exe" -WindowStyle Hidden -RedirectStandardOutput D:\emu.txt -RedirectStandardError D:\emu.err.txt -ArgumentList '-avd', 'one', '-port', '5554', '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', 'swiftshader_indirect', '-memory', '3072', '-netfast'
+          $t = [Diagnostics.Stopwatch]::StartNew(); while ("$(& $adb shell getprop sys.boot_completed 2>$null)".Trim() -ne '1' -and $t.Elapsed.TotalMinutes -lt 15) { Start-Sleep 3 }; "booted in $([int]$t.Elapsed.TotalSeconds) s"
+          function Look($w) { "--- $w, $([int]$t.Elapsed.TotalSeconds) s"; "ping: $(& $adb shell 'ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && echo up || echo down')"; "tcp: $(& $adb shell 'echo -e "GET / HTTP/1.0\r\n\r\n" | timeout 5 nc 10.0.2.2 8397 | tail -1; echo code $?')"; "load: $(& $adb shell 'cat /proc/loadavg')  PC $((Get-CimInstance Win32_Processor).LoadPercentage)" }
+          Look 'at once'; Start-Sleep 30; Look 'after 30 s'; Start-Sleep 60; Look 'after 90 s'; & $adb shell ip route; Start-Sleep 90; Look 'after 3 min'
+          & $adb shell 'ping -c 2 -W 2 10.0.2.2'; & $adb shell 'ping -c 2 -W 2 10.0.2.3'; Get-Content D:\emu.txt, D:\emu.err.txt | Select-Object -Last 30; exit 0

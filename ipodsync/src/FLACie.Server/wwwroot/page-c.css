@@ -48,7 +48,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero :is(.pl-cover, .pl-mosaic), main.content > .detail-head.page-c .cover.detail-cover) { grid-row: 1 / span 6; }
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: 52px !important; line-height: 1 !important; }
   .page-c .page-buttons { grid-row: 5; grid-column: 2 !important; padding: 10px 0 0; gap: 4px; }
-  .page-c .page-buttons .pb-play { order: 0; flex: 0 1 220px; margin: 0 16px 0 0; }
+  .page-c .page-buttons .pb-play { order: 0; flex: 0 1 220px; margin: 0 14px 0 0; }
   .page-c .page-buttons .pb-more { position: relative; }
   .page-c .page-buttons .pb-menu { left: auto; right: 0; top: calc(100% + 6px); }
 }

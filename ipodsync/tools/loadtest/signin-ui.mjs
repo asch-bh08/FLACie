@@ -34,10 +34,12 @@ export async function signIn(server) {
     if (has(ui, "Gboard isn't responding")) { console.log('the keyboard froze: waiting for it'); tapNode(find(ui, 'Wait')); await sleep(10000); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; }
     if (i >= 8) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
     console.log(`typed "${field(ui)?.text}", again`);
-  } } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
+  }
+  // pressed while the keyboard is still off: switched on first, it was only just rising when Back was meant to close it, and Back left the page instead (23 Dec)
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
+  tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800);
+  } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
   const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);
   if (!inside) throw new Error('not signed in after three minutes');
   await sleep(3000);

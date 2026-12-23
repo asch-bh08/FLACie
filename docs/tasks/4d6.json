@@ -3,7 +3,7 @@
   {
    "name": "The breathing cover is a small switch at the top of the visualisers, on by default, not a big choice",
    "web": "4d6-viz-cover: one 60 px row with a switch, on by default, no big tile left; 320, 390 and 1440 wide",
-   "phone": null
+   "phone": "emulator, before and after: one small row with a switch above the visualisers, on for a new account, instead of the big tile"
   },
   {
    "name": "Every other visualiser opens with it or without it",
@@ -23,7 +23,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at the wall and the open Ribbons, before and after; pictures sent",
-   "phone": null
+   "phone": "looked at both phone pictures, usual size; web looked at earlier; both pairs sent"
   }
  ]
 }

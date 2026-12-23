@@ -36,7 +36,7 @@ class AdBreakShownTest {
     private fun seen(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun inBreak(body: () -> Unit) {
-        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.ui.setLogin("guest"); app.ui.uiTheme = 1
+        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.ui.setLogin("guest"); app.ui.changeTheme(1)
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
@@ -49,7 +49,7 @@ class AdBreakShownTest {
                 assertEquals(station.path, app.player.breakOn?.path)
                 body()
             }
-        } finally { app.ui.uiTheme = 0 }
+        } finally { app.ui.changeTheme(0) }
     }
 
     @Test fun now_playing_says_it_is_an_ad_break() = inBreak {

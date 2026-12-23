@@ -1,0 +1,73 @@
+# Phone scrolling and opening, two commits against each other on the same emulator, taking turns (3g0, 3g1, 3y8). Runs only when scroll/** is pushed.
+# The message of the pushed commit says what: a line "before <commit>" (left out: only this commit is measured), and "args --pages home,songs --passes 3".
+# Two machines, one starting with each build. The mock Jellyfin only: no real server, no secrets. The builds keep their names (no renaming), so what the
+# main thread was doing can be read; otherwise they are release builds.
+name: Scroll bench
+on:
+  push:
+    branches: ["scroll/**"]
+permissions:
+  contents: read
+concurrency: { group: "scroll-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs: { args: "${{ steps.pick.outputs.args }}", two: "${{ steps.pick.outputs.two }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: pick
+        env: { MSG: "${{ github.event.head_commit.message }}" }
+        run: |
+          B=$(printf '%s\n' "$MSG" | sed -nE 's/^before ([0-9a-f]{7,40})$/\1/p' | head -1); A=$(printf '%s\n' "$MSG" | sed -nE 's/^args ([A-Za-z0-9 ,=._-]+)$/\1/p' | head -1)
+          echo "before=$B" >> "$GITHUB_OUTPUT"; echo "two=${B:+1}" >> "$GITHUB_OUTPUT"; echo "args=$A" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p /tmp/apk; echo '-dontobfuscate' >> android/app/proguard-rules.pro
+          (cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -PskipRetro -q); cp android/app/build/outputs/apk/release/*.apk /tmp/apk/after.apk
+          if [ -n "${{ steps.pick.outputs.before }}" ]; then git checkout -q -f "${{ steps.pick.outputs.before }}"; echo '-dontobfuscate' >> android/app/proguard-rules.pro
+            (cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -PskipRetro -q); cp android/app/build/outputs/apk/release/*.apk /tmp/apk/before.apk; fi
+          ls -l /tmp/apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: /tmp/apk, retention-days: 2 }
+  measure:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { first: [before, after] } }
+    env: { ANDROID_AVD_HOME: /tmp/avd, ARGS: "${{ needs.build.outputs.args }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: /tmp/apk }
+      - name: Start the emulator
+        timeout-minutes: 15
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          mkdir -p $ANDROID_AVD_HOME; B=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $B/sdkmanager --licenses > /dev/null || true
+          $B/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo no | $B/avdmanager create avd -n walk -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
+          nohup $ANDROID_HOME/emulator/emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/emu.log 2>&1 < /dev/null &
+          A=$ANDROID_HOME/platform-tools/adb
+          for i in $(seq 1 150); do [ "$(timeout 10 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          [ "$(timeout 10 $A shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -5 /tmp/emu.log; exit 1; }
+          $A shell settings put system screen_off_timeout 2147483647; $A shell svc power stayon true; $A shell input keyevent KEYCODE_WAKEUP; $A shell wm dismiss-keyguard
+          for t in 1 2 3; do $A shell 'ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1' && break; $A shell svc wifi disable; sleep 3; $A shell svc wifi enable; sleep 12; done; sleep 15
+      - name: Measure
+        env: { FIRST: "${{ matrix.first }}", TWO: "${{ needs.build.outputs.two }}" }
+        run: |
+          A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra X <<< "$ARGS"; code=0
+          a=after=/tmp/apk/after.apk; b=before=/tmp/apk/before.apk
+          if [ -z "$TWO" ]; then L=$a; elif [ "$FIRST" = before ]; then L=$b,$a,$b,$a; else L=$a,$b,$a,$b; fi
+          node ipodsync/tools/loadtest/scroll-jank.mjs --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json --apks "$L" "${X[@]}" > /tmp/walk.txt 2>&1 || code=$?
+          $A logcat -b crash -d | node ipodsync/tools/loadtest/crash-lines.mjs > /tmp/shots/crash.txt; cp /tmp/walk.txt /tmp/shots/walk.txt; cat /tmp/walk.txt | cut -c1-400
+          if [ -s /tmp/shots/crash.txt ]; then echo "::error::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "scroll-${{ matrix.first }}", path: /tmp/shots, retention-days: 7 }

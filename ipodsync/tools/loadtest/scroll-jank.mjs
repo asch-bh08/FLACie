@@ -1,84 +1,144 @@
-// Phone scrolling, page by page (owner, 20 Dec, 3g0: "…"; 3g1: every page): signs in, plays a song, then
-// flings Home, Albums, Songs and Search up and down and reads Android's own frame counts (dumpsys gfxinfo): janky frames, the 50/90/99th percentile
-// frame times. One line per page and pass.
+// Phone scrolling and opening, page by page (3g0, 3g1, 3y8): signs in, plays a song, then opens Home, Library, Songs, Albums, an album, a playlist and
+// Search and scrolls each the same way. One line per page and pass:
+//   frames, janky %, p50/p90/p95/p99       Android's own count (dumpsys gfxinfo). On an emulator without a graphics card most of it is drawing in software.
+//   ui p50/p90/p95, long                   the main thread's part of each frame alone (framestats: input, animation, building, layout, recording), and how many
+//                                          frames it held longer than 16 ms. This part does not depend on the graphics card.
+//   main, render                           processor time of the main thread and of the drawing thread for the same scroll, ms (the kernel's own count)
+//   open                                   tap to page: the main thread's work in the two seconds after the tap, the longest it held one frame, and when the
+//                                          last long frame ended
+// and medians per build at the end. On this PC:
 //   run-android.ps1 -Apk <apk> -Driver scroll-jank.mjs -Motion
-// Two builds against each other in one emulator session (the PC's load moves the numbers from run to run, so before and after take turns):
+// Two builds against each other in one emulator session (the machine's load moves the numbers from run to run, so before and after take turns):
 //   -Extra "--apks before=<a.apk>,after=<b.apk>,before=<a.apk>,after=<b.apk> --pages home"
+// On GitHub's machines, two commits against each other: .github/workflows/scroll-bench.yml.
+//   --compile speed-profile|speed|none     how the app is compiled first: as after a night on the charger, whole, or not at all (as right after an install)
+//   --stacks                               what the main thread is doing, sampled while it scrolls
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, find, label, tapNode, tapAt } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, find, label, tapNode, tapAt, typeText, shot } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
-import { signIn } from './signin-ui.mjs';
+import { signIn, welcomeAway } from './signin-ui.mjs';
+import { seedProfile } from './signin-android.mjs';
+import { framesOf, uiMs, openOf, quantile, median, threadMs } from './frame-stats.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const PORT = Number(arg('port', 8496)), SHOTS = arg('shots', '.'), PASSES = Number(arg('passes', 2));
-const PAGES = arg('pages', 'home,albums,songs,search').split(',');
+const PORT = Number(arg('port', 8496)), SHOTS = arg('shots', '.'), PASSES = Number(arg('passes', 2)), ITEMS = Number(arg('items', 3000));
+const PAGES = arg('pages', 'home,library,songs,albums,album,playlist,search').split(','), COMPILE = arg('compile', 'speed-profile'), STACKS = process.argv.includes('--stacks');
 setAdb(arg('adb', ''));
+fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
 
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(ITEMS), '--streamms', '300', '--colours', '--played', '60', '--wavsec', '600'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
 
 requireEmulator(); await requireMock(MOCK);
+// playlists, so Home has its half circle and there is one to open
+const some = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=600`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
+await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: ['Morning run', 'Late night', 'Sunday', 'Road trip', 'Focus'].map((n, k) => ({ id: 'speed' + k, n, m: Date.now(), jf: null,
+  tracks: Array.from({ length: 80 }, (_, i) => some[(k * 97 + i * 7) % some.length]).map((x) => ({ p: `${DEVICE_MOCK}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist })) })) });
 // run-android.ps1 turns the emulator's animations off for steady timings; the app follows the phone's setting (Tweaks.motionOn), so they go back on
 // before the app starts, and off again at the end for the next run
 const anim = (v) => { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} ${v}`, { quiet: true }); };
 anim(1); process.on('exit', () => { try { anim(0); } catch { } });
 
-const report = [];
+const report = [], rows = [];
 const say = (l) => { console.log(l); report.push(l); fs.writeFileSync(path.join(SHOTS, 'scroll-jank.txt'), report.join('\n') + '\n'); };
-const tapLabel = async (re, minY = 300) => { const u = dump(); const n = u && u.find((x) => re.test(label(x)) && x.cy > minY); if (n) { tapNode(n); await sleep(2000); return true; } console.log('not found', String(re)); return false; };
+const look = async (re, minY, maxY) => { for (let i = 0; i < 4; i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) return n; await sleep(700); } return null; };
+/** A tile that can be under the screen: scrolled to. */
+const tile = async (re, minY = 250) => { for (let k = 0; k < 7; k++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < 1950); if (n) return n; sh('input swipe 540 1600 540 900 300'); await sleep(700); } return null; };
+const nav = async (re) => { const n = await look(re, 1950, 1e4); if (!n) throw new Error(`no tab ${re}`); return n; };
+const TAB = { home: /^Home$/i, library: /^(Library|Explore)$/i, search: /^Search$/i };
+const goTab = async (t) => { tapNode(await nav(TAB[t])); await sleep(1800); };
+const top = async () => { for (let i = 0; i < 4; i++) { sh('input swipe 540 700 540 1700 120'); await sleep(250); } await sleep(700); };
+const inLibrary = async (re) => { await goTab('home'); await goTab('library'); await top(); const n = await tile(re); if (!n) throw new Error(`no ${re} in the Library`); return n; };
 
-async function play() {
-  for (let i = 0; i < 12; i++) {
-    const ui = dump();
-    const row = ui && ui.filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 500)[0];
-    if (row) { tapAt(500, row.cy); await sleep(1500); return; }
-    const ex = ui && (find(ui, 'Library', { minY: 1800 }) || find(ui, 'Explore', { minY: 1800 })); if (ex) tapNode(ex); await sleep(1500);
-    // the Songs tile can be under the screen since the Library got its Radio and Together sections (3m4): scrolled to
-    const tile = () => dump()?.find((n) => /^Songs$/.test(label(n)) && n.cy > 300);
-    let songs = tile();
-    for (let k = 0; k < 6 && !songs; k++) { sh('input swipe 500 1600 500 900 300'); await sleep(700); songs = tile(); }
-    if (songs) tapNode(songs); await sleep(2000);
-  }
-  throw new Error('no song row');
-}
-
-async function jank(name, page, pass) {
-  await sleep(1200);
-  const stacks = process.argv.includes('--stacks');
-  if (stacks) { sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(300); }
-  sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
-  // one shell call for the whole walk: a call per swipe left gaps as long as the PC was busy
-  const step = (a, b) => `input swipe 540 ${a} 540 ${b} 180; sleep 0.4; `;
-  sh(step(1700, 600).repeat(8) + step(600, 1700).repeat(8), { quiet: true });
-  const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true });
-  const num = (re) => { const m = re.exec(g); return m ? m[1] : '?'; };
-  say(`${name} ${page} pass ${pass}: frames ${num(/Total frames rendered: (\d+)/)}, janky ${num(/Janky frames: (\d+ \([\d.]+%\))/)}, p50 ${num(/50th percentile: (\d+)ms/)} ms, p90 ${num(/90th percentile: (\d+)ms/)} ms, p95 ${num(/95th percentile: (\d+)ms/)} ms, p99 ${num(/99th percentile: (\d+)ms/)} ms, slow UI thread ${num(/Slow UI thread: (\d+)/)}, slow draw ${num(/Slow issue draw commands: (\d+)/)}`);
-  if (stacks) fs.writeFileSync(path.join(SHOTS, `${name}-${page}-${pass}-stacks.txt`), sh('logcat -d -s FLACieStack', { quiet: true }));
-}
-
-const open = {
-  home: async () => { await tapLabel(/^Home$/, 1800); await tapLabel(/^Got it$/); },
-  albums: async () => { await tapLabel(/^(Library|Explore)$/, 1800); await tapLabel(/^Albums$/, 0); },
-  songs: async () => { await tapLabel(/^(Library|Explore)$/, 1800); await tapLabel(/^Songs$/, 0); },
-  search: async () => { await tapLabel(/^Search$/, 1800); },
+// what is tapped to open each page: everything before it is already done, so the tap alone is measured
+const way = {
+  home: async () => { await goTab('library'); return nav(TAB.home); },
+  library: async () => { await goTab('home'); return nav(TAB.library); },
+  songs: async () => inLibrary(/^Songs$/),
+  albums: async () => inLibrary(/^Albums$/),
+  album: async () => { tapNode(await inLibrary(/^Albums$/)); await sleep(2500); const n = await look(/Album \d/, 350, 1800); if (!n) throw new Error('no album'); return n; },
+  playlist: async () => { tapNode(await inLibrary(/^Playlists$/)); await sleep(2500); const n = await tile(/^(Late night|Sunday|Road trip|Focus|Morning run)/); if (!n) throw new Error('no playlist'); return n; },
+  search: async () => { await goTab('home'); return nav(TAB.search); },
 };
 
+const pid = () => sh(`pidof ${PKG}`, { quiet: true }).trim().split(' ')[0];
+/** Processor time so far of the main and the drawing thread, ms. */
+const threads = () => threadMs(sh(`for t in /proc/${pid()}/task/*; do echo "$(cat $t/comm)|$(cat $t/schedstat)|$(cat $t/stat)"; done`, { quiet: true }));
+const frames = (text) => framesOf(text);
+
+async function open(name, page, pass) {
+  const n = await way[page](); await sleep(800);
+  sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
+  const t0 = threads();
+  sh(`input tap ${n.cx} ${n.cy}; sleep 2`, { quiet: true });
+  const f = frames(sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true })), t1 = threads(), o = openOf(f);
+  const r = { openWork: t1.main - t0.main, openHold: o.hold, openDone: o.done };
+  if (page === 'search') {   // results to scroll
+    const box = dump()?.find((x) => /EditText/.test(x.cls)); if (box) { tapAt(box.cx, box.cy); await sleep(900); typeText('song 1'); await sleep(3500); if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) sh('input keyevent KEYCODE_BACK'); await sleep(1500); }
+  }
+  if (pass === 1) shot(path.join(SHOTS, `${name}-${page}.png`));
+  return r;
+}
+
+async function scroll(name, page, pass) {
+  await sleep(1000);
+  if (STACKS) { sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(300); }
+  sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
+  const t0 = threads();
+  // one shell call for the whole walk: a call per swipe left gaps as long as the PC was busy. The frame list holds the last 120 only, so it is read after
+  // every second swipe. (x 1040: beside the cards, so a swipe is never a press or a turn of the half circle)
+  const two = (a, b) => `input swipe 1040 ${a} 1040 ${b} 180; sleep 0.5; `.repeat(2) + `dumpsys gfxinfo ${PKG} framestats; `;
+  const text = sh(two(1650, 650).repeat(4) + two(650, 1650).repeat(4), { quiet: true, timeout: 180000 }), t1 = threads();
+  const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }), num = (re) => Number(re.exec(g)?.[1] ?? NaN);
+  if (STACKS) fs.writeFileSync(path.join(SHOTS, `${name}-${page}-${pass}-stacks.txt`), sh('logcat -d -s FLACieStack', { quiet: true }));
+  const ui = frames(text).map(uiMs);
+  return { frames: num(/Total frames rendered: (\d+)/), janky: num(/Janky frames: \d+ \(([\d.]+)%\)/), p50: num(/50th percentile: (\d+)ms/), p90: num(/90th percentile: (\d+)ms/), p95: num(/95th percentile: (\d+)ms/), p99: num(/99th percentile: (\d+)ms/),
+    ui50: quantile(ui, .5), ui90: quantile(ui, .9), ui95: quantile(ui, .95), long: ui.filter((x) => x > 16).length, seen: ui.length, main: t1.main - t0.main, render: t1.render - t0.render };
+}
+
+const f1 = (x) => Number.isFinite(x) ? (Math.round(x * 10) / 10).toString() : '?';
+const line = (r) => `frames ${r.frames}, janky ${f1(r.janky)}%, p50 ${r.p50}, p90 ${r.p90}, p95 ${r.p95}, p99 ${r.p99} | ui p50 ${f1(r.ui50)}, p90 ${f1(r.ui90)}, p95 ${f1(r.ui95)}, over 16 ms ${f1(r.long)} of ${f1(r.seen)} | main ${f1(r.main)} ms, render ${f1(r.render)} ms | open: work ${f1(r.openWork)}, longest ${f1(r.openHold)}, done ${f1(r.openDone)} ms`;
+
+async function compile() {
+  if (COMPILE === 'none') return;
+  // the profile that comes in the APK is put in place by the app itself some seconds after its start: asked for now
+  sh(`am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n ${PKG}/androidx.profileinstaller.ProfileInstallReceiver`, { quiet: true }); await sleep(2500);
+  say(`compiled ${COMPILE}: ${sh(`cmd package compile -m ${COMPILE} -f ${PKG}`, { quiet: true, timeout: 300000 }).trim()}`);
+}
+
 const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }) : [[arg('label', 'run'), '']];
-let last = '';
+let last = '', missed = 0;
 try {
   for (const [name, apk] of builds) {
-    if (apk && apk !== last) { const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
-    await signIn(DEVICE_MOCK);
-    await play();
-    for (const p of PAGES) { await open[p](); for (let k = 1; k <= PASSES; k++) await jank(name, p, k); }
+    if (apk && apk !== last) { adb(['uninstall', PKG], { quiet: true }); const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
+    await signIn(DEVICE_MOCK); await sleep(20000);   // the library comes in
+    await welcomeAway();
+    await compile();
+    sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(12000);
+    // a song on, as it is on a phone: the bar at the foot is there and moves
+    tapNode(await inLibrary(/^Songs$/)); await sleep(2500);
+    const row = await look(/^Song \d+$/, 600, 1800); if (!row) throw new Error('no song row'); tapAt(500, row.cy); await sleep(3000);
+    for (let k = 0; k <= PASSES; k++) for (const p of PAGES) {   // (pass 0 fills the cover store: not counted)
+      try {
+        const r = { ...await open(name, p, k), ...await scroll(name, p, k) };
+        if (k) { rows.push({ name, page: p, pass: k, ...r }); say(`${name} ${p} pass ${k}: ${line(r)}`); }
+      } catch (e) { missed++; say(`FAIL ${name} ${p} pass ${k}: ${e.message}`); shot(path.join(SHOTS, `${name}-${p}-${k}-missed.png`)); }
+    }
   }
+  say(`\nmedians (${COMPILE})`);
+  for (const p of PAGES) for (const n of [...new Set(rows.map((r) => r.name))]) {
+    const mine = rows.filter((r) => r.name === n && r.page === p); if (!mine.length) continue;
+    const m = {}; for (const k of Object.keys(mine[0])) if (typeof mine[0][k] === 'number') m[k] = median(mine.map((r) => r[k]));
+    say(`MEDIAN ${p.padEnd(8)} ${n.padEnd(7)} (${mine.length}): ${line(m)}`);
+  }
+  fs.writeFileSync(arg('out', path.join(SHOTS, 'scroll-jank.json')), JSON.stringify({ compile: COMPILE, rows }, null, 1));
   console.log('done');
-  process.exit(0);
-} catch (e) { console.log('FAILED: ' + e.message); process.exit(1); }
+  process.exit(missed ? 1 : 0);
+} catch (e) { console.log('FAILED: ' + e.message); try { shot(path.join(SHOTS, 'failed.png')); } catch { } process.exit(1); }

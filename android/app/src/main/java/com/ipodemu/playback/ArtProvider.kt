@@ -22,10 +22,10 @@ class ArtProvider : ContentProvider() {
         val ctx = context ?: throw FileNotFoundException()
         // a station's logo or the song on air's picture from the web (owner, 13 Dec, queue 1d0: covers on every item, stations too)
         // (a logo that can't be had or drawn is the radio mark, as a station with no logo has: seen on the car emulator, it was the FLACie logo)
-        CarArt.urlOf(key)?.let { url -> return ParcelFileDescriptor.open(webFile(ctx, url) ?: radioMark(ctx), ParcelFileDescriptor.MODE_READ_ONLY) }
+        CarArt.urlOf(key)?.let { url -> return ParcelFileDescriptor.open(webFile(ctx, url) ?: CoverWait.place { fetchWeb(ctx, url) } ?: radioMark(ctx), ParcelFileDescriptor.MODE_READ_ONLY) }
         if (key.length > 400 || key.contains('/') || key.contains('\\') || key.contains("..")) throw FileNotFoundException()
         val art = App.of(ctx).art
-        val file = CoverWait.file({ art.bestFile(key) }, { art.load(key, priority = com.ipodemu.library.Priority.VISIBLE) }, 5_000) ?: placeholder(ctx)
+        val file = CoverWait.file({ art.bestFile(key) }, { art.load(key, priority = com.ipodemu.library.Priority.VISIBLE) }, 5_000, online = App.of(ctx).player.online()) ?: placeholder(ctx)
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
@@ -47,11 +47,12 @@ class ArtProvider : ContentProvider() {
      * A web picture as a PNG the car can draw (a station's logo is often an icon file it can't), kept in the cache by its address. Only an address FLACie handed
      * out ([CarArt]) is fetched; null when it can't be had, so the car gets the FLACie logo instead of an empty square.
      */
-    private fun webFile(ctx: android.content.Context, url: String): java.io.File? {
-        val dir = java.io.File(ctx.cacheDir, "car-web")
-        val f = java.io.File(dir, java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) } + ".png")
-        if (f.length() > 0) return f
-        if (!CarArt.allowed(url)) return null
+    private fun webFile(ctx: android.content.Context, url: String): java.io.File? = webPlace(ctx, url).takeIf { it.length() > 0 }
+    private fun webPlace(ctx: android.content.Context, url: String) =
+        java.io.File(java.io.File(ctx.cacheDir, "car-web"), java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) } + ".png")
+    private fun fetchWeb(ctx: android.content.Context, url: String): java.io.File? {
+        val f = webPlace(ctx, url); val dir = f.parentFile!!
+        if (!CarArt.allowed(url) || !App.of(ctx).player.online()) return null
         return try {
             val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
             c.connectTimeout = 4_000; c.readTimeout = 6_000; c.setRequestProperty("User-Agent", "FLACie/1.0")

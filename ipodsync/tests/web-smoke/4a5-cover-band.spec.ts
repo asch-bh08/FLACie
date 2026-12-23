@@ -24,7 +24,7 @@ const look = (page: Page) => page.evaluate(() => {
   const sq = [...document.querySelectorAll('.page-buttons .pb-sq')].map((e) => e.getBoundingClientRect()), play = box('.page-buttons .pb-play')!, first = box('main .tracks .track')!, h1 = box('.page-c h1')!;
   return { row: Math.round(first.top), band: band?.offsetParent ? { n: [...band.querySelectorAll(':scope > .cover')].filter((c) => (c as HTMLElement).offsetWidth > 40).length, top: Math.round(band.getBoundingClientRect().top), right: Math.round(band.getBoundingClientRect().right), wide: Math.round(band.getBoundingClientRect().width) } : null,
     sharp: Math.round(box('.pl-cover, .cover.detail-cover')?.width ?? 0), play: [play.width, play.height], sq: sq.map((r) => [r.width, r.height]), drawn: getComputedStyle(document.querySelector('.page-buttons .pb-sq')!).padding,
-    gaps: sq.slice(1).map((r, i) => Math.round(r.left - sq[i].right)), clear: Math.round(play.left > sq[0].left ? play.left - sq.at(-1)!.right : sq[0].left - play.right), line: new Set([play, ...sq].map((r) => Math.round(r.top + r.height / 2))).size,
+    gaps: sq.slice(1).map((r, i) => Math.round(r.left - sq[i].right)), clear: Math.round((play.left > sq[0].left ? play.left - sq.at(-1)!.right : sq[0].left - play.right) + parseFloat(getComputedStyle(document.querySelector(".page-buttons .pb-sq")!).paddingLeft)) /* (between what is drawn: a small one has a clear edge of 4 px) */, line: new Set([play, ...sq].map((r) => Math.round(r.top + r.height / 2))).size,
     h1: Math.round(parseFloat(getComputedStyle(document.querySelector('.page-c h1')!).fontSize)), under: h1.bottom <= play.top + 1 && play.bottom <= first.top, page: document.documentElement.scrollWidth <= innerWidth + 1 };
 });
 
@@ -44,7 +44,7 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
       expect([a.band?.n, a.band?.top, a.band?.right], `${at}: the band`).toEqual([covers, 0, w]);
       expect(a.sharp, `${at}: the sharp cover`).toBe(covers === 1 ? 192 : 0);
       expect([a.under, a.page, a.line], at).toEqual([true, true, 1]); expect(a.h1, at).toBeGreaterThanOrEqual(url.endsWith('b4') ? 50 : 76);
-      expect([a.play, a.drawn], at).toEqual([[80, 80], '0px']); expect(a.clear, at).toBeGreaterThanOrEqual(16);
+      expect([a.play[0] >= 200, a.play[1] >= 56, a.drawn], `${at}: a long Play (4a6)`).toEqual([true, true, '0px']); expect(a.clear, at).toBeGreaterThanOrEqual(16);
       expect(await page.evaluate(() => { const r = document.querySelector('.rail')!, h = document.querySelector('.page-c h1') as HTMLElement, c = getComputedStyle(h); return [Number(getComputedStyle(r).zIndex) >= 1, c.overflowY !== 'hidden' || parseFloat(c.paddingBottom) >= 5]; }), `${at}: the menu over the covers, the name's last line whole`).toEqual([true, true]);
     }
     await page.mouse.move(700, 700); await page.waitForTimeout(400);

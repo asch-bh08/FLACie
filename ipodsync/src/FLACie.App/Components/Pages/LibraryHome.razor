@@ -9,21 +9,24 @@
 <div class="lib-home">
 <Frame Title="Your library" />
 
-<div class="lib-tiles" aria-label="Yours">
-    <a class="lib-tile k-card" href="/favorites" data-help="favorites"><span class="lib-glyph"><Icon Name="heart" Size="22" /></span><span class="lib-tile-text"><b>Liked songs</b><small>@Count(Session.Favorites.Count, "song")</small></span></a>
-    <a class="lib-tile k-card" href="/playlists"><span class="lib-glyph"><Icon Name="playlists" Size="22" /></span><span class="lib-tile-text"><b>Playlists</b><small>@Count(playlists.Count, "playlist")</small></span></a>
-    @* the phone's tiles too (plan D7, 13 Dec): what came in lately, newest first *@
-    <a class="lib-tile k-card" href="/songs?sort=new"><span class="lib-glyph"><Icon Name="plus" Size="22" /></span><span class="lib-tile-text"><b>New songs</b><small>@(Lib.Songs.Count(t => t.AddedMs > DateTimeOffset.UtcNow.AddDays(-14).ToUnixTimeMilliseconds())) added</small></span></a>
-    @* and what you played lately, as the phone's Recent tile (parity list 263, 15 Dec) *@
-    @* listening with others (2h0, pick B): the invites waiting, a jam, live stations; a red dot while an invite waits *@
-    @{ var waiting = FLACie.Core.InviteBook.Shared.Waiting(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
-    <a class="lib-tile k-card" href="/all/mixes"><span class="lib-glyph"><Icon Name="songs" Size="22" /></span><span class="lib-tile-text"><b>Mixes</b><small>Made for you each day</small></span></a>
-    <a class="lib-tile k-card" href="/recent"><span class="lib-glyph"><Icon Name="play" Size="22" /></span><span class="lib-tile-text"><b>Recently played</b><small>@Count(FLACie.Core.RecentPlays.Entries(Session.History).Count, "song")</small></span></a>
-    @* it was only in the profile menu and the side menu (3r8); Radio has its own part below *@
-    @if (AppHost.Server)
-    {
-        <a class="lib-tile k-card" href="/import" data-testid="lib-import"><span class="lib-glyph"><Icon Name="import" Size="22" /></span><span class="lib-tile-text"><b>Import music</b><small>Playlist links and files</small></span></a>
-    }
+@* 4a3 (23 Dec, the pick between K and O): music shows its covers, what is not music keeps its words and an icon. Liked songs leads as a wide box of its own covers,
+   two boxes high; every row of boxes is full. *@
+@{ Look(playlists); }
+<div class="lib-top">
+    <a class="lib-tile lib-liked k-card @(liked.Count == 0 ? "bare" : "")" href="/favorites" data-help="favorites">
+        @if (liked.Count > 0) { <span class="lib-liked-covers" aria-hidden="true">@foreach (var a in liked) { <Cover @key="a" ArtKey="@a" Full="@(liked.Count < 3)" Eager="true" /> }</span> }
+        <span class="lib-glyph"><Icon Name="@(liked.Count > 0 ? "heart-fill" : "heart")" Size="22" /></span>
+        <span class="lib-tile-text"><b>Liked <i>songs</i></b><small>@(Session.Favorites.Count == 0 ? "Give a song a heart and it is here" : Count(Session.Favorites.Count, "song"))</small></span>
+    </a>
+    <div class="lib-tiles lib-yours @(AppHost.Server ? "five" : "")" aria-label="Yours">
+        @Tile("/playlists", "playlists", listArt, "Playlists", Count(playlists.Count, "playlist"))
+        @* what came in lately, newest first (plan D7, 13 Dec) *@
+        @Tile("/songs?sort=new", "plus", newArt, "New songs", $"{newCount} added")
+        @Tile("/all/mixes", "songs", mixArt, "Mixes", "New each day")
+        @Tile("/recent", "play", recentArt, "Recently played", Count(FLACie.Core.RecentPlays.Entries(Session.History).Count, "song"))
+        @* it was only in the profile menu and the side menu (3r8); Radio has its own part below *@
+        @if (AppHost.Server) { @Tile("/import", "import", null, "Import music", "Playlist links and files", test: "lib-import") }
+    </div>
 </div>
 
 <section class="lib-section">
@@ -32,16 +35,7 @@
         <a class="k-btn-sm" href="/playlists">@(playlists.Count > 0 ? "All " + playlists.Count : "New playlist")</a>
     </div>
     @if (playlists.Count == 0) { <p class="lib-empty-line">None yet. Make one here, tick songs in any list, or save what is playing from Up next.</p> }
-    else
-    {
-        <div class="lib-covers">
-            @foreach (var p in playlists.Take(12))
-            {
-                var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)"><Cover ArtKey="@art" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></a>
-            }
-        </div>
-    }
+    else { <div class="lib-covers @(playlists.Count > 2 ? "lead" : "")">@foreach (var p in playlists.Take(13)) { @Shelf(p, false) }</div> }
 </section>
 
 @* someone else's playlists shared with you by name: a shelf of their own after yours, as on the phone (owner, 18 Dec, 2g2: "…"). The owner never noticed it (3d2), so the heading says who they are from and every cover carries a "Shared" tag. *@
@@ -53,43 +47,46 @@
             <span class="k-tag accent">@Count(sharedToYou.Count, "playlist")</span>
         </div>
         <p class="lib-empty-line">Other people made these and shared them with you. You can play them; only they can change them.</p>
-        <div class="lib-covers">
-            @foreach (var p in sharedToYou.Take(12))
-            {
-                var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)"><span class="pl-shared-cover"><Cover ArtKey="@art" Class="square" /><span class="k-tag pl-shared-tag">Shared</span></span><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></a>
-            }
-        </div>
+        <div class="lib-covers">@foreach (var p in sharedToYou.Take(12)) { @Shelf(p, true) }</div>
     </section>
 }
 
-<section class="lib-section">
-@* everything lives in the Library, each saying what it is (owner, 21 Dec, 3m4: "…"): Radio split into the real stations on air and the endless ones FLACie makes from your songs *@
-<section class="lib-more lib-section" aria-label="Radio, together, sound and players">
-    <h2 class="k-section">Radio</h2>
-    <div class="lib-tiles lib-explained">
-        <a class="lib-tile k-card" href="/stations" data-testid="lib-live-radio"><span class="lib-glyph"><Icon Name="radio" Size="22" /></span><span class="lib-tile-text"><b>Live radio</b><small>Real stations on air now, like a car radio</small></span></a>
-        <a class="lib-tile k-card" href="/radio" data-testid="lib-made-radio"><span class="lib-glyph"><Icon Name="wave" Size="22" /></span><span class="lib-tile-text"><b>Stations from your music</b><small>Not live: endless songs like ones you pick</small></span></a>
+@* everything lives in the Library, each saying what it is (21 Dec, 3m4): Radio split into the real stations on air and the endless ones FLACie makes from your songs.
+   On a wide window the three stand side by side, so no row is half empty *@
+<section class="lib-more" aria-label="Radio, together, sound and players">
+    <div class="lib-section">
+        <h2 class="k-section">Radio</h2>
+        <div class="lib-tiles lib-explained">
+            @Tile("/stations", "radio", null, "Live radio", "Real stations on air now, like a car radio", test: "lib-live-radio")
+            @Tile("/radio", "wave", null, "Stations from your music", "Not live: endless songs like ones you pick", test: "lib-made-radio")
+        </div>
     </div>
-    <h2 class="k-section">Together</h2>
-    <div class="lib-tiles lib-explained">
-        <a class="lib-tile k-card" href="/together" data-help="together"><span class="lib-glyph"><Icon Name="jam" Size="22" />@if (waiting > 0) { <i class="tg-dot" aria-hidden="true"></i> }</span><span class="lib-tile-text"><b>Jams</b><small>@(waiting > 0 ? Count(waiting, "invite") + " waiting" : "Listen at the same time with friends")</small></span></a>
-        <a class="lib-tile k-card" href="/devices"><span class="lib-glyph"><Icon Name="devices" Size="22" /></span><span class="lib-tile-text"><b>Devices</b><small>Move the music between phone, PC and speakers</small></span></a>
+    <div class="lib-section">
+        <h2 class="k-section">Together</h2>
+        <div class="lib-tiles lib-explained">
+            @* listening with others (2h0): the invites waiting, a jam; a red dot while an invite waits *@
+            @{ var waiting = FLACie.Core.InviteBook.Shared.Waiting(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
+            <a class="lib-tile k-card" href="/together" data-help="together"><span class="lib-glyph"><Icon Name="jam" Size="22" />@if (waiting > 0) { <i class="tg-dot" aria-hidden="true"></i> }</span><span class="lib-tile-text"><b>Jams</b><small>@(waiting > 0 ? Count(waiting, "invite") + " waiting" : "Listen at the same time with friends")</small></span></a>
+            @Tile("/devices", "devices", null, "Devices", "Move the music between phone, PC and speakers")
+        </div>
     </div>
     @* 3h9: they were only in the profile menu *@
-    <h2 class="k-section">Sound and players</h2>
-    <div class="lib-tiles lib-explained">
-        <a class="lib-tile k-card" href="/headphones" data-testid="lib-audio-test"><span class="lib-glyph"><Icon Name="headphones" Size="22" /></span><span class="lib-tile-text"><b>Audio test</b><small>Check your headphones and speakers</small></span></a>
-        <a class="lib-tile k-card" href="/retro" data-testid="lib-retro"><span class="lib-glyph"><Icon Name="retro" Size="22" /></span><span class="lib-tile-text"><b>Retro</b><small>Play on a classic iPod, a boombox or a desk</small></span></a>
+    <div class="lib-section">
+        <h2 class="k-section">Sound and players</h2>
+        <div class="lib-tiles lib-explained">
+            @Tile("/headphones", "headphones", null, "Audio test", "Check your headphones and speakers", test: "lib-audio-test")
+            @Tile("/retro", "retro", null, "Retro", "Play on a classic iPod, a boombox or a desk", test: "lib-retro")
+        </div>
     </div>
 </section>
 
+<section class="lib-section">
     <h2 class="k-section">Browse</h2>
     <div class="lib-tiles" aria-label="Browse">
-        <a class="lib-tile k-card" href="/artists"><span class="lib-glyph"><Icon Name="artists" Size="22" /></span><span class="lib-tile-text"><b>Artists</b><small>@Lib.Artists.Count</small></span></a>
-        <a class="lib-tile k-card" href="/albums"><span class="lib-glyph"><Icon Name="albums" Size="22" /></span><span class="lib-tile-text"><b>Albums</b><small>@Lib.Albums.Count</small></span></a>
-        <a class="lib-tile k-card" href="/songs"><span class="lib-glyph"><Icon Name="songs" Size="22" /></span><span class="lib-tile-text"><b>Songs</b><small>@Lib.Songs.Count</small></span></a>
-        <a class="lib-tile k-card" href="/genres"><span class="lib-glyph"><Icon Name="star" Size="22" /></span><span class="lib-tile-text"><b>Genres</b><small>@Genres</small></span></a>
+        @Tile("/artists", "artists", artistArt, "Artists", Lib.Artists.Count.ToString(), round: true)
+        @Tile("/albums", "albums", albumArt, "Albums", Lib.Albums.Count.ToString())
+        @Tile("/songs", "songs", songArt, "Songs", Lib.Songs.Count.ToString())
+        @Tile("/genres", "star", genreArt, "Genres", genres.ToString())
     </div>
 </section>
 @* where the songs come from, a tile each (owner, 5 Dec: the Jellyfin / NAS buttons back, Songs kept); each opens Songs with only that source's songs *@
@@ -97,7 +94,7 @@
 {
     <section class="lib-section">
         <h2 class="k-section">Where your music is</h2>
-        <div class="lib-tiles" aria-label="Where your music is">
+        <div class="lib-tiles lib-sources" aria-label="Where your music is">
             @foreach (var (src, n) in Sources)
             {
                 <a class="lib-tile k-card" href="/songs?source=@src.ToString().ToLowerInvariant()"><span class="lib-glyph"><Icon Name="@(src == TrackSource.Jellyfin ? "jellyfin" : src == TrackSource.Cloud ? "download" : "folder")" Size="22" /></span><span class="lib-tile-text"><b>@(src == TrackSource.Cloud ? "New downloads" : SourceLabel.Short(src))</b><small>@Count(n, "song")</small></span></a>
@@ -117,7 +114,49 @@
         }
     }
     List<(TrackSource, int)> sources = []; Library? sourcesFor;
-    // counted once per library, not on every render
-    Library? countedFor; int genres;
-    int Genres { get { if (!ReferenceEquals(countedFor, Lib)) { countedFor = Lib; genres = Lib.Songs.Select(t => t.Genre).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count(); } return genres; } }
+    /// <summary>One box: a real cover when there is one, else its icon.</summary>
+    RenderFragment Tile(string href, string icon, string? art, string name, string says, bool round = false, string? test = null) => @<a class="lib-tile k-card" href="@href" data-testid="@test">
+        @if (art is null) { <span class="lib-glyph"><Icon Name="@icon" Size="22" /></span> } else { <span class="lib-pic @(round ? "round" : "")"><Cover ArtKey="@art" Eager="true" /></span> }
+        <span class="lib-tile-text"><b>@name</b><small>@says</small></span></a>;
+
+    /// <summary>A playlist on a shelf: four covers in one from four albums on, else the first; someone else's says so.</summary>
+    RenderFragment Shelf(FLACie.Core.Playlist p, bool shared) => __builder =>
+    {
+        var art = Session.Resolve(p.Entries.Take(24)).Where(t => t.ArtKey is not null).DistinctBy(t => t.ArtKey).Take(4).Select(t => t.ArtKey).ToList();
+        <a class="card lib-cover" title="@p.Name" href="/playlist/@Uri.EscapeDataString(p.Id)">
+            <span class="@(shared ? "pl-shared-cover" : "lib-cover-pic")">
+                @if (art.Count == 4) { <span class="lib-mosaic">@foreach (var a in art) { <Cover ArtKey="@a" Class="square" /> }</span> } else { <Cover ArtKey="@art.FirstOrDefault()" Class="square" /> }
+                @if (shared) { <span class="k-tag pl-shared-tag">Shared</span> }
+            </span>
+            <span class="lib-cover-text"><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></span></a>
+    };
+
+    // the covers of the boxes: looked up again only when the library, the hearts, what was played or the playlists changed, not on every render,
+    // and kept with the account, so opening the page again finds them ready
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Found> kept = new();
+    sealed record Found((Library, int, string?, int, string?, int) For, List<string> Liked, string?[] Art, int New, int Genres);
+    (Library, int, string?, int, string?, int) lookedFor; List<string> liked = []; string? listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt; int newCount, genres;
+    void Look(IReadOnlyList<FLACie.Core.Playlist> playlists)
+    {
+        var hist = Session.History; var favs = Session.Favorites;
+        var now = (Lib, favs.Count, favs.FirstOrDefault()?.Path + "|" + hist.FirstOrDefault()?.Path, playlists.Count, playlists.FirstOrDefault()?.Id + "|" + playlists.FirstOrDefault()?.Entries.Count, DateTime.UtcNow.DayOfYear);
+        if (lookedFor.Item1 is not null && ReferenceEquals(lookedFor.Item1, now.Item1) && lookedFor.Equals(now)) return;
+        lookedFor = now;
+        if (kept.TryGetValue(Session, out var had) && ReferenceEquals(had.For.Item1, now.Item1) && had.For.Equals(now)) { liked = had.Liked; (listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt) = (had.Art[0], had.Art[1], had.Art[2], had.Art[3], had.Art[4], had.Art[5], had.Art[6], had.Art[7]); (newCount, genres) = (had.New, had.Genres); return; }
+        var used = new HashSet<string>();
+        // a cover not on another box yet; when there is no other, the first one after all
+        string? Fresh(IEnumerable<string?> from) { string? first = null; foreach (var a in from.Take(400)) { if (a is null) continue; if (used.Add(a)) return a; first ??= a; } return first; }
+        liked = Session.Resolve(favs.Take(60)).Select(t => t.ArtKey).OfType<string>().Distinct().Take(4).ToList();
+        recentArt = Fresh(Session.Resolve(FLACie.Core.RecentPlays.Entries(hist).Take(30)).Select(t => t.ArtKey));
+        listArt = Fresh(playlists.Take(6).SelectMany(p => Session.Resolve(p.Entries.Take(12)).Select(t => t.ArtKey)));
+        var fresh = Lib.Songs.Where(t => t.AddedMs > DateTimeOffset.UtcNow.AddDays(-14).ToUnixTimeMilliseconds()).ToList(); newCount = fresh.Count;
+        newArt = Fresh((fresh.Count > 0 ? fresh : Lib.Songs).OrderByDescending(t => t.AddedMs).Take(200).Select(t => t.ArtKey));
+        // the mixes are made of what is played: one of those further back, else of the artists with the most songs
+        mixArt = Fresh(Session.Resolve(FLACie.Core.RecentPlays.Entries(hist).Skip(4).Take(60)).Select(t => t.ArtKey).Concat(Lib.BiggestArtists.Skip(1).SelectMany(g => g.Tracks.Take(3)).Select(t => t.ArtKey)));
+        artistArt = Fresh(Lib.BiggestArtists.Select(g => g.ArtKey)); albumArt = Fresh(Lib.Albums.OrderByDescending(g => g.Tracks.Count).Take(60).Select(g => g.ArtKey));
+        songArt = Fresh(Lib.Songs.Take(400).Select(t => t.ArtKey));
+        var by = Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList(); genres = by.Count;
+        genreArt = Fresh(by.Take(8).SelectMany(g => g.Take(40)).Select(t => t.ArtKey));
+        kept.AddOrUpdate(Session, new(now, liked, [listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt], newCount, genres));
+    }
 }

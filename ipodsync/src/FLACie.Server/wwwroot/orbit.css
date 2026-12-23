@@ -1175,13 +1175,18 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-sel { display: flex; flex-direction: column; gap: 12px; min-width: 0; animation: htri-in .45s var(--m-ease) backwards; }
 @keyframes htri-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
 :root.pref-calm .htri-sel { animation: none; }
-.htri-sel-text { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+/* (the title keeps room round it: the cover behind fades out there, 3z7) */
+.htri-sel-text { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 14px 0 6px; text-align: center; }
 .htri-kind { color: var(--accent-text, var(--accent)); }   /* after the name, in the same line: no small words above big ones */
 .htri-title { margin: 0; max-width: 100%; font: 400 clamp(28px, 2.1vw, 34px)/1.08 var(--serif, serif); overflow-wrap: anywhere; }
 .htri-sel-text small { font-size: 14px; color: var(--dim); overflow-wrap: anywhere; }
-.htri-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
-.htri-acts .ocap-act { text-decoration: none; padding: 0 14px; }
-.htri-acts .ocap-act:not(.primary) { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); }
+/* one row, however many there are: a square with its word under it, as the phone app's (3z8; as pills the fifth fell onto a row of its own) */
+.htri-acts { display: flex; justify-content: center; gap: 4px; width: 100%; margin-top: 8px; }
+.htri-acts .ocap-act { flex: 0 1 70px; min-width: 0; flex-direction: column; justify-content: flex-start; gap: 5px; padding: 2px 0; border-radius: 16px; background: none; color: var(--ink);
+  font-size: 12px; line-height: 1.2; text-align: center; text-decoration: none; white-space: normal; }
+.htri-acts .ocap-act > svg { flex: none; box-sizing: content-box; padding: 15px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 14%, transparent); transition: background .16s; }
+.htri-acts .ocap-act.primary > svg { background: var(--accent); color: #111; }
+@media (hover: hover) { .htri-acts .ocap-act:not(.primary):hover > svg { background: color-mix(in srgb, var(--ink) 24%, transparent); } }
 .htri-list-head { margin: 4px 0 0; font: 600 13px var(--k-sans, system-ui, sans-serif); letter-spacing: .04em; color: var(--dim); }
 .htri-mid ol.tracks { margin: 0; }
 
@@ -1194,13 +1199,17 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .htri-tile .cover { display: block; width: 100% !important; height: auto !important; aspect-ratio: 1; margin-bottom: 5px; border-radius: 14px; overflow: hidden;
   box-shadow: 0 8px 20px #00000066; transition: transform .18s ease, box-shadow .18s ease; }
+/* no picture (yet): its note in the middle, not at the top edge (4a1) */
+:is(.htri-tile, .odial-item, .odial-mid) .cover-ph { position: absolute; inset: 0; }
 .htri-tile .cover img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: inherit; }
 @media (hover: hover) { .htri-tile:hover .cover { transform: translateY(-3px) scale(1.03); } }
 .htri-tile.on .cover { box-shadow: 0 0 0 3px var(--accent), 0 8px 20px #00000066; }
 .htri-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-.htri-tile-kind { font: 700 10px/1.25 var(--k-mono, ui-monospace, monospace); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text, var(--accent)); overflow-wrap: anywhere; }
+/* one quiet line under the name: what it is and whose (4a1: the capitals over every name made it busy) */
+.htri-tile-line { font-size: 12px; line-height: 1.3; color: var(--dim); overflow-wrap: anywhere; }
 .htri-tile-title { font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.htri-tile-sub { font-size: 12px; line-height: 1.25; color: var(--dim); overflow-wrap: anywhere; }
+/* a wide window's grid shows as many whole rows as fit (flacie.js marks the rest); until it has measured, and on a phone, twelve */
+.htri-tiles:not([data-fit]) .htri-tile:nth-child(n+13), .htri-tile[data-over] { display: none; }
 
 
 /* a phone: the rows run off the screen's edge, close together (3s7) */
@@ -1214,24 +1223,56 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-hero ~ .shelf > .row-scroll { gap: 8px; margin-inline: 0; padding-inline: 12px; scroll-padding-inline: 12px; }
   .home-hero ~ .shelf > .pick-grid { padding-inline: 12px; }
 }
-/* wider: the half circle with the pick and its songs on the left, the random picks fill the rest; as tall as the first screen, the songs and the
-   picks each scrolling on their own. They end just above the bar, wherever they start: flacie.js measures that (--tri-top) */
+/* wider (4a1): the half circle and beside it the pick, its buttons and first songs; the random picks in one row under them (one
+   column where two would be too narrow for the five buttons). From 1280 px the picks stand
+   on the left, the half circle in the middle. Low enough that the rows below show under it: flacie.js measures where the block starts (--tri-top),
+   how many whole rows fit, and adds a little on a low window (--grow). Nothing in it scrolls by itself: Show all opens the whole list in the page */
 @media (min-width: 761px) {
-  .home-hero > .home-tri { grid-template: auto minmax(0, 1fr) / minmax(320px, 420px) minmax(0, 1fr); gap: 12px 28px; align-items: stretch;
-    height: clamp(520px, calc(100vh - var(--tri-top, 88px) - var(--bar, 96px) - var(--tabs, 0px) - env(safe-area-inset-bottom, 0px) - 16px), 1100px); }
-  .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 40px); }
-  .htri-grid { grid-column: 2; grid-row: 1 / -1; }
-  .htri-mid, .htri-grid { overflow-y: auto; scrollbar-width: thin; }
-  .htri-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(290px, calc(50% - 15px))), 1fr)); gap: 20px 28px; }
+  .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
+  .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 26px; }
+  .htri-mid { height: var(--h); }
+  .home-tri.whole .htri-mid { height: auto; min-height: var(--h); }
+  .htri-sel { height: 100%; }
+  .htri-sel > :not(ol) { flex: none; }
+  .htri-sel > ol.tracks { flex: 1 1 0; min-height: 0; overflow: visible; }
+  .home-tri.whole .htri-sel > ol.tracks { flex: none; }
+  .htri-sel-text { align-items: flex-start; text-align: left; padding: 6px 0 4px; }
+  .htri-acts { justify-content: flex-start; margin-left: -6px; width: calc(100% + 6px); }
+  .htri-acts .ocap-act { flex-basis: 60px; }
+  .htri-grid { grid-column: 1 / -1; }
+  .htri-tiles { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); align-content: space-between; }
+}
+@media (min-width: 1280px) {
+  /* (reading-flow: Tab and a screen reader go as the eye does, left to right) */
+  .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); reading-flow: grid-columns; }
+  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-spin { margin-top: auto; } .htri-dial > .htri-acts { margin-bottom: auto; }   /* the room left over is shared above it and under its buttons */
+  .htri-mid { grid-column: 3; grid-row: 1; }
+  .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
+  .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
 }
 /* the songs in a column a third of the screen wide: the badges and the add button make way for the name (they pushed it to one letter a line);
    the heart and the menu stay */
-.htri-col .track { padding: 0 4px; gap: 4px; }
+.htri-col .track { padding: 0 6px; margin-inline: -6px; gap: 4px; min-height: var(--row, 62px); box-sizing: border-box; }
+/* every row the same height: a name takes two lines at most, who sings it one (the album is in the heading, or a tap away) */
+.htri-col .track-main { padding: 3px 4px 3px 0; }
+.htri-col .track-title { font-size: 14px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
+.htri-col .track-sub { line-height: 1.25; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); padding-right: 16px; }
+.htri-col .track-sub :is(.ts-album, .ts-year, .track-src) { display: none; }
+/* a download on its way takes the artist's line, one that is done says nothing here */
+.htri-col .track .dl-tag.ok, .htri-col .track .dl-tag :is(.dl-dot, .dl-age), .htri-col .track-text:has(.dl-tag:not(.ok)) .track-sub { display: none; }
+.htri-col .track .dl-tag { margin-top: 0; white-space: nowrap; overflow: hidden; }
 .htri-col .track .pills, .htri-col .track .k-plus { display: none; }
 .htri-col .track-main { gap: 10px; }
-/* Home's Up next: every song, scrolling inside its card (owner, 15 Dec: "…"). A PC's column already scrolls on
-   its own; stacked on a phone or tablet the list keeps to about half the screen and scrolls there */
-@media (max-width: 760px) { .htri-queue { max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } }
+/* the songs that fit; Show all beside the heading opens the rest in the page (flacie.js marks them, 4a1) */
+.htri-sel > ol.tracks > [data-over] { display: none; }
+.htri-list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: -10px; }
+.htri-list-bar .htri-list-head { margin: 0; }
+.htri-none { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+.htri-all { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text, var(--accent)); font: 600 13px var(--k-sans, system-ui, sans-serif); cursor: pointer; }
+.home-tri:not([data-cut]):not(.whole) .htri-all { display: none; }
+.htri-all:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
 
 /* Invites to a jam or a live station (owner, 17 Dec, 2c6): the people list unrolls from its button, each row rising in turn; a sent invite pops green.
    The notice for the person invited drops in under the top bar. */
@@ -1287,7 +1328,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 
 /* ==== The cover behind the top of Home (22 Dec, 3z7): the picture itself, sharp, edge to edge under the top bar and the menu, going out bit by bit until
    only the page's own colour is left; no line where it ends. It scrolls away with the page. The shade over it is the page's colour, so it works light and dark. */
-.home-cover { position: absolute; top: calc(-1 * var(--top, 64px)); left: 0; right: 0;
+.home-cover { --gap: max(0px, (100vw - var(--rail, 0px) - 2400px) / 2); position: absolute; top: calc(-1 * var(--top, 64px)); left: calc(-1 * var(--rail, 0px) - var(--gap)); right: calc(-1 * var(--gap));
   height: clamp(420px, 122vw, 640px); z-index: -1; pointer-events: none; overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 30%, #000c 46%, #0006 68%, #0002 86%, transparent); mask-image: linear-gradient(to bottom, #000 30%, #000c 46%, #0006 68%, #0002 86%, transparent); }
 .home-cover .cover { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 0; background: none !important; box-shadow: none; }
@@ -1295,14 +1336,70 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .home-cover .cover-ph { display: none; }
 .home-cover .cover.in { animation: home-cover-in .7s ease both; }
 .home-cover .cover.out { animation: home-cover-out .7s ease .5s both; }
+/* the brightest a cover gets behind words on a dark page, the darkest on a light one: a white or a black cover hid the names on it (4a1, 23 Dec). Every
+   other colour stays as it is, so no thicker shade is needed. (The ground is for a cover that has not come: nothing to hold back then) */
+.home-cover { --hold: #606060; background: var(--bg); }
+.home-cover::before { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--hold); mix-blend-mode: darken; }
+:root[data-theme="light"] .home-cover { --hold: #a6a6a6; }
+:root[data-theme="light"] .home-cover::before { mix-blend-mode: lighten; }
+.home-cover ~ .home-hero :is(.htri-kind, .htri-all) { color: color-mix(in srgb, var(--accent-text, var(--accent)) 55%, var(--ink)); }
 @keyframes home-cover-in { from { opacity: 0; } }
 @keyframes home-cover-out { to { opacity: 0; } }
-.home-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
-/* (where the menu stands beside the page: under it too, and to the window's edges on a very wide one) */
-@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-cover { --gap: max(0px, (100vw - var(--rail) - 2400px) / 2); left: calc(-1 * var(--rail) - var(--gap)); right: calc(-1 * var(--gap)); } }
-@media (min-width: 761px) { .home-cover { height: clamp(460px, calc(100vh - var(--bar, 0px)), 900px); }
-  .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 48%, transparent) 26%, color-mix(in srgb, var(--bg) 56%, transparent)); } }
+.home-cover::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
+/* a wide window (4a1): dimmer and gone before the rows below, so a cover with hard shapes doesn't run behind the names */
+@media (min-width: 761px) { .home-cover { height: clamp(420px, 68vh, 760px); --hold: #6a6a6a; } :root[data-theme="light"] .home-cover { --hold: #868686; }
+  .home-cover .cover img { filter: blur(14px); transform: scale(1.04); }   /* its colours and big shapes, no hard edge behind a name */
+  .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 60%, transparent) 26%, color-mix(in srgb, var(--bg) 78%, transparent)); } }
 /* the quiet words stand on the picture now: a step nearer the page's ink, so they read on any cover */
-.home-cover ~ .home-hero { --dim: color-mix(in srgb, var(--ink) 80%, var(--bg)); }
+.home-cover ~ .home-hero { --dim: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
 :root.pref-calm .home-cover .cover { animation-duration: 1ms; animation-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .home-cover .cover { animation-duration: 1ms !important; animation-delay: 0s !important; } }
+
+/* ==== Home's top, calmer (23 Dec, 4a1): one clear centre, the half circle; beside it nothing shouts. More air, and New picks is only a word.
+   There is room for them, so every button has its word under it and a row its heart and menu, a little quieter until pointed at */
+.htri-grid-head .k-btn-sm { border: 0; background: none; padding: 0 8px; margin-right: -8px; color: var(--dim); font-weight: 600; }
+@media (hover: hover) { .htri-grid-head .k-btn-sm:hover { color: var(--ink); } }
+@media (min-width: 761px) {
+  .htri-acts { gap: 6px; margin: 10px 0 0; width: 100%; }
+  .htri-acts .ocap-act { flex: 0 1 62px; font-size: 12px; line-height: 1.2; }
+  .htri-acts .htri-queue-btn, .htri-sel.now .htri-shuf { display: none; }   /* (Show all, and the player's own) */
+  .htri-acts .ocap-act > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .htri-acts .ocap-act.primary > svg { background: var(--accent); }
+  /* 4e8: the picked one's buttons stand in one row under the half circle, Play the big one; beside it only its name and its songs */
+  .htri-sel .htri-acts { display: none; }
+  .htri-acts.under { align-items: flex-end; justify-content: center; margin-top: 14px; }
+  .htri-acts.under .ocap-act { color: var(--dim); min-width: max-content; } .htri-acts.under .ocap-act:not(:disabled):is(:hover, :focus-visible, .primary, .on) { color: var(--ink); }
+  .htri-acts.under .ocap-act.primary { flex-basis: 72px; } .htri-acts.under .ocap-act.primary > svg { padding: 18px; border-radius: 20px; }
+  .htri-acts.under .htri-shuf.on > svg { background: var(--accent); color: #111; }
+}
+@media (max-width: 760px) { .htri-acts.under { display: none; } }
+.htri-back-now small { font-size: inherit; }
+@media (min-width: 1340px) { .home-hero > .home-tri { column-gap: clamp(36px, 3.4vw, 72px); } }
+/* a small laptop: three even columns, and the name gets the room of the time */
+@media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; }
+  .htri-acts.under { gap: 2px; } .htri-acts.under .ocap-act > svg { padding: 13px; } .htri-acts.under .ocap-act.primary { flex-basis: 60px; } .htri-acts.under .ocap-act.primary > svg { padding: 16px; } }   /* (six of them in 300 px) */
+@media (max-width: 1499px) { .htri-acts.under .htri-back-now small { display: none; } }   /* (one line each, or the pictures stand at two heights) */
+.htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }
+}
+
+/* ==== Home's top in a narrow window (23 Dec, 4a1), as the phone's: Play is on the big cover, so only the songs and Shuffle, either side of the name; two
+   short songs, the rest behind the songs button with the other ways (Spin, See all, Playing now); the random picks are one row, so Home's rows come sooner */
+@media (max-width: 760px) {
+  .htri-sel-text { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; column-gap: 10px; row-gap: 4px; align-items: center; padding: 6px 0 0; }
+  .htri-sel-text > .htri-title { grid-area: 1 / 2; align-self: end; } .htri-sel-text > small { grid-area: 2 / 2; align-self: start; }
+  .htri-acts { display: contents; }
+  .htri-acts .ocap-act.primary, .home-tri:not(.whole) .htri-more { display: none; }
+  .htri-acts :is(.htri-queue-btn, .htri-shuf) { grid-row: 1 / 3; width: 48px; }
+  .htri-acts .htri-queue-btn { grid-column: 1; } .htri-acts .htri-shuf { grid-column: 3; }
+  .htri-acts :is(.htri-queue-btn, .htri-shuf) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .htri-acts :is(.htri-queue-btn[aria-expanded="true"], .htri-shuf.on) > svg { background: var(--accent); color: #111; }
+  .htri-acts .htri-more { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 48px; font-size: 14px; text-align: left; }
+  .htri-acts .htri-more > svg { padding: 11px; }
+  .home-tri:not(.whole) .htri-list-bar { display: none; }
+  .htri-sel { gap: 6px; }
+  .htri-tiles { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+  .htri-tiles::-webkit-scrollbar { display: none; }
+  .htri-tile { flex: 0 0 112px; scroll-snap-align: start; }
+}

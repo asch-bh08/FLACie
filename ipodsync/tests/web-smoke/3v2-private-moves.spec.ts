@@ -49,7 +49,11 @@ test("a playlist's Move up and Move down, and Save the file", async ({ page }) =
   await signIn(page);
   await page.goto('/playlists');
   const name = 'Moves ' + Date.now().toString().slice(-6);
-  await page.getByRole('textbox', { name: 'New playlist name' }).fill(name);
+  // (typed until Create wakes up: a name typed into the page's ready-drawn copy is gone when the live page takes its place, 23 Dec)
+  await expect(async () => {
+    const box = page.getByRole('textbox', { name: 'New playlist name' }); await box.fill(''); await box.fill(name);
+    await expect(page.getByRole('button', { name: 'Create' })).toBeEnabled({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page).toHaveURL(/\/playlist\//);
   const url = page.url();
@@ -70,6 +74,7 @@ test("a playlist's Move up and Move down, and Save the file", async ({ page }) =
   await expect.poll(titles).toEqual(['Lab 3', 'Lab 1', 'Lab 2']);
   await page.getByRole('button', { name: 'More for Lab 3' }).click();
   await expect(page.getByRole('menuitem', { name: 'Move up', exact: true })).toBeDisabled();   // the first row
+  await page.getByRole('menuitem', { name: 'More for this song' }).click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Save the file' }).click()]);
   expect(file.suggestedFilename()).toMatch(/Lab 3.*\.\w+$/);
   await page.reload();

@@ -109,7 +109,6 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .badge.cloud.ls-chip, .ls-chip.cloud { background: #12233bcc; color: #6db3ff; }
 /* Jellyfin's mark: as tall as the quality beside it, never taller (the row's height is the cover's), and on its line on the narrowest phone too (4d2) */
 .badge.ls-chip.ls-from { background: #0b1226e6; padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
-@media (max-width: 345px) { .ls-chips:has(.ls-from) { flex-wrap: nowrap; gap: 4px; } .ls-chips:has(.ls-from) .badge.ls-chip:not(.says) { padding-inline: 5px; } }
 .jf-mark { display: block; flex: none; }
 
 /* ---------------------------------------------------------------- card and list row */

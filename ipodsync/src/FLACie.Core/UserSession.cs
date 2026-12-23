@@ -9,6 +9,8 @@ public sealed record PlaylistEntry(string Path, string Title, string Artist);
 public sealed record Playlist(string Id, string Name, long Modified, string? JellyfinId, List<PlaylistEntry> Entries, bool Public = true, IReadOnlyList<string>? With = null)
 {
     public IReadOnlyList<string> With { get; init; } = With ?? [];
+    /// <summary>The song is in it already (4d7: Add to playlist ticks it, as on the phone). By file, or the same title and artist from another file.</summary>
+    public bool Has(Track t) => Entries.Any(e => e.Path == t.Path || (string.Equals(e.Title, t.Title, StringComparison.OrdinalIgnoreCase) && string.Equals(e.Artist, t.Artist, StringComparison.OrdinalIgnoreCase)));
 }
 
 /// <summary>

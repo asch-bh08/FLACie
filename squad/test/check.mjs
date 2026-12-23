@@ -86,11 +86,13 @@ async function onEmulators() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
   if (!names.length || names.length > 6 || names.some((n) => !/^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/.test(n) || !fs.existsSync(path.join(root, 'ipodsync/tools/loadtest', n.split(' ')[0])))) throw new Refused('name 1 to 6 walks from ipodsync/tools/loadtest, for example "smoke-android.mjs --only core"', 2);
   const tree = git(['rev-parse', 'HEAD^{tree}']).out.trim(), f = path.join(run, 'walks.json'), id = createHash('sha256').update([tree, ...names].join('\n')).digest('hex').slice(0, 24);
-  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = flag('replace') ? null : old[id], r = null;
+  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = old[id], r = null;   // the same walks on the same code are never started twice, --replace or not: change something, or read that run
   if (!sha) {
     sha = git(['commit-tree', tree, '-p', 'HEAD', '-m', ['WALK', ...names].join('\n')]).out.trim();
     git(['push', '-q', '--force', 'origin', `${sha}:refs/heads/walk/${account}`]);   // earlier walks go on: nothing cancels them
     fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...old, [id]: sha }));
+    // the push starts it; looking it up first cost a question, and with none left it said "no more questions" as if nothing had started, so it was started twice (23 Dec)
+    if (flag('no-wait')) { console.log(`walking: commit ${sha.slice(0, 9)}, https://github.com/${SLUG}/actions/workflows/phone-walk.yml`); return 0; }
   }
   for (let i = 0; i < 20 && !r; i++) { r = await find(`walk/${account}`, sha, 'phone-walk.yml').catch((e) => { if (/404/.test(e.message)) return null; throw e; }); if (!r) await sleep(4000); }
   if (!r) throw new Refused('GitHub did not start the walk', 2);

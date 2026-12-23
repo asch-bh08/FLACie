@@ -53,7 +53,8 @@ if (want('tabs')) { tapNav('Home'); await sleep(900); const nav = await dumpSure
   const lib = at('library'), home = at('home'), set = at('settings');
   await reel('tabs', async () => { if (lib) tapNode(lib); await sleep(1200); if (home) tapNode(home); await sleep(900); if (set) tapNode(set); }, { secs: 6, rows: 6 });
   check('the tabs end on Settings', !!(await node(/settings/i))); }
-if (want('songs')) { tapNav('Library'); await sleep(1200); const s = await node(/^Songs$/); if (s) { tapNode(s); await sleep(1800); shot(S('songs')); }
+if (want('songs')) { tapNav('Library'); await sleep(1200); let s = await node(/^Songs$/); for (let i = 0; i < 5 && !s; i++) { sh('input swipe 540 1600 540 900 300'); await sleep(900); s = await node(/^Songs$/); }   /* (below the first screen since 3r8) */
+  if (s) { tapNode(s); await sleep(1800); shot(S('songs')); }
   await reel('rows', async () => { sh('input swipe 540 1600 540 500 500'); await sleep(200); sh('input swipe 540 1600 540 700 900'); }, { secs: 5, fps: 14 });
   sh('input keyevent 4'); await sleep(900); }
 if (want('page')) { tapNav('Library'); await sleep(1200); const a = await node(/^Albums$/); if (a) { tapNode(a); await sleep(2200); } shot(S('albums'));
@@ -66,7 +67,7 @@ if (want('page')) { tapNav('Library'); await sleep(1200); const a = await node(/
 if (want('search')) { sh('input keyevent 4'); await sleep(600); launch(); await sleep(1500); const tab = (await dumpSure()).find((x) => label(x) === 'Search' && x.cy > 1900); if (tab) tapNode(tab); await sleep(2000); const f = (await dumpSure()).find((x) => /Songs, albums, artists/.test(label(x)) || (x.cy > 100 && x.cy < 500 && x.w > 600)); if (f) tapNode(f); await sleep(900); sh('input keyevent 123'); for (let i = 0; i < 16; i++) sh('input keyevent 67');
   typeText('Song 1'); await sleep(2500); { const all = await node(/^All results/); if (all) { tapNode(all); await sleep(2000); } } sh('input keyevent 4'); await sleep(900); shot(S('search')); await reel('sift', async () => { typeText('2'); await sleep(2200); sh('input keyevent 67'); }, { secs: 7, rows: 6 });
   check('the search still answers', !!(await node(/Song 1/))); sh('input keyevent 4'); await sleep(500); sh('input keyevent 4'); await sleep(900); }
-if (want('chip')) { tapNav('Home'); await sleep(1000); await top(); const pl = await node(/^Play /, (x) => x.cy > 900 && x.cy < 2000); shot(S('home-2')); if (pl && !(await dumpSure()).some((x) => /^(Next|.*Open Now Playing.*)$/.test(x.desc || ''))) { await reel('sparks', async () => { tapNode(pl); }, { fps: 16 }); await sleep(2500); }
+if (want('chip')) { tapNav('Home'); await sleep(1000); await top(); const pl = await node(/^Play /, (x) => x.cy > 500 && x.cy < 2000);   /* (the big cover's middle is at 834 since the half circle of 4b1: from 900 down nothing was pressed, nothing played, and there was no bar) */ shot(S('home-2')); if (pl && !(await dumpSure()).some((x) => /^(Next|.*Open Now Playing.*)$/.test(x.desc || ''))) { await reel('sparks', async () => { tapNode(pl); }, { fps: 16 }); await sleep(2500); }
   const next = async () => (await dumpSure()).find((x) => x.desc === 'Next' && x.cy > 1600); const mini = await next(); const chipUp = !!(await dumpSure()).find((x) => x.cy < 420 && /Open Now Playing/i.test(x.desc || ''));
   if (mini || chipUp) { if (mini) { sh(`input swipe 250 ${mini.cy} 1000 ${mini.cy} 140`); await sleep(1800); } shot(S('chip-up')); check('swiped away it is the chip', !(await next()));
     const pull = async (name, far) => { const chip = { cx: Number(size[1]) - 230, cy: 220 };
@@ -75,7 +76,7 @@ if (want('chip')) { tapNav('Home'); await sleep(1000); await top(); const pl = a
       // one line for the phone's shell: sent one by one the first move came so late that the press counted as a hold
       await reel(name, async () => { sh(steps.join('; ')); await sleep(250); sh(`input motionevent UP ${Math.round(chip.cx - far / 8)} ${chip.cy + far}`); }, { secs: 5, rows: 6 }); await sleep(800); };
     await pull('chip-short', 240); check('let go early it is still the chip', !(await next()));
-    await pull('chip-down', 1100); check('pulled down it is the bar again', !!(await next())); } else check('the bar is there', false); }
+    await pull('chip-down', 1100); check('pulled down it is the bar again', !!(await next())); } else check('the bar is there', false, pl ? `pressed ${label(pl)}` : 'no Play to press on Home'); }
 if (want('np')) { const n2 = (await dumpSure()).find((x) => x.desc === 'Next' && x.cy > 1600), bar = n2 && { cx: 280, cy: n2.cy }; if (bar) { await reel('np', async () => { tapNode(bar); }, { fps: 14 }); await sleep(800); shot(S('np')); sh('input keyevent 4'); await sleep(900); } }
 const alive = sh(`pidof ${PKG}`, { quiet: true }).trim(); check('the app is still running', !!alive);
 const f = results.filter((r) => !r[1]).length; console.log(`lively: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0);

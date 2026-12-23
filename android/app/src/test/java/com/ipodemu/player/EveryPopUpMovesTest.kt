@@ -26,6 +26,16 @@ class EveryPopUpMovesTest {
         f.readLines().withIndex().filter { (_, l) -> Regex("""fillMaxSize\(\)\.background\(Color\(0x[4-9A-Da-d][0-9A-Fa-f]000000\)\).*(pointerInput|clickable)""").containsMatchIn(l) }.map { "${f.name}:${it.index + 1}" }
     }.joinToString("\n"))
 
+    /** A whole page over the app comes in through PageOver (the iPod theme's own, and signing in, stay as they are). */
+    @Test fun every_page_over_the_app_moves() = assertEquals("", sources.first { it.name == "AppRoot.kt" }.readLines()
+        .filter { Regex("""\bif \(ui\.\w+Open\b""").containsMatchIn(it) && "&& ipod)" !in it }.joinToString("\n") { it.trim().take(90) })
+
+    /** What dims or raises a pop-up is read as it is drawn or measured, never while composing: there it composes the whole pop-up again in every frame it
+     *  opens or is carried (3f7, 23 Dec). Now Playing's More and the iPod theme's sheet still do. */
+    @Test fun nothing_is_composed_again_in_every_frame() = assertEquals("", sources.filter { it.name != "LivingSleeve.kt" }.flatMap { f ->
+        f.readLines().withIndex().filter { (_, l) -> Regex("""^\s*if \(\w+\.value > 0f\)|heightIn\(max = \w+\.capDp\)""").containsMatchIn(l) }.map { "${f.name}:${it.index + 1}" }
+    }.joinToString("\n"))
+
     @Test fun a_still_one_is_caught() {
         assertEquals(1, still(listOf("fun A() {", "    Popup(onDismissRequest = x) {")).size)
         assertEquals(0, still(listOf("fun A() {", "    val pop = rememberPopMove(x)", "    Popup(onDismissRequest = pop.close) {")).size)

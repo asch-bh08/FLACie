@@ -74,6 +74,28 @@ test('a menu that is still opening already takes a press', async ({ page }) => {
   await expect(sheet).toHaveCount(0);
 });
 
+test('a menu closed while it still opens turns back from where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await album(page);
+  // Escape about 90 ms after it came; its size is read each frame, as drawn, from the last one before it closed to the end
+  await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = [];
+    new MutationObserver((_, o) => { const m = document.querySelector('.song-sheet:not(.m-ghost)'); if (!m) return; o.disconnect();
+      let sent = false; const t0 = performance.now(), size = (e: Element) => { const s = getComputedStyle(e).scale; return s === 'none' ? 1 : parseFloat(s); };
+      const step = () => { const now = document.querySelector('.song-sheet:not(.m-ghost)'), ghost = document.querySelector('.song-sheet.m-ghost');
+        if (now) w.__before = size(now); else if (ghost) w.__after.push(size(ghost));
+        if (!sent && performance.now() - t0 > 90) { sent = true; w.__sentAt = now && size(now); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+        if (performance.now() - t0 < 1500) requestAnimationFrame(step); else w.__done = true; };
+      step(); }).observe(document.body, { childList: true, subtree: true }); });
+  await page.locator('.tracks button[aria-label^="More for"]').first().click();
+  await page.waitForFunction(() => (window as any).__done);
+  const { before, after } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[] }));
+  console.log('TURN', before, JSON.stringify(after));
+  expect(before, 'it was still growing').toBeLessThan(.999); expect(after.length).toBeGreaterThan(1);
+  expect(Math.max(...after), 'never bigger than it had got').toBeLessThan(before + .06);
+  expect(after.at(-1)!, 'and small again at the end').toBeLessThan(after[0]);
+  await expect(page.locator('.song-sheet')).toHaveCount(0);
+});
+
 // 23 Dec: a row under the mouse while the menu is still small was measured then, swollen by a tenth, and ran out of the menu for as long as the mouse lay there
 test('a menu that opens under the mouse, and each of its rows opened: nothing runs out sideways', async ({ page }) => {
   test.setTimeout(90_000);
@@ -81,15 +103,17 @@ test('a menu that opens under the mouse, and each of its rows opened: nothing ru
   await page.locator(MENUS[0][1]).first().click(); const m = page.locator('.song-sheet:not(.m-ghost)'); await expect(m).toBeVisible();
   const grown = await m.evaluate(async (e) => {
     const a = e.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap') ?? e.animate([{ scale: '.08' }, {}], 200); a.pause(); a.currentTime = 0;
-    const row = [...e.querySelectorAll<HTMLElement>(':scope > [role=menuitem]')][1], small = row.getBoundingClientRect().width / row.offsetWidth;
+    const row = [...e.querySelectorAll<HTMLElement>('.sm-r')][1], small = row.getBoundingClientRect().width / row.offsetWidth;
     row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); a.finish(); await new Promise((r) => setTimeout(r, 600));
     return { small, scale: parseFloat(getComputedStyle(row).scale), over: e.scrollWidth - e.clientWidth };
   });
   expect(grown.small, 'the menu was still small when the mouse met the row').toBeLessThan(.2); expect(grown.scale).toBeGreaterThan(1); expect(grown.scale).toBeLessThan(1.02); expect(grown.over).toBeLessThanOrEqual(1);
-  const subs = m.locator('.has-sub'), n = await subs.count(); expect(n).toBeGreaterThan(3);
-  for (let i = 0; i < n; i++) {
-    const what = (await subs.nth(i).innerText()).trim(); await subs.nth(i).click(); await expect(subs.nth(i)).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(() => m.evaluate((e) => e.scrollWidth - e.clientWidth), { message: `${what} opened` }).toBeLessThanOrEqual(1);
-    await subs.nth(i).click(); await expect(subs.nth(i)).toHaveAttribute('aria-expanded', 'false');
+  // the song menu since 4d7: More for this song opens the rest, and what opens from there lies in the place of it or beside it
+  const wide = () => m.evaluate((e) => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll<HTMLElement>('.sm-p')].map((p) => p.scrollWidth - p.clientWidth)));
+  const more = m.locator('.sm-last'); await more.click(); await expect.poll(wide, { message: 'More opened' }).toBeLessThanOrEqual(1);
+  const names = await m.locator('.sm-more [aria-expanded]').allInnerTexts(); expect(names.length).toBeGreaterThan(2);
+  for (let i = 0; i < names.length; i++) {
+    const rows = m.locator('.sm-more [aria-expanded]'); if (!await rows.nth(i).isVisible()) await m.locator('button[aria-label^="Back"]:visible, .sm-back:visible').last().click();
+    await rows.nth(i).click(); await page.waitForTimeout(300); await expect.poll(wide, { message: `${names[i].trim()} opened` }).toBeLessThanOrEqual(1);
   }
 });

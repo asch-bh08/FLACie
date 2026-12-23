@@ -130,7 +130,7 @@ async function main() {
     check('4d7: More opens', await tapWord(/^More for this song$/)); await sleep(1500); m = await opened(); step('4-song-menu-more');
     check('4d7: the rest is there', [/^Start a radio/, /^Rate$/, /^Not for me$/, /^Song info$/].every((re) => m.has(re)), m.w.slice(0, 24).join(' | '));
     { const s4 = (dump() ?? []).find((y) => y.desc === '4 stars'); check('4d7: the stars are in the row', !!s4); if (s4) { tapNode(s4); await sleep(700); } }
-    check('4d7: Song info opens', await tapWord(/^Song info$/)); await sleep(1500); step('4-song-menu-info');
+    check('4d7: Song info opens', await tapWord(/^Song info$/)); await sleep(1500); step('4-song-menu-info'); m = await opened(); check('4d7: Song info has the values, not only their names', m.has(/^Length$/) && m.has(/^\d+:\d\d$/), m.w.slice(0, 14).join(' | '));
     key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | '));
     key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back again returns to the short menu', m.has(/^More for this song$/) && m.has(/^Play next$/), m.w.slice(0, 12).join(' | '));
     await tapWord(/^More for this song$/); await sleep(1500);

@@ -873,7 +873,8 @@ private fun swipeAction(code: Int, app: App, t: Track, fav: Boolean, ctx: androi
 /** Song info (3l5, as the web's): the file's facts, the name with what it is under it. */
 internal fun songInfoSheet(t: Track): SheetSpec {
     val facts = SongFacts.of(t.album, t.year, t.durationMs, t.path, t.size, t.genre)
-    return SheetSpec(t.title, t.artist.ifEmpty { null }, facts.map { (k, v) -> SheetItem(k, Glyph.INFO, detail = v) {} }, art = t.artKey ?: "")
+    // each fact with its value beside it, as the web's: only the names were drawn, no values at all (23 Dec). The iPod skins' list has one line a row
+    return SheetSpec("Song info", t.title, facts.map { (k, v) -> SheetItem(k, Glyph.INFO, detail = v) {}.also { it.fact = true } }, classic = facts.map { (k, v) -> SheetItem("$k: $v", Glyph.INFO) {} }).also { it.colourOf = t.artKey }
 }
 
 /** What Song info lists, the same words as the web's (SongMenu.razor): album (year), length, format, size, genre. */
@@ -927,7 +928,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday rows, then More for this song with everything else, a step further
     val again = { openTrackSheet(app, nav, t, extra) }
     val liked = ud.isFavorite(t)
-    val rows = listOf(tiles[0], tiles[1], SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], again)) + SongMenuShort.everyday(items)
+    val rows = listOf(tiles[0], tiles[1], SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], t.artKey, again)) + SongMenuShort.everyday(items)
     val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
     nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", classic = classic).also { s ->
@@ -939,7 +940,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
 /** The song menu's second step (4d7): everything that is not done every day; what a row there opens comes back here. */
 private fun openTrackMore(nav: PlayerNav, t: Track, rest: List<SheetItem>, back: () -> Unit) {
     val again = { openTrackMore(nav, t, rest, back) }
-    nav.sheet = SheetSpec(SongMenuShort.MORE, t.title, rest.map { if (SongMenuShort.opens(it.label)) SongMenuShort.step(nav, it, again) else it }).also { it.back = back }
+    nav.sheet = SheetSpec(SongMenuShort.MORE, t.title, rest.map { if (SongMenuShort.opens(it.label)) SongMenuShort.step(nav, it, t.artKey, again) else it }).also { it.back = back; it.colourOf = t.artKey }
 }
 
 /** More… on a song menu (the web's is the same four, in the same order): Rate…, The DJ and this song…, ✦ Hi-Res version…, Fix the match…. */
@@ -4563,8 +4564,8 @@ fun musicBrainzSheet(app: App, nav: PlayerNav, t: Track) {
     lateinit var own: SheetSpec
     // what a row here opens comes back here, and this one goes back to where it came from (4d7)
     val again: () -> Unit = { nav.sheet = own }
-    items += SheetItem("Find a different match", Glyph.SEARCH) { mbSearch(app, nav, t); nav.sheet?.back = again }
-    if (chosen.releaseMbid != null || chosen.releaseGroupMbid != null) items += SheetItem("Choose a cover", Glyph.ALBUM) { mbCovers(app, nav, t, chosen); nav.sheet?.back = again }
+    items += SheetItem("Find a different match", Glyph.SEARCH) { mbSearch(app, nav, t); nav.sheet?.let { it.back = again; it.colourOf = own.colourOf } }
+    if (chosen.releaseMbid != null || chosen.releaseGroupMbid != null) items += SheetItem("Choose a cover", Glyph.ALBUM) { mbCovers(app, nav, t, chosen); nav.sheet?.let { it.back = again; it.colourOf = own.colourOf } }
     items += SheetItem("View on MusicBrainz", Glyph.SHARE) {
         try { app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://musicbrainz.org/recording/${chosen.mbid}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: android.content.ActivityNotFoundException) { app.ui.say("No browser on this phone to open it with", warn = true) }
@@ -4595,7 +4596,7 @@ private fun mbCovers(app: App, nav: PlayerNav, t: Track, chosen: com.ipodemu.lib
                 }
             }
         })
-        nav.sheet?.back = waiting.back
+        nav.sheet?.let { it.back = waiting.back; it.colourOf = waiting.colourOf }
     }
 }
 
@@ -4609,7 +4610,7 @@ private fun mbSearch(app: App, nav: PlayerNav, t: Track) {
         else for ((c, score) in ranked) items += SheetItem("${score.toInt()}%  ${c.title} - ${c.artist}" + (if (c.album.isNotEmpty()) " (${c.album})" else "") + (c.year?.let { "  $it" } ?: ""), Glyph.NOTE) {
             app.mb.overlay.set(app.mb.keyOf(t), c); app.ui.say("Matched: ${c.title}")
         }
-        nav.sheet = SheetSpec("MusicBrainz match", "How well each fits this song. FLACie asks MusicBrainz only when you press this, and never changes your files or your library.", items).also { it.back = waiting.back }
+        nav.sheet = SheetSpec("MusicBrainz match", "How well each fits this song. FLACie asks MusicBrainz only when you press this, and never changes your files or your library.", items).also { it.back = waiting.back; it.colourOf = waiting.colourOf }
     }
 }
 

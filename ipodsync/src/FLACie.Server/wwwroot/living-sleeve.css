@@ -1677,6 +1677,7 @@ body.np-open .dj-bar { display: none; }
 }
 .song-sheet .nps-head { margin: 0 0 8px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
 .song-sheet .nps-head .cover:not(#nps-none) { width: 52px !important; height: 52px !important; border-radius: 9px; }
+.song-sheet .nps-head small { white-space: normal; overflow-wrap: anywhere; }
 .song-sheet .nps-head b { white-space: normal; overflow-wrap: anywhere; font-size: 21px; }
 .nps-head .nps-for { display: block; font: 700 11px/1.2 var(--k-sans, sans-serif); font-style: normal; color: var(--np-accent, var(--accent)); }
 ol.tracks > li.track.held { border-radius: 16px; background: color-mix(in srgb, var(--np-accent, var(--accent)) 18%, transparent) !important; box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }

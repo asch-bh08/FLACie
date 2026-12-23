@@ -864,6 +864,8 @@ class SheetItem(
     var opens: Boolean = false
     /** Not possible just now: drawn dim and not tappable, so the buttons beside it keep their places (a playlist's first song has no Up, 4d7). */
     var enabled: Boolean = true
+    /** Only to read: [label] and beside it [detail], not a button (Song info, 4d7). */
+    var fact: Boolean = false
     /** The row is the song's stars, tapped where they are; how many now, -1: an ordinary row (4d7). */
     var stars: Int = -1; var onStars: (Int) -> Unit = {}
 }

@@ -107,7 +107,7 @@ for (const [w, h] of [[320, 568], [1440, 900]] as const)
     const m = menu(page), open = () => page.locator('.tracks li.track').nth(1).getByRole('button', { name: /^More for/ }).click();
     await open(); await m.getByRole('menuitem', { name: 'Add to playlist' }).click(); await m.getByLabel('New playlist name').fill(LONG); await m.getByRole('button', { name: 'Create' }).click(); await expect(m).toHaveCount(0);
     await open(); await m.evaluate((e, long) => { e.querySelector('.nps-head b')!.textContent = long; e.querySelector('.nps-head small')!.textContent = long; e.querySelectorAll('.menu-val').forEach((v) => (v.textContent = long)); }, LONG);
-    await page.waitForTimeout(500); expect((await inside(page)).filter((x) => w > 760 || x.wide > 0 || !x.c.includes('sm-p'))).toEqual([]);   // (a phone's sheet scrolls its rows)
+    await page.mouse.move(1, 1); await page.waitForTimeout(700); expect((await inside(page)).filter((x) => w > 760 || x.wide > 0 || !x.c.includes('sm-p'))).toEqual([]);   // (a phone's sheet scrolls its rows)
     expect(await m.locator('.sm-root').evaluate((e) => [...e.querySelectorAll<HTMLElement>('.nps-head, .nps-head b, .sm-r, .sm-r *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline' && x.clientWidth > 0).map((x) => x.className || x.tagName))).toEqual([]);
     const more = m.getByRole('menuitem', { name: 'More for this song' }); await more.scrollIntoViewIfNeeded(); await expect(more).toBeInViewport();
     await page.screenshot({ path: `test-results/shots/4d7-long-${w}-1.png` });

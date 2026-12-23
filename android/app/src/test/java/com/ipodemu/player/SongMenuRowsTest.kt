@@ -45,4 +45,10 @@ class SongMenuRowsTest {
         assertEquals(listOf(false, false, true, true), SongMenuShort.bar(first).map { it.enabled })
         assertTrue(!first[0].under("x").enabled)
     }
+
+    /** Song info draws each fact with its value; only the names were there (23 Dec). */
+    @Test fun songInfoIsReadNotTapped() {
+        val src = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText().substringAfter("internal fun songInfoSheet").substringBefore("\n}")
+        assertTrue("it.fact = true" in src); assertTrue("item.fact" in java.io.File("src/main/java/com/ipodemu/player/Kit.kt").readText())
+    }
 }

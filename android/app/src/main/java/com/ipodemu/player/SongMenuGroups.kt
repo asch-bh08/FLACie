@@ -43,9 +43,9 @@ internal object SongMenuShort {
     fun bar(extra: List<SheetItem>): List<SheetItem> = extra.filter { it.group == null }.sortedBy { BAR.keys.indexOf(it.label).let { i -> if (i < 0) BAR.size else i } }
     val BAR = linkedMapOf("Move to top" to "To top", "Move up" to "Up", "Move down" to "Down", "Remove from playlist" to "Remove")
 
-    /** [item] opens a sheet of its own, and that one comes back by [back]. */
-    fun step(nav: PlayerNav, item: SheetItem, back: () -> Unit) = SheetItem(item.label, item.glyph, item.selected, null, item.tile, item.art, item.detail) {
-        val was = nav.sheet; item.onClick(); nav.sheet?.let { if (it !== was && it.back == null) it.back = back }
+    /** [item] opens a sheet of its own, and that one comes back by [back] and keeps the song's cover colours ([colour]). */
+    fun step(nav: PlayerNav, item: SheetItem, colour: String?, back: () -> Unit) = SheetItem(item.label, item.glyph, item.selected, null, item.tile, item.art, item.detail) {
+        val was = nav.sheet; item.onClick(); nav.sheet?.let { if (it !== was && it.back == null) { it.back = back; it.colourOf = it.colourOf ?: colour } }
     }.also { it.opens = true }
 }
 

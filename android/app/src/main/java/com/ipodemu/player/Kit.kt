@@ -545,7 +545,7 @@ fun plainSheetColours(): SheetColours {
  * whole page); scrolling down past its top pulls it down, and far enough (or a quick flick) closes it, like the handle. Put [connection] on the
  * sheet (its rows' scroll reports to it), its height under [capDp] and [pull] into its translationY. A short menu simply takes its own height.
  */
-class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, private val onDismiss: () -> Unit) {
+class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, footPx: Float = 0f, private val onDismiss: () -> Unit) {
     // a long menu opens at about half the screen again and grows as it is scrolled up (owner, 20 Dec, 3c7: "…"; it had opened at full height since 13 Dec, plan B3); a short one takes its own height
     var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
     var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
@@ -559,7 +559,8 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     // where each row ends (in the scrolling rows, below the 28 dp handle): the opening height stops at the last row that fits whole, never
     // through the middle of one (owner, 1 Dec: "…"); once the person moves the sheet it is theirs
     private val headPx = with(density) { 28.dp.toPx() }
-    private val gapPx = with(density) { 6.dp.toPx() }
+    // (and the phone's own bar at the foot: the last row stood half behind it, 23 Dec)
+    private val gapPx = with(density) { 6.dp.toPx() } + footPx
     private var moved = false
     private val ends = HashMap<Int, Float>()
     private fun fit() {
@@ -611,8 +612,9 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
 fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, onDismiss: () -> Unit, open: Float = .55f): SheetRise {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
-    return remember(key, maxHeight, density) {
-        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density) { dismiss() } }
+    val foot = WindowInsets.navigationBars.getBottom(density).toFloat()
+    return remember(key, maxHeight, density, foot) {
+        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density, foot) { dismiss() } }
     }
 }
 
@@ -750,7 +752,12 @@ fun Sheet(
                             else Label(item.group, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp).semantics { heading() }, color = colours.dim)
                         }
                         val on = item.selected
-                        if (item.stars >= 0) SheetStars(item, colours, accent, rise.row(i).cascadeIn(i + 2, s))
+                        if (item.fact) Row(rise.row(i).cascadeIn(i + 2, s).fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 24.dp, vertical = 8.dp).semantics(mergeDescendants = true) { },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Body(item.label, Modifier.widthIn(min = 72.dp), color = colours.dim, maxLines = 1)
+                            Body(item.detail.orEmpty(), Modifier.weight(1f), color = colours.ink, weight = FontWeight.Medium, maxLines = 6)
+                        }
+                        else if (item.stars >= 0) SheetStars(item, colours, accent, rise.row(i).cascadeIn(i + 2, s))
                         else if (item.tile) SheetTileRow(item, colours, rise.row(i).cascadeIn(i + 2, s).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
                         else Row(
                             rise.row(i).cascadeIn(i + 2, s).lively().fillMaxWidth()

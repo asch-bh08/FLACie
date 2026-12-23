@@ -10,7 +10,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4d6** (owner, 23 Dec ~01:19): So: Visualizer tab: the breathing cover becomes a small switch inside the tab instead of a big choice of its own, still on by default, web and phone (follows 3t1)
 - [ ] **4d5** (owner, 23 Dec ~01:18): So: The sign-in screen stays as it is; add the FLACie name in the lettering Home uses, web and phone (follows 3r2)
 - [ ] **4d4** (owner, 23 Dec ~01:08): So: Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything
-- [ ] **4d3** (owner, 23 Dec ~01:05): So: On a wide PC window the play, shuffle, share and more buttons on artist, album and playlist pages are bigger; phones stay as they are
 - [ ] **4d2** (owner, 23 Dec ~00:58): So: The Album page in Review was an old picture: pages with an open ask leave Review until they are built
 - [ ] **4d2** (owner, 23 Dec ~00:56): So: Now Playing, web and phone: the source label stays where it is, with the real Jellyfin logo instead of the word (follows 3t2)
 - [ ] **4d1** (owner, 23 Dec ~00:54): So: Review, screenshots and mockups never show a page again without what the owner already asked for: it waits until that is built, then comes back with new pictures

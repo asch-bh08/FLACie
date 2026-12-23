@@ -10,6 +10,8 @@
    fixed), code, and the NAS form; the password step is the form's own <details>, so it opens without any script. *@
 <main class="si" id="si" data-step="@(Tab == "nas" && AllowNas ? "nas" : "start")">
     <div class="si-wall" aria-hidden="true"><div>@for (var half = 0; half < 2; half++) { <div>@for (var i = 0; i < 48; i++) { <i style="@Tile(i)"></i> }</div> }</div></div>
+    @* the name, as Home writes it (4d5, 23 Dec): over the sheet or the card, beside Back on a phone's pages, so it takes no room from a step *@
+    <p class="si-name">FLAC<i>ie</i></p>
     <section class="si-sheet">
         @if (Tab == "nas" && AllowNas)
         {

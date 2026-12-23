@@ -182,7 +182,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await page.locator('.viz-tile[data-viz="curve"]').click();   // the wall of every graph first (17 Dec, 2a5)
       await expect(page.locator('.ls-viz .graph-box')).toBeVisible({ timeout: 20_000 });
       const tabs = (await page.locator('.graph-tabs [role=tab]').allInnerTexts()).map((t) => t.trim());
-      expect(tabs.slice(0, 8)).toEqual(['Breathing cover', 'Ribbons', 'Round bars', 'Landscape', 'Drops', 'Spectrum', 'Visualizer', 'Spectrogram']);
+      expect(tabs.slice(0, 8)).toEqual(['Ribbons', 'Round bars', 'Landscape', 'Drops', 'Spectrum', 'Visualizer', 'Spectrogram', 'Loudness']);
       await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrogram' }).dispatchEvent('click');
       await expect(page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrogram' })).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('#viz.wall')).toBeVisible();
@@ -219,11 +219,11 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       // the graphs page (owner, 10 Dec night: "…"): ‹ › step through every graph, round from the last to the first
       const name = page.locator('.graph-box .gs-name h4'), count = page.locator('.graph-box .gs-count');
       await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrum' }).dispatchEvent('click');
-      await expect(count).toHaveText(/^6 of \d+$/);
+      await expect(count).toHaveText(/^5 of \d+$/);
       await page.locator('.gs-step.next').click();
       await expect(name).toHaveText('Visualizer');
-      await expect(count).toHaveText(/^7 of /);
-      await page.locator('.graph-tabs [role=tab]', { hasText: 'Breathing cover' }).dispatchEvent('click');
+      await expect(count).toHaveText(/^6 of /);
+      await page.locator('.graph-tabs [role=tab]', { hasText: 'Ribbons' }).dispatchEvent('click');
       await expect(count).toHaveText(/^1 of /);
       await page.locator('.gs-step.prev').click();
       await expect(count).toHaveText(/^(\d+) of \1$/);

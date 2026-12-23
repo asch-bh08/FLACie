@@ -35,5 +35,9 @@
    "mockup": "docs/mockups/visualiser/e.html"
   }
  ],
- "recommend": "B"
+ "recommend": "B",
+ "built": {
+  "at": "2026-12-23T02:25:16.612Z",
+  "commit": "47bd7f127"
+ }
 }

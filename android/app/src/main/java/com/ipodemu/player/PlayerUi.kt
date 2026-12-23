@@ -1068,12 +1068,6 @@ object HomeBackdrop {
     fun darkAt(widthPx: Float, heightPx: Float, density: Float): Float = minOf(128f * density + widthPx / 2f, heightPx * .6f)
 }
 
-/** Whether Home has its top (the half circle or the big cover) and, under it, the random picks. One rule for both: a new account's big cover is
- *  the first of those picks, so with the top and no picks it had nothing to show (3r4). Pure, unit-tested. */
-object HomeTopShown {
-    fun on(quickPicks: Boolean, playlists: Boolean, shelves: Boolean): Boolean = quickPicks || playlists || shelves
-}
-
 @Composable
 private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     if (LocalHardware.current || !LocalStyle.current.modern) { HomeScreenBody(nav, snap); return }
@@ -1243,7 +1237,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
             val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
-            if (modern && mood == null && HomeTopShown.on(qp != null, lists.isNotEmpty(), shelves.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
+            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
                 KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
                 val songsOf = remember(libRev) { lib.songs() }
@@ -1267,7 +1261,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 Box(Modifier.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
-            if (modern && mood == null && HomeTopShown.on(qp != null, lists.isNotEmpty(), shelves.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
+            if (modern && mood == null && (qp != null || lists.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
                 val seen = homeList.layoutInfo.visibleItemsInfo
                 val at = seen.firstOrNull { it.key == "infinity" }?.index ?: seen.firstNotNullOfOrNull { HomePicks.dialIndex(it.key, it.index) }
                 if (at != null) homeScope.launch { homeList.animateScrollToItem(at) }

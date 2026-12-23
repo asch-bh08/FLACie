@@ -32,4 +32,10 @@ class PlayLogTest {
         log.begin("a", 0, true, 1f); log.end(20_000); log.end(30_000)
         assertEquals(listOf("a" to 20.0), told)
     }
+    @Test fun swipedAwayThePlayIsToldBeforeTheQueueIsCleared() {
+        val src = java.io.File("src/main/java/com/ipodemu/playback/PlaybackService.kt").readText()
+        val swipe = src.substringAfter("override fun onTaskRemoved").substringBefore("override fun onDestroy")
+        val told = swipe.indexOf("player.playOver()")
+        assertEquals(true, told >= 0 && told < swipe.indexOf("clearMediaItems()"))
+    }
 }

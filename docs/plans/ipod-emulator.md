@@ -19,8 +19,8 @@ Facts from the makers' user guides (4th gen 2004, colour display 2004, nano 4th 
 | Classic 4; mini 2 (2004-05) | the same | the same | Music, Extras, Settings, Shuffle Songs, Backlight, Now Playing | the same; stars |
 | Video 5 (2005) | 320x240 colour | white page, pale grey title bar, blue bar on the chosen row, full-width lists, no split screen; Podium Sans (Source Sans 3) | Music, Photos, Videos, Extras, Settings, Shuffle Songs, Now Playing | cover left, "1 of 12" and three lines right, bar and times under. Place, large cover, words, stars (order ?) |
 | Nano 1, 2 (2005-06) | 176x132 colour | as the video's, smaller; about 6 rows (?) | Music, Photos, Extras, Settings, Shuffle Songs, Now Playing | small cover left, three lines right; the same steps |
-| Nano 3, Classic 6, 7 (2007-09) | 320x240 colour | Helvetica Bold (Arimo); **menus** fill the left half, a drifting cover the right; **lists** (artists, songs) are full width; albums are two lines with a cover | Music, Videos, Photos, Podcasts, Extras, Settings, Shuffle Songs, Now Playing | tilted cover with a reflection left (real), lines right, place in the list under them. Place, stars, shuffle, words |
-| Nano 4, 5 (2008-09) | 240x320, 240x376 | as the classic's but upright: menu over the page, no split; large cover | as above; the 5th adds the camera and radio | the cover as wide as the screen, title and artist under it; place, stars, shuffle, words; on its side: Cover Flow |
+| Nano 3, Classic 6, 7 (2007-09) | 320x240 colour | Helvetica Bold (Arimo); **menus** fill the left half, a drifting cover the right; **lists** (artists, songs) are full width; albums are two lines with a cover | Music, Videos, Photos, Podcasts, Extras, Settings, Shuffle Songs, Now Playing | tilted cover with a reflection left (real), lines right, place in the list under them. Place, shuffle, stars, words |
+| Nano 4, 5 (2008-09) | 240x320, 240x376 | as the classic's but upright: menu over the page, no split; large cover | as above; the 5th adds the camera and radio | the cover as wide as the screen, title and artist under it; place, shuffle, stars, words; on its side: Cover Flow |
 | Nano 6 (2010) | 240x240 touch | tiles, 4 to a page, swiped sideways, the page turns with two fingers | tiles: Playlists, Now Playing, Artists, Genius, Radio, Songs, Albums, Genres, Settings, Clock ... | the cover fills the screen; a tap shows the controls, a swipe the place and words |
 | Nano 7 (2012) | 240x432 touch | round icons, a Home button | Music, Videos, Fitness, Podcasts, Photos, Radio, Clock, Settings | cover on top, controls under; a tap: place, repeat, shuffle, words |
 | Touch 1-3 (iPhone OS 1-3/iOS 4) | 320x480 | glossy bars, pinstripes, black tab bar; Helvetica (Arimo) | Home of icons; Music: Playlists, Artists, Songs, Albums, More | cover full width; black see-through bars; a tap: place, repeat, shuffle, words over the cover |
@@ -45,9 +45,9 @@ Left on a screen, Now Playing goes back to its plain form after a few seconds.
 | # | Piece | Models | State |
 |---|---|---|---|
 | 1 | The black-and-white system: menus per generation, 20+6x18 px, own pixel signs, outlined scroll bar, Backlight, flat Settings, Now Playing, stars, words as a text page | Classic 1-4, minis | done 23 Dec |
-| 2 | The 2007 system: half menu with drifting cover, full-width lists, two-line albums, Now Playing with the shuffle step, words as a plain page | Classic 6, 7, nano 3 | see the commits |
-| 3 | The colour system of 2005: full-width everything, large cover step, words | Video 5, nano 1-2 | see the commits |
-| 4 | The upright nanos: large cover, menu over the page, words over the darkened cover (?) | Nano 4, 5 | |
+| 2 | The 2007 system: half menu with drifting cover, full-width lists, two-line albums, Now Playing with the shuffle step, words as a plain page | Classic 6, 7, nano 3 | done 23 Dec |
+| 3 | The colour system of 2005: full-width everything, large cover step, words | Video 5, nano 1-2 | done 23 Dec (at 320x240 for the nanos, see 5) |
+| 4 | The upright nanos: large cover, menu over the page, words over the darkened cover (?) | Nano 4, 5 | has the shuffle step, two-line albums and the words page; cover and menu still to do |
 | 5 | Real sizes for the small ones: 176x132 and 138x110, with a small pixel face (needs a free one: check the licence) | Nano 1-2, minis | |
 | 6 | The wheel: letter by letter on a fast spin, hold the middle (Browse Artist/Album, Add to On-The-Go), On-The-Go list | all wheels | |
 | 7 | Extras: Clock with a face, Alarms/Sleep Timer, Stopwatch with laps, a brick game of our own | all wheels | |

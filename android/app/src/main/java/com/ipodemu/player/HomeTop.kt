@@ -86,7 +86,13 @@ object HomeTop {
     fun pickWidth(fontScale: Float): Float = 84f * fontScale.coerceIn(1f, 1.4f)
 
     /** The two songs under the big cover: the one a tap starts ([from]) and the one after it. */
-    fun firstTwo(count: Int, from: Int): List<Int> = (from until minOf(count, from + 2)).toList()
+    fun firstTwo(count: Int, from: Int): List<Int> = firstOf(count, from, 2)
+    /** On a wide screen more of them stand beside the half circle (4e8): [most] from the one a tap starts; where fewer come after it, the ones before it too. */
+    fun firstOf(count: Int, from: Int, most: Int): List<Int> { val a = if (most > 2) minOf(from, maxOf(0, count - most)) else from; return (a until minOf(count, a + most)).toList() }
+
+    /** What Play next adds (4e8): a song's card or the half circle's song, that one song; a playlist, an album or a mix, all of it. */
+    fun playsNext(tile: Tile, songs: List<Track>): List<Track> =
+        (if (tile.start != null) songs.getOrNull(startIndex(tile, songs)) else songs.firstOrNull { tile.key == it.path || tile.key.endsWith(":" + it.path) })?.let { listOf(it) } ?: songs
 
     /** Where a song tile's songs start: its own song in its album. */
     fun startIndex(tile: Tile, songs: List<Track>): Int = tile.start?.let { p -> songs.indexOfFirst { it.path == p } }?.coerceAtLeast(0) ?: 0

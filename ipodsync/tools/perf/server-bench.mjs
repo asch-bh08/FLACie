@@ -38,7 +38,7 @@ try {
     for (let i = 0; i < 13; i++) { const a = performance.now(); const r = await ask(u, o); size = (await r.arrayBuffer()).byteLength; code = r.status; t.push(performance.now() - a); }
     put(`${name}, first (ms)`, t[0]); put(`${name} (ms) [${code}, ${Math.round(size / 1024)} KB]`, median(t.slice(1)));
   }
-  await sleep(4000); put('memory after the pages (MB)', mem(web.pid));
+  await sleep(4000); put("memory after the pages (MB)", mem(web.pid)); await sleep(76000); put("memory a minute later (MB)", mem(web.pid));
   const c1 = cpu(web.pid); await sleep(10000); put('processor with nobody on it (% of a core)', (cpu(web.pid) - c1) * 10);
   web.kill(); await new Promise((r) => web.once('exit', r)); web = await start(); const t1 = Date.now(); await whole(); put('restart, whole library in (ms)', Date.now() - t1);
   await sleep(15000); put('memory after a restart (MB)', mem(web.pid)); put('processor for a restart (s)', cpu(web.pid));

@@ -202,7 +202,9 @@ public static class Engine
         return res.Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();
     }
 
-    static bool IsExplicit(string title, string album) => ExplicitTag.IsMatch(title) || ExplicitTag.IsMatch(album);
+    // (asked of every song in the library twice: the word itself is looked for first, which costs a tenth of the pattern)
+    static bool IsExplicit(string title, string album) => Tagged(title) || Tagged(album);
+    static bool Tagged(string s) => s.Contains("explicit", StringComparison.OrdinalIgnoreCase) && ExplicitTag.IsMatch(s);
 
     static Vibe? Mean(List<Vibe> vs) => vs.Count == 0 ? null : new(vs.Average(v => v.Energy), vs.Average(v => v.Loudness),
         vs.Any(v => v.Bpm > 0) ? vs.Where(v => v.Bpm > 0).Average(v => v.Bpm) : 0, vs.Average(v => v.Dance));

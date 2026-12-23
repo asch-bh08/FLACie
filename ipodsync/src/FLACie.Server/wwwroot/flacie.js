@@ -1123,7 +1123,18 @@ window.flacie = (() => {
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     vizStep(vizF); views[vizStyle]?.(vizF);
+    // the breathing cover behind it (4d6), on its own canvas with its own memory; soft and dimmed there, so it needs no more than 1.25 pixels a point
+    const back = document.getElementById("viz-behind");
+    if (back && views.breathe) {
+      const s = Math.min(dpr, 1.25), bw = Math.round(vizBox[0] * s), bh = Math.round(vizBox[1] * s), mine = vs;
+      if (back.width !== bw || back.height !== bh) { back.width = bw; back.height = bh; backMem = {}; }
+      if (backCv !== back) { backCv = back; backF.g = back.getContext("2d"); }
+      backF.w = bw; backF.h = bh; backF.dpr = s; backF.ts = ts; backF.playing = vizF.playing; backF.c = vizCol;
+      vs = backMem; vizStep(backF); views.breathe(backF); vs = mine;
+    }
   };
+  let backCv = null, backMem = {};
+  const backF = {};
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
   let wallOn = false, wallTiles = [], wallTurn = 0, wallCol = null, wallColAt = 0, vizFromBox = null, vizFromId = "";
@@ -1146,7 +1157,7 @@ window.flacie = (() => {
       const w = Math.round(t.box[0] * dpr), h = Math.round(t.box[1] * dpr);
       if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; t.mem = null; }
       [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT] = t.mem || [{}, null, null, null, null, 0, 0, performance.now()];
-      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused; wallF.c = wallCol;
+      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused && !t.cv.parentElement.dataset.rest; wallF.c = wallCol;
       try { vizStep(wallF); views[t.id](wallF); } catch { }
       t.mem = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT];
     });
@@ -1156,7 +1167,7 @@ window.flacie = (() => {
   const wallDrop = () => { if (wallRo) wallRo.disconnect(); if (wallIo) wallIo.disconnect(); wallRo = wallIo = null; wallTiles = []; };
   // the tiles on the page now (looked at again five times a second: the page may have drawn them anew)
   const wallFind = () => {
-    const cvs = [...document.querySelectorAll(".viz-tile canvas")];
+    const cvs = [...document.querySelectorAll(".viz-tile canvas, .viz-cover canvas")];
     if (cvs.length === wallTiles.length && cvs.every((c, i) => wallTiles[i].cv === c)) return;
     wallDrop();
     wallTiles = cvs.map(cv => {
@@ -2983,7 +2994,7 @@ window.flacieUi = (() => {
 // [onlyOpen]: a click on the graph opens it but never closes it.
 flacie.graphFull = (box, onlyOpen) => {
   // the canvas is sized for the new box at once, whether or not the graph is drawing just then (paused, or between frames): it looked blurry for a moment
-  const fit = () => { try { window.flacieVizDirty?.(); const cv = box && box.querySelector('canvas'); if (!cv) return; const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const fit = () => { try { window.flacieVizDirty?.(); const cv = box && box.querySelector('canvas.viz'); if (!cv) return; const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
     const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(4e6 / (r.width * r.height))), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } } catch { } };
   for (const ms of [0, 60, 200, 450, 900]) setTimeout(fit, ms);

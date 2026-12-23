@@ -63,7 +63,7 @@ const whole = (f, id) => Object.keys(f).find((n) => n.startsWith(id) && !n.endsW
 // save one song at Original
 tapNav('Library'); await sleep(1800);
 { const chip = await scrollTo(/^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }   // the Library's Songs tile, below the screen on some phones
-{ const u = await dumpSure(); const more = u.find((x) => /^More for Song \d+/.test(x.desc || '') && x.cy > 500 && x.cy < 1900); check('a song has a More', !!more); if (!more) done(); tapNode(more); await sleep(1500); }
+{ const u = await dumpSure(); const more = u.find((x) => /^More (options )?for Song \d+/.test(x.desc || '') && x.cy > 500 && x.cy < 1900); check('a song has a More', !!more); if (!more) done(); tapNode(more); await sleep(1500); }
 { const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (!s) done(); tapNode(s); await sleep(1500); }
 { let u = await dumpSure(); const o = u.find((x) => label(x) === 'Original'); if (o) { tapNode(o); await sleep(800); } u = await dumpSure(); const save = u.find((x) => label(x) === 'Save 1 song'); check('it asks which quality', !!o && !!save); if (!save) done(); tapNode(save); }
 const first = await until((f) => { const n = Object.keys(f); return n.length === 1 && !n[0].endsWith('.part') && f[n[0]] > 1000; }, 60000);

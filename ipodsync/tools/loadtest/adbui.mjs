@@ -101,7 +101,7 @@ export function typeText(s) {
 /** What is still to be typed of [s]: '' when a field has all of it, null when no field holds a beginning of it (nothing to go on from). */
 export function missing(s, fields) {
   if (fields.some((t) => t.includes(s))) return '';
-  const part = fields.filter((t) => t.length > 6 && s.startsWith(t)).sort((a, b) => b.length - a.length)[0]; return part ? s.slice(part.length) : null;
+  const part = fields.filter((t) => t.length >= 4 && s.startsWith(t)).sort((a, b) => b.length - a.length)[0]; return part ? s.slice(part.length) : null;
 }
 export const key = (k) => sh(`input keyevent ${k}`);
 export function shot(file) {

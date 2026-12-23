@@ -67,7 +67,9 @@ const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
 const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  // (the Library's Songs tile is below the screen since its Radio and Together come first: scrolled to, as the smoke does)
+  { let chip = find(await dumpSure(), /^Songs$/); for (let i = 0; i < 6 && !chip; i++) { sh('input swipe 500 1600 500 900 300'); await sleep(700); chip = find(await dumpSure(), /^Songs$/); }
+    if (chip) { tapNode(chip); await sleep(2500); } }
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);

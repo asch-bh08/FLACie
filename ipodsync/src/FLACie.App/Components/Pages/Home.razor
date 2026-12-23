@@ -538,8 +538,10 @@ else
                 <h2 class="htri-title">@Lib.DisplayTitle(Shown(t))</h2>
                 <small><span class="htri-kind">@(Player.Playing ? "Playing now" : inPlayer ? "Paused" : "Played last")</span> · @NowLine(t)</small>
                 <div class="htri-acts">
+                    <button type="button" class="ocap-act htri-queue-btn" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList" title="@(wholeList ? "Fewer songs" : "All its songs")"><Icon Name="queue" Size="18" /><span>@(wholeList ? "Fewer songs" : "Up next")</span></button>
                     <button type="button" class="ocap-act primary" @onclick="() => CarryOn(t)"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="18" /><span>@(Player.Playing ? "Pause" : "Play")</span></button>
-                    @if (inPlayer) { <button type="button" class="ocap-act" data-np @onclick="OpenPlayer"><Icon Name="expand" Size="18" /><span>Open player</span></button> }
+                    <button type="button" class="ocap-act htri-shuf @(Player.Shuffle ? "on" : "")" aria-pressed="@(Player.Shuffle ? "true" : "false")" @onclick="() => { Player.PressShuffle(); }" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+                    @if (inPlayer) { <button type="button" class="ocap-act htri-more" data-np @onclick="OpenPlayer"><Icon Name="expand" Size="18" /><span>Open player</span></button> }
                 </div>
             </div>
         </div>
@@ -594,11 +596,14 @@ else
                 <h2 class="htri-title">@m.Title</h2>
                 <small><span class="htri-kind">@m.Kind</span>@(m.Sub.Length > 0 && !(songs.Count > 0 && m.Sub == $"{songs.Count} songs") ? " · " + m.Sub : "")</small>
                 <div class="htri-acts">
+                    @* a narrow window (4a1, 23 Dec), as the phone's Home: Play is on the big cover, its songs and Shuffle stand either side of the name, and the
+                       other ways come with the whole list (orbit.css) *@
+                    <button type="button" class="ocap-act htri-queue-btn" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList" title="@(wholeList ? "Fewer songs" : "All its songs")" disabled="@(songs.Count == 0)"><Icon Name="queue" Size="18" /><span>@(wholeList ? "Fewer songs" : "All songs")</span></button>
                     <button type="button" class="ocap-act primary" data-np data-warm="@m.Warm" @onclick="m.Play" title="Play" disabled="@(songs.Count == 0)"><Icon Name="play" Size="18" /><span>Play</span></button>
-                    <button type="button" class="ocap-act" data-np @onclick="m.Shuffle" title="Shuffle" disabled="@(songs.Count == 0)"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
-                    @if (m.FromDial && canSpin && dial is not null) { <button type="button" class="ocap-act" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
-                    @if (m.Href is { } href) { <a class="ocap-act" href="@href" title="Open it, with all its songs"><Icon Name="chevron-right" Size="18" /><span>See all</span></a> }
-                    @if (Player.Current is not null) { <button type="button" class="ocap-act htri-back-now" @onclick="() => sel = null" title="Back to what is playing"><Icon Name="wave" Size="18" /><span>Playing now</span></button> }
+                    <button type="button" class="ocap-act htri-shuf" data-np @onclick="m.Shuffle" title="Shuffle" disabled="@(songs.Count == 0)"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+                    @if (m.FromDial && canSpin && dial is not null) { <button type="button" class="ocap-act htri-more" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
+                    @if (m.Href is { } href) { <a class="ocap-act htri-more" href="@href" title="Open it, with all its songs"><Icon Name="chevron-right" Size="18" /><span>See all</span></a> }
+                    @if (Player.Current is not null) { <button type="button" class="ocap-act htri-more htri-back-now" @onclick="() => sel = null" title="Back to what is playing"><Icon Name="wave" Size="18" /><span>Playing now</span></button> }
                 </div>
             </div>
         </div>

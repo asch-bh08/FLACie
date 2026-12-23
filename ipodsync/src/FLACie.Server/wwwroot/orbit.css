@@ -1355,14 +1355,14 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 :root.pref-calm .home-cover .cover { animation-duration: 1ms; animation-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .home-cover .cover { animation-duration: 1ms !important; animation-delay: 0s !important; } }
 
-/* ==== Home's top, calmer (23 Dec, 4a1): one clear centre, the half circle; beside it nothing shouts. More air, no words under the buttons (they say it when
-   pointed at), a row's heart and menu come with the mouse, and New picks is only a word */
+/* ==== Home's top, calmer (23 Dec, 4a1): one clear centre, the half circle; beside it nothing shouts. More air, and New picks is only a word.
+   There is room for them, so every button has its word under it and a row its heart and menu, a little quieter until pointed at */
 .htri-grid-head .k-btn-sm { border: 0; background: none; padding: 0 8px; margin-right: -8px; color: var(--dim); font-weight: 600; }
 @media (hover: hover) { .htri-grid-head .k-btn-sm:hover { color: var(--ink); } }
 @media (min-width: 761px) {
-  .htri-acts { gap: 10px; margin: 10px 0 0; width: 100%; }
-  .htri-acts .ocap-act { flex: 0 0 48px; }
-  .htri-acts .ocap-act > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .htri-acts { gap: 6px; margin: 10px 0 0; width: 100%; }
+  .htri-acts .ocap-act { flex: 0 1 62px; font-size: 12px; line-height: 1.2; }
+  .htri-acts .htri-queue-btn, .htri-sel.now .htri-shuf { display: none; }   /* (Show all, and the player's own) */
   .htri-acts .ocap-act > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
   .htri-acts .ocap-act.primary > svg { background: var(--accent); }
 }
@@ -1371,5 +1371,25 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; } }
 .htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
 @media (hover: hover) and (pointer: fine) {
-  .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: 0; }
+  .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }
+}
+
+/* ==== Home's top in a narrow window (23 Dec, 4a1), as the phone's: Play is on the big cover, so only the songs and Shuffle, either side of the name; two
+   short songs, the rest behind the songs button with the other ways (Spin, See all, Playing now); the random picks are one row, so Home's rows come sooner */
+@media (max-width: 760px) {
+  .htri-sel-text { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; column-gap: 10px; row-gap: 4px; align-items: center; padding: 6px 0 0; }
+  .htri-sel-text > .htri-title { grid-area: 1 / 2; align-self: end; } .htri-sel-text > small { grid-area: 2 / 2; align-self: start; }
+  .htri-acts { display: contents; }
+  .htri-acts .ocap-act.primary, .home-tri:not(.whole) .htri-more { display: none; }
+  .htri-acts :is(.htri-queue-btn, .htri-shuf) { grid-row: 1 / 3; width: 48px; }
+  .htri-acts .htri-queue-btn { grid-column: 1; } .htri-acts .htri-shuf { grid-column: 3; }
+  .htri-acts :is(.htri-queue-btn, .htri-shuf) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .htri-acts :is(.htri-queue-btn[aria-expanded="true"], .htri-shuf.on) > svg { background: var(--accent); color: #111; }
+  .htri-acts .htri-more { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 48px; font-size: 14px; text-align: left; }
+  .htri-acts .htri-more > svg { padding: 11px; }
+  .home-tri:not(.whole) .htri-list-bar { display: none; }
+  .htri-sel { gap: 6px; }
+  .htri-tiles { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+  .htri-tiles::-webkit-scrollbar { display: none; }
+  .htri-tile { flex: 0 0 112px; scroll-snap-align: start; }
 }

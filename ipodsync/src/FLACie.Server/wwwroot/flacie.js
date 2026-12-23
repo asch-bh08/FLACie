@@ -1650,7 +1650,9 @@ window.flacie = (() => {
     // Called every frame: the same buffer each time, and the silent twin is put back in step twice a second (play, pause and seek do it at once anyway).
     vizFrame() {
       // (opened at the file's own rate when it is known, so the spectrum reaches half of it: 48 kHz for a 96 kHz file)
-      if (!buildGraph(toneRateHint) || !an) return null;
+      // ... unless the music itself goes through Web Audio (the EQ): then always that, whatever the file's rate (4d8, 23 Dec: a hi-res song coming
+      // after the EQ was turned on opened a second copy for the meters). Only the Info tab's own graphs, while they are open, keep their full-rate copy
+      if (!buildGraph(eqF && !vizOn && !wallOn ? 0 : toneRateHint) || !an) return null;
       // a context opened before any click (a reload in the Desk look) stays suspended: ask again once the song plays, which a click started
       if (!audio.paused) wake(actx);
       const now = performance.now(); if (now - deskSync > 500) { deskSync = now; syncTwin(); }
@@ -4243,7 +4245,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
     const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
     t.style.removeProperty("--grow");
-    let grow = 0, rows = 5, row = 62;
+    let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
     if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
     if (tiles?.children.length) {
       if (three) grow += cover(tiles, tiles.clientHeight + grow);

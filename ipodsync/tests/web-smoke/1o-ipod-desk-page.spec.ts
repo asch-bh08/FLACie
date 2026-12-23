@@ -171,6 +171,12 @@ test.describe.serial('desk look on /ipod', () => {
     const card = page.getByTestId('desk-np');
     await expect(card).toContainText(/nothing playing/i);
     await shuffle(page);
+    // (the test library has two songs with no tags at all, and Shuffle can start on one: on to one with an album, or there is no year to show)
+    for (let i = 0; i < 4 && !(await card.locator('[data-np=album]').textContent())?.trim(); i++) {
+      const was = await card.locator('[data-np=title]').textContent();
+      await page.getByTestId('ipod-keys').focus(); await page.keyboard.press('ArrowRight');
+      await expect(card.locator('[data-np=title]')).not.toHaveText(was!, { timeout: 10_000 });
+    }
     await page.getByTestId('desk-open-cd').click();   // (paused, so the song stays put)
     await expect(card.locator('[data-np=title]')).toHaveText((await page.getByTestId('ipod-np-title').textContent())!.trim());
     await expect(card.locator('[data-np=album]')).toContainText((await page.locator('.lnp-album').textContent())!.trim());
@@ -294,6 +300,11 @@ test.describe.serial('desk look on /ipod', () => {
     await page.waitForTimeout(1200);
     expect(await page.evaluate(() => (window as any).flacie.vizSource())).toBe('playback');
     expect(await page.evaluate(() => !!(window as any).flacie.vizFrame())).toBe(true);
+    // a hi-res song after it (4d8): its rate is above the graph's, and the meters still read the music, not a second copy opened for the higher rate.
+    // Behind this test's chance failures: Shuffle now and then went on to one of the 96 or 192 kHz lab songs
+    await page.evaluate(() => (window as any).flacie.toneRate(192000));
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => { (window as any).flacie.vizFrame(); return (window as any).flacie.vizSource(); })).toBe('playback');
     await page.evaluate(() => (window as any).flacie.eq([0, 0, 0, 0, 0]));
   });
 

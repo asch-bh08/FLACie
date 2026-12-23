@@ -25,6 +25,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 360, 780]] as const) {
     await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
     const cur = page.locator('.ls-lyrics.synced li.cur').first();
     await expect(cur).toBeVisible({ timeout: 10000 });
+    await page.mouse.move(2, 2);   // (a line under the mouse is lit, 0.9: the tab's button can lie over one)
     // hold the lines still (the test song moves on every 0.6 s) and read what is drawn
     const got = await cur.evaluate((li: HTMLElement) => {
       const all = [...li.parentElement!.children] as HTMLElement[]; const i = all.indexOf(li);

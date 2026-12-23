@@ -434,8 +434,8 @@ test.describe.serial('ipod mode', () => {
       await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
       await expect(stars).toHaveAttribute('data-stars', '3');
       await page.keyboard.press('ArrowUp'); await expect(stars).toHaveAttribute('data-stars', '2');
-      // (the shuffle may land on the stand-in's one song without lyrics of its own, One Love: its words come from elsewhere)
-      await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-lyrics')).toContainText(/mock lyric|One Love/);
+      // (the shuffle picks any song, and some of the stand-in's have words of their own: any two lines will do)
+      await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-lyrics')).toContainText(/\p{L}{3,}.*\s?.*\p{L}{3,}/u);
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-volume')).toBeVisible();
     }
   });

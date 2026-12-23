@@ -176,9 +176,8 @@ try {
     Log "driver exit code $($p.ExitCode)"
     # a crash of the app during the run is said out loud, with where it was (the driver only sees that the screen has gone)
     $crash = Join-Path $Shots 'crash.txt'; Remove-Item $crash -ErrorAction SilentlyContinue
-    $lines = @(& $adb logcat -b crash -d 2>$null | Where-Object { $_ -match 'AndroidRuntime' } | Select-Object -Last 400)
+    $lines = @(& $adb logcat -b crash -d 2>$null | & $node (Join-Path $PSScriptRoot 'crash-lines.mjs'))
     # only FLACie's own crashes count (21 Dec: the emulator's Google Messages crashing stopped a FLACie run as "THE APP CRASHED")
-    if (-not ($lines | Where-Object { $_ -match 'Process: app\.flacie' })) { $lines = @() }
     if ($lines.Count) { $lines | Set-Content $crash -Encoding utf8; Log "THE APP CRASHED: $crash" }
     $script:driverExit = $p.ExitCode
   }

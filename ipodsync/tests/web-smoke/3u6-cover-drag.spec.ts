@@ -45,16 +45,16 @@ for (const p of ['/', '/albums', '/artists', '/artist/Hires%20Lab'])
   });
 
 for (const [list, link] of [['/albums', '/album/'], ['/artists', '/artist/']] as const)
-  test(`page buttons are plain icons, no tint or rim (3j9): ${link}`, async ({ page }) => {
+  test(`page buttons each sit in a small faint box, no rim or picture (4a6): ${link}`, async ({ page }) => {
     await signIn(page);
     await openFirst(page, list, link);
     const sq = page.locator('.page-buttons .pb-sq');
     await expect(sq.first()).toBeVisible({ timeout: 20_000 });
     const looks = await sq.evaluateAll((els) => els.map((e) => {
-      const c = getComputedStyle(e), probe = document.createElement('i'); probe.style.background = 'transparent'; e.parentElement!.append(probe);
+      const c = getComputedStyle(e), probe = document.createElement('i'); probe.style.background = 'color-mix(in srgb, var(--ink) 8%, transparent)'; e.parentElement!.append(probe);
       const want = getComputedStyle(probe).backgroundColor; probe.remove();
-      return { plain: c.backgroundColor === want, image: c.backgroundImage, rim: c.borderTopWidth };
+      return { faint: c.backgroundColor === want, image: c.backgroundImage, rim: c.borderTopWidth };
     }));
     expect(looks.length).toBeGreaterThan(1);
-    for (const l of looks) expect(l).toEqual({ plain: true, image: 'none', rim: '0px' });
+    for (const l of looks) expect(l).toEqual({ faint: true, image: 'none', rim: '0px' });
   });

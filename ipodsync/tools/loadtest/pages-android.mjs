@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -40,36 +41,15 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`pages: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 
-requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+await requireMock(MOCK);
+try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { shot(path.join(SHOTS, '0-not-signed-in.png')); check('signed in', false, String(e.message)); done(); }
 sh(`pm grant ${PKG} android.permission.RECORD_AUDIO`, { quiet: true });
-sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-}
-key('KEYCODE_BACK'); await sleep(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
-check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
-await sleep(5000);
-{ const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 
 
 
 // the import's page: from Import music, by the import's own line
 const scrollTo = async (re) => { for (let i = 0; i < 14; i++) { const u = dump() || [], n = u.find((x) => re.test(label(x)) && x.cy < 2000 && x.cy > 200); if (n) return n; sh('input swipe 500 1500 500 900 400'); await sleep(900); } return null; };
-tapNode(find(dump() || [], 'Settings')); await sleep(2500);
+let ui; tapNode(find(dump() || [], /^Settings$/, { minY: 2000 })); await sleep(2500);
 const look = async (word) => { const f = (dump() || []).find((x) => /Find a setting/.test(x.desc || '') || /Find a setting/.test(label(x))); if (!f) return []; tapNode(f); await sleep(1000); for (let k = 0; k < 3; k++) key('KEYCODE_MOVE_END KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL'); typeText(word); await sleep(2000); return dump() || []; };
 ui = await look('zzz'); shot(path.join(SHOTS, '0-find-none.png'));
 check('a search that finds nothing shows nothing else', has(ui, 'No setting matches') && !has(ui, 'DJ volume') && !has(ui, 'Only in the car') && !has(ui, "Couldn't reach"));
@@ -87,7 +67,8 @@ if (n) {
   tapNode(n); ui = await waitUi((u) => has(u, 'Downloads for Late Night Drive'), 15000, 1000) || []; await sleep(1500); ui = dump() || []; shot(path.join(SHOTS, '2-import-songs.png'));
   check('its page opens', has(ui, 'Downloads for Late Night Drive'));
   check('it says how many are in', has(ui, '2 of 4 in your library') && has(ui, '1 still coming') && has(ui, "1 couldn't be found"));
-  check('what is coming, missing and in', ['Still coming', "Couldn't find", 'In your library', 'No source had this song', 'Retry'].every((t) => has(ui, t)));
+  // (its button says Try again since 3t3, it was Retry)
+  check('what is coming, missing and in', ['Still coming', "Couldn't find", 'In your library', 'No source had this song', 'Try again'].every((t) => has(ui, t)));
   key('KEYCODE_BACK'); await sleep(1500); check('Back goes to Import', !has(dump(), 'Downloads for Late Night Drive'));
 }
 // the app goes down while it is on the screen

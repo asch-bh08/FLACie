@@ -32,11 +32,8 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const)
     const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: w, height: h });
     await open(page);
-    // the main one is first, and bigger than the others
-    const box = (id: string) => page.locator(`.viz-tile[data-viz="${id}"]`).evaluate((t) => { const r = (t as HTMLElement); return { w: r.offsetWidth, h: r.offsetHeight }; });
-    await expect(page.locator('.viz-tile').first()).toHaveAttribute('data-viz', 'breathe');
-    const main = await box('breathe'), other = await box('ribbons'); expect(main.w).toBeGreaterThan(other.w * 1.9); expect(main.h).toBeGreaterThan(other.h);
-    for (const id of ['breathe', 'ribbons', 'halo', 'hills', 'drops']) {
+    await expect(page.locator('.viz-tile').first()).toHaveAttribute('data-viz', 'ribbons');
+    for (const id of ['ribbons', 'halo', 'hills', 'drops']) {
       await page.evaluate(() => { (window as any).__quiet = false; });
       await page.locator(`.viz-tile[data-viz="${id}"]`).click();
       await expect(page.locator(`#viz.${id}`)).toBeVisible();
@@ -44,8 +41,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const)
       const beat = await light(page, 1500);
       expect(beat.most, `${id} draws`).toBeGreaterThan(200);
       expect(beat.moved, `${id} moves`).toBeGreaterThan(150);
-      if (id === 'breathe') expect(beat.most / beat.least, 'the light swells on the beat').toBeGreaterThan(1.12);
-      if (id === 'breathe' || id === 'drops') {
+      if (id === 'drops') {
         await page.evaluate(() => { (window as any).__quiet = true; }); await page.waitForTimeout(4500);
         const quiet = await light(page, 1200); expect(quiet.moved, `${id} rests`).toBeLessThan(beat.moved * .6);
       }

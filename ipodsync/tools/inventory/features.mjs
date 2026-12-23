@@ -25,7 +25,7 @@ export const FEATURES = {
   'Now Playing': [
     ['Full player', 'Cover, controls, queue at the side', 'NowPlaying:Close Now Playing', 'LivingSleeve:"Close Now Playing'],
     ['Lyrics', 'Line by line or word by word, tap a line to jump, move them earlier or later', 'NowPlaying:Play from this line + api:/api/lyrics-sync + job:LyricsRetimeService + api:/api/admin/lyrics', 'LivingSleeve:Play from this line'],
-    ['Visualisers', 'Moving graphs of the song', 'TrackInfoPanel:All the visualisers', 'LivingSleeve:"Visualisers + InfoPanel:"Full screen'],
+    ['Visualisers', 'Moving graphs of the song', 'TrackInfoPanel:All the visualisers + TrackInfoPanel:Breathing cover', 'LivingSleeve:"Visualisers + InfoPanel:"Full screen + VizCover:Breathing cover'],
     ['Song info', 'Codec, bit rate, bit depth, where the file is from', 'TrackInfoPanel:kbps + api:/api/audiofacts + job:FormatProbeService', 'InfoPanel:kbps'],
     ['Signal path', 'What happens to the sound between the file and your ears', 'api:/api/stream/why', 'SignalUi:What this means'],
     ['Up next', 'See, move and remove what is coming, put a song on top, save it as a playlist', 'NowPlaying:Save the queue as a playlist', 'UpNextDrawer:Save the queue as a playlist + screen:Queue'],

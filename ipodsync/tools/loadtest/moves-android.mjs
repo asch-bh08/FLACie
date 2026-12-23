@@ -1,13 +1,14 @@
 // The phone's motion (owner, 16 Dec, picks B and C, 1u3), on the emulator: Now Playing pulled down follows the finger into the bar, springs back when let
 // go early and goes in when let go late; menus unroll from their button and roll back up. Run slowed down (6x), so each can be caught part way: the
 // shots in --shots are the proof, the PASS/FAIL lines say where each ended up.
-// Started by run-android.ps1 -Motion -Driver moves-android.mjs (its sign-in is smoke-android.mjs's).
+// Started by run-android.ps1 -Motion -Driver moves-android.mjs (its sign-in is signin-ui.mjs's).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn as spawnP, spawnSync } from 'node:child_process';
-import { adb, requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { signIn, welcomeAway } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +17,8 @@ const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shot
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
+// (songs of four minutes: ten seconds on, in a song of three seconds, is its end)
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--wavsec', '240'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
@@ -25,29 +27,10 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`moves: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 
-requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-}
-key('KEYCODE_BACK'); await sleep(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
-check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
-await sleep(5000);
-{ const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
+// (its own sign-in went on with half an address: every film was then of the sign-in page, and a tap at a fixed place opened "Music on this phone", 23 Dec)
+await requireMock(MOCK);
+try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { shot(path.join(SHOTS, '0-not-signed-in.png')); check('signed in', false, String(e.message)); done(); }
+await sleep(3000); await welcomeAway();
 
 // a screen read now and then comes back empty on the emulator: read again until it has something
 const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(800); } return dump() || []; };
@@ -59,8 +42,8 @@ const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || 
 const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
-  for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
+  await chipTap(/^Songs$/); await sleep(700);
+  for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length) { tapAt(500, rows[Math.min(nth, rows.length - 1)].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);
 }
@@ -74,9 +57,10 @@ const film = async (name, secs, act) => {
   try { execFileSync(arg('adb', 'adb'), ['pull', dev, path.join(SHOTS, name + '.mp4')], { stdio: 'ignore' }); check(`filmed ${name}`, fs.existsSync(path.join(SHOTS, name + '.mp4'))); } catch (e) { check(`filmed ${name}`, false, String(e).slice(0, 80)); }
 };
 // go to a tab and make sure it is the one showing (a screen read now and then comes back empty)
-const go = async (name) => { for (let i = 0; i < 6; i++) { if (tapNav(name)) { await sleep(1200); return true; } await sleep(700); } check(`reached ${name}`, false); return false; };
+const go = async (name) => { for (let i = 0; i < 6; i++) { if (tapNav(name)) { await sleep(1200); return true; } if (i === 3) sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(700); } check(`reached ${name}`, false); return false; };
 const still = (name) => shot(path.join(SHOTS, name + '.png'));
-const chipTap = async (re) => { for (let i = 0; i < 6; i++) { const u = await dumpSure(); const c = find(u, re); if (c) { tapNode(c); await sleep(1800); return true; } await sleep(700); } return false; };
+// (the Library's Radio and Together come before its tiles since 3m4: a tile can be below the screen or behind the bar)
+const chipTap = async (re) => { for (let i = 0; i < 8; i++) { const c = (await dumpSure()).find((x) => re.test(label(x)) && x.cy > 150 && x.cy < 1880); if (c) { tapNode(c); await sleep(1800); return true; } sh('input swipe 500 1600 500 900 300'); await sleep(900); } check(`found ${re}`, false); return false; };
 // songs played first, so Home has quick picks and its dial
 for (const n of [0, 1, 2]) await playSong(n);
 await go('Home'); await sleep(2000); still('home-before');
@@ -115,7 +99,7 @@ await film('5A-buttons', 7, async () => {
 {
   // from a known place: the app started again, a song playing, Now Playing opened from its bar
   sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000);
-  await playSong(3);
+  await playSong(1);
   { const u = await dumpSure(); const b = hideBtn(u); if (b) tapAt(300, b.cy); else { const c = cover(u); if (c) tapNode(c); } await sleep(3000); }
   key('KEYCODE_MEDIA_PAUSE'); await sleep(1500);
   const v = await dumpSure(); const art = v.find((x) => /^(Play|Pause)$/.test(x.desc || '') && x.w > 300);
@@ -135,18 +119,19 @@ await film('5A-buttons', 7, async () => {
 // 3c0: the bar dragged up (or sideways) follows the finger and goes into the chip; a small brush does nothing
 {
   sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000);
-  await playSong(4);
+  await playSong(0);
   let u = await dumpSure(); let b = hideBtn(u);
   if (!b) check('3c0: the bar shows', false);
   else {
     sh(`input swipe 300 ${b.cy} 300 ${b.cy - 40} 300`); await sleep(1500);
     u = await dumpSure(); check('3c0: a small brush up leaves the bar alone', !!hideBtn(u));
-    const rec = film('3c0-drag-up', 5, async () => { sh(`input swipe 300 ${b.cy} 320 ${b.cy - 420} 600`); });
+    // (a real pull: since 3e0 it takes 140 dp, 368 px here, after the first 24 dp that only pick it up; it was 420 px, on the edge)
+    const rec = film('3c0-drag-up', 5, async () => { sh(`input swipe 300 ${b.cy} 320 ${b.cy - 900} 700`); });
     await rec; u = await dumpSure();
     check('3c0: dragged up, the bar goes into the chip', !hideBtn(u) && !!cover(u));
-    tapNode(cover(u)); await sleep(2500); key('KEYCODE_BACK'); await sleep(1500);
-    u = await dumpSure(); b = hideBtn(u);
-    if (b) { sh(`input swipe 200 ${b.cy} 900 ${b.cy + 10} 400`); await sleep(1500); u = await dumpSure(); check('3c0: dragged sideways, the bar goes into the chip', !hideBtn(u) && !!cover(u)); }
+    // another song picked brings the bar back
+    await playSong(1); u = await dumpSure(); b = hideBtn(u); check('3c0: another song brings the bar back', !!b);
+    if (b) { sh(`input swipe 200 ${b.cy} 900 ${b.cy + 10} 700`); await sleep(1500); u = await dumpSure(); check('3c0: dragged sideways, the bar goes into the chip', !hideBtn(u) && !!cover(u)); }
   }
 }
 done();

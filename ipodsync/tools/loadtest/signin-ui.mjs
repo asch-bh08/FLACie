@@ -20,7 +20,11 @@ export async function signIn(server) {
     console.log(`the tap on Sign in with Jellyfin did nothing (${i + 1})`);
   }
   if (!ui) throw new Error('the server address box never came');
-  for (let i = 0; ; i++) {
+  // typed keys go through the emulator's own keyboard first, and on a slow machine that swallows them (23 Dec: nothing, or the first half of the
+  // address, nine times in a row): it is switched off while the address is typed, so each letter goes straight to the box
+  const ime = sh('settings get secure default_input_method', { quiet: true }).trim(), hasIme = /^[\w.]+\/[\w.]+$/.test(ime);
+  if (hasIme) { sh(`ime disable ${ime}`, { quiet: true }); await sleep(800); }
+  try { for (let i = 0; ; i++) {
     const f = field(ui); tapAt(f.cx, f.cy); await sleep(700);
     key('KEYCODE_MOVE_END'); sh(`input keyevent ${Array((f.text || '').length + 4).fill('KEYCODE_DEL').join(' ')}`);
     typeText(server); await sleep(900);
@@ -30,7 +34,7 @@ export async function signIn(server) {
     if (has(ui, "Gboard isn't responding")) { console.log('the keyboard froze: waiting for it'); tapNode(find(ui, 'Wait')); await sleep(10000); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; }
     if (i >= 8) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
     console.log(`typed "${field(ui)?.text}", again`);
-  }
+  } } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
   tapNode(find(ui, 'Sign in with Quick Connect'));

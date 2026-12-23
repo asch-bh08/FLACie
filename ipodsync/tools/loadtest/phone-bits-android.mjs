@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8297)), SHOTS = arg('shots', '.'), MOCK = `http://127.0.0.1:${PORT}`;
 setAdb(arg('adb', ''));
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(process.argv.join(' ').includes('barhard') ? ['--long', '1'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 requireEmulator(); await requireMock(MOCK);
@@ -138,13 +138,44 @@ try {
     key('KEYCODE_BACK'); await sleep(1500); await tab('Library'); for (let i = 0; i < 4; i++) { sh('input swipe 540 700 540 1900 200'); await sleep(700); } const tile = await down(/^Offline( music)?$/); S('offline-tile');
     check('3g9 Library has the Offline tile', !!tile); check('3g9 and it counts the song', !!find(dump(), /^1 song(,|$)/));
   }
+  // 3e8: from the tap to the first frame that answers it, and to the menu standing still, seven times each, by Android's own clocks (the touch in its
+  // events log, the frames in gfxinfo); then in the hard cases: no connection, a small phone with big text
+  if (PARTS.includes('opens')) {
+    const med = (l) => [...l].sort((x, y) => x - y)[Math.floor(l.length / 2)];
+    const frames = () => sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).split('---PROFILEDATA---').flatMap((part) => {
+      const l = part.trim().split('\n').map((x) => x.trim()), h = l[0].split(','), at = h.indexOf('FrameCompleted'); if (at < 0) return [];
+      return l.slice(1).map((r) => Number(r.split(',')[at]) / 1e6).filter((x) => x > 0 && x < 1e15); }).sort((x, y) => x - y);
+    const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').filter((l) => /input_interaction/.test(l))[0] ?? '')?.[1] ?? NaN) * 1000;
+    const timed = async (name, btn, open) => {
+      const first = [], still = []; let missed = 0, unclocked = 0;
+      // Android notes a touch in its events log only when it lands in another window than the last one did: open and close it once first, so that the
+      // last touch was the menu's own each time (23 Dec: the first of the seven had no clock and was counted as a menu that did not open)
+      { const b = btn(); if (b) { tapAt(b.cx, b.cy); await sleep(1300); if (!open(dump() ?? [])) missed++; key('KEYCODE_BACK'); await sleep(900); } }
+      for (let i = 0; i < 7; i++) {
+        const b = btn(); if (!b) { missed++; await sleep(800); continue; }
+        await sleep(600); sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapAt(b.cx, b.cy); await sleep(1300);
+        const t = touched(), f = frames().filter((x) => x > t && x < t + 1200); if (f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } else unclocked++;
+        if (!open(dump() ?? [])) missed++;
+        if (i === 6) S(`opens-${name.replace(/\W+/g, '-')}`);
+        key('KEYCODE_BACK'); await sleep(900);
+      }
+      console.log(`  ${name}: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
+      check(`3e8 ${name} opens each time`, missed === 0, `${missed} missed`); check(`3e8 ${name} is timed`, first.length >= 5, `${unclocked} without a clock`); return [med(first), med(still)];
+    };
+    const rowMore = () => dump()?.find((n) => /^More (options )?for /.test(label(n)) && n.cy > 500 && n.cy < 1700), inSong = (u) => has(u, 'Play next') || has(u, 'Add to playlist');
+    const toSongs = async () => { await tab('Library'); let n = null; for (let i = 0; i < 7 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1000); } } if (!n) throw new Error('no Songs tile'); tapNode(n); await waitUi(() => rowMore(), 15000, 1000); };
+    await timed('the account', accountAt, (u) => has(u, 'Sign out'));
+    await toSongs(); await timed('a song', rowMore, inSong);
+    sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(1500);
+    try { await timed('a song, no connection', rowMore, inSong); } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
+  }
   // 3f5: the bar is carried anywhere by the finger and is the chip on the way; let go near home it is the bar, far away it is the chip at the top
   if (PARTS.includes('bar')) {
     const seen = (re) => dump()?.find((n) => re.test(label(n)));
-    const BAR = /\. Open Now Playing$/, CHIP = /Hold for the song menu/;
+    const BAR = /\. Open Now Playing$/, CHIP = /Hold for the song menu/; const ROW = /^(Song \d+$|Smack That|The Boy Is Mine|Everything Now)/;
     if (!seen(BAR)) {
       await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
-      tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(3500);
+      tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, ROW, { minY: 500 }), 15000, 1000); tapNode(find(r, ROW, { minY: 500 })); await sleep(3500);
     }
     const b = seen(BAR), x = 330, y = b.cy;
     // one shell for the whole pull: a call per step would take half a second each
@@ -160,6 +191,22 @@ try {
     console.log(`bar drag: ${num(/Total frames rendered: (\d+)/)} frames, janky ${g.match(/Janky frames: \d+ \(([\d.]+%)\)/)?.[1]}, 50th ${num(/50th percentile: (\d+)ms/)} ms, 90th ${num(/90th percentile: (\d+)ms/)} ms, 95th ${num(/95th percentile: (\d+)ms/)} ms`);
     if (!seen(CHIP)) { sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); }
     await sleep(1500); S('bar-chip'); const c = seen(CHIP); check('3f5 let go far away it is the chip at the top', !!c && c.cy < 420 && !seen(BAR), c ? `at ${c.cx},${c.cy}` : 'no chip');
+  }
+  // 3f5, the hard cases: a name far too long for the bar and for the chip, and no connection at all while it is carried
+  if (PARTS.includes('barhard')) {
+    const BAR = /\. Open Now Playing$/, LONGNAME = /^(Smack That|The Boy Is Mine|Everything Now)/, seen = (re) => dump()?.find((n) => re.test(label(n)));
+    await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    tapNode(n); await sleep(1500); let row = null; for (let i = 0; i < 8 && !row; i++) { row = dump()?.find((x) => LONGNAME.test(label(x)) && x.cy > 500 && x.cy < 1800); if (!row) { sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
+    if (!row) throw new Error('no song with a long name'); tapNode(row); await sleep(3500);
+    const b = seen(BAR); if (!b) throw new Error('no bar'); const x = 330, y = b.cy; S('barhard-bar');
+    sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(1500);
+    try {
+      sh([`input motionevent DOWN ${x} ${y}`, ...[[0, -60], [40, -300], [160, -700]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`)].join('; ')); await sleep(400); S('barhard-carried');
+      sh([[60, -300], [4, -20]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`).join('; ')); await sleep(500); sh(`input motionevent UP ${x + 4} ${y - 20}`); await sleep(1300); S('barhard-home');
+      const h = seen(BAR); check('3f5 long name, no connection: carried home it is the bar again', !!h && Math.abs(h.cy - y) < 6);
+      sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1500); S('barhard-chip');
+      const c = seen(/Hold for the song menu/); check('3f5 long name, no connection: let go far away it is the chip', !!c && c.cy < 420 && !seen(BAR));
+    } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
   }
   // 3r9: the lists Android Auto asks for, through the app's own probe (there is no car here): each list's time, and taps while the lists change
   if (PARTS.includes('car')) {

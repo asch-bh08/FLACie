@@ -3764,13 +3764,16 @@ window.flacie.recogniseLive = async (net, tab) => {
   // How much of the chip it is by now, 0 to 1: it starts to turn 24 px from home and is the chip 224 px away (BarDrag.morph in the phone app).
   const morph = (dx, dy) => { const k = Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 24) / 200)); return k * k * (3 - 2 * k); };
   // The chip it turns into: a picture of it, over the page. The real one is only there once the bar is put away.
+  const said = (bar) => [".bar-text b", ".bar-text small"].map((q) => bar.querySelector(q)?.textContent?.trim()).filter(Boolean).join(" \u00b7 ");
+  const dress = (el, bar) => {
+    const art = bar.querySelector(".cover"), [pic, name] = el.children; name.textContent = said(bar); pic.replaceChildren();
+    if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
+  };
   const ghostOf = (bar) => {
     const el = document.createElement("div"); el.className = "bar-ghost"; el.setAttribute("aria-hidden", "true"); el.inert = true;
-    const pic = document.createElement("span"), name = document.createElement("b"), art = bar.querySelector(".cover");
-    if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
-    name.textContent = [bar.querySelector(".bar-text b")?.textContent, bar.querySelector(".bar-text small")?.textContent].map((t) => t?.trim()).filter(Boolean).join(" \u00b7 ");
+    el.append(document.createElement("span"), document.createElement("b")); dress(el, bar);
     el.style.cssText = getComputedStyle(bar).getPropertyValue("--np-accent") ? "--np-accent:" + getComputedStyle(bar).getPropertyValue("--np-accent") : "";
-    el.append(pic, name); document.body.append(el); return el;
+    document.body.append(el); return el;
   };
   const put = (s, dx, dy) => {
     const k = morph(dx, dy), { r, cw, ch } = s, w = r.width + (cw - r.width) * k, h = r.height + (ch - r.height) * k;
@@ -3782,8 +3785,10 @@ window.flacie.recogniseLive = async (net, tab) => {
     s.face.style.opacity = String(Math.max(0, 1 - k * 3.5)); s.bar.style.opacity = k < .3 ? "1" : "0";
     s.gx = r.left + dx + left; s.gy = r.top + dy + top;
     Object.assign(s.ghost.style, { translate: s.gx + "px " + s.gy + "px", width: w + "px", height: h + "px", opacity: String(Math.min(1, k / .25)) });
-    s.ghost.style.setProperty("--in", String(Math.min(1, Math.max(0, (k - .3) / .35))));
+    s.ghost.style.setProperty("--in", String(Math.min(1, Math.max(0, (k - .12) / .3))));
   };
+  // far enough to be put away when it is let go, held still (a flick has its own rule)
+  const far = (s) => -s.dy > 140 || Math.abs(s.dx) > s.w / 3;
   const clear = (s) => { for (const p of ["translate", "opacity", "clipPath"]) s.bar.style[p] = ""; s.face.style.opacity = s.face.style.transition = ""; };
   window.flacie.barSwipe = (r) => {
     ref = r;
@@ -3825,6 +3830,9 @@ window.flacie.recogniseLive = async (net, tab) => {
       getSelection()?.removeAllRanges();
     }
     g.dx = dx; g.dy = dy; put(g, dx, dy);
+    if (said(g.bar) !== g.ghost.children[1].textContent) dress(g.ghost, g.bar);   // the next song began while it was carried
+    // a light tick where letting go starts to put it away, and where it stops to: felt, so the eyes can stay on the page
+    if (far(g) !== !!g.far) { g.far = !g.far; try { navigator.vibrate?.(8); } catch { } }
     g.pts.push([e.timeStamp, e.clientX, e.clientY]); while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 100) g.pts.shift();
     e.preventDefault();
   }, true);
@@ -3839,7 +3847,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
     const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
     // up needs a real pull: 140 px, or a quick flick that has gone 60 px; a short or slow lift springs back (owner, 20 Dec 3e0: "…")
-    const away = e.type === "pointerup" && (-s.dy > 140 || (vy < -1.2 && -s.dy > 60) || Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
+    const away = e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
     delete s.bar.dataset.swiping;
     if (away) {
       ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });
@@ -3875,9 +3883,27 @@ window.flacie.recogniseLive = async (net, tab) => {
   };
   addEventListener("pointerup", end, true);
   addEventListener("pointercancel", end, true);
+  // Escape while it is carried: home it goes, whatever is let go later
+  addEventListener("keydown", (e) => { if (e.key !== "Escape" || !g?.on) return; e.preventDefault(); e.stopPropagation(); const id = g.id; end({ type: "pointercancel", pointerId: id, timeStamp: e.timeStamp, clientX: g.x0 + g.dx, clientY: g.y0 + g.dy }); addEventListener("pointerup", () => { eat = true; setTimeout(() => { eat = false; }, 350); }, { capture: true, once: true }); }, true);
   addEventListener("click", (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
   // a cover picture would start the browser's own picture drag under a mouse
   addEventListener("dragstart", (e) => { if (e.target.closest?.(".player")) e.preventDefault(); }, true);
+})();
+
+// A menu opens as the mouse goes down, not when it comes up again (3e8, 22 Dec): a press lasts about a tenth of a second, and the trip to the server came on top
+// of it. Only what opens something, only a mouse (a finger may be about to scroll), and not in the player bar, which can be carried away by its buttons too.
+(() => {
+  let pressed = null;
+  document.addEventListener("pointerdown", (e) => {
+    pressed = null;
+    if (!e.isTrusted || e.pointerType !== "mouse" || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !("live" in document.documentElement.dataset)) return;
+    const b = e.target.closest?.("button[aria-haspopup][aria-expanded=false]");
+    if (!b || b.disabled || b.closest(".player")) return;
+    pressed = b;
+    b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY }));
+  });
+  // the click of the same press is that one: it would close it again
+  window.addEventListener("click", (e) => { if (!e.isTrusted || !pressed || !e.detail) return; const mine = pressed === e.target || pressed.contains(e.target); pressed = null; if (mine) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 })();
 
 // The rolling words (owner, 7 Dec: "…"): words that must stay on one line (the bar's song, a page's title in the

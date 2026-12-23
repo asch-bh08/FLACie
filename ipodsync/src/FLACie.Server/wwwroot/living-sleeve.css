@@ -1604,7 +1604,20 @@ body.np-open .dj-bar { display: none; }
 .viz-wall .viz-cover .switch::after { box-shadow: 0 1px 3px #0006; }
 .viz-wall .viz-cover input:checked ~ .switch { background: var(--np-accent, var(--accent)); }
 #viz-behind { display: none; }
-:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: .42; pointer-events: none; }
+:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { display: block; position: absolute; inset: 0 0 auto; width: 100%; height: 44%; pointer-events: none; }
+/* the cover has a place of its own (23 Dec, 4d6: a graph is never drawn over the album art): over the graph, or beside it where the room is wide. The phone's
+   is the same (VizCover.kt place) */
+:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph:has(> #viz-behind) { container-type: size; }
+:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 46% 0 0; height: 54% !important; }
+/* little height (a small phone): the graph keeps most of it */
+@container (max-height: 460px) and (max-aspect-ratio: 3/2) {
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { height: 36%; }
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 37% 0 0; height: 63% !important; }
+}
+@container (min-aspect-ratio: 3/2) {
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { inset: 0 auto 0 0; width: 36%; height: 100%; }
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 0 0 0 38%; width: 62%; height: 100% !important; }
+}
 .viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
 .viz-tile.rate .viz-name { padding: 0; }
 .viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }
@@ -1620,8 +1633,54 @@ body.np-open .dj-bar { display: none; }
 
 /* which song a menu is for (owner, 20 Dec, 3k5: "…"): the song menu's head is a lit
    card with a ring in the accent and says so, the name wraps (never "…"); the row whose menu is open keeps the same ring (the phone's HeldSong) */
-.song-sheet .nps-head { margin: 0 6px 12px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
+/* The song menu (4d7, picked 23 Dec, C): panels, each its own card. On a PC they stand side by side, the menu itself on the right where its button is; on a
+   phone's width it is one sheet that shows the last one opened, with a way back */
+.menu.nps.song-sheet { width: auto; max-width: none; padding: 0; gap: 8px; flex-direction: row-reverse; align-items: flex-start; overflow: visible; background: none !important; box-shadow: none !important; }
+.menu.nps.song-sheet.m-up { align-items: flex-end; }
+.sm-p { box-sizing: border-box; flex: none; display: flex; flex-direction: column; width: min(310px, 100vw - 24px); max-height: var(--sm-h, 82vh); padding: 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 22px;
+  background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent); }
+.sm-p:not(.sm-root) { animation: sm-in .18s cubic-bezier(.2, .8, .2, 1); }
+@keyframes sm-in { from { opacity: 0; transform: translateX(14px); } }
+:root.pref-calm .sm-p { animation: none; } @media (prefers-reduced-motion: reduce) { .sm-p { animation: none !important; } }
+.sm-r { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 5px 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: 500 15px/1.2 var(--k-sans); text-align: left; text-decoration: none; }
+.menu.nps a.sm-r[role=menuitem] { display: flex; padding: 5px 12px; border-radius: 12px; }   /* a link is a row like the others: app.css has its own .menu a */
+.sm-r > svg { flex: none; opacity: .85; }
+.sm-r > span:not(.stars) { min-width: 0; overflow-wrap: break-word; }
+.menu.nps .sm-r > .menu-val { min-width: 0; overflow-wrap: anywhere; }
+.sm-r.on > svg { color: var(--np-accent, var(--accent)); opacity: 1; }
+.sm-r:disabled, .sm-bar button:disabled { opacity: var(--k-disabled); }
+.sm-ch { flex: none; display: grid; margin-left: auto; opacity: .6; }
+.sm-r.open, .sm-r.sm-last { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+@media (hover: hover) { button.sm-r:not(:disabled):hover, a.sm-r:hover, .sm-bar button:not(:disabled):hover, .sm-back:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
+.sm-r:focus-visible, .sm-bar button:focus-visible, .sm-back:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
+.sm-p:focus { outline: none; }
+.sm-r.sm-rate { padding-block: 0; padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
+.sm-bar { display: flex; gap: 6px; margin: 8px 0 0; }
+.sm-bar button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: inherit; font: 600 13px/1.15 var(--k-sans); text-align: center; }
+.sm-bar .danger { color: #ff9aa6; }
+.sm-back { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px; margin-bottom: 4px; border: 0; border-radius: 12px; background: none; color: inherit; font: 400 23px/1.1 var(--k-serif, Georgia, serif); text-align: left; }
+.sm-sub { width: min(330px, 100vw - 24px); } .sm-sub .menu-new { padding: 6px 4px 8px; } .menu.nps .sm-sub button.pl-pick { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 5px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: 500 15px/1.2 var(--k-sans); text-align: left; }
+.menu.nps .sm-sub :is(.sub, .song-facts) { padding-left: 10px !important; } .sm-sub :is(.mb, .menu-ask) { padding: 4px 10px 10px; }
+@media (hover: hover) { .menu.nps .sm-sub button.pl-pick:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
+/* a PC: the menu itself says what is open, so a way back is only needed where a panel hides the one before it */
+.song-sheet h3.sm-name:not(#nps-none) { display: none; margin: 0 0 4px; padding: 12px 10px 11px; font: 400 23px/1.1 var(--k-serif, Georgia, serif); letter-spacing: normal; text-transform: none; color: inherit; opacity: 1; }
+@media (min-width: 761px) { .sm-back { display: none; } .song-sheet h3.sm-name:not(#nps-none) { display: block; } }
+@media (min-width: 761px) and (max-width: 1040px) { .song-sheet.d3 .sm-more { display: none; } .song-sheet.d3 .sm-more ~ .sm-sub .sm-back { display: flex; } .song-sheet.d3 .sm-more ~ .sm-sub h3.sm-name:not(#nps-none) { display: none; } }
+@media (max-width: 760px) {
+  .menu.nps.song-sheet { display: block; overflow: hidden auto; padding: 22px 12px calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; box-shadow: 0 18px 50px #0008 !important; }
+  .sm-p { width: auto; max-height: none; padding: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+  .song-sheet:is(.d2, .d3) .sm-root, .song-sheet.d3 .sm-more { display: none; }
+  .sm-r { min-height: 52px; font-size: 17px; } .sm-rate .star { width: 40px; height: 48px; }
+}
+@media (max-width: 360px) { .sm-rate { gap: 10px; } .sm-rate .star { width: 36px; } }
+/* the smallest phones: the whole short menu in sight, More for this song too */
+@media (max-width: 760px) and (max-height: 640px) {
+  .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; /* fit: ok, a sheet lies over the bar */ } .sm-r { min-height: 45px; } .song-sheet .sm-root .nps-head { margin-bottom: 4px; padding: 5px 8px; } .song-sheet .sm-root .nps-head .cover:not(#nps-none) { width: 46px !important; height: 46px !important; } .sm-last { margin-top: 4px; padding-block: 5px; }
+}
+.song-sheet .nps-head { margin: 0 0 8px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
 .song-sheet .nps-head .cover:not(#nps-none) { width: 52px !important; height: 52px !important; border-radius: 9px; }
+.song-sheet .nps-head small { white-space: normal; overflow-wrap: anywhere; }
 .song-sheet .nps-head b { white-space: normal; overflow-wrap: anywhere; font-size: 21px; }
 .nps-head .nps-for { display: block; font: 700 11px/1.2 var(--k-sans, sans-serif); font-style: normal; color: var(--np-accent, var(--accent)); }
 ol.tracks > li.track.held { border-radius: 16px; background: color-mix(in srgb, var(--np-accent, var(--accent)) 18%, transparent) !important; box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }

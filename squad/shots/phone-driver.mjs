@@ -13,13 +13,13 @@ const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || '
 // Now Playing and the bar as at home, with the DJ and the microphone (4d4), and a song with loud and quiet parts
 const DJ_PAGES = ['playing', 'says-chip', 'says-bar'], WIDTH = Number(arg('width', process.env.SQUAD_PHONE_WIDTH || 0));   // --width 390: the screen that many dp wide and 844 tall, as web-shot's phone
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--colours']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--colours']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'song-menu' ? ['--long', '1'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
 if (DJ_PAGES.includes(PAGE)) await fetch(`${MOCK}/__dj?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
-if (PAGE === 'playlist' || PAGE === 'home') {
+if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
   await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: (PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
@@ -145,6 +145,51 @@ const go = {
     sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); await go.playing(); await wall(); check('off is remembered', /, off$/i.test(label(sw() || {}))); tapNode(sw()); await sleep(1200); check('and on again', /, on$/i.test(label(sw() || {})));
     for (const [d, w, f] of [[540, 320, '1.3'], [240, 720, '1.0']]) { sh(`settings put system font_scale ${f}`); sh(`wm density ${d}`); await sleep(5000); if (!sw()) await wall(); pic(`wall-${w}`); const n = sw(); check(`${w} dp, text ${f}: the switch is whole`, !!n && n.x1 >= 0 && n.y1 > 0, n ? `${n.x1},${n.y1}-${n.x2},${n.y2}` : 'not there'); }
     sh('settings put system font_scale 1.0'); sh('wm density reset'); console.log(ok ? 'visuals: all passed' : 'visuals: FAILED'); process.exit(ok ? 0 : 1);
+  },
+  // a song's menu (4d7): the short one and More on five screens, the rows of a song with a very long name, no connection, and how fast it opens (Android's own clocks)
+  'song-menu': async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const SHORT = [/^Play next$/, /^Add to queue$/, /^Liked?$/, /^Add to playlist$/, /^Go to artist$/, /^Go to album$/, /^Share$/, /^More for this song$/], REST = [/^Start a radio/, /^Rate$/, /^Not for me$/, /^Song info$/];
+    const LONG = /^(Smack That|The Boy Is Mine|Everything Now|Stop Making)/, mores = () => (dump() || []).filter((x) => /^More (options )?for /.test(label(x)) && x.w > 20).sort((a, b) => a.cy - b.cy);
+    const open = async (long) => { for (let i = 0; i < 8; i++) { const h = Math.max(...(dump() || []).map((x) => x.y2), 1), all = mores().filter((x) => x.cy > h * 0.2 && x.cy < h * 0.8), m = long ? all.find((x) => LONG.test(label(x).replace(/^More (options )?for /, ''))) : all[0]; if (m) { tapNode(m); await sleep(1800); return label(m); } if (long) sh('input swipe 540 1500 540 900 400'); await sleep(1000); } fail('a song with More'); };
+    // every row of [res] is there, whole, inside the screen and clear of the phone's own bar, after a scroll where the sheet is longer than the screen
+    const whole = async (name, res) => { const seen = new Set(), bad = []; for (let k = 0; k < 4; k++) { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), w = Math.max(...u.map((x) => x.x2)); for (const re of res) for (const x of u.filter((y) => re.test(label(y)))) { if (x.x1 < 0 || x.x2 > w) bad.push(`${label(x)} ${x.x1}-${x.x2} of ${w}`); if (x.y2 <= h - 30 && x.h > 20) seen.add(String(re)); } if (seen.size === res.length) break; sh(`input swipe ${w >> 1} ${Math.round(h * 0.8)} ${w >> 1} ${Math.round(h * 0.5)} 400`); await sleep(1000); }
+      check(`${name}: every row whole`, seen.size === res.length && !bad.length, [...res.filter((r) => !seen.has(String(r))).map((r) => `missing ${r}`), ...bad].join(', ')); };
+    const away = async () => { for (let i = 0; i < 4 && (dump() || []).some((x) => /^(Play next|Start a radio.*|More for this song)$/.test(label(x))); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
+    await go.songs(); await sleep(3000);
+    const frames = () => sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).split('---PROFILEDATA---').flatMap((part) => { const l = part.trim().split('\n').map((x) => x.trim()), h = l[0].split(','), at = h.indexOf('FrameCompleted'); return at < 0 ? [] : l.slice(1).map((r) => Number(r.split(',')[at]) / 1e6).filter((x) => x > 0 && x < 1e15); }).sort((x, y) => x - y);
+    const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').find((l) => /input_interaction/.test(l)) ?? '')?.[1] ?? NaN) * 1000, med = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
+    await open(); pic('phone'); pic('short'); const old = !(dump() || []).some((x) => /^More for this song$/.test(label(x))); key('KEYCODE_BACK'); await sleep(1200);
+    const b = mores().find((x) => x.cy > 500 && x.cy < 1700), first = [], still = [];
+    for (let i = 0; i < 9; i++) { sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(b); await sleep(1300); const t = touched(), f = frames().filter((x) => x > t && x < t + 1200); if (f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } key('KEYCODE_BACK'); await sleep(900); }
+    console.log(`opening: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
+    if (old) { await open(true); pic('long'); process.exit(0); }
+    await open(); await tap(/^More for this song$/); pic('more'); await away();
+    const name = await open(true); pic('long'); check('a very long name: its menu says the whole name', (dump() || []).some((x) => name.endsWith(label(x)) && label(x).length > 20), name); await whole('a very long name', SHORT); await away();
+    sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(2500);
+    try { await open(); pic('offline'); await whole('no connection', SHORT); await tap(/^More for this song$/); await whole('no connection, More', REST); pic('offline-more'); if ((dump() || []).some((x) => /^Fix the match$/.test(label(x)))) { await tap(/^Fix the match$/); await sleep(4000); pic('offline-match'); console.log('no connection, Fix the match says:', (dump() || []).map(label).filter(Boolean).slice(0, 12).join(' | ')); } }
+    finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); } await sleep(2500); await away();
+    for (const [what, d, f, size] of [['320 dp, text 1.3', 540, '1.3'], ['360 dp', 480, '1.0'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080']]) {
+      sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); await away(); await open(); const n = what.replace(/\W+/g, '-'); pic(`fit-${n}`); await whole(what, SHORT); await tap(/^More for this song$/); pic(`fit-${n}-more`); await whole(`${what}, More`, REST); await away(); }
+    sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); console.log(ok ? 'song-menu: all passed' : 'song-menu: FAILED'); process.exit(ok ? 0 : 1);
+  },
+  // the buttons of an album, an artist and a playlist (4a6): Shuffle, Share and More small at the left, a long Play in the rest of the row; on four screens
+  'long-play': async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const SCREENS = [['412 dp', 420, '1.0'], ['320 dp, text 1.3', 540, '1.3'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080']];
+    for (const page of ['album', 'artist', 'playlist']) {
+      await go[page](); await sleep(2500); pic(page); if (page === 'album') pic('phone');
+      for (const [what, d, f, size] of SCREENS) {
+        if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); pic(`${page}-${what.replace(/\W+/g, '-')}`); }
+        const u = dump() || [], w = Math.max(...u.map((x) => x.x2)), px = d / 160, at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.filter((x) => /^Play$/.test(label(x)) && more && Math.abs(x.cy - more.cy) < 30 * px).sort((a, b) => b.w - a.w)[0], small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
+        const room = more ? w - more.x2 : 0, says = play ? `Play ${Math.round(play.w / px)}x${Math.round(play.h / px)} dp at ${play.x1}-${play.x2} of ${w}, small ${small.map((x) => Math.round(x.w / px)).join(',')}` : 'no Play in the row of More';
+        check(`${page}, ${what}: a long Play in one row with the small ones`, !!play && play.w >= Math.min(room * 0.7, 350 * px) && play.x2 <= w && play.x1 >= more.x2, says);
+        check(`${page}, ${what}: the small ones stay small and whole`, small.length >= 2 && small.every((x) => x.x1 >= 0 && x.w <= 64 * px && x.x2 <= (play?.x1 ?? w) + 2), says);
+        if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
+      }
+      for (let i = 0; i < 4 && !(dump() || []).some((x) => /^(Library|Explore)$/.test(label(x)) && x.cy > 1800); i++) { key('KEYCODE_BACK'); await sleep(1200); }
+    }
+    console.log(ok ? 'long-play: all passed' : 'long-play: FAILED'); process.exit(ok ? 0 : 1);
   },
   // the picture at the top opened; Devices at its foot
   menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },

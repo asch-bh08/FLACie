@@ -20,7 +20,7 @@ test('3e4: scrolling Home under a still mouse leans no cover', async ({ page }) 
   await signIn(page);
   if (new URL(page.url()).pathname === '/') await setupDone(page);
   await page.goto('/');
-  await page.locator('.htri-tile').first().waitFor({ timeout: 30_000 });
+  await page.locator('.htri-tile:visible').first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   // count the leans started (each adds a shine to the page) and the frames, while the random picks scroll under the mouse
   await page.evaluate(() => {

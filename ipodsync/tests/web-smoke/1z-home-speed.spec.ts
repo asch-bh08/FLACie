@@ -13,6 +13,8 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
+const PLAIN = 330;   // ms, /devices on a quiet machine
+
 test('Home shows its shelves quickly', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
@@ -21,7 +23,12 @@ test('Home shows its shelves quickly', async ({ page }) => {
   for (const n of [0, 1, 2]) { await page.locator('.tracks .track-main').nth(n).click(); await page.waitForTimeout(600); }
   await page.goto('/'); await page.locator('.shelf').first().waitFor();
   const times: number[] = [], shelves: number[] = [];
-  for (let i = 0; i < 3; i++) {
+  // how busy this machine is: the same signed-in site without Home's work. On GitHub's shared machines the very same code took 273 ms one night and
+  // 1,255 the next (23 Dec), so a slow machine is allowed in step with that page; a slower Home is not
+  const plain = async () => { const t0 = Date.now(); await page.goto('/devices'); await page.locator('#dv-here').waitFor({ timeout: 15000 }); return Date.now() - t0; };
+  await plain(); const others: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    others.push(await plain());
     const t0 = Date.now();
     await page.goto('/');
     // the top (dial, picks, random grid) first; the shelves under it a moment after (3g1, 21 Dec)
@@ -31,6 +38,8 @@ test('Home shows its shelves quickly', async ({ page }) => {
     shelves.push(Date.now() - t0);
   }
   console.log('Home to its top (ms): ' + times.join(', ') + '; to the first shelf: ' + shelves.join(', '));
-  expect(Math.min(...times)).toBeLessThan(800);
-  expect(Math.min(...shelves)).toBeLessThan(1500);
+  console.log('the plain page (ms): ' + others.join(', '));
+  const slow = Math.min(2, Math.max(1, Math.min(...others) / PLAIN));
+  expect(Math.min(...times), `this machine is ${slow.toFixed(2)} times as slow as a quiet one`).toBeLessThan(800 * slow);
+  expect(Math.min(...shelves)).toBeLessThan(1500 * slow);
 });

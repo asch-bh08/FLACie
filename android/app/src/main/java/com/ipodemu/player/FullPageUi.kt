@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,8 +57,8 @@ object FullPage {
     /** The page buttons shown as squares beside Play; the rest go in More (1p1). Share fills the fourth square, the room that sat empty after More
      *  (owner, 18 Dec, 2e4: "…") */
     val ROW_ACTIONS = setOf("Shuffle", "Radio", "Share")
-    /** Play: a rounded square at the row's right end, where the thumb is (3j9, mockup A). */
-    const val PLAY = 64f; const val PLAY_CORNER = 20f
+    /** Play: long, it takes the rest of the row, up to [PLAY_MAX] on a tablet (4a6, 23 Dec; the web's .pb-play). */
+    const val PLAY = 56f; const val PLAY_CORNER = 18f; const val PLAY_MAX = 360f
     /** Shuffle, Share and More in that row: a small faint box, drawn 40 in a 48 dp tap (4a6). */
     const val BOX = 40f; const val BOX_CORNER = 12f; const val BOX_FILL = .08f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
@@ -123,12 +124,16 @@ val LocalFullPage = compositionLocalOf { false }
 /** One of the page's round actions; [custom] draws it itself (an album's download button, which shows its progress). */
 class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, val custom: (@Composable () -> Unit)? = null, val onClick: () -> Unit)
 
-/** Play, the set's one coloured button: 56 dp in the cover's colour. */
+/** Play, the set's one coloured button: long, with its word, in the cover's colour. */
 @Composable
-fun PlaySquare(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlayLong(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(FullPage.PLAY_CORNER.dp)
-    Box(modifier.lively(sparks = true).size(FullPage.PLAY.dp).clip(shape).background(fill).focusRing(shape)
-        .semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onClick), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(26.dp), ink) }
+    Row(modifier.lively(sparks = true).fillMaxWidth().heightIn(min = FullPage.PLAY.dp).clip(shape).background(fill).focusRing(shape)
+        .semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), ink)
+        KitTxt("Play", KitStyle.BODY, ipod = 17f, modifier = Modifier.clearAndSetSemantics { }, color = ink, weight = FontWeight.SemiBold, maxLines = 1)
+    }
 }
 
 /** The set's round button: 48 dp, a 24 dp icon; [on] lit in the accent. */
@@ -214,7 +219,7 @@ internal fun FullPageScaffold(
                         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
                     }
                 }
-                // one row: Shuffle, Share and More each in a small faint box on the left, Play in the cover's colour at the right end (3j9, 4a6, as the web's PageButtons)
+                // one row: Shuffle, Share and More each in a small faint box on the left, a long Play in the cover's colour in the rest of the row (3j9, 4a6, as the web's PageButtons)
                 Row(Modifier.fillMaxWidth().padding(start = (FullPage.SIDE - (FullPage.ROUND - FullPage.BOX) / 2).dp, end = FullPage.SIDE.dp, top = 6.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     val sq = FullPage.ROUND
@@ -228,8 +233,9 @@ internal fun FullPageScaffold(
                     Box(Modifier.landsButton(since, row.size)) {
                         BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
                     }
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    PlaySquare(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1))
+                    Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                        PlayLong(playFill, playInk, onPlay, Modifier.widthIn(max = FullPage.PLAY_MAX.dp).landsButton(since, row.size + 1))
+                    }
                 }
                 if (after != null) Box(Modifier.padding(horizontal = FullPage.SIDE.dp)) { after() }
             }

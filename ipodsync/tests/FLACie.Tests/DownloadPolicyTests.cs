@@ -197,6 +197,19 @@ public class DownloadPolicyTests : IDisposable
         Assert.Single(await planner.RelatedAsync(seed)); Assert.Equal(asked, net.Asked);
     }
 
+    [Fact]
+    public async Task A_lookup_called_off_half_way_is_not_remembered_as_nothing_found()
+    {
+        // 23 Dec: the song started twice; the second lookup found the first one's "nothing", and Autoplay had no suggestions for a minute
+        var (m, _, _) = Manager(new DownloadPolicy(new DataPaths(dir), Conf()));
+        var states = new UserStateStore(new DataPaths(dir), new EphemeralDataProtectionProvider());
+        var planner = new AutoplayPlanner(new WebCatalog(new HttpClient(new Flaky { Down = false })) { Retry = new RetryPolicy { Delay = (_, _) => Task.CompletedTask } }, m, states, new StorageGuard(states));
+        var seed = new Track("/p/1", "Title", "Artist", "Album", "Artist", 1, 1, 200_000, 2001, null, 0, TrackSource.Jellyfin);
+        using var off = new CancellationTokenSource(); off.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => planner.RelatedAsync(seed, off.Token));
+        Assert.Equal("Another One", Assert.Single(await planner.RelatedAsync(seed)).Title);
+    }
+
     // ---- the automatic downloads of a new account, and of an existing one ----
 
     [Fact]

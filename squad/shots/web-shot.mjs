@@ -1,5 +1,5 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop --out file.jpg [--build] [--full] [--to <css>] [--click <css>]
+//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--to <css>] [--click <css>] [--mark "<css>|Two or three words"]
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
@@ -61,7 +61,9 @@ const up = async (url, child, what, check = (r) => r.ok) => {
 
 await cli(async () => {
   const page = pagePath(arg('page')), size = arg('size', 'phone'), out = path.resolve(arg('out') || '');
-  if (!SIZES[size]) throw new Refused('--size is phone or desktop');
+  const wh = /^(\d{3,4})x(\d{3,4})$/.exec(size);   // a window of its own: 1366x768, 1920x1080
+  if (wh) SIZES[size] = { viewport: { width: +wh[1], height: +wh[2] }, deviceScaleFactor: 1 };
+  if (!SIZES[size]) throw new Refused('--size is phone, desktop or a window like 1366x768');
   if (!arg('out') || !/\.jpe?g$/i.test(out)) throw new Refused('--out must be a .jpg file');
   if (spawnSync('dotnet', ['--version'], { windowsHide: true }).status !== 0) throw new Refused('No .NET here (dotnet is missing): ask the hub for this picture with a "shot" command, kind web', 3);
   const { chromium } = playwright();
@@ -94,6 +96,9 @@ await cli(async () => {
         .catch((e) => { throw new Refused(/Executable doesn't exist/.test(e.message) ? 'No Chromium here: run "npx playwright install chromium" in ipodsync/tests/web-smoke' : `the browser did not start: ${e.message.split('\n')[0]}`, 3); });
       const ctx = await browser.newContext({ ...SIZES[size], baseURL: base });
       await ctx.route((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
+      // --colours: every cover a picture of its own (the mock's are one see-through dot), for pages that show or wear their cover
+      if (flag('colours')) await ctx.route('**/art/**', (r) => { let h = 7; for (const c of new URL(r.request().url()).pathname) h = (h * 31 + c.charCodeAt(0)) >>> 0; const u = h % 360, v = (u + 150) % 360;
+        return r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="hsl(${u},60%,42%)"/><circle cx="${250 + h % 300}" cy="300" r="190" fill="hsl(${v},75%,62%)"/><path d="M0 560 220 330 420 590 590 430 800 640V800H0Z" fill="hsl(${u},55%,20%)"/><path d="M60 60H330M60 100H240" stroke="#fff" stroke-width="16"/></svg>` }); });
       const p = await ctx.newPage();
       if (!/^\/(login|signin)\b/.test(page)) {
         await p.goto('/login'); await p.locator('#jf-form summary').click();
@@ -118,7 +123,7 @@ await cli(async () => {
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
       await sleep(page === '/devices' ? 6000 : 1500);   // (the page's own opening motion; Devices asks for the others every 4 s)
-      if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size === 'desktop') { await t.hover(); await p.waitForTimeout(500); } }
+      if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size !== 'phone') { await t.hover(); await p.waitForTimeout(500); } }
       if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200);
         await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });   // the page it opened: its covers and its opening motion too
         await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { }); await p.mouse.move(2, 2); await sleep(1500); }
@@ -127,6 +132,17 @@ await cli(async () => {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
         for (const s of ['.admin-guide', 'section.welcome', '.djh-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
       }
+      // every cover in sight is there: a picture full of empty covers shows a page nobody has (23 Dec)
+      await p.waitForFunction(() => [...document.images].every((i) => { const r = i.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width || i.complete; }), null, { timeout: 15000 }).catch(() => console.log('note: some covers in sight had not come'));
+      // a ring round one thing and its words on the picture, for a change that is hard to see (23 Dec, 3v2)
+      if (arg('mark')) { const [css, words] = arg('mark').split('|'), t = p.locator(css).first(); await t.waitFor({ state: 'attached', timeout: 20000 }); await t.evaluate((e, words) => {
+        const r = e.getBoundingClientRect(), g = 7, low = r.top > innerHeight / 2, add = (style, text = '') => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;${style}`; document.documentElement.append(d); return d; };
+        add(`left:${r.left - g}px;top:${r.top - g}px;width:${r.width + 2 * g}px;height:${r.height + 2 * g}px;border:3px solid #ffd60a;border-radius:16px;box-shadow:0 0 0 2px #000a`);
+        const x = r.left + r.width / 2, y = low ? r.top - g - 34 : r.bottom + g;
+        add(`left:${x - 1.5}px;top:${y}px;width:3px;height:34px;background:#ffd60a;box-shadow:0 0 0 1px #0008`);
+        const l = add(`left:0;top:0;max-width:min(320px,90vw);padding:9px 14px;border-radius:12px;background:#ffd60a;color:#111;font:700 17px/1.25 system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px #0009`, words), w = l.offsetWidth, h = l.offsetHeight;
+        l.style.left = `${Math.max(10, Math.min(innerWidth - w - 10, x - w / 2))}px`; l.style.top = `${low ? y - h : y + 34}px`;
+      }, words ?? ''); }
       let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }
       if (buf.length >= 1_000_000) throw new Refused('the picture is over 1 MB: leave out --full');
       fs.writeFileSync(out, buf);

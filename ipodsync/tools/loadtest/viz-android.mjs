@@ -81,6 +81,13 @@ check('the bar shows', !!bar); if (!bar) { snapAt('1-no-bar'); done(); }
 tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
 { const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }
 const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
+// a swipe to the next one. GitHub's emulator, drawing in software, once lost the whole first swipe, and every check after it looked one graph behind (23 Dec):
+// a swipe that left the same one open is done once more; one that went anywhere but to [name] is wrong
+const swipeTo = async (name, wait) => {
+  const open = (u) => u.map((x) => /^(.+?)\. .*Tap for all the graphs/.exec(x.desc || label(x))?.[1]).find(Boolean); const was = open(await dumpSure()); let u = [];
+  for (let i = 0; i < 2; i++) { sh('input swipe 850 800 250 800 300'); await sleep(wait); u = await dumpSure(); if (open(u) !== was) break; }
+  return u;
+};
 const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
 // 1z2 (owner, 17 Dec: "…"): a library song's Info always has its rows, never "…"
 { const u = await dumpSure(); const i = u.find((x) => /^(Song info|Info)$/.test(label(x)) && x.cy > 1500);
@@ -97,7 +104,7 @@ await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
 const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
 { const m = breathing(u2), o = tile(u2, 'Ribbons'); check('the breathing cover is a small switch over the wall, on', !!m && !!o && m.cy < o.cy && m.h < o.h && /on$/.test(label(m)), m && o ? `${m.w}x${m.h}, tiles ${o.w}x${o.h}` : 'not both there');
   tapNode(o || { cx: 300, cy: 700 }); await sleep(2500); check('a tapped one takes the page', !!at(await dumpSure(), 'Ribbons')); snapAt('2a-ribbons');
-  for (const name of ['Round bars', 'Landscape', 'Drops']) { sh('input swipe 850 800 250 800 160'); await sleep(name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(await dumpSure(), name)); }
+  for (const name of ['Round bars', 'Landscape', 'Drops']) { const u = await swipeTo(name, name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(u, name)); }
   key('KEYCODE_BACK'); await sleep(1500); sh('input swipe 540 1250 540 600 500'); await sleep(1500); u2 = await dumpSure(); }
 check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
 check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));
@@ -105,7 +112,7 @@ for (let i = 0; i < 3 && !tile(u2, 'Circle'); i++) { sh('input swipe 540 1250 54
 tapNode(tile(u2, 'Circle') || { cx: 300, cy: 900 }); await sleep(2000); u2 = await dumpSure(); snapAt('3-circle');
 check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum'));
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
-  sh('input swipe 850 800 250 800 160'); await sleep(name === 'Dust' ? 7000 : 1800); u2 = await dumpSure(); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
+  u2 = await swipeTo(name, name === 'Dust' ? 7000 : 1800); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
   // 1x0 (owner, 17 Dec: "…"): Dust's dots reach both the top quarter and the bottom quarter of the graph
   // area, not a thin band across the middle
   if (name === 'Dust') {
@@ -119,7 +126,7 @@ print(json.dumps([lit(0.16, 0.22), lit(0.37, 0.43)]))`, f])));
   }
 }
 // 1z3 (owner, 17 Dec: "…"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round
-sh('input swipe 850 800 250 800 160'); await sleep(1800); u2 = await dumpSure(); check('all 17: after Bit rate it goes round to Ribbons', !!at(u2, 'Ribbons'));
+u2 = await swipeTo("Ribbons", 1800); check('all 17: after Bit rate it goes round to Ribbons', !!at(u2, 'Ribbons'));
 key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!breathing(u2));
 for (let i = 0; i < 3 && !tile(u2, 'Spectrum'); i++) { sh('input swipe 540 1250 540 800 500'); await sleep(1200); u2 = await dumpSure(); }
 tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();
@@ -129,10 +136,10 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
 // 2h3 + 2h5 (owner, 18 Dec) at 360 and 320 dp wide: Home with a song playing (no dark band round the player bar), the wall's Bit rate a line across
 // the row, its page's names clear of their bars, and Loudness with room at its sides. Shots for the eye; the checks are what a dump can prove.
 {
-  const dens = Number((/(\d+)/.exec(sh('wm density', { quiet: true }) || '') || [0, 420])[1]);
+  // (narrower by its density, the screen's own size untouched: GitHub's emulator, drawing in software, died twice after `wm size` with the wall open, 23 Dec)
   for (const dp of [360, 320]) {
-    const W = Math.round(dp * dens / 160);
-    sh(`wm size ${W}x2400`, { quiet: true }); await sleep(3000);
+    const W = 1080, px = W / dp;
+    sh(`wm density ${Math.round(px * 160)}`, { quiet: true }); await sleep(4000);
     // out of Now Playing with its own Close (Back past the first page left FLACie for the launcher), and FLACie brought back if it isn't in front
     for (let i = 0; i < 3; i++) { const u0 = await dumpSure(); if (!isNp(u0)) break; const c = u0.find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else key('KEYCODE_BACK'); await sleep(1500); }
     if (!(await dumpSure()).some((x) => label(x) === 'Library')) { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(3000); }
@@ -141,11 +148,18 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     if (!b) continue;
     tapAt(Math.round(W * .35), b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
     u = await dumpSure(); const v = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
+    // 4d6: the breathing cover's switch is whole at the top of the wall, with big text too
+    for (const f of dp === 320 ? ['1.0', '1.3'] : ['1.0']) {
+      if (f !== '1.0') { sh(`settings put system font_scale ${f}`, { quiet: true }); await sleep(3500); }
+      const m = breathing(await dumpSure()); snapAt(`w${dp}-switch-${f}`);
+      check(`${dp}, text ${f}: the breathing cover's switch is whole`, !!m && m.x1 >= 0 && m.x2 <= W && m.h >= 40 * px, m ? `${m.x1}-${m.x2} of ${W}, ${m.h} high` : 'not there');
+      if (f !== '1.0') { sh('settings put system font_scale 1.0', { quiet: true }); await sleep(3500); }
+    }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
     for (let i = 0; i < 9; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
     u = await dumpSure(); snapAt(`w${dp}-wall`);
     const rate = u.find((x) => /^Bit rate, /.test(label(x)));
-    check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 200 && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');
+    check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 76 * px && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');
     if (rate) { tapNode(rate); await sleep(2000); u = await dumpSure(); snapAt(`w${dp}-bitrate`);
       const names = u.filter((x) => /^(MP3, low|MP3, high|CD, uncompressed|This file)$/.test(label(x)));
       const kb = u.filter((x) => /kbps$/.test(label(x)));
@@ -160,6 +174,25 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     check(`${dp}: Loudness opens`, !!loud);
     if (loud) { key('KEYCODE_BACK'); await sleep(1200); }
   }
-  sh('wm size reset', { quiet: true }); await sleep(1500);
+  sh('wm density reset', { quiet: true }); await sleep(3000);
+}
+// 4d6: switched off, the open one has no cover behind it, and it is still off after FLACie was closed (a kept choice), then on again
+{
+  const wall = async () => {
+    for (let i = 0; i < 3 && isNp(await dumpSure()); i++) { const c = (await dumpSure()).find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else break; await sleep(1500); }
+    const b = hideBtn(await dumpSure()); if (!b) return null;
+    tapAt(420, b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
+    const v = (await dumpSure()).find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
+    for (let i = 0; i < 4 && !breathing(await dumpSure()); i++) { sh('input swipe 540 500 540 1250 400'); await sleep(1000); }
+    return breathing(await dumpSure());
+  };
+  let m = await wall(); if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); }
+  check('the breathing cover switches off', !!m && /off$/.test(label(m)));
+  const r = tile(await dumpSure(), 'Ribbons'); if (r) { tapNode(r); await sleep(2500); } check('Ribbons opens without the cover behind it', !!at(await dumpSure(), 'Ribbons')); snapAt('10-ribbons-no-cover');
+  await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
+  if (!hideBtn(await dumpSure())) await playSong(0);
+  m = await wall(); snapAt('11-still-off'); check('it is still off after FLACie was closed', !!m && /off$/.test(label(m)));
+  if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); } check('and switches on again', !!m && /on$/.test(label(m)));
 }
 done();

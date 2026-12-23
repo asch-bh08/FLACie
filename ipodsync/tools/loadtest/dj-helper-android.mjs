@@ -122,6 +122,20 @@ async function main() {
     for (let i = 0; i < 6 && !songs; i++) { v = dump() ?? []; songs = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (!songs) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
     if (songs) { tapNode(songs); await sleep(2500); }
     v = dump() ?? []; const more = v.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800); if (more) { tapNode(more); await sleep(2000); }
+    // 4d7 (23 Dec): the menu is short, the rest is behind More for this song, and the phone's Back goes one step, not all the way out
+    const opened = async () => { const w = texts(); return { w, has: (re) => w.some((y) => re.test(y)) }; };
+    let m = await opened(); step('4-song-menu');
+    check('4d7: the short menu has its seven rows and More', [/^Play next$/, /^Add to queue$/, /^Liked?$/, /^Add to playlist$/, /^Go to artist$/, /^Go to album$/, /^Share$/, /^More for this song$/].every((re) => m.has(re)), m.w.slice(0, 20).join(' | '));
+    check('4d7: the rarer ones are not in it', !m.has(/^Song info$|^Make a version|^Not for me/));
+    check('4d7: More opens', await tapWord(/^More for this song$/)); await sleep(1500); m = await opened(); step('4-song-menu-more');
+    check('4d7: the rest is there', [/^Start a radio/, /^Rate$/, /^Not for me$/, /^Song info$/].every((re) => m.has(re)), m.w.slice(0, 24).join(' | '));
+    { const s4 = (dump() ?? []).find((y) => y.desc === '4 stars'); check('4d7: the stars are in the row', !!s4); if (s4) { tapNode(s4); await sleep(700); } }
+    check('4d7: Song info opens', await tapWord(/^Song info$/)); await sleep(1500); step('4-song-menu-info'); m = await opened(); check('4d7: Song info has the values, not only their names', m.has(/^Length$/) && m.has(/^\d+:\d\d$/), m.w.slice(0, 14).join(' | '));
+    key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | '));
+    key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back again returns to the short menu', m.has(/^More for this song$/) && m.has(/^Play next$/), m.w.slice(0, 12).join(' | '));
+    await tapWord(/^More for this song$/); await sleep(1500);
+    // Fix the match looks something up first: Back while it does, or after, is still one step (23 Dec)
+    if (m && await tapWord(/^Fix the match$/)) { await sleep(2500); step('4-song-menu-match'); key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back from Fix the match returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | ')); }
     let mk = null;
     for (let i = 0; i < 5 && !mk; i++) { v = dump() ?? []; mk = v.find((x) => /^Make a version/.test(label(x))); if (!mk) { sh('input swipe 540 1900 540 900 400'); await sleep(900); } }
     check('1o9: a song\'s menu has Make a version', !!mk);

@@ -6,7 +6,7 @@
 @inject SaveLinks Saves
 @inject IJSRuntime Js
 <div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
-    <button class="pb-play" @onclick="() => { OnPlay?.Invoke(); return Player.PlayInOrder(Songs, Context, ContextId); }" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
+    <button class="pb-play" @onclick="() => { OnPlay?.Invoke(); return Player.PlayInOrder(Songs, Context, ContextId); }" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /><span class="pb-word">Play</span></button>
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
 @* Radio is in More, with what it does under it (owner, 21 Dec, 3m2: "…") *@
     @* no Download button: every song is there or comes down by itself (owner, 15 Dec: "…") *@

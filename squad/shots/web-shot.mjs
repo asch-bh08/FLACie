@@ -107,7 +107,9 @@ await cli(async () => {
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => i.loading !== 'lazy' && !i.complete).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
       await sleep(1500);   // (the page's own opening motion)
       if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size === 'desktop') { await t.hover(); await p.waitForTimeout(500); } }
-      if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200); }
+      if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200);
+        await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });   // the page it opened: its covers and its opening motion too
+        await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => i.loading !== 'lazy' && !i.complete).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { }); await p.mouse.move(2, 2); await sleep(1500); }
       // never a picture with the first visit's guide, welcome or tip in it (4c0): a tip goes by itself, the rest is an error
       if (!/^\/(login|signin)\b/.test(page)) {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });

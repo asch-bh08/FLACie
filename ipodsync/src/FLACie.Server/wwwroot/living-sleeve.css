@@ -12,13 +12,14 @@
   --ink: #f4efe6; --ink-2: #f4efe6c7; --ink-3: #f4efe673; --glass: #ffffff12; --glass-2: #ffffff1f; --line: #f4efe666;
   --serif: 'Instrument Serif', Georgia, serif; --sans: 'Archivo', system-ui, sans-serif; --mono: 'DM Mono', ui-monospace, monospace;
   position: fixed; inset: var(--top) 0 0 0; z-index: 45; display: flex; flex-direction: column; overflow: hidden; overflow: clip;   /* clip: not even the browser can scroll it sideways */
-  background: linear-gradient(var(--ls-top), transparent 75%) var(--ground); color: var(--ink); font-family: var(--sans); isolation: isolate; transition: background-color 1.2s, --ls-top 1.2s;
+  background: linear-gradient(var(--ls-top), var(--ls-foot) 75%) var(--ground); color: var(--ink); font-family: var(--sans); isolation: isolate; transition: background-color 1.2s, --ls-top 1.2s, --ls-foot 1.2s;
 }
-/* the calm ground of every page but Lyrics and the Visualisers (3h3a, 23 Dec): the cover's tone, half strength, sinking into its ground. It stands still:
+/* the calm ground of every page but Lyrics and the Visualisers (3h3a, 23 Dec): the cover's tone sinking into its ground, both dimmed toward black. It stands still:
    nothing draws behind the page; only the next song's colour fades in */
 @property --ls-top { syntax: '<color>'; inherits: true; initial-value: transparent; }
-.ls { --ls-top: color-mix(in srgb, var(--tone) 60%, transparent); }
-.pref-noartbg .ls { --ls-top: transparent; }
+@property --ls-foot { syntax: '<color>'; inherits: true; initial-value: transparent; }
+.ls { --ls-top: color-mix(in srgb, var(--tone) 62%, #0a0a0f); --ls-foot: color-mix(in srgb, var(--ground) 52%, #0a0a0f); }
+.pref-noartbg .ls { --ls-top: transparent; --ls-foot: transparent; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls { inset: 0; z-index: 60; } }
 .ls :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
@@ -1305,7 +1306,7 @@ body.np-open .dj-bar { display: none; }
 /* only these two pages have the glows; elsewhere they are not there at all, so nothing draws or moves behind a still page (3h3a, 23 Dec) */
 .ls .ls-fields { display: none; opacity: 0; transition: opacity .9s ease; transition: opacity .9s ease, display .9s allow-discrete; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  :root:not(.pref-noartbg) .ls:is(.lyrics-tab, .viz-tab) { --ls-top: transparent; }
+  :root:not(.pref-noartbg) .ls:is(.lyrics-tab, .viz-tab) { --ls-top: transparent; --ls-foot: transparent; }
   :root:not(.pref-noartbg) .ls.lyrics-tab .ls-fields { display: block; opacity: 1; }
   :root:not(.pref-noartbg) .ls.viz-tab .ls-fields { display: block; opacity: .55; }
   @starting-style { :root:not(.pref-noartbg) .ls:is(.lyrics-tab, .viz-tab) .ls-fields { opacity: 0; } }
@@ -1313,7 +1314,7 @@ body.np-open .dj-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .ls .ls-fields { transition: none; } }
 /* phones: Up next and Info, the sheet over the cover's page, on the same ground */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  .ls:not(.lyrics-tab, .viz-tab) .ls-side { background: linear-gradient(var(--ls-top), transparent 75%) var(--ground); }
+  .ls:not(.lyrics-tab, .viz-tab) .ls-side { background: linear-gradient(var(--ls-top), var(--ls-foot) 75%) var(--ground); }
 }
 /* the cover breathes with the kick (up to 2 %) */
 .ls .ls-cover { scale: calc(1 + var(--np-kick, 0) * .02); transition: scale .12s linear; }

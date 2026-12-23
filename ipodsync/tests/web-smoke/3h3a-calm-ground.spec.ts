@@ -51,7 +51,7 @@ test('phone: no picture and no glows behind the cover\'s page; the lyrics sheet 
   expect(await moving(page)).toBe(0);
   await page.locator('.np').getByRole('button', { name: /^Lyrics/ }).first().click();
   await expect(page.locator('.np')).toHaveClass(/panel-open/); await expect.poll(() => moving(page)).toBeGreaterThan(0);
-  await page.goBack();
+  await page.locator('.np .ls-side-cover').click();
   await expect(page.locator('.np')).not.toHaveClass(/panel-open/); await expect.poll(() => moving(page)).toBe(0);
 });
 

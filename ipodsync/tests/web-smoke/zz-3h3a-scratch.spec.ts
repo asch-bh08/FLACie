@@ -15,9 +15,15 @@ for (const cover of pick) for (const [name, w, h, theme] of [['phone', 390, 844,
   await page.locator('.track-main').first().click();
   await page.locator('.player .bar-text').click();
   await expect(page.locator('.np .ls-names h2')).toBeVisible();
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(2600);
   await page.mouse.move(w / 2, 3);
   const s = (k: string) => page.screenshot({ path: `${out}/${name}-${cover.replace('.jpg', '')}-${k}.jpg`, type: 'jpeg', quality: 85 });
+  if (['phone', 'laptop'].includes(name) && cover === pick[0]) {   // the same song at the same second as the pictures before
+    if (name === 'laptop') await page.getByRole('tab', { name: 'Up next', exact: true }).first().click();
+    const song = name === 'phone' ? 'Harbour 19' : 'Harbour 3', at = name === 'phone' ? '0:01' : '0:00';
+    await page.waitForFunction(([song, at]) => document.querySelector('.np .ls-names h2')?.textContent?.trim() === song && document.querySelector('.np .ls-times')?.textContent?.trim().startsWith(at), [song, at], { timeout: 60000, polling: 50 }).catch(() => console.log('missed'));
+    await page.mouse.move(w / 2, 3); await page.waitForTimeout(300); await s('same');
+  }
   await s('open');
   if (cover !== pick[0]) return;
   for (const t of name === 'phone' ? [] : ['Up next', 'Lyrics', 'Visualisers', 'Info']) { await page.getByRole('tab', { name: t, exact: true }).first().click(); await page.mouse.move(w / 2, 3); await page.waitForTimeout(1500); await s(t.replace(' ', '')); }

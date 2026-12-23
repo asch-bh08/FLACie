@@ -1266,7 +1266,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
-            if (modern && mood == null && (qp != null || lists.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
+            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
                 val seen = homeList.layoutInfo.visibleItemsInfo
                 val at = seen.firstOrNull { it.key == "infinity" }?.index ?: seen.firstNotNullOfOrNull { HomePicks.dialIndex(it.key, it.index) }
                 if (at != null) homeScope.launch { homeList.animateScrollToItem(at) }

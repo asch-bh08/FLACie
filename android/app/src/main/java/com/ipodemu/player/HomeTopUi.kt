@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -228,7 +229,7 @@ private fun PickedActions(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, 
         }
         Act(Glyph.PLAY, "Play", primary = true, off = none) { playTile(app, tile) }
         (openOf(tile, nav) ?: page)?.let { if (all.size > 1 && HomeTop.playsNext(tile, all).size == 1) Act(Glyph.ALBUM, "Album", onClick = it) else Act(Glyph.CHEVRON, "See all", onClick = it) }
-        if (snap.track != null) Act(Glyph.WAVE, "Playing now", onClick = backToNow)
+        if (snap.track != null) Act(Glyph.WAVE, "Playing", says = "Playing now", onClick = backToNow)   // (one line, as the others: two lines put its picture higher)
     }
 }
 @Composable
@@ -246,14 +247,14 @@ private fun Actions(content: @Composable androidx.compose.foundation.layout.RowS
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom, content = content)
 /** One of them: its picture in a rounded box, its word under it. */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: String, primary: Boolean = false, on: Boolean = false, off: Boolean = false, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: String, says: String = word, primary: Boolean = false, on: Boolean = false, off: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current; val lit = primary || on
     Column(Modifier.weight(1f, fill = false).widthIn(max = 76.dp).fillMaxWidth().alpha(if (off) .4f else 1f).lively().clip(RoundedCornerShape(16.dp)).clickable(enabled = !off, onClick = onClick)
         .semantics(mergeDescendants = true) { role = Role.Button; if (on) selected = true }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(Modifier.size(if (primary) 58.dp else 48.dp).clip(RoundedCornerShape(if (primary) 20.dp else 16.dp)).background(if (lit) sc.accent else sc.onBg.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
             GlyphIcon(g, Modifier.size(if (primary) 24.dp else 20.dp), tint = if (lit) Color(0xFF111111) else sc.onBg)
         }
-        KitTxt(word, KitStyle.SMALL, ipod = 11.5f, weight = FontWeight.SemiBold, color = if (lit) sc.onBg else sc.onBgDim, maxLines = 2, align = TextAlign.Center)
+        KitTxt(word, KitStyle.SMALL, ipod = 11.5f, weight = FontWeight.SemiBold, color = if (lit) sc.onBg else sc.onBgDim, maxLines = 2, align = TextAlign.Center, modifier = if (says != word) Modifier.clearAndSetSemantics { contentDescription = says } else Modifier)
     }
 }
 

@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openRow, toRow } from './ipod-helpers';
 
 // Timing- and load-sensitive (stream counts, skips, clocks): late in a 45-minute run the same server is still busy with earlier specs' prefetches and
 // downloads, which can tip one measurement over. One retry; a real failure fails twice.
@@ -93,25 +94,29 @@ test.describe.serial('ipod mode', () => {
     await page.setViewportSize({ width: 700, height: 900 });
     await openIpod(page, { model: 'ipod4' });
     await expect(title(page)).toHaveText('FLACie');
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Playlists', 'Browse', 'Extras', 'Settings', 'Shuffle Songs']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Extras', 'Settings', 'Shuffle Songs', 'Backlight']);
     await expect(page.locator('.ipod-lcd.fam-mono')).toBeVisible(); await expect(page.getByTestId('ipod-pane')).toHaveCount(0);
     const lcd = (await page.getByTestId('ipod-lcd').boundingBox())!; expect(lcd.width / lcd.height).toBeGreaterThan(1.1);
 
     await page.goto('about:blank'); await openIpod(page, { model: 'video5' });
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Covers', 'Extras', 'Settings', 'Shuffle Songs']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Photos', 'Videos', 'Extras', 'Settings', 'Shuffle Songs']);
     await expect(page.getByTestId('ipod-pane')).toHaveCount(0);       // the colour video menus have no preview
 
     await page.goto('about:blank'); await openIpod(page, { model: 'classic6' });
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Covers', 'Extras', 'Settings', 'Shuffle Songs']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Videos', 'Photos', 'Podcasts', 'Extras', 'Settings', 'Shuffle Songs']);
     await expect(page.getByTestId('ipod-pane')).toBeVisible();        // nano / classic: the preview tile beside the main menu
     await page.getByTestId('ipod-keys').focus();
     await page.keyboard.press('Enter');
     await expect(title(page)).toHaveText('Music');
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Covers', 'Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);   // the 2007 menus have the covers at the top
 
-    await page.goto('about:blank'); await openIpod(page, { model: 'ipod4' });
-    await page.getByTestId('ipod-keys').focus();
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    // the 4th generation has Music; the three before it have Playlists and Browse in the main menu itself
+    await page.goto('about:blank'); await openIpod(page, { model: 'ipod4' }); await openRow(page, 'Music');
+    await expect(title(page)).toHaveText('Music');
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);
+    await page.goto('about:blank'); await openIpod(page, { model: 'ipod3' });
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Playlists', 'Browse', 'Extras', 'Settings', 'Shuffle Songs', 'Backlight']);
+    await openRow(page, 'Browse');
     await expect(title(page)).toHaveText('Browse');
     await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Artists', 'Albums', 'Songs', 'Genres']);
   });
@@ -128,7 +133,7 @@ test.describe.serial('ipod mode', () => {
     await expect(sel(page)).toContainText('Songs');
     await page.keyboard.press('Enter');
     await expect(title(page)).toHaveText('Songs');
-    await expect(page.getByTestId('ipod-pane')).toBeVisible();        // songs show their cover and details on the right
+    await expect(page.getByTestId('ipod-pane')).toHaveCount(0);       // the 2005 system's lists have the whole width
     await expect(sel(page)).toContainText('Shuffle');                 // the first row of a list is Shuffle
     await page.keyboard.press('ArrowDown');
     await expect(sel(page)).toContainText('Harbour');
@@ -147,6 +152,8 @@ test.describe.serial('ipod mode', () => {
     await expect(page.getByTestId('ipod-volume')).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('ipod-scrub')).toHaveCount(0);
+    await expect(page.getByTestId('ipod-big-cover')).toBeVisible();   // the 2005 system shows the cover alone after the place, then the stars
+    await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-rating')).toBeVisible();
     // next on the ring moves to the next song; the bottom of the ring pauses
     await tapZone(page, 'next');
     await expect(page.getByTestId('ipod-np-title')).not.toHaveText(song!, { timeout: 10_000 });
@@ -162,7 +169,7 @@ test.describe.serial('ipod mode', () => {
     await page.setViewportSize({ width: 700, height: 900 });
     await openIpod(page, { model: 'classic6' });
     await page.getByTestId('ipod-keys').focus();
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await openRow(page, 'Music', 'Covers');
     await expect(title(page)).toHaveText('Covers');
     await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
     await page.waitForTimeout(500); await shot(page, 'coverflow');
@@ -175,10 +182,9 @@ test.describe.serial('ipod mode', () => {
     await expect(page.getByTestId('ipod-coverflow')).toHaveCount(0);   // the middle album opened as a list of songs
     await expect(rows(page).first()).toBeVisible();
     await page.keyboard.press('Escape'); await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); await expect(title(page)).toHaveText('Music');
     // Music > Artists opens an artist (several albums: All Songs first)
-    await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await openRow(page, 'Artists');
     await expect(title(page)).toHaveText('Artists');
     await page.keyboard.press('Enter');
     await expect(rows(page).first()).toBeVisible();
@@ -190,13 +196,14 @@ test.describe.serial('ipod mode', () => {
     await page.setViewportSize({ width: 700, height: 900 });
     await openIpod(page, { model: 'ipod4' });
     await page.getByTestId('ipod-keys').focus();
-    // Settings (4th row of the mono menu) > Controls
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
-    await expect(sel(page)).toContainText('Settings'); await page.keyboard.press('Enter');
+    await openRow(page, 'Settings');
     await expect(title(page)).toHaveText('Settings');
-    // a Chicago screen shows six rows, as on a real 4th gen iPod; the last two are further down the list
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Appearance', 'Playback', 'Controls', 'Main Menu', 'About', 'Account']);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    // a black-and-white screen shows six rows; the switches are changed right in the list
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['About', 'Main Menu', 'Shuffle', 'Repeat', 'Volume Limit', 'Even Volume']);
+    await toRow(page, 'Repeat'); await expect(sel(page).locator('.lcd-val')).toHaveText('Off');
+    await page.keyboard.press('Enter'); await expect(sel(page).locator('.lcd-val')).toHaveText('All');
+    await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await expect(sel(page).locator('.lcd-val')).toHaveText('Off');
+    await openRow(page, 'Controls');
     await expect(title(page)).toHaveText('Controls');
     await expect(sel(page)).toContainText('Wheel Speed'); await expect(sel(page).locator('.lcd-val')).toHaveText('Medium');
     await page.keyboard.press('Enter');
@@ -207,7 +214,7 @@ test.describe.serial('ipod mode', () => {
     await page.keyboard.press('Escape');
 
     // Appearance > Model > iPod nano > 3rd gen: the screen changes family and the menu is rebuilt
-    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    await openRow(page, 'Appearance');
     await expect(title(page)).toHaveText('Appearance');
     await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Model', 'Colour', 'Look', 'Display']);
     await expect(sel(page).locator('.lcd-val')).toHaveText('Classic (4th gen)');
@@ -227,7 +234,7 @@ test.describe.serial('ipod mode', () => {
     await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Silver', 'Black', 'Blue', 'Green', 'Red']);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     await expect(stage(page)).toHaveAttribute('data-color', 'Black');
-    await expect(page.locator('.ipod-lcd.pal-dark')).toBeVisible();   // a black nano has the dark screen
+    await expect(page.locator('.ipod-lcd.pal-light')).toBeVisible();   // a black one has the same white menus (3t9)
     await page.keyboard.press('Escape');
     // Look: wheel only (no body), and back
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
@@ -243,20 +250,15 @@ test.describe.serial('ipod mode', () => {
 
     // Main Menu: hide "Extras"; Reset brings everything back
     await page.getByTestId('ipod-keys').focus();
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');    // Settings
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');    // Main Menu
+    await openRow(page, 'Settings', 'Main Menu');
     await expect(title(page)).toHaveText('Main Menu');
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Covers', 'Extras', 'Shuffle Songs']);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Videos', 'Photos', 'Podcasts', 'Extras', 'Shuffle Songs']);
+    await openRow(page, 'Extras');
     await expect(sel(page).locator('.lcd-tick')).toHaveText('');
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     // read once the screen has slid back to the main menu (on a busy machine the slide is still running right after the key)
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Covers', 'Settings', 'Shuffle Songs']);
-    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');          // the highlight stays where it was, so start from the top
-    for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
-    await expect(sel(page)).toContainText('Settings'); await page.keyboard.press('Enter');
-    for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown');
-    await expect(sel(page)).toContainText('Reset Settings'); await page.keyboard.press('Enter');
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Videos', 'Photos', 'Podcasts', 'Settings', 'Shuffle Songs']);
+    await openRow(page, 'Settings', 'Reset Settings');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');     // Reset
     await expect(stage(page)).toHaveAttribute('data-model', 'ipod4');
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('flacie.ipod') || '{}'))).toMatchObject({ model: 'ipod4', speed: 2, clicker: 0 });
@@ -327,6 +329,9 @@ test.describe.serial('ipod mode', () => {
       const app = () => page.getByTestId('ios').getAttribute('data-app');
       await expect.poll(app).toBe('home');
       await expect(page.locator('.ios-app[data-app="music"]').first()).toBeVisible();
+      // an app on the home screen, on whichever of its pages (the nano's holds six a page)
+      const openApp = async (id: string) => { const a = page.locator(`.ios-grid .ios-app[data-app="${id}"]`), dots = page.locator('.ios-dots button'); for (let i = 0; !(await a.count()) && i < await dots.count(); i++) { await dots.nth(i).click(); await page.waitForTimeout(400); } await a.click(); };
+      if (model !== 'nano7') {   // (the 7th nano's Music is a menu without tabs, as the real one's: 1t-ipod-touch.spec.ts walks it)
       await page.locator('.ios-grid .ios-app[data-app="music"]').click();
       await expect.poll(app).toBe('music');
       await expect(page.getByTestId('ios-tabs')).toBeVisible();
@@ -354,6 +359,7 @@ test.describe.serial('ipod mode', () => {
       await expect(page.getByTestId('ios-np-title')).not.toHaveText('');
       await page.getByTestId('ios-play').click();                            // pause, then play again
       await page.getByTestId('ios-play').click();
+      if (!(await page.getByTestId('ios-scrub').count())) await page.getByTestId('ios-np-art').click({ position: { x: 100, y: 200 } });   // (as on the real ones, a tap on the cover brings the place in the song up)
       await page.getByTestId('ios-scrub').click({ position: { x: 40, y: 4 } });
       await page.getByTestId('ios-back').click();
       await expect.poll(app).toBe('music');
@@ -363,7 +369,8 @@ test.describe.serial('ipod mode', () => {
       await page.getByTestId('ipod-keys').focus();
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
       await expect.poll(app).toBe('home');
-      await page.locator('.ios-grid .ios-app[data-app="settings"]').click();
+      }
+      await openApp('settings');
       await expect(page.getByTestId('ios-settings')).toBeVisible();
       const shuffle = page.getByTestId('ios-setting').first();
       await expect(shuffle.locator('.ios-v')).toHaveText(/Off|Songs/);
@@ -372,9 +379,9 @@ test.describe.serial('ipod mode', () => {
       await expect(shuffle.locator('.ios-v')).not.toHaveText(before!);
       await page.getByTestId('ios-back').click();
       // Clock and Stopwatch
-      await page.locator('.ios-grid .ios-app[data-app="clock"]').click();
+      await openApp('clock');
       await expect(page.getByTestId('ios-clock')).toBeVisible(); await page.getByTestId('ios-back').click();
-      await page.locator('.ios-grid .ios-app[data-app="stopwatch"]').click();
+      await openApp('stopwatch');
       await expect(page.getByTestId('ios-sw-time')).toHaveText('00:00.00');
       await page.getByTestId('ios-sw-go').click(); await page.waitForTimeout(700);
       await page.getByTestId('ios-sw-go').click();
@@ -393,9 +400,7 @@ test.describe.serial('ipod mode', () => {
       await page.goto('about:blank');
       await openIpod(page, { model });
       await page.getByTestId('ipod-keys').focus();
-      const mono = model === 'ipod4';
-      for (let i = 0; i < (mono ? 2 : 2); i++) await page.keyboard.press('ArrowDown');
-      await expect(sel(page)).toContainText('Extras'); await page.keyboard.press('Enter');
+      await openRow(page, 'Extras');
       await expect(title(page)).toHaveText('Extras');
       await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Clock', 'Stopwatch', 'Voice Memos']);
       await page.keyboard.press('Enter');
@@ -412,19 +417,23 @@ test.describe.serial('ipod mode', () => {
       await page.keyboard.press('Escape'); await expect(title(page)).toHaveText('Extras');
       await page.keyboard.press('Escape');
       // Now Playing: the middle button goes volume -> scrub -> stars -> lyrics -> volume; the wheel sets the stars
-      await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
-      await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
-      await expect(sel(page)).toContainText('Shuffle Songs'); await page.keyboard.press('Enter');
+      await openRow(page, 'Shuffle Songs');
       await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
       await holdStill(page);
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-scrub')).toBeVisible();
+      // between the place and the stars: the large cover on the 2005 system, shuffle on the 2007 one
+      if (model === 'video5') { await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-big-cover')).toBeVisible(); }
+      if (model === 'classic6') {
+        await page.keyboard.press('Enter'); const sh = page.getByTestId('ipod-shuffle'); await expect(sh).toHaveAttribute('data-on', '1');
+        await page.keyboard.press('ArrowUp'); await expect(sh).toHaveAttribute('data-on', '0'); await page.keyboard.press('ArrowDown'); await expect(sh).toHaveAttribute('data-on', '1');
+      }
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-rating')).toBeVisible();
       // (the shuffle may land on the song the model before this one gave its stars: start from none)
       for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
-      await expect(page.getByTestId('ipod-rating')).toContainText('☆☆☆☆☆');
+      const stars = page.getByTestId('ipod-rating'); await expect(stars).toHaveAttribute('data-stars', '0');
       await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
-      await expect(page.getByTestId('ipod-rating')).toContainText('★★★☆☆');
-      await page.keyboard.press('ArrowUp'); await expect(page.getByTestId('ipod-rating')).toContainText('★★☆☆☆');
+      await expect(stars).toHaveAttribute('data-stars', '3');
+      await page.keyboard.press('ArrowUp'); await expect(stars).toHaveAttribute('data-stars', '2');
       // (the shuffle may land on the stand-in's one song without lyrics of its own, One Love: its words come from elsewhere)
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-lyrics')).toContainText(/mock lyric|One Love/);
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-volume')).toBeVisible();
@@ -487,11 +496,11 @@ test.describe.serial('ipod mode', () => {
         expect(bad, model + ' at ' + w + 'x' + h).toEqual([]);
         if (w === 1366 || w === 390 || w === 320) {
           // the song screen, Now Playing and the settings page too
-          if (touch) { await page.locator('.ios-grid .ios-app[data-app="music"]').click(); await page.getByTestId('ios-row').nth(1).click(); await expect(page.getByTestId('ios-np')).toBeVisible({ timeout: 20_000 }); }
+          if (touch) { await page.locator('.ios-grid .ios-app[data-app="music"]').click(); if (model.startsWith('nano')) await page.getByTestId('ios-row').filter({ hasText: 'Songs' }).first().click();   // (the nanos' Music is a menu: Playlists, Artists, Albums, Songs)
+            await expect(page.locator('.ios-nav b')).toHaveText('Songs'); await page.getByTestId('ios-row').nth(1).click(); await expect(page.getByTestId('ios-np')).toBeVisible({ timeout: 20_000 }); }
           else {
             await page.getByTestId('ipod-keys').focus();
-            for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
-            await expect(sel(page)).toContainText('Shuffle Songs'); await page.keyboard.press('Enter');
+            await openRow(page, 'Shuffle Songs');
             await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
           }
           await page.waitForTimeout(300);
@@ -499,13 +508,10 @@ test.describe.serial('ipod mode', () => {
           if (!touch) {
             // and the settings pages: long names beside their values
             await page.keyboard.press('Escape');
-            for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowUp');
-            for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
-            await expect(sel(page)).toContainText('Settings'); await page.keyboard.press('Enter');
-            await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+            await openRow(page, 'Settings', 'Playback');
             await expect(title(page)).toHaveText('Playback'); await page.waitForTimeout(300);
             expect(await problems(false), model + ' playback settings at ' + w + 'x' + h).toEqual([]);
-            await page.keyboard.press('Escape'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+            await page.keyboard.press('Escape'); await openRow(page, 'Controls');
             await expect(title(page)).toHaveText('Controls'); await page.waitForTimeout(300);
             expect(await problems(false), model + ' controls at ' + w + 'x' + h).toEqual([]);
           }
@@ -529,18 +535,17 @@ test.describe.serial('ipod mode', () => {
     test.setTimeout(150_000);
     await signIn(page);
     await page.setViewportSize({ width: 1366, height: 768 });
-    await openIpod(page, { model: 'video5' });
+    await openIpod(page, { model: 'classic6' });
     await page.getByTestId('ipod-keys').focus();
-    await page.keyboard.press('Enter');
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown');
-    await expect(page.getByTestId('ipod-pane')).toBeVisible();
+    // beside the menu a cover from the library drifts by; the albums carry theirs in the list
+    await expect.poll(() => page.evaluate(() => { const i = document.querySelector('.pane-drift img:last-child') as HTMLImageElement | null; return !!i && i.naturalWidth > 0; })).toBe(true);
+    await openRow(page, 'Music', 'Albums'); await expect(page.getByTestId('ipod-pane')).toHaveCount(0);
     // every cover on the screen asks for a real picture (a key from the library, never the name of a variable) and gets one
     const covers = async (scope: string) => page.evaluate((sel) => [...document.querySelectorAll(sel + ' img')].map((i) => ({ src: i.getAttribute('src') || '', ok: (i as HTMLImageElement).naturalWidth > 0 })), scope);
     await expect.poll(async () => (await covers('.ipod-lcd')).length).toBeGreaterThan(0);
     for (const c of await covers('.ipod-lcd')) expect(c.src).toMatch(/^\/art\/[^?]+\?v=3/), expect(c.src).not.toContain('ArtKey');
     await expect.poll(async () => (await covers('.ipod-lcd')).every((c) => c.ok)).toBe(true);
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter'); await page.waitForTimeout(400); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => { const c = await covers('.lnp-art'); return c.length > 0 && c.every((x) => x.ok && !x.src.includes('ArtKey')); }).toBe(true);
     // the panel shows the same cover, big
@@ -550,7 +555,7 @@ test.describe.serial('ipod mode', () => {
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     await page.keyboard.press('ArrowUp');
     await page.goto('about:blank'); await openIpod(page, { model: 'classic6' });
-    await page.getByTestId('ipod-keys').focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await page.getByTestId('ipod-keys').focus(); await openRow(page, 'Music', 'Covers');
     await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
     await expect.poll(async () => { const c = await covers('.cf'); return c.length > 1 && c.every((x) => x.ok && !x.src.includes('ArtKey')); }).toBe(true);
   });
@@ -603,6 +608,6 @@ test.describe.serial('ipod mode', () => {
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(360 + 1); expect(b.y + b.height).toBeLessThanOrEqual(640 + 1);
     await expect(stage(page)).toHaveAttribute('data-color', 'Black');
-    await expect(page.locator('.ipod-lcd.pal-dark')).toBeVisible();
+    await expect(page.locator('.ipod-lcd.pal-light')).toBeVisible();
   });
 });

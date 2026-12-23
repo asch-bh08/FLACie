@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { toRow } from './ipod-helpers';
 
 // On mobile data (or with Data Saver on) nothing downloads a song twice behind your back. The live graphs in the Info tab and the iPod desk's earbuds read
 // a silent second copy of the song (an analyser twin), so: the Info tab's live graphs wait for "Show anyway", and the desk's earbuds keep a calm pulse.
@@ -69,7 +70,7 @@ test('on mobile data the iPod desk plays without a second copy of the song', asy
   await page.goto('/ipod');
   await expect(page.getByTestId('desk')).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('ipod-keys').focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  await toRow(page, 'Shuffle Songs');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(2000);

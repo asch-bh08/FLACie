@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { toRow } from './ipod-helpers';
 
 // The click-wheel iPods' controls are the real ones: the 1st and 2nd generations' four buttons on a ring around the scroll wheel, the 3rd generation's row of
 // four touch buttons above a wheel with nothing printed on it, and the iPod mini 2nd generation's wheel lettered in the colour of its body (the 1st's in grey).
@@ -79,7 +80,7 @@ test.describe.serial('the click-wheel iPods have their real controls', () => {
 
     // play/pause, next and previous
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+    await toRow(page, 'Shuffle Songs');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
     const first = (await page.getByTestId('ipod-np-title').textContent())!.trim();

@@ -557,9 +557,9 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
         val p = m.measure(c.copy(maxHeight = most)); layout(p.width, p.height) { p.place(0, 0) }
     }
 
-    // where each row ends (in the scrolling rows, below the 28 dp handle): the opening height stops at the last row that fits whole, never
+    // where each row ends (in the scrolling rows, below the handle and the close button beside it: 12 + 44 dp, it was taken for 28 and the last row was cut, 23 Dec): the opening height stops at the last row that fits whole, never
     // through the middle of one (owner, 1 Dec: "…"); once the person moves the sheet it is theirs
-    private val headPx = with(density) { 28.dp.toPx() }
+    private val headPx = with(density) { 56.dp.toPx() }
     // (and the phone's own bar at the foot: the last row stood half behind it, 23 Dec)
     private val airPx = with(density) { 6.dp.toPx() }
     private var restPx = footPx

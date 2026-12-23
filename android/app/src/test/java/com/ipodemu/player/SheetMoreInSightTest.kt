@@ -24,7 +24,7 @@ class SheetMoreInSightTest {
     @get:Rule(order = 1) val rule = createComposeRule()
 
     private val names = listOf("Play next", "Add to queue", "Like", "Add to playlist", "Go to artist", "Go to album", "Share")
-    private fun open(text: Float) {
+    private fun open(text: Float, all: Boolean = false) {
         val spec = SheetSpec("A song with a rather long name (Live at the Theatre)", "Somebody", names.map { SheetItem(it, Glyph.NOTE) { } }, art = "")
         spec.more = SheetItem("More for this song", Glyph.MORE, detail = "Save, radio, rate, the DJ, info") { }
         rule.setContent { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, text)) { Sheet(spec, {}, plainSheetColours()) } }
@@ -32,10 +32,12 @@ class SheetMoreInSightTest {
         val foot = rule.onRoot().getUnclippedBoundsInRoot().bottom
         val more = rule.onNodeWithText("More for this song").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("ends at ${more.bottom}, the screen at $foot", more.bottom <= foot)
+        // where the screen has the room every row is whole without a scroll (the last one was cut, 23 Dec)
+        if (all) for (n in names) assertTrue("$n is whole as it opens", rule.onNodeWithText(n).getUnclippedBoundsInRoot().bottom <= more.top)
         for (n in names) assertTrue("$n is over More", rule.onNodeWithText(n).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot().bottom <= more.top)
     }
 
-    @Config(qualifiers = "w412dp-h915dp") @Test fun aUsualPhone() = open(1f)
+    @Config(qualifiers = "w412dp-h915dp") @Test fun aUsualPhone() = open(1f, all = true)
     @Config(qualifiers = "w320dp-h640dp") @Test fun theSmallestPhoneWithBigText() = open(1.3f)
     @Config(qualifiers = "w915dp-h412dp-land") @Test fun onItsSide() = open(1f)
 }

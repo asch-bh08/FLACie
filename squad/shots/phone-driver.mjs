@@ -11,6 +11,7 @@ import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || 'home', PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`;
 // Now Playing and the bar as at home, with the DJ and the microphone (4d4), and a song with loud and quiet parts
+const LONG_LIST = 'Songs for a very long walk home through the city when it rains and nobody else is awake';
 const DJ_PAGES = ['playing', 'says-chip', 'says-bar'], WIDTH = Number(arg('width', process.env.SQUAD_PHONE_WIDTH || 0));   // --width 390: the screen that many dp wide and 844 tall, as web-shot's phone
 setAdb(arg('adb', ''));
 const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--covers']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'song-menu' ? ['--long', '1'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
@@ -22,7 +23,10 @@ if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remi
 if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || PAGE === 'library-page') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
-  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: PAGE === 'library-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-page' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
+  // songs of just [k] albums, turn about, for the playlists whose covers are looked at (4a5)
+  const byAlbum = Object.values(items.filter((x) => x.Album).reduce((m, x) => ((m[`${x.AlbumArtist} ${x.Album}`] ??= []).push(x), m), {})).filter((a) => a.length >= 4);
+  const ofAlbums = (k) => Array.from({ length: k * 4 }, (_, i) => byAlbum[i % k][Math.floor(i / k)]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: PAGE === 'library-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-page' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })).concat(PAGE === 'long-play' ? [['One record', 1], ['Two of a kind', 2], [LONG_LIST, 5]].map(([n, k], i) => ({ id: `albums${i}`, n, m: Date.now() - (i + 1) * 1000, jf: null, tracks: ofAlbums(k) })) : []) });
 }
 requireEmulator(); await requireMock(MOCK);
 
@@ -197,22 +201,38 @@ const go = {
       sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); await away(); await open(); const n = what.replace(/\W+/g, '-'); pic(`fit-${n}`); { const u = dump() || [], m = u.find((x) => /^More for this song$/.test(label(x))), h = Math.max(...u.map((x) => x.y2)); check(`${what}: More for this song in sight as it opens`, !!m && m.h > 20 && m.y2 <= h, m ? `${m.y1}-${m.y2} of ${h}` : 'not there'); } await whole(what, SHORT); await tap(/^More for this song$/); pic(`fit-${n}-more`); await whole(`${what}, More`, REST); await away(); }
     sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); console.log(ok ? 'song-menu: all passed' : 'song-menu: FAILED'); process.exit(ok ? 0 : 1);
   },
-  // the buttons of an album, an artist and a playlist (4a6): Shuffle, Share and More small at the left, a long Play in the rest of the row; on four screens
+  // the top of an album, an artist and a playlist. 4a6: Shuffle, Share and More small at the left, a long Play in the rest of the row. 4a4, 4a5: where the
+  // window is wide the header is bigger, the covers lie across the top, and the first song starts no lower (MEASURE lines, compared with a run before).
+  // Playlists of one, two and several albums and one with a very long name, on five screens
   'long-play': async () => {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
-    const SCREENS = [['412 dp', 420, '1.0'], ['320 dp, text 1.3', 540, '1.3'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080']];
-    for (const page of ['album', 'artist', 'playlist']) {
-      await go[page](); await sleep(2500); pic(page); if (page === 'album') pic('phone');
+    const SCREENS = [['412 dp', 420, '1.0'], ['320 dp, text 1.3', 540, '1.3'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080'], ['a tablet on its side', 240, '1.0', '2400x1080']];
+    const reset = async () => { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); };
+    let title = '';
+    const openTile = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y)) && y.cy > 600), 8000, 800); title = n ? label(n.find((y) => re.test(label(y)) && y.cy > 600)) : ''; await tap(re, 600); };
+    const list = (re, name) => async () => { await library(); await tap(re, 300, 1e9, true); title = name; };
+    const PAGES = [['album', async () => { await go.albums(); await openTile(/Album \d+/); }], ['artist', async () => { await go.artists(); await openTile(/Artist \d+/); }],
+      ['playlist', list(/^Late night drive/, 'Late night drive')], ['one-album', list(/^One record/, 'One record')], ['two-albums', list(/^Two of a kind/, 'Two of a kind')], ['long-name', list(/^Songs for a very long/, LONG_LIST)]];
+    for (const [page, openPage] of PAGES) {
+      await openPage(); await sleep(2500); if (page === 'album') pic('phone');
       for (const [what, d, f, size] of SCREENS) {
-        if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); pic(`${page}-${what.replace(/\W+/g, '-')}`); }
-        const u = dump() || [], w = Math.max(...u.map((x) => x.x2)), px = d / 160, at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.filter((x) => /^Play$/.test(label(x)) && more && Math.abs(x.cy - more.cy) < 30 * px).sort((a, b) => b.w - a.w)[0], small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
+        if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
+        const slug = `${page}-${what.replace(/\W+/g, '-')}`; pic(slug);
+        const u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), px = d / 160, dp = (v) => Math.round(v / px);
+        // the name and the first song, in numbers: the same walk on the code before says whether the songs moved down
+        const name = u.find((x) => label(x).startsWith(title.split(',')[0]) && x.y1 < h * .6), first = u.filter((x) => /^More options for /.test(label(x))).sort((a, b) => a.y1 - b.y1)[0];
+        console.log(`MEASURE ${slug}: screen ${dp(w)}x${dp(h)} dp; name ${name ? `${dp(name.x1)},${dp(name.y1)} ${dp(name.w)}x${dp(name.h)}` : 'not found'}; first song ${first ? dp(first.y1) : 'not on the screen'}`);
+        check(`${page}, ${what}: the name is on the screen, inside it`, !!name && name.x1 >= 0 && name.x2 <= w, name ? `${dp(name.x1)}-${dp(name.x2)} of ${dp(w)}` : title);
+        const at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.filter((x) => /^Play$/.test(label(x)) && more && Math.abs(x.cy - more.cy) < 30 * px).sort((a, b) => b.w - a.w)[0], small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
         // on its side the header is a column beside the songs with buttons of its own: there Play is whole on the first screen (under a cover of nearly the full height it was below it, 23 Dec)
-        if (what === 'on its side') { const h = Math.max(...u.map((x) => x.y2)), p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}` : 'no Play on the screen');
-          sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); continue; }
-        const room = more ? w - more.x2 : 0, says = play ? `Play ${Math.round(play.w / px)}x${Math.round(play.h / px)} dp at ${play.x1}-${play.x2} of ${w}, small ${small.map((x) => Math.round(x.w / px)).join(',')}` : 'no Play in the row of More';
-        check(`${page}, ${what}: a long Play in one row with the small ones`, !!play && play.w >= Math.min(room * 0.7, 350 * px) && play.x2 <= w && play.x1 >= more.x2, says);
-        check(`${page}, ${what}: the small ones stay small and whole`, small.length >= 2 && small.every((x) => x.x1 >= 0 && x.w <= 64 * px && x.x2 <= (play?.x1 ?? w) + 2), says);
-        if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
+        if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen'); }
+        else {
+          const room = more ? w - more.x2 : 0, says = play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${play.x1}-${play.x2} of ${w}, small ${small.map((x) => dp(x.w)).join(',')}` : 'no Play in the row of More';
+          check(`${page}, ${what}: a long Play in one row with the small ones`, !!play && play.w >= Math.min(room * 0.7, 350 * px) && play.x2 <= w && play.x1 >= more.x2, says);
+          check(`${page}, ${what}: the small ones stay small and whole`, small.length >= 2 && small.every((x) => x.x1 >= 0 && x.w <= 64 * px && x.x2 <= (play?.x1 ?? w) + 2), says);
+          const back = at(/^Back$/); check(`${page}, ${what}: nothing stands on Back`, !!back && [name, play, ...small].filter(Boolean).every((x) => x.x1 >= back.x2 || x.y1 >= back.y2), back ? `Back to ${dp(back.x2)},${dp(back.y2)}` : 'no Back');
+        }
+        if (what !== '412 dp') await reset();
       }
       for (let i = 0; i < 4 && !(dump() || []).some((x) => /^(Library|Explore)$/.test(label(x)) && x.cy > 1800); i++) { key('KEYCODE_BACK'); await sleep(1200); }
     }

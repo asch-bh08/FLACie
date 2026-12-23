@@ -14,6 +14,7 @@ const HEAD = 'The owner went through the before and after pictures on the Hub an
 const TAIL = 'For each one: put it on the board first as an ask of its own, short, in your own words and with nothing private (never copy the owner\'s words into the repo). Then do it on web and phone both, and send a new before (how it looks now) and after: it then shows on the Review page again by itself. If another chat has that page in hand, agree in the room who does it.';
 const SHOTS = 'The owner\'s own screenshots, look at every one:';
 
+const AWAY = 10 * 60_000; // a PC that has been quiet for longer is off
 /** "home-1440", "home-top-pc" and "home-computer" are one page at one size. Null when the name says no page. */
 export function samePage({ kind, name }) {
   const w = name.toLowerCase().split(/[-_ ]+/).filter((x) => x !== 'top'); let size = '';
@@ -85,10 +86,13 @@ export class Review {
     this.squad.say('you', x ? `You looked at ${id}${this.#name(id)}: ${{ good: 'good', change: 'change it', old: 'the old one back' }[what]}.` : 'You wrote from the Review page.'); this.#changed(); return {};
   }
   #name(id) { const n = this.view().find((x) => x.id === id)?.name; return n ? ` (${line(n, 100)})` : ''; }
-  // The chat that made it; if that one is gone, any that is there.
-  #to(id) { const has = this.squad.d.accounts; return Object.hasOwn(has, id ?? '') ? id : this.squad.list.find((a) => this.squad.online(a))?.id ?? null; }
+  // The chat that made it. If that one is gone, not chosen to work or its PC is off: who has that item now, the same account on another PC, or any that works.
+  #to(id, item) {
+    const s = this.squad, a = Object.hasOwn(s.d.accounts, id ?? '') ? s.d.accounts[id] : null, up = (x) => !x.benched && this.now() - (s.d.hosts[x.host]?.seen ?? 0) < AWAY; if (a && up(a)) return id;
+    const l = s.list.filter(up), login = (x) => /account \d+/i.exec(x.label ?? '')?.[0].toLowerCase(); return (l.find((x) => s.itemOf(x) === item) ?? (a && login(a) && l.find((x) => login(x) === login(a))) ?? l[0])?.id ?? a?.id ?? null;
+  }
   tick() {
-    const now = this.now(), by = new Map(); for (const o of this.d.out) { const to = this.#to(o.to); if (to) by.set(to, [...(by.get(to) ?? []), o]); }
+    const now = this.now(), by = new Map(); for (const o of this.d.out) { const to = this.#to(o.to, o.item); if (to) by.set(to, [...(by.get(to) ?? []), o]); }
     for (const [to, all] of by) {
       // Pictures need a PC whose runner can fetch them; until then only those answers wait.
       const l = all.filter((o) => !o.shots?.length || this.squad.d.hosts[this.squad.d.accounts[to].host]?.pics); if (!l.length) continue;

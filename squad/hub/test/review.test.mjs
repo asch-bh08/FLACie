@@ -25,6 +25,10 @@ test('a page the owner asked to change waits, and comes back with a newer pictur
   assert.deepEqual(r.view().map((x) => x.id), ['3a2']); pic('3a1', 'before', 'a1', 'album', 'phone'); pic('3a4', 'after', 'a1', 'album', 'phone'); assert.deepEqual(r.view().map((x) => x.id).sort(), ['3a2', '3a4']);
   pic('3a5', 'after', 'a1', 'devices'); pic('3a6', 'after', 'a1', 'devices-slow'); r.answer({ id: '3a6', what: 'change', note: 'x', pic: { kind: 'web', name: 'devices-slow' } }); assert.equal(one(r, '3a6').answer.what, 'change'); assert.ok(one(r, '3a5'), 'another page stays');
 });
+test('an answer never waits for a chat that does not work: the same account on another PC gets it', () => {
+  const { r, pic, w, told } = make(); const d = w.s.d.accounts; d.a1.label = 'Account 3 (x)'; d.a2.label = 'Account 3 on the other PC'; pic('3a7'); d.a1.benched = true;
+  r.answer({ id: '3a7', what: 'change', note: 'calmer' }); w.clock.t += QUIET; r.tick(); assert.deepEqual(told().map((x) => x[0]), ['a2']);
+});
 test('good without words is only marked, nobody is disturbed', () => {
   const { r, pic, w, told } = make(); pic('3a1'); r.answer({ id: '3a1', what: 'good', note: '' }); w.clock.t += QUIET * 2; r.tick();
   assert.equal(one(r, '3a1').waiting, false); assert.equal(told().length, 0);

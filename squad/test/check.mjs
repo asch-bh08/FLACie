@@ -24,7 +24,7 @@ const text = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s
 /** GitHub's public answers; signed in when gh is (more questions an hour), else as anyone. */
 async function api(p) {
   const g = spawnSync('gh', ['api', p], { encoding: 'utf8', windowsHide: true, maxBuffer: 32 << 20 }); if (g.status === 0) return JSON.parse(g.stdout);
-  const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Refused(`GitHub says ${r.status}`, 2); return r.json();
+  const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Refused(r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0' ? `GitHub answers no more questions until ${new Date(Number(r.headers.get('x-ratelimit-reset')) * 1000).toTimeString().slice(0, 5)} (60 an hour without gh): build on, look again then` : `GitHub says ${r.status}`, 2); return r.json();
 }
 async function failures(id) {
   const jobs = (await api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`)).jobs, out = [], flaky = []; let tests = 0;
@@ -53,6 +53,12 @@ async function onGitHub() {
   const passed = fs.existsSync(pass) ? JSON.parse(fs.readFileSync(pass, 'utf8')) : {}; if (passed[code]) { console.log(`PASSED before on this very code (${passed[code]})`); return 0; }
   git(['fetch', '-q', 'origin', 'ui/living-sleeve']);
   if (kind === 'touched' && !git(['diff', '--name-only', 'origin/ui/living-sleeve...HEAD', '--', ...AREAS]).out.trim()) { console.log('nothing in the app changed: nothing to test'); return 0; }
+  // a run asked to replace the one before starts by the push alone: a PC without gh has 60 questions an hour, and with none left nothing could be started (23 Dec)
+  if (flag('replace') && flag('no-wait')) {
+    const there = git(['ls-remote', 'origin', `refs/heads/${branch}`]).out.split(/\s/)[0];
+    if (there !== sha) git(['push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`]);
+    console.log(`${there === sha ? 'already started' : 'started'}: https://github.com/${SLUG}/actions?query=branch%3A${encodeURIComponent(branch)}`); return 0;
+  }
   let r = await find(branch, sha);
   if (!r && !flag('replace')) { // starting again kills the run before: 116 of 187 runs died like that on 22 Dec, about a day of machine time
     const on = await find(branch); if (on && on.status !== 'completed') throw new Refused(busy(on, kind), 2);

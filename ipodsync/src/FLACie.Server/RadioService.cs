@@ -562,6 +562,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) { ctx.Response.StatusCode = 401; return; }
             // only an address the directory gave: this is never a way to fetch any page through the server
             if (radio.Find(who.Id, id) is not { } st) { ctx.Response.StatusCode = 404; return; }
+            // the browser's own second try after a dropped line asks for the rest of the file, which a station has not got. It was given a new recording, and the one the player was
+            // about to come back to was thrown away: silence once what was in hand had run out (23 Dec, 2c9). Refused, the player itself asks, with the second it was heard to
+            if (ctx.Request.GetTypedHeaders().Range is { } rest && rest.Ranges.Any(x => x.From > 0)) { ctx.Response.StatusCode = 416; return; }
             // a play, for Frequently played (a reconnect within half an hour is the same listen)
             try { radio.Plays?.Played(who.Id, st, DateTime.UtcNow); } catch (IOException) { }
             try

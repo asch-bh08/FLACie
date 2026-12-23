@@ -42,6 +42,11 @@ class VizCoverTest {
         assertTrue(all.none { VizCover.behind(it, false) })
     }
 
+    @Test fun theCoverBeginsUnderTheNameWithEveryGraph() {
+        for (m in infoGraphs(0, 2).map { it.first }.filter { VizCover.behind(it, true) }) assertEquals(m, 120, VizCover.top(m, true))
+        assertEquals(0, VizCover.top("dust", false)); assertEquals(120, VizCover.top("ribbons", false))   // without it Dust fills the whole height as before
+    }
+
     @Test fun theCoverAndTheGraphNeverShareRoom() {
         for (beside in listOf(true, false)) for (h in listOf(300f, 460f, 700f)) { val (c, g) = VizCover.shares(beside, h); assertTrue(c + g < 1f); assertTrue(c > .3f && g > .5f) }
         assertTrue(VizCover.shares(false, 372f).second * 372f >= .35f * 640f)   // a 360x640 phone's full screen: the graph has at least a third of it

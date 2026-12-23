@@ -1718,7 +1718,8 @@ internal fun LyricsSyncButton(word: String, description: String, modifier: Modif
     // held down: more steps until let go; the click that ends a hold is not one more
     var many by remember { mutableStateOf(false) }
     if (held) SeenEffect(touch) {
-        touch.interactions.collectLatest { i ->
+        // (presses only: the focus coming or going, or a mouse, is news here too and ended the hold, 23 Dec)
+        touch.interactions.filterIsInstance<androidx.compose.foundation.interaction.PressInteraction>().collectLatest { i ->
             if (i is androidx.compose.foundation.interaction.PressInteraction.Press) {
                 many = false; kotlinx.coroutines.delay(450); many = true
                 repeat(200) { press(); kotlinx.coroutines.delay(110) }   // from one end of the nudge to the other: more than that does nothing

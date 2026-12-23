@@ -46,6 +46,8 @@ internal object VizCover {
     fun behind(mode: String, on: Boolean): Boolean = on && mode != "halo" && mode != "rate" && mode != "breathe"
     /** The graph a page kept from before opens on: the breathing cover was one of them then, and is the wall's switch now. */
     fun opened(graph: String?): String? = graph?.takeIf { it != "breathe" }
+    /** How far from the top the room of a graph behind the player begins, in dp: under its name; Dust and Aura without the cover fill it all. */
+    fun top(mode: String, on: Boolean): Int = if ((mode == "dust" || mode == "aura") && !behind(mode, on)) 0 else 120
     /** Beside the graph where the room is wide, else over it (living-sleeve.css, the same numbers). */
     fun beside(w: Float, h: Float): Boolean = w >= h * 1.5f
     /** The cover's share of the room and the graph's; what is left is the gap between them. With little height (a small phone) the graph keeps most of it. */

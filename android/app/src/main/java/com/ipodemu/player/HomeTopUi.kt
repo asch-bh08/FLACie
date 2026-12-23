@@ -239,9 +239,11 @@ private enum class Part { START, OWN, HEAD, MORE, WAIT }
 /**
  * The column beside the half circle (4f0, 23 Dec): the name, then as many whole rows as end level with the half circle's buttons. Every row is measured once
  * and the ones that do not fit are not placed, so nothing is measured twice and the half circle, which gives the height, never waits for this.
+ * Pages with a shared cover are laid out twice, where things are going first: a row placed the second time only stopped the app, when the half circle's height came
+ * in between (an opened fold, 23 Dec). So the rows chosen the first time are the ones placed.
  */
 @Composable
-private fun LevelColumn(content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content) { ms, c ->
+private fun LevelColumn(content: @Composable () -> Unit) { val first = remember { arrayOfNulls<HomeTop.Fit>(1) }; androidx.compose.ui.layout.Layout(content) { ms, c ->
     val w = c.copy(minWidth = c.maxWidth, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
     val by = ms.groupBy({ it.layoutId as? Part }, { it })
     val top = by[null].orEmpty().map { it.measure(w) }
@@ -249,14 +251,15 @@ private fun LevelColumn(content: @Composable () -> Unit) = androidx.compose.ui.l
     val rows = own.map { it.measure(w) }; val head = by[Part.HEAD]?.firstOrNull()?.measure(w); val more = by[Part.MORE].orEmpty().map { it.measure(w) }
     val start = top.sumOf { it.height } + 4.dp.roundToPx()
     // (while the songs that go with it are looked for, its own rows keep together: they would jump when those come)
-    val fit = HomeTop.fit(rows.map { it.height }, from, head?.height ?: 0, more.map { it.height }, HomeTopState.leftHigh.intValue - (WIDE_TOP + WIDE_FOOT).dp.roundToPx() - start,
+    val now = HomeTop.fit(rows.map { it.height }, from, head?.height ?: 0, more.map { it.height }, HomeTopState.leftHigh.intValue - (WIDE_TOP + WIDE_FOOT).dp.roundToPx() - start,
         if (by.containsKey(Part.WAIT)) 0 else WIDE_GAP.dp.roundToPx())
+    val fit = if (isLookingAhead) now.also { first[0] = it } else first[0]?.takeIf { it.first + it.own <= rows.size && it.more <= more.size } ?: now
     val shown = rows.subList(fit.first, fit.first + fit.own) + (if (fit.more > 0) listOfNotNull(head) + more.take(fit.more) else emptyList())
     layout(c.maxWidth, start + shown.sumOf { it.height } + fit.gap * (shown.size - 1).coerceAtLeast(0)) {
         var y = 0; top.forEach { it.place(0, y); y += it.height }
         y = start; shown.forEach { it.place(0, y); y += it.height + fit.gap }
     }
-}
+} }
 
 /**
  * The rows for [LevelColumn]: the pick's own ([count] of them, [at] gives each with the number [play] wants, [from] the one a tap on the cover starts), and

@@ -8,7 +8,7 @@ import { PKG, seedProfile, signIn, dismissGuide } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const PORT = Number(arg('port', 8397)), MOCK = `http://127.0.0.1:${PORT}`, SHOTS = arg('shots', '.'), LISTS = ['Morning run', 'Late night', 'Sunday', 'Road trip', 'Focus'];
+const PORT = Number(arg('port', 8397)), MOCK = `http://127.0.0.1:${PORT}`, SHOTS = arg('shots', '.'), LISTS = ['Morning run', 'Late night', 'Sunday', 'Road trip', 'Focus', 'Two songs', 'Nothing yet'], SHORT = { 'Two songs': 2, 'Nothing yet': 0 };
 setAdb(arg('adb', ''));
 const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', '--covers', '--played', '30', '--wavsec', '180'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
@@ -16,7 +16,7 @@ for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Publ
 await fetch(`${MOCK}/__profile?name=fast`); requireEmulator(); await requireMock(MOCK);
 const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
 await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: LISTS.map((n, k) => ({ id: 'home' + k, n, m: Date.now(), jf: null,
-  tracks: Array.from({ length: 12 }, (_, i) => items[(40 + k * 13 + i * 3) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist })) })) });
+  tracks: Array.from({ length: SHORT[n] ?? 12 }, (_, i) => items[(40 + k * 13 + i * 3) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist })) })) });
 
 let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
 const pic = (n) => shot(path.join(SHOTS, `${n}.png`));
@@ -27,6 +27,25 @@ const by = (u, w) => u.find((x) => label(x) === w);
 const playing = () => mediaSession().state === 3;
 const gap = (m, x) => Math.max(Math.abs(x.cx - m.cx) - (x.w + m.w) / 2, Math.abs(x.cy - m.cy) - (x.h + m.h) / 2);
 const twice = (m) => sh(`input tap ${m.cx} ${m.cy} & sleep 0.14; input tap ${m.cx} ${m.cy}; wait`);
+
+/** 4f0: beside the half circle whole rows of songs end level with its buttons' words, for a pick of many songs, of two, of none, and for a song with nothing after it. */
+async function level(W, d) {
+  const word = /^(Shuffle|Play|Pause|Previous|Next|Play next|Album|See all|Playing now|Open player)$/;
+  const read = (v) => { const b = big(v), end = by(v, 'Random picks')?.y1 ?? 1e9, acts = v.filter((x) => b && word.test(label(x)) && x.y1 > b.y2 && x.x2 < W / 2 + 20 && x.y1 < b.y2 + 400), rows = v.filter((x) => b && x.clickable && x.x1 > W / 2 - 40 && x.w > W * .35 && x.y1 > b.y1 - 200 && x.y1 < end && x.h >= 40 * d && x.h < 90 * d).sort((a, z) => a.y1 - z.y1);
+    return { b, acts, rows, foot: Math.max(...acts.map((x) => x.y2)) - 2 * d, head: v.find((x) => x.x1 > W / 2 - 40 && /^More (like this|from your library)$/i.test(label(x))) }; };
+  const see = async (name, more) => { const v = await look(), r = read(v), last = r.rows.at(-1); pic(`level-${name}`); const off = last ? (last.y2 - r.foot) / d : NaN;
+    check(`level, ${name}: the last song ends with the buttons`, r.acts.length >= 3 && r.rows.length >= 3 && Math.abs(off) <= 8, `${off.toFixed(1)} dp, ${r.rows.length} rows of ${r.rows.map((x) => Math.round(x.h / d)).join(', ')} dp`);
+    check(`level, ${name}: ${more ? 'songs that go with it follow, under their own words' : 'its own songs fill it'}`, !!r.head === more, r.head ? label(r.head) : 'none'); return r; };
+  const to = async (name) => { for (let i = 0; i < 8; i++) { const v = await look(), b = big(v); if (b && b.desc.endsWith(' ' + name)) return true; const r = ring(v, b ?? { w: W }), t = r.find((x) => x.desc.startsWith(`Playlist ${name},`)) ?? r.sort((a, z) => z.x1 - a.x1)[0]; if (!t) return false; tapNode(t); await sleep(2500); } return false; };
+  check('level: a playlist of 12 is picked', await to('Morning run')); await see('many', false);
+  check('level: an empty playlist is picked', await to('Nothing yet')); await see('empty', true);
+  check('level: a playlist of two is picked', await to('Two songs')); const two = await see('few', true);
+  // the second of two songs: nothing of the list comes after it; then one of the songs that go with it, which plays with the rest of them after it
+  if (two.rows[1]) { tapNode(two.rows[1]); await sleep(6000); const r = read(await look()); pic('level-last-playing'); const off = r.rows.length ? (r.rows.at(-1).y2 - r.foot) / d : NaN; check('level, the last song of a list playing', playing() && Math.abs(off) <= 8, `${off.toFixed(1)} dp, ${r.rows.length} rows, ${r.head ? label(r.head) : 'what is next'}`); }
+  await to('Two songs'); const again = read(await look()), third = again.rows[2], names = (v, x) => v && v.filter((y) => y.text && y.x1 >= x.x1 && y.y1 >= x.y1 && y.y2 <= x.y2).map((y) => y.text);
+  if (third) { const name = names(await look(), third)?.[0]; tapNode(third); await sleep(6000); const v = await look(), r = read(v); pic('level-more-playing'); check('level: a song that goes with it plays, the rest of them after it', playing() && !!name && !!r.b?.desc.endsWith(' ' + name) && r.rows.length >= 3 && !r.head, `${name} -> ${r.b?.desc}, ${r.rows.length} rows`);
+    if (r.rows[0]) { const x = r.rows[0]; sh(`input swipe ${x.cx} ${x.cy} ${x.cx} ${x.cy} 900`); await sleep(2000); const m = await look(); pic('level-held'); check('level: a held row opens its menu', m.some((y) => /^(Play next|Add to queue|Add to playlist|Go to album)/.test(label(y)) && y.x1 !== r.acts[1]?.x1)); key('BACK'); await sleep(1000); } }
+}
 
 await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000);
 let u = await look(), m = big(u); pic('home'); check('the big cover is there', !!m, u.map(label).filter(Boolean).slice(0, 14).join(' | ')); if (!m) process.exit(1);
@@ -57,7 +76,8 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
   // 4e8: an unfolded phone or a tablet, as the web: the buttons in one row under the half circle, Play too, and the name with more songs beside it
   if (name === 'unfolded') { const w = ['Shuffle', 'Play', 'Pause', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);
     check('unfolded: a row of buttons under the half circle', w.length >= 4 && Math.max(...w.map((x) => x.cy + x.h / 2)) - Math.min(...w.map((x) => x.cy + x.h / 2)) < 60 && w.some((x) => /^(Play|Pause)$/.test(label(x))), w.map((x) => `${label(x)} ${Math.round(x.cx)},${Math.round(x.cy)}`).join(' | '));
-    const next = w.find((x) => /^(Play next|Next)$/.test(label(x))); if (next) { tapNode(next); await sleep(2000); pic('unfolded-next'); check(`unfolded: ${label(next)} does something and Home stays`, !!big(await look())); } }
+    const next = w.find((x) => /^(Play next|Next)$/.test(label(x))); if (next) { tapNode(next); await sleep(2000); pic('unfolded-next'); check(`unfolded: ${label(next)} does something and Home stays`, !!big(await look())); }
+    await level(W, d); }
 }
 sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); sh(`am force-stop ${PKG}`);
 console.log(ok ? 'home-short: all passed' : 'home-short: FAILED'); process.exit(ok ? 0 : 1);

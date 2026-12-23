@@ -241,7 +241,7 @@ else
                     @foreach (var (r, i) in nav.Visible.Select((r, i) => (r, i + nav.Top)))
                     {
                         var idx = i; var two = TwoLines(nav.Kind);
-                        <li class="@(i == nav.Selected ? "sel" : "") @(two ? "two" : "")" data-testid="ipod-row" @onclick="() => RowClick(idx)">
+                        <li @key="idx" class="@(i == nav.Selected ? "sel" : "") @(two ? "two" : "")" data-testid="ipod-row" @onclick="() => RowClick(idx)">
                             @if (r.Checked is not null) { <i class="lcd-tick">@if (r.Checked == true) { @IpodPixels.Get("tick") }</i> }
                             @if (two)
                             {

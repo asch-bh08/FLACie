@@ -41,7 +41,7 @@ export async function signIn(server) {
   }
   // pressed while the keyboard is still off: switched on first, it was only just rising when Back was meant to close it, and Back left the page instead (23 Dec)
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
   tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800);
   } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
   const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);

@@ -39,7 +39,7 @@ export async function signIn(deviceMock) {
     key('KEYCODE_BACK'); await sleep(800); whole = typed() === deviceMock;
   }
   if (!whole) throw new Error(`the emulator typed "${typed()}" instead of ${deviceMock}: nothing was signed in, so nothing was tested`);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000);
   if (!ui) return false;
   tapNode(find(ui, 'Sign in with Quick Connect'));
   const ok = !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);

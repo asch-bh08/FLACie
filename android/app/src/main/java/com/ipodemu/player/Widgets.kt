@@ -596,7 +596,8 @@ fun IpodRow(
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalRowHi provides hi) {
         if (leading != null) { leading(); Box(Modifier.width(14.dp)) }
-        Box(Modifier.weight(1f)) { content(hi) }
+        // (air over and under: a name of three lines filled the row to its edges and stood on the next song's, 23 Dec)
+        Box(Modifier.weight(1f).padding(vertical = 3.dp)) { content(hi) }
         if (trailing != null) { Box(Modifier.width(10.dp)); trailing() }
         }
     }

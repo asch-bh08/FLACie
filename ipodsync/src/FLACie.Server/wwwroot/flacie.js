@@ -2415,7 +2415,7 @@ window.flacie = (() => {
     ipodDate() { return new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); },
     // the touch iPods' scrolling: a mouse can drag a list like a finger does (touch screens scroll by themselves); a drag is not a tap; the end of a long list asks for more rows.
     // A quick sideways swipe (a finger or a mouse, at least 40 points of the screen, mostly sideways) is told to the system (Swipe: +1 to the left, -1 to the right),
-    // which pages the nanos' home screens and goes back; a swipe is not a tap either
+    // which pages the nanos' home screens and goes back; a swipe is not a tap either. Quick by the finger's own clock (timeStamp), not by when a busy device got round to it (23 Dec)
     iosInit(root, ref) {
       window.flacie.iosDispose();
       let sc = null, x0 = 0, y0 = 0, top0 = 0, dragged = false, k = 1, t = 0, sw = null;
@@ -2423,7 +2423,7 @@ window.flacie = (() => {
         if (e.button !== 0 && e.pointerType === "mouse") return;
         // the screen's own points per screen pixel (the fit's zoom and the screen's scale), and the way the device lies (a drag is measured along it)
         t = tiltOf(root) * Math.PI / 180;
-        sw = { x: e.clientX, y: e.clientY, at: performance.now(), s: (root.getBoundingClientRect().width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
+        sw = { x: e.clientX, y: e.clientY, at: e.timeStamp, s: (root.getBoundingClientRect().width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
         if (e.pointerType !== "mouse") return;
         sc = e.target.closest(".ios-scroll"); if (!sc) return;
         k = zoomOf(root) || 1;
@@ -2433,7 +2433,7 @@ window.flacie = (() => {
       const up = e => {
         if (sw && e && e.clientX !== undefined && ref) {
           const ddx = e.clientX - sw.x, ddy = e.clientY - sw.y, dx = (ddx * Math.cos(t) + ddy * Math.sin(t)) / sw.s, dy = (-ddx * Math.sin(t) + ddy * Math.cos(t)) / sw.s;
-          if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - sw.at < 900) { dragged = true; ref.invokeMethodAsync("Swipe", dx < 0 ? 1 : -1).catch(() => { }); }
+          if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && e.timeStamp - sw.at < 900) { dragged = true; ref.invokeMethodAsync("Swipe", dx < 0 ? 1 : -1).catch(() => { }); }
         }
         sw = null; sc = null; setTimeout(() => { dragged = false; }, 0);
       };

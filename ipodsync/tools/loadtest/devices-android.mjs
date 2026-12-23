@@ -3,6 +3,7 @@
 // Started by run-android.ps1 -Driver devices-android.mjs (boots the emulator, installs the APK; its own mock takes --port, so this one uses the next port).
 // Needs FLACie Web published to .pub-dj first (phone-all.sh does it): dotnet publish ../../src/FLACie.Server -c Release -o .pub-dj
 //   node devices-android.mjs --port 8297 --shots <dir>
+//   --pictures: no checks, only pictures of the page in every state and size (4e2, fresh eyes; also run on the old page, for the before)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +42,48 @@ async function cost() {
   for (let i = 0; i < 7; i++) { tapNode(home); await sleep(3000); const a = cpu(); tapNode(dev); await sleep(2500); opens.push(cpu() - a); }
   for (let i = 0; i < 7; i++) { const a = cpu(); sh('input swipe 540 1700 540 700 250'); await sleep(900); sh('input swipe 540 700 540 1700 250'); await sleep(900); scrolls.push(cpu() - a); }
   const mid = (l) => [...l].sort((x, y) => x - y)[l.length >> 1]; return `opening ${mid(opens)} ms (${opens.join(' ')}), a scroll down and up ${mid(scrolls)} ms (${scrolls.join(' ')})`;
+}
+
+/** The page in every state and size, to be looked at; no checks, so it also walks the page as it was before (4e2, 23 Dec). */
+async function pictures(web) {
+  const post = (b) => fetch(`${WEBURL}/api/where`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ kind: 'Phone', durationMs: 180_000, paused: true, context: 'Road trip', ...b }) });
+  const songs = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=8`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
+  const moment = (i) => ({ title: songs[i].Name, artist: songs[i].Artists?.[0] ?? '', itemId: songs[i].Id, queue: songs.map((x) => x.Id), index: i });
+  const size = () => { const m = /Override size: (\d+)x(\d+)/.exec(sh('wm size', { quiet: true })) ?? /(\d+)x(\d+)/.exec(sh('wm size', { quiet: true })); return [Number(m[1]), Number(m[2])]; };
+  const open = async () => { await tapLabel(/^Home$/); await tapLabel(/^Devices$/); await sleep(5000); };
+  const page = async (name, side = false) => {
+    await open();
+    const [a, b] = size(), [W, H] = side ? [b, a] : [a, b];
+    shot(S(`${name}-1`));
+    for (let i = 2; i <= 4; i++) { sh(`input swipe ${W / 2 | 0} ${H * .66 | 0} ${W / 2 | 0} ${H * .24 | 0} 900`); await sleep(1800); shot(S(`${name}-${i}`)); }
+  };
+
+  await open(); shot(S('only-this-idle'));
+  await tapLabel(/^Home$/); await tapLabel(/^Search$/); await tapLabel(/^Songs$/);
+  const row = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000)[1];
+  if (row) tapAt(500, row.cy);
+  for (let i = 0; i < 40; i++) { if (mediaSession().state === 3) break; await sleep(500); }
+  await sleep(12000);
+  key('KEYCODE_MEDIA_PAUSE'); await sleep(2000);
+  await page('only-this');
+  await post({ deviceId: 'laptop-3', device: 'Laptop', kind: 'Computer', positionMs: 42_000, ...moment(4) });
+  await post({ deviceId: 'tablet-9', device: 'Galaxy Tab', positionMs: 65_000, ...moment(6) });
+  await fetch(`${MOCK}/__session?play=song&at=65`);
+  await sleep(12000);
+  await page('several');
+  await open(); if (await tapLabel(/^Chrome/, 900)) { await sleep(2000); shot(S('other-plays-on-top')); }
+  await open(); if (await tapLabel(/^Galaxy Tab/, 900)) { await sleep(2000); shot(S('off-on-top')); }
+  await post({ deviceId: 'tablet-long', device: 'The tablet that lies on the kitchen table beside the radio', positionMs: 30_000, ...moment(2), title: 'A song whose name goes on for so long that no phone can show all of it on one line' });
+  await sleep(12000);
+  for (const [name, wm, dpi, font, turn] of [['normal', '', 0, 1, 0], ['small', '720x1280', 360, 1, 0], ['text13', '', 0, 1.3, 0], ['side', '', 0, 1, 1], ['tablet', '1600x2560', 320, 1, 0], ['wide', '2560x1600', 320, 1, 0]]) {
+    normal(); sh(`settings put system accelerometer_rotation 0; settings put system user_rotation ${turn}; settings put system font_scale ${font}`, { quiet: true });
+    if (wm) sh(`wm size ${wm}; wm density ${dpi}`, { quiet: true });
+    await sleep(5000);
+    await page(name, turn === 1);
+    if (name === 'normal' || name === 'small') { await open(); if (await tapLabel(/^The tablet that lies/, 300)) { await sleep(2000); shot(S(`${name}-long-on-top`)); } }
+  }
+  sh('settings put system user_rotation 0', { quiet: true }); normal();
+  web.kill('SIGKILL');
 }
 
 /** Very long names on every size (a small phone, big text, a tablet), then FLACie Web gone while the page is opened again (4e2). */
@@ -103,6 +146,7 @@ async function main() {
   // 3. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
   await signIn(`http://10.0.2.2:${PORT}`);   // (typed by hand here before, a half typed address went on and the walk never got in: 23 Dec)
   await sleep(15000);   // the library and the account sync (FLACie Web's address)
+  if (process.argv.includes('--pictures')) { await pictures(web); stopAll(); process.exit(0); }
   // no other device has ever been here: the page says so instead of an empty list (4e2, part 5)
   await tapLabel(/^Devices$/); const alone = await waitUi((n) => n.some((x) => /Only this phone so far/.test(label(x))), 25000, 1500);
   check('only this phone: the page says so', !!alone?.some((x) => /Only this phone so far/.test(label(x))), labels().slice(0, 20).join(' | ')); shot(S('android-devices-only-this'));

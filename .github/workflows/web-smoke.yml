@@ -106,4 +106,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Phone unit tests
         run: |
-          chmod +x gradlew; ./gradlew :app:testDebugUnitTest 2>&1 | tee /tmp/phone.txt | tail -60; code=${PIPESTATUS[0]}; grep -E "FAILED$|^e: |What went wrong" /tmp/phone.txt | head -10 | sed 's/^/::error title=phone::/' || true; exit $code
+          chmod +x gradlew; ./gradlew :app:testDebugUnitTest 2>&1 | tee /tmp/phone.txt | tail -60; code=${PIPESTATUS[0]}; awk '/FAILED$/{t=$0; getline; print t " ¦ " $0; next} /^e: |What went wrong/' /tmp/phone.txt | head -10 | sed 's/^/::error title=phone::/' || true; exit $code

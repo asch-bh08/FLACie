@@ -25,7 +25,8 @@ internal fun SheetItem.under(group: String) = SheetItem(label, glyph, selected, 
 /** The song menu, short first (4d7, picked 23 Dec: C): which rows are the everyday ones, and the order of the rest behind [MORE], as the web's SongMenu.razor. */
 internal object SongMenuShort {
     const val MORE = "More for this song"
-    const val WHAT = "Save, radio, rate, the DJ, info"
+    /** What is behind [MORE], in a few words: the DJ only where [rest] has it. */
+    fun what(rest: List<SheetItem>) = if (rest.any { it.label.startsWith("The DJ") }) "Save, radio, rate, the DJ, info" else "Save, radio, rate, info"
     val EVERYDAY = listOf("Go to artist", "Go to album", "Share")
     /** Those of [rows], one list with no headings in it. */
     fun everyday(rows: List<SheetItem>): List<SheetItem> = rows.filter { it.label in EVERYDAY }.map { it.named(it.label) }

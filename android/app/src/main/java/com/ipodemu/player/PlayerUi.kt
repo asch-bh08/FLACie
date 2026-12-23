@@ -792,6 +792,9 @@ fun TrackRow(
                     .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
+                val timed = t.durationMs > 0 && showTime && timeRoom && showMenu
+                // (the tags and the time keep their gap on a full page too, whose taps bring their own room: on a tablet they stood against each other, 23 Dec)
+                if (!narrow || timed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
                     // search is one catalog (owner, 11 Dec): a row marked "…" has no "Jellyfin" chip
@@ -801,7 +804,8 @@ fun TrackRow(
                     if (!narrow && !owned) SourceBadge(t.source)
                 }
                 // times are DM Mono in design I, so the columns of digits line up
-                if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
+                if (timed) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
+                }
                 // no "+" on the row since 21 Dec (owner, 3l2: "mockup verison"): adding to a playlist is in the ⋯ sheet
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -818,9 +822,11 @@ fun TrackRow(
             KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
             // search rows say what they are first ("Song · …"), as on the web (owner, 7 Nov: "…")
             // too long for the row even a little smaller: the album goes whole and the artist stays (owner, 7 Dec: artist names were cut with "…")
-            var dropAlbum by remember(t.path, kind) { mutableStateOf(false) }
+            // (asked again when the row gets another width: a phone unfolded or turned kept the album away from the rows it had shown small, 23 Dec)
+            val rowWidth = RowRoom.width(room, cfg.screenWidthDp)
+            var dropAlbum by remember(t.path, kind, rowWidth, cfg.fontScale) { mutableStateOf(false) }
             val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
-            val tooLong = remember(t.path, kind) { { dropAlbum = true } }
+            val tooLong = remember(t.path, kind, rowWidth, cfg.fontScale) { { dropAlbum = true } }
             val lead = look != null && narrow && Tweaks.badges
             if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
             else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -906,7 +912,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
     if (t.isMusic && t.album.isNotEmpty()) items += SheetItem("Go to album", Glyph.ALBUM, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
     // the mockup's last two rows (owner, 21 Dec, 3l5), as on the web: a radio from this song's artist, and what the file is
-    if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Start a radio from this", Glyph.RADIO, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.RadioStation(t.albumArtist.ifEmpty { t.artist })) }
+    if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Start a radio from this", Glyph.RADIO, group = G.GO_TO) { startRadio(app, com.ipodemu.library.primaryArtist(t.albumArtist.ifEmpty { t.artist }), t.title) }
     items += SheetItem("Song info", Glyph.INFO, group = G.GO_TO) { nav.sheet = songInfoSheet(t) }
     if (t.isMusic) items += SheetItem("Share", Glyph.SHARE, group = G.SHARE_AND_SAVE) { shareTrack(app, t) }
     if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
@@ -934,7 +940,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
     nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", classic = classic).also { s ->
         s.bar = SongMenuShort.bar(extra)
-        s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.WHAT) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
+        s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.what(rest)) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
     }
 }
 
@@ -951,7 +957,7 @@ private fun trackMoreSheet(app: App, nav: PlayerNav, t: Track): SheetSpec {
     if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ, group = SongMenuGroups.FOR_YOU) { nav.sheet = djSongSheet(app, t) }
     if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD, group = SongMenuGroups.MORE) { nav.sheet = hiResAsk(app, t) }
     if (RemixUi.available(app, t)) items += SheetItem("Make a version", Glyph.EQ, group = SongMenuGroups.MORE) { RemixUi.open(app, nav, t) }
-    if (t.isMusic) items += SheetItem("Fix the match…", Glyph.INFO, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
+    if (t.isMusic) items += SheetItem("Fix the match…", Glyph.SEARCH, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
     return SheetSpec(t.title, "More", items)
 }
 
@@ -2376,7 +2382,6 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistLook provides look, LocalNoHearts provides (d.kind == DetailKind.FAVORITES)) {
     // albums and artists in their cover's colours too, as playlists (owner, 15 Dec: "…")
     CoverColouredIf(LocalStyle.current.modern, art) {
-    Column(Modifier.fillMaxSize()) {
         val heroPage = LocalStyle.current.modern && (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || listLook)
         // 0z, option C (owner, 13 Dec: "…"; 12 Dec: "…"): an album, an artist
         // or a playlist with songs is one full page on an upright phone, its cover edge to edge and a sticky bar of its own instead of the top bar.
@@ -2385,6 +2390,11 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         val fullPage = LocalStyle.current.modern && !DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat()) &&
             (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || ((d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || d.kind == DetailKind.FAVORITES) && Looks.on("playlist"))) &&   // favourites: the new playlist page too (1b7)
             !(tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty())
+        // side by side on a wide screen: the covers lie across the top of an album or a playlist, behind the bar and both columns (4a5)
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        if (!fullPage && LocalStyle.current.modern && DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat()) && FullPage.roomy(cfgD.screenWidthDp.toFloat()))
+            CoverBand(bandCovers(d.kind, art, tracks, listLook), FullPage.bandHeight(cfgD.screenHeightDp.toFloat()).dp) { 0 }
+        Column(Modifier.fillMaxSize()) {
         if (!fullPage) TopBar(if (heroPage) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) {
             // an emptied playlist keeps its Play / Rename / Delete buttons (the only way to rename or delete it from its own page)
@@ -2412,7 +2422,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             } else if (wide) {
                 if (d.kind == DetailKind.FAVORITES && look != null) PageCover(art, Color(look.colours.main)) { 0 }   // the room is there: the big cover behind both columns (4e0)
                 Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.width(DetailFit.sideWidth(this@BoxWithConstraints.maxWidth.value).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.width(DetailFit.sideWidth(this@BoxWithConstraints.maxWidth.value, FullPage.big(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat())).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
                         if (d.kind == DetailKind.ARTIST) ArtistAlbums(title, tracks, nav)
                     }
@@ -2428,6 +2438,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                 })
             }
         }
+    }
     }
     }
     }
@@ -2498,7 +2509,7 @@ private fun DetailFullPage(
     val more = listOfNotNull(
         // the DJ on this playlist, its word says its state (in More as on the web, 3j9); keeping new songs is in Save offline
         if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
-        if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { nav.push(Screen.RadioStation(radioFrom)) } else null,
+        if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, radioFrom, title) } else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
@@ -2512,6 +2523,7 @@ private fun DetailFullPage(
         art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) },
         // an album's cover, and a playlist's (its four-cover square or its one cover), land the cover flying in from the card that opened them (3c8)
         actions, more, round = kind == DetailKind.ARTIST, liked = kind == DetailKind.FAVORITES, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
+        band = bandCovers(kind, art, tracks, listLook), roomier = kind == DetailKind.ALBUM || isList,
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
@@ -2522,6 +2534,13 @@ private fun DetailFullPage(
         SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } },
             missing = missing, missingBefore = missingBefore, footer = recs, cascade = cascade, header = header, listState = state)
     }
+}
+
+/** The covers that lie across the top of a page (4a5): an album's one, a playlist's one or four; none for an artist or Liked songs. */
+internal fun bandCovers(kind: DetailKind, art: String?, tracks: List<Track>, listLook: Boolean): List<String> = when {
+    kind == DetailKind.ALBUM -> listOfNotNull(art)
+    listLook && (kind == DetailKind.USER || kind == DetailKind.FOLDER) -> com.ipodemu.library.SearchLayout.listCovers(tracks).ifEmpty { listOfNotNull(art) }
+    else -> emptyList()
 }
 
 /** The artist's albums as a sideways row of covers, as the web artist page's Albums grid (parity list 1j: the phone's page was only songs). */
@@ -2731,15 +2750,17 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // on its side the cover is small, so Play and Shuffle are on the first screen; the title stays under 50 sp as drawn (DetailFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
         val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+        // a tablet's side column has room for more (4a4)
+        val big = FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat()) && kind != "Artist" && kind != "Liked songs"
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.62f, (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
         // Liked songs has the heart for a cover, never other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0; the web's .liked-cover)
         else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedHeart(Modifier.fillMaxSize()) }
         // the cover tapped on a card flies onto this one (pick 2B)
-        else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
+        else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(if (big) .86f else .7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 3)
+            SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, big), maxLines = 3)
             // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
             val artistName = remember(tracks, kind) { if (kind == "Album") tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
             if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2,
@@ -2856,7 +2877,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         Column(Modifier.fillMaxWidth().entranceRise(since, 0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val wide = cardW >= 520.dp
             // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
-            val side = when { wide -> 180.dp; cardW < 255.dp -> minOf(cardW, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
+            val big = isList && FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())   // a tablet (4a4)
+            val side = when { big -> minOf(cardW, 240.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
             // Shuffle alone (Favourites) is a whole row across the card under the cover, not a slot in the name's column (owner, 4 Dec)
             val onlyShuffle = !isList && !(playlistId != null && djKey != null && app.player.djAvailable)
@@ -2870,7 +2892,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     }
                 } else ArtImage(art, Modifier.size(side).coverShadow(12.dp, 14.dp), corner = 16.dp)
                 Column(Modifier.widthIn(min = 150.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KitTxt(title, KitStyle.BODY, ipod = if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
+                    KitTxt(title, KitStyle.BODY, ipod = if (big) (if (title.length > 24) 24f else 32f) else if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
                     KindFacts(kind, "")
                     if (tracks.isNotEmpty()) {
                         IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) },
@@ -4593,13 +4615,16 @@ fun musicBrainzSheet(app: App, nav: PlayerNav, t: Track) {
     own = SheetSpec("MusicBrainz", chosen.title + " - " + chosen.artist + (if (chosen.album.isNotEmpty()) " (" + chosen.album + ")" else ""), items); nav.sheet = own
 }
 
+/** Why nothing came: no connection here, or [who] is down or busy (in flight mode it blamed MusicBrainz, 23 Dec, 4d7). */
+internal fun noAnswer(who: String, online: Boolean) = if (online) "$who did not answer. Try again in a minute." else "No connection. Try again when this phone is online."
+
 /** The pictures the Cover Art Archive has for the match, to pick one, as on the web. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun mbCovers(app: App, nav: PlayerNav, t: Track, chosen: com.ipodemu.library.mb.MbChoice) {
     val waiting = SheetSpec("Choose a cover", "Looking for pictures…", emptyList()); nav.sheet = waiting
     app.mb.covers(chosen) { found ->
         if (nav.sheet !== waiting) return@covers   // closed or gone back meanwhile
-        nav.sheet = if (found.isNullOrEmpty()) SheetSpec("Choose a cover", null, listOf(SheetItem(if (found == null) "The Cover Art Archive did not answer. Try again in a minute." else "The Cover Art Archive has no pictures for this release.", Glyph.CLOSE) { }))
+        nav.sheet = if (found.isNullOrEmpty()) SheetSpec("Choose a cover", null, listOf(SheetItem(if (found == null) noAnswer("The Cover Art Archive", app.player.online()) else "The Cover Art Archive has no pictures for this release.", Glyph.CLOSE) { }))
         else SheetSpec("Choose a cover", "From the Cover Art Archive. It changes the cover in FLACie only, never your files.", emptyList(), body = { c ->
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 found.forEach { (img, small) ->
@@ -4623,7 +4648,7 @@ private fun mbSearch(app: App, nav: PlayerNav, t: Track) {
     app.mb.search(t) { ranked ->
         if (nav.sheet !== waiting) return@search   // closed or gone back meanwhile: the answer never opens over something else
         val items = ArrayList<SheetItem>()
-        if (ranked == null) items += SheetItem("MusicBrainz did not answer. Try again in a minute.", Glyph.CLOSE) { }
+        if (ranked == null) items += SheetItem(noAnswer("MusicBrainz", app.player.online()), Glyph.CLOSE) { }
         else if (ranked.isEmpty()) items += SheetItem("MusicBrainz knows nothing like this song.", Glyph.CLOSE) { }
         else for ((c, score) in ranked) items += SheetItem("${score.toInt()}%  ${c.title} - ${c.artist}" + (if (c.album.isNotEmpty()) " (${c.album})" else "") + (c.year?.let { "  $it" } ?: ""), Glyph.NOTE) {
             app.mb.overlay.set(app.mb.keyOf(t), c); app.ui.say("Matched: ${c.title}")

@@ -97,6 +97,7 @@ Counted from what is sent, a queue of 200 songs and 17 songs an hour; not measur
 | Next to sound | 115 ms | 144 ms: slower, one round |
 | Go to Settings, its own top on the screen | 111 ms | 233 ms: slower |
 
+- An artist or album is looked up in one index per library now, not by going through all of them. Search at 30,000 songs, "more around the hits", worked out at every draw: 2.4 ms before, **0.2 ms** now (`SearchDrawSpeedTests`, best of 5 on the NUC).
 - "Go to" used to be timed to the new address, which comes while the old page is still on the screen. It now waits for the new page's own top; Library and Settings above are timed that way.
 - Settings, taken apart over 5 goes: the page is in after 40 to 144 ms, on the screen after 99 to 245. Most of the rest is the browser's picture of the old page for the slide (72 to 109 ms without a graphics card).
 

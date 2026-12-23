@@ -2,7 +2,7 @@
 @attribute [Authorize]
 @inherits UserComponent
 @inject IDownloads Downloads
-@{ var g = Lib.Albums.FirstOrDefault(a => string.Equals(a.Tracks[0].AlbumKey, Uri.UnescapeDataString(Key), StringComparison.OrdinalIgnoreCase)); }
+@{ var g = Lib.AlbumOf(Uri.UnescapeDataString(Key)); }
 @if (g is null)
 {
     @if (Session.Loading) { <Skeleton Label="Loading…" /> } else { <EmptyState Glyph="albums" Line="This album isn't in your library."><a class="btn" href="/albums">All albums</a></EmptyState> }
@@ -44,7 +44,7 @@ else
         var key = Uri.UnescapeDataString(Key);
         if (listedFor == key) return;
         listedFor = key; listed = null;
-        var g = Lib.Albums.FirstOrDefault(a => string.Equals(a.Tracks[0].AlbumKey, key, StringComparison.OrdinalIgnoreCase));
+        var g = Lib.AlbumOf(key);
         if (g is null) return;
         if (!tracklists.TryGetValue(key, out var songs))
         {
@@ -77,7 +77,7 @@ else
     void Fetch(WaitingSong w) => Fetch(w, quiet: false);
     void Fetch(WaitingSong w, bool quiet)
     {
-        Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, Lib.Albums.FirstOrDefault(a => string.Equals(a.Tracks[0].AlbumKey, Uri.UnescapeDataString(Key), StringComparison.OrdinalIgnoreCase))?.Name ?? "", null, 0, 0, 0), kind: quiet ? "Playlist" : "Search");
+        Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, Lib.AlbumOf(Uri.UnescapeDataString(Key))?.Name ?? "", null, 0, 0, 0), kind: quiet ? "Playlist" : "Search");
         if (!quiet) StateHasChanged();
     }
     void FetchAll(IEnumerable<WaitingSong> waiting) { foreach (var w in waiting.Where(w => !w.Failed && w.Status == "Not downloaded yet")) Fetch(w, quiet: true); StateHasChanged(); }
@@ -110,7 +110,7 @@ else
         whole > ts.Count ? $"{ts.Count} of {whole} songs" : $"{ts.Count} {(ts.Count == 1 ? "song" : "songs")}", Length(ts) }.Where(x => x.Length > 0));
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var g = Lib.Albums.FirstOrDefault(a => string.Equals(a.Tracks[0].AlbumKey, Uri.UnescapeDataString(Key), StringComparison.OrdinalIgnoreCase));
+        var g = Lib.AlbumOf(Uri.UnescapeDataString(Key));
         if (g is not null) await Tint(g.ArtKey);
     }
 }

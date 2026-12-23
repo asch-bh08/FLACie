@@ -86,6 +86,12 @@ public sealed class Library
     public IReadOnlyList<Group> BiggestArtists => biggest ??= Artists.OrderByDescending(g => g.Tracks.Count).Take(24).ToArray();
     /// <summary>Every genre by itself (a tag can hold several), the commonest first.</summary>
     public IReadOnlyList<string> GenreNames => genreNames ??= Songs.SelectMany(t => GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key).ToArray();
+    /// <summary>The artist of this name, capitals or not; of two spellings the first.</summary>
+    public Group? ArtistNamed(string name) => (artistByName ??= FirstBy(Artists, g => g.Name, StringComparer.OrdinalIgnoreCase)).GetValueOrDefault(name);
+    /// <summary>The album with this <see cref="Track.AlbumKey"/>. Pages went through every album for it, for each song they drew (3y8, 23 Dec).</summary>
+    public Group? AlbumOf(string albumKey) => (albumByKey ??= FirstBy(Albums, g => g.Tracks[0].AlbumKey, StringComparer.OrdinalIgnoreCase)).GetValueOrDefault(albumKey);
+    static Dictionary<string, Group> FirstBy(IReadOnlyList<Group> groups, Func<Group, string> key, StringComparer how) { var d = new Dictionary<string, Group>(groups.Count, how); foreach (var g in groups) d.TryAdd(key(g), g); return d; }
+    Dictionary<string, Group>? artistByName, albumByKey;
     Group[]? recentAlbums, biggest; Track[]? newest; string[]? genreNames;
 
     /// <summary>Songs matching every word of the query (punctuation-blind), best first.</summary>

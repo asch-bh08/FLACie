@@ -639,12 +639,12 @@ else
                 </ol>
             }
         }
-        else if (Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey) is { } al && t.Album.Length > 0)
+        else if (Lib.AlbumOf(t.AlbumKey) is { } al && t.Album.Length > 0)
         {
             @ListBar("From " + al.Name)
             <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" />
         }
-        @Rest("now", Shown(t), [t, .. !inPlayer ? Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey && t.Album.Length > 0)?.Tracks ?? []
+        @Rest("now", Shown(t), [t, .. !inPlayer ? (t.Album.Length > 0 ? Lib.AlbumOf(t.AlbumKey) : null)?.Tracks ?? []
             : Player.UpNext(FullColumn).Select(x => x.Track).ToList() is { Count: > 0 } next ? next : Player.Autoplay ? Player.AutoplayNext : []])
     </div>;
     // on live radio the song on air is what is playing, with its cover, and the station under it; until one is named (or its cover is found), the station
@@ -691,7 +691,7 @@ else
         gridFor = stamp;
         var rnd = Random.Shared; var picks = new List<Sel>();
         T? OneOf<T>(IReadOnlyList<T> l) => l.Count == 0 ? default : l[rnd.Next(l.Count)];
-        IReadOnlyList<Track> AlbumOf(Track t) => Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t];
+        IReadOnlyList<Track> AlbumOf(Track t) => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t];
         Sel Song(Track t, string kind)
         {
             Func<IReadOnlyList<Track>> songs = () => AlbumOf(t);
@@ -834,7 +834,7 @@ else
     // a pick plays from itself on through the dial's picks; Shuffle shuffles every Quick pick
     List<Orbit.Item> QuickItems(Shelf qp) { var dial = qp.ForDial(); return dial.Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
         () => PlayFull(dial, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t), Shuffle: () => ShuffleFull(qp.Tracks, qp.Title),
-        Songs: () => Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList(); }
+        Songs: () => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList(); }
     // every playlist (no fixed ten: the full ring takes them all, as the phone's, owner 7 Dec)
     List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(40).Select(p =>
     {

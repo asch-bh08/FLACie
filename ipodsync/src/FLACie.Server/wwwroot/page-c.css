@@ -91,3 +91,18 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
   html body .content:has(.az-rail) { padding-right: clamp(16px, 4vw, 44px) !important; }
   html body main.content:has(.az-rail) .tracks { padding-right: 0 !important; }
 }
+
+/* Liked songs: the first song's cover behind the top, as Home's (.home-cover), and its colour running on down the page under the songs (4e0, 4e1) */
+.page-favourites .page-cover { height: clamp(380px, 112vw, 560px); }
+/* (one even shade: words and buttons stand anywhere on it, and read on a white cover too) */
+.page-favourites .page-cover.page-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 56%, transparent)); }
+.page-favourites::before { content: ""; position: absolute; z-index: -2; pointer-events: none; top: calc(-1 * var(--top, 64px)); left: 0; right: 0; height: 130vh;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--np-accent, transparent) 30%, transparent), color-mix(in srgb, var(--np-accent, transparent) 14%, transparent) 60%, transparent); }
+.page-favourites .page-cover ~ .liked-hero { --dim: color-mix(in srgb, var(--ink) 88%, var(--bg)); --ink-2: var(--dim); }
+.page-favourites .page-cover ~ .liked-hero.liked-hero.liked-hero :is(h1, h1 i) { color: var(--ink); }
+@media (min-width: 761px) { .page-favourites .page-cover { height: clamp(420px, 78vh, 760px); } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .page-favourites::before { left: calc(-1 * var(--rail)); } }
+/* its small buttons stand on the picture: the page's ground with the cover's colour in it, so they belong to the Play beside them and read on any cover */
+.page-favourites.page-c .page-buttons .pb-sq { background: color-mix(in srgb, var(--np-accent, var(--accent)) 24%, color-mix(in srgb, var(--bg) 78%, transparent)) content-box; }
+.page-favourites.page-c .page-buttons .pb-sq.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 46%, var(--bg)) content-box; }
+@media (hover: hover) { .page-favourites.page-c .page-buttons .pb-sq:hover { background: color-mix(in srgb, var(--np-accent, var(--accent)) 38%, var(--bg)) content-box; } }

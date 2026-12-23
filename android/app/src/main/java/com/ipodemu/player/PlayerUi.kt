@@ -2394,6 +2394,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             if (fullPage) {
                 DetailFullPage(d.kind, art, title, subtitle, info, tracks, nav, snap, userId, kindLabel, djKey, entrance, listLook, missing, missingBefore, recs, rows, userSongs.second.size)
             } else if (wide) {
+                if (d.kind == DetailKind.FAVORITES && look != null) PageCover(art, Color(look.colours.main), null)   // the room is there: the big cover behind both columns (4e0)
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(DetailFit.sideWidth(this@BoxWithConstraints.maxWidth.value).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
@@ -2483,7 +2484,7 @@ private fun DetailFullPage(
         if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
         if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { nav.push(Screen.RadioStation(radioFrom)) } else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
-    val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
+    val mosaic = remember(tracks, isList) { if (isList) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
         else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }) +
@@ -2494,7 +2495,7 @@ private fun DetailFullPage(
     FullPageScaffold(
         art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) },
         // an album's cover, and a playlist's (its four-cover square or its one cover), land the cover flying in from the card that opened them (3c8)
-        actions, more, round = kind == DetailKind.ARTIST, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
+        actions, more, round = kind == DetailKind.ARTIST, liked = kind == DetailKind.FAVORITES, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
@@ -2718,9 +2719,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.62f).widthIn(max = (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
         // Liked songs has the heart for a cover, never other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0; the web's .liked-cover)
-        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp)).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f), Color(DesignColour.readableOn(LocalScheme.current.accent.toArgb())))
-        }
+        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedHeart(Modifier.fillMaxSize()) }
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2848,7 +2847,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { tracks.mapNotNull { it.artKey }.distinct().take(4) }
-                if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (kind == "Liked songs") LikedHeart(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
+                else if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
                     }

@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -143,13 +144,20 @@ fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier:
 
 /** The header row's small buttons: a faint 40 dp box with no outline, the whole 48 dp takes the tap (4a6). */
 @Composable
-fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
+fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, fill: Color? = null) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(FullPage.BOX_CORNER.dp)
     Box(modifier.lively().size(FullPage.ROUND.dp).semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }
         .clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).clickable(onClick = onClick).padding(((FullPage.ROUND - FullPage.BOX) / 2).dp)
-        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = FullPage.BOX_FILL)).focusRing(shape),
+        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else fill ?: sc.onBg.copy(alpha = FullPage.BOX_FILL)).focusRing(shape),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
+}
+
+/** Liked songs has the heart for a cover, never its songs' covers, so it never looks like a playlist (3m0; the web's .liked-cover). */
+@Composable
+internal fun LikedHeart(modifier: Modifier) {
+    val accent = LocalScheme.current.accent
+    Box(modifier.background(accent), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f), Color(DesignColour.readableOn(accent.toArgb()))) }
 }
 
 /** The set's chip: 32 dp high, as wide as its word (it wraps rather than cut), in a 48 dp tap. */
@@ -175,7 +183,7 @@ fun PageChip(text: String, on: Boolean, onClick: () -> Unit, icon: Glyph? = null
 @Composable
 internal fun FullPageScaffold(
     art: String?, title: String, kind: String, nav: PlayerNav, since: Long, playFill: Color, playInk: Color, onPlay: () -> Unit,
-    actions: List<PageAction>, more: List<SheetItem>, coverMod: Modifier = Modifier, mosaic: List<String> = emptyList(), round: Boolean = false,
+    actions: List<PageAction>, more: List<SheetItem>, coverMod: Modifier = Modifier, mosaic: List<String> = emptyList(), round: Boolean = false, liked: Boolean = false,
     under: @Composable ColumnScope.() -> Unit, after: (@Composable () -> Unit)? = null,
     list: @Composable (header: @Composable () -> Unit, state: LazyListState) -> Unit,
 ) {
@@ -189,6 +197,9 @@ internal fun FullPageScaffold(
         val coverDp = heroDp + FullPage.BAR_H   // the sticky bar comes in once the cover row has gone up under it
         val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
         val state = rememberLazyListState()
+        // Liked songs: the first song's cover behind the top, its colour down the page, and the small buttons on a ground with that colour in it (4e0, 4e1)
+        if (liked) PageCover(art, playFill, state)
+        val box = if (liked && art != null) playFill.copy(alpha = .24f).compositeOver(Palette.bg.copy(alpha = .78f)) else null
         val header: @Composable () -> Unit = {
             Column {
                 // room for the bar's Back and ⋯, which float over the top of the page
@@ -204,7 +215,8 @@ internal fun FullPageScaffold(
                     Box(fade.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
                         // a playlist of many albums: four of their covers, as the web's mosaic
                         // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
-                        if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
+                        if (liked) LikedHeart(Modifier.fillMaxSize())
+                        else if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
                             for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
                         } else ArtImage(art, Modifier.fillMaxSize().then(coverMod), corner = 0.dp, full = true)
                     }
@@ -222,11 +234,11 @@ internal fun FullPageScaffold(
                     row.forEachIndexed { i, a ->
                         Box(Modifier.landsButton(since, i)) {
                             if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
-                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on)
+                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on, fill = box)
                         }
                     }
                     Box(Modifier.landsButton(since, row.size)) {
-                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
+                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, fill = box)
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     PlaySquare(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1))

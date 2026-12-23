@@ -112,6 +112,11 @@ await cli(async () => {
         await live('/albums'); const albums = await p.locator('main a[href^="/album/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))].slice(0, 4));
         for (const a of albums) { await live(a); await p.getByRole('button', { name: /^More for / }).first().click(); await p.getByRole('menuitem', { name: 'Add to playlist' }).first().click(); await p.getByRole('menuitem', { name: 'Add to Late Night Drive' }).click(); await p.waitForTimeout(400); }
       }
+      if (page === '/favorites') {   // nobody has liked anything here: six songs of different albums, or the page shows none of what it is about (4e1)
+        const ws = p.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 15000 }).catch(() => null); await p.goto('/songs'); await ws; await p.waitForTimeout(1200);
+        const heart = p.locator('.track button[aria-label="Add to liked songs"]'); await heart.first().waitFor({ timeout: 20000 });
+        for (let i = 0; i < 6; i++) { await heart.nth(i).click(); await p.waitForTimeout(350); } await p.waitForTimeout(1500);
+      }
       const r = await p.goto(at, { waitUntil: 'load' });
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });

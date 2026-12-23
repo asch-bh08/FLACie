@@ -435,11 +435,15 @@
     if (!parent.isConnected) return;
     const g = node.cloneNode(true);
     for (const el of [g, ...g.querySelectorAll("[id], [data-testid]")]) { el.removeAttribute("id"); el.removeAttribute("data-testid"); }
-    g.classList.remove("grow-from-tap");   // (its opening, which would play once more over the closing)
+    // closed while it still grows, it turns back from where it is: it jumped to its full size and folded up from there (3f7, 23 Dec)
+    const grown = performance.now() - (node.__popAt ?? -1e9), back = grown < 380 && g.classList.contains("grow-from-tap");
+    if (!back) g.classList.remove("grow-from-tap");   // (its opening, which would play once more over the closing)
     g.classList.add("m-ghost"); g.setAttribute("aria-hidden", "true"); g.inert = true;
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();
-    g.addEventListener("animationend", done, { once: true });
+    const a = back && g.getAnimations().find(x => x.animationName === "k-from-tap");
+    if (a) { a.currentTime = grown; a.playbackRate = -1.5; a.finished.then(done, done); }
+    else g.addEventListener("animationend", done, { once: true });
     setTimeout(done, 260);
   };
 
@@ -545,7 +549,7 @@
       if (anyMorph) { const e = t.nodeType === 1 ? t : t.parentElement, dm = e && e.isConnected ? e.closest(".dl-morph") : null; if (dm) morphs.add(dm); }
       if (m.type === "attributes" && m.attributeName === "aria-label" && t.nodeType === 1 && LIKED.test(t.getAttribute("aria-label") || "") && UNLIKED.test(m.oldValue || "") && !t.closest(".np")) hearts.push(t);
       if (m.type === "childList") {
-        for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && !n.classList.contains("m-pill") && n.matches(POP)) pops.push(n);
+        for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && !n.classList.contains("m-pill") && n.matches(POP)) { n.__popAt = performance.now(); pops.push(n); }
         for (const n of m.removedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && n.matches(POP) && ![...m.addedNodes].some(a => a.nodeType === 1 && a.matches(POP))) popOut(n, t, m.nextSibling);
         const svg = t.nodeType === 1 ? (t.closest ? t.closest("svg") : null) : null;
         if (svg && svg.parentElement && svg.parentElement.closest(ICON)) svgs.add(svg);

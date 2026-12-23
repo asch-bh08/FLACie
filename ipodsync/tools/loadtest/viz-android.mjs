@@ -141,6 +141,13 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     if (!b) continue;
     tapAt(Math.round(W * .35), b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
     u = await dumpSure(); const v = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
+    // 4d6: the breathing cover's switch is whole at the top of the wall, with big text too
+    for (const f of dp === 320 ? ['1.0', '1.3'] : ['1.0']) {
+      if (f !== '1.0') { sh(`settings put system font_scale ${f}`, { quiet: true }); await sleep(3500); }
+      const m = breathing(await dumpSure()); snapAt(`w${dp}-switch-${f}`);
+      check(`${dp}, text ${f}: the breathing cover's switch is whole`, !!m && m.x1 >= 0 && m.x2 <= W && m.h >= 100, m ? `${m.x1}-${m.x2} of ${W}, ${m.h} high` : 'not there');
+      if (f !== '1.0') { sh('settings put system font_scale 1.0', { quiet: true }); await sleep(3500); }
+    }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
     for (let i = 0; i < 9; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
     u = await dumpSure(); snapAt(`w${dp}-wall`);
@@ -161,5 +168,24 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     if (loud) { key('KEYCODE_BACK'); await sleep(1200); }
   }
   sh('wm size reset', { quiet: true }); await sleep(1500);
+}
+// 4d6: switched off, the open one has no cover behind it, and it is still off after FLACie was closed (a kept choice), then on again
+{
+  const wall = async () => {
+    for (let i = 0; i < 3 && isNp(await dumpSure()); i++) { const c = (await dumpSure()).find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else break; await sleep(1500); }
+    const b = hideBtn(await dumpSure()); if (!b) return null;
+    tapAt(420, b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
+    const v = (await dumpSure()).find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
+    for (let i = 0; i < 4 && !breathing(await dumpSure()); i++) { sh('input swipe 540 500 540 1250 400'); await sleep(1000); }
+    return breathing(await dumpSure());
+  };
+  let m = await wall(); if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); }
+  check('the breathing cover switches off', !!m && /off$/.test(label(m)));
+  const r = tile(await dumpSure(), 'Ribbons'); if (r) { tapNode(r); await sleep(2500); } check('Ribbons opens without the cover behind it', !!at(await dumpSure(), 'Ribbons')); snapAt('10-ribbons-no-cover');
+  await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
+  if (!hideBtn(await dumpSure())) await playSong(0);
+  m = await wall(); snapAt('11-still-off'); check('it is still off after FLACie was closed', !!m && /off$/.test(label(m)));
+  if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); } check('and switches on again', !!m && /on$/.test(label(m)));
 }
 done();

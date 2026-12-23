@@ -1,21 +1,39 @@
 package com.ipodemu.player
 
+import com.ipodemu.App
+import com.ipodemu.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
-/** The breathing cover as a switch (4d6): behind every picture of the sound while it is on, and a page kept from before opens sensibly. */
+/** 4d6: the breathing cover is a switch over the visualisers, on unless switched off; the choice is kept, and one saved before it was a switch leaves it on. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class VizCoverTest {
-    @Test fun behindEveryGraphButTheOnesWithTheCoverOrNoPicture() {
-        val without = infoGraphs(320, 2).map { it.first }.filterNot { VizCover.behind(it, true) }
-        assertEquals(listOf("halo", "rate"), without)
-        assertTrue(infoGraphs(320, 2).none { VizCover.behind(it.first, false) })
-        assertFalse(VizCover.behind("breathe", true))   // car mode's own: never the cover behind the cover
+    private val prefs get() = (RuntimeEnvironment.getApplication() as App).prefs
+
+    @Test fun onAtFirstAndTheChoiceIsKept() {
+        assertTrue(prefs.vizCover)
+        try {
+            VizCover.set(prefs, false); assertFalse(VizCover.on(prefs))
+            assertFalse(Prefs(RuntimeEnvironment.getApplication()).vizCover)   // read afresh, as after a restart
+        } finally { VizCover.set(prefs, true) }
     }
 
-    @Test fun aPageLeftOnTheBreathingCoverOpensOnTheWall() {
-        assertNull(VizPick("breathe", true).graph); assertNull(VizPick(null, true).graph); assertEquals("dust", VizPick("dust", true).graph)
+    @Test fun behindEveryOtherOneButTheTwoThatCannotHaveIt() {
+        val all = infoGraphs(0, 2).map { it.first }
+        assertEquals(setOf("halo", "rate"), all.filterNot { VizCover.behind(it, true) }.toSet())
+        assertTrue(all.none { VizCover.behind(it, false) })
+    }
+
+    @Test fun aPageSavedOnTheOldBreathingCoverOpensTheWall() {
+        assertNull(VizCover.opened("breathe")); assertEquals("ribbons", VizCover.opened("ribbons"))
+        assertFalse(infoGraphs(0, 2).any { it.first == "breathe" })
     }
 }

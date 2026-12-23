@@ -73,3 +73,25 @@ test('a menu that is still opening already takes a press', async ({ page }) => {
   expect(await page.evaluate(() => [(window as any).__moving, (window as any).__hit]), 'still growing, and the row is what was pressed').toEqual([true, true]);
   await expect(sheet).toHaveCount(0);
 });
+
+test('a menu closed while it still opens turns back from where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await album(page);
+  // Escape about 90 ms after it came; its size is read each frame, as drawn, from the last one before it closed to the end
+  await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = [];
+    new MutationObserver((_, o) => { const m = document.querySelector('.song-sheet:not(.m-ghost)'); if (!m) return; o.disconnect();
+      let sent = false; const t0 = performance.now(), size = (e: Element) => { const s = getComputedStyle(e).scale; return s === 'none' ? 1 : parseFloat(s); };
+      const step = () => { const now = document.querySelector('.song-sheet:not(.m-ghost)'), ghost = document.querySelector('.song-sheet.m-ghost');
+        if (now) w.__before = size(now); else if (ghost) w.__after.push(size(ghost));
+        if (!sent && performance.now() - t0 > 90) { sent = true; w.__sentAt = now && size(now); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+        if (performance.now() - t0 < 1500) requestAnimationFrame(step); else w.__done = true; };
+      step(); }).observe(document.body, { childList: true, subtree: true }); });
+  await page.locator('.tracks button[aria-label^="More for"]').first().click();
+  await page.waitForFunction(() => (window as any).__done);
+  const { before, after } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[] }));
+  console.log('TURN', before, JSON.stringify(after));
+  expect(before, 'it was still growing').toBeLessThan(.999); expect(after.length).toBeGreaterThan(1);
+  expect(Math.max(...after), 'never bigger than it had got').toBeLessThan(before + .06);
+  expect(after.at(-1)!, 'and small again at the end').toBeLessThan(after[0]);
+  await expect(page.locator('.song-sheet')).toHaveCount(0);
+});

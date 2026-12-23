@@ -6,7 +6,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
-- [ ] **4e7** (owner, 23 Dec ~15:02): So: Only the NUC and hs-1 work; the gaming and streaming PCs rest
 - [ ] **4e6** (owner, 23 Dec ~13:01): So: Burn a CD that plays in the car: where the page is, the right settings, and the owner's 80s and 90s favourites on one 80 minute disc or two
 - [ ] **4e5** (owner, 23 Dec ~12:58): So: Hub, Picks: the ten earlier Library versions go away, the Library is answered (a mix of K and O); answering one of two linked picks closes the other
 - [ ] **4e4** (owner, 23 Dec ~12:50): So: Hub, the bars per part: a percentage of how far everything in it is; a half done task counts for half

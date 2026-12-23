@@ -22,7 +22,7 @@
         @Tile("/playlists", "playlists", listArt, "Playlists", Count(playlists.Count, "playlist"))
         @* what came in lately, newest first (plan D7, 13 Dec) *@
         @Tile("/songs?sort=new", "plus", newArt, "New songs", $"{newCount} added")
-        @Tile("/all/mixes", "songs", mixArt, "Mixes", "Made for you each day")
+        @Tile("/all/mixes", "songs", mixArt, "Mixes", "New each day")
         @Tile("/recent", "play", recentArt, "Recently played", Count(FLACie.Core.RecentPlays.Entries(Session.History).Count, "song"))
         @* it was only in the profile menu and the side menu (3r8); Radio has its own part below *@
         @if (AppHost.Server) { @Tile("/import", "import", null, "Import music", "Playlist links and files", test: "lib-import") }
@@ -123,7 +123,7 @@
     RenderFragment Shelf(FLACie.Core.Playlist p, bool shared) => __builder =>
     {
         var art = Session.Resolve(p.Entries.Take(24)).Where(t => t.ArtKey is not null).DistinctBy(t => t.ArtKey).Take(4).Select(t => t.ArtKey).ToList();
-        <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)">
+        <a class="card lib-cover" title="@p.Name" href="/playlist/@Uri.EscapeDataString(p.Id)">
             <span class="@(shared ? "pl-shared-cover" : "lib-cover-pic")">
                 @if (art.Count == 4) { <span class="lib-mosaic">@foreach (var a in art) { <Cover ArtKey="@a" Class="square" /> }</span> } else { <Cover ArtKey="@art.FirstOrDefault()" Class="square" /> }
                 @if (shared) { <span class="k-tag pl-shared-tag">Shared</span> }

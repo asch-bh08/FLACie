@@ -29,6 +29,7 @@ const look = (page: Page) => page.evaluate(() => {
   const small = lead ? [...lead.children].slice(1).map((c) => box(c.querySelector('.lib-cover-pic')!)) : [];
   return { holes, cut, side: document.documentElement.scrollWidth - innerWidth, liked: Math.round(liked.height), beside: liked.right <= yours.left, level: Math.round(liked.bottom - yours.bottom),
     pics: all('.lib-pic').length, icons: all('.lib-tile .lib-glyph').length, big: lead ? Math.round(box(lead.children[0]).width) : 0, bigH: lead ? Math.round(box(lead.children[0]).height) : 0, small: small.map((b) => Math.round(b.width)), rows: new Set(small.map((b) => Math.round(b.top))).size,
+    gap: lead ? Math.round(box(lead).right - Math.max(...[...lead.children].map((c) => box(c).right))) : 0, foot: lead ? Math.round(Math.max(...[...lead.children].slice(1).map((c) => box(c).bottom)) - box(lead.children[0]).bottom) : 0,
     square: small.every((b) => Math.abs(b.width - b.height) < 2), ends: Math.round(box(document.querySelector('.lib-section')!).bottom - box(document.querySelector('.lib-top')!).top) };
 });
 
@@ -40,8 +41,8 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
     if (a.holes.length) bad.push(at + 'holes ' + a.holes); if (a.cut.length) bad.push(at + 'cut ' + a.cut); if (a.side > 0) bad.push(at + 'sideways ' + a.side);
     // the name of Liked songs is read on any cover: the dark shade lies over the covers, not under them
     if (!await page.evaluate(() => { const c = document.querySelector('.lib-liked-covers')!, z = getComputedStyle(c, '::after').zIndex; return z !== 'auto' && Number(z) > 0; })) bad.push(at + 'the shade is under the covers');
-    if (a.pics !== 7) bad.push(at + a.pics + ' covers'); if (a.rows !== 2 || !a.square) bad.push(at + 'the small ones ' + a.rows);
-    if (a.big < a.small[0] * 1.9 || (w > 760 ? Math.abs(a.bigH - a.big) > 2 : a.bigH < a.big || a.big > w * .66)) bad.push(at + `the big one ${a.big}x${a.bigH}`);
+    if (a.pics !== 7) bad.push(at + a.pics + ' covers'); if (a.rows !== 2 || !a.square) bad.push(at + 'the small ones ' + a.rows); if (a.gap > 2) bad.push(at + `${a.gap} px empty beside the playlists`); if (Math.abs(a.foot) > 24) bad.push(at + `the big one ends ${a.foot} px from the small ones`);
+    if (a.big < a.small[0] * 1.9 || (w > 760 ? a.big < a.bigH - 64 : a.bigH < a.big || a.big > w * .66)) bad.push(at + `the big one ${a.big}x${a.bigH}`);
     if (w >= 1280 ? !a.beside || Math.abs(a.level) > 1 || a.liked > (w > 1600 ? 215 : 190) : a.beside || a.liked > 150) bad.push(at + `Liked songs ${a.liked} high, ${a.level}`);
   }
   expect(bad.join('\n')).toBe('');

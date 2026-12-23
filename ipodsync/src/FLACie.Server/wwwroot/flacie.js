@@ -293,6 +293,7 @@ window.flacie = (() => {
     const b = audio.buffered, end = b.length ? b.end(b.length - 1) : 0;
     if (end !== liveCame) { liveCame = end; liveCameAt = performance.now(); }
     if (audio.currentTime > 0.5) livePos = audio.currentTime;
+    if (!liveHolding && livePlayed && audio.currentTime > 3) liveTries = 0;   // it plays: the next drop is taken up at once again
   };
   for (const e of ["progress", "timeupdate", "waiting"]) audio.addEventListener(e, liveComing);
   let liveTries = 0, liveTimer = 0, livePausedAt = 0, liveStall = 0, livePlayed = false;

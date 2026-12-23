@@ -70,9 +70,8 @@ else
                         <button type="button" class="htri-tile @(sel?.Key == p.Key ? "on" : "")" @key="p.Key" aria-pressed="@(sel?.Key == p.Key ? "true" : "false")" @onclick="() => Select(p)"
                                 data-warm="@p.Warm" aria-label="@(p.Kind + ": " + p.Title + (p.Sub.Length > 0 ? ", " + p.Sub : ""))">
                             <Cover ArtKey="@p.ArtKey" Class="square" />
-                            <span class="htri-tile-kind">@p.Kind</span>
                             <span class="htri-tile-title">@p.Title</span>
-                            @if (p.Sub.Length > 0) { <span class="htri-tile-sub">@p.Sub</span> }
+                            <span class="htri-tile-line"><span class="htri-tile-kind">@p.Kind</span>@if (p.Sub.Length > 0) { <span class="htri-tile-sub"> · @p.Sub</span> }</span>
                         </button>
                     }
                 </div>
@@ -593,13 +592,13 @@ else
         <div class="htri-sel-head">
             <div class="htri-sel-text">
                 <h2 class="htri-title">@m.Title</h2>
-                <small><span class="htri-kind">@m.Kind</span>@(m.Sub.Length > 0 ? " · " + m.Sub : "")</small>
+                <small><span class="htri-kind">@m.Kind</span>@(m.Sub.Length > 0 && !(songs.Count > 0 && m.Sub == $"{songs.Count} songs") ? " · " + m.Sub : "")</small>
                 <div class="htri-acts">
                     <button type="button" class="ocap-act primary" data-np data-warm="@m.Warm" @onclick="m.Play"><Icon Name="play" Size="18" /><span>Play</span></button>
-                    <button type="button" class="ocap-act" data-np @onclick="m.Shuffle"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
-                    @if (m.FromDial && canSpin && dial is not null) { <button type="button" class="ocap-act" @onclick="dial.Spin" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
-                    @if (m.Href is { } href) { <a class="ocap-act" href="@href"><Icon Name="chevron-right" Size="18" /><span>See all</span></a> }
-                    @if (Player.Current is not null) { <button type="button" class="ocap-act htri-back-now" @onclick="() => sel = null"><Icon Name="wave" Size="18" /><span>Playing now</span></button> }
+                    <button type="button" class="ocap-act" data-np @onclick="m.Shuffle" title="Shuffle"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+                    @if (m.FromDial && canSpin && dial is not null) { <button type="button" class="ocap-act" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
+                    @if (m.Href is { } href) { <a class="ocap-act" href="@href" title="Open it, with all its songs"><Icon Name="chevron-right" Size="18" /><span>See all</span></a> }
+                    @if (Player.Current is not null) { <button type="button" class="ocap-act htri-back-now" @onclick="() => sel = null" title="Back to what is playing"><Icon Name="wave" Size="18" /><span>Playing now</span></button> }
                 </div>
             </div>
         </div>

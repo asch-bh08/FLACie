@@ -1197,15 +1197,17 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .htri-tile .cover { display: block; width: 100% !important; height: auto !important; aspect-ratio: 1; margin-bottom: 5px; border-radius: 14px; overflow: hidden;
   box-shadow: 0 8px 20px #00000066; transition: transform .18s ease, box-shadow .18s ease; }
+/* no picture (yet): its note in the middle, not at the top edge (4a1) */
+:is(.htri-tile, .odial-item, .odial-mid) .cover-ph { position: absolute; inset: 0; }
 .htri-tile .cover img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: inherit; }
 @media (hover: hover) { .htri-tile:hover .cover { transform: translateY(-3px) scale(1.03); } }
 .htri-tile.on .cover { box-shadow: 0 0 0 3px var(--accent), 0 8px 20px #00000066; }
 .htri-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-.htri-tile-kind { font: 700 10px/1.25 var(--k-mono, ui-monospace, monospace); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text, var(--accent)); overflow-wrap: anywhere; }
+/* one quiet line under the name: what it is and whose (4a1: the capitals over every name made it busy) */
+.htri-tile-line { font-size: 12px; line-height: 1.3; color: var(--dim); overflow-wrap: anywhere; }
 .htri-tile-title { font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 /* a wide window's grid shows as many whole rows as fit (flacie.js marks the rest); until it has measured, and on a phone, twelve */
 .htri-tiles:not([data-fit]) .htri-tile:nth-child(n+13), .htri-tile[data-over] { display: none; }
-.htri-tile-sub { font-size: 12px; line-height: 1.25; color: var(--dim); overflow-wrap: anywhere; }
 
 
 /* a phone: the rows run off the screen's edge, close together (3s7) */
@@ -1332,9 +1334,27 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @keyframes home-cover-in { from { opacity: 0; } }
 @keyframes home-cover-out { to { opacity: 0; } }
 .home-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
-@media (min-width: 761px) { .home-cover { height: clamp(460px, 90vh, 900px); }
-  .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 48%, transparent) 26%, color-mix(in srgb, var(--bg) 56%, transparent)); } }
+/* a wide window (4a1): dimmer and gone before the rows below, so a cover with hard shapes doesn't run behind the names */
+@media (min-width: 761px) { .home-cover { height: clamp(420px, 68vh, 760px); }
+  .home-cover .cover img { filter: blur(14px); transform: scale(1.04); }   /* its colours and big shapes, no hard edge behind a name */
+  .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 60%, transparent) 26%, color-mix(in srgb, var(--bg) 78%, transparent)); } }
 /* the quiet words stand on the picture now: a step nearer the page's ink, so they read on any cover */
 .home-cover ~ .home-hero { --dim: color-mix(in srgb, var(--ink) 80%, var(--bg)); }
 :root.pref-calm .home-cover .cover { animation-duration: 1ms; animation-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .home-cover .cover { animation-duration: 1ms !important; animation-delay: 0s !important; } }
+
+/* ==== Home's top, calmer (23 Dec, 4a1): one clear centre, the half circle; beside it nothing shouts. More air, no words under the buttons (they say it when
+   pointed at), a row's heart and menu come with the mouse, and New picks is only a word */
+.htri-grid-head .k-btn-sm { border: 0; background: none; padding: 0 8px; margin-right: -8px; color: var(--dim); font-weight: 600; }
+@media (hover: hover) { .htri-grid-head .k-btn-sm:hover { color: var(--ink); } }
+@media (min-width: 761px) {
+  .htri-acts { gap: 10px; margin: 10px 0 0; width: 100%; }
+  .htri-acts .ocap-act { flex: 0 0 48px; }
+  .htri-acts .ocap-act > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .htri-acts .ocap-act > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .htri-acts .ocap-act.primary > svg { background: var(--accent); }
+}
+@media (min-width: 1340px) { .home-hero > .home-tri { column-gap: clamp(36px, 3.4vw, 72px); } }
+@media (hover: hover) and (pointer: fine) {
+  .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: 0; }
+}

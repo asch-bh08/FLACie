@@ -50,6 +50,9 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   for (const [w, h] of [[2560, 1300], [1920, 950], [1500, 900], [1440, 900], [1366, 768], [1280, 720], [1100, 800], [1024, 768], [768, 1024]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(900);
     const a = await look(page); console.log(`${w}x${h}`, JSON.stringify(a));
+    // a cover that isn't there has its note in the middle
+    const off = await page.locator('.htri-tile .cover, .odial-item .cover, .odial-mid .cover').evaluateAll((l) => l.map((c) => { const n = c.querySelector('.cover-ph svg'); if (!n) return 0; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2); }));
+    expect(Math.max(...off)).toBeLessThan(3);
     await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
     if (w >= 1340 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
     if (w >= 1340 && (Math.abs(a.songs - a.tri) > 14 || Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);

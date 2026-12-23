@@ -118,6 +118,8 @@ await cli(async () => {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
         for (const s of ['.admin-guide', 'section.welcome', '.djh-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
       }
+      // every cover in sight is there: a picture full of empty covers shows a page nobody has (23 Dec)
+      await p.waitForFunction(() => [...document.images].every((i) => { const r = i.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width || i.complete; }), null, { timeout: 15000 }).catch(() => console.log('note: some covers in sight had not come'));
       // a ring round one thing and its words on the picture, for a change that is hard to see (23 Dec, 3v2)
       if (arg('mark')) { const [css, words] = arg('mark').split('|'), t = p.locator(css).first(); await t.waitFor({ state: 'attached', timeout: 20000 }); await t.evaluate((e, words) => {
         const r = e.getBoundingClientRect(), g = 7, low = r.top > innerHeight / 2, add = (style, text = '') => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;${style}`; document.documentElement.append(d); return d; };

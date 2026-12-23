@@ -24,8 +24,8 @@ test('a film on another device is not "Listening on"', async ({ page, request })
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
   await page.goto('/devices');
-  await expect(page.locator('.dv-card[data-device="Pixel 8"]')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.dv-card[data-device="Pixel 8"] .dv-note')).toHaveText('Nothing playing.');
+  await expect(page.locator('.dv-dev[data-device="Pixel 8"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.dv-dev[data-device="Pixel 8"] small')).toHaveText(/^Idle/);
   await expect(page.getByText('Test Film')).toHaveCount(0);
   await expect(page.locator('.remote-now')).toHaveCount(0);
 });

@@ -18,6 +18,7 @@
   --k-type-display: 64px; --k-type-display-family: 'Instrument Serif'; --k-type-title: 34px; --k-type-title-family: 'Instrument Serif'; --k-type-section: 26px; --k-type-section-family: 'Instrument Serif'; --k-type-item: 15px; --k-type-item-family: 'Archivo'; --k-type-item-weight: 700; --k-type-body: 15px; --k-type-body-family: 'Archivo'; --k-type-meta: 13px; --k-type-meta-family: 'Archivo'; --k-type-label: 11px; --k-type-label-family: 'DM Mono'; --k-type-lyrics: 30px; --k-type-lyrics-family: 'Archivo'; --k-type-lyrics-weight: 800;
   --k-space-page: 32px; --k-space-section: 40px; --k-space-card: 16px; --k-gap-1: 4px; --k-gap-2: 8px; --k-gap-3: 12px; --k-gap-4: 16px; --k-gap-5: 24px;
   --k-touch: 48px; --k-press: 0.94; --k-press-icon: 0.9; --k-disabled: 0.45; --k-title-size: 34px; --k-section-size: 26px; --k-body: 15px; --k-small: 13px; --k-label-size: 11px; --k-label-track: 0.12em;
+  --m-quick: 160ms; --m-open: 240ms; --m-page: 300ms; --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1); --m-out: cubic-bezier(0.4, 0, 1, 1);
   --k-chip-px: 16px; --k-chip-gap: 8px; --k-chip-text: 15px; --k-chip-icon: 18px; --k-row-gap: 12px; --k-r-row: 16px; --k-row-px: 8px; --k-glass: #ffffff0f; --k-rim: #ffffff24;
   --k-fmt-hires: #ffc857; --k-fmt-lossless: #4ee0a1; --k-fmt-lossy: #5aa9ff;
   --t-r-toggle: 18px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
@@ -149,7 +150,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .account-menu.am-more .am-grid > a.k-slot { flex-direction: column; justify-content: center; gap: 4px; width: auto; height: var(--k-slot); padding: 0 6px;
   border: 1px solid var(--k-rim); border-radius: var(--k-r-slot); background: var(--k-glass); font: 600 13px/1.1 var(--k-sans); text-align: center; }
 .account-menu.am-more .am-quick { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 12px 0 10px; }
-.account-menu.am-more .am-quick > a.k-slot { gap: 7px; height: 72px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: 14px; }   /* the same soft ground as the rows under it */
+.account-menu.am-more .am-quick > a.k-slot { gap: 7px; height: 72px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: var(--k-type-body); }   /* the same soft ground as the rows under it */
 .account-menu.am-more .am-grid > a.k-slot:hover { background: color-mix(in srgb, var(--ink) 10%, var(--k-glass)); }
 .account-menu.am-more .am-out { width: 100%; justify-content: center; padding: 0 18px; border-radius: var(--k-r-btn); border: 1px solid var(--k-line); }
 /* a phone-width window: every popover menu is a bottom sheet, as the phone's (owner decision 3); Now Playing's, the player bar's and the playlist
@@ -163,12 +164,12 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
     box-shadow: 0 0 0 100vmax #0000008c; transform: none !important; transform-origin: bottom center; }
   .account-menu::before, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu)::before, .dd-menu::before, .dl-menu::before {
     content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--k-rim); }
-  .menu:not(.np-menu):not(.bar-menu):not(.pl-menu) > :is(button, a)[role=menuitem], .dd-menu .dd-opt { min-height: 52px; font-size: 16px; }
+  .menu:not(.np-menu):not(.bar-menu):not(.pl-menu) > :is(button, a)[role=menuitem], .dd-menu .dd-opt { min-height: 52px; font-size: var(--k-type-body); }
 }
 /* 3f7, 23 Dec: the sheet rises only where motion is wanted, and weakly (:where): its :not()s used to win over the calm rule below, and over growing out
    of the pressed button, which a song's menu and a page's then never did here */
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference), (max-width: 1100px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  :where(:root:not(.pref-calm)) :where(.account-menu, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu), .dd-menu, .dl-menu) { animation: k-sheet-in .24s cubic-bezier(.2, .8, .2, 1) backwards !important; }
+  :where(:root:not(.pref-calm)) :where(.account-menu, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu), .dd-menu, .dl-menu) { animation: k-sheet-in var(--m-page) var(--m-ease) backwards !important; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce), (max-width: 1100px) and (orientation: portrait) and (prefers-reduced-motion: reduce) { .account-menu, .menu, .dd-menu, .dl-menu { animation: none !important; } }
 
@@ -353,7 +354,7 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 /* Corners inside cards (owner, 19 Dec, 3a3 "Corners b"): something rounded inside a rounded card follows its curve: the card's corner less its
    border and the space around, never below half of it. Buttons, chips and icon buttons inside a 22 px card are 11 px; covers inside list rows
    8 px. A button on its own keeps the full 16 px. */
-:is(.k-card, .x-bar, .sr-hero, .dv-card, .dv-group, .sp .panel, .sp .admin-block, .sp .stat, .ls-info .ls-why, .ls-info .info-head, .ls-info .graph-box, .ls-info .kv-sec)
+:is(.k-card, .x-bar, .sr-hero, .sp .panel, .sp .admin-block, .sp .stat, .ls-info .ls-why, .ls-info .info-head, .ls-info .graph-box, .ls-info .kv-sec)
   :is(.k-btn, .btn, .k-chip, .chip, .k-icon, .icon-btn, .k-seg, .seg button, .seg .chip) { border-radius: var(--k-r-in-card); }
 .k-row .k-row-cover { border-radius: var(--k-r-cover-in-row); }
 
@@ -364,16 +365,11 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .set-index a:hover, .set-index a:focus-visible { background: rgba(255,255,255,.05); }
 .set-index a > svg:first-child { width: 22px; height: 22px; flex: none; color: var(--accent); }
 .set-index b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.set-index small { color: var(--dim); font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+.set-index small { color: var(--dim); font-size: var(--k-type-meta); text-align: right; overflow-wrap: anywhere; }
 .set-index a > svg:last-child { width: 18px; height: 18px; flex: none; color: var(--dim); }
 
-/* Devices: when nothing plays here, the device that is playing comes first (3l5, the mockup's Devices) */
-.dv.self-idle { display: flex; flex-direction: column; }
-.dv.self-idle > .dv-others { order: -1; }
-.dv.self-idle > .frame, .dv.self-idle > .page-lede, .dv.self-idle > header { order: -2; }
-
 /* the song menu's Song info (3l5): the file's facts as two columns, the name dim, the value whole */
-.song-sheet .song-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 8px 16px 12px 52px; font-size: 14px; }
+.song-sheet .song-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 8px 16px 12px 52px; font-size: var(--k-type-meta); }
 .song-sheet .song-facts dt { color: var(--dim); }
 .song-sheet .song-facts dd { margin: 0; overflow-wrap: anywhere; }
 
@@ -408,6 +404,6 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 
 /* menus grow out of the button that opened them (3m1; motion.js sets the transform-origin at the tap) */
 @keyframes k-from-tap { from { scale: .08; opacity: 0; } }
-.grow-from-tap.grow-from-tap { animation: k-from-tap .4s cubic-bezier(.2, .85, .25, 1) backwards !important; }
+.grow-from-tap.grow-from-tap { animation: k-from-tap var(--m-open) var(--m-ease) backwards !important; }
 @media (prefers-reduced-motion: reduce) { .grow-from-tap.grow-from-tap { animation: none !important; } }
 :root.pref-calm .grow-from-tap.grow-from-tap { animation: none !important; }

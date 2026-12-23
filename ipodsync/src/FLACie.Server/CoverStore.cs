@@ -59,8 +59,14 @@ public sealed class CoverStore
     {
         var file = Path.Combine(dir, Name(key) + "." + variant + Ext(contentType));
         var tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        await File.WriteAllBytesAsync(tmp, bytes);
-        File.Move(tmp, file, true);
+        for (var again = false; ; again = true)
+            try { await File.WriteAllBytesAsync(tmp, bytes); File.Move(tmp, file, true); break; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // a full disk (3s4): no half file is left behind to fill it further, the oldest covers make room, and it is tried once more
+                try { File.Delete(tmp); } catch (Exception) { }
+                if (again || EvictIfLow() == 0) throw;
+            }
         if (Interlocked.Increment(ref saves) % 25 == 0) EvictIfLow();   // (what was just saved is protected: see Protected)
         return file;
     }

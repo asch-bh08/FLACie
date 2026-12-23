@@ -77,6 +77,13 @@ export function find(nodes, s, opts = {}) {
   const hit = nodes.filter((n) => (re ? re.test(label(n)) : label(n).includes(s)) && (!opts.minY || n.cy >= opts.minY) && n.w > 0 && n.h > 0);
   return hit[opts.last ? hit.length - 1 : 0] ?? null;
 }
+/** The Library's Songs, from the Library page: the button is below the first screen since 22 Dec (3r8). False when it isn't there. */
+export async function openSongs() {
+  let chip = find(dump(), /^Songs$/);
+  for (let i = 0; i < 6 && !chip; i++) { sh('cmd input swipe 500 1600 500 900 300'); await sleep(700); chip = find(dump(), /^Songs$/); }
+  if (chip) { tapNode(chip); await sleep(2500); }
+  return !!chip;
+}
 export const tapAt = (x, y) => sh(`input tap ${x} ${y}`);
 export function tapNode(n) { tapAt(n.cx, n.cy); }
 export function tapText(s, opts) { const n = find(dump(), s, opts); if (!n) return false; tapNode(n); return true; }

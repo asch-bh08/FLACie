@@ -1,109 +1,102 @@
-/* ==== Devices, redone (owner, 25 Nov): the Now Playing look on the Devices page. Serif headings with the last word in italics, rounded glass cards
-   tinted by each device's cover, round pills for chips, and buttons that always say what they do. The phone's DevicesUi.kt draws the same page.
-   Loaded after the design-i/j files, so these win. ==== */
+/* ==== Devices, one big device like Home (4d0, 23 Dec): the device that plays on top, its cover soft behind it, then all devices as a quiet list, the last
+   day as one list, and Jam and Car mode as two boxes. The phone's DevicesUi.kt draws the same page. Loaded after the design-i/j files, so these win. ==== */
+.dv { position: static; }
+main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the cover behind is laid out from the page's own corner: from the text's, it had a hard edge at the top and both sides */
+.dv-sec { margin: 34px 0 0; }
+.dv-h { margin: 0 0 12px; font-family: var(--serif); font-weight: 400; line-height: 1; letter-spacing: 0; }
+.dv-h i, .dv-song i { font-style: italic; }
+.dv-note { margin: 6px 0 0; max-width: 56ch; color: var(--dim); font-size: var(--k-type-meta); line-height: 1.45; }
 
-.dv { --dv-glass: color-mix(in srgb, var(--ink, #f4efe6) 6%, transparent); --dv-rim: color-mix(in srgb, var(--ink, #f4efe6) 14%, transparent); }
-.dv .page-head { margin-bottom: 6px; }
-.dv-lede { margin: 10px 0 0; max-width: 60ch; color: var(--dim); font-size: 15px; line-height: 1.45; }
-.dv-sec { margin: 26px 0 0; }
-.dv-h { margin: 0 0 12px; font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 2.6vw, 34px); line-height: 1; letter-spacing: 0; }
-.dv-h i { font-style: italic; }
-.dv-note { margin: 4px 0 10px; color: var(--dim); font-size: var(--k-type-meta); line-height: 1.45; }
+/* ---- the device on top ---- */
+.dv-fade { --gap: max(0px, (100vw - var(--rail, 0px) - 2400px) / 2); position: absolute; z-index: -1; top: calc(-1 * var(--top, 64px)); left: calc(-1 * var(--rail, 0px) - var(--gap)); right: calc(-1 * var(--gap));
+  height: 540px; overflow: hidden; pointer-events: none; animation: dv-in .35s ease both;
+  /* faint enough that the words on it read, also over a white cover (the test measures it); fainter at the left of a wide window, where the side menu is */
+  mask-image: linear-gradient(#0000005c 45%, #00000026 75%, transparent); }
+.dv-fade .cover { width: 100% !important; height: 100% !important; max-width: none; border-radius: 0 !important; background: none; box-shadow: none !important; }
+.dv-fade .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 30%; border-radius: 0 !important; filter: blur(18px); transform: scale(1.08); }
+.dv-fade .cover-ph svg { display: none; }
+@keyframes dv-in { from { opacity: 0; } }
+.dv-hero { display: grid; gap: 18px; justify-items: center; text-align: center; padding-top: 6px; }
+.dv-art { width: min(210px, 100%); aspect-ratio: 1; }
+.dv-art .cover, .dv-art .dv-nil { width: 100% !important; height: 100% !important; border-radius: 14px; overflow: hidden; box-shadow: 0 14px 34px #0009; }
+.dv-art .cover img { width: 100%; height: 100%; object-fit: cover; }
+.dv-nil { display: grid; place-items: center; color: var(--dim); background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent) !important; }
+.dv-words { width: 100%; max-width: 340px; min-width: 0; }
+.dv-who { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 0; font-size: 15px; color: color-mix(in srgb, var(--ink) 88%, var(--bg)); }
+.dv-who b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.dv-state { white-space: nowrap; }
+.dv-dot { display: inline-block; width: 8px; height: 8px; margin: 0 7px 1px 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 45%, var(--bg)); }
+.dv-dot.playing { background: var(--k-ok, #5fd38a); }
+.dv-dot.paused { background: #ffc247; }
+.dv-dot.off { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, var(--bg)); }
+.dv-song { margin: 8px 0 2px; font-family: var(--serif); font-weight: 400; font-size: 40px; line-height: 1.02; letter-spacing: 0; overflow-wrap: break-word; }
+.dv-song.long { font-size: 28px; }
+.dv-artist { margin: 0; font-size: 15px; color: color-mix(in srgb, var(--ink) 78%, var(--bg)); overflow-wrap: break-word; }
+.dv-bar { height: 4px; margin: 12px 0 6px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
+.dv-bar i { display: block; height: 100%; border-radius: 2px; background: var(--k-cover, var(--accent)); }
+.dv-time { font-size: var(--k-type-meta); color: color-mix(in srgb, var(--ink) 72%, var(--bg)); font-variant-numeric: tabular-nums; }
+.dv-actions, .dv-remote { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.dv-actions:empty { display: none; }
 
-/* ---- cards: rounded glass with the cover's colours washed in behind ---- */
-.dv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 14px; }
-.dv-card { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 22px;
-  background: var(--dv-glass); border: 1px solid var(--dv-rim); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.dv-card.self { max-width: 760px; }
-.dv-card.live { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
-.dv-card.away { opacity: .92; }
-.dv-wash { position: absolute; inset: -40px; z-index: -1; pointer-events: none; opacity: .34; filter: blur(42px) saturate(1.4); }
-.dv-wash .cover { width: 100% !important; height: 100% !important; border-radius: 0; background: none; }
-.dv-wash .cover img { width: 100%; height: 100%; object-fit: cover; }
-.dv-wash .cover-ph { display: none; }
-.dv-card.away .dv-wash { opacity: .18; filter: blur(42px) saturate(.6); }
+/* ---- all devices: a cover or the device's icon, its name, and what it does ---- */
+.dv-list { display: grid; gap: 4px 24px; }
+.dv-dev, .dv-moment { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 8px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+.dv-dev:hover, .dv-moment:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.dv-dev.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.dv-dev.on b { color: var(--accent-text, var(--accent)); }
+.dv-dev:focus-visible, .dv-moment:focus-visible, .dv-more:focus-visible, .dv-boxes a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dv-dev > :is(.cover, .dv-nil), .dv-moment > .cover { flex: none; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; }
+.dv-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dv-what b { font-weight: 600; font-size: var(--k-type-body); line-height: 1.25; overflow-wrap: anywhere; }
+.dv-what small { color: var(--dim); font-size: var(--k-type-meta); line-height: 1.35; overflow-wrap: anywhere; }
 
-.dv-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.dv-kind { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--dv-glass); border: 1px solid var(--dv-rim); color: var(--ink); }
-.dv-name { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; flex: 1 1 auto; }
-.dv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.dv-chip { font-style: normal; font-family: var(--sans); font-size: var(--k-type-label); font-weight: 600; letter-spacing: .04em; padding: 3px 10px; border-radius: 999px;
-  border: 1px solid var(--i-line, #f4efe659); color: var(--dim); white-space: nowrap; }
-.dv-chip.you { border-color: color-mix(in srgb, var(--accent) 70%, transparent); color: var(--accent-text, var(--accent)); }
-.dv-chip.on { border-color: #4ee0a18c; color: #4ee0a1; }
-.dv-chip.off { border-style: dashed; }
-.dv-chip.seen { font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; }
+/* ---- "Where you were": one list of all devices' moments, newest first; a press carries on from there ---- */
+.dv-filter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.dv-pill { flex: none; padding: 0 16px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.dv-moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 24px; }
+.dv-when { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; color: var(--dim); font-size: var(--k-type-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dv-when b { font-weight: 500; }
+.dv-when small { font-size: var(--k-type-label); }
+.dv-more { display: block; width: 100%; min-height: 48px; margin-top: 6px; border: 0; border-radius: 14px; background: none; color: var(--dim); font: 500 var(--k-type-body)/1.2 var(--sans); cursor: pointer; }
+.dv-more:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.dv-from { display: block; margin-top: 10px; overflow-wrap: anywhere; }
+.dv-how { margin: 0 0 12px; }
+.dv-what small svg { margin: 0 7px -2px 0; }
 
-.dv-now { display: flex; gap: 14px; align-items: center; min-width: 0; }
-.dv-now > .cover { flex: none; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px #0006; }
-.dv-song { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dv-song b { font-family: var(--serif); font-weight: 400; font-size: 22px; line-height: 1.05; overflow: hidden; text-overflow: clip; white-space: nowrap; }
-.dv-song span { color: var(--dim); font-size: var(--k-type-meta); overflow: hidden; text-overflow: clip; white-space: nowrap; }
-.dv-bar { margin-top: 6px; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink, #f4efe6) 14%, transparent); overflow: hidden; }
-.dv-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.dv-time { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--dim); font-variant-numeric: tabular-nums; }
+/* ---- Listen together: two boxes ---- */
+.dv-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }
+.dv-boxes a { display: flex; flex-direction: column; gap: 3px; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); text-decoration: none; transition: background-color .15s; }
+.dv-boxes a:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.dv-boxes svg { width: 24px; height: 24px; margin-bottom: 9px; color: var(--accent); }
+.dv-boxes b { font-weight: 600; font-size: var(--k-type-body); }
+.dv-boxes small { color: var(--dim); font-size: var(--k-type-meta); line-height: 1.35; }
 
-/* ---- buttons: an icon and a word, always the same shape; the main one filled ---- */
-.dv-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.dv-remote { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+/* ---- the page's buttons (other pages use them too): an icon and a word, always the same shape; the main one filled ---- */
 .dv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--i-line, #f4efe659); background: transparent; color: var(--ink); font: 600 14px/1 var(--sans); text-decoration: none; white-space: nowrap;
+  border: 1px solid var(--i-line, #f4efe659); background: transparent; color: var(--ink); font: 600 var(--k-type-body)/1 var(--sans); text-decoration: none; white-space: nowrap;
   transition: background-color .15s, border-color .15s, transform .12s ease; }
 .dv-btn:hover { background: color-mix(in srgb, var(--ink, #f4efe6) 8%, transparent); }
 .dv-btn:active { transform: scale(var(--k-press)); }
 .dv-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dv-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #1a120c); }
 .dv-btn.primary:hover { background: var(--accent-2, var(--accent)); }
+.dv-btn.dv-last { max-width: 100%; padding-block: 8px; white-space: normal; line-height: 1.2; } .dv-last span { overflow-wrap: anywhere; }
 .dv-btn.ghost { border-color: transparent; color: var(--dim); }
 
-/* ---- empty and offline states ---- */
-.dv-empty { display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: 22px; border: 1px dashed var(--dv-rim); color: var(--dim); }
-.dv-empty p { margin: 0; line-height: 1.45; }
-.dv-empty b { color: var(--ink); }
-.dv-empty > svg, .dv-empty > .ic { flex: none; opacity: .7; }
+.dv-btn.dv-ic { width: 48px; height: 48px; padding: 0; justify-content: center; }
 
-/* ---- "Where you were": device pills, then each device's moments, newest first ---- */
-.dv-filter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
-.dv-pill { flex: none; min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--i-line, #f4efe659); background: none; color: var(--ink);
-  font: 500 14px/1 var(--sans); cursor: pointer; }
-.dv-pill.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.dv-where { display: grid; gap: 14px; }
-.dv-group { border-radius: 22px; background: var(--dv-glass); border: 1px solid var(--dv-rim); padding: 8px 8px 10px; }
-.dv-group-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; flex-wrap: wrap; }
-.dv-group-head b { font-size: 15px; }
-.dv-group-head small { font-family: var(--mono); font-size: var(--k-type-label); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-.dv-group-head .dv-kind { width: 28px; height: 28px; }
-.dv-moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.dv-moment { display: grid; grid-template-columns: 76px 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 14px; }
-.dv-moment:hover { background: color-mix(in srgb, var(--ink, #f4efe6) 5%, transparent); }
-.dv-moment > .cover { border-radius: 8px; overflow: hidden; }
-.dv-when { display: flex; flex-direction: column; gap: 2px; }
-.dv-when b { font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text, var(--accent)); white-space: nowrap; }
-.dv-when small { font-family: var(--mono); font-size: 11px; color: var(--dim); }
-.dv-what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.dv-what b { font-weight: 600; white-space: normal; overflow-wrap: break-word; }
-.dv-what small { color: var(--dim); font-size: var(--k-type-meta); white-space: normal; overflow-wrap: break-word; }
-.dv-more { margin: 6px 10px 0; }
-.dv-status { margin: 12px 0 0; font-family: var(--mono); font-size: var(--k-type-meta); letter-spacing: .04em; color: var(--accent-text, var(--accent)); }
-.dv-foot { margin: 26px 0 8px; }
-
-/* a phone-width page: the moment's button drops under its words, the time stays at the left */
-@media (max-width: 560px) {
-  .dv-moment { grid-template-columns: 58px 44px minmax(0, 1fr); }
-  .dv-when b { white-space: normal; line-height: 1.25; }   /* ("45 MIN AGO" ran over the cover: it takes two lines here) */
-  .dv-moment > .dv-btn { grid-column: 3; justify-self: start; min-height: 36px; }
-  .dv-song b { font-size: 20px; }
-  .dv-card { padding: 14px; }
+@media (min-width: 900px) {
+  .dv-fade { mask-image: linear-gradient(#000 45%, #0006 75%, transparent), linear-gradient(to right, #0000002e, #00000052 55%, #00000085); mask-composite: intersect; }
+  .dv-hero { grid-template-columns: 300px minmax(0, 1fr); gap: 36px; justify-items: start; align-items: center; text-align: left; padding: 18px 0; }
+  .dv-art { width: min(300px, 100%); }
+  .dv-words { max-width: 520px; }
+  .dv-who, .dv-actions, .dv-remote { justify-content: flex-start; }
+  .dv-song { font-size: 60px; }
+  .dv-song.long { font-size: 38px; }
+  .dv-list, .dv-moments { grid-template-columns: 1fr 1fr; }
 }
-
-:root[data-theme="light"] .dv-wash { opacity: .22; }
-:root[data-theme="light"] .dv-chip.on { border-color: #1b734870; color: #17603b; }
-@media (prefers-reduced-motion: reduce) { .dv-btn { transition: none; } }
-/* another device's remote: icons on a line of their own under the worded buttons (owner, 28 Nov: "…", and no row
-   of icons mixed with words) */
-.dv-actions .dv-remote { flex-basis: 100%; display: flex; gap: 8px; }
-.dv-btn.dv-ic { width: 52px; height: 44px; padding: 0; justify-content: center; }
-.dv-btn.dv-ic.dv-ic-main { width: 72px; }
-/* a moment's Carry on is a round play button at the row's end (its name is its label), so on a phone it no longer drops under the words */
-.dv-moment > .dv-btn.dv-carry { width: 44px; height: 44px; border-radius: 999px; }
-@media (max-width: 560px) { .dv-moment { grid-template-columns: 58px 44px minmax(0, 1fr) auto !important; } .dv-moment > .dv-btn.dv-carry { grid-column: auto !important; justify-self: end !important; } }
+/* a wide, low window (a laptop, a phone on its side): a smaller cover, so the devices begin on the first screen */
+@media (max-height: 760px) { .dv-art { width: min(190px, 100%); } }
+@media (min-width: 900px) and (max-height: 760px) { .dv-hero { grid-template-columns: 220px minmax(0, 1fr); padding: 6px 0; } .dv-art { width: min(220px, 100%); } .dv-song { font-size: 48px; } }
+:root[data-theme="light"] .dv-dot.paused { background: #b87700; }
+@media (prefers-reduced-motion: reduce) { .dv-btn, .dv-dev, .dv-moment { transition: none; } .dv-fade { animation: none; } }

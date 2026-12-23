@@ -4,6 +4,14 @@ import { setupDone } from './setup-done';
 // Home's circle selector, mockup 11 (owner, 6 Dec): one ring round the big cover with every Quick pick and then every playlist, seven out at a
 // time (since 7 Dec: a full ring, no cap). Pointing at a cover leaves the middle alone; a click picks it (never plays); the middle plays; a drag round the ring turns it and picks
 // where it stops; the switch jumps to the playlists. Nothing that shows is cut at the window's edge or hidden behind the middle.
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
+// Playlists come first on the dial, so the account gets six of its own: with the one that an earlier spec had left, the dial held one cover and there was no next one to press (23 Dec)
+test.beforeEach(async () => {
+  const songs = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: AUTH })).json()).Items as any[];
+  const playlists = Array.from({ length: 6 }, (_, i) => ({ id: `ob${i}`, n: `Dial List ${i + 1}`, m: Date.now() - i * 1000, jf: null, tracks: songs.slice(i * 6, i * 6 + 6).map((x) => ({ p: `${MOCK}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists[0] })) }));
+  const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], adminGuided: true, welcomed: true, playlists };
+  expect((await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) })).ok).toBeTruthy();
+});
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -29,7 +37,7 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await dial.locator('.odial-item').count();
     // five out at a time, all of them when there are fewer; every one whole and inside the page
-    expect(await shown(page)).toBe(Math.min(5, total));
+    expect(total).toBeGreaterThan(5); expect(await shown(page)).toBe(5);
     // (the name in the middle column since 12 Dec)
     const title = page.locator('.htri-mid .htri-title');
     const first = await title.textContent();

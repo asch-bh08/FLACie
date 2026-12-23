@@ -77,7 +77,6 @@
                     }
                 </div>
                 <VolumeControl />
-                <button class="icon-btn" data-np @onclick="Open" aria-label="Full screen player" title="Full screen player"><Icon Name="expand" /></button>
                 @* Stop back on the bar, at its end where the old ✕ that stopped was (owner, 19 Dec, 3b7: "…"): it
                    ends the music and the bar goes. A phone-width bar has no room for it: there it stays in the bar's hold menu *@
                 <button class="icon-btn bar-stop" @onclick="Player.StopAsync" aria-label="Stop" title="Stop playing"><Icon Name="stop" /></button>
@@ -144,20 +143,33 @@
     async Task SendLyrics(Track t)
     {
         if (lyricsFor == t.Path) return;
-        lyricsFor = t.Path;
+        lyricsFor = t.Path; HookPipLyrics();
         try
         {
             var l = await LyricsSvc.GetAsync(t, Session.Jellyfin);
-            var nudge = LyricsSvc.Nudge(t) + (l is null ? 0 : (Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming)?.OffsetFor(Session, t, l) ?? 0);
-            // lyrics the song doesn't follow (3k3 / 3k6) give the picture-in-picture no timed lines
-            var wrongTiming = (Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming)?.Wrong(t) == true;
-            // ... unless they have been lined up to it by ear (3l3)
-            if (wrongTiming && l is not null && (Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming)?.Fitted(Session, t, l) is { } fit) { l = fit; wrongTiming = false; nudge = LyricsSvc.Nudge(t); }
-            var lines = l is { Synced: true } && !wrongTiming ? l.Lines.Where(x => x.TimeMs >= 0).Select(x => new { t = x.TimeMs + nudge, text = x.Text }).ToArray() : [];
+            // in this recording's own time and moved as on the lyrics page; lyrics the song doesn't follow (3k3 / 3k6) give no timed lines
+            l = (Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming).Shown(Session, t, l, LyricsSvc.Nudge(t));
+            var lines = l is { Synced: true } ? l.Lines.Where(x => x.TimeMs >= 0).Select(x => new { t = x.TimeMs, text = x.Text }).ToArray() : [];
             if (lyricsFor == t.Path) await PageJs.InvokeVoidAsync("flacie.pipLyrics", (object)lines);
         }
         catch (Exception) { }
     }
+    ILyricsTiming? pipTiming; bool pipHooked; int pipMoves;
+    void HookPipLyrics()
+    {
+        if (pipHooked) return; pipHooked = true;
+        LyricsSvc.Nudged += PipNudged; pipTiming = Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming; if (pipTiming is not null) pipTiming.Done += PipTimed;
+    }
+    void UnhookPipLyrics() { if (!pipHooked) return; LyricsSvc.Nudged -= PipNudged; if (pipTiming is not null) pipTiming.Done -= PipTimed; }
+    void PipNudged(string path) { if (Player.Current?.Path == path) PipTimed(path); }
+    /// <summary>The playing song's lyrics moved (a press on the lyrics page, or the server put them right): sent to the open mini player again, once it settles (3z5).</summary>
+    void PipTimed(string _) => InvokeAsync(async () =>
+    {
+        var mine = ++pipMoves; await Task.Delay(250);
+        if (mine != pipMoves || Player.Current is not { } t) return;
+        try { if (!await PageJs.InvokeAsync<bool>("flacie.pipActive")) return; } catch (Exception) { return; }
+        lyricsFor = null; await SendLyrics(t);
+    });
     [Inject] IPlayerClients Registry { get; set; } = default!;
     [Inject] IServiceProvider Services { get; set; } = default!;
     [Inject] IJSRuntime PageJs { get; set; } = default!;
@@ -472,7 +484,7 @@
         var url = AppHost.DjLine?.Invoke(text);
         _ = InvokeAsync(async () => { DjToast.Show(text); try { await PageJs.InvokeVoidAsync("flacie.djPlay", url, text, url is null, 0, 0); } catch (Exception) { } });
     }
-    public override void Dispose() { liveTimer?.Dispose(); if (Session is not null) Session.NewsCame -= OnNews; barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
+    public override void Dispose() { UnhookPipLyrics(); liveTimer?.Dispose(); if (Session is not null) Session.NewsCame -= OnNews; barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Player.Current is { } cur)

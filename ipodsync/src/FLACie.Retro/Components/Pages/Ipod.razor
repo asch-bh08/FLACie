@@ -44,8 +44,8 @@ else
                     <button type="button" aria-label="Next" @onclick="() => Player.Next()" tabindex="-1"><Icon Name="next" Size="18" /></button>
                 </div>
             }
-            else if (retro) { <p class="dock-empty"><b>Nothing is playing.</b> Choose some music in FLACie (Back, at the top left) and it plays here.</p> }
-            else { <p class="dock-empty"><b>Nothing is playing.</b> Pick a song on the player: Music &rsaquo; Songs, or Shuffle Songs.</p> }
+            else if (retro) { <p class="dock-empty"><b>Nothing is playing.</b> Press play and your music starts, or choose something in FLACie (the cross at the top left).</p> }
+            else { <p class="dock-empty"><b>Nothing is playing.</b> Press play and your music starts, or pick a song on the player: Music &rsaquo; Songs.</p> }
         </section>
         <section data-testid="scene-options">
             <h3>Scene</h3>
@@ -589,6 +589,20 @@ else
         return $"/desk/disc/{release}";
     }
 
+    [Inject] IServiceProvider Services { get; set; } = default!;
+    ILyricsTiming? deskTiming; bool timingHooked;
+    /// <summary>The server just put a song's lines where they are sung: the ones on the desk and the screen are read again (3z5).</summary>
+    void DeskTimed(string _) => InvokeAsync(async () =>
+    {
+        if (Player.Current is not { } t || deskLyricsFor != t.Path) return;
+        try
+        {
+            var l = deskTiming.Shown(Session, t, await LyricsSvc.GetAsync(t, Session.Jellyfin), LyricsSvc.Nudge(t));
+            if (deskLyricsFor != t.Path || l is null || (deskLyrics is { } d && d.Synced == l.Synced && d.Lines.SequenceEqual(l.Lines))) return;
+            deskLyrics = l; StateHasChanged();
+        }
+        catch (Exception) { }
+    });
     /// <summary>The journal's lyrics follow the song; an answer for a song that is no longer playing is dropped.</summary>
     async Task DeskLyricsFollow()
     {
@@ -596,6 +610,8 @@ else
         deskLyricsFor = t.Path; deskLyrics = null;
         Lyrics? got = null;
         try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception) { }
+        if (!timingHooked) { timingHooked = true; deskTiming = Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming; if (deskTiming is not null) deskTiming.Done += DeskTimed; }
+        got = deskTiming.Shown(Session, t, got, LyricsSvc.Nudge(t));
         if (DeskLyrics.Accept(t.Path, Player.Current?.Path)) { deskLyrics = got; await InvokeAsync(StateHasChanged); }
     }
     IpodFamily Fam => model.Family;
@@ -861,7 +877,7 @@ else
             case "menu": Menu(); break;
             case "next": await Player.Next(); if (showNow) Hud(); break;
             case "prev": if (tool == "stopwatch") WatchReset(); else { await Player.Prev(); if (showNow) Hud(); } break;
-            case "play": await Player.Toggle(); break;
+            case "play": await PlayKey(); break;
         }
         StateHasChanged();
     }
@@ -950,7 +966,7 @@ else
         if (model.Touch)
         {
             if (e.Key is "Escape" or "Backspace") { touchOs?.Back(); }
-            else if (e.Key == " ") await Player.Toggle();
+            else if (e.Key == " ") await PlayKey();
             else if (e.Key == "ArrowRight") await Player.Next();
             else if (e.Key == "ArrowLeft") await Player.Prev();
             return;
@@ -966,7 +982,7 @@ else
             case "Escape": case "Backspace": Menu(); break;
             case "ArrowRight": await Player.Next(); if (showNow) Hud(); break;
             case "ArrowLeft": if (tool == "stopwatch") WatchReset(); else { await Player.Prev(); if (showNow) Hud(); } break;
-            case " ": await Player.Toggle(); break;
+            case " ": await PlayKey(); break;
         }
     }
 
@@ -1124,6 +1140,7 @@ else
     public async ValueTask DisposeAsync()
     {
         Player.Changed -= SongArrived;
+        if (deskTiming is not null) deskTiming.Done -= DeskTimed;
         hudCts?.Cancel(); letterCts?.Cancel(); ticker?.Dispose(); watchTimer?.Dispose();
         try { await Js.InvokeVoidAsync("flacie.ipodDispose"); } catch (Exception) { }
         self?.Dispose();

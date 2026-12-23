@@ -1,0 +1,33 @@
+import { test, expect } from '@playwright/test';
+import { signIn } from './sharp-helpers';
+
+// 4d1 (23 Dec): Search, always there, held down opens the DJ's question box; also while the DJ's own button is off. A short press still goes to Search.
+for (const [width, height] of [[390, 844], [320, 568], [1280, 900]] as const) {
+  test(`Search held asks the DJ at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await signIn(page);
+    await page.goto('/songs');
+    const search = page.locator('.rail-main a[data-dj-hold]'), box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' }), dj = page.getByTestId('dj-helper');
+    await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('html')).toHaveAttribute('data-live', '');
+    const at = async () => { const b = (await search.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+    const hold = async () => { const [x, y] = await at(); await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); };
+    await hold();
+    await expect(box).toBeFocused(); await expect(page).toHaveURL(/\/songs$/);
+    const card = (await page.locator('.djh-card').boundingBox())!;
+    expect(card.x).toBeGreaterThanOrEqual(0); expect(card.x + card.width).toBeLessThanOrEqual(width); expect(card.y).toBeGreaterThanOrEqual(0);
+    await page.getByRole('button', { name: 'Close the DJ helper' }).click(); await expect(box).toHaveCount(0);
+
+    // a finger or mouse that moves off is no hold
+    const [x, y] = await at(); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 60, { steps: 4 }); await page.waitForTimeout(600); await page.mouse.up();
+    await expect(box).toHaveCount(0);
+
+    // the button off: the hold still asks, and closed again nothing is left on the page
+    await page.evaluate(() => (window as any).flacie.djBtn.set('off')); await expect(dj).toBeHidden();
+    await hold(); await expect(box).toBeFocused();
+    await page.keyboard.press('Escape'); await expect(dj).toBeHidden();
+    await page.evaluate(() => (window as any).flacie.djBtn.set('on'));
+
+    await search.click(); await expect(page).toHaveURL(/\/search/);
+  });
+}

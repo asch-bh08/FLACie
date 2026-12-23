@@ -16,7 +16,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
 {
     /// <summary>What was worked out for one song: the offset to add to its lyrics (ms), how many lines agreed out of how many, the first line's time of
     /// the lyrics it was worked out on (so other copies of the lyrics can be lined up to it), and when.</summary>
-    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null, bool Wrong = false, int Rule = 0);
+    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null, bool Wrong = false, int Rule = 0, bool Moved = false);
 
     readonly string dir = Path.Combine(paths.Root, "lyrics");
     /// <summary>The Whisper service (onerahmet/openai-whisper-asr-webservice, its /asr), or null: no lyrics are lined up then.</summary>
@@ -47,12 +47,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false)
     {
         if (!l.Synced || l.Lines.Count(x => x.TimeMs >= 0 && x.Text.Length > 0) < 6) return 0;
-        // a "wrong" from the first rule is heard again (it took right timings for wrong, 3l4); until then the lyrics show as they come
-        if (Known(t) is { Wrong: true, Rule: < 2 }) { if (whisper is not null) Request(s, t, l, again: true); return 0; }
-        // left unmoved by the rules before 21 Dec (they judged "sure" by every line, not the ones heard: DJ BoBo stayed 10 s out): heard again when it plays
-        if (played && whisper is not null && Known(t) is { OffsetMs: 0, Wrong: false, Rule: < 3 }) Request(s, t, l, again: true);
-        // nothing agreed under the rule before 21 Dec evening (heard over an instrumental stretch, 3m7): heard again when it plays
-        else if (played && whisper is not null && Known(t) is { OffsetMs: 0, Wrong: false, Agreeing: 0, Rule: 3 }) Request(s, t, l, again: true);
+        // judged by an older rule (22 Dec: only 90 s were heard, and most songs left as they came when that was not enough): heard whole when it plays
+        if (played && whisper is not null && Known(t) is { Rule: < Now }) Request(s, t, l, again: true);
+        if (Known(t) is { Wrong: true, Rule: < 2 }) return 0;   // the first rule took right timings for wrong (3l4)
         if (Known(t) is { } a) return a.Wrong || a.OffsetMs == 0 ? 0 : a.OffsetMs + BaseShift(a, l);
         // a song playing is checked once whatever its sources say (owner, 20 Dec, 3k3: DJ BoBo's sources agreed and were both off); the daily sweep
         // only checks songs whose sources disagree, so the server isn't asked to listen to the whole library
@@ -71,7 +68,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public void Request(UserSession s, Track t, Lyrics l, bool again = false)
     {
         var key = Key(t);
-        try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(again && old.Rule < 4)) return; } catch (Exception) { }
+        try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(again && old.Rule < Now)) return; } catch (Exception) { }
         if (!queued.TryAdd(key, 0)) return;
         _ = Task.Run(async () =>
         {
@@ -86,6 +83,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     {
         Directory.CreateDirectory(dir);
         var lines = l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).ToList();
+        if (t.DurationMs > 0 && t.DurationMs <= MadeLongest.TotalMilliseconds) { await WorkWhole(s, t, l, lines); return; }
         var first = lines[0].TimeMs;
         // from a few seconds before the first sung line (it may be early or late by up to 15 s), about 90 s of song
         var from = Math.Max(0, first - LyricsSync.MaxOffsetMs) / 1000.0;
@@ -93,7 +91,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, from, Seconds) is not { } mp3)
         { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
-        if (await Hear(mp3) is not { } heard)
+        if (await Hear(mp3, language: LyricsSync.Language(lines.Select(x => x.Text))) is not { } heard)
         { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
         var atSong = heard.Select(h => new LyricsSync.Heard(h.Word, h.AtMs + (long)(from * 1000))).ToList();
         var r = LyricsSync.Offset(lines, atSong);
@@ -105,10 +103,54 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         // ...or nothing agreed over too little singing to say (3m7): treated the same, lined up over the whole song
         var wrong = LyricsSync.Mismatch(r, heard.Count, linesHeard) || LyricsSync.HearWhole(r, heard.Count, linesHeard);
         if (wrong) log.LogInformation("Lyrics timing for {Artist} - {Title}: the song doesn't follow these lines; lining them up by ear", t.Artist, t.Title);
-        Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: 4));
+        Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: Now));
         Done?.Invoke(Key(t));
         // lyrics timed for another version: lined up line by line to the whole song (3l3), straight after, while the song is still read
         if (wrong && t.DurationMs > 0 && t.DurationMs <= MadeLongest.TotalMilliseconds) await FitWhole(t, l, bytes);
+    }
+
+    /// <summary>The rule the answers are worked out by now; older ones are worked out again (<see cref="Stale"/>).</summary>
+    public const int Now = 5;
+    /// <summary>The song's timing was judged by an older rule: the daily sweep hears it again, a few an hour.</summary>
+    public bool Stale(Track t) => whisper is not null && Known(t) is { Rule: < Now };
+    /// <summary>When the lines were moved to where they are sung (Unix ms), or 0: a nudge set by hand before that made up for the old timing, and goes (3z5).
+    /// The phone keeps its own nudges, so it is told.</summary>
+    public long MovedAt(Track t) => Known(t) is { Moved: true } a ? new DateTimeOffset(a.At.ToUniversalTime()).ToUnixTimeMilliseconds() : 0;
+    /// <summary>Hears the song again now if its answer is old, and waits for it.</summary>
+    public async Task HearAgain(UserSession s, Track t, Lyrics l)
+    {
+        if (!Stale(t) || !queued.TryAdd(Key(t), 0)) return;
+        await one.WaitAsync();
+        try { await Work(s, t, l); } finally { one.Release(); queued.TryRemove(Key(t), out _); }
+    }
+
+    /// <summary>The whole song heard once, and its lyrics lined up to it (<see cref="LyricsLineUp"/>, 3z5): one offset for all of it, or one for every
+    /// stretch when the lyrics were timed for another edition. Not enough found: the lyrics stay as they came, unless they plainly can't be right.</summary>
+    async Task WorkWhole(UserSession s, Track t, Lyrics l, List<LyricLine> lines)
+    {
+        var sw = Stopwatch.StartNew(); var first = lines[0].TimeMs; var language = LyricsSync.Language(lines.Select(x => x.Text));
+        void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
+        if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3
+            || await Hear(mp3, TimeSpan.FromMinutes(10), language) is not { } heard)
+        { if (Known(t) is null) Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }   // an older answer is better than none
+        var r = LyricsLineUp.Find(l.Lines, heard, t.DurationMs);
+        var late = LyricsTiming.RunsPastEnd(lines, t.DurationMs);
+        var offset = r.Sure && r.Stretches.Count == 1 && Math.Abs(r.Stretches[0].OffsetMs) >= 250 ? r.Stretches[0].OffsetMs : 0;
+        var parts = r.Sure && r.Stretches.Count > 1;
+        var wrong = parts || (!r.Sure && heard.Count >= 60 && (late || (language == "en" && r.Heard <= lines.Count / 10)));   // another language may just be heard badly: its lines stay timed
+        log.LogInformation("Lyrics timing for {Artist} - {Title}: {Result}, {Heard} of {Lines} lines found, {Words} words heard, {Ms} ms", t.Artist, t.Title,
+            parts ? "another edition, " + string.Join(" / ", r.Stretches.Select(x => $"{x.OffsetMs} ms from line {x.From + 1}")) : wrong ? "not these times" : !r.Sure ? "not sure, left alone" : $"{offset} ms",
+            r.Heard, lines.Count, heard.Count, sw.ElapsedMilliseconds);
+        try
+        {
+            if (wrong) System.IO.File.WriteAllText(FitPath(t), JsonSerializer.Serialize(new MadeFile(parts ? r.Lines : [], DateTime.UtcNow)));
+            else System.IO.File.Delete(FitPath(t));
+        }
+        catch (IOException) { }
+        // moved by hand to make up for the old timing: that is put right now
+        if (offset != 0 || parts) lyrics?.SetNudge(t, 0);
+        Save(new(offset, r.Heard, lines.Count, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: Now, Moved: offset != 0 || parts));
+        Done?.Invoke(Key(t));
     }
 
     // ---- lyrics lined up by ear, line by line (owner, 21 Dec, 3l3: "…") ----
@@ -146,7 +188,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     async Task FitWhole(Track t, Lyrics l, byte[] bytes)
     {
         var sw = Stopwatch.StartNew();
-        if (await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3 || await Hear(mp3, TimeSpan.FromMinutes(10)) is not { } heard) return;   // asked again next time
+        if (await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3 || await Hear(mp3, TimeSpan.FromMinutes(10), LyricsSync.Language(l.Lines.Select(x => x.Text))) is not { } heard) return;   // asked again next time
         var fit = LyricsSync.Fit(l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).ToList(), heard);
         try { System.IO.File.WriteAllText(FitPath(t), JsonSerializer.Serialize(new MadeFile(fit ?? [], DateTime.UtcNow))); } catch (IOException) { }
         log.LogInformation("Lyrics lined up by ear for {Artist} - {Title}: {Result}, {Words} words heard, {Ms} ms", t.Artist, t.Title,
@@ -200,7 +242,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes) return;
         async Task<(bool Asked, LyricsWords.Fit? Fit)> Listen(double from)
         {
-            if (await Mp3Clip(bytes, from, WordsClip) is not { } mp3 || await Hear(mp3) is not { } heard) return (false, null);
+            if (await Mp3Clip(bytes, from, WordsClip) is not { } mp3 || await Hear(mp3, language: LyricsSync.Language(l.Lines.Select(x => x.Text))) is not { } heard) return (false, null);
             return (true, LyricsWords.Check(sung, [.. heard.Select(h => h with { AtMs = h.AtMs + (long)(from * 1000) })]));
         }
         // where the singing starts, and the last stretch that is sung from its first second
@@ -292,7 +334,8 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     }
 
     /// <summary>The words Whisper hears in [mp3] and when each starts (ms into the clip), or null (Whisper down, no answer in 5 minutes).</summary>
-    async Task<List<LyricsSync.Heard>?> Hear(byte[] mp3, TimeSpan? wait = null)
+    /// <summary>[language]: what the song is sung in (<see cref="LyricsSync.Language"/>), or null: the listener works it out.</summary>
+    async Task<List<LyricsSync.Heard>?> Hear(byte[] mp3, TimeSpan? wait = null, string? language = "en")
     {
         try
         {
@@ -301,7 +344,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
             form.Add(file, "audio_file", "clip.mp3");
             using var http = hf.CreateClient("whisper");
             http.Timeout = wait ?? TimeSpan.FromMinutes(5);
-            using var res = await http.PostAsync(whisper + "/asr?task=transcribe&language=en&output=json&word_timestamps=true&encode=true", form);
+            using var res = await http.PostAsync(whisper + "/asr?task=transcribe" + (language is null ? "" : "&language=" + language) + "&output=json&word_timestamps=true&encode=true", form);
             if (!res.IsSuccessStatusCode) { log.LogInformation("Lyrics timing: Whisper answered {Status}", (int)res.StatusCode); return null; }
             var o = System.Text.Json.Nodes.JsonNode.Parse(await res.Content.ReadAsStringAsync());
             // this server puts the words in a list of their own; others under each segment

@@ -4,6 +4,8 @@ import com.ipodemu.App
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -40,6 +42,9 @@ class LyricsProvider(private val app: App) {
     private val dir = File(app.filesDir, "lyrics").apply { mkdirs() }
     private val mem = HashMap<String, Lyrics?>()
 
+    /** The song (its path) whose timing buttons were asked for in the player's More menu: they show on its lyrics until closed (3z5, 23 Dec). */
+    var timingFor by androidx.compose.runtime.mutableStateOf<String?>(null)
+
     /** The lyrics if they are already loaded in memory (for a caller that can't wait), else null. */
     fun cached(t: Track): Lyrics? = synchronized(mem) { mem[cacheKey(t)] }
 
@@ -68,6 +73,7 @@ class LyricsProvider(private val app: App) {
                 }
             }
         }
+        if (result != null && result.synced) loadTiming(key, result)
         // a miss while lyrics are being made by ear isn't kept in memory either, so the song shows them once they are ready
         if (result != null || !f.readTextOrNull().orEmpty().startsWith(MISS_SOON)) synchronized(mem) { mem[key] = result }
         result
@@ -133,12 +139,39 @@ class LyricsProvider(private val app: App) {
      * signed in to one. Only asked for songs whose lyric sources disagree ([Lyrics.alts]): the others are right as they are. The server's own copy
      * of the lyrics may be timed differently from the phone's: the two are lined up by their words first ([LyricsTiming.shift]).
      */
-    fun serverOffset(t: Track, own: Lyrics): Long? = serverTiming(t, own)?.first
+    fun serverOffset(t: Track, own: Lyrics): Long? = serverTiming(t, own)?.offsetMs
+
+    /** [again]: judged by an older rule and being heard again, so worth asking again. [movedAt]: when the server put the lines where they are sung, or 0. */
+    class ServerTiming(val offsetMs: Long, val wrong: Boolean, val lines: List<LyricLine>?, val again: Boolean, val movedAt: Long, val linedUp: Boolean = false)
+
+    private val timings = HashMap<String, ServerTiming>()
+
+    /** What the server said about this song last time: kept with the lyrics, so they are right at once and without a connection too (3z5). */
+    fun timing(t: Track): ServerTiming? = synchronized(timings) { timings[cacheKey(t)] }
+
+    private fun loadTiming(key: String, own: Lyrics) {
+        if (synchronized(timings) { timings.containsKey(key) }) return
+        val x = LyricsTiming.readTiming(File(dir, "$key.timing").readTextOrNull(), own.lines) ?: return
+        synchronized(timings) { timings.putIfAbsent(key, x) }
+    }
+
+    /** Asks the server, keeps its answer, and takes back a nudge that made up for the old timing. Null when it can't say (yet): the last answer stands. */
+    fun refreshTiming(t: Track, own: Lyrics): ServerTiming? {
+        val x = serverTiming(t, own) ?: return null
+        val key = cacheKey(t)
+        synchronized(timings) { timings[key] = x }
+        try { File(dir, "$key.timing").writeText(LyricsTiming.writeTiming(x, own.lines)) } catch (_: Exception) {}
+        dropOldNudge(t, x.movedAt)
+        return x
+    }
+
+    /** [l] as it is shown away from the lyrics page (the car, Retro): where the server heard its lines, moved by the nudge. */
+    fun shown(t: Track, l: Lyrics): Lyrics = LyricsTiming.shown(l, timing(t), nudge(t))
 
     /** [serverOffset] and whether FLACie Web heard the song and found it doesn't follow these lines (then they show as plain words: owner, 20-21 Dec,
      *  3k3 / 3k6). Every song playing is asked once, whatever its sources say (DJ BoBo's sources agreed and were both off). */
     /** ... and, third, every line when the server lined lyrics timed for another version up to this one by ear (owner, 21 Dec, 3l3): shown as they are. */
-    fun serverTiming(t: Track, own: Lyrics): Triple<Long, Boolean, List<LyricLine>?>? {
+    fun serverTiming(t: Track, own: Lyrics): ServerTiming? {
         val p = app.prefs
         if (!own.synced || p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
         return try {
@@ -151,13 +184,14 @@ class LyricsProvider(private val app: App) {
                 val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 if (!o.optBoolean("checked")) return null
                 val arr = o.optJSONArray("lines")
+                fun told(offset: Long, wrong: Boolean, lines: List<LyricLine>?) = ServerTiming(offset, wrong, lines, o.optBoolean("again"), o.optLong("moved"), !wrong && lines == null && o.optLong("offset") != 0L)
                 if (o.optBoolean("made") && arr != null && arr.length() > 0)
-                    return Triple(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } })
-                if (o.optBoolean("wrong")) return Triple(0L, true, null)
+                    return told(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } })
+                if (o.optBoolean("wrong")) return told(0L, true, null)
                 if (arr == null) return null
                 val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }
                 val apart = if (theirs.isEmpty()) 0L else LyricsTiming.shift(own.lines, theirs) ?: return null
-                Triple(apart + o.optLong("offset"), false, null)
+                told(apart + o.optLong("offset"), false, null)
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }
@@ -188,6 +222,16 @@ class LyricsProvider(private val app: App) {
     fun setNudge(t: Track, ms: Long) {
         val v = ms.coerceIn(-LyricsTiming.NUDGE_MAX_MS, LyricsTiming.NUDGE_MAX_MS)
         nudges.edit().apply { if (v == 0L) remove(cacheKey(t)) else putLong(cacheKey(t), v) }.apply()
+    }
+
+    /** The server put this song's lines where they are sung at [movedAt]: a nudge set by hand before that made up for the old timing and goes, once (3z5; the
+     *  server does the same with its own). True when there was one. One set afterwards stays. */
+    fun dropOldNudge(t: Track, movedAt: Long): Boolean {
+        val seen = cacheKey(t) + ":moved"
+        if (movedAt == 0L || nudges.getLong(seen, 0L) == movedAt) return false
+        val had = nudge(t) != 0L
+        nudges.edit().putLong(seen, movedAt).remove(cacheKey(t)).apply()
+        return had
     }
 
     private val jfId = Regex("/Audio/([0-9a-fA-F]{32})/stream")

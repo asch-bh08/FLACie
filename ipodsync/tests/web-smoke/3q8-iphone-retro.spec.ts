@@ -16,12 +16,18 @@ for (const [held, width, height, edges] of HELD) test(`Retro, ${held}`, async ({
   await page.goto('/songs');
   await page.locator('.track').first().locator('button.track-main').click();
   await expect(page.locator('.player')).toBeAttached();
+  // one of your playlists: the MiniDisc desk has discs then (one lay under the rounded side, seen only when another test had made a list, 23 Dec)
+  await page.locator('.track').first().locator('button[aria-label^="More"]').first().click();
+  await page.getByRole('menuitem', { name: 'Add to playlist' }).first().click();
+  await page.getByRole('textbox', { name: 'New playlist name' }).first().fill('Side ' + held + ' ' + Date.now().toString(36)); await page.keyboard.press('Enter');
+  await page.waitForTimeout(800);
   const wrong: string[] = [];
   for (const [i, scene] of SCENES.entries()) {
     await page.evaluate((s) => localStorage.setItem('flacie.ipod', JSON.stringify({ model: 'classic6', look: s === 0 ? 2 : 1, panel: false, scene: s })), i);
     await page.goto('/ipod');
     await expect(page.locator(scene === 'ipod' ? '[data-testid=desk]' : `[data-testid=retro][data-scene=${scene}]`)).toBeVisible();
     await page.waitForTimeout(700);
+    if (scene === 'minidisc') await expect(page.locator('.md-d').first()).toBeVisible();
     await page.screenshot({ path: `test-results/shots/retro-${held}-${scene}.jpg`, type: 'jpeg', quality: 70 });
     wrong.push(...await page.evaluate(({ e, scene }) => [...document.querySelectorAll('button:not(.hf-flip), a[href], input, [data-ctl], [data-knob]')].flatMap((el) => {
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;

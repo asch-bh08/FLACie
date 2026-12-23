@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, label, find, tapNode, tapAt, typeText, key, shot, dump, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, label, find, tapNode, tapAt, typeText, key, shot, dump, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { seedProfile, signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
 
@@ -46,7 +46,7 @@ tapNav('Home'); await sleep(2000); await dismissGuide();
 
 // a long song playing, so Now Playing, the bar and the chip have a long title
 tapNav('Library'); await sleep(1800);
-{ const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+await openSongs();
 {
   let tapped = false;
   for (let i = 0; i < 8 && !tapped; i++) { const u = await dumpSure(); const r = u.find((n) => /^Smack That/.test(label(n)) && n.cy > 500 && n.cy < 1900); if (r) { tapAt(500, r.cy); tapped = true; } else { sh('input swipe 540 1500 540 1100 300'); await sleep(1200); } }
@@ -65,7 +65,7 @@ for (const dp of [412, 360, 320]) {
   sh('input swipe 540 1700 540 700 400'); await sleep(1500); page('home-3', dp, await dumpSure());
   // Library's songs (every 4th is long)
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  await openSongs();
   page('songs', dp, await dumpSure());
   key('KEYCODE_BACK'); await sleep(1200);
   { const u = dump(); const chip = u && find(u, /^Playlists$/); if (chip) { tapNode(chip); await sleep(2000); page('playlists', dp, await dumpSure()); key('KEYCODE_BACK'); await sleep(1200); } }

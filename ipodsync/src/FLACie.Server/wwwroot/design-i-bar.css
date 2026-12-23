@@ -125,7 +125,7 @@ body.np-open .dl-activity { display: none; }
 .player .bar-menu [role=menuitem] { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
 .player .bar-menu [role=menuitem]:hover { background: var(--surface-3); }
 .player .bar-menu [role=menuitem] span { display: grid; gap: 2px; }
-.player .bar-menu [role=menuitem] b { font-size: 14px; font-weight: 600; }
+.player .bar-menu [role=menuitem] b { font-size: var(--k-type-body); font-weight: 600; }
 .player .bar-menu [role=menuitem] small { font-size: var(--k-type-meta); color: var(--dim); }
 .player .bar-menu [role=menuitem].on b { color: var(--accent-text); }
 
@@ -134,7 +134,7 @@ body.np-open .dl-activity { display: none; }
    Shuffle ran under the song. Shuffle and Repeat move into More (they are in Now Playing too), and Full screen goes: a tap on the song opens it */
 .player .bar-menu .bar-narrow { display: none; }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) {
-  .player .bar-controls .buttons > [data-pip="shuffle"], .player .bar-controls .buttons > [data-pip="repeat"], .player .bar-right .icon-btn[aria-label="Full screen player"] { display: none; }
+  .player .bar-controls .buttons > [data-pip="shuffle"], .player .bar-controls .buttons > [data-pip="repeat"] { display: none; }
   .player .bar-menu .bar-narrow { display: flex; }
   /* (3b7) the bar's Stop waits in More here too, as "Stop playing" */
   .player .bar-right .bar-stop { display: none; }
@@ -201,7 +201,6 @@ body.np-open .dl-activity { display: none; }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1299px), (min-width: 1101px) and (max-width: 1299px) {
   .player { --mid: 320px; }
   .player .bar { gap: 20px; }
-  .player .bar-right .icon-btn[aria-label="Full screen player"] { display: none; }
 }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .player { --mid: 280px; } }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) { .player { --mid: 240px; --bb: 40px; --bgap: 4px; } .player .bar { gap: 16px; } }

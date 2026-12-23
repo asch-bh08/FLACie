@@ -1,0 +1,64 @@
+// Search held in the phone's tabs asks the DJ (4d1, 23 Dec; Modern.kt, DjHelperUi.kt): the question box opens, the page stays, a short press still goes to
+// Search, and it works while the DJ's own button is off. At the usual size and on a small phone with big text. Prints PASS/FAIL lines and a total.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, sh, sleep, setAdb, label, tapNode, shot, waitUi, key } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+import { signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/dj-hold');
+setAdb(arg('adb', ''));
+fs.mkdirSync(SHOTS, { recursive: true });
+const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--played', '30'], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+
+const results = [];
+const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
+const done = () => { sh('wm size reset', { quiet: true }); const f = results.filter((r) => !r[1]).length; console.log(`dj-hold: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
+const S = (n) => path.join(SHOTS, n + '.png');
+
+requireEmulator(); await requireMock(MOCK);
+check('signed in', await signIn(DEVICE_MOCK));
+process.on('exit', () => { for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); });
+await dismissGuide();
+const is = (re) => (x) => re.test(x.desc || '') || re.test(label(x));
+const box = is(/^Ask the DJ how to do something/), shut = is(/^Close the DJ helper/), button = is(/^Ask the DJ how$/), search = is(/^Search your music$/);   // (the Search page's own title)
+const tab = (n, w) => n.filter((x) => label(x) === w).sort((a, b) => b.cy - a.cy)[0];
+const hold = async (at, ms = 1000) => { sh(`input swipe ${at.cx} ${at.cy} ${at.cx} ${at.cy} ${ms}`); return waitUi((n) => n.some(box), 9000, 700); };
+// (Back only when a keyboard is up: this emulator may have none, and then it means the page)
+const keysAway = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(900); } };
+const close = async () => { let n = await dumpSure(); const x = n.find(shut); if (x) tapNode(x); n = await waitUi((v) => !v.some(box), 6000, 700); return !!n; };
+
+for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big text', '720x1280', 320, 1.3]]) {
+  if (size) { sh(`wm size ${size}`); sh(`wm density ${density}`); sh(`settings put system font_scale ${font}`); await sleep(4000); }
+  const [w, h] = (size ?? '1080x2400').split('x').map(Number);
+  tapNav('Library'); await sleep(2500);
+  let n = await dumpSure(); const s = tab(n, 'Search');
+  if (!s) { check(`${name}: Search is in the tabs`, false, n.map(label).filter(Boolean).slice(-10).join(' | ')); continue; }
+  n = await hold(s); shot(S(`hold-${size ? 'small' : 'usual'}`));
+  const b = n?.find(box);
+  check(`${name}: Search held opens the question box`, !!b);
+  check(`${name}: ...all on the screen`, !!b && b.cx - b.w / 2 >= 0 && b.cx + b.w / 2 <= w && b.cy > 0 && b.cy < h, b ? `${b.cx},${b.cy} ${b.w}x${b.h}` : '');
+  await keysAway();
+  check(`${name}: closed again`, await close());
+}
+// the button off by its own menu: the hold still asks, and nothing stays on the page afterwards
+for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); await sleep(4000);
+{
+  let n = await dumpSure(); const b = n.find(button);
+  if (b) { sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 1000`); n = await waitUi((v) => v.some(is(/^Turn it off$/)), 8000, 700); const off = n?.find(is(/^Turn it off$/)); if (off) tapNode(off); await sleep(1500); }
+  n = await dumpSure(); check('the button is off', !!b && !n.some(button));
+  const s = tab(n, 'Search'); n = s && await hold(s); shot(S('hold-off')); check('off: Search held still asks', !!n);
+  // Back closes the box and stays on the page
+  await keysAway(); key('KEYCODE_BACK'); n = await waitUi((v) => !v.some(box), 6000, 700); check('Back closes the box, the page stays', !!n && !!tab(n, 'Search') && !n.some(search));
+  n = await dumpSure(); check('off: closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));
+  if (s) tapNode(s); n = await waitUi((v) => v.some(search), 9000, 700); check('a short press goes to Search', !!n && !n.some(box), (n ?? await dumpSure()).map(label).filter(Boolean).slice(0, 8).join(' | '));
+}
+done();

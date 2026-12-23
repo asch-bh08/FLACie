@@ -17,14 +17,18 @@ async function off(page: Page): Promise<number | null> {
   const g = (await (await page.request.get(`${MOCK}/__jam`)).json()).groups[0], now = Date.now();
   return Math.round(s.pos - (g.at - (now - s.at)));
 }
+// where the test is when something fails: the seconds since it began, and the group's place in the song (120 s long) with whether it plays
+let began = 0;
+const now = async (page: Page) => { const g = (await (await page.request.get(`${MOCK}/__jam`)).json()).groups[0]; return `${Math.round((Date.now() - began) / 1000)} s in, the group ${g ? `at ${Math.round(g.at / 1000)} s, ${g.on ? 'playing' : 'paused'}` : 'gone'}`; };
 const inLine = async (page: Page, who: string, timeout: number) => {
   let last: number | null = null;
-  await expect(async () => { last = await off(page); expect(last, `${who} has sound`).not.toBeNull(); expect(Math.abs(last!), `${who} off by ${last} ms`).toBeLessThan(150); }).toPass({ timeout, intervals: [400] });
+  await expect(async () => { last = await off(page); expect(last, `${who} has sound (${last === null ? await now(page) : ''})`).not.toBeNull(); expect(Math.abs(last!), `${who} off by ${last} ms`).toBeLessThan(150); }).toPass({ timeout, intervals: [400] });
   return last!;
 };
 
 test('two devices in a Jam stay on the same moment: at the start, after pause and play, and after a stall', async ({ browser, request }) => {
-  test.setTimeout(200_000);
+  test.setTimeout(300_000);   // (two sign-ins and a Jam on a busy machine: 200 s ran out on GitHub in the middle of a step, 23 Dec)
+  began = Date.now();
   await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s and more, not 3
   await request.get(`${MOCK}/__jam?on=1&lag=150`);
   try {
@@ -80,7 +84,7 @@ test('two devices in a Jam stay on the same moment: at the start, after pause an
     said.push(`reload: listener ${await inLine(b, 'listener', 30_000)}`);
     await b.locator('.player').getByRole('button', { name: 'Pause' }).first().click();
     await expect.poll(() => off(a), { timeout: 10_000 }).toBeNull();
-    console.log('off by (ms), ' + said.join('; '));
+    console.log(`off by (ms), ${said.join('; ')}; ${await now(a)}`);
     test.info().annotations.push({ type: 'off', description: said.join('; ') });
     (await import('node:fs')).mkdirSync('test-results', { recursive: true }); (await import('node:fs')).writeFileSync('test-results/jam-in-line.txt', said.join('\n'));
   } finally { await request.get(`${MOCK}/__jam?on=0`); await request.get(`${MOCK}/__tunes?on=0`); }

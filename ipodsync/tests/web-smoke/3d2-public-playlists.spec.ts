@@ -70,7 +70,7 @@ test.describe.serial('Public playlists with yours, shared ones marked', () => {
     await expect(page.locator('.pl-hero')).toContainText('Paper Planes', { timeout: 15_000 });
     await page.waitForTimeout(1200);
     const heroes: string[] = await page.evaluate(() => (window as any).__heroes);
-    expect(heroes.some((c) => /pl-mosaic|pl-cover/.test(c)), heroes.join(' | ')).toBe(true);
+    expect(heroes.some((c) => /pl-mosaic|pl-cover|pg-band/.test(c)), heroes.join(' | ')).toBe(true);
   });
 
   for (const name of ["Dad's mix", 'Paper Planes']) {

@@ -109,6 +109,24 @@ public class SyncTests
         Assert.Contains((true, false, 30), seen); Assert.DoesNotContain(seen, x => x.First);
     }
 
+    // 3y8, 23 Dec: a library was built after every page, so the work grew with the square of it: 30,000 songs took a minute of processor
+    [Fact]
+    public async Task A_big_first_sync_shows_songs_as_they_come_without_building_a_library_for_every_page()
+    {
+        var jf = new JellyfinClient(new HttpClient(new FakeJellyfin(10_000)), "dev");
+        var shown = new List<int>(); var now = 0; var most = 0;
+        var l = await jf.ListAudioAsync(Acct, null, default, part =>
+        {
+            lock (shown) { shown.Add(part.Count); most = Math.Max(most, ++now); }
+            Thread.Sleep(5);
+            lock (shown) now--;
+        });
+        Assert.Equal(10_000, l.Tracks.Count);
+        Assert.Equal(500, shown[0]);                                      // the first songs at once
+        Assert.Equal(shown.Order(), shown); Assert.Equal(1, most);        // never fewer than were shown before, one at a time
+        Assert.InRange(shown.Count, 4, 9); Assert.True(shown.Sum() < 3 * 10_000, string.Join(", ", shown));
+    }
+
     [Fact]
     public async Task The_first_sync_lists_the_library_in_pages_with_the_streams_and_needs_no_per_song_request()
     {

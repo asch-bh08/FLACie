@@ -1,0 +1,64 @@
+{
+ "parts": [
+  {
+   "name": "The playing device big on top, its cover soft behind it, with its song, time and every action it had",
+   "web": "1z-devices.spec: hero with cover, song, time, Play here, previous, pause, next; the cover behind measured edge to edge and under 118 of 255 over a white cover (4e2-devices-hard.spec)",
+   "phone": null
+  },
+  {
+   "name": "All devices as a quiet list; a tap puts one on top; its state at a glance (playing, paused, idle, off and when seen)",
+   "web": "1z-devices.spec: this browser first, a tap puts the tablet on top, states Playing, Idle, Off with when seen",
+   "phone": null
+  },
+  {
+   "name": "Where you were as one list with a filter; a tap carries on from there; the whole last day",
+   "web": "1z-devices.spec and 3v2-carry-on.spec: filter, carry on from 1:05, the last pick wins; 4e2-devices-hard.spec: six, then the whole day",
+   "phone": null
+  },
+  {
+   "name": "Jam and Car mode as two boxes",
+   "web": "4e2-devices-hard.spec: two boxes, inside every window size",
+   "phone": null
+  },
+  {
+   "name": "Only this device: a clear word instead of an empty page",
+   "web": "4e2-devices-hard.spec, a new account: Only this browser so far, Nothing yet",
+   "phone": null
+  },
+  {
+   "name": "The old page leaves Review: new before and after pictures, web and phone",
+   "web": "before and after sent for a phone's width and a wide window (change.mjs), looked at",
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "4e2-devices-hard.spec: empty, names of 110 letters, Jellyfin answering 503 for 6 s; 3v2-carry-on.spec: slow songs",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "4e2-devices-hard.spec: 320, 390, 673, 820, 1366 and 2560 wide, nothing outside, buttons 40 px or more; FitLintTests",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "same data on old and new: opens in 48 ms (was 76), scrolls at 17 ms a frame (was 34), 245 elements (was 639)",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Spotify Connect: one press moves the music. Same here, plus where each device was. Its lead: volume of the other device, a new control, so left for a pick",
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "nothing playing anywhere: Carry on with the newest song, with its device, when and where; tested in 4e2-devices-hard.spec",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "a helper that did not build it: 10 findings, 1 to 6 and 10 fixed. Not done: headset button (every page has it), cover size (picked look), a full remote player on the web (phone has it)",
+   "phone": null
+  }
+ ]
+}

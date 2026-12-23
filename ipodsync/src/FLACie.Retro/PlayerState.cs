@@ -368,7 +368,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (t is null) return;
         var djBefore = heardTrack;   // the song being left, for the DJ's line over a song reached by a skip
         FlushPlay();
-        if (connect is not null && !ReferenceEquals(connect.Host, this)) connect.Host = this; // this tab is the one playing now
+        connect?.PlaysOn(this, djAuto); // this tab is the one playing now
         // for the DJ: whether the player got here by itself (the last song ended), and whether the song before was skipped in its first 10 s
         var auto = djAuto; djAuto = false;
         var skipped = djSkip; djSkip = false;

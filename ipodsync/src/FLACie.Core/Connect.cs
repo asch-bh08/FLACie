@@ -72,6 +72,14 @@ public sealed class Connect : IDisposable
         if (ReferenceEquals(Host, page)) Host = next;
     }
 
+    /// <summary>A song starts on this page: it is the player now. A song it reached by itself, one ending after another, takes nothing from another page that
+    /// plays or is in a Jam (23 Dec): with two tabs open, the Jam started in the one went to the other as soon as that one's song ended, and fell silent.</summary>
+    public void PlaysOn(IPlayerHost page, bool byItself)
+    {
+        if (byItself && Host is { Away: false } now && (now.Playing || now.Interceptor is not null)) return;
+        Host = page;
+    }
+
     /// <summary>The player this account's remote commands drive (the tab that last played something).</summary>
     public IPlayerHost? Host
     {

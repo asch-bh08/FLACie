@@ -42,8 +42,11 @@ jobs:
       - if: steps.web.outputs.needs
         uses: actions/setup-dotnet@v4
         with: { dotnet-version: 9.0.x }
+      # .NET 9, as in web-smoke.yml: the machines' .NET 10 compiler refuses code that 9 accepts
       - if: steps.web.outputs.needs
-        run: dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tools/loadtest/.pub-dj --nologo -v q
+        run: |
+          echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+          dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tools/loadtest/.pub-dj --nologo -v q
       - if: steps.web.outputs.needs
         uses: actions/upload-artifact@v4
         with: { name: pub-dj, path: ipodsync/tools/loadtest/.pub-dj, include-hidden-files: true, retention-days: 2 }

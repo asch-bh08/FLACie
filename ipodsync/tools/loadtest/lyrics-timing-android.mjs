@@ -40,7 +40,7 @@ const wordsOn = (n) => (n || []).some((x) => LINE.test(label(x)) && x.h > 20) ||
 const openWords = async () => { for (let i = 0; i < 6; i++) { const n = await openPlayer(); if (wordsOn(n)) return n; const l = at(n, /^Lyrics$/) ?? at(await menu(), /^Lyrics$/); if (l) tapNode(l);   /* no room for the row of buttons: Lyrics is in More then */ const w = await waitUi(wordsOn, 9000, 700); if (w) return w; } pic('no-words'); console.log('on the screen:', said(await look())); throw new Error('the lyrics did not open'); };
 /** Off the lyrics and on them again: the page asks the server anew. */
 const again = async () => { const l = at(await look(), /^(Song )?info$/i); if (l) tapNode(l); await sleep(1800); await openWords(); await sleep(2500); return look(); };
-const menu = async () => { for (let i = 0; i < 4; i++) { const u = await look(), m = at(u, MORE); if (!m && wordsOn(u)) { key('KEYCODE_BACK'); await sleep(1500); continue; }   /* the shortest screens: More is beside the heart, on the cover's page */ if (m) { tapNode(m); const n = await waitUi((x) => !!at(x, /^(Go to artist|Add to queue)$/), 6000, 600); if (n) return n; } await sleep(900); } pic('no-menu'); throw new Error('More did not open: ' + said(await look())); };
+const menu = async () => { for (let i = 0; i < 4; i++) { const u = await look(), m = at(u, MORE); if (at(u, /^(Go to artist|Add to queue)$/)) return u;   /* it opened after all, slowly: a second press closed it (23 Dec) */ if (!m && wordsOn(u)) { key('KEYCODE_BACK'); await sleep(1500); continue; }   /* the shortest screens: More is beside the heart, on the cover's page */ if (m) { tapNode(m); const n = await waitUi((x) => !!at(x, /^(Go to artist|Add to queue)$/), 12000, 600); if (n) return n; } await sleep(900); } pic('no-menu'); throw new Error('More did not open: ' + said(await look())); };
 const openTiming = async () => { for (let i = 0; i < 3; i++) { if (at(await look(), CLOSE)) return true; const r = at(await menu(), ROW); if (r) { tapNode(r); if (await waitUi((x) => !!at(x, CLOSE), 9000, 600)) return true; } else { key('KEYCODE_BACK'); await sleep(900); } } return false; };
 /** The next song, with the server saying [how] about it. */
 const nextSong = async (how) => { await server(how); key('KEYCODE_MEDIA_NEXT'); await sleep(2500); await pause(); await sleep(800); };
@@ -48,7 +48,7 @@ const nextSong = async (how) => { await server(how); key('KEYCODE_MEDIA_NEXT'); 
 const lineAt = async (re) => {
   for (let i = 0; i < 9; i++) {
     const n = await look(), h = Math.max(...n.map((x) => x.y2)), l = n.find((x) => re.test(label(x)) && x.cy > h * .12 && x.cy < h * .5 && x.h > 40);
-    if (l) { tapNode(l); await sleep(1500); await pause(); await sleep(500); return mediaSession().position; }
+    if (l) { await sleep(700); const m = (await look()).find((x) => label(x) === label(l)); if (!m || Math.abs(m.cy - l.cy) > 4) continue;   /* the lines were still on their way: the one above was pressed (23 Dec) */ tapNode(m); await sleep(1500); await pause(); await sleep(500); return mediaSession().position; }
     const [a, b] = i < 5 ? [.45, .28] : [.28, .45]; sh(`input swipe 400 ${Math.round(h * a)} 400 ${Math.round(h * b)} 300`); await sleep(900);
   }
   return `no such line: ${said(await look())}`;
@@ -93,7 +93,8 @@ if (PART === 'usual') {
 if (PART === 'hard') {
   // kept for later without a connection: this song's words, put right by ear
   await server(`&moved=${Date.now()}`); await openWords(); await sleep(2500);
-  await nextSong('&plain=1'); check('asked for before the words were read: the page says there is nothing to move', await openTiming() && !!at(await look(), /^These words have no times to move$/) && !at(await look(), EARLY), said(await look())); pic('plain');
+  await nextSong('&plain=1&slow=1'); { const r = at(await menu(), ROW); if (r) tapNode(r); await sleep(1500); await fetch(`${MOCK}/__lyrics?come=1`); await waitUi((x) => !!at(x, CLOSE) && wordsOn(x), 20000, 800); if (!r) console.log('no Lyrics timing in More while the words are on their way'); }
+  check('asked for before the words were read: the page says there is nothing to move', !!at(await look(), /^These words have no times to move$/) && !at(await look(), EARLY), said(await look())); pic('plain');
   { const x = at(await look(), CLOSE); if (x) tapNode(x); await sleep(1000); const n = await look(); check('its cross closes it', !at(n, CLOSE) && wordsOn(n)); const v = await menu(); check('words without times: no Lyrics timing in More', !at(v, ROW), said(v)); key('KEYCODE_BACK'); await sleep(1200); }
   await nextSong('&none=1'); { const n = await openWords(); check('a song without lyrics says so', !!at(n, NONE), said(n)); pic('none'); const v = await menu(); check('no lyrics: no Lyrics timing in More', !at(v, ROW), said(v)); key('KEYCODE_BACK'); await sleep(1200); }
   const comeBack = async () => { for (let i = 0; i < 8; i++) { const n = await again(); if (n.some((x) => LINE.test(label(x)))) return true; await sleep(5000); } return false; };
@@ -102,7 +103,7 @@ if (PART === 'hard') {
   try {
     key('KEYCODE_MEDIA_NEXT'); await sleep(3000); await pause(); const n = await openWords(); console.log('no connection, a song never looked at:', said(n)); pic('offline-new'); check('no connection, a song never looked at: the page stands', isNp(n));
     sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); await openPlayer();   // so only what is kept on the phone is left
-    for (let i = 0; i < 5; i++) { key('KEYCODE_MEDIA_PREVIOUS'); await sleep(1500); } await pause(); const w = await openWords(); await sleep(1500);
+    for (let i = 0; i < 8 && !at(await look(), /^Song 1$/); i++) { key('KEYCODE_MEDIA_PREVIOUS'); await sleep(1500); await pause(); }   /* to the song whose words were kept, not past it: another song stands before it (23 Dec) */ await pause(); const w = await openWords(); await sleep(1500);
     if (!w.some((x) => LINE.test(label(x)))) console.log('on the screen:', said(await look()));
     check('no connection: the kept words open with their buttons', await openTiming() && !!at(await look(), EARLY), said(await look())); check('and where they were heard to be', !!at(await look(), /^Lined up with this recording$/)); pic('offline-kept');
     { const b = at(await look(), EARLY); if (b) tapNode(b); await sleep(800); check('and they can be moved', shown(await look()) === 'Shown 0.1 s later'); }

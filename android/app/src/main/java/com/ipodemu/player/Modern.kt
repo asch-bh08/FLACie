@@ -368,10 +368,10 @@ private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
     val split = LibLook.rows(tiles.size, LibLook.most(screenW.toFloat())); var from = 0
     val rows = split.map { n -> tiles.subList(from, from + n).also { from += n } }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for ((r, row) in rows.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for ((r, row) in rows.withIndex()) Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {   // side by side as tall as the tallest (4a3)
             for ((c, t) in row.withIndex()) Row(
                 // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
-                Modifier.weight(1f).then(if (t.title == "Liked songs") Modifier.helpSpot("favorites") else Modifier).lively().entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
+                Modifier.weight(1f).then(if (t.title == "Liked songs") Modifier.helpSpot("favorites") else Modifier).lively().entranceRise(since, first + r * 2 + c).fillMaxHeight().heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
                     .semantics { contentDescription = t.title; stateDescription = t.sub; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = t.onClick)
                     .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

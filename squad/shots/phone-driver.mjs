@@ -162,7 +162,7 @@ const libraryWalk = async () => {
     const seen = new Set(), holes = new Set(), wide = new Set(); let band = null, lead = null, beside = [], was = '', u = dump() || [];
     for (let step = 0; step < 14; step++) {
       const { w, h } = size(), boxes = u.filter((x) => BOXES.test(label(x)) && x.w > 100 * px && x.h >= 40 * px), rows = {};
-      for (const b of boxes) { seen.add(label(b)); rows[b.y1] = Math.max(rows[b.y1] ?? 0, b.x2); }
+      for (const b of boxes) { seen.add(label(b)); rows[b.y1] = Math.max(rows[b.y1] ?? 0, b.x2); if (b.y2 < h * .8 && b.y1 > 150) { const o = boxes.find((x) => x.y1 === b.y1 && x.y2 < h * .8 && b.h - x.h > 3 * px); if (o) holes.add(`${label(o)} is lower than ${label(b)}`); } }
       for (const [y, x] of Object.entries(rows)) if (Math.abs(w - 16 * px - x) > 6 * px) holes.add(`${boxes.filter((b) => b.y1 === Number(y)).map(label).join('+')} ends ${Math.round((w - x) / px)} dp from the edge`);
       for (const x of u.filter((y) => BOXES.test(label(y)))) if (x.x2 > w || x.x1 < 0) wide.add(label(x));
       const b = at(u, /^Liked songs$/); if (b && (!band || b.h > band.h)) band = b;
@@ -227,15 +227,18 @@ const go = {
   // the visualisers (4d6): the wall, the breathing cover's switch, one opened with it and one without, and it is remembered after a restart
   visuals: async () => {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
-    const sw = () => (dump() || []).find((x) => /^Breathing cover/.test(label(x)) && x.y2 - x.y1 < 260), wall = async () => { await tap(/^Visual/, 1700); await sleep(3000); };
-    await go.playing(); await wall(); pic('phone'); pic('wall');
+    const sw = () => (dump() || []).find((x) => /^Breathing cover/.test(label(x)) && x.y2 - x.y1 < 260), hold = async () => { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); },
+      // (graphs that move are never still, and the screen is only read when it is: on GitHub's emulator every reading came back empty. The picture is taken live, the reading paused, 23 Dec)
+      live = async (n) => { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); pic(n); await hold(); },
+      wall = async (...names) => { await tap(/^Visual/, 1700); await sleep(3000); names.forEach(pic); await hold(); };
+    await go.playing(); await wall('phone', 'wall');
     const old = !sw(), first = sw();
     if (!old) { check('the switch is there and on', /, on$/i.test(label(first)), label(first)); check('it is a small one', first.y2 - first.y1 <= 190, `${first.y2 - first.y1} px high`); }
-    await tap(/^Ribbons$/, 200, 1700); await sleep(2500); pic('ribbons'); if (old) process.exit(0);
+    await tap(/^Ribbons$/, 200, 1700); await live('ribbons'); if (old) process.exit(0);
     check('Ribbons opens with it', (dump() || []).some((x) => /^Ribbons\./.test(label(x)))); key('KEYCODE_BACK'); await sleep(1500);
-    tapNode(sw()); await sleep(1500); pic('wall-off'); check('a tap switches it off', /, off$/i.test(label(sw() || {}))); await tap(/^Ribbons$/, 200, 1700); await sleep(2500); pic('ribbons-off'); key('KEYCODE_BACK'); await sleep(1200);
+    tapNode(sw()); await sleep(1500); pic('wall-off'); check('a tap switches it off', /, off$/i.test(label(sw() || {}))); await tap(/^Ribbons$/, 200, 1700); await live('ribbons-off'); key('KEYCODE_BACK'); await sleep(1200);
     sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); await go.playing(); await wall(); check('off is remembered', /, off$/i.test(label(sw() || {}))); tapNode(sw()); await sleep(1200); check('and on again', /, on$/i.test(label(sw() || {})));
-    for (const [d, w, f] of [[540, 320, '1.3'], [240, 720, '1.0']]) { sh(`am force-stop ${PKG}`); sh(`settings put system font_scale ${f}`); sh(`wm density ${d}`); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); /* FLACie closed first: GitHub's emulator itself stops when the screen changes size under the running graphs (23 Dec, six times) */ await go.playing(); await wall(); pic(`wall-${w}`); const n = sw(); check(`${w} dp, text ${f}: the switch is whole`, !!n && n.x1 >= 0 && n.y1 > 0, n ? `${n.x1},${n.y1}-${n.x2},${n.y2}` : 'not there'); }
+    for (const [d, w, f] of [[540, 320, '1.3'], [240, 720, '1.0']]) { sh(`am force-stop ${PKG}`); sh(`settings put system font_scale ${f}`); sh(`wm density ${d}`); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); /* FLACie closed first: GitHub's emulator itself stops when the screen changes size under the running graphs (23 Dec, six times) */ await go.playing(); await wall(`wall-${w}`); const n = sw(); check(`${w} dp, text ${f}: the switch is whole`, !!n && n.x1 >= 0 && n.y1 > 0, n ? `${n.x1},${n.y1}-${n.x2},${n.y2}` : 'not there'); }
     sh('settings put system font_scale 1.0'); sh('wm density reset'); console.log(ok ? 'visuals: all passed' : 'visuals: FAILED'); process.exit(ok ? 0 : 1);
   },
   // a song's menu (4d7): the short one and More on five screens, the rows of a song with a very long name, no connection, and how fast it opens (Android's own clocks)

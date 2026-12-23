@@ -265,7 +265,8 @@ http.createServer(async (req, res) => {
   // later, the rest 2.6 s); &wrong=1 the song follows none of the lines; &plain=1 words without times; &none=1 no words; &long=1 very long lines; &many=1 seventy lines; &down=1 an error.
   // ?stats=1 only says how often the timing was asked for
   if (p === '/__lyrics' && q.has('stats')) return json(res, 200, { asked: lyr.asked });
-  if (p === '/__lyrics') { lyr = { ...Object.fromEntries(['again', 'fit', 'wrong', 'plain', 'none', 'long', 'many', 'down'].map((k) => [k, q.get(k) === '1'])), asked: 0 }; lyricsOn = q.get('on') === '1'; lyricsMoved = Number(q.get('moved') || 0); noWords = !q.get('words'); if (q.get('web')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
+  if (p === '/__lyrics' && q.has('come')) { lyr.slow = false; return json(res, 200, {}); }   // the words that were on their way arrive
+  if (p === '/__lyrics') { lyr = { ...Object.fromEntries(['again', 'fit', 'wrong', 'plain', 'none', 'long', 'many', 'down', 'slow'].map((k) => [k, q.get(k) === '1'])), asked: 0 }; lyricsOn = q.get('on') === '1'; lyricsMoved = Number(q.get('moved') || 0); noWords = !q.get('words'); if (q.get('web')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
     return json(res, 200, { lyrics: lyricsOn }); }
   // GET /__remix?web=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, with a remix studio that makes a version in about 6 s (3r1); ?asked=1 says what was asked
   if (p === '/__remix') { if (q.get('web')) { remix.on = true; prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, remix); }
@@ -278,6 +279,8 @@ http.createServer(async (req, res) => {
   if (remix.on && p === '/api/remix/job1') { const n = Math.min(100, Math.round((Date.now() - remix.at) / 60)); return json(res, 200, { words: n < 100 ? `Making it ${n}%` : 'Ready', done: n >= 100, failed: false }); }
   const words = lyr.long ? LONG_LYRICS : lyr.many ? Array.from({ length: 70 }, (_, i) => `${LYRICS[i % LYRICS.length]} ${i + 1}`) : LYRICS;
   if (lyricsOn && lyr.down && (p === '/api/lyrics-sync' || /^\/Audio\/[^/]+\/Lyrics$/.test(p))) { lyr.asked++; return json(res, 500, {}); }
+  // &slow=1: the words are on their way until ?come=1. A space now and then keeps the phone from giving up (it waits 15 s for each)
+  if (lyricsOn && lyr.slow && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) { res.writeHead(200, { 'content-type': 'application/json' }); const mine = lyr; for (let i = 0; mine.slow && i < 60; i++) { res.write(' '); await new Promise((r) => setTimeout(r, 1500)); } return res.end(JSON.stringify({ Metadata: {}, Lyrics: words.map((t) => ({ Text: t })) })); }
   if (lyricsOn && p === '/api/lyrics-sync') lyr.asked++;
   if (lyricsOn && p === '/api/lyrics-sync' && (lyr.none || lyr.plain)) return json(res, 200, { checked: false, offset: 0, lines: [] });
   if (lyricsOn && p === '/api/lyrics-sync' && (lyr.again || lyr.fit || lyr.wrong)) return json(res, 200, { checked: true, offset: 0, wrong: lyr.wrong, made: lyr.fit, again: lyr.again, moved: lyr.fit ? lyricsMoved : 0, words: null,

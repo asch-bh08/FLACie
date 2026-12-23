@@ -927,7 +927,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday rows, then More for this song with everything else, a step further
     val again = { openTrackSheet(app, nav, t, extra) }
     val liked = ud.isFavorite(t)
-    val rows = listOf(tiles[0], tiles[1], SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], again)) + items.filter { it.label in SongMenuShort.EVERYDAY }
+    val rows = listOf(tiles[0], tiles[1], SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], again)) + SongMenuShort.everyday(items)
     val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
     nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", classic = classic).also { s ->

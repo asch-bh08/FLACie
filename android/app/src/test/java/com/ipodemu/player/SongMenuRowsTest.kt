@@ -28,6 +28,12 @@ class SongMenuRowsTest {
         assertEquals(3, out.first { it.label == "Rate" }.stars); assertTrue(out.none { it.group != null })
     }
 
+    /** The short menu is one list: no "Go to" heading in it, which pushed More under the screen's edge (23 Dec). */
+    @Test fun theEverydayRowsHaveNoHeadings() {
+        val out = SongMenuShort.everyday(listOf("Go to artist", "Go to album", "Song info", "Share").map { row(it) })
+        assertEquals(listOf("Go to artist", "Go to album", "Share"), out.map { it.label }); assertTrue(out.none { it.group != null })
+    }
+
     @Test fun aPlaylistsOwnRowsStandInOneBar() {
         val extra = listOf(row("Move up", null), row("Move to top", null), row("Move down", null), row("Remove from playlist", null), row("Select songs"))
         assertEquals(listOf("Move to top", "Move up", "Move down", "Remove from playlist"), SongMenuShort.bar(extra).map { it.label })

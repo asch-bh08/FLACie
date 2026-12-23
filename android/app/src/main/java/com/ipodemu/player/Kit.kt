@@ -675,7 +675,7 @@ fun Sheet(
             s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare) .9f else .55f)   // (its own controls, all in sight at once)
+            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare || s.more != null || s.back != null) .9f else .55f)   // (its own controls, and the short song menu with its steps, all in sight at once: at half the screen More was under the edge, 4d7)
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 640.dp).then(rise.room)
                     .unfold(s, unfolded)

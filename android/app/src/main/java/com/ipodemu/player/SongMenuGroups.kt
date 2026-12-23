@@ -27,6 +27,8 @@ internal object SongMenuShort {
     const val MORE = "More for this song"
     const val WHAT = "Save, radio, rate, the DJ, info"
     val EVERYDAY = listOf("Go to artist", "Go to album", "Share")
+    /** Those of [rows], one list with no headings in it. */
+    fun everyday(rows: List<SheetItem>): List<SheetItem> = rows.filter { it.label in EVERYDAY }.map { it.named(it.label) }
     /** By how each begins: an offline row changes its words with what it does now. */
     private val ORDER = listOf("Start a radio", "Save offline", "Save again", "Stop saving", "Remove from offline", "Make a version", "Rate", "The DJ and this song", "Not for me", "Song info", "Fix the match", "✦ Hi-Res", "Select")
     private val STEPS = listOf("The DJ and this song", "Not for me", "Song info", "Fix the match", "✦ Hi-Res", "Save offline")

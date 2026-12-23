@@ -110,7 +110,8 @@ test('a random pick: one click shows it and plays nothing, a double click plays 
   const tile = page.locator('.htri-tile[data-warm]:visible').first(), name = (await tile.locator('.htri-tile-title').innerText()).trim();
   await tile.click(); await expect(page.locator('.htri-title')).toHaveText(name); await page.waitForTimeout(1200);
   await expect(page.locator('.player')).toHaveCount(0);
-  await tile.dblclick(); await expect.poll(() => page.evaluate(() => navigator.mediaSession.playbackState), { timeout: 20_000 }).toBe('playing');
+  await tile.dblclick(); // (the sound itself: FLACie does not set the browser's own playbackState, it said "none" while the song played)
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => !a.paused && a.currentTime > 0)), { timeout: 20_000 }).toBe(true);
   expect(await page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe(name);
 });
 

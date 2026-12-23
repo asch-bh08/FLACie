@@ -79,7 +79,8 @@ jobs:
         with: { name: pub-dj, path: ipodsync/tools/loadtest/.pub-dj }
       - name: Tools the walk needs
         run: |
-          read -ra W <<< "$WALK"; if grep -q "'ffmpeg'" "ipodsync/tools/loadtest/${W[0]}"; then sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; ffmpeg -version | head -1; fi
+          read -ra W <<< "$WALK"; if grep -q "from PIL" "ipodsync/tools/loadtest/${W[0]}"; then sudo apt-get update -qq; sudo apt-get install -y -qq python3-pil > /dev/null; python -I -c "from PIL import Image" || sudo pip install -q --break-system-packages pillow; fi   # (a walk that reads its own pictures stopped there, 23 Dec)
+          if grep -q "'ffmpeg'" "ipodsync/tools/loadtest/${W[0]}"; then sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; ffmpeg -version | head -1; fi
           # the debug build in the place of the release, its test app where the walk looks for it
           if [ -d /tmp/apk-debug ]; then rm /tmp/apk/*.apk; mv "$(find /tmp/apk-debug -name app-debug.apk)" /tmp/apk/; D=android/app/build/outputs/apk/androidTest/debug; mkdir -p $D; mv "$(find /tmp/apk-debug -name app-debug-androidTest.apk)" $D/; fi
       - name: Start the emulator

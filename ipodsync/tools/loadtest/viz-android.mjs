@@ -83,6 +83,13 @@ check('the bar shows', !!bar); if (!bar) { snapAt('1-no-bar'); done(); }
 tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
 { const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }
 const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
+// a swipe to the next one. GitHub's emulator, drawing in software, once lost the whole first swipe, and every check after it looked one graph behind (23 Dec):
+// a swipe that left the same one open is done once more; one that went anywhere but to [name] is wrong
+const swipeTo = async (name, wait) => {
+  const open = (u) => u.map((x) => /^(.+?)\. .*Tap for all the graphs/.exec(x.desc || label(x))?.[1]).find(Boolean); const was = open(await dumpSure()); let u = [];
+  for (let i = 0; i < 2; i++) { sh('input swipe 850 800 250 800 300'); await sleep(wait); u = await dumpSure(); if (open(u) !== was) break; }
+  return u;
+};
 const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
 // 1z2 (owner, 17 Dec: "…"): a library song's Info always has its rows, never "…"
 { const u = await dumpSure(); const i = u.find((x) => /^(Song info|Info)$/.test(label(x)) && x.cy > 1500);
@@ -99,7 +106,7 @@ await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
 const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
 { const m = breathing(u2), o = tile(u2, 'Ribbons'); check('the breathing cover is a small switch over the wall, on', !!m && !!o && m.cy < o.cy && m.h < o.h && /on$/.test(label(m)), m && o ? `${m.w}x${m.h}, tiles ${o.w}x${o.h}` : 'not both there');
   tapNode(o || { cx: 300, cy: 700 }); await sleep(2500); check('a tapped one takes the page', !!at(await dumpSure(), 'Ribbons')); snapAt('2a-ribbons');
-  for (const name of ['Round bars', 'Landscape', 'Drops']) { sh('input swipe 850 800 250 800 160'); await sleep(name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(await dumpSure(), name)); }
+  for (const name of ['Round bars', 'Landscape', 'Drops']) { const u = await swipeTo(name, name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(u, name)); }
   key('KEYCODE_BACK'); await sleep(1500); sh('input swipe 540 1250 540 600 500'); await sleep(1500); u2 = await dumpSure(); }
 check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
 check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));
@@ -107,7 +114,7 @@ for (let i = 0; i < 3 && !tile(u2, 'Circle'); i++) { sh('input swipe 540 1250 54
 tapNode(tile(u2, 'Circle') || { cx: 300, cy: 900 }); await sleep(2000); u2 = await dumpSure(); snapAt('3-circle');
 check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum'));
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
-  sh('input swipe 850 800 250 800 160'); await sleep(name === 'Dust' ? 7000 : 1800); u2 = await dumpSure(); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
+  u2 = await swipeTo(name, name === 'Dust' ? 7000 : 1800); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
   // 1x0 (owner, 17 Dec: "…"): Dust's dots reach both the top quarter and the bottom quarter of the graph
   // area, not a thin band across the middle
   if (name === 'Dust') {
@@ -121,7 +128,7 @@ print(json.dumps([lit(0.16, 0.22), lit(0.37, 0.43)]))`, f])));
   }
 }
 // 1z3 (owner, 17 Dec: "…"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round
-sh('input swipe 850 800 250 800 160'); await sleep(1800); u2 = await dumpSure(); check('all 17: after Bit rate it goes round to Ribbons', !!at(u2, 'Ribbons'));
+u2 = await swipeTo("Ribbons", 1800); check('all 17: after Bit rate it goes round to Ribbons', !!at(u2, 'Ribbons'));
 key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!breathing(u2));
 for (let i = 0; i < 3 && !tile(u2, 'Spectrum'); i++) { sh('input swipe 540 1250 540 800 500'); await sleep(1200); u2 = await dumpSure(); }
 tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();

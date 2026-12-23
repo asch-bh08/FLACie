@@ -66,7 +66,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   expect(bad.join('\n')).toBe('');
   // Show all opens every song in the page, Show less closes it, another pick starts short again
   await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(500);
-  const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(), total = Number((await page.locator('.htri-list-head').innerText()).replace(/\D+/g, ''));
+  const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(); let total = Number((await page.locator('.htri-list-head').innerText()).replace(/\D+/g, ''));
   expect(total).toBeGreaterThan(20);
   await all.click(); await expect(rows).toHaveCount(total); await expect(all).toHaveText('Show less');
   await all.click(); await expect(rows).toHaveCount(few);
@@ -95,6 +95,8 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
       return { sides: q.right <= t.left && s.left >= t.right, tap: Math.min(q.width, q.height, s.width, s.height), plays: [...document.querySelectorAll('.htri-dial .odial-play, .htri-acts .primary')].filter((e) => (e as HTMLElement).offsetParent).length,
         tiles: new Set([...document.querySelectorAll('.htri-tile')].filter((e) => (e as HTMLElement).offsetParent).map((e) => (e as HTMLElement).offsetTop)).size, shelf: b('.home-hero ~ .shelf').top }; });
     console.log(w, JSON.stringify(top)); expect([w, top.sides, top.plays, top.tiles, top.tap >= 44]).toEqual([w, true, 1, 1, true]);
+    // (the half circle may have turned to another list since the wide window: its own number)
+    total = Number((await page.locator('.htri-list-head').innerText()).replace(/\D+/g, '')); expect(total).toBeGreaterThan(2);
     const songs = page.locator('.htri-queue-btn'); await songs.click(); await expect(rows).toHaveCount(total);
     for (const word of ['Spin', 'See all', 'Playing now']) await expect(page.locator('.htri-more', { hasText: word })).toBeVisible();
     await songs.click(); await expect(rows).toHaveCount(2); await expect(page.locator('.htri-more').first()).toBeHidden();

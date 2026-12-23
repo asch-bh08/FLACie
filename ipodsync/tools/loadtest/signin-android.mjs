@@ -25,13 +25,20 @@ export async function signIn(deviceMock) {
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
   const field = ui?.find((n) => /EditText/.test(n.cls));
   if (!field) return false;
-  for (let i = 0; i < 4; i++) {
+  // the address is read back whole before it is used, and once more with the keyboard away: on a slow emulator typed letters went missing, the walk went
+  // on with "http://10.0.2.2:83", and failed much later on something else (23 Dec). After a first miss it is typed a few letters at a time
+  const typed = () => (dump() || []).find((n) => /EditText/.test(n.cls))?.text ?? '';
+  let whole = false;
+  for (let i = 0; i < 6 && !whole; i++) {
     tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
     for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-    typeText(deviceMock); await sleep(1000);
-    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === deviceMock)) break;
+    if (i === 0) typeText(deviceMock);
+    else { await sleep(1500); for (const part of deviceMock.match(/.{1,5}/g)) { sh(`input text '${part}'`); await sleep(500); } }
+    for (let k = 0; k < 4 && !whole; k++) { await sleep(1000); whole = typed() === deviceMock; }
+    if (!whole) continue;
+    key('KEYCODE_BACK'); await sleep(800); whole = typed() === deviceMock;
   }
-  key('KEYCODE_BACK'); await sleep(800);
+  if (!whole) throw new Error(`the emulator typed "${typed()}" instead of ${deviceMock}: nothing was signed in, so nothing was tested`);
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
   if (!ui) return false;
   tapNode(find(ui, 'Sign in with Quick Connect'));

@@ -35,3 +35,27 @@ for (const [name, w, h, side] of [['PC 1440x900', 1440, 900, 'right'], ['phone 3
     { await page.locator('.avatar-btn').click(); await menu.getByRole('menuitem', { name: 'Radio' }).click(); await page.waitForURL('**/radio'); await expect(page.locator('.account-menu:not(.m-ghost)')).toHaveCount(0); }
   });
 }
+
+// 4a2 (23 Dec): the shortcuts and Sign out on the smallest phone, with big text, on its side, on a tablet and on a wide window; each opens its page
+test('the shortcuts are whole in one row on every screen, and each opens its page', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page); const menu = page.locator('.account-menu:not(.m-ghost)'), quick = menu.locator('.am-quick').getByRole('menuitem');
+  for (const [w, h, big] of [[320, 568, false], [320, 568, true], [844, 390, false], [768, 1024, true], [2560, 1300, false]] as const) {
+    await page.setViewportSize({ width: w, height: h }); await page.goto('/'); await page.waitForLoadState('load'); await page.waitForTimeout(800);
+    if (big) await page.addStyleTag({ content: 'html { font-size: 130% !important; }' });
+    await page.locator('.avatar-btn').click(); await expect(menu).toBeVisible();
+    await menu.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => { }))));
+    const t = await quick.evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(), s = e.querySelector('span')!; return { y: Math.round(r.y), l: r.left, r: r.right, h: r.height, whole: s.scrollWidth <= s.clientWidth + 1 && s.getClientRects().length === 1 }; }));
+    const at = `${w}x${h}${big ? ' big text' : ''}: ${JSON.stringify(t)}`;
+    expect(t.length, at).toBe(3); expect(new Set(t.map((x) => x.y)).size, at).toBe(1);
+    for (const x of t) { expect(x.l, at).toBeGreaterThanOrEqual(0); expect(x.r, at).toBeLessThanOrEqual(w); expect(x.h, at).toBeGreaterThanOrEqual(44); expect(x.whole, at).toBe(true); }
+    const out = menu.getByRole('menuitem', { name: /Sign out/ }); await out.scrollIntoViewIfNeeded(); await expect(out, at).toBeInViewport({ ratio: 0.99 });
+    await page.screenshot({ path: `test-results/shots/account-row-${w}${big ? '-big' : ''}.png` });
+    await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [name, to] of [['Jam', '/jam'], ['Car mode', '/car']]) {
+    await page.goto('/'); await page.waitForLoadState('load'); await page.waitForTimeout(800); await page.locator('.avatar-btn').click();
+    await quick.filter({ hasText: name }).click(); await page.waitForURL(`**${to}`); await expect(menu).toHaveCount(0);
+  }
+});

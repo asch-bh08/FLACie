@@ -18,9 +18,9 @@ requireEmulator(); await requireMock(MOCK);
 const anim = (v) => { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} ${v}`, { quiet: true }); };
 anim(1); process.on('exit', () => { try { anim(0); if (process.argv.join(' ').includes('menu')) sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); } catch { } });
 
-// --parts new,profile,search,device,cover: only these (new first: it wants an account that has played nothing)
+// --parts profile,search,device,cover: only these; 'new' by itself or first: it wants an account that has played nothing
 const PKG = 'app.flacie';
-const PARTS = arg('parts', 'new,profile,search,device,cover').split(',');
+const PARTS = arg('parts', 'profile,search,device,cover').split(',');
 let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); };
 const S = (n) => shot(path.join(SHOTS, n + '.png'));

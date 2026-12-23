@@ -141,12 +141,12 @@ if (both) {
   } else check('Artists on repeat is on Home', false);
   for (let i = 0; i < 12; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
-// 10. where everything lives (3r8): the picture opens only your account; Import is in the Library, Jam and Car mode in Devices, the rest in Settings
+// 10. where everything lives (3r8, 4a2): the picture opens your account and one row of Radio, Jam and Car mode; Import is in the Library, Jam and Car mode in Devices, the rest in Settings
 {
   const names = () => h.map((x) => label(x) || x.desc || '');
   const has = (re) => names().some((n) => re.test(n));
   tapNode(h.find((x) => /^Account/.test(x.desc || label(x) || '') && x.cy < 500) ?? (h = await dumpSure()).find((x) => /^Account/.test(x.desc || label(x) || '') && x.cy < 500)); await sleep(2000); h = await dumpSure();
-  check('the picture opens your account only', has(/^Private session/) && has(/^Sign out/) && !has(/^(Car mode|Retro|Audio test|Import music|Server admin)$/)); shot(S('10-account'));
+  check('the picture opens your account and its three shortcuts', has(/^Private session/) && has(/^Sign out/) && has(/^Radio$/) && has(/^Car mode$/) && !has(/^(Retro|Audio test|Import music|Server admin)$/)); shot(S('10-account'));
   sh('input keyevent KEYCODE_BACK'); await sleep(1200);
   const go = async (tab, row, opened) => {
     h = await dumpSure(); const t = h.find((x) => label(x) === tab && x.cy > 2050); if (t) { tapNode(t); await sleep(2500); }

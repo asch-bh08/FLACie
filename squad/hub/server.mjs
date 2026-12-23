@@ -162,6 +162,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     }
     if (p === '/agent/said' && req.method === 'POST') { // the owner said it in a chat on that PC
       const b = await json(req, 64 * KB), a = Object.hasOwn(squad.d.accounts, b.account ?? '') && squad.d.accounts[b.account].host === host ? b.account : null;
+      if (Array.isArray(b.pages)) review.hold(b.pages.map(String));
       return send(res, 200, said.add({ where: a ? `chat ${a}` : 'the managing chat', to: a, item: b.item, text: b.text, means: b.means }));
     }
     if (p === '/agent/board' && req.method === 'POST') {

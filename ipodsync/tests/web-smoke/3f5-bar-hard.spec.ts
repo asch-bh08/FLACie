@@ -61,3 +61,29 @@ test('with calm motion it is carried and put away the same', async ({ page }) =>
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 40, { steps: 4 }); await page.mouse.move(x + 40, y - 300, { steps: 8 }); await page.mouse.up();
   await expect(page.locator('.top-chip')).toBeVisible(); await expect(page.locator('.bar-ghost')).toHaveCount(0);
 });
+
+test('a tick is felt where letting go puts it away, and Escape carries it home', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).ticks = 0; navigator.vibrate = () => { (window as any).ticks++; return true; }; });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await playing(page);
+  const box = (await page.locator('.player .bar-text').boundingBox())!, x = box.x + 30, y = box.y + box.height / 2, ticks = () => page.evaluate(() => (window as any).ticks);
+  await page.evaluate(() => { (window as any).ticks = 0; });
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 100, { steps: 6 }); expect(await ticks()).toBe(0);
+  await page.mouse.move(x, y - 200, { steps: 6 }); expect(await ticks()).toBe(1);
+  await page.mouse.move(x, y - 100, { steps: 6 }); expect(await ticks()).toBe(2);
+  await page.mouse.move(x, y - 300, { steps: 6 }); await page.keyboard.press('Escape');
+  await expect(page.locator('.bar-ghost')).toHaveCount(0); await page.mouse.up(); await page.waitForTimeout(500);
+  const home = (await page.locator('.player .bar-text').boundingBox())!;
+  expect(Math.abs(home.y - box.y)).toBeLessThan(2); await expect(page.locator('.top-chip')).toHaveCount(0); await expect(page.locator('.np')).toHaveCount(0);
+});
+
+test('halfway it already says the song, and the next one when that begins meanwhile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await playing(page);
+  const box = (await page.locator('.player .bar-text').boundingBox())!, x = box.x + 30, y = box.y + box.height / 2, ghost = page.locator('.bar-ghost');
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 40, { steps: 4 }); await page.mouse.move(x + 10, y - 110, { steps: 6 });
+  expect(Number(await ghost.evaluate((e) => e.style.getPropertyValue('--in')))).toBeGreaterThan(.8);
+  await page.locator('.player .bar-text b').first().evaluate((e) => { e.textContent = 'The next one'; });
+  await page.mouse.move(x + 14, y - 116, { steps: 2 }); await expect(ghost.locator('b')).toContainText('The next one');
+  await page.mouse.move(x, y - 8, { steps: 4 }); await page.mouse.up(); await expect(ghost).toHaveCount(0);
+});

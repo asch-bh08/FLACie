@@ -19,10 +19,10 @@ for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Publ
 await fetch(`${MOCK}/__profile?name=fast`);
 if (DJ_PAGES.includes(PAGE)) await fetch(`${MOCK}/__dj?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
-if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || PAGE === 'library-page') {
+if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || PAGE === 'library-page' || PAGE === 'liked-page') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
-  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: PAGE === 'library-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-page' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: PAGE === 'library-page' || PAGE === 'liked-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-page' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
 }
 requireEmulator(); await requireMock(MOCK);
 
@@ -196,6 +196,20 @@ const go = {
     for (const [what, d, f, size] of [['320 dp, text 1.3', 540, '1.3'], ['360 dp', 480, '1.0'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080']]) {
       sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); await away(); await open(); const n = what.replace(/\W+/g, '-'); pic(`fit-${n}`); { const u = dump() || [], m = u.find((x) => /^More for this song$/.test(label(x))), h = Math.max(...u.map((x) => x.y2)); check(`${what}: More for this song in sight as it opens`, !!m && m.h > 20 && m.y2 <= h, m ? `${m.y1}-${m.y2} of ${h}` : 'not there'); } await whole(what, SHORT); await tap(/^More for this song$/); pic(`fit-${n}-more`); await whole(`${what}, More`, REST); await away(); }
     sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); console.log(ok ? 'song-menu: all passed' : 'song-menu: FAILED'); process.exit(ok ? 0 : 1);
+  },
+  // Liked songs (4e0, 4e1): its cover, title, buttons and first songs on five screens, and scrolled down, where the colour runs on
+  'liked-page': async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    await go.liked(); await sleep(2500); await inCoverColours(); pic('phone');
+    for (const [what, d, f, size] of [['412 dp', 420, '1.0'], ['320 dp, text 1.3', 540, '1.3'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080']]) {
+      if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
+      const n = what.replace(/\W+/g, '-'), u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), play = at(/^Play$/), title = at(/^Liked songs$/); pic(`liked-${n}`);
+      check(`${what}: it is Liked songs, its name and Play whole on the first screen`, !!title && !!play && play.x1 >= 0 && play.x2 <= w && play.y2 <= h, `${title ? 'name' : 'no name'}, ${play ? `Play ${play.x1},${play.y1}-${play.x2},${play.y2} of ${w}x${h}` : `no Play: ${u.map(label).filter(Boolean).slice(0, 12).join(' | ')}`}`);
+      for (let i = 0; i < 2; i++) { sh(`input swipe ${Math.round(w * .6)} ${Math.round(h * .75)} ${Math.round(w * .6)} ${Math.round(h * .35)} 500`); await sleep(900); } pic(`liked-${n}-down`);
+      for (let i = 0; i < 4; i++) { sh(`input swipe ${Math.round(w * .6)} ${Math.round(h * .4)} ${Math.round(w * .6)} ${Math.round(h * .8)} 300`); await sleep(500); }
+      if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
+    }
+    console.log(ok ? 'liked-page: all passed' : 'liked-page: FAILED'); process.exit(ok ? 0 : 1);
   },
   // the buttons of an album, an artist and a playlist (4a6): Shuffle, Share and More small at the left, a long Play in the rest of the row; on four screens
   'long-play': async () => {

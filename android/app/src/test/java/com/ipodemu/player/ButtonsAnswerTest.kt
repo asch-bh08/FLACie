@@ -14,8 +14,8 @@ class ButtonsAnswerTest {
     private val faint = Regex("""if \([^)]*(?:isBlank\(\)|ready|enabled|usable|busy|canPlay)[^)]*\)[^=]*\.copy\(alpha = 0?\.\d+f?\)|alpha = if \((?:enabled|ready|usable)\) 1f else \.\d""")
     private val half = Regex("""\b(?:size|textSp|fontSize)(?:: Float)? = (?:8|9|1[0-6])\.5f""")
 
-    @Test fun every_button_is_pressed_to_the_shared_size() = bad(pressed).let { assertTrue("use lively(), KitTokens.PRESS or PRESS_ICON:\n" + it.joinToString("\n"), it.isEmpty()) }
-    @Test fun what_cant_be_used_is_as_faint_everywhere() = bad(faint).let { assertTrue("use faintUnless(...):\n" + it.joinToString("\n"), it.isEmpty()) }
+    @Test fun every_button_is_pressed_to_the_shared_size() = bad(pressed) { "dip.value" in it || "drawCircle" in it /* the volume dial: a wheel, not a button */ }.let { assertTrue("use lively(), KitTokens.PRESS or PRESS_ICON:\n" + it.joinToString("\n"), it.isEmpty()) }
+    @Test fun what_cant_be_used_is_as_faint_everywhere() = bad(faint) { "if (ready) accent else c.ink" in it /* Make a version's foot: a line that says how far it is, until it is a button */ }.let { assertTrue("use faintUnless(...):\n" + it.joinToString("\n"), it.isEmpty()) }
     // (ExploreUi's year dial is drawn text on a wheel, not a style)
     @Test fun no_text_is_half_a_size_off_the_shared_ones() =
         bad(half) { "ipod = " in it || "l.isEmpty()" in it }.let { assertTrue("use KitTokens.TYPE_LABEL, TYPE_META or TYPE_BODY:\n" + it.joinToString("\n"), it.isEmpty()) }

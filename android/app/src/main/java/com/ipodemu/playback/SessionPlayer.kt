@@ -91,22 +91,23 @@ class SessionPlayer(
             // live radio (owner, 13 Dec, queue 1d0): the song on air with its cover and "Artist · Station" under it (the player has put them in the item's details),
             // a station not playing says its name; no length and no seeking. The car showed the FLACie logo and "…" before
             val live = t != null && com.ipodemu.library.LiveRadio.isLive(t)
+            // the playing song's changing line (a lyric, the DJ, a note) goes over its row, not into it: see [says]
             val line = when {
                 live && real == cur -> if (c.carControllers > 0) c.micLine else null
                 live -> CarText.liveLine(null, com.ipodemu.library.LiveRadio.stationName(t!!))
-                real == cur -> artistFor(t)
                 c.carControllers > 0 && t != null -> try { labelOf(t) } catch (_: Exception) { null }
                 else -> null
             }
             // the song on air changes its cover without changing its item: that one is always made again
             val same = !(live && real == cur)
-            if (same) before[real]?.takeIf { it.from === mi && it.line == line }?.let { now[real] = it; return@map it.item }
+            if (same) before[real]?.takeIf { it.from === mi && it.line == line }?.let { now[real] = it; return@map if (real == cur) says(it.item, artistFor(t)) else it.item }
             val art = if (live && real == cur) liveArt(t!!) else CarArt.uri(t?.artKey)
             val md = mi.mediaMetadata.buildUpon().also { b -> art?.let { b.setArtworkUri(it) }; line?.let { b.setArtist(it) } }.build()
             MediaItemData.Builder(real.toString() + "|" + (t?.path ?: mi.mediaId)).setMediaItem(mi.buildUpon().setMediaMetadata(md).build()).setMediaMetadata(md)
                 .setDurationUs(if (live) C.TIME_UNSET else ((t?.durationMs ?: 0L).takeIf { it > 0 } ?: 0L) * 1000L).setIsSeekable(!live).setIsDynamic(live)
                 .also { if (live) it.setLiveConfiguration(MediaItem.LiveConfiguration.UNSET) }.build()
                 .also { if (same) now[real] = Built(mi, line, it) }
+                .let { if (same && real == cur) says(it, artistFor(t)) else it }
         }
         built = now
         val liveNow = c.current?.let(com.ipodemu.library.LiveRadio::isLive) == true
@@ -175,6 +176,12 @@ class SessionPlayer(
     }
 
     companion object {
+        /**
+         * [row] with [line] in place of the artist on the player's screen, its item in the queue left as it is. A line written into the item made the whole queue a
+         * new one: up to 101 songs were sent to the car again at every line of the lyrics and every word from the DJ (3r9).
+         */
+        internal fun says(row: MediaItemData, line: String?): MediaItemData =
+            if (line == null) row else row.buildUpon().setMediaMetadata((row.mediaMetadata ?: row.mediaItem.mediaMetadata).buildUpon().setArtist(line).build()).build()
         private val QUEUE_TITLE: androidx.media3.common.MediaMetadata = androidx.media3.common.MediaMetadata.Builder().setTitle("Up next").build()
         private val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(*CarActions.commands(live = false).toIntArray()).build()
         /** Live radio: the same, without seeking inside the stream. */

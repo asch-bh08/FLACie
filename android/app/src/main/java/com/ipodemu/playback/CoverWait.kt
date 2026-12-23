@@ -14,9 +14,17 @@ object CoverWait {
         while (true) { if (ready()) return true; if (System.currentTimeMillis() >= end) return false; Thread.sleep(stepMs) }
     }
 
-    fun file(have: () -> File?, fetch: suspend () -> Unit, waitMs: Long): File? {
+    // Android gives an app about 15 threads for calls from other apps. Each cover not on the phone held one for five seconds, so a page of a hundred with no
+    // signal took them all for half a minute, and the car's Play and Next waited in the same line (3r9). Most stay free, and with no signal nothing is waited for.
+    private val places = java.util.concurrent.Semaphore(PLACES)
+    const val PLACES = 8
+    /** Runs [wait] in one of the places; null when all are taken. */
+    fun <T> place(wait: () -> T): T? = if (!places.tryAcquire()) null else try { wait() } finally { places.release() }
+
+    fun file(have: () -> File?, fetch: suspend () -> Unit, waitMs: Long, online: Boolean = true): File? {
         have()?.let { return it }
-        runBlocking { withTimeoutOrNull(waitMs) { try { fetch() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } } }
+        if (!online) return null
+        place { runBlocking { withTimeoutOrNull(waitMs) { try { fetch() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } } } }
         return have()
     }
 }

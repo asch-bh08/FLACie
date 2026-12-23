@@ -75,6 +75,13 @@ async function main() {
     check(`${tab} answers in under 2 s with ${ITEMS} songs`, ms < 2000, t);
   }
   check('albums come with covers', /timing albums: \d+ items in \d+ ms; covers=[1-9]/.test(first), line(first, /timing albums:/));
+  for (const tab of ['albums', 'artists']) {
+    const t = line(first, new RegExp(`as the car asks, ${tab}:`)), m = /: (\d+) rows in (\d+) ms.*reached (\d+) of (\d+)/.exec(t);
+    check(`asked without pages, as Android Auto does, every one of the ${tab} can be reached`, m && +m[1] > 0 && +m[1] <= 100 && +m[3] > 0 && m[3] === m[4], t);
+  }
+  check('songs offer Play next and Add to queue', /row actions: Play next, Add to queue/.test(first), line(first, /row actions:/));
+  const nx = line(first, /play next:/);
+  check('Play next puts the song after this one and says so', /play next: '(.+)' said='Plays next: \1' next='\1'/.test(nx), nx);
   const search = line(first, /search 'song':/);
   check('search results are grouped (Songs heading)', /Songs/.test(search), search);
   const queue = line(first, /queue:/);

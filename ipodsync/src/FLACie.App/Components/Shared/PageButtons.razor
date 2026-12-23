@@ -1,12 +1,15 @@
-@* The one row of buttons on album, playlist, artist and favourites: Play, Shuffle, Share, More, the same in the same places on every page (1j7), icons
-   only with Play in the cover's colour (--np-accent, set on the page's header; 3j9). Everything else a page has sits in More: a small card under the row. *@
+@* The buttons of album, playlist, artist and favourites, the same in the same places on every page (1j7): the page's cover is Play, with a round Play on its
+   corner in the cover's colour (--np-accent, set on the page's header), and Shuffle, Share and More are three quiet icons beside the name (4e9, 23 Dec).
+   Everything else a page has sits in More: a small card under the row. *@
 @inherits UserComponent
 @inject Sharing Sharing
 @inject Toasts Toast
 @inject SaveLinks Saves
 @inject IJSRuntime Js
+@* on the cover, not in the row: page-c.css lays it over the whole cover, so a press anywhere on the cover counts. While this page's songs play it pauses and goes on *@
+@{ var going = Player.PlaysFrom(Songs, Context, ContextId); var word = going && Player.Playing ? "Pause" : "Play"; }
+<button type="button" class="pb-play" @onclick="PlayOrPause" disabled="@(Songs.Count == 0)" aria-label="@word" title="@word"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="28" /></button>
 <div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
-    <button class="pb-play" @onclick="() => { OnPlay?.Invoke(); return Player.PlayInOrder(Songs, Context, ContextId); }" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /><span class="pb-word">Play</span></button>
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
 @* Radio is in More, with what it does under it (owner, 21 Dec, 3m2: "…") *@
     @* no Download button: every song is there or comes down by itself (owner, 15 Dec: "…") *@
@@ -74,6 +77,12 @@
     [Parameter] public Func<Task>? OnShare { get; set; }
     /// <summary>The words of More's "save every song to this computer" (2e5): Save whole playlist, Save album...</summary>
     [Parameter] public string SaveWord { get; set; } = "Save these songs";
+
+    Task PlayOrPause()
+    {
+        if (Player.PlaysFrom(Songs, Context, ContextId)) return Player.Toggle();
+        OnPlay?.Invoke(); return Player.PlayInOrder(Songs, Context, ContextId);
+    }
 
     async Task SaveAll()
     {

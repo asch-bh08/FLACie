@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // 3u6: dragging the mouse over album art never starts the browser's own drag (its picture of a link is a white card) and never selects in the
-// browser's own colours. 3u7: the squares of the page buttons are the phone's: the page's ink at 12 %, no cover tint, no gradient, no rim.
+// browser's own colours. 3u7: the page buttons have no cover tint, no gradient, no rim, and since 4e9 no box.
 test.use({ locale: 'en-GB', viewport: { width: 1440, height: 900 } });
 
 async function signIn(page: Page) {
@@ -45,18 +45,15 @@ for (const p of ['/', '/albums', '/artists', '/artist/Hires%20Lab'])
   });
 
 for (const [list, link] of [['/albums', '/album/'], ['/artists', '/artist/']] as const)
-  test(`page buttons each sit in a small faint box, no rim or picture (4a6): ${link}`, async ({ page }) => {
+  test(`page buttons are plain icons: no box, rim or picture (4e9): ${link}`, async ({ page }) => {
     await signIn(page);
     await openFirst(page, list, link);
     const sq = page.locator('.page-buttons .pb-sq');
     await expect(sq.first()).toBeVisible({ timeout: 20_000 });
     const looks = await sq.evaluateAll((els) => els.map((e) => {
-      const c = getComputedStyle(e), probe = document.createElement('i'); 
-      // (on the covers across the top of a wide window the box is darker, so its icon reads on any cover: 4a5)
-      probe.style.background = e.closest('.banded') ? 'color-mix(in srgb, var(--bg) 42%, color-mix(in srgb, var(--ink) 14%, transparent))' : 'color-mix(in srgb, var(--ink) 8%, transparent)'; e.parentElement!.append(probe);
-      const want = getComputedStyle(probe).backgroundColor; probe.remove();
-      return { faint: c.backgroundColor === want, image: c.backgroundImage, rim: c.borderTopWidth };
+      const c = getComputedStyle(e);
+      return { ground: c.backgroundColor, image: c.backgroundImage, rim: c.borderTopWidth };
     }));
     expect(looks.length).toBeGreaterThan(1);
-    for (const l of looks) expect(l).toEqual({ faint: true, image: 'none', rim: '0px' });
+    for (const l of looks) expect(l).toEqual({ ground: 'rgba(0, 0, 0, 0)', image: 'none', rim: '0px' });
   });

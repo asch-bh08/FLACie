@@ -10,9 +10,9 @@ else
 {
     var art = songs.Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
     <PageTitle>@name · FLACie</PageTitle>
-<Frame Title="@name" Hero="true"><Actions><PageCBar ArtKey="@art" /></Actions></Frame>
+<Frame Title="@name" Hero="true"><Actions><PageCBar Songs="songs" Context="@name" ArtKey="@art" /></Actions></Frame>
 @* the same header and buttons as an album or an artist (page-c.css; 3r3) *@
-<header class="detail-head page-c page-album" @ref="headEl">
+<header class="detail-head page-c page-album @PageBand.Of(0, name)" @ref="headEl">
         <Cover ArtKey="@art" Class="detail-cover" />
         <div class="detail-text">
             <h1 class="k-title">@Title(name)</h1>

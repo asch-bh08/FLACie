@@ -41,7 +41,8 @@ async function newPlaylist(page: Page, name: string) {
 
 // Share joined the row before More (owner, 18 Dec, 2e4: "…")
 // Radio moved into More with what it does (owner, 21 Dec, 3m2: "…")
-const WORDS =['Play', 'Shuffle', 'Share', 'More'];
+// Play left the row for the cover (4e9, 23 Dec: 4e9-cover-is-play.spec.ts)
+const WORDS = ['Shuffle', 'Share', 'More'];
 
 for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
   test(`every page has the same one row and a small More card (${w}x${h})`, async ({ page }) => {
@@ -59,6 +60,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       await expect(row, name).toBeVisible({ timeout: 20_000 });
       // the same ones, in the same order; Liked songs has no Radio or Share (owner, 21 Dec, 3l5: the mockup)
       const words = name === 'favourites' ? WORDS.filter((x) => x !== 'Share') : WORDS;
+      await expect(page.locator('.page-c .pb-play'), `${name} Play on the cover`).toHaveAccessibleName('Play');
       const buttons = row.locator(':scope > button, :scope > .pb-more > button');
       await expect(buttons, name).toHaveCount(words.length);
       for (let i = 0; i < words.length; i++) {
@@ -66,7 +68,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
         await expect(buttons.nth(i), `${name} ${words[i]} on pointing at it`).toHaveAttribute('title', words[i]);   // icons only since 3j9
       }
       // one line, nothing cut off: once the buttons have arrived (they come in one after another)
-      const boxes = () => buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top + r.height / 2, r.right]; }));   // the middles: Play is taller than the others (4d3)
+      const boxes = () => buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top + r.height / 2, r.right]; }));
       await expect.poll(async () => { const t = (await boxes()).map((b) => b[0]); return Math.max(...t) - Math.min(...t); }, { message: `${name} one line`, timeout: 5_000 }).toBeLessThan(12);
       expect(Math.max(...(await boxes()).map((b) => b[1])), `${name} fits`).toBeLessThanOrEqual(w);
       // Share is in the row once, and no longer in More

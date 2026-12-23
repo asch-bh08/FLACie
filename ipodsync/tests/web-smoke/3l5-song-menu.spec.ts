@@ -64,7 +64,7 @@ test('Liked songs has Play, Shuffle and More, no Radio or Share', async ({ page 
   await signIn(page);
   await page.goto('/favorites');
   const pb = page.locator('.page-buttons');
-  await expect(pb.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.page-c .pb-play')).toBeVisible({ timeout: 20_000 });
   await expect(pb.getByRole('button', { name: 'Shuffle' })).toBeVisible();
   await expect(pb.getByRole('button', { name: 'Radio' })).toHaveCount(0);
   await expect(pb.getByRole('button', { name: 'Share' })).toHaveCount(0);

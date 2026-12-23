@@ -5,7 +5,7 @@
 @{ var tracks = Session.Resolve(Session.Favorites); }
 @* design I: like a playlist, a hero with the first song's cover in its own colours, a serif title with the last word in italics, mono facts, a big Play and a tinted Shuffle *@
 @* the colours are set on the whole page, so the playing row takes them too (as on a playlist) *@
-<Frame Title="Liked songs" Hero="true"><Actions><PageCBar ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
+<Frame Title="Liked songs" Hero="true"><Actions><PageCBar Songs="tracks" Context="Liked songs" ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
 @* the same page as a playlist (owner, 7 Dec: "…"): the card across the top with four covers, the name, Play, the
    buttons and the four numbers, the songs under it *@
 @* the new playlist page (owner, 13 Dec, 1b7: "…"): option C, page-c.css *@

@@ -131,7 +131,7 @@
     // not while the page or a column is scrolling (3e4: covers sliding under a still mouse started a lean on every one, each reading the page's
     // layout in the middle of the scroll: a dropped frame each time)
     const t = performance.now(); if (t - leanAt < 14 || t - scrolledAt < 250) return; leanAt = t;
-    const el = e.target instanceof Element && on() && !down ? e.target.closest(LEAN) || e.target.closest(".card, .htri-tile")?.querySelector(".cover") : null;
+    const el = e.target instanceof Element && on() && !down ? e.target.closest(LEAN) || e.target.closest(".page-c .pb-play")?.closest("header")?.querySelector(".detail-cover, .pl-mosaic, .pl-cover") /* the cover under its Play (4e9) */ || e.target.closest(".card, .htri-tile")?.querySelector(".cover") : null;
     if (el !== lean) { upright(); if (el) { lean = el; el.__box = el.getBoundingClientRect(); shine = document.createElement("span"); shine.className = "mv-shine"; shine.setAttribute("aria-hidden", "true"); document.body.append(shine); } }
     if (!el) return;
     const r = el.__box, x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), big = r.width > 260;

@@ -16,12 +16,14 @@ window.flacie = (() => {
   {
     let past = false;
     const check = () => {
-      const play = document.querySelector('.page-c .pb-play, .page-c .pl-play, .page-c .detail-play');
+      const play = document.querySelector('.page-c .pb-play');
       const now = !!play && play.getBoundingClientRect().top < ((document.querySelector('.topbar')?.getBoundingClientRect().bottom) ?? 64);
       if (now !== past) { past = now; document.documentElement.classList.toggle('pc-past', now); }
     };
     document.addEventListener('scroll', () => requestAnimationFrame(check), { capture: true, passive: true });
     setInterval(check, 1000);
+    // the cover is Play (4e9): its button covers it all, but gets smaller for a moment as it is pressed, so a quick second press near the edge met the cover itself
+    document.addEventListener('click', (e) => { const c = e.target instanceof Element && e.target.closest('.page-c :is(.detail-cover, .pl-cover, .pl-mosaic)'); if (c) c.closest('header')?.querySelector('.pb-play:not(:disabled)')?.click(); });
   }
   // "bar-shown" on the page while the player bar is there and not folded away: the page keeps the bar's room free (orbit.css, --bar). Run before
   // anything is drawn, so the page never jumps; the bar itself is the only element whose class is followed

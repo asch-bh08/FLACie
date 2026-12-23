@@ -3,7 +3,7 @@ import { setupDone } from './setup-done';
 
 // 4a4, 4a5, 4a6 (22 Dec): on a wide window a playlist's covers (an album's one, soft, with the sharp one beside the name) lie across the whole top with
 // a big name, the facts and the buttons on them, and the first song starts no lower than with the header without them (304 px: the 192 px cover and 16 under it, 4d3). Narrow windows keep the
-// compact header. The buttons are the wide window's (4d3): Play 80, the others 56; 48 on narrow ones.
+// compact header. Since 4e9 the sharp cover stands on them with Play on its corner; the icons are 56, 48 on narrow windows.
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
 const LONG = 'Songs for a Very Long Walk Home Through the City When It Rains and Nobody Else Is Awake';
 async function seed() {
@@ -21,11 +21,11 @@ async function signIn(page: Page) {
 }
 const look = (page: Page) => page.evaluate(() => {
   const box = (s: string) => { const e = [...document.querySelectorAll(s)].find((x) => (x as HTMLElement).offsetParent); return e ? e.getBoundingClientRect() : null; }, band = document.querySelector('.pg-band') as HTMLElement | null;
-  const sq = [...document.querySelectorAll('.page-buttons .pb-sq')].map((e) => e.getBoundingClientRect()), play = box('.page-buttons .pb-play')!, first = box('main .tracks .track')!, h1 = box('.page-c h1')!;
+  const sq = [...document.querySelectorAll('.page-buttons .pb-sq')].map((e) => e.getBoundingClientRect()), play = box('.page-c .pb-play')!, first = box('main .tracks .track')!, h1 = box('.page-c h1')!;
   return { row: Math.round(first.top), band: band?.offsetParent ? { n: [...band.querySelectorAll(':scope > .cover')].filter((c) => (c as HTMLElement).offsetWidth > 40).length, top: Math.round(band.getBoundingClientRect().top), right: Math.round(band.getBoundingClientRect().right), wide: Math.round(band.getBoundingClientRect().width) } : null,
-    sharp: Math.round(box('.pl-cover, .cover.detail-cover')?.width ?? 0), play: [play.width, play.height], sq: sq.map((r) => [r.width, r.height]), drawn: getComputedStyle(document.querySelector('.page-buttons .pb-sq')!).padding,
-    gaps: sq.slice(1).map((r, i) => Math.round(r.left - sq[i].right)), clear: Math.round((play.left > sq[0].left ? play.left - sq.at(-1)!.right : sq[0].left - play.right) + parseFloat(getComputedStyle(document.querySelector(".page-buttons .pb-sq")!).paddingLeft)) /* (between what is drawn: a small one has a clear edge of 4 px) */, line: new Set([play, ...sq].map((r) => Math.round(r.top + r.height / 2))).size,
-    h1: Math.round(parseFloat(getComputedStyle(document.querySelector('.page-c h1')!).fontSize)), under: h1.bottom <= play.top + 1 && play.bottom <= first.top, page: document.documentElement.scrollWidth <= innerWidth + 1 };
+    sharp: Math.round(box('.pl-mosaic, .pl-cover, .cover.detail-cover')?.width ?? 0), play: [play.width, play.height], sq: sq.map((r) => [r.width, r.height]), drawn: getComputedStyle(document.querySelector('.page-buttons .pb-sq')!).padding,
+    gaps: sq.slice(1).map((r, i) => Math.round(r.left - sq[i].right)), line: new Set(sq.map((r) => Math.round(r.top + r.height / 2))).size,
+    h1: Math.round(parseFloat(getComputedStyle(document.querySelector('.page-c h1')!).fontSize)), under: h1.bottom <= sq[0].top + 1 && play.bottom <= first.top, page: document.documentElement.scrollWidth <= innerWidth + 1 };
 });
 
 /** The page has slid in: measured during its opening motion the header stood 16 px too low (23 Dec). Motions that follow the scroll or never end do not count. */
@@ -42,9 +42,9 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); const a = await look(page), at = `${url} ${w}`;
       expect(a.row, `${at}: the first song`).toBeLessThanOrEqual(304);
       expect([a.band?.n, a.band?.top, a.band?.right], `${at}: the band`).toEqual([covers, 0, w]);
-      expect(a.sharp, `${at}: the sharp cover`).toBe(covers === 1 ? 192 : 0);
+      expect(a.sharp, `${at}: the sharp cover`).toBe(192);
       expect([a.under, a.page, a.line], at).toEqual([true, true, 1]); expect(a.h1, at).toBeGreaterThanOrEqual(url.endsWith('b4') ? 50 : 76);
-      expect([a.play[0] >= 200, a.play[1] >= 56, a.drawn], `${at}: a long Play (4a6)`).toEqual([true, true, '0px']); expect(a.clear, at).toBeGreaterThanOrEqual(16);
+      expect([a.play[0], a.play[1]], `${at}: Play on the cover (4e9)`).toEqual([72, 72]);
       expect(await page.evaluate(() => { const r = document.querySelector('.rail')!, h = document.querySelector('.page-c h1') as HTMLElement, c = getComputedStyle(h); return [Number(getComputedStyle(r).zIndex) >= 1, c.overflowY !== 'hidden' || parseFloat(c.paddingBottom) >= 5]; }), `${at}: the menu over the covers, the name's last line whole`).toEqual([true, true]);
     }
     await page.mouse.move(700, 700); await page.waitForTimeout(400);
@@ -58,7 +58,7 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); const a = await look(page), at = `${url} ${w}`;
       expect([a.band, a.line, a.page], at).toEqual([null, 1, true]); expect(a.sq.every(([x, y]) => x === 48 && y === 48), at).toBe(true);
       if (url.startsWith('/playlist')) await expect(page.locator('.pl-mosaic .cover'), at).toHaveCount(covers === 1 ? 0 : 4);
-      expect(new Set(a.gaps).size, at).toBeLessThanOrEqual(1); expect(a.clear, at).toBeGreaterThanOrEqual(16);
+      expect(new Set(a.gaps).size, at).toBeLessThanOrEqual(1);
     }
   }
 });

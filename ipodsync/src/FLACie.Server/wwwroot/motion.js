@@ -430,13 +430,21 @@
       p.classList.toggle("m-up", o.top + o.height / 2 > r.top + r.height / 2 || innerWidth <= 760 && r.bottom > innerHeight - 24);
     }
   };
+  // how far a menu's opening out of its button has come (popOut turns it back from there)
+  const growing = n => {
+    const gr = n.__grow = { from: null, over: false }, mine = e => e.target === n && e.animationName === "k-from-tap";
+    n.addEventListener("animationstart", e => { if (!mine(e)) return; gr.over = false; const a = n.getAnimations().find(x => x.animationName === "k-from-tap"); a?.ready.then(() => { gr.from = a.startTime; }, () => { }); });
+    n.addEventListener("animationend", e => { if (mine(e)) gr.over = true; });
+  };
   // a pop-up taken out of the page: a copy stays a moment in its place and fades (inert, hidden from screen readers, no ids or test ids)
   const popOut = (node, parent, next) => {
     if (!parent.isConnected) return;
     const g = node.cloneNode(true);
     for (const el of [g, ...g.querySelectorAll("[id], [data-testid]")]) { el.removeAttribute("id"); el.removeAttribute("data-testid"); }
     // closed while it still grows, it turns back from where it is: it jumped to its full size and folded up from there (3f7, 23 Dec)
-    const grown = performance.now() - (node.__popAt ?? -1e9), back = grown < 380 && g.classList.contains("grow-from-tap");
+    // (counted from the opening's own start, on the page's own clock: on a slow PC the opening starts well after the menu is put in, and a menu that had
+    // finished was taken for one still growing)
+    const gr = node.__grow, back = !!gr && !gr.over && g.classList.contains("grow-from-tap"), grown = back && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from) : 0;
     if (!back) g.classList.remove("grow-from-tap");   // (its opening, which would play once more over the closing)
     g.classList.add("m-ghost"); g.setAttribute("aria-hidden", "true"); g.inert = true;
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
@@ -549,7 +557,7 @@
       if (anyMorph) { const e = t.nodeType === 1 ? t : t.parentElement, dm = e && e.isConnected ? e.closest(".dl-morph") : null; if (dm) morphs.add(dm); }
       if (m.type === "attributes" && m.attributeName === "aria-label" && t.nodeType === 1 && LIKED.test(t.getAttribute("aria-label") || "") && UNLIKED.test(m.oldValue || "") && !t.closest(".np")) hearts.push(t);
       if (m.type === "childList") {
-        for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && !n.classList.contains("m-pill") && n.matches(POP)) { n.__popAt = performance.now(); pops.push(n); }
+        for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && !n.classList.contains("m-pill") && n.matches(POP)) { if (!n.__grow) growing(n); pops.push(n); }
         for (const n of m.removedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && n.matches(POP) && ![...m.addedNodes].some(a => a.nodeType === 1 && a.matches(POP))) popOut(n, t, m.nextSibling);
         const svg = t.nodeType === 1 ? (t.closest ? t.closest("svg") : null) : null;
         if (svg && svg.parentElement && svg.parentElement.closest(ICON)) svgs.add(svg);

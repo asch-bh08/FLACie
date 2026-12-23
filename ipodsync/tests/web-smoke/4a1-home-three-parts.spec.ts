@@ -22,7 +22,8 @@ async function signIn(page: Page) {
   await page.waitForLoadState('load'); await page.waitForTimeout(1500);
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
-const look = (page: Page) => page.evaluate(() => {
+const look = async (page: Page) => { await expect(page.locator('.htri-sel > ol.tracks li.track:visible').first(), 'its songs are drawn').toBeVisible(); return measure(page); };
+const measure = (page: Page) => page.evaluate(() => {
   const q = (s: string) => document.querySelector(s) as HTMLElement, box = (e: Element) => e.getBoundingClientRect(), seen = (e: Element) => (e as HTMLElement).offsetParent !== null;
   const ol = q('.htri-sel > ol.tracks'), rows = ([...ol.querySelectorAll('li.track')] as HTMLElement[]).filter(seen), acts = [...document.querySelectorAll('.htri-acts > *')];
   // (their places without the motion they come in with)

@@ -1,0 +1,95 @@
+import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
+
+// 4a1 / 3z7 (23 Dec): the hard cases of Home's top: words stay readable on the palest and the darkest cover, in both themes; very long names keep
+// inside their column; covers that never come, or come late, leave no hole and hold nothing up.
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
+const LONG = 'The Extraordinarily Long Playlist Of Everything We Ever Danced To In The Kitchen Between Midnight And Morning, Part Two (Remastered, Extended)';
+const WORD = 'Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung';
+async function seed() {
+  const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=60`, { headers: AUTH })).json()).Items as any[];
+  const songs = (long: boolean) => Array.from({ length: 14 }, (_, i) => ({ p: `${MOCK}/Audio/${items[i].Id}/stream?static=true`, t: long ? `${i} ${LONG}` : items[i].Name, a: long ? WORD : items[i].AlbumArtist }));
+  const playlists = [{ id: 'lg1', n: LONG, m: Date.now(), jf: null, tracks: songs(true) }, { id: 'lg2', n: WORD, m: Date.now(), jf: null, tracks: songs(true) }, { id: 'lg3', n: 'Gym', m: Date.now(), jf: null, tracks: songs(false) }];
+  const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], playlists, adminGuided: true, welcomed: true };
+  expect((await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) })).ok).toBeTruthy();
+}
+async function open(page: Page) {
+  await seed(); await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.goto('/'); await setupDone(page);
+  await expect(page.locator('.htri-title')).toBeVisible({ timeout: 20_000 });
+}
+const WORDS = '.htri-title, .htri-sel-text small, .htri-kind, .htri-list-head, .htri-all, .htri-tabs button:not(:disabled), .htri-grid-head h2, .htri-grid-head button, .htri-tile-title, .htri-tile-line, .htri-mid .track-title, .htri-mid .track-sub';
+/** What each piece of text stands on, as painted: a picture of the page without its words, and the worst contrast of each. */
+async function contrast(page: Page) {
+  const texts = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => (e as HTMLElement).offsetParent && e.getBoundingClientRect().bottom < innerHeight - 90).map((e) => {
+    const c = document.createElement('canvas').getContext('2d')!; c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1); const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), s = getComputedStyle(e);
+    return { what: String(e.className || e.tagName) + ' ' + (e.textContent ?? '').trim().slice(0, 14), big: parseFloat(s.fontSize) >= 24, rgb: [...c.getImageData(0, 0, 1, 1).data].slice(0, 3), x: r.x, y: r.y, w: r.width, h: r.height };
+  }).filter((t) => t.w > 2 && t.x >= 0), WORDS);
+  const hide = await page.addStyleTag({ content: '.home-hero *{color:transparent!important;transition:none!important}' });
+  const png = (await page.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
+  await hide.evaluate((e) => (e as HTMLElement).remove());
+  return page.evaluate(async ([texts, png]) => {
+    const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(i, 0, 0);
+    const lum = (r: number, gr: number, b: number) => [r, gr, b].map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, k) => s + v * [.2126, .7152, .0722][k], 0);
+    return (texts as any[]).map((t) => {
+      const d = g.getImageData(Math.max(0, t.x), Math.max(0, t.y), Math.max(1, Math.min(t.w, 300)), Math.max(1, t.h)).data, me = lum(t.rgb[0], t.rgb[1], t.rgb[2]), all: number[] = [];
+      for (let k = 0; k < d.length; k += 16) { const l = lum(d[k], d[k + 1], d[k + 2]); all.push((Math.max(l, me) + .05) / (Math.min(l, me) + .05)); }
+      return { what: t.what, big: t.big, ratio: +all.sort((a, b) => a - b)[Math.floor(all.length * .05)].toFixed(2) };
+    });
+  }, [texts, png] as const);
+}
+
+for (const [size, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]] as const)
+  test(`words on Home stay readable on a white, a black and a loud cover, ${size}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    let fill = '#fff'; await page.route('**/art/**', (r) => r.fulfill({ contentType: 'image/svg+xml', headers: { 'cache-control': 'no-store' }, body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${fill}"/></svg>` }));
+    await page.setViewportSize({ width, height }); await open(page); const bad: string[] = [];
+    for (const f of ['#fff', '#000', '#ffd400']) {
+      fill = f; await page.reload(); await expect(page.locator('.home-cover .cover.in img').last()).toBeVisible({ timeout: 20_000 });
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await page.waitForTimeout(1700);
+        const all = await contrast(page); expect(all.length).toBeGreaterThan(5);
+        await page.screenshot({ path: `test-results/shots/4a1-hard-${size}-${theme}-${f.slice(1)}.png` });
+        for (const t of all) if (t.ratio < (t.big ? 3 : 4.5)) bad.push(`${theme} on ${f}: ${t.what} ${t.ratio}`);
+      }
+    }
+    expect(bad.join('\n')).toBe('');
+  });
+
+test('very long names keep inside their column, every size', async ({ page }) => {
+  test.setTimeout(120_000); await page.setViewportSize({ width: 1440, height: 900 }); await open(page); const bad: string[] = [];
+  for (const name of [LONG, WORD]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator(`.htri-dial .odial-item[aria-label*="${name.slice(0, 20)}"], .htri-dial .odial-item[title*="${name.slice(0, 20)}"]`).first().click();
+    await expect(page.locator('.htri-title')).toContainText(name.slice(0, 20), { timeout: 10_000 });
+    for (const [w, h] of [[2560, 1200], [1440, 900], [1366, 768], [1280, 720], [1024, 768], [840, 900], [390, 844], [320, 568]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600);
+      const m = await page.evaluate(() => {
+        const b = (e: Element) => e.getBoundingClientRect(), mid = b(document.querySelector('.htri-mid')!), rows = [...document.querySelectorAll('.htri-mid li.track')].filter((e) => (e as HTMLElement).offsetParent);
+        const last = rows.length ? b(rows.at(-1)!).bottom : 0, tri = b(document.querySelector('.home-tri')!), next = document.querySelector('.home-hero ~ .shelf');
+        return { side: document.documentElement.scrollWidth - innerWidth, title: b(document.querySelector('.htri-title')!).right - mid.right, rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
+      });
+      if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || m.foot > 14) bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
+      if (w === 1280 || w === 1440 || w === 320) await page.screenshot({ path: `test-results/shots/4a1-long-${name.slice(0, 5).trim()}-${w}.png` });
+    }
+  }
+  expect(bad.join('\n')).toBe('');
+});
+
+for (const how of ['fail', 'late'] as const)
+  test(`covers that ${how}: Home is there and works`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.route('**/art/**', async (r) => { if (how === 'late') { await new Promise((ok) => setTimeout(ok, 6000)); return r.continue().catch(() => { }); } return r.fulfill({ status: 500 }); });
+    await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
+    await expect(page.locator('.htri-mid li.track:visible').first()).toBeVisible();
+    const h = await page.locator('.home-tri').evaluate((e) => e.getBoundingClientRect().height);
+    if (how === 'fail') { await page.waitForTimeout(1500); expect(await page.locator('.home-cover img').evaluateAll((l) => l.filter((i) => (i as HTMLImageElement).complete && !(i as HTMLImageElement).naturalWidth && getComputedStyle(i).visibility !== 'hidden' && getComputedStyle(i).display !== 'none' && +getComputedStyle(i).opacity > 0).length)).toBe(0); }
+    await page.locator('.htri-tile').nth(1).click(); await expect(page.locator('.htri-tile').nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.screenshot({ path: `test-results/shots/4a1-covers-${how}.png` });
+    if (how === 'late') { await page.waitForTimeout(7000); expect(Math.abs(await page.locator('.home-tri').evaluate((e) => e.getBoundingClientRect().height) - h)).toBeLessThan(3); }
+  });

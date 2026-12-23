@@ -166,4 +166,25 @@ public class LyricsWordsTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    sealed class NeverAnswers : IHttpClientFactory { public HttpClient CreateClient(string name) => new(new Never()) { Timeout = Timeout.InfiniteTimeSpan }; }
+
+    /// 23 Dec (3z5): a song whose file stalls on its way from Jellyfin gives its turn back; without an end no song after it was ever lined up again.
+    [Fact]
+    public async Task A_song_that_cannot_be_read_gives_its_turn_back()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "flacie-words-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(Path.Combine(root, "lyrics"));
+        try
+        {
+            var conf = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["FLACIE_WHISPER_URL"] = "http://127.0.0.1:9" }).Build();
+            var svc = new LyricsSyncService(new JellyfinClient(new HttpClient(), "test"), new NeverAnswers(), new DataPaths(root), conf, NullLogger<LyricsSyncService>.Instance) { ReadLimit = TimeSpan.FromMilliseconds(200) };
+            var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "tester", "T"), null);
+            Track Of(string n) => Song with { Title = n, Path = "jf:" + n, Source = TrackSource.Jellyfin, JellyfinId = n };
+            svc.OffsetFor(s, Of("stalls"), Shown(0), played: true); svc.OffsetFor(s, Of("next"), Shown(0), played: true);
+            var file = Path.Combine(root, "lyrics", LyricsSyncService.Key(Of("next")) + ".sync");
+            for (var i = 0; i < 100 && !File.Exists(file); i++) await Task.Delay(50);
+            Assert.True(File.Exists(file), "the song after it never had its turn");
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

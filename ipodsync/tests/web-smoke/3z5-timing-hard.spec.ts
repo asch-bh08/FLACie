@@ -20,7 +20,7 @@ const more = (page: Page) => page.locator('.ls [aria-label="More options"]:visib
 const row = (page: Page) => page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' });
 
 test('3z5: the listener down or talking nonsense leaves the words as they came', async ({ page }) => {
-  test.setTimeout(120_000); page.setDefaultTimeout(15_000);
+  test.setTimeout(180_000); page.setDefaultTimeout(15_000);
   let asked = 0, nonsense = false; const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   const whisper = http.createServer((req, res) => { req.resume(); req.on('end', () => { asked++; if (nonsense) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('<html>not json'); } else { res.writeHead(500); res.end('down'); } }); });
   await new Promise<void>((ok) => whisper.listen(Number(process.env.WHISPER_PORT || 8201), '127.0.0.1', ok));
@@ -32,7 +32,9 @@ test('3z5: the listener down or talking nonsense leaves the words as they came',
     for (const [artist, album, song, id] of [['Echo Harbour', 'Echo Album 2', 'Static 38', 's38'], ['Aurora Vale', 'Aurora Album 2', 'Static 6', 's6']]) {
       const before = asked; await lyricsOf(page, artist, album, song);
       await expect(page.locator('.ls-lyrics.synced li').first()).toContainText(`for ${id}`);
-      await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThan(before); await page.waitForTimeout(1500);
+      // (reading the song is the server's lowest work: while the PC is busy and Jellyfin slow it waits, so it gets the time; not asked at all says why)
+      const tried = () => fs.readdirSync(dir).filter((f) => f.endsWith('.sync') && fs.existsSync(path.join(dir, f.replace('.sync', '.lrc'))) && fs.readFileSync(path.join(dir, f.replace('.sync', '.lrc')), 'utf8').includes(`mock lyric 1 for ${id}\n`));
+      await expect.poll(() => asked > before ? 'asked' : tried().length ? 'never asked: the song could not be read' : 'waiting for its turn', { timeout: 60_000 }).toBe('asked'); await page.waitForTimeout(1500);
       await expect(page.locator('.ls-lyrics.synced li')).toHaveCount(12); await expect(page.getByTestId('lyrics-lined-up')).toHaveCount(0);
       nonsense = true;
     }
@@ -46,6 +48,10 @@ test('3z5: the listener down or talking nonsense leaves the words as they came',
 test('3z5: words without times have no timing to set; the row fits every window, and opens at once', async ({ page }) => {
   test.setTimeout(150_000); page.setDefaultTimeout(15_000); const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
+  // asked for before the words were ever read: the row is there, and the page says why there is nothing to move
+  await page.goto('/artist/Aurora%20Vale'); await page.locator('main a[href*="/album/"]', { hasText: 'Aurora Album 2' }).first().click(); await page.locator('.tracks .track-main', { hasText: 'Meridian 7' }).first().click();
+  await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click(); await more(page).click(); await row(page).first().click();
+  await expect(page.getByTestId('lyrics-no-times')).toHaveText('These words have no times to move'); await page.getByTestId('lyrics-no-times').getByRole('button').click(); await expect(page.getByTestId('lyrics-no-times')).toHaveCount(0);
   await lyricsOf(page, 'Aurora Vale', 'Aurora Album 2', 'Meridian 7'); await expect(page.locator('#lyrics li').first()).toContainText('without a time');
   await more(page).click(); await expect(page.locator('[role=menuitem]:visible').first()).toBeVisible(); await expect(row(page)).toHaveCount(0); await page.keyboard.press('Escape');
   await lyricsOf(page, 'Aurora Vale', 'Aurora Album 2', 'Static 6'); await expect(page.locator('.ls-lyrics.synced li').nth(3)).toBeVisible();

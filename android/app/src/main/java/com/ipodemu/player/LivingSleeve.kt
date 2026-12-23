@@ -1526,6 +1526,10 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             // the timing check: only there once asked for in the More menu (23 Dec, 3z5), then under the words and never scrolled away with them until it is
             // closed or the song ends (as on the web): a tenth of a second at a time, held down
             // it keeps going; or another version's timing (LyricsTiming)
+            if (!l.synced && app.lyrics.timingFor == t0.path) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                KitTxt("These words have no times to move", KitStyle.SMALL, ipod = 12f, color = InkDim, modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                LyricsSyncButton("", "Close lyrics timing", glyph = Glyph.CLOSE) { app.lyrics.timingFor = null }
+            }
             if (l.synced && app.lyrics.timingFor == t0.path) {
                 fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(if (live) t0 else t, ms) }
                 // what the two buttons did goes beside them, or above them on a narrow screen: they stay under the finger when it comes and goes
@@ -1750,7 +1754,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
             val song = buildList {
                 // moving the words by hand, only when wanted (23 Dec, 3z5; as in the web's menu)
                 val lt = if (com.ipodemu.library.LiveRadio.isLive(t)) t.copy(path = "radio-on-air:" + t.artist + "|" + t.title) else t
-                if (app.lyrics.cached(lt)?.synced == true) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
+                // there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row
+                if (!app.lyrics.timeless(lt)) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
                     app.lyrics.nudge(t).takeIf { it != 0L }?.let { com.ipodemu.library.LyricsTiming.describe(it) }, true, close { app.lyrics.timingFor = t.path; onOpen("lyrics") }))
                 // (Info and Lyrics are their own buttons under the cover, so they are not repeated here: owner, 7 Nov, "…";
                 // only on a screen too short for that row, where More is all that is left of it, are they listed here, first)

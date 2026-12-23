@@ -706,13 +706,13 @@ public sealed class UserSession
         stars = Ratings.Clamp(stars);
         lock (listLock)
         {
-        var arr = Profile["ratings"] as JsonArray ?? new JsonArray();
-        var hit = RatingEntry(t);
-        if (hit is not null) arr.Remove(hit);
-        if (stars > 0) arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = stars, ["w"] = Now() });
-        else arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = 0, ["w"] = Now() });   // a cleared rating is kept (with its time) so the clearing wins over an older rating elsewhere
-        while (arr.Count > 5000) arr.RemoveAt(arr.Count - 1);
-        Profile["ratings"] = arr; own = null;
+            var arr = Profile["ratings"] as JsonArray ?? new JsonArray();
+            var hit = RatingEntry(t);
+            if (hit is not null) arr.Remove(hit);
+            if (stars > 0) arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = stars, ["w"] = Now() });
+            else arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = 0, ["w"] = Now() });   // a cleared rating is kept (with its time) so the clearing wins over an older rating elsewhere
+            while (arr.Count > 5000) arr.RemoveAt(arr.Count - 1);
+            Profile["ratings"] = arr; own = null;
         }
         Changed?.Invoke();
     }

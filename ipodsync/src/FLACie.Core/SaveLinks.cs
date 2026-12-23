@@ -26,7 +26,6 @@ public sealed class SaveLinks(Func<DateTime>? clock = null)
     public Link? Find(string token, string userId) =>
         links.TryGetValue(token, out var l) && l.UserId == userId && now() - l.Made <= Lasts ? l : null;
 
-
     /// <summary>"01 Artist - Title.flac": numbered so the folder keeps the page's order, as wide as the biggest number.</summary>
     public static string EntryName(int n, int of, Track t)
     {

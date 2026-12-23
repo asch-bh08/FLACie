@@ -591,7 +591,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
             if (got[i] is not { } hit) continue;
             var s = list[i];
             var no = (multiDisc ? $"{s.DiscNo}-" : "") + s.TrackNo.ToString().PadLeft(2, '0');
-            if (await FileAsync(hit, album.Artist, s.Title, name, s.TrackNo, s.DiscNo, s.DurationMs, FileNames.Clean($"{no} - {s.Title}"), Clean(name), s.Artist, album.ArtUrl, ct) is { } t) tracks.Add(t);
+            if (await FileAsync(hit, album.Artist, s.Title, name, s.TrackNo, s.DiscNo, s.DurationMs, FileNames.Fit($"{no} - {Clean(s.Title)}"), Clean(name), s.Artist, album.ArtUrl, ct) is { } t) tracks.Add(t);
         }
         return tracks;
     }

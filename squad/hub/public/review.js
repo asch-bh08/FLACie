@@ -4,6 +4,8 @@ import { compare } from './report.js';
 
 const SAID = { good: 'Good', change: 'Change it', old: 'Put the old one back' }, KEEP = 'hub-review';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+// Under a change's name: where it is, as far as the list says.
+export const whereWords = (x) => (x.done ? x.where || 'Finished' : 'Not finished yet');
 // "playlist-1440" on the web: the Playlist page, PC size.
 export function place(p) {
   let n = p.name.replace(/-+/g, ' ').trim(), size = ''; const w = /\s(\d{3,4})(?:x\d{3,4})?$/.exec(n);
@@ -94,7 +96,7 @@ export function review({ api, toast, name, colour, accounts }) {
     root.replaceChildren(
       el('div', { className: 'rvtop' }, iconBtn('back', 'The one before', () => step(-1)), el('p', { className: 'soft rvleft', role: 'status' }, left ? `${left} to look at` : 'All looked at'), iconBtn('back', 'The next one', () => step(1), 'flip')),
       el('div', { className: 'rvhead' }, el('span', { className: `rvon ${p.kind}` }, icon(p.kind === 'phone' ? 'phone' : 'globe'), w.on), h, el('p', { className: 'rvfor' }, el('b', {}, 'What for: '), x.name ?? `item ${x.id}`),
-        el('p', { className: 'soft' }, x.where ?? 'Still being worked on', by)),
+        el('p', { className: 'soft' }, whereWords(x), by)),
       el('div', { className: `rvpic ${p.kind}` }, compare(p), x.pics.length > 1 && el('div', { className: 'rvtabs', role: 'group', 'aria-label': 'Pictures of this change' }, ...x.pics.map((q, k) => { const o = place(q); return el('button', { type: 'button', 'aria-pressed': String(k === n), onclick: () => go(at, k, k < n ? -1 : 1) }, el('b', {}, o.screen), el('span', {}, o.on)); }))),
       el('div', { className: 'rvsay' }, fresh, x.answer && el('p', { className: 'rvsaid' }, icon(x.waiting ? 'info' : 'check'), el('span', {}, x.waiting ? `New pictures since you said "${SAID[x.answer.what]}"` : `You said: ${SAID[x.answer.what]}`, x.answer.note && el('q', {}, x.answer.note), x.answer.shots > 0 && el('small', {}, `with ${x.answer.shots} screenshot${x.answer.shots === 1 ? '' : 's'}`), x.answer.what !== 'good' && el('small', {}, x.answer.sent ? 'Sent' : 'On its way'))),
         ...compose(x.id, x.by, 'What would you change?'), el('div', { className: 'rvkeys' }, btn('check', 'Good', () => say(x, 'good'), 'main'), btn('pencil', 'Change it', () => say(x, 'change')), btn('back', 'Old one back', () => say(x, 'old')), btn(null, 'Later', () => { order = [...order.filter((id) => id !== at), at]; const t = order.find((id) => find(id)?.waiting && id !== at); if (t) go(t); else toast('That was the last one.'); }, 'quiet')), btn('say', 'Say something else', other, 'quiet')));

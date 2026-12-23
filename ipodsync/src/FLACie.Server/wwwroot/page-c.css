@@ -58,7 +58,6 @@ html:not(.old-playlist) body main .page-c .page-buttons.page-buttons.page-button
 @media (max-width: 340px) { html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) { --hd: 120px; --disc: 52px; }
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: 26px !important; line-height: 1.08 !important; }
   html:not(.old-playlist) body .name-xl:is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: 20px !important; }
-  .page-c :is(.pl-facts, .detail-facts) .kind-mark { display: none !important; }   /* the facts keep to one line */
 }
 
 /* a PC and a tablet: the same with more room; a bigger cover, name and Play */

@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Playlist, album and artist pages open with the picked top: the cover is Play, three quiet icons beside the name",
-   "web": null,
+   "web": "4e9-cover-is-play.spec and 1z-page-buttons.spec: playlist, album, artist, liked, recent, genre, made; seen at 390 and 1440 wide",
    "phone": null
   },
   {
    "name": "Every control the old top had is still there, in its place or in More",
-   "web": null,
+   "web": "1z-page-buttons.spec: Shuffle, Share and More on every page, the rest in More as before; 2e5-save-all and 1z-share pass",
    "phone": null
   },
   {
    "name": "Long names, no cover, empty, one song",
-   "web": null,
+   "web": "4e9-cover-is-play.spec: a name of many words, one song, an empty playlist (Play off), at seven sizes",
    "phone": null
   },
   {
    "name": "On a phone on its side the first song shows",
-   "web": null,
+   "web": "4e9-cover-is-play.spec at 844x390: the first song is on the first screen",
    "phone": null
   },
   {
@@ -27,7 +27,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "4e9-cover-is-play.spec: 320, 390 (also 130% text), 844x390, 1024, 1440 and 1920 wide, nothing beside the screen, 48 px to press",
    "phone": null
   },
   {
@@ -42,7 +42,7 @@
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "The cover pauses and goes on too, also from the top bar; the button says whose Play it is; Escape in More goes back to More",
    "phone": null
   },
   {

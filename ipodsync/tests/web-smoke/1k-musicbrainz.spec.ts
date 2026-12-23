@@ -49,7 +49,7 @@ async function openInfo(page: Page) {
   await page.locator('.tracks .track-main').first().click();
   await expect(page.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
   // the mock's songs are 3 seconds long: stop at once, or the queue moves on to Lab 2 while the test is looking
-  await page.getByRole('button', { name: 'Pause' }).first().click();
+  await page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await page.getByRole('tab', { name: 'Info' }).click();
   await expect(page.locator('#mb-match')).toBeVisible({ timeout: 20_000 });

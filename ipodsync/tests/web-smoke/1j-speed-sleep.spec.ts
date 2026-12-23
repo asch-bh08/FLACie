@@ -127,12 +127,12 @@ test.describe.serial('speed and sleep', () => {
     test.setTimeout(120_000);
     await signIn(page);
     await playLab(page);
-    await expect(page.getByRole('button', { name: 'Pause' }).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
     await pick(page, 'Sleep timer', 'End of this song');
     const title = await page.locator('.ls-names h2').innerText();
     // run the song to its end
     await page.evaluate(() => (window as any).flacie.seek(1e6));
-    await expect(page.getByRole('button', { name: 'Play' }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible({ timeout: 20_000 });
     await says(page, 'Sleep timer', 'off');
     expect(await page.locator('.ls-names h2').innerText()).toBe(title);   // the next song did not start
   });

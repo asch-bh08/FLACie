@@ -27,12 +27,12 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "3t9-hard-cases.spec: every scene with nothing playing, a very long name and no connection; passed here 23 Dec",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "1n-ipod-desk.spec: the desk at 1600, 1280, 390 and 360 wide; 1t-ipod-touch: touch iPods enlarged; passed here 23 Dec",
    "phone": null
   },
   {

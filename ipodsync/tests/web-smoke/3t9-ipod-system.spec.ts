@@ -53,10 +53,10 @@ test('the colour systems: full-width lists in 2005; half menus, two-line albums 
 });
 
 test('the small screens: 176x132 for the first nanos, 138x110 for the minis, whole rows to the last pixel', async ({ page }) => {
-  for (const [model, w, h, head, row, n] of [['nano1', 176, 132, 18, 19, 6], ['mini2', 138, 110, 20, 18, 5]] as const) {
+  for (const [model, w, h, head, row, n] of [['nano1', 176, 132, 18, 19, 6], ['mini2', 138, 110, 20, 18, 5]] as const) {   // (a list longer than the screen ends where its scroll bar begins)
     await open(page, model); await openRow(page, 'Music', 'Songs');
     expect(await page.locator('.lcd-in').evaluate((e: HTMLElement) => [e.offsetWidth, e.offsetHeight])).toEqual([w, h]);
-    expect(await at(page, '[data-testid=ipod-row].sel')).toEqual({ x: 0, y: head, w, h: row }); expect(await page.getByTestId('ipod-row').count()).toBe(n); expect(head + n * row).toBe(h);
+    expect(await at(page, '[data-testid=ipod-row].sel')).toEqual({ x: 0, y: head, w: w - 8, h: row }); expect(await page.getByTestId('ipod-row').count()).toBe(n); expect(head + n * row).toBe(h);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 }); await page.keyboard.press('Space');
     await expect(page.getByTestId('ipod-time')).toBeVisible({ timeout: 10_000 }); const t = await at(page, '[data-testid=ipod-time] > :last-child'); expect(t.y + t.h).toBeLessThanOrEqual(h); expect(t.y).toBeGreaterThan((await at(page, '.lnp-album')).y + 8);
   }

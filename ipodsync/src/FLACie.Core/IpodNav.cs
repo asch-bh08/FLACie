@@ -35,7 +35,7 @@ public sealed class IpodNav(int visibleRows = 6)
     /// <summary>The scrollbar thumb as fractions of the track (start, length), or null when everything fits.</summary>
     public (double Start, double Length)? Thumb => Rows.Count <= VisibleRows ? null : ((double)Top / Rows.Count, (double)VisibleRows / Rows.Count);
 
-    public void Push(string title, IReadOnlyList<IpodRow> rows, IpodKind kind = IpodKind.Menu) { stack.Add(new Frame(title, rows, kind)); LastMove = 1; }
+    public void Push(string title, IReadOnlyList<IpodRow> rows, IpodKind kind = IpodKind.Menu) { stack.Add(new Frame(title, rows, kind)); LastMove = stack.Count > 1 ? 1 : 0; }   // (the main menu is there when the iPod opens: it slid in from the side, 23 Dec)
     /// <summary>The highlighted row of a level by depth (0 = the main menu), or -1.</summary>
     public int SelectedAt(int depth) => depth >= 0 && depth < stack.Count ? stack[depth].Selected : -1;
     /// <summary>Move the highlight of the current level straight to a row (a tap on it).</summary>

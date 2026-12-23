@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "The black-and-white iPods run their own system: menus, pixel signs, Backlight, Now Playing, stars",
-   "web": null,
+   "web": "3t9-ipod-system.spec: title bar 20 px, six rows of 18, outlined scroll bar, Backlight, 1 of 12, stars; all in whole pixels",
    "phone": null
   },
   {
@@ -17,7 +17,7 @@
   },
   {
    "name": "The touch iPods: letters, song bar and volume land where they are pressed at any drawn size",
-   "web": null,
+   "web": "1t-ipod-touch.spec: letters on touch1 and nano7 go to that letter, song bar and volume pressed in the middle are half, drawn enlarged; run here 23 Dec",
    "phone": null
   },
   {

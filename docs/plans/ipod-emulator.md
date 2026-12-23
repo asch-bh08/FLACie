@@ -49,7 +49,7 @@ Left on a screen, Now Playing goes back to its plain form after a few seconds.
 | 3 | The colour system of 2005: full-width everything, large cover step, words | Video 5, nano 1-2 | done 23 Dec (at 320x240 for the nanos, see 5) |
 | 4 | The upright nanos: large cover, menu over the page, words over the darkened cover (?) | Nano 4, 5 | has the shuffle step, two-line albums and the words page; cover and menu still to do |
 | 5 | Real sizes for the small ones: 176x132 and 138x110, with a small pixel face (needs a free one: check the licence) | Nano 1-2, minis | |
-| 6 | The wheel: letter by letter on a fast spin, hold the middle (Browse Artist/Album, Add to On-The-Go), On-The-Go list | all wheels | |
+| 6 | The wheel: letter by letter on a fast spin, hold the middle (Browse Artist/Album, Add to On-The-Go), On-The-Go list | all wheels | built 23 Dec: letter by letter, the hold menu, On-The-Go as a playlist |
 | 7 | Extras: Clock with a face, Alarms/Sleep Timer, Stopwatch with laps, a brick game of our own | all wheels | |
 | 8 | Search with the wheel; EQ in Settings (the tone presets exist); Composers and Compilations when the library has them | 2005 on | |
 | 9 | Nano 6: tiles, turning; nano 7: round icons | Nano 6, 7 | |

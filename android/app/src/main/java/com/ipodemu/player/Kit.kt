@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -548,6 +549,11 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
     var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
     val capDp get() = with(density) { cap.toDp() }
+    /** The sheet's height under [cap], read as it is measured: read while composing ([capDp]), every row was composed again in each frame the finger raised it. */
+    val room: Modifier = Modifier.layout { m, c ->
+        val most = kotlin.math.round(cap).toInt().coerceIn(c.minHeight, c.maxHeight)
+        val p = m.measure(c.copy(maxHeight = most)); layout(p.width, p.height) { p.place(0, 0) }
+    }
 
     // where each row ends (in the scrolling rows, below the 28 dp handle): the opening height stops at the last row that fits whole, never
     // through the middle of one (owner, 1 Dec: "…"); once the person moves the sheet it is theirs
@@ -639,7 +645,9 @@ fun Sheet(
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = open
     if (open) BackHandler { onDismiss() }
-    if (scrim.value > 0f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
+    // whether there is a dim at all is all that is composed: its value read here, the sheet and every row were composed again in each frame it opened (3f7)
+    val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
+    if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -666,7 +674,7 @@ fun Sheet(
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare) .9f else .55f)   // (its own controls, all in sight at once)
             Column(
-                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                Modifier.fillMaxWidth().widthIn(max = 640.dp).then(rise.room)
                     .unfold(s, unfolded)
                     .graphicsLayer { translationY = drag.value + rise.pull }
                     .nestedScroll(rise.connection)

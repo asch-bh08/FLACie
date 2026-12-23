@@ -92,29 +92,31 @@ fun AppRoot(activity: MainActivity) {
                     Box(Modifier.fillMaxSize().background(Palette.bg).safeArea()) { it() }
                 }
             }
-            if (ui.pickerOpen) overlay { PickerScreen() }
-            if (ui.syncSetupOpen) overlay { SyncSetupScreen() }
-            if (ui.jellyfinSetupOpen) overlay { JellyfinSetupScreen() }
-            if (ui.plexSetupOpen) overlay { PlexSetupScreen() }
-            if (ui.nasSetupOpen) overlay { NasSetupScreen() }
-            if (ui.lidarrSetupOpen) overlay { LidarrSetupScreen() }
+            PageOver(ui.pickerOpen) { overlay { PickerScreen() } }
+            PageOver(ui.syncSetupOpen) { overlay { SyncSetupScreen() } }
+            PageOver(ui.jellyfinSetupOpen) { overlay { JellyfinSetupScreen() } }
+            PageOver(ui.plexSetupOpen) { overlay { PlexSetupScreen() } }
+            PageOver(ui.nasSetupOpen) { overlay { NasSetupScreen() } }
+            PageOver(ui.lidarrSetupOpen) { overlay { LidarrSetupScreen() } }
             // ONE APP 1k: in the modern theme these five are Standard pages of the frame (PlayerHost); the iPod theme keeps them as overlays
             val ipod = ui.ipodTheme || wheel || ui.syncMode
             if (ui.downloadsOpen && ipod) overlay { DownloadsScreen() }
             if (ui.headphonesOpen && ipod) overlay { HeadphoneTestScreen() }
             if (ui.accountOpen && ipod) overlay { AccountScreen() }
             // the remote is a full Now Playing: its cover colours reach the screen's edges and it keeps clear of the system bars itself
-            if (ui.remoteOpen) CompositionLocalProvider(LocalStyle provides oStyle, LocalScheme provides if (ui.ipodTheme) LocalScheme.current else remember { buildModernScheme(null) }) {
+            PageOver(ui.remoteOpen) { CompositionLocalProvider(LocalStyle provides oStyle, LocalScheme provides if (ui.ipodTheme) LocalScheme.current else remember { buildModernScheme(null) }) {
                 Box(Modifier.fillMaxSize().background(Palette.bg)) { RemoteScreen() }
-            }
+            } }
             if (ui.devicesOpen && ipod) overlay { DevicesScreen() }
             if (ui.jamOpen && ipod) overlay { JamScreen() }
             // car mode (owner, 12 Nov: "…"): its own screen again
-            if (ui.carOpen) overlay { CarScreen { ui.carOpen = false } }
+            PageOver(ui.carOpen) { overlay { CarScreen { ui.carOpen = false } } }
             // "What's this song?" (owner, 6 Dec, mockups L2 + R3): full screen in the cover's colours, over whichever look is on; it draws its own ground
-            if (ui.recogniseOpen && ui.loginMode.isNotEmpty()) CompositionLocalProvider(LocalStyle provides oStyle) { RecogniseScreen { ui.recogniseOpen = false } }
+            PageOver(ui.recogniseOpen && ui.loginMode.isNotEmpty()) { CompositionLocalProvider(LocalStyle provides oStyle) { RecogniseScreen { ui.recogniseOpen = false } } }
             // why we are about to ask for a permission (music on this phone, notifications): never before sign-in
-            ui.permissionReason?.let { need -> if (ui.loginMode.isNotEmpty()) overlay { PermissionReasonScreen(need) } }
+            val asked = remember { arrayOfNulls<Need>(1) }   // kept while the page fades away
+            ui.permissionReason?.let { asked[0] = it }
+            PageOver(ui.permissionReason != null && ui.loginMode.isNotEmpty()) { asked[0]?.let { need -> overlay { PermissionReasonScreen(need) } } }
             // first run and after signing out: nothing else until the user signs in or picks guest
             if (ui.loginMode.isEmpty()) overlay { LoginScreen() }
         }

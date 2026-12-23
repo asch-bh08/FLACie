@@ -2709,7 +2709,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // design I (the web's detail-album): the cover large with a soft shadow, a DM Mono kind label, the serif title with its last word in
         // italics, the artist, a mono facts line, then Play in the cover's colour and Shuffle tinted with its tone
         val cols = rememberCoverColours(art)
-        // on its side the cover is at most 45% of the height, so Play and Shuffle are on the first screen; the title stays under 50 sp as drawn (DetailFit)
+        // on its side the cover is small, so Play and Shuffle are on the first screen; the title stays under 50 sp as drawn (DetailFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
         val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
@@ -2839,7 +2839,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         Column(Modifier.fillMaxWidth().entranceRise(since, 0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val wide = cardW >= 520.dp
             // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
-            val side = when { wide -> 180.dp; cardW < 255.dp -> minOf(cardW, 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
+            val side = when { wide -> 180.dp; cardW < 255.dp -> minOf(cardW, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
             // Shuffle alone (Favourites) is a whole row across the card under the cover, not a slot in the name's column (owner, 4 Dec)
             val onlyShuffle = !isList && !(playlistId != null && djKey != null && app.player.djAvailable)

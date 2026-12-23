@@ -163,13 +163,13 @@ object ListFit {
 }
 
 /**
- * Album, artist and playlist pages. Upright the cover is as before (up to 300 dp); on its side it is at most 45% of the height (the 300 dp cover
- * filled a landscape phone, Play and Shuffle under the fold). Two panes (the header beside the songs) from 560 dp wide when the screen is clearly
+ * Album, artist and playlist pages. Upright the cover is as before (up to 300 dp); on its side it is at most 28% of the height of a phone (the
+ * bar, the name and Play need the rest; at 45% Play was still under the fold, 23 Dec) and 45% of anything taller. Two panes (the header beside the songs) from 560 dp wide when the screen is clearly
  * landscape, the header column up to 300 dp and scrolling. The serif title (42 sp, 34 for a long one) is kept under 50 sp as drawn.
  */
 object DetailFit {
     // upright, the cover is at most 30% of the height too, so a short phone (375x667) shows Play and the first songs without scrolling (sweep 5 Dec)
-    fun coverCap(width: Float, height: Float, max: Float = 300f): Float = if (width > height) min(max, max(140f, height * .45f)) else min(max, max(180f, height * .30f))
+    fun coverCap(width: Float, height: Float, max: Float = 300f): Float = if (width > height) min(max, max(88f, height * (if (height < 480f) .28f else .45f))) else min(max, max(180f, height * .30f))
 
     fun twoPane(width: Float, height: Float): Boolean = width >= 560f && width > height * 1.25f
 

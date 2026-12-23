@@ -39,7 +39,7 @@ test.describe('anonymous callers', () => {
     ['GET', '/api/invites'], ['POST', '/api/invites'], ['GET', '/api/library/fixes'], ['GET', '/api/remixes?artist=a&title=b'], ['POST', '/api/remix'],
     ['GET', '/api/stations'], ['POST', '/api/dj/ask'], ['POST', '/api/dj/hear'], ['GET', '/api/radio/stations'], ['GET', '/api/radio/saved'],
     ['POST', '/api/downloads/retry'], ['POST', '/api/download'], ['GET', '/api/playlists/rev'], ['POST', '/api/taste/import'], ['GET', '/api/origin?path=x'],
-    ['POST', '/api/diag'], ['GET', '/api/link?u=x'], ['GET', '/api/download/x'], ['POST', '/api/account/changed'], ['GET', '/api/radio/frequent'], ['GET', '/api/cd/plan'], ['GET', '/api/cd/x'],
+    ['POST', '/api/diag'], ['GET', '/api/link?u=x'], ['GET', '/api/download/x'], ['POST', '/api/account/changed'], ['GET', '/api/radio/frequent'],
   ];
   for (const [m, p] of calls) {
     test(`${m} ${p} is 401 without a token`, async ({ playwright, baseURL }) => {

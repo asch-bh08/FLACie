@@ -289,9 +289,6 @@ class FlacieWebClient(private val prefs: Prefs) {
     fun made(id: String): MadeLists.Full = MadeLists.parseOne(send(MadeLists.path(id), "GET"))
     fun saveMade(id: String): MadeLists.Saved = MadeLists.parseSaved(send(MadeLists.path(id) + "/save", "POST", "{}"))
 
-    /** Which songs go on a CD (4e6): the same discs the web shows. */
-    fun cdPlan(from: Int, to: Int, discs: Int, playlist: String? = null, without: Collection<String> = emptyList()): CdDiscs.Plan = CdDiscs.parse(send(CdDiscs.path(from, to, discs, playlist, without), "GET"))
-
     /** What the server is downloading right now and the log of what it fetched for this account (searches on the web, Autoplay, charts, imports). */
     class ServerDownloads(val running: List<RunningRow>, val log: List<DownloadRecord>)
     class RunningRow(val id: String, val label: String, val kind: String, val startedAt: Long, val message: String, val current: String?, val artKey: String?)

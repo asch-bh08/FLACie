@@ -1592,8 +1592,19 @@ body.np-open .dj-bar { display: none; }
   transition: transform .28s cubic-bezier(.2,1.4,.3,1), background .25s, box-shadow .25s; }
 .viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
 .viz-name { flex: none; padding: 4px 12px 9px; font-size: 14px; font-weight: 600; line-height: 1.25; }
-/* the main one, the breathing cover (3t1, 22 Dec): two columns wide (the whole row on a phone) and two rows high */
-.viz-tile.main { grid-area: span 2 / span 2; }
+/* the breathing cover's switch over them (4d6, 23 Dec), and the cover behind the graph that is open */
+.viz-wall .viz-cover { flex: none; box-sizing: border-box; width: 100%; max-width: 380px; min-height: 60px; margin: 0 0 10px; padding: 8px 14px 8px 8px; gap: 12px; border-radius: 18px; background: rgba(0,0,0,.26); color: #fff; }
+.viz-cover-pic { flex: none; width: 44px; height: 44px; border-radius: 12px; overflow: hidden; transition: opacity .25s; }
+.viz-cover-pic canvas { display: block; width: 44px; height: 44px; }
+.viz-cover.off .viz-cover-pic { opacity: .45; }
+.viz-cover .viz-cover-words { flex: 1 1 0; min-width: 0; }
+.viz-cover-words b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.viz-wall .viz-cover small { font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.72); }
+.viz-wall .viz-cover .switch { background: rgba(255,255,255,.24); }
+.viz-wall .viz-cover .switch::after { box-shadow: 0 1px 3px #0006; }
+.viz-wall .viz-cover input:checked ~ .switch { background: var(--np-accent, var(--accent)); }
+#viz-behind { display: none; }
+:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: .42; pointer-events: none; }
 .viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
 .viz-tile.rate .viz-name { padding: 0; }
 .viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }

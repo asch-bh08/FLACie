@@ -1,14 +1,14 @@
 // The phone's motion (owner, 16 Dec, picks B and C, 1u3), on the emulator: Now Playing pulled down follows the finger into the bar, springs back when let
 // go early and goes in when let go late; menus unroll from their button and roll back up. Run slowed down (6x), so each can be caught part way: the
 // shots in --shots are the proof, the PASS/FAIL lines say where each ended up.
-// Started by run-android.ps1 -Motion -Driver motion-android.mjs (its sign-in is smoke-android.mjs's).
+// Started by run-android.ps1 -Motion -Driver motion-android.mjs (its sign-in is signin-ui.mjs's).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn as spawnP, spawnSync } from 'node:child_process';
 import { adb, requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
-import { signIn } from './signin-ui.mjs';
+import { signIn, welcomeAway } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +16,8 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ?
 const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/motion');
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
+// without ffmpeg the tab changes can't be counted: said at once, not as "0 frames" at the end (GitHub's machines had none, 23 Dec)
+if (spawnSync('ffmpeg', ['-version']).status !== 0) { console.log('FAIL cannot measure: ffmpeg is not on this machine, nothing was walked'); process.exit(2); }
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
 const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
@@ -26,9 +28,8 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`motion: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 
-await requireMock(MOCK); await signIn(DEVICE_MOCK); check('signed in', true); let ui;
-await sleep(5000);
-{ const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
+await requireMock(MOCK); await signIn(DEVICE_MOCK); check('signed in', true);
+await sleep(3000); await welcomeAway();
 
 // a screen read now and then comes back empty on the emulator: read again until it has something
 const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(800); } return dump() || []; };
@@ -37,7 +38,9 @@ const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) 
 const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
 // the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
 const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
-const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
+// (0.7 s, as a hand carries it: in 0.14 s a machine that draws in software sees one or two moves before the finger is up, too short a way to count, and the
+// bar rightly springs back)
+const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 700`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
   await openSongs();

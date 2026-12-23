@@ -21,8 +21,13 @@ test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__item-hang`)
 test('with no file details the Visualisers draw, and Info shows the song and fills in by itself', async ({ page, request }) => {
   test.setTimeout(150_000);
   await request.get(`${MOCK}/__item-hang?id=s1`);
-  await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s: the usual 3 s one was over before a slow PC could pause it, and the next song's Info was read (22 Dec)
   await signIn(page);
+  // songs of 45 s: the usual one was over before a slow PC could pause it, and the next song's Info was read (22 Dec). For s1 that is a file replaced under the
+  // same name: whatever test had played it before left the server with the old file's layout, and the new one was skipped (23 Dec). So it is always replaced here
+  const bytes = async () => (await (await page.request.get(`/stream?p=${encodeURIComponent(`${MOCK}/Audio/s1/stream?static=true`)}`)).body()).length;
+  const before = await bytes();
+  await request.get(`${MOCK}/__tunes?on=1`);
+  expect(await bytes(), 'the new file is what is sent').toBeGreaterThan(before);
   // song s1 of the mock library, from search's Top result (as 1-pages.spec.ts plays it)
   await expect(async () => {
     await page.goto('/search?q=Velvet%201');
@@ -35,12 +40,12 @@ test('with no file details the Visualisers draw, and Info shows the song and fil
   await expect(page.getByText('Velvet 1').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Visualisers' }).click();
   // the wall of them all, then one, well before the read could have ended
-  await expect(page.locator('.viz-tile')).toHaveCount(18, { timeout: 8_000 });
+  await expect(page.locator('.viz-tile')).toHaveCount(17, { timeout: 8_000 });
   await page.locator('.viz-tile[data-viz="curve"]').click();
   await expect(page.locator('canvas#viz')).toBeVisible({ timeout: 8_000 });
   await expect(page.getByText('Reading the file…')).toHaveCount(0);
   // the bit rate is one of them, read or not (owner, 17 Dec, 1z3: "…")
-  await expect(page.locator('.gs-count')).toHaveText('6 of 18');
+  await expect(page.locator('.gs-count')).toHaveText('5 of 17');
   // the Info tab: what the library knows of the song is there from the start (owner, 17 Dec, 1z2: "…"), only the file's part waits
   await page.getByRole('tab', { name: 'Info' }).click();
   const info = page.locator('.np .info');

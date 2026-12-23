@@ -10,7 +10,7 @@
     for (const [s, words] of Object.entries(window.DIFFS ?? {})) { const e = s.split('|').flatMap((q) => [...document.querySelectorAll(q)]).find((y) => y.getClientRects().length); document.querySelectorAll('[data-diff]').forEach((y) => { if (y !== e && y.dataset.diff === words) delete y.dataset.diff; }); if (e) e.dataset.diff = words; }
     const all = [...document.querySelectorAll('[data-diff]')].filter((e) => e.getClientRects().length);
     if (first && all.length) { first = false; const r = all[0].getBoundingClientRect(); if (r.bottom > H * .92 || r.top < 0) scrollBy(0, r.top - H * .35); }
-    const svg = mk('svg', { width: W, height: H, style: `all:initial;position:absolute;left:0;top:0;width:${W}px;height:${H}px;max-width:none;overflow:visible` }), free = { l: 8, r: 8 }; box.replaceChildren(svg);
+    const svg = mk('svg', { width: W, height: H, style: `all:initial;position:absolute;left:0;top:0;width:${W}px;height:${H}px;max-width:none;overflow:visible;pointer-events:none` }), free = { l: 8, r: 8 }; box.replaceChildren(svg);
     for (const e of all.map((x) => [x, seen(x)]).filter(([, r]) => r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < H).sort((a, b) => a[1].top - b[1].top)) {
       const [x, r] = e, left = r.left + r.width / 2 < W / 2, t = document.createElement('b'); t.textContent = x.dataset.diff;
       t.style.cssText = `position:absolute;${left ? 'left' : 'right'}:8px;max-width:${small ? 270 : Math.max(96, Math.min(230, W * .3))}px;padding:.3em .55em;border-radius:.6em;background:${INK};color:#16130a;font:700 ${px}px/1.15 system-ui,sans-serif;box-shadow:0 2px 14px #0009`;

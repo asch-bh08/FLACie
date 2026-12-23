@@ -14,7 +14,7 @@ async function album(page: Page) {
   await page.locator('html[data-live]').waitFor({ state: 'attached' });
 }
 
-for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['tablet', 820, 1180, false], ['wide window', 1920, 1080, false]] as const)
+for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['tablet', 820, 1180, false], ['wide window', 1920, 1080, false], ['phone on its side', 740, 360, false]] as const)
   test(`every menu is whole inside the window (${name})`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
@@ -24,6 +24,16 @@ for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['ta
       await page.locator(button).first().click();
       const m = page.locator(`${menu}:not(.m-ghost)`); await expect(m).toBeVisible();
       expect(await m.evaluate((e) => getComputedStyle(e).animationName), `${what} grows out of the pressed button`).toBe('k-from-tap');
+      // and out of the button itself: the account panel's point was once measured while the panel was still off the screen
+      if (menu === '.account-menu') {
+        const off = await m.evaluate((e, sel) => {
+          e.getAnimations().forEach((a) => a.pause());
+          const c = getComputedStyle(e), k = c.scale === 'none' ? 1 : parseFloat(c.scale), [x, y] = c.transformOrigin.split(' ').map(parseFloat), r = e.getBoundingClientRect(), b = document.querySelector(sel)!.getBoundingClientRect();
+          e.getAnimations().forEach((a) => a.play());
+          return Math.hypot(r.left + k * x - b.left - b.width / 2, r.top + k * y - b.top - b.height / 2);
+        }, button);
+        expect(off, `${what}: px between the point it grows from and the button`).toBeLessThan(24);
+      }
       if (menu === '.song-sheet') await m.locator('.nps-head b').evaluate((e, t) => { e.textContent = t; }, LONG);
       await m.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => { }))));
       const r = await m.evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, wide: e.scrollWidth - e.clientWidth }; });
@@ -46,4 +56,20 @@ test(`with calm motion (${calm}) a menu is simply there, and gone`, async ({ pag
     expect(ms, `${what}: no motion to sit through`).toBeLessThanOrEqual(150);
     await page.keyboard.press('Escape'); await expect(page.locator(menu)).toHaveCount(0);
   }
+});
+
+// (what the best menus do: the motion never holds anyone up) a row is pressed while the menu still grows, and Escape turns it back halfway
+test('a menu that is still opening already takes a press', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await album(page);
+  const song = page.locator('.tracks button[aria-label^="More for"]').first(), sheet = page.locator('.song-sheet:not(.m-ghost)');
+  // pressed in the page itself, 90 ms after it came: a click from here waits until nothing moves any more
+  await page.evaluate(() => new MutationObserver((_, o) => { const m = document.querySelector('.song-sheet:not(.m-ghost)'); if (!m) return; o.disconnect(); setTimeout(() => {
+    const w = window as any, b = [...m.querySelectorAll('a, button')].find((e) => /go to artist/i.test(e.textContent ?? e.getAttribute('aria-label') ?? '')) as HTMLElement;
+    w.__moving = m.getAnimations().some((a) => a.playState === 'running'); const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    w.__hit = !!hit && (b === hit || b.contains(hit)); (hit as HTMLElement ?? b).click(); }, 90); }).observe(document.body, { childList: true, subtree: true }));
+  await song.click();
+  await page.waitForURL(/\/artist\//, { timeout: 10_000 });
+  expect(await page.evaluate(() => [(window as any).__moving, (window as any).__hit]), 'still growing, and the row is what was pressed').toEqual([true, true]);
+  await expect(sheet).toHaveCount(0);
 });

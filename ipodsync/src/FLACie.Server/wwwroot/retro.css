@@ -720,7 +720,7 @@
     .md-main { width: min(66cqw, 140cqh); }
     .md-face { gap: 3% 4%; padding: 4% 4% 5%; }
     .md-btns { gap: 2%; } .md-btns button { width: 13%; }
-    .md-stack { left: max(2%, env(safe-area-inset-left, 0px)); }   /* (clear of an iPhone's rounded side, 3q8) */
+    .md-stack { left: max(2%, calc(env(safe-area-inset-left, 0px) + 6px)); }   /* (the first disc lay under an iPhone's notch, 3q8) */
   }
 }
 /* the Discman: the LCD sits over the keys (a row of five 44 px keys does not fit beside it), the player and the remote are larger, OPEN is a real button, the CDs show strips a finger can hit */

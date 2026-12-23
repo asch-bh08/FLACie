@@ -42,6 +42,8 @@ public sealed record IpodModel(
     public bool Buttons => Controls is IpodControls.ScrollWheel or IpodControls.TouchWheel;
     /// <summary>A row of four round touch buttons between the screen and the wheel (the 3rd generation).</summary>
     public bool KeyRow => Controls == IpodControls.TouchRow;
+    /// <summary>The first three generations and the first mini: Playlists and Browse in the main menu. From the 4th generation on both are under Music (23 Dec, 3t9).</summary>
+    public bool BrowseMenu => Family == IpodFamily.Mono && (Group == IpodModels.Mini ? Gen == 1 : Gen <= 3);
 }
 
 /// <summary>The logical screen of a model in a look: the pixels the real device had (160x128, 320x240, or 240x320 for the tall nanos), later scaled to the screen.</summary>

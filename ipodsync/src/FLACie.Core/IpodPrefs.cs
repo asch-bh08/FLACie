@@ -31,6 +31,8 @@ public sealed class IpodPrefs
     int scene = SceneIpod;
     /// <summary>Settings > Appearance > Display: the clock in the title bar.</summary>
     public bool Clock { get; set; }
+    /// <summary>The black-and-white iPods' backlight (Backlight in their main menu): lit, or the plain grey-green glass.</summary>
+    public bool Light { get; set; } = true;
     int wheelSpeed = 2, wheelAccel = 1, clicker, clickVolume = 1, volumeLimit = 100;
     public int WheelSpeed { get => wheelSpeed; set => wheelSpeed = Math.Clamp(value, 0, 4); }
     public int WheelAccel { get => wheelAccel; set => wheelAccel = Math.Clamp(value, 0, 3); }
@@ -72,11 +74,11 @@ public sealed class IpodPrefs
         }
     }
 
-    public void Reset() { model = IpodModels.DefaultId; color = 0; Look = LookDevice; Clock = false; wheelSpeed = 2; wheelAccel = 1; clicker = 0; clickVolume = 1; volumeLimit = 100; HiddenMenu.Clear(); Desk.Reset(); scene = SceneIpod; }
+    public void Reset() { model = IpodModels.DefaultId; color = 0; Look = LookDevice; Clock = false; Light = true; wheelSpeed = 2; wheelAccel = 1; clicker = 0; clickVolume = 1; volumeLimit = 100; HiddenMenu.Clear(); Desk.Reset(); scene = SceneIpod; }
 
     public string ToJson() => new JsonObject
     {
-        ["model"] = model, ["color"] = color, ["look"] = Look, ["clock"] = Clock, ["speed"] = wheelSpeed, ["accel"] = wheelAccel, ["clicker"] = clicker, ["clickVol"] = clickVolume, ["limit"] = volumeLimit,
+        ["model"] = model, ["color"] = color, ["look"] = Look, ["clock"] = Clock, ["light"] = Light, ["speed"] = wheelSpeed, ["accel"] = wheelAccel, ["clicker"] = clicker, ["clickVol"] = clickVolume, ["limit"] = volumeLimit,
         ["hidden"] = new JsonArray(HiddenMenu.Order().Select(h => (JsonNode?)JsonValue.Create(h)).ToArray()),
         ["desk"] = Desk.ToJson(), ["scene"] = scene,
     }.ToJsonString();
@@ -91,7 +93,7 @@ public sealed class IpodPrefs
             if (JsonNode.Parse(json) is not JsonObject o) return p;
             int I(string k, int d) => o[k] is JsonValue v && v.TryGetValue<int>(out var n) ? n : d;
             if (o["model"] is JsonValue m && m.TryGetValue<string>(out var id)) p.Model = id;
-            p.Color = I("color", 0); p.Clock = o["clock"] is JsonValue ck && ck.TryGetValue<bool>(out var cb) && cb; p.Look = I("look", LookDevice) switch { LookWheelOnly => LookWheelOnly, LookDesk => LookDesk, _ => LookDevice };
+            p.Color = I("color", 0); p.Clock = o["clock"] is JsonValue ck && ck.TryGetValue<bool>(out var cb) && cb; p.Light = o["light"] is not JsonValue lt || !lt.TryGetValue<bool>(out var lb) || lb; p.Look = I("look", LookDevice) switch { LookWheelOnly => LookWheelOnly, LookDesk => LookDesk, _ => LookDevice };
             p.WheelSpeed = I("speed", 2); p.WheelAccel = I("accel", 1); p.Clicker = I("clicker", 0); p.ClickVolume = I("clickVol", 1); p.VolumeLimit = I("limit", 100);
             p.Desk = DeskOptions.FromJson(o["desk"]); p.Scene = I("scene", SceneIpod);
             if (o["hidden"] is JsonArray a) foreach (var h in a.OfType<JsonValue>()) if (h.TryGetValue<string>(out var s) && !FixedMenu.Contains(s)) p.HiddenMenu.Add(s);

@@ -171,7 +171,7 @@ else
         else
         {
             <div class="ipod-bezel" style="@BezelStyle"></div>
-            <div class="ipod-lcd fam-@FamClass @LcdTheme @(narrow ? "narrow" : "") @(tall ? "tall" : "")" style="@ScreenStyle" data-testid="ipod-lcd">
+            <div class="ipod-lcd fam-@FamClass @LcdTheme @(Mono && !prefs.Light ? "unlit" : "") @(narrow ? "narrow" : "") @(tall ? "tall" : "")" style="@ScreenStyle" data-testid="ipod-lcd">
                 <div class="lcd-in" style="@LcdInStyle">
                     @if (tool != "") { @ToolScreen() }
                     else if (showNow && Player.Current is { } t) { @NowPlaying(t) }
@@ -218,31 +218,33 @@ else
     // ---------------------------------------------------------------- screens (RenderFragments)
 
     RenderFragment Header(string title, string? right = null) => @<div class="lcd-hdr" data-testid="ipod-header">
-        <span class="lcd-play">@if (Player.Current is not null) { @(Player.Playing ? "▶" : "❚❚") }</span>
+        <span class="lcd-play">@if (Player.Current is not null) { @if (Mono) { @IpodPixels.Get(Player.Playing ? "play" : "pause")<span class="ipod-sr">@(Player.Playing ? "▶" : "❚❚")</span> } else { @(Player.Playing ? "▶" : "❚❚") } }</span>
         <b class="lcd-fade" @key="title" data-testid="ipod-title">@title</b>
-        <span class="lcd-right">@if (right is not null) { <span class="lcd-clock" data-testid="ipod-count">@right</span> }@if (prefs.Clock && clock.Length > 0) { <span class="lcd-clock">@clock</span> }<span class="lcd-batt @(charging ? "chg" : "")" style="--lvl:@battery%"></span></span>
+        <span class="lcd-right">@if (right is not null) { <span class="lcd-clock" data-testid="ipod-count">@right</span> }@if (prefs.Clock && clock.Length > 0) { <span class="lcd-clock">@clock</span> }<span class="lcd-batt @(charging ? "chg" : "")" style="--lvl:@battery%">@if (Mono && charging) { @IpodPixels.Get("bolt") }</span></span>
     </div>;
 
     RenderFragment ListScreen() => @<text>
         @Header(nav.Title)
-        <div class="lcd-body @(split ? "split" : "")">
+        <div class="lcd-body @(split ? "split" : "") @(nav.Thumb is not null ? "has-bar" : "")">
             <div class="lcd-list-wrap">
                 <ul class="lcd-list @(nav.LastMove > 0 ? "slide-in" : nav.LastMove < 0 ? "slide-back" : "")" @key="nav.Depth + nav.Title" data-testid="ipod-list">
                     @foreach (var (r, i) in nav.Visible.Select((r, i) => (r, i + nav.Top)))
                     {
                         var idx = i;
                         <li class="@(i == nav.Selected ? "sel" : "")" data-testid="ipod-row" @onclick="() => RowClick(idx)">
-                            @if (r.Checked is not null) { <i class="lcd-tick">@(r.Checked == true ? "✓" : "")</i> }
+                            @if (r.Checked is not null) { <i class="lcd-tick">@if (r.Checked == true) { @if (Mono) { @IpodPixels.Get("tick") } else { @("✓") } }</i> }
                             @if (narrow && Fam == IpodFamily.Nano && IsArtKind) { <span class="lcd-thumb"><Cover ArtKey="@(r.ArtKey)" Class="lcd-art" /></span> }
                             <span class="lcd-label">@r.Label</span>
                             @if (r.Value is not null) { <span class="lcd-val">@r.Value</span> }
-                            @if (r.Opens) { <em>›</em> }
+                            @if (Mono) { @if (r.Id.StartsWith("t:") && IsPlaying(i)) { <em data-testid="ipod-row-playing">@IpodPixels.Get("loud")</em> } else if (r.Opens) { <em>@IpodPixels.Get("arrow")</em> } }
+                            else if (r.Opens) { <em>›</em> }
                         </li>
                     }
                     @if (nav.Rows.Count == 0) { <li class="empty">@(Lib.Songs.Count == 0 ? "Loading…" : "Nothing here")</li> }
                 </ul>
                 @if (letter is { } big) { <div class="lcd-letter" data-testid="ipod-letter" aria-hidden="true">@big</div> }
-                @if (nav.Thumb is { } th) { <div class="lcd-scroll"><i style="top:@Pc(th.Start)%;height:@Pc(th.Length)%"></i></div> }
+                @if (Mono) { @ScrollBar(nav.Rows.Count, nav.Top, nav.VisibleRows) }
+                else if (nav.Thumb is { } th) { <div class="lcd-scroll"><i style="top:@Pc(th.Start)%;height:@Pc(th.Length)%"></i></div> }
             </div>
             @if (split) { @Pane() }
         </div>
@@ -291,7 +293,56 @@ else
         </div>
     </text>;
 
-    RenderFragment NowPlaying(Track t) => @<text>
+    /// <summary>Now Playing on the black-and-white iPods (23 Dec, 3t9): its place in the list and the shuffle and repeat signs on the first line, the title, artist and album
+    /// centred under it, the bar and the times at the bottom. The wheel turns the bar into the volume; the middle button into the place (a diamond on the bar),
+    /// the stars, then the song's words as those iPods showed any text: plain lines, a scroll bar, and a small arrow at the line being sung.</summary>
+    RenderFragment NowPlayingMono(Track t) => @<text>
+        @if (lyricsOn && deskLyrics is { } ly)
+        {
+            var at = IpodContent.LyricAt(ly, Player.Position * 1000); var top = LyricTop(ly);
+            @Header(t.Title)
+            <div class="lcd-body has-bar">
+                <div class="lnp-text" data-testid="ipod-lyrics">
+                    @for (var i = top; i < Math.Min(ly.Lines.Count, top + RowsFit); i++) { <p @key="(deskLyricsFor, i)" class="@(i == at ? "on" : "")">@if (i == at) { @IpodPixels.Get("mark") }@ly.Lines[i].Text</p> }
+                </div>
+                @ScrollBar(ly.Lines.Count, top, RowsFit)
+            </div>
+        }
+        else
+        {
+            @Header("Now Playing")
+            <div class="lcd-body mnp" data-testid="ipod-np">
+                <div class="mnp-line"><span data-testid="ipod-np-count">@(Player.Index + 1) of @Player.Queue.Count</span><i>@if (Player.Shuffle) { @IpodPixels.Get("shuffle") }@if (Player.Repeat != 0) { @IpodPixels.Get(Player.Repeat == 2 ? "repeat1" : "repeat") }</i></div>
+                <div class="lnp-meta"><b data-testid="ipod-np-title">@t.Title</b><span>@t.Artist</span><span class="lnp-album">@t.Album</span></div>
+                @if (hudOn && npMode == 2)
+                {
+                    var stars = Session.Rating(t);
+                    <div class="mnp-hud rate" data-testid="ipod-rating" data-stars="@stars" role="img" aria-label="Rating: @stars of 5">@for (var k = 1; k <= 5; k++) { @IpodPixels.Get(k <= stars ? "star" : "dot") }</div>
+                }
+                else if (hudOn && npMode == 0)
+                {
+                    <div class="mnp-hud vol" data-testid="ipod-volume">@IpodPixels.Get("quiet")<div class="mnp-bar"><i style="width:@Pc(Player.Volume)%"></i></div>@IpodPixels.Get("loud")</div>
+                }
+                else
+                {
+                    var moving = hudOn && npMode == 1;
+                    <div class="mnp-hud" data-testid="ipod-time">
+                        <div class="mnp-bar">@if (moving) { <u style="left:@Pct()%" data-testid="ipod-scrub">@IpodPixels.Get("diamond")</u> } else { <i style="width:@Pct()%"></i> }</div>
+                        <div class="mnp-times"><span>@Fmt(Player.Position)</span><span>-@Fmt(Math.Max(0, Player.Duration - Player.Position))</span></div>
+                    </div>
+                }
+            </div>
+        }
+    </text>;
+
+    /// <summary>The black-and-white screens' scroll bar: an outlined strip down the right edge with a solid piece in it, in whole pixels of the screen; nothing when all of it fits.</summary>
+    RenderFragment ScrollBar(int count, int top, int fits) => @<text>@if (count > fits)
+    {
+        var track = Lcd.H - HeaderH - 4; var len = Math.Max(6, track * fits / count); var at = (track - len) * Math.Clamp(top, 0, count - fits) / (count - fits);
+        <div class="lcd-scroll"><i style="top:@(at + 1)px;height:@(len)px"></i></div>
+    }</text>;
+
+    RenderFragment NowPlaying(Track t) => Mono ? NowPlayingMono(t) : @<text>
         @Header("Now Playing", tall && Fam == IpodFamily.Nano && Player.Queue.Count > 1 ? (Player.Index + 1) + " of " + Player.Queue.Count : null)
         @if (lyricsOn && deskLyrics is { } ly)
         {
@@ -464,6 +515,9 @@ else
         if (DeskLyrics.Accept(t.Path, Player.Current?.Path)) { deskLyrics = got; await InvokeAsync(StateHasChanged); }
     }
     IpodFamily Fam => model.Family;
+    bool Mono => Fam == IpodFamily.Mono;
+    /// <summary>The song that plays carries the speaker sign in a list of songs.</summary>
+    bool IsPlaying(int row) => Player.Current is { } now && nav.Rows[row].Id is var id && int.TryParse(id.AsSpan(2), out var n) && tracks[^1] is { } ts && n < ts.Count && ts[n].Path == now.Path;
     string FamClass => Fam switch { IpodFamily.Mono => "mono", IpodFamily.Video => "video", IpodFamily.Nano => "nano", _ => "touch" };
     string LcdTheme => Fam == IpodFamily.Nano || Fam == IpodFamily.Touch ? (color.DarkUi ? "pal-dark" : "pal-light") : "";
     IpodScreenSize Lcd => IpodModels.ScreenSize(model, !flat);
@@ -472,8 +526,8 @@ else
     bool IsArtKind => nav.Kind is IpodKind.Songs or IpodKind.Albums or IpodKind.Artists;
     bool split => Fam != IpodFamily.Mono && !narrow && (IsArtKind || (Fam != IpodFamily.Video && nav.Kind == IpodKind.Menu));
     bool hudOn => DateTime.UtcNow < hudUntil;
-    int HeaderH => Fam switch { IpodFamily.Mono => 18, IpodFamily.Video => 22, _ => 26 };
-    int RowH => Fam switch { IpodFamily.Mono => 16, IpodFamily.Video => 24, _ => tall ? 38 : 27 };
+    int HeaderH => Fam switch { IpodFamily.Mono => 20, IpodFamily.Video => 22, _ => 26 };
+    int RowH => Fam switch { IpodFamily.Mono => 18, IpodFamily.Video => 24, _ => tall ? 38 : 27 };
     int RowsFit => Math.Max(2, (Lcd.H - HeaderH) / RowH);
 
     // device geometry: the body is 300 px wide; everything else is a fraction of it
@@ -617,7 +671,7 @@ else
         PushLevel(IpodMenus.RootTitle, RootRows(), IpodKind.Menu);
     }
 
-    IReadOnlyList<IpodRow> RootRows() => IpodMenus.Root(Fam, Hidden, Player.Current is not null);
+    IReadOnlyList<IpodRow> RootRows() => IpodMenus.Root(model, Hidden, Player.Current is not null);
     /// <summary>The main menu lists "Now Playing" only while something is queued and follows Settings &gt; Main Menu: refreshed whenever it is shown again.</summary>
     void RefreshRoot() => nav.ReplaceAt(0, RootRows());
 
@@ -636,9 +690,10 @@ else
         switch (id ?? levelId)
         {
             case "m:appearance": nav.Replace(IpodMenus.Appearance(prefs)); break;
+            case "m:settings": nav.Replace(IpodMenus.Settings(PlaybackInfo, prefs)); break;
             case "m:playback": nav.Replace(IpodMenus.PlaybackPage(PlaybackInfo, prefs)); break;
             case "m:controls": nav.Replace(IpodMenus.Controls(prefs)); break;
-            case "m:mainmenu": nav.Replace(IpodMenus.MainMenu(Fam, Hidden)); break;
+            case "m:mainmenu": nav.Replace(IpodMenus.MainMenu(model, Hidden)); break;
             case "m:models": break;
         }
     }
@@ -720,9 +775,10 @@ else
 
     void Hud()
     {
-        hudUntil = DateTime.UtcNow.AddMilliseconds(2200);
+        // (the place and the stars wait a little longer than the volume; left alone, the screen is plain Now Playing again and the wheel is the volume)
+        var ms = npMode is 1 or 2 ? 5000 : 2200; hudUntil = DateTime.UtcNow.AddMilliseconds(ms);
         hudCts?.Cancel(); hudCts = new(); var tok = hudCts.Token;
-        _ = Task.Delay(2300, tok).ContinueWith(t => { if (!t.IsCanceled) InvokeAsync(StateHasChanged); });
+        _ = Task.Delay(ms + 100, tok).ContinueWith(t => { if (!t.IsCanceled) InvokeAsync(() => { if (npMode is 1 or 2) npMode = 0; StateHasChanged(); }); });
     }
 
     void OnMouseWheel(WheelEventArgs e)
@@ -793,21 +849,22 @@ else
         switch (id)
         {
             case "m:none": break;
+            case "m:light": prefs.Light = !prefs.Light; Save(); break;
             case "m:clock": tool = "clock"; _ = LoadDate(); break;
             case "m:stopwatch": tool = "stopwatch"; if (running) StartRender(); break;
-            case "m:music": Open(IpodMenus.MusicTitle(Fam), IpodMenus.Music(Fam), IpodKind.Menu, id); break;
-            case "m:browse": Open("Browse", IpodMenus.Music(IpodFamily.Mono), IpodKind.Menu, id); break;
+            case "m:music": Open(IpodMenus.MusicTitle(model), IpodMenus.Music(model), IpodKind.Menu, id); break;
+            case "m:browse": Open(IpodMenus.MusicTitle(model), IpodMenus.Music(model), IpodKind.Menu, id); break;
             case "m:extras": Open("Extras", IpodMenus.Extras(), IpodKind.Menu, id); break;
             case "m:memos": Open("Voice Memos", [new IpodRow("No Memos", "m:none", false)], IpodKind.Memos, id); break;
             case "m:shuffle": if (Lib.Songs.Count > 0) { await Player.ShuffleAll(Lib.Songs, "iPod"); showNow = Player.Current is not null; npMode = 0; } break;
             case "m:np": if (Player.Current is not null) { showNow = true; npMode = 0; Hud(); } break;
-            case "m:settings": Open("Settings", IpodMenus.Settings(), IpodKind.Settings, id); break;
+            case "m:settings": Open("Settings", IpodMenus.Settings(PlaybackInfo, prefs), IpodKind.Settings, id); break;
             case "m:appearance": Open("Appearance", IpodMenus.Appearance(prefs), IpodKind.Settings, id); break;
             case "m:models": Open("Model", IpodMenus.ModelGroups(), IpodKind.Settings, "m:modelgroups"); break;
             case "m:colors": Open("Colour", IpodMenus.Colors(model, prefs.Color), IpodKind.Settings, id); break;
             case "m:playback": Open("Playback", IpodMenus.PlaybackPage(PlaybackInfo, prefs), IpodKind.Settings, id); break;
             case "m:controls": Open("Controls", IpodMenus.Controls(prefs), IpodKind.Settings, id); break;
-            case "m:mainmenu": Open("Main Menu", IpodMenus.MainMenu(Fam, Hidden), IpodKind.Settings, id); break;
+            case "m:mainmenu": Open("Main Menu", IpodMenus.MainMenu(model, Hidden), IpodKind.Settings, id); break;
             case "m:about": Open("About", IpodMenus.About(PlaybackInfo), IpodKind.Settings, id); break;
             case "m:reset": Open("Reset Settings", IpodMenus.Reset(), IpodKind.Settings, id); break;
             case "m:account": Nav.NavigateTo("/account"); break;
@@ -862,7 +919,7 @@ else
     void RebuildAll()
     {
         Root();
-        Open("Settings", IpodMenus.Settings(), IpodKind.Settings, "m:settings");
+        Open("Settings", IpodMenus.Settings(PlaybackInfo, prefs), IpodKind.Settings, "m:settings");
         Open("Appearance", IpodMenus.Appearance(prefs), IpodKind.Settings, "m:appearance");
         showNow = false;
     }

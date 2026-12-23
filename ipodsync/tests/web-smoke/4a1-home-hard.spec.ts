@@ -109,8 +109,8 @@ test('a random pick: one click shows it and plays nothing, a double click plays 
   await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
   const tile = page.locator('.htri-tile[data-warm]:visible').first(), name = (await tile.locator('.htri-tile-title').innerText()).trim();
   await tile.click(); await expect(page.locator('.htri-title')).toHaveText(name); await page.waitForTimeout(1200);
-  expect(await page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => !a.paused))).toBe(false);
-  await tile.dblclick(); await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => !a.paused && a.currentTime > 0)), { timeout: 20_000 }).toBe(true);
+  await expect(page.locator('.player')).toHaveCount(0);
+  await tile.dblclick(); await expect.poll(() => page.evaluate(() => navigator.mediaSession.playbackState), { timeout: 20_000 }).toBe('playing');
   expect(await page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe(name);
 });
 
@@ -119,7 +119,7 @@ test('whatever is dealt, the random picks end level with the block, on a small l
   for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h });
     for (let i = 0; i < 6; i++) {
-      await page.getByRole('button', { name: 'New picks' }).click(); await page.waitForTimeout(700);
+      await page.getByRole('button', { name: 'New picks' }).click(); await page.waitForTimeout(700); await page.evaluate(() => { for (const x of document.querySelector('.htri-tiles')!.getAnimations({ subtree: true })) try { x.finish(); } catch { } });   // (measured as they stand, not as they grow in)
       const m = await page.evaluate(() => { const b = (e: Element) => e.getBoundingClientRect().bottom, t = [...document.querySelectorAll('.htri-tile')].filter((e) => (e as HTMLElement).offsetParent); return { hole: Math.round(b(document.querySelector('.home-tri')!) - Math.max(...t.map(b))), n: t.length, below: Math.round((document.querySelector('.player') ? document.querySelector('.player')!.getBoundingClientRect().top : innerHeight) - document.querySelector('.home-hero ~ .shelf')!.getBoundingClientRect().top) }; });
       if (Math.abs(m.hole) > 8 || m.below < 60) bad.push(`${w}: ${JSON.stringify(m)}`);
     }

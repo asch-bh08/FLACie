@@ -4282,7 +4282,9 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     tiles.style.setProperty("--tile", best.side + "px");
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)
-    return extra = Math.max(0, tiles.scrollHeight - tiles.clientHeight, best.over);
+    // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
+    const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
+    return extra = Math.max(0, end - first - tiles.clientHeight);
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };

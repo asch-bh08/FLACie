@@ -80,4 +80,13 @@ public class CdPlanTests
         finally { Directory.Delete(dir, true); }
     }
     static bool HasFfmpeg() { try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FLACie.Server.AudioLevels.Ffmpeg, "-version") { RedirectStandardOutput = true }); return p is not null; } catch (Exception) { return false; } }
+
+    [Theory]
+    [InlineData(1980, 1999, "80s and 90s favourites")]
+    [InlineData(1990, 1999, "90s favourites")]
+    [InlineData(1980, 2009, "80s, 90s and 2000s favourites")]
+    [InlineData(1985, 1992, "1985 to 1992 favourites")]
+    [InlineData(1987, 1987, "1987 favourites")]
+    [InlineData(0, 9999, "Favourites")]
+    public void The_discs_name_says_its_years(int from, int to, string name) => Assert.Equal(name, CdPlan.YearsName(from, to));
 }

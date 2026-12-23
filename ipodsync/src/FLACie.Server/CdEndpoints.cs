@@ -45,10 +45,23 @@ public static class CdEndpoints
 
     public static void Map(WebApplication app)
     {
+        // which songs: ?from=1980&to=1999&discs=2, or ?playlist=<id> ("liked" too); &without=<path> for each one left out. Each disc comes with the link to its files
+        app.MapGet("/api/cd/plan", async (HttpContext ctx, int? from, int? to, int? discs, string? playlist, SessionStore store, JellyfinClient jf, CdMaker maker) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var without = ctx.Request.Query["without"].OfType<string>().Take(500).ToHashSet();
+            if (await maker.PlanAsync(s, new(from ?? 0, to ?? 9999, discs ?? 1, playlist, without), ctx.RequestAborted) is not { } m) return Results.NotFound();
+            return Results.Ok(new
+            {
+                name = m.Name, left = m.Left, fitsMs = CdPlan.DiscMs,
+                discs = m.Discs.Select((d, i) => new { ms = d.Ms, link = maker.Link(s, m, i), songs = d.Songs.Select(t => new { path = t.Path, title = t.Title, artist = t.Artist, album = t.Album, durationMs = t.DurationMs, year = m.Year(t) }) }),
+            });
+        }).RateLimited("stream");
+
         // a disc's songs were handed over as a link (SaveLinks, as a page's Save does); its name is the disc's
         app.MapGet("/api/cd/{token}", async (HttpContext ctx, string token, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, SaveLinks links) =>
         {
-            var s = store.For(ctx.User);
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             if (links.Find(token, s.Id) is not { } link) return Results.NotFound();
             if (CdPlan.Split(link.Paths.Select(s.FindByPath).OfType<Track>()) is not [var disc, ..]) return Results.NotFound();
             if (!await one.WaitAsync(TimeSpan.FromSeconds(5), ctx.RequestAborted)) return Results.Text("Another CD is being made. Try again in a few minutes.", statusCode: 503);
@@ -81,7 +94,7 @@ public static class CdEndpoints
             catch (OperationCanceledException) { }
             finally { one.Release(); try { Directory.Delete(dir, true); } catch (IOException) { } }
             return Results.Empty;
-        }).RequireAuthorization().RateLimited("stream");
+        }).RateLimited("stream");
     }
 
     static async Task<bool> ReadAsync(UserSession s, Track t, JellyfinClient jf, IHttpClientFactory hf, string to, CancellationToken ct)

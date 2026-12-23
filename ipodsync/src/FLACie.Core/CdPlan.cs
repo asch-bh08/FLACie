@@ -87,6 +87,15 @@ public static class CdPlan
         return o;
     }
 
+    /// <summary>"80s and 90s favourites", "2000s favourites", "1985 to 1992 favourites", or just "Favourites" for all years.</summary>
+    public static string YearsName(int from, int to)
+    {
+        if (from <= 1900 && to >= 2100) return "Favourites";
+        if (from % 10 != 0 || to % 10 != 9 || to - from > 29) return from == to ? $"{from} favourites" : $"{from} to {to} favourites";
+        var tens = Enumerable.Range(0, (to - from + 1) / 10).Select(i => from + i * 10).Select(y => y is >= 1930 and < 2000 ? $"{y % 100}s" : $"{y}s").ToList();
+        return (tens.Count == 1 ? tens[0] : string.Join(", ", tens.SkipLast(1)) + " and " + tens[^1]) + " favourites";
+    }
+
     /// <summary>The song's file on the disc's list: "07 Artist - Title.wav".</summary>
     public static string FileName(int no, Track t) => $"{no:00} {FileNames.Clean($"{t.Artist} - {t.Title}")}.wav";
 

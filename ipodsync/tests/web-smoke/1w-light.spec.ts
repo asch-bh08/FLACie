@@ -133,6 +133,8 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     expect(await scan(page)).toEqual([]);
     await page.locator('.tracks .track-main').first().click();
     await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
+    // the bar's first-time hint comes 1.5 s after the bar: waited for, so it can't fade in while the page is being judged (landed() waits for it to go)
+    await expect(page.locator('.bar-swipe-hint')).toBeVisible({ timeout: 10_000 });
     if (size.name === 'PC') await page.screenshot({ path: 'test-results/light-bar.png' });
     expect(await scan(page)).toEqual([]);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();

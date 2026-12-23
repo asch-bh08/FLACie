@@ -20,7 +20,8 @@ const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
 const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
 const kids = [];
 const stopAll = () => { for (const k of kids) { try { k.kill('SIGKILL'); } catch { } } };
-process.on('exit', stopAll);
+const normal = () => sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true });
+process.on('exit', () => { stopAll(); try { normal(); } catch { } });
 const log = (...a) => console.error('[devices]', ...a);
 const checks = [];
 const check = (name, pass, detail = '') => { checks.push({ name, pass: !!pass }); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
@@ -29,6 +30,52 @@ const S = (n) => path.join(SHOTS, n + '.png');
 async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
 const labels = () => (dump() ?? []).map(label).filter(Boolean);
 const tapLabel = async (re, minY = 0) => { const n = (dump() ?? []).find((x) => re.test(label(x)) && x.cy > minY); if (n) { tapNode(n); await sleep(2000); return true; } return false; };
+
+/** What opening and scrolling the page costs the app, in processor time: an emulator draws in software, so its frames say nothing, the app's own work does. Compare two builds on one kind of machine (4e2). */
+async function cost() {
+  const cpu = () => { const pid = sh(`pidof ${PKG}`, { quiet: true }).trim().split(' ')[0], t = sh(`cat /proc/${pid}/stat`, { quiet: true }).split(') ').pop().split(' '); return (Number(t[11]) + Number(t[12])) * 10; };
+  if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); }
+  const u = dump(), home = find(u, /^Home$/, { minY: 1900, last: true }), dev = find(u, /^Devices$/, { minY: 1900, last: true }); if (!home || !dev) return null;
+  const opens = [], scrolls = [];
+  for (let i = 0; i < 7; i++) { tapNode(home); await sleep(3000); const a = cpu(); tapNode(dev); await sleep(2500); opens.push(cpu() - a); }
+  for (let i = 0; i < 7; i++) { const a = cpu(); sh('input swipe 540 1700 540 700 250'); await sleep(900); sh('input swipe 540 700 540 1700 250'); await sleep(900); scrolls.push(cpu() - a); }
+  const mid = (l) => [...l].sort((x, y) => x - y)[l.length >> 1]; return `opening ${mid(opens)} ms (${opens.join(' ')}), a scroll down and up ${mid(scrolls)} ms (${scrolls.join(' ')})`;
+}
+
+/** Very long names on every size (a small phone, big text, a tablet), then FLACie Web gone while the page is opened again (4e2). */
+async function hardCases(web, item, q, pick) {
+  const long = 'The longest device name anybody ever gave to the tablet that lies on the kitchen table beside the radio at home'.slice(0, 60).trim(), song = 'A song whose name goes on for so long that no phone in the world can show all of it on one single line of text';
+  const r = await fetch(`${WEBURL}/api/where`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ deviceId: 'tablet-long', device: long, kind: 'Phone', title: song, artist: item?.Artists?.[0] ?? '', itemId: q[pick], positionMs: 30_000, durationMs: 180_000, paused: true, queue: q, index: pick, context: 'Road trip' }) });
+  check('a device with a very long name is kept', r.ok, `HTTP ${r.status}`);
+  if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); }   // (a still page: uiautomator needs one)
+  for (const [name, size, dpi, font] of [['small', '720x1280', 360, 1], ['big-text', '1080x2340', 480, 1.3], ['tablet', '1600x2560', 320, 1]]) {
+    sh(`wm size ${size}; wm density ${dpi}; settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
+    const [W, H] = size.split('x').map(Number), dp = (px) => px * 160 / dpi, bad = new Set(), all = new Set();
+    const nav = (dump() ?? []).filter((n) => /^Devices$/.test(label(n))).sort((a, b) => b.cy - a.cy)[0]; if (nav) { tapNode(nav); await sleep(3000); }
+    for (let i = 0; i < 9; i++) sh(`input swipe ${W / 2} ${H * .35 | 0} ${W / 2} ${H * .75 | 0} 120`);
+    await sleep(1500); shot(S(`android-devices-${name}`));
+    for (let i = 0; i < 8; i++) {
+      const u = dump() ?? [], lists = u.filter((n) => n.scrollable);
+      for (const n of u) {
+        const what = label(n).slice(0, 40); if (what) all.add(label(n)); if (!what || !n.clickable || n.w <= 0 || n.h <= 0) continue;
+        const cut = lists.some((l) => l !== n && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2 || Math.abs(n.x1 - l.x1) <= 2 || Math.abs(n.x2 - l.x2) <= 2)) || n.x2 >= W - 1 || n.y2 >= H * .8;   // half scrolled out: as small as the cut
+        if (!cut && (dp(n.w) < 39.5 || dp(n.h) < 35.5)) bad.add(`"${what}" ${Math.round(dp(n.w))}x${Math.round(dp(n.h))} dp`);
+      }
+      sh(`input swipe ${W / 2} ${H * .7 | 0} ${W / 2} ${H * .4 | 0} 400`); await sleep(1200);
+    }
+    const said = [...all].join(' | ');
+    check(`${name}: every part of the page is there with very long names`, /This phone/.test(said) && said.includes(long) && said.includes(song) && /Where you were/i.test(said) && /Car mode/.test(said), said.slice(0, 600));
+    check(`${name}: no button is squeezed`, bad.size === 0, [...bad].slice(0, 6).join(', '));
+  }
+  normal(); await sleep(4000);
+  web.kill('SIGKILL'); await tapLabel(/^Home$/, 1500); await tapLabel(/^Devices$/, 1500);
+  for (let i = 0, ok = false; i < 14; i++) {
+    const u = dump() ?? []; ok = u.some((n) => /Can't reach FLACie Web/.test(label(n)));
+    if (ok || i === 13) { check('FLACie Web gone: the page opens and says so', ok, u.map(label).filter(Boolean).slice(0, 30).join(' | ')); break; }
+    sh('input swipe 540 1700 540 900 400'); await sleep(2500);
+  }
+  shot(S('android-devices-web-gone'));
+}
 
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -60,6 +107,13 @@ async function main() {
   tapNode(find(ui, 'Sign in with Quick Connect'));
   await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
   await sleep(15000);   // the library and the account sync (FLACie Web's address)
+  // nothing plays anywhere yet, and a laptop left off an hour ago: the top offers that song (4e2)
+  const first = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=5`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items?.[4];
+  if (first) {
+    await fetch(`${WEBURL}/api/where`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ deviceId: 'laptop-3', device: 'Laptop', kind: 'Computer', title: first.Name, artist: first.Artists?.[0] ?? '', itemId: first.Id, positionMs: 42_000, durationMs: 180_000, paused: true, queue: [first.Id], index: 0, context: null }) });
+    await tapLabel(/^Devices$/); const offer = await waitUi((n) => n.some((x) => label(x).includes(`Carry on with ${first.Name}`)), 25000, 1500);
+    check('nothing plays: the top offers the newest moment', !!offer?.some((x) => label(x).includes(`Carry on with ${first.Name}`)), labels().slice(0, 20).join(' | ')); shot(S('android-devices-nothing-plays'));
+  } else check('the mock has songs to leave off in', false);
   const nav = (dump() ?? []).length && find(dump(), 'Search', { minY: 2000 }); if (nav) tapNode(nav); await sleep(2000);
   await tapLabel(/^Songs$/);
   const row = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000)[1];
@@ -88,6 +142,9 @@ async function main() {
   await sleep(4000);
   check('Devices opens with the new design', has(dump(), 'Your devices') || labels().some((l) => /Your/.test(l) && /devices/.test(l)), labels().slice(0, 20).join(' | '));
   shot(S('android-devices-top'));
+  // one big device on top (4d0): this phone plays, the tablet is in the list; a tap puts it on top with where it left off, and back
+  check('this phone stands on top and is in the list', labels().filter((l) => /^This phone/.test(l)).length >= 1, labels().slice(0, 30).join(' | '));
+  if (await tapLabel(/^Galaxy Tab/, 900)) { check('a tap puts the tablet on top: Carry on here', has(dump(), 'Carry on here')); shot(S('android-devices-tablet')); await tapLabel(/^This phone/, 900); }
   sh('input swipe 540 1700 540 500 500'); await sleep(1500);
   shot(S('android-devices-middle'));
   sh('input swipe 540 1700 540 500 500'); await sleep(1500);
@@ -97,15 +154,19 @@ async function main() {
   check('a moment says how long ago and where in the song', seen.some((l) => /at 1:05 in Road trip/.test(l)));
 
   // 6. carry on from the tablet's moment: the phone plays that song
-  const btns = (dump() ?? []).filter((n) => n.desc === `Carry on from ${item?.Name}`);
+  const btns = (dump() ?? []).filter((n) => (n.desc ?? '').startsWith(`Carry on from ${item?.Name}, Galaxy Tab`));
   if (btns[0]) tapNode(btns[0]);
   for (let i = 0; i < 30; i++) { if ((mediaSession().description ?? '').includes(item?.Name ?? '@@')) break; await sleep(500); }
   check('Carry on plays the tablet\'s song here', (mediaSession().description ?? '').includes(item?.Name ?? '@@'), mediaSession().description);
   await sleep(1500);
   shot(S('android-devices-carried-on'));
 
+  const spent = await cost().catch((e) => e.message);
+  await hardCases(web, item, q, pick);
+
   stopAll();
   const failed = checks.filter((c) => !c.pass).length;
+  console.log(`::notice title=processor time::${spent}`);   // GitHub shows it on the run's own page
   console.log(`devices: ${checks.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }

@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "The song menu is short: seven everyday rows, then More for this song",
-   "web": null,
+   "web": "4d7-song-menu.spec.ts at 320, 390, 900 and 1440: exactly seven rows and More; seen on the pictures",
    "phone": null
   },
   {
@@ -12,12 +12,12 @@
   },
   {
    "name": "Beside it on a wide screen, a page of its own with a way back on a small one",
-   "web": null,
+   "web": "4d7-song-menu.spec.ts: beside the menu at 900 and 1440 and the menu moves less than 1 px, a page with a way back at 320 and 390",
    "phone": null
   },
   {
    "name": "The stars are tapped in the row; a playlist's moves stand in one bar",
-   "web": null,
+   "web": "4d7-song-menu.spec.ts taps the 4th star on and off in the row; the To top, Up, Down, Remove bar seen on a playlist (after pictures)",
    "phone": null
   },
   {
@@ -27,7 +27,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "4d7-song-menu.spec.ts: whole on 320x568 with More in sight, 390, 900, 1440; nothing off the window",
    "phone": null
   },
   {
@@ -42,7 +42,7 @@
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "Add to playlist ticks the playlists that have the song already, as the phone does; its own test in 4d7-song-menu.spec.ts",
    "phone": null
   },
   {

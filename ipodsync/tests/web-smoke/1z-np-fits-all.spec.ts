@@ -174,12 +174,14 @@ for (const [name, w, h, dpr] of sizes) {
       await page.locator('.viz-tile[data-viz="curve"]').click();   // the wall of every graph first (17 Dec, 2a5)
       await expect(page.locator('.info .graph-box')).toBeAttached({ timeout: 20_000 });
       // the visualisers sit under the details since 9 Dec (owner): scrolled to, as you would, then they must fit whole
+      // (once it stands still: it slides up into its place as it opens, and centred on the way it ended 60 px too high: 23 Dec)
+      let was = ''; await expect.poll(async () => { const y = JSON.stringify(await page.locator('#viz').boundingBox()), still = y === was; was = y; return still; }, { intervals: [250], timeout: 10_000 }).toBe(true);
       await page.locator('.info .viz-sec').evaluate((e) => (e.querySelector('canvas, .bars') ?? e).scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(400);
       problems.push(...await graph(page, 'Info'));
       if (!phone) {
         // the controls stay where they are while Info is open beside the cover
-        const again = await check(page, main, 0, [['.ls-frame', '.ls-times']]);
+        const again = await check(page, [...main, '.ls-onrepeat.in-dock'], 0, [['.ls-frame', '.ls-times']]);
         problems.push(...again.problems.map((p) => 'with Info open: ' + p));
       }
       await page.screenshot({ path: `test-results/shots/np-fit-info-${w}x${h}@${dpr}.png` });

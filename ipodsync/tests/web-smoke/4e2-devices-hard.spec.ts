@@ -11,7 +11,7 @@ const top = (page: Page) => page.locator('.dv-hero');
 test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__sessions?on=0`); await request.get(`${MOCK}/__outage?ms=0`); });
 
 test('nothing yet: a word for it, no empty page', async ({ page }) => {
-  await signIn(page, 'listener'); await page.goto('/devices');
+  await signIn(page, 'newcomer'); await page.goto('/devices');   // (an account no other test plays on: the Jam's tests had left songs on 'listener')
   await expect(top(page).locator('.dv-song')).toHaveText('Nothing playing', { timeout: 15_000 }); await expect(page.locator('.dv-alone')).toContainText('Only this browser so far');
   await expect(page.locator('.dv-where')).toContainText('Nothing yet'); await expect(page.locator('.dv-last')).toHaveCount(0); await expect(page.locator('.dv-boxes a')).toHaveCount(2);
 });

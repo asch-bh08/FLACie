@@ -23,6 +23,17 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     readonly string? whisper = (conf["FLACIE_WHISPER_URL"] ?? Environment.GetEnvironmentVariable("FLACIE_WHISPER_URL")) is { Length: > 0 } u ? u.TrimEnd('/') : null;
     readonly ConcurrentDictionary<string, byte> queued = new();
     readonly SemaphoreSlim one = new(1, 1);
+    /// <summary>Asking the web for word times has a turn of its own: a slow answer held the listening up, for every song skipped past (3z5, 23 Dec).</summary>
+    readonly SemaphoreSlim web = new(2, 2);
+
+    /// <summary>How long reading one song from Jellyfin may take. A read that stalled had no end, and held the one listening turn for every song after it (23 Dec, 3z5).</summary>
+    public TimeSpan ReadLimit { get; init; } = TimeSpan.FromMinutes(3);
+    async Task<byte[]?> ReadSong(UserSession s, Track t)
+    {
+        using var limit = new CancellationTokenSource(ReadLimit);
+        try { return await MediaEndpoints.ReadWhole(s, t, jf, hf, limit.Token); }
+        catch (OperationCanceledException) { log.LogInformation("Lyrics timing: {Title} could not be read in {Seconds} s", t.Title, ReadLimit.TotalSeconds); return null; }
+    }
 
     /// <summary>A song's lyrics timing was worked out: its key (<see cref="Key"/>).</summary>
     public event Action<string>? Done;
@@ -89,7 +100,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         var from = Math.Max(0, first - LyricsSync.MaxOffsetMs) / 1000.0;
         const double Seconds = 90;
         void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
-        if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, from, Seconds) is not { } mp3)
+        if (await ReadSong(s, t) is not { } bytes || await Mp3Clip(bytes, from, Seconds) is not { } mp3)
         { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
         if (await Hear(mp3, language: LyricsSync.Language(lines.Select(x => x.Text))) is not { } heard)
         { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
@@ -130,7 +141,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     {
         var sw = Stopwatch.StartNew(); var first = lines[0].TimeMs; var language = LyricsSync.Language(lines.Select(x => x.Text));
         void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
-        if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3
+        if (await ReadSong(s, t) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3
             || await Hear(mp3, TimeSpan.FromMinutes(10), language) is not { } heard)
         { if (Known(t) is null) Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }   // an older answer is better than none
         var r = LyricsLineUp.Find(l.Lines, heard, t.DurationMs);
@@ -178,7 +189,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         _ = Task.Run(async () =>
         {
             await one.WaitAsync();
-            try { if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is { } bytes) await FitWhole(t, l, bytes); }
+            try { if (await ReadSong(s, t) is { } bytes) await FitWhole(t, l, bytes); }
             catch (Exception e) { log.LogInformation("Lyrics lined up by ear for {Title}: {Kind}", t.Title, e.GetType().Name); }
             finally { one.Release(); queued.TryRemove(key, out _); }
         });
@@ -222,24 +233,33 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         if (!queued.TryAdd(key, 0)) return null;
         _ = Task.Run(async () =>
         {
-            await one.WaitAsync();
             try { await FindWords(s, t, l); }
             catch (Exception e) { log.LogInformation("Lyrics word by word for {Title}: {Kind}", t.Title, e.GetType().Name); }
-            finally { one.Release(); queued.TryRemove(key, out _); }
+            finally { queued.TryRemove(key, out _); }
         });
         return null;
     }
 
     async Task FindWords(UserSession s, Track t, Lyrics l)
     {
-        if (await lyrics!.WordTimesAsync(t) is not { } copies) return;   // could not be asked: the next look asks again
+        await web.WaitAsync();
+        List<List<LyricsWords.SungLine>>? copies;
+        try { copies = await lyrics!.WordTimesAsync(t); } finally { web.Release(); }
+        if (copies is null) return;   // could not be asked: the next look asks again
         void Save(List<LyricsWords.SungLine> lines)
         {
             Directory.CreateDirectory(dir);
             try { System.IO.File.WriteAllText(WordsPath(t), JsonSerializer.Serialize(new WordsFile(lines, DateTime.UtcNow))); } catch (IOException) { }
         }
         if (LyricsWords.Best(l, copies) is not { } sung) { Save([]); return; }
-        if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes) return;
+        await one.WaitAsync();
+        try { await HearWords(s, t, l, sung, Save); } finally { one.Release(); }
+    }
+
+    /// <summary>Holds the word times against the song itself; the listening's one turn is held.</summary>
+    async Task HearWords(UserSession s, Track t, Lyrics l, List<LyricsWords.SungLine> sung, Action<List<LyricsWords.SungLine>> Save)
+    {
+        if (await ReadSong(s, t) is not { } bytes) return;
         async Task<(bool Asked, LyricsWords.Fit? Fit)> Listen(double from)
         {
             if (await Mp3Clip(bytes, from, WordsClip) is not { } mp3 || await Hear(mp3, language: LyricsSync.Language(l.Lines.Select(x => x.Text))) is not { } heard) return (false, null);
@@ -297,7 +317,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         Directory.CreateDirectory(dir);
         var sw = Stopwatch.StartNew();
         void Save(List<LyricLine> lines) { try { System.IO.File.WriteAllText(MadePath(t), JsonSerializer.Serialize(new MadeFile(lines, DateTime.UtcNow))); } catch (IOException) { } }
-        if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3) return;
+        if (await ReadSong(s, t) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3) return;
         if (await Segments(mp3, vad: true) is not { } segs) return;   // Whisper down or slow: asked again on the next look
         // nothing heard with voice detection on: it can take singing over a loud beat for music and skip it all (Heads Will Roll (A-Trak Remix), 3m7)
         if (AskWithoutVad(segs) && await Segments(mp3, vad: false) is { } all) segs = all;

@@ -4249,12 +4249,14 @@ flacie.djBtn = (() => {
     on(document, "scroll", quiet, { capture: true, passive: true });
     on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.querySelector(".djh-menu")) tell("Shut"); }, { capture: true });
     on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
+    on(document, "dj-done", () => { if (el.classList.contains("open") && !el.querySelector(".djh-menu")) tell("Closed"); });
     bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();
     const p = read(); if (p.tip || !shown(p)) return false;
     save({ ...p, tip: true }); setTimeout(() => tell("TipSeen"), 7000); return true;
   };
   return {
     bind, gone: (el) => { bound.get(el)?.(); bound.delete(el); }, shown: () => shown(),
+    done: () => document.dispatchEvent(new Event("dj-done")),   // the lit button was pressed: the question box goes too
     set: (what) => {
       const p = read();
       if (what === "hide") { const d = new Date(); p.until = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
@@ -4300,7 +4302,8 @@ flacie.djSpot = async (spot, label, page) => {
   // it follows the button if the page moves under it, and goes when the button is pressed
   const keep = () => { if (!light.isConnected || ask !== flacie.djAsk) { removeEventListener("scroll", keep, { capture: true }); return; } const q = el.getBoundingClientRect(); Object.assign(light.style, { left: q.left - pad + "px", top: q.top - pad + "px" }); };
   addEventListener("scroll", keep, { passive: true, capture: true });
-  el.addEventListener("click", () => { if (ask === flacie.djAsk) flacie.djSpot(null); }, { once: true });
+  // ...and so does the question box: it lay over the menu that the button opened (23 Dec, 3z5)
+  el.addEventListener("click", () => { if (ask === flacie.djAsk) { flacie.djSpot(null); flacie.djBtn.done(); } }, { once: true });
 };
 // a page broke and was caught (PageGuard): told to the server, as a page whose connection died is
 flacie.pageProblem = (shown) => { try { navigator.sendBeacon("/api/diag", new Blob([JSON.stringify({ events: [{ at: Date.now(), kind: "page-broke", text: location.pathname + (shown ? " twice, said" : " put back") }] })], { type: "application/json" })); } catch { } window.__pageBroke = (window.__pageBroke || 0) + 1; };

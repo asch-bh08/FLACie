@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,12 +73,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Where each button the DJ helper can point at is on the screen right now (a [helpSpot] name, the same names as the web's data-help). */
-object HelpSpots { val rects = mutableStateMapOf<String, Rect>() }
+object HelpSpots {
+    val rects = mutableStateMapOf<String, Rect>()
+    /** The button the light is on, and how often it was pressed: a press puts the light and the question box away, they lay over the menu it opened (23 Dec, 3z5). */
+    var lit: String? = null
+    var presses by androidx.compose.runtime.mutableIntStateOf(0)
+}
 
 /** Marks a button the DJ helper can light (owner, 18 Dec, 2g5), by the same name the web gives it. */
 fun Modifier.helpSpot(key: String): Modifier = composed {
     androidx.compose.runtime.DisposableEffect(key) { onDispose { HelpSpots.rects.remove(key) } }
     onGloballyPositioned { HelpSpots.rects[key] = it.boundsInWindow() }
+        .pointerInput(key) { awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial) != null && HelpSpots.lit == key) HelpSpots.presses++
+        } }
 }
 
 /** One answer of the DJ helper, as the server's /api/dj/guide gives it (FLACie.Core DjGuide: one list for the web and the phone). */
@@ -196,7 +206,9 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     var shownAt by remember { mutableStateOf<Any?>(null) }
     // the light goes when the page changes under it (the button it showed was pressed, or Back)
     LaunchedEffect(where) { if (shownAt != null && shownAt != where) { spot = null; target = null; label = null; shownAt = null } }
+    LaunchedEffect(HelpSpots.presses) { if (HelpSpots.lit != null) { open = false; answer = null; doIt = null; spot = null; target = null; label = null; shownAt = null } }
     LaunchedEffect(spot) {
+        HelpSpots.lit = spot
         val k = spot ?: return@LaunchedEffect
         var r: Rect? = null
         for (i in 0 until 30) { r = HelpSpots.rects[k]; if (r != null) break; delay(100) }

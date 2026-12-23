@@ -28,6 +28,6 @@ test('the device list: Send here and All devices close it, and it stops asking',
   await pop.getByRole('link', { name: 'All devices and Jams' }).click();
   await page.waitForURL(/\/devices$/);
   await expect(pop).toHaveCount(0);
-  await expect(page.locator('.dv-hero')).toBeVisible();
+  await expect(page.locator('.dv-card').first()).toBeVisible();
   await page.goto('/songs');
 });

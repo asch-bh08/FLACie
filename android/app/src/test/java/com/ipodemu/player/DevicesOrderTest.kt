@@ -1,13 +1,15 @@
 package com.ipodemu.player
 
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which device is on top of the Devices page until one is picked (4e2), the same as the web's (WhereStoreTests). */
+/** Owner, 21 Dec (3l5): Devices as in the mockup: when nothing plays here the playing device comes first; times read "…". The web: 1z-devices.spec.ts. */
 class DevicesOrderTest {
-    private fun top(all: String): String = DevicesOrder.top(all.split(" ").map { it.split(":") }, { it[0] == "self" }, { it[1] == "play" }, { it[1] != "idle" })[0]
-    @Test fun whatPlaysIsOnTopThisPhoneFirst() {
-        assertEquals("self", top("self:play a:play")); assertEquals("c", top("self:idle a:idle b:song c:play")); assertEquals("a", top("self:song a:play"))
-        assertEquals("self", top("self:song a:song")); assertEquals("a", top("self:idle a:song")); assertEquals("self", top("self:idle a:idle"))
+    @Test fun idleHereShowsTheOthersFirst() = assertTrue(DevicesOrder.othersFirst(playingHere = false))
+    @Test fun playingHereStaysFirst() = assertFalse(DevicesOrder.othersFirst(playingHere = true))
+    @Test fun timesSayOf() {
+        val src = java.io.File("src/main/java/com/ipodemu/player/DevicesUi.kt").readText()
+        assertFalse("a time still reads 1:05 / 3:30", "} / \${WhereYouWere.clock(" in src)
     }
 }

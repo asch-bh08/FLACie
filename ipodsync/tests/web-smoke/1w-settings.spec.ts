@@ -24,7 +24,7 @@ async function open(page: Page, url: string) {
 }
 
 // inside a rounded card a button follows the card's curve: 11 px (3a3, kit.css)
-const card = '.k-card, .panel, .admin-block, .stat';
+const card = '.k-card, .panel, .admin-block, .stat, .dv-card';
 for (const [w, h] of [[390, 844], [1366, 900]]) {
   test(`settings family at ${w}x${h}: kit buttons, choices and headings`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });

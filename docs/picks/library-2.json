@@ -35,5 +35,9 @@
    "mockup": "docs/mockups/library-2/j.html"
   }
  ],
- "recommend": "F"
+ "recommend": "F",
+ "built": {
+  "at": "2026-12-23T05:47:27.797Z",
+  "commit": "answered with a third round: library-3 and library-4"
+ }
 }

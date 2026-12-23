@@ -168,7 +168,7 @@ export class Jarvis {
     const rest = [[at('idle'), 'free'], [at('stopped'), 'stopped'], [at('signed-out'), 'signed out'], [on.length ? all.filter((a) => !s.online(a)) : [], 'offline']].filter(([l]) => l.length).map(([l, w]) => `${L(l)} ${are(l)} ${w}`); if (rest.length) out.push(`${join(rest)}.`);
     const picks = (this.picks?.() ?? []).filter((p) => p.state === 'waiting'); if (picks.length) out.push(`${picks.length === 1 ? 'One choice is' : `${count(picks.length)} choices are`} waiting for you: ${join(picks.slice(0, 3).map((p) => brief(p.title)))}${picks.length > 3 ? ', and more' : ''}.`);
     for (const a of at('error')) out.push(`${called(a.label)} has a problem.`); for (const m of this.busy?.() ?? []) out.push(m);
-    const g = d.board?.goal; if (g && g.open + g.done) out.push(`Of the new list, since 21 December, ${Math.floor(g.done / (g.open + g.done) * 100)} percent is finished: ${g.done} of ${g.open + g.done}.`);
+    const g = d.board?.goal; if (g && g.open + g.done) out.push(`Of the new list, since 21 December, ${Math.floor((g.done * 100 + (g.far ?? 0)) / (g.open + g.done))} percent is done, half done ones counted for half: ${g.done} of ${g.open + g.done} are finished.`);
     else if (d.board) out.push(`In all, ${d.board.done} of your asks ${d.board.done === 1 ? 'is' : 'are'} finished so far, and ${d.board.open} ${d.board.open === 1 ? 'is' : 'are'} still open.`);
     return out.join(' ');
   }

@@ -1231,7 +1231,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(290px, calc(50% - 15px))), 1fr)); gap: 20px 28px; }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
-  .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 16px; }
+  .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 26px; }
   .htri-mid { height: var(--h); }
   .home-tri.whole .htri-mid { height: auto; min-height: var(--h); }
   .htri-sel { height: 100%; }

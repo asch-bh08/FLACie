@@ -3555,12 +3555,15 @@ addEventListener("dragstart", (e) => {
     stage.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") d.over = true; });
     stage.addEventListener("pointerleave", () => { d.over = false; d.idle = performance.now(); clearTimeout(d.hoverT); if (d.hovered != null && !d.drag) { goTo(d, d.hovered); } d.hovered = null; });
     // a mouse resting on a cover makes it the big one (the ring holds still under the pointer; it turns that cover to the top on leaving)
-    stage.addEventListener("pointerover", (e) => {
+    // (not the cover a click's own turn slides under a mouse that stays where it was: that one took the place of the cover clicked, 23 Dec)
+    const rest = (e) => {
       if (e.pointerType !== "mouse" || d.drag || st) return;
+      if (d.clicked) { if (Math.hypot(e.clientX - d.clicked[0], e.clientY - d.clicked[1]) < 8) return; d.clicked = null; }
       const it = e.target.closest && e.target.closest(".odial-item"); clearTimeout(d.hoverT);
       if (!it) return;
       d.hoverT = setTimeout(() => { d.hovered = +it.dataset.i; net.invokeMethodAsync("Hovered", d.hovered).catch(() => { }); }, 120);
-    });
+    };
+    stage.addEventListener("pointerover", rest); stage.addEventListener("pointermove", (e) => { if (d.clicked) rest(e); });
     stage.addEventListener("pointerdown", (e) => {
       if (e.button > 0 || !d.n) return;
       clearTimeout(d.hoverT); d.hovered = null;
@@ -3603,7 +3606,7 @@ addEventListener("dragstart", (e) => {
     stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
     // a drag is not a click: the cover under the pointer at its end is not picked
     stage.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; }
-      const it = e.target.closest(".odial-item"); if (it) goTo(d, +it.dataset.i); }, true);
+      const it = e.target.closest(".odial-item"); if (it) { if (e.detail) d.clicked = [e.clientX, e.clientY]; goTo(d, +it.dataset.i); } }, true);
     stage.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight" || e.key === "ArrowDown") { goTo(d, idx(d) + 1); d.tell = true; e.preventDefault(); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { goTo(d, idx(d) - 1); d.tell = true; e.preventDefault(); }
@@ -4021,9 +4024,12 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const w = m.offsetWidth, full = m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
     const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
     if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
-    const h = Math.min(full, vh - 2 * pad, Math.max(down ? below : above, 320));
+    let h = Math.min(full, vh - 2 * pad, Math.max(down ? below : above, 320));
+    // (the song menu stands where its own rows put it; a longer panel beside it scrolls in the room there is, it never pushes the menu up)
+    const root = panels && down && m.querySelector(".sm-root");
+    if (root) h = Math.min(full, vh - pad - Math.min(b.bottom + 6, vh - pad - Math.min(h, root.offsetHeight)));
     m.style.maxHeight = h + "px"; if (panels) m.style.setProperty("--sm-h", h + "px");
-    const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
+    const top = down ? Math.min(b.bottom + 6, vh - pad - (root ? Math.min(h, root.offsetHeight) : h)) : Math.max(pad, b.top - 6 - h);
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
     m.style.left = left + "px"; m.style.top = top + "px";
     // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference

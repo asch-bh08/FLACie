@@ -48,7 +48,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     }
     await next.click();
     await expect(title).toHaveText(name1, { timeout: 5000 });
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1200);
+    await expect(title).toHaveText(name1);   // still the one clicked: the ring turned and slid the next cover under the resting mouse, which took its place (23 Dec)
     expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);
     // nothing that shows is cut at the window's sides or hidden behind the big cover
     const bad = await page.evaluate(() => {

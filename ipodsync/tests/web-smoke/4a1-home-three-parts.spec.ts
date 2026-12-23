@@ -8,7 +8,8 @@ const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type':
 async function seed() {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: AUTH })).json()).Items as any[];
   const song = (i: number) => ({ p: `${MOCK}/Audio/${items[i].Id}/stream?static=true`, t: items[i].Name, a: items[i].Artists?.[0] ?? items[i].AlbumArtist });
-  const pl = (id: string, n: string, from: number, k: number) => ({ id, n, m: Date.now(), jf: null, tracks: Array.from({ length: k }, (_, i) => song(from + i)) });
+  let m = Date.now();   // newest first in the half circle: the order as written here, not by which millisecond each was made in
+  const pl = (id: string, n: string, from: number, k: number) => ({ id, n, m: m -= 1000, jf: null, tracks: Array.from({ length: k }, (_, i) => song(from + i)) });
   const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [pl('tw1', 'Late Night Drive', 0, 30), pl('tw2', 'Gym Mix', 12, 26), pl('tw3', 'Sunday', 4, 25), pl('tw4', 'Throwbacks', 2, 27), pl('tw5', 'Nothing Yet', 0, 0)], adminGuided: true, welcomed: true };
   const r = await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
   expect(r.ok).toBeTruthy();

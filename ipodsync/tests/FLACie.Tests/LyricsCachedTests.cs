@@ -55,7 +55,7 @@ public class LyricsCachedTests
             var svc = new LyricsService(new HttpClient(), null!, dir);
             for (var i = 0; i < 900; i++)
             {
-                File.WriteAllText(Path.Combine(dir, LyricsService.CacheKey(T("Song " + i)) + ".lrc"), $"LRCLIB\t3\t\n[00:01.00]line of {i}\n");
+                File.WriteAllText(Path.Combine(dir, LyricsService.CacheKey(T("Song " + i)) + ".lrc"), $"LRCLIB\t4\t\n[00:01.00]line of {i}\n");
                 Assert.Equal($"line of {i}", (await svc.GetAsync(T("Song " + i), null))!.Lines[0].Text);
             }
             Assert.InRange(svc.Held, 250, 400);

@@ -15,9 +15,9 @@ class LyricsOrderTest {
         assertTrue(LyricsProvider.stale("Jellyfin"))
         // saved from Jellyfin under the second order (before the length-matched search): asked again once (owner, 1 Dec: "Here" 7 s late)
         assertTrue(LyricsProvider.stale("Jellyfin\t2"))
-        assertFalse(LyricsProvider.stale("LRCLIB\t2"))
+        assertTrue(LyricsProvider.stale("LRCLIB\t3\t"))   // chosen before the version was looked at (3l3): once more
         assertFalse(LyricsProvider.stale(LyricsProvider.header("Jellyfin")))
-        assertFalse(LyricsProvider.stale("LRCLIB"))
+        assertFalse(LyricsProvider.stale(LyricsProvider.header("LRCLIB") + "\t\t221")); assertFalse(LyricsProvider.stale("Jellyfin\t3\t"))
         assertFalse(LyricsProvider.stale("#none"))
         assertEquals("Jellyfin", LyricsProvider.sourceOf(LyricsProvider.header("Jellyfin")))
         assertEquals("LRCLIB", LyricsProvider.sourceOf("LRCLIB"))

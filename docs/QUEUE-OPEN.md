@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4d2** (owner, 23 Dec ~00:56): So: Now Playing, web and phone: the source label stays where it is, with the real Jellyfin logo instead of the word (follows 3t2)
 - [ ] **4d1** (owner, 23 Dec ~00:54): So: Review, screenshots and mockups never show a page again without what the owner already asked for: it waits until that is built, then comes back with new pictures
 - [ ] **4d1** (owner, 23 Dec ~00:53): So: The DJ helper also opens by holding a button that is always there, Search first choice, web and phone the same (follows 3s6)
 - [ ] **4d0** (owner, 23 Dec ~00:53): So: Devices page, web and phone: mockups in the new style of Home and the Library, ready for the morning; the owner picks, then it is built on both (follows 3r8)

@@ -23,7 +23,7 @@ object KitIconDraw {
         Glyph.SEARCH to "search", Glyph.QUEUE to "queue", Glyph.CHEVRON to "chevron-right", Glyph.BACK to "chevron-left", Glyph.MORE to "more",
         Glyph.CLOSE to "x", Glyph.NOTE to "note", Glyph.GEAR to "settings", Glyph.VOLUME to "volume-2", Glyph.CHECK to "check", Glyph.PLUS to "plus",
         Glyph.ALBUM to "albums", Glyph.ARTIST to "artists", Glyph.MIC to "mic", Glyph.LIST to "playlists", Glyph.STAR to "star", Glyph.DOWN to "chevron-down",
-        Glyph.LYRICS to "lyrics", Glyph.DEVICES to "devices", Glyph.JAM to "jam", Glyph.INFO to "info", Glyph.CASSETTE to "retro", Glyph.DJ to "dj",
+        Glyph.LYRICS to "lyrics", Glyph.DEVICES to "devices", Glyph.JAM to "jam", Glyph.INFO to "info", Glyph.CLOCK to "clock", Glyph.CASSETTE to "retro", Glyph.DJ to "dj",
         Glyph.SHARE to "share", Glyph.CAR to "car", Glyph.EQ to "eq", Glyph.MOON to "moon", Glyph.SHIELD to "shield", Glyph.LOGOUT to "logout",
         Glyph.PENCIL to "pencil", Glyph.DOWNLOAD to "download", Glyph.HEADPHONES to "headphones", Glyph.IMPORT to "import",
         Glyph.WAVE to "wave", Glyph.REFRESH to "refresh", Glyph.RADIO to "radio", Glyph.HOME to "home",
@@ -31,8 +31,8 @@ object KitIconDraw {
         Glyph.DOWNLOADED to "save-offline",
     )
 
-    /** Glyphs only the phone has (the web has no such icon): the server marks, the iPod, and the clock. */
-    val PHONE_ONLY = setOf(Glyph.CLOCK, Glyph.IPOD, Glyph.JELLYFIN, Glyph.PLEX, Glyph.NAS,
+    /** Glyphs only the phone has (the web has no such icon): the server marks and the iPod. */
+    val PHONE_ONLY = setOf(Glyph.IPOD, Glyph.JELLYFIN, Glyph.PLEX, Glyph.NAS,
         // the signal chip (3n6): only the phone has a weak or no signal to show; the web streams in the browser
         Glyph.SIGNAL_WEAK, Glyph.SIGNAL_OFF)
 

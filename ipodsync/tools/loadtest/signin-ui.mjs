@@ -26,9 +26,13 @@ export async function signIn(server) {
   if (hasIme) { sh(`ime disable ${ime}`, { quiet: true }); await sleep(800); }
   try { for (let i = 0; ; i++) {
     const f = field(ui); tapAt(f.cx, f.cy); await sleep(700);
-    key('KEYCODE_MOVE_END'); sh(`input keyevent ${Array((f.text || '').length + 4).fill('KEYCODE_DEL').join(' ')}`);
-    typeText(server); await sleep(900);
+    key('KEYCODE_MOVE_END');
+    // the first half stood there, right, nine times in a row (23 Dec): only what is missing is typed then, instead of all of it again
+    const half = f.text && f.text !== server && server.startsWith(f.text) ? f.text : '';
+    if (!half) sh(`input keyevent ${Array((f.text || '').length + 4).fill('KEYCODE_DEL').join(' ')}`);
+    typeText(server.slice(half.length)); await sleep(900);
     ui = dump() ?? ui;
+    for (let k = 0, was = null; k < 6 && field(ui)?.text !== server && field(ui)?.text !== was; k++) { was = field(ui)?.text; await sleep(700); ui = dump() ?? ui; }   // still arriving: read when it stands still
     if (field(ui)?.text === server) break;
     // the emulator's own keyboard can freeze as it starts for the first time on a slow machine (22 Dec): its box is answered with Wait
     if (has(ui, "Gboard isn't responding")) { console.log('the keyboard froze: waiting for it'); tapNode(find(ui, 'Wait')); await sleep(10000); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; }
@@ -37,7 +41,7 @@ export async function signIn(server) {
   }
   // pressed while the keyboard is still off: switched on first, it was only just rising when Back was meant to close it, and Back left the page instead (23 Dec)
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
   tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800);
   } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
   const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);

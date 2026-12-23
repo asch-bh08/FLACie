@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Wide windows: the empty space at the top of Liked songs holds a big cover that fades out into the page",
+   "web": "4e0-liked-cover.spec.ts at 320, 390, 820, 1440 and 2560; seen at 1440 beside the picture from before",
+   "phone": null
+  },
+  {
+   "name": "The phone the same where there is room",
+   "web": "none: this part is the phone app; the website at phone size has the cover too, seen at 390",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4e0-liked-cover.spec.ts: 320, 390, 820, 1440, 2560, a white cover's words read",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "liked-desktop before and after at 1440x900, looked at side by side",
+   "phone": null
+  }
+ ]
+}

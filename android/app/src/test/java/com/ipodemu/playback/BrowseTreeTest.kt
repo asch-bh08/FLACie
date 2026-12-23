@@ -212,6 +212,46 @@ class BrowseTreeTest {
         assertEquals(4, r.tracks.size); assertEquals(2, r.index); assertEquals("Song 3", r.tracks[r.index].title)
     }
 
+    // 3r9: Android Auto asks once, with no pages; what was past the first hundred could not be reached at all
+    private fun whole(id: String, src: Src): List<BrowseNode> = BrowseTree.answer(id, BrowseTree.all(id, src), 0, Int.MAX_VALUE)
+    private fun reach(id: String, src: Src): List<BrowseNode> = whole(id, src).flatMap { if (it.id.startsWith("az:") || it.id.startsWith("more:")) reach(it.id, src) else listOf(it) }
+
+    @Test fun theCarCanReachEveryAlbumAndArtistByLetter() {
+        val names = listOf("Älpha", "Beta", "the Bends", "99 Luft", "東京", "...Zed")
+        val src = Src(songs = (1..600).map { t(it, album = names[it % 6] + " $it", artist = names[it % 6] + " $it") })
+        for (id in listOf(BrowseTree.ALBUMS, BrowseTree.ARTISTS)) {
+            assertEquals(listOf("0-9", "A", "B", "T", "Z", "Other"), whole(id, src).map { it.title })
+            assertTrue(whole(id, src).all { it.browsable && !it.playable && it.artKey != null })
+            assertEquals(BrowseTree.all(id, src).map { it.id }.toSet(), reach(id, src).map { it.id }.toSet())
+        }
+        assertEquals("100 albums", whole(BrowseTree.ALBUMS, src)[0].subtitle)
+    }
+    @Test fun aFewAlbumsAreStillOneList() {
+        val src = Src(songs = (1..100).map { t(it, album = "Album $it") })
+        assertEquals(100, whole(BrowseTree.ALBUMS, src).size); assertTrue(whole(BrowseTree.ALBUMS, src).all { it.id.startsWith("al:") })
+    }
+    @Test fun aLongPlaylistGoesOnBehindShowMoreAndPlaysWhole() {
+        val src = Src(pls = mapOf("big" to (1..356).map { t(it) }))
+        val first = whole("pl:big", src)
+        assertEquals(BrowseTree.MAX_PAGE, first.size); assertEquals("Show more", first.last().title); assertEquals("259 more", first.last().subtitle)
+        assertEquals(BrowseTree.all("pl:big", src).map { it.id }, reach("pl:big", src).map { it.id })
+        val r = BrowseTree.resolve(reach("pl:big", src).last().id, src)!!
+        assertEquals(356, r.tracks.size); assertEquals("Song 356", r.tracks[r.index].title)
+    }
+    @Test fun aSongThatLeftItsListStillPlaysThenTheListAsItIsNow() {
+        val id = BrowseTree.songId(BrowseTree.RECENT, t(5).path)   // the car still shows it; the history moved on
+        val r = BrowseTree.resolve(id, Src(recents = listOf(t(1), t(2))))!!
+        assertEquals(listOf("Song 5", "Song 1", "Song 2"), r.tracks.map { it.title }); assertEquals(0, r.index)
+        assertNull("gone from the library too", BrowseTree.resolve(BrowseTree.songId(BrowseTree.RECENT, "nowhere"), Src(recents = listOf(t(1)))))
+    }
+    @Test fun aRowsSongIsFoundForPlayNext() {
+        val src = Src()
+        assertEquals("Song 2", BrowseTree.songOf(BrowseTree.songId("pl:x", t(2).path), src)?.title)
+        for (id in listOf(BrowseTree.SHUFFLE, "pl:x", "all:pl:x", "s:", BrowseTree.songId("pl:x", "nowhere"))) assertNull(id, BrowseTree.songOf(id, src))
+        assertEquals(listOf(CarActions.PLAY_NEXT, CarActions.ADD_TO_QUEUE), CarActions.rowActions(BrowseTree.songId("pl:x", "p")))
+        assertTrue(listOf("pl:x", BrowseTree.SHUFFLE, "st:saved", BrowseTree.RESUME).all { CarActions.rowActions(it).isEmpty() })
+    }
+
     @Test fun pagingSlicesAndNeverExceedsTheCap() {
         val src = Src(favs = (1..250).map { t(it) })
         assertEquals(50, BrowseTree.children(BrowseTree.FAVORITES, 0, 50, src).size)

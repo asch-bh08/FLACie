@@ -39,7 +39,7 @@ export async function signIn(deviceMock) {
     key('KEYCODE_BACK'); await sleep(800); whole = typed() === deviceMock;
   }
   if (!whole) throw new Error(`the emulator typed "${typed()}" instead of ${deviceMock}: nothing was signed in, so nothing was tested`);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000);
   if (!ui) return false;
   tapNode(find(ui, 'Sign in with Quick Connect'));
   const ok = !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
@@ -62,6 +62,7 @@ export async function dismissGuide() {
     if (d) { tapNode(d); await sleep(1500); break; }
     sh('input swipe 540 1600 540 900 300'); await sleep(900); h = await dumpSure();
   }
-  for (let i = 0; i < 5; i++) { sh('input swipe 540 700 540 1700 200'); await sleep(400); }
+  // (from beside the covers of Home: at 540,700 lies the big one since 4b1, and a slow emulator made a tap of a swipe, so a song played before the walk began; 51377362207)
+  for (let i = 0; i < 5; i++) { sh('input swipe 270 800 270 1700 200'); await sleep(400); }
   await sleep(1000);
 }

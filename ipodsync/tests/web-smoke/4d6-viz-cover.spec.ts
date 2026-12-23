@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 // @ts-ignore: a plain script, shared with the picture tool
 import { beatSound } from './beat-sound.mjs';
 
-// The breathing cover (4d6, 23 Dec): a small switch over the visualisers, on by default, behind whichever one is open; remembered on this device.
+// The breathing cover (4d6, 23 Dec): a small switch over the visualisers, on by default, with whichever one is open but never under its graph; remembered on this device.
 async function open(page: Page) {
   await page.goto('/songs');
   await page.locator('.track').first().locator('button.track-main').click();
@@ -19,7 +19,7 @@ const light = (page: Page, ms: number) => page.locator('#viz-behind').evaluate((
 }), ms);
 
 for (const [w, h] of [[320, 568], [390, 844], [1440, 900]] as const)
-  test(`the breathing cover is a small switch, on, behind the open one, and remembered (${w}x${h})`, async ({ page }) => {
+  test(`the breathing cover is a small switch, on, with the open one but never under it, and remembered (${w}x${h})`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: w, height: h });
@@ -37,12 +37,15 @@ for (const [w, h] of [[320, 568], [390, 844], [1440, 900]] as const)
     await expect(page.locator('.viz-tile[data-viz="breathe"]')).toHaveCount(0);
     const r = (await row.boundingBox())!; expect(r.height).toBeGreaterThanOrEqual(48); expect(r.height).toBeLessThanOrEqual(70); expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(w);
     expect(await row.locator('b, small').evaluateAll((es) => es.every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height < 24))).toBe(true);
-    // on: it swells with the beat behind the graph, in the graph's own space, and never takes its clicks
+    // on: it swells with the beat over the graph, and never takes its clicks
     await page.locator('.viz-tile[data-viz="ribbons"]').click();
     await expect(page.locator('#viz.ribbons')).toBeVisible(); await expect(page.locator('#viz-behind')).toBeVisible();
     await page.waitForTimeout(1500);
     const l = await light(page, 1500); expect(l.most).toBeGreaterThan(1000); expect(l.most / l.least).toBeGreaterThan(1.03);
-    const [a, b] = await Promise.all(['#viz', '#viz-behind'].map(async (s) => (await page.locator(s).boundingBox())!)); expect(Math.abs(a.width - b.width) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y)).toBeLessThan(2);
+    const [a, b] = await Promise.all(['#viz', '#viz-behind'].map(async (s) => (await page.locator(s).boundingBox())!));
+    // each has its own place: over one another, or side by side where the room is wide; both inside the window and big enough to see
+    expect(b.y + b.height <= a.y + 1 || b.x + b.width <= a.x + 1, JSON.stringify({ graph: a, cover: b })).toBe(true);
+    for (const z of [a, b]) { expect(Math.min(z.width, z.height)).toBeGreaterThan(50); expect(z.x).toBeGreaterThanOrEqual(-1); expect(z.x + z.width).toBeLessThanOrEqual(w + 1); expect(z.y + z.height).toBeLessThanOrEqual(h + 1); }
     // Round bars has the cover in its middle: no second one behind it. The one after it has it again
     await page.locator('.gs-step.next').click(); await expect(page.locator('#viz.halo')).toBeVisible(); await expect(page.locator('#viz-behind')).toHaveCount(0);
     await page.locator('.gs-step.next').click(); await expect(page.locator('#viz.hills')).toBeVisible(); await expect(page.locator('#viz-behind')).toBeVisible();

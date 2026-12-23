@@ -228,7 +228,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     Box(Modifier.weight(1f)) {
                         if (find.isEmpty()) RText("Find a station or make a mix", color = sc.onBgDim, size = 15f, maxLines = 2)
                         BasicTextField(find, { find = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Find a station or make one" }, singleLine = true,
-                            textStyle = TextStyle(color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent),
+                            textStyle = TextStyle(fontFamily = LocalStyle.current.font, color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = {
                                 val l = live
                                 if (l != null && l.isNotEmpty()) playStation(l, l[0]) else if (find.isNotBlank()) nav.push(Screen.RadioStation(find.trim()))
@@ -385,6 +385,31 @@ private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -
     }
 }
 
+/** The songs of [st] the library has, in the station's order, each once. */
+internal fun radioQueue(st: RadioStations.Station?, find: (String, String) -> Track?): List<Track> = st?.songs.orEmpty().mapNotNull { find(it.title, it.artist) }.distinctBy { it.path }
+
+private var radioAsk: kotlinx.coroutines.Job? = null
+
+/** "Start a radio" plays at once, as on the web (it opened the station's page, 23 Dec, 4d7): the station kept on the phone, else the server's, else one made
+ *  from the library, so it also works without a connection. The songs are the library's own; the Radio page offers the rest. A second tap replaces the first. */
+internal fun startRadio(app: com.ipodemu.App, from: String, name: String) {
+    app.ui.say("Starting a radio from “$name”…")
+    radioAsk?.cancel()
+    radioAsk = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
+        val (st, queue) = withContext(Dispatchers.IO) {
+            val cache = radioCache(app); val web = FlacieWebClient(app.prefs)
+            fun songs(s: RadioStations.Station?) = s to radioQueue(s) { t, a -> app.library.findSong(t, a) }
+            val kept = cache.get(from)
+            val fresh = if (kept != null && cache.fresh(kept)) kept.stations
+                else (if (web.available) try { web.radioStations(from) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() } else emptyList())
+                    .also { if (it.isNotEmpty()) cache.put(from, it) }.ifEmpty { kept?.stations.orEmpty() }
+            songs(fresh.firstOrNull()).takeIf { it.second.isNotEmpty() } ?: songs(RadioStations.fromLibrary(from, app.library.tracks))
+        }
+        if (queue.isEmpty()) app.ui.say("No radio for “$name” yet", warn = true)
+        else { app.player.play(queue, 0, context = st!!.name); app.ui.say("Radio from “$name”") }
+    }
+}
+
 /** One themed station, the web's /radio/station/{search} (canvas page 3): cover, Play, Save as playlist, Only songs I have, Coming up. */
 @Composable
 fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: PlayerSnap) {
@@ -467,4 +492,4 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
 
 @Composable
 private fun RText(text: String, modifier: Modifier = Modifier, color: Color, size: Float, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1) =
-    androidx.compose.foundation.text.BasicText(text, modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight), maxLines = maxLines)
+    androidx.compose.foundation.text.BasicText(text, modifier, style = TextStyle(fontFamily = LocalStyle.current.font, color = color, fontSize = size.sp, fontWeight = weight), maxLines = maxLines)

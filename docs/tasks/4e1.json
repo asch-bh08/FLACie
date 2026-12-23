@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "The covers' colours run on into the page's background, under the songs",
+   "web": "4e0-liked-cover.spec.ts; seen: the colour runs on to the foot of the page, it was black under the third song",
+   "phone": null
+  },
+  {
+   "name": "The row of buttons is better designed: they wear the page's colour",
+   "web": "Seen at 390 and 1440: Shuffle and More in small boxes of the page's colour, a long Play beside them",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4e0-liked-cover.spec.ts: 320 to 2560",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "liked-phone before and after at 390x844, looked at side by side",
+   "phone": null
+  }
+ ]
+}

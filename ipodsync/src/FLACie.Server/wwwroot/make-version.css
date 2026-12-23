@@ -1,8 +1,8 @@
 /* "Make a version" (3r1, mockup A): a sheet from the bottom on a phone, a card in the middle on anything wider. Four big buttons, then Keep, by the thumb. */
-.mv-scrim { position: fixed; inset: 0; z-index: 2100; background: #000000a6; animation: mv-in .2s ease-out; }
+.mv-scrim { position: fixed; inset: 0; z-index: 2100; background: #000000a6; animation: mv-in var(--m-open) var(--m-ease); }
 .mv { --mv-a: var(--np-accent, var(--accent)); --mv-on: var(--np-accent-fg, var(--accent-fg, #14100f)); position: fixed; z-index: 2101; left: 50%; bottom: 0; translate: -50% 0; box-sizing: border-box; width: min(100%, 440px);
   /* fit: ok, a sheet over the bar that scrolls inside */ max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; outline: none; color: #f4f2f6;
-  padding: 22px 22px calc(18px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: linear-gradient(color-mix(in srgb, var(--mv-a) 26%, #14100f), #14100f 70%); animation: mv-up .32s cubic-bezier(.2, .8, .2, 1); }
+  padding: 22px 22px calc(18px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: linear-gradient(color-mix(in srgb, var(--mv-a) 26%, #14100f), #14100f 70%); animation: mv-up var(--m-page) var(--m-ease); }
 .mv .mv-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #00000040; color: inherit; cursor: pointer; }
 .mv .mv-cover, .mv .mv-cover img { /* fit: ok, a cover, not a page */ width: min(100%, 260px, 30dvh) !important; height: auto !important; aspect-ratio: 1; border-radius: 18px; }
 .mv .mv-cover { flex: none; align-self: center; }
@@ -14,15 +14,15 @@
 .mv .mv-play { flex: none; width: 56px; height: 56px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #ffffff1c; color: inherit; cursor: pointer; }
 .mv-line { flex: none; height: 5px; margin: 16px 0 7px; border-radius: 3px; background: #ffffff26; overflow: hidden; }
 .mv-line i { display: block; height: 100%; background: var(--mv-a); transform-origin: left; transition: transform .5s linear; }
-.mv-time { display: flex; justify-content: space-between; padding-bottom: 14px; font-size: 14px; color: #d9cfcd; font-variant-numeric: tabular-nums; }
+.mv-time { display: flex; justify-content: space-between; padding-bottom: 14px; font-size: var(--k-type-meta); color: #d9cfcd; font-variant-numeric: tabular-nums; }
 .mv-four { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 16px; }
-.mv-four button { min-width: 0; min-height: 60px; padding: 6px 14px; border: 0; border-radius: 18px; display: flex; align-items: center; gap: 11px; text-align: left; font: 500 16px/1.15 var(--sans, sans-serif); background: #ffffff14; color: inherit;
+.mv-four button { min-width: 0; min-height: 60px; padding: 6px 14px; border: 0; border-radius: 18px; display: flex; align-items: center; gap: 11px; text-align: left; font: 500 var(--k-type-body)/1.15 var(--sans, sans-serif); background: #ffffff14; color: inherit;
   cursor: pointer; transition: background .18s, color .18s, scale .12s; }
 .mv-four svg { flex: none; }
 .mv-four button.sel { background: var(--mv-a); color: var(--mv-on); }
 .mv :is(.mv-four button, .mv-keep, .mv-play, .mv-x):active:not(:disabled) { scale: .96; }
 .mv .mv-note { margin: -4px 0 12px; }
-.mv .mv-keep { flex: none; width: 100%; min-height: 54px; border: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font: 600 17px/1.2 var(--sans, sans-serif); background: var(--mv-a); color: var(--mv-on);
+.mv .mv-keep { flex: none; width: 100%; min-height: 54px; border: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font: 600 var(--k-type-body)/1.2 var(--sans, sans-serif); background: var(--mv-a); color: var(--mv-on);
   cursor: pointer; }
 .mv .mv-keep:disabled { background: #ffffff12; color: #cfc6c4; cursor: default; opacity: 1; }
 .mv :focus-visible { outline: 2px solid var(--mv-a); outline-offset: 2px; }

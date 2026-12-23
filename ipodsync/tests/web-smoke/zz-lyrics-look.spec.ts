@@ -12,6 +12,11 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
+// songs of 45 s: with the usual 3 s ones a slow PC was three songs further before a line of the first was drawn (23 Dec)
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+test.beforeAll(async () => { await fetch(`${MOCK}/__tunes?on=1`); });
+test.afterAll(async () => { await fetch(`${MOCK}/__tunes?on=0`); });
+
 for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
   test(`lyrics look (${name})`, async ({ page }) => {
     test.setTimeout(150_000);
@@ -20,7 +25,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.goto('/artist/Brass%20Monkeys');
     await page.getByRole('link', { name: /Brass Album/ }).first().click();
     await page.locator('.tracks .track-main').first().click();
-    await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+    await page.locator('.player [aria-label="Open Now Playing"]').first().click();
     await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
     await expect(page.locator('.ls-lyrics li.cur').first()).toBeVisible({ timeout: 10000 });
     // every colour of a cover is found: a drawn cover of four colours gives four different glows

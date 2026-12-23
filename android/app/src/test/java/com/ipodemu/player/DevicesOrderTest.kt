@@ -1,15 +1,16 @@
 package com.ipodemu.player
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import com.ipodemu.player.DeviceState.IDLE
+import com.ipodemu.player.DeviceState.OFF
+import com.ipodemu.player.DeviceState.PAUSED
+import com.ipodemu.player.DeviceState.PLAYING
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Owner, 21 Dec (3l5): Devices as in the mockup: when nothing plays here the playing device comes first; times read "…". The web: 1z-devices.spec.ts. */
+/** Devices, one big device on top (4d0, 23 Dec): which one stands there until one is picked. The web: 1z-devices.spec.ts. */
 class DevicesOrderTest {
-    @Test fun idleHereShowsTheOthersFirst() = assertTrue(DevicesOrder.othersFirst(playingHere = false))
-    @Test fun playingHereStaysFirst() = assertFalse(DevicesOrder.othersFirst(playingHere = true))
-    @Test fun timesSayOf() {
-        val src = java.io.File("src/main/java/com/ipodemu/player/DevicesUi.kt").readText()
-        assertFalse("a time still reads 1:05 / 3:30", "} / \${WhereYouWere.clock(" in src)
-    }
+    @Test fun thisPhoneWhenItHasASong() { assertEquals(0, DevicesOrder.onTop(listOf(PLAYING, PLAYING))); assertEquals(0, DevicesOrder.onTop(listOf(PAUSED, PLAYING))) }
+    @Test fun elseTheOneThatPlays() = assertEquals(2, DevicesOrder.onTop(listOf(IDLE, PAUSED, PLAYING, OFF)))
+    @Test fun elseAPausedOne() = assertEquals(1, DevicesOrder.onTop(listOf(IDLE, PAUSED, IDLE)))
+    @Test fun elseThisPhone() { assertEquals(0, DevicesOrder.onTop(listOf(IDLE, IDLE, OFF))); assertEquals(0, DevicesOrder.onTop(listOf(IDLE))) }
 }

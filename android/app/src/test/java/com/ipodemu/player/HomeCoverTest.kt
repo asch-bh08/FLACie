@@ -29,6 +29,12 @@ class HomeCoverTest {
         assertEquals(439.2f, HomeCoverPlan.height(360f, 800f), .1f)
     }
 
+    /** Behind a list page (Liked songs, 4e0): gone within the first songs on a phone, and it takes the room on a big window. */
+    @Test fun behindAListPageItLeavesTheSongsReadable() {
+        for ((w, h) in listOf(320f to 640f, 360f to 800f, 412f to 915f)) assertTrue("$w", HomeCoverPlan.pageHeight(w, h).let { it >= 380f && it < h * .66f })
+        assertEquals(760f, HomeCoverPlan.pageHeight(1280f, 1100f), .01f)
+        assertTrue(HomeCoverPlan.pageHeight(800f, 1200f) > HomeCoverPlan.pageHeight(412f, 915f))
+    }
     @Test fun itHangsOnTheBigCover() {
         // the cover higher up: the picture is shorter by as much; not known yet: the plain rule
         assertEquals(60f, HomeCoverPlan.height(411f, 914f, 360f) - HomeCoverPlan.height(411f, 914f, 300f), .01f)

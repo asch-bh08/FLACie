@@ -154,7 +154,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                 hiRes ? 2 : PeerRace.MaxAtOnce, hiRes ? (got, size) => e.Report(got, size) : null);
             if (hit is null) return null;
             on(new(DownloadStage.Importing, "Filing into the library…", "soulseek"));
-            return await FileAsync(hit, artist, title, album, 0, 0, durationSec * 1000L, $"{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}{(hiRes ? " [Hi-Res]" : "")}", null, artist, artUrl, ct);
+            return await FileAsync(hit, artist, title, album, 0, 0, durationSec * 1000L, FileNames.Song(artist, WebCatalog.BaseTitle(title), hiRes ? " [Hi-Res]" : ""), null, artist, artUrl, ct);
         }
         on(new(DownloadStage.Searching, "Searching Soulseek…", "soulseek"));
         yield return new RaceEntrant("soulseek", false, (e, race) => Run(e, false, race));
@@ -184,7 +184,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                     left.Remove(done);
                     if (await done is not { } hit || !OpenSources.Allowed(hit) || TooShort((int)hit.DurationSec, (int)(durationMs / 1000))) continue;
                     on(new(DownloadStage.Downloading, $"Downloading from {hit.Label}…", hit.Source));
-                    var dest = string.Join("/", new[] { cfg.NasFolder.Trim('/'), Clean(artist) }.Where(x => x.Length > 0)) + $"/{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}.{hit.Ext}";
+                    var dest = string.Join("/", new[] { cfg.NasFolder.Trim('/'), Clean(artist) }.Where(x => x.Length > 0)) + $"/{FileNames.Song(artist, WebCatalog.BaseTitle(title))}.{hit.Ext}";
                     if (!await FetchViaFileMover(hit.Url, dest, ct)) { on(new(DownloadStage.Searching, OpenSourceSettings.Name(hit.Source) + " had it, but the download failed", hit.Source, null, true)); continue; }
                     e.Source = hit.Source;   // the job's label says which open source it was (Internet Archive, Audius, Jamendo)
                     return OpenTrack(dest, title, artist, album, artUrl, durationMs > 0 ? durationMs : hit.DurationSec * 1000L);
@@ -221,7 +221,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                 var left = (int)Math.Max(0, deadline - Environment.TickCount64);
                 if (await Task.WhenAny(task, Task.Delay(left, ct)) != task || await task is not { } hit || TooShort((int)hit.DurationSec, (int)(durationMs / 1000))) { on(new(DownloadStage.Searching, sname + " had nothing", id, null, true)); continue; }
                 on(new(DownloadStage.Downloading, $"Downloading from {hit.Label}…", hit.Source));
-                var dest = string.Join("/", new[] { cfg.NasFolder.Trim('/'), Clean(artist) }.Where(x => x.Length > 0)) + $"/{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}.{hit.Ext}";
+                var dest = string.Join("/", new[] { cfg.NasFolder.Trim('/'), Clean(artist) }.Where(x => x.Length > 0)) + $"/{FileNames.Song(artist, WebCatalog.BaseTitle(title))}.{hit.Ext}";
                 on(new(DownloadStage.Importing, "Filing into the library…", hit.Source));
                 if (!await FetchViaFileMover(hit.Url, dest, ct)) { on(new(DownloadStage.Searching, sname + " had it, but the download failed", id, null, true)); continue; }
                 on(new(DownloadStage.Done, $"“{title}” is ready to play", hit.Source, [OpenTrack(dest, title, artist, album, artUrl, durationMs > 0 ? durationMs : hit.DurationSec * 1000L)]));
@@ -303,7 +303,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
             {
                 if (before.IsCancellationRequested) return null;
                 on(new(DownloadStage.Searching, $"Looking on {name}…", tag));
-                var noExt = string.Join("/", new[] { cfg.NasFolder.Trim('/'), Clean(artist) }.Where(x => x.Length > 0)) + $"/{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}" + (sc ? " (SoundCloud)" : "");   // its own file: both may be filing at once
+                var noExt = string.Join("/", new[] { cfg.NasFolder.Trim('/'), Clean(artist) }.Where(x => x.Length > 0)) + "/" + FileNames.Song(artist, WebCatalog.BaseTitle(title), sc ? " (SoundCloud)" : "");   // its own file: both may be filing at once
                 for (var attempt = 0; attempt < 2; attempt++)
                 {
                     using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct); limit.CancelAfter(TimeSpan.FromSeconds(170));
@@ -403,7 +403,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
             var hit = cands.Count == 0 ? null : await FetchFirst(sl, cands, m => on(new(DownloadStage.Downloading, m, "soulseek")), ct);
             if (hit is null) return false;
             on(new(DownloadStage.Importing, "Filing into the library…", "soulseek"));
-            var track = await FileAsync(hit, artist, title, album, 0, 0, durationSec * 1000L, $"{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}{(hiRes ? " [Hi-Res]" : "")}", null, artist, artUrl, ct);
+            var track = await FileAsync(hit, artist, title, album, 0, 0, durationSec * 1000L, FileNames.Song(artist, WebCatalog.BaseTitle(title), hiRes ? " [Hi-Res]" : ""), null, artist, artUrl, ct);
             if (track is null) { on(new(DownloadStage.Searching, "Soulseek sent the file but it could not be filed: " + (FileWhy.Value ?? "unknown reason"), "soulseek", null, true)); return false; }
             on(new(DownloadStage.Done, hiRes ? $"“{title}” is ready to play (Hi-Res {HiResLabel(hit)})" : $"“{title}” is ready to play", "soulseek", [track], HiRes: hiRes && hit.HiRes));
             return true;
@@ -455,7 +455,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         if (hit is null) return null;
         var ext = hit.Leaf.Contains('.') ? hit.Leaf[(hit.Leaf.LastIndexOf('.') + 1)..] : "flac";
         var folder = oldFile.Replace('\\', '/') is var o && o.Contains('/') ? o[..o.LastIndexOf('/')] : "";
-        var dest = (folder.Length > 0 ? folder + "/" : "") + $"{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}{(lossless ? "" : " [Hi-Res]")}.{ext}";
+        var dest = (folder.Length > 0 ? folder + "/" : "") + $"{FileNames.Song(artist, WebCatalog.BaseTitle(title), lossless ? "" : " [Hi-Res]")}.{ext}";
         // never filed on top of the file it is meant to replace (a streamed mp3 has the same name as a Soulseek one)
         if (lossy && string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) dest = dest[..dest.LastIndexOf('.')] + $" [320].{ext}";
         if (string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) return null;
@@ -494,7 +494,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                 var hit = picks[i]!; var (title, ms, oldFile) = songs[i];
                 var ext = hit.Leaf.Contains('.') ? hit.Leaf[(hit.Leaf.LastIndexOf('.') + 1)..] : "flac";
                 var folder = oldFile.Replace('\\', '/') is var o && o.Contains('/') ? o[..o.LastIndexOf('/')] : "";
-                var dest = (folder.Length > 0 ? folder + "/" : "") + $"{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}.{ext}";
+                var dest = (folder.Length > 0 ? folder + "/" : "") + $"{FileNames.Song(artist, WebCatalog.BaseTitle(title))}.{ext}";
                 if (string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) continue;
                 var track = await FileAsync(hit, artist, title, album, 0, 0, ms, "", null, artist, null, ct, dest);
                 if (track is not null) copies[i] = new UpgradeCopy(track, dest, hit.Size, false, hit.Username, hit.Filename);
@@ -591,7 +591,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
             if (got[i] is not { } hit) continue;
             var s = list[i];
             var no = (multiDisc ? $"{s.DiscNo}-" : "") + s.TrackNo.ToString().PadLeft(2, '0');
-            if (await FileAsync(hit, album.Artist, s.Title, name, s.TrackNo, s.DiscNo, s.DurationMs, $"{no} - {Clean(s.Title)}", Clean(name), s.Artist, album.ArtUrl, ct) is { } t) tracks.Add(t);
+            if (await FileAsync(hit, album.Artist, s.Title, name, s.TrackNo, s.DiscNo, s.DurationMs, FileNames.Fit($"{no} - {Clean(s.Title)}"), Clean(name), s.Artist, album.ArtUrl, ct) is { } t) tracks.Add(t);
         }
         return tracks;
     }
@@ -680,7 +680,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         }
     }
 
-    static string Clean(string s) => Regex.Replace(s, "[\\\\/:*?\"<>|]", "_").Trim().TrimEnd('.');
+    static string Clean(string s) => FileNames.Clean(s);
 
     /// <summary>Moves a finished file from slskd's inbox into the folder Jellyfin scans, <c>Artist/[Album/]name.ext</c>, via the file mover,
     /// and returns a Track that plays from the file mover's <c>/file?path=</c> URL (before Jellyfin has scanned it). slskd keeps only the

@@ -78,6 +78,8 @@ public sealed class DownloadLog(DataPaths paths)
             l.Insert(0, r); if (l.Count > Keep) l.RemoveRange(Keep, l.Count - Keep);
             // on Windows a virus scanner or a backup can hold a file for a moment right after it was closed: try again briefly instead of losing the line
             var line = JsonSerializer.Serialize(r) + "\n";
+            // a server stopped in the middle of a line leaves half of one: the next download would be glued to it and both lost at the next start (3s4)
+            if (TornEnd(FileOf(r.UserId))) line = "\n" + line;
             for (var attempt = 0; attempt < 6; attempt++)
             {
                 try { File.AppendAllText(FileOf(r.UserId), line); break; }
@@ -85,6 +87,18 @@ public sealed class DownloadLog(DataPaths paths)
                 catch (Exception) { break; }
             }
         }
+    }
+
+    static bool TornEnd(string file)
+    {
+        try
+        {
+            using var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (f.Length == 0) return false;
+            f.Seek(-1, SeekOrigin.End);
+            return f.ReadByte() != '\n';
+        }
+        catch (IOException) { return false; }
     }
 
     /// <summary>This user's finished downloads, newest first.</summary>

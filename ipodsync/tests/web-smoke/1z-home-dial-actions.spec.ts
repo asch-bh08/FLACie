@@ -44,12 +44,12 @@ for (const [w, h] of [[1920, 1080], [800, 900]] as const) {
     await dial.locator('.odial-item[data-i="1"]').click();
     const mid = page.locator('.htri-mid');
     await expect(mid.locator('.htri-kind')).toHaveText(/playlist/i, { timeout: 10_000 });
-    for (const word of ['Play', 'Shuffle', 'Spin']) await expect(mid.locator('.htri-acts .ocap-act', { hasText: word })).toBeVisible();
+    for (const word of [/^Play$/, 'Play next', 'Shuffle', 'Spin']) await expect(page.locator('.htri-acts .ocap-act:visible', { hasText: word })).toBeVisible();
     // Spin lands on another cover (the middle's title changes) and says so while it whirls
     const before = await mid.locator('.htri-title').innerText();
-    await mid.locator('.htri-acts .ocap-act', { hasText: 'Spin' }).click();
+    await page.locator('.htri-acts .ocap-act:visible', { hasText: 'Spin' }).click();
     await expect.poll(async () => await mid.locator('.htri-title').innerText(), { timeout: 8_000 }).not.toBe(before);
-    await expect(mid.locator('.htri-acts .ocap-act', { hasText: /^Spin$/ })).toBeVisible({ timeout: 8_000 });
+    await expect(page.locator('.htri-acts .ocap-act:visible', { hasText: /^Spin$/ })).toBeVisible({ timeout: 8_000 });
     // its songs: the usual rows, each with its menu, on top of everything (9 Dec: at 800 wide the sections under the hero drew over its sheet)
     const more = mid.locator('ol.tracks li.track button[aria-label^="More for"]').first();
     await expect(more).toBeVisible({ timeout: 10_000 });
@@ -62,7 +62,7 @@ for (const [w, h] of [[1920, 1080], [800, 900]] as const) {
     // all of it is on the screen, to its last row, once it has opened
     await expect.poll(() => menu.evaluate((m) => { const r = m.getBoundingClientRect(); return r.width > 200 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; }), { timeout: 5_000 }).toBe(true);
     // Shuffle plays the pick (the menu's sheet can cover the button at this width, so the click goes to it directly)
-    await mid.locator('.htri-acts .ocap-act', { hasText: 'Shuffle' }).dispatchEvent('click');
+    await page.locator('.htri-acts .ocap-act:visible', { hasText: 'Shuffle' }).dispatchEvent('click');
     await expect(page.locator('.np, .player-bar, [data-np-bar]').first()).toBeVisible({ timeout: 15_000 });
   });
 }

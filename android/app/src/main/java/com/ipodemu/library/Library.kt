@@ -790,6 +790,12 @@ class Library(ctx: Context, val art: ArtCache) {
         mergeJellyfin(); mergePlex(); mergeNas(); checkLidarr(); checkSlskd(); checkFileMover()
     }
 
+    private var jfFirst: kotlinx.coroutines.Job? = null; private var jfFirstFor: Pair<String, String>? = null
+    /** The first load on this server went wrong and is being tried again ([FirstSongs]). */
+    @Volatile var firstLoadFailed = false; private set
+    /** The server has sent its song list once since the app started. */
+    val jellyfinAnswered: Boolean get() = jfSync.fullPasses + jfSync.deltaPasses > 0
+
     /**
      * The "General Music Player" behaviour: whatever's on screen (local files, or a Sync-mode
      * iPod) quietly also gets Jellyfin's tracks folded in when a Jellyfin server is configured --
@@ -804,15 +810,27 @@ class Library(ctx: Context, val art: ArtCache) {
         val key = prefs.jellyfinApiKey
         if (url.isBlank() || key.isBlank()) return
         startJfPoll()
-        scope.launch {
-            try {
+        // with nothing to show yet one asker is enough: it goes on until the first songs are in
+        if (jfIndex.size == 0) { if (jfFirst?.isActive == true && jfFirstFor == url to key) return; firstLoadFailed = false }
+        jfFirstFor = url to key
+        jfFirst = scope.launch {
+            var failures = 0
+            while (true) try {
                 savedGate.waitForSaved()
                 // the first pass on this server pages through everything (at Background priority); later ones ask only for what changed since
                 jfSync.sync()
                 lastJfSyncAt = System.currentTimeMillis()
                 // reached the server: Connected, also when nothing had changed (Settings said "Not connected" over 11,680 songs, owner 2 Nov)
-                if (!jellyfinConnected) { jellyfinConnected = true; notifyChange() }
-            } catch (_: Exception) { /* offline or unreachable -- keep showing what's already there */ }
+                if (!jellyfinConnected || firstLoadFailed) { jellyfinConnected = true; firstLoadFailed = false; notifyChange() }
+                break
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                // offline or unreachable: what is there stays on screen. With no song at all yet it is tried again soon (3w6), for this sign-in only
+                if (jfIndex.size > 0) break
+                if (!firstLoadFailed) { firstLoadFailed = true; notifyChange() }
+                kotlinx.coroutines.delay(FirstSongs.retryMs(++failures))
+                if (prefs.jellyfinUrl != url || prefs.jellyfinApiKey != key) break
+            }
         }
     }
 
@@ -862,6 +880,7 @@ class Library(ctx: Context, val art: ArtCache) {
                 lastJfSyncAt = System.currentTimeMillis()
             } catch (e: Exception) {
                 jellyfinStatus = "Could not connect: ${e.message}"; jellyfinConnected = false
+                if (jfIndex.size == 0) mergeJellyfin()   // signed in, but the first songs did not come: that is tried again
             } finally {
                 jellyfinConnecting = false; notifyChange()
             }

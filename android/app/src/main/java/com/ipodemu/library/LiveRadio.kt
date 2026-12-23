@@ -130,6 +130,9 @@ object LiveRadio {
     /** The address played: this player's own name ([key]) goes with it, so the server can say what this phone hears, not what another device of the account does. */
     fun streamUrl(path: String, key: String): String = if (idOf(path) == null || '?' in path) path else "$path?p=$key"
 
+    /** The same address, telling the server how many seconds of the last connection were heard: it goes on from there (2c9). Only through the server. */
+    fun streamFrom(url: String, atMs: Long): String = if (atMs <= 0 || idOf(url) == null) url else url + (if ('?' in url) "&" else "?") + "at=" + java.lang.String.format(java.util.Locale.ROOT, "%.2f", atMs / 1000.0)
+
     /** Stations the phone has listed this run, by id: the Info tab's Station section, and a station's own address when the server has forgotten it. */
     val known = java.util.concurrent.ConcurrentHashMap<String, Station>()
     fun remember(list: List<Station>) { for (x in list) known[x.id] = x }

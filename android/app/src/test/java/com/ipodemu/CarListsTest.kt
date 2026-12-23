@@ -52,4 +52,50 @@ class CarListsTest {
         assertEquals(100, BrowseTree.page(all, 0, 500).size); assertEquals("200", BrowseTree.page(all, 2, 100).first().id)
         assertEquals(50, BrowseTree.page(all, 2, 100).size); assertEquals(0, BrowseTree.page(all, 9, 100).size)
     }
+
+    @Test fun a_long_sync_does_not_keep_the_car_in_the_dark() {
+        var t = 1000L; val c = CarLists { t }
+        assertEquals(1000L, c.tellIn()); t += 900; assertEquals(1000L, c.tellIn())
+        t += 3600; assertEquals("five seconds after the first change at the latest", 500L, c.tellIn())
+        t += 5000; assertEquals(0L, c.tellIn()); c.telling(); assertEquals(1000L, c.tellIn()); c.close()
+    }
+    @Test fun lists_waiting_for_the_library_leave_the_other_taps_free() {
+        val c = CarLists(); val hold = CountDownLatch(1); val answered = CountDownLatch(1)
+        repeat(6) { c.waiting.execute { hold.await() } }; c.radio.execute { hold.await() }
+        c.answers.execute { answered.countDown() }
+        assertTrue(answered.await(2, TimeUnit.SECONDS)); hold.countDown(); c.close()
+    }
+    @Test fun a_search_is_made_once_for_the_count_and_the_answer() {
+        var made = 0; val c = CarLists { 0L }
+        repeat(2) { c.all("search:blur") { made++; listOf(row("a")) } }; assertEquals(1, made); c.close()
+    }
+    @Test fun a_list_that_changes_while_it_is_read_is_read_again() {
+        var n = 0
+        assertEquals("ok", com.ipodemu.playback.steady { if (++n < 3) throw ConcurrentModificationException() else "ok" }); assertEquals(3, n)
+        try { com.ipodemu.playback.steady { throw IllegalStateException("real") }; org.junit.Assert.fail() } catch (e: IllegalStateException) { }
+    }
+    @Test fun the_newest_tap_wins() {
+        val p = com.ipodemu.playback.CarPicks(); val a = p.begin(); assertTrue(p.newest(a)); val b = p.begin()
+        assertFalse("the first one, loaded at last, does not play", p.newest(a)); assertTrue(p.newest(b))
+    }
+
+    private fun <T> web(wait: Long = 150, now: () -> Long = { 0L }, online: () -> Boolean = { true }, late: (String) -> Unit = {}) = com.ipodemu.playback.WebLists<T>(wait, 1000, online, now, late)
+    @Test fun a_slow_station_list_does_not_hold_the_tab_and_is_told_when_it_comes() {
+        val hold = CountDownLatch(1); val told = CountDownLatch(1); val w = web<String>(late = { told.countDown() })
+        val t0 = System.currentTimeMillis()
+        assertEquals(emptyList<String>(), w.get("popular") { hold.await(); listOf("Radio 1") }); assertTrue(System.currentTimeMillis() - t0 < 1500)
+        hold.countDown(); assertTrue(told.await(2, TimeUnit.SECONDS))
+        assertEquals(listOf("Radio 1"), w.get("popular") { error("not asked again") })
+    }
+    @Test fun an_old_list_is_given_at_once_and_fetched_behind_it() {
+        var t = 0L; val told = CountDownLatch(1); val w = web<String>(now = { t }, late = { told.countDown() })
+        assertEquals(listOf("a"), w.get("k") { listOf("a") }); t = 5000
+        val hold = CountDownLatch(1); assertEquals(listOf("a"), w.get("k") { hold.await(); listOf("b") }); hold.countDown()
+        assertTrue(told.await(2, TimeUnit.SECONDS)); assertEquals(listOf("b"), w.get("k") { error("fresh") })
+    }
+    @Test fun with_no_signal_the_web_is_not_asked_and_what_was_there_stays() {
+        var t = 0L; var on = true; val w = web<String>(now = { t }, online = { on })
+        w.get("k") { listOf("a") }; on = false; t = 5000
+        assertEquals(listOf("a"), w.get("k") { error("asked") }); assertEquals(emptyList<String>(), w.get("new") { error("asked") })
+    }
 }

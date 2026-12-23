@@ -51,7 +51,9 @@ for (const [list, link] of [['/albums', '/album/'], ['/artists', '/artist/']] as
     const sq = page.locator('.page-buttons .pb-sq');
     await expect(sq.first()).toBeVisible({ timeout: 20_000 });
     const looks = await sq.evaluateAll((els) => els.map((e) => {
-      const c = getComputedStyle(e), probe = document.createElement('i'); probe.style.background = 'color-mix(in srgb, var(--ink) 8%, transparent)'; e.parentElement!.append(probe);
+      const c = getComputedStyle(e), probe = document.createElement('i'); 
+      // (on the covers across the top of a wide window the box is darker, so its icon reads on any cover: 4a5)
+      probe.style.background = e.closest('.banded') ? 'color-mix(in srgb, var(--bg) 42%, color-mix(in srgb, var(--ink) 14%, transparent))' : 'color-mix(in srgb, var(--ink) 8%, transparent)'; e.parentElement!.append(probe);
       const want = getComputedStyle(probe).backgroundColor; probe.remove();
       return { faint: c.backgroundColor === want, image: c.backgroundImage, rim: c.borderTopWidth };
     }));

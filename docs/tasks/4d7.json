@@ -1,0 +1,54 @@
+{
+ "parts": [
+  {
+   "name": "The song menu is short: seven everyday rows, then More for this song",
+   "web": "4d7-song-menu.spec.ts at 320, 390, 900 and 1440: exactly seven rows and More; seen on the pictures",
+   "phone": "dj-helper walk 51325062315: seven rows and More, the rarer ones not in it"
+  },
+  {
+   "name": "Everything the long menu had is behind More, once, nothing lost",
+   "web": "4d7-song-menu.spec.ts lists every row; a fresh-eyes helper compared it with the old menu: nothing missing",
+   "phone": "SongMenuRowsTest.theRestIsAllThereOnceInOrder; the same helper compared both lists: nothing missing"
+  },
+  {
+   "name": "Beside it on a wide screen, a page of its own with a way back on a small one",
+   "web": "4d7-song-menu.spec.ts: beside the menu at 900 and 1440 and the menu moves less than 1 px, a page with a way back at 320 and 390",
+   "phone": "dj-helper walk 51325062315: Back goes from Song info to More to the short menu"
+  },
+  {
+   "name": "The stars are tapped in the row; a playlist's moves stand in one bar",
+   "web": "4d7-song-menu.spec.ts taps the 4th star on and off in the row; the To top, Up, Down, Remove bar seen on a playlist (after pictures)",
+   "phone": "dj-helper walk 51325062315 (stars in the row); SongMenuRowsTest.aPlaylistsOwnRowsStandInOneBar and aMoveThatCanDoNothingKeepsItsPlace"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "4d7-song-menu.spec.ts: very long names at 320 and 1440, opened while its row still slides in (it flew off the screen before); an unknown match and a service that is down have their own lines",
+   "phone": "song-menu walk 51438050672 and 51390958638: a very long name says itself whole and every row is whole; no connection: short menu, More and Fix the match (says MusicBrainz did not answer) all open"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "4d7-song-menu.spec.ts: whole on 320x568 with More in sight, 390, 900, 1440; nothing off the window",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "Measured the same way on the version before and after, 12 openings each: 17 ms before, 13 ms now; longest frame 18 ms both",
+   "phone": "Android's own clocks, 9 openings each on GitHub's emulator: first answer 28 ms with the old menu (walk 51435085716), 17 ms with the short one (51390958638); standing still after 1.1 s both"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Spotify's help: a song joins a playlist by menu, pick, then Done; here the pick is the last step and lists that have it are ticked. More their public pages do not say",
+   "phone": "Spotify's help: a song joins a playlist by menu, pick, then Done; here the pick is the last step and the playlists that have the song are ticked, as on the web. More their public pages do not say"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "Add to playlist ticks the playlists that have the song already, as the phone does; its own test in 4d7-song-menu.spec.ts",
+   "phone": "More for this song stands still under the rows, in sight as the menu opens: walk 51438050672 at 320 dp with text 1.3, 360 and 720 dp; it was below the edge there with nothing to say so"
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "Seven findings, all fixed: a low window showed half the menu, Rate at 320, the phone's Back closed all, the keyboard's focus; tests for each in 4d7-song-menu.spec.ts",
+   "phone": null
+  }
+ ]
+}

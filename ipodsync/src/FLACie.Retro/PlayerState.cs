@@ -352,6 +352,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
                 paused = !rd.RootElement.GetProperty("playing").GetBoolean();
                 if (rd.RootElement.GetProperty("t").GetDouble() is var t0 && t0 > 0) at = t0;
             }
+            // a station has no second to go back to: it is joined where it is now (asked for its 300th second, the browser waited for it in silence; 2c9)
+            if (tracks[Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1)] is var was && LiveRadio.IsLive(was)) at = 0;
             var contextId = r.TryGetProperty("x", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.String ? x.GetString() : null;
             await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, Context, contextId, keepOrder: true);
         }
@@ -368,7 +370,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (t is null) return;
         var djBefore = heardTrack;   // the song being left, for the DJ's line over a song reached by a skip
         FlushPlay();
-        if (connect is not null && !ReferenceEquals(connect.Host, this)) connect.Host = this; // this tab is the one playing now
+        connect?.PlaysOn(this, djAuto); // this tab is the one playing now
         // for the DJ: whether the player got here by itself (the last song ended), and whether the song before was skipped in its first 10 s
         var auto = djAuto; djAuto = false;
         var skipped = djSkip; djSkip = false;

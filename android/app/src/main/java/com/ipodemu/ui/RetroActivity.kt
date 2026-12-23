@@ -238,7 +238,11 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
         val id = fetchId.incrementAndGet().toString()
         Thread {
             fetches[id] = try {
-                val l = kotlinx.coroutines.runBlocking { app.lyrics.get(t) }?.shifted(app.lyrics.nudge(t))
+                val l = kotlinx.coroutines.runBlocking { app.lyrics.get(t) }?.let { own ->
+                    // asked once when nothing is known yet; offline the last answer stands
+                    if (app.lyrics.timing(t) == null) app.lyrics.refreshTiming(t, own)
+                    app.lyrics.shown(t, own)
+                }
                 if (l == null || l.lines.isEmpty()) "404\n" else "200\n" + JSONObject().apply {
                     put("src", l.source); put("synced", l.synced)
                     put("lines", JSONArray().apply { for (x in l.lines) put(JSONObject().put("ms", x.timeMs).put("t", x.text)) })

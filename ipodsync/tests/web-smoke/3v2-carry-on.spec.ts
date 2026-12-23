@@ -12,8 +12,8 @@ test('Devices: the moment picked last is the one that plays', async ({ page, req
   await report({ ...base, deviceId: 'carry-quick', device: 'Quick phone', title: 'Lantern 4', positionMs: 62_000, itemId: 's4', queue: ['s4'], index: 0 });
   await signIn(page);
   await page.goto('/devices');
-  const slow = page.locator('.dv-where section[aria-label="Slow phone"] .dv-carry').first(), quick = page.locator('.dv-where section[aria-label="Quick phone"] .dv-carry').first();
-  const status = page.locator('.dv-status');
+  const slow = page.locator('.dv-moment[data-device="Slow phone"]').first(), quick = page.locator('.dv-moment[data-device="Quick phone"]').first();
+  const status = page.locator('.toast');
   await expect(slow).toBeVisible();
   await page.waitForTimeout(1_000);
   // what the page is asked to play, by where it starts (the test's songs last 3 s: Autoplay is soon on another one)
@@ -23,9 +23,9 @@ test('Devices: the moment picked last is the one that plays', async ({ page, req
   await expect(status).toHaveText('Finding the songs…');
   await quick.click();
   await expect.poll(started).toContain(62);
+  await expect(status).toContainText('Carrying on: Lantern 4');
   await page.waitForTimeout(5_000);
   expect(await started()).not.toContain(61);
-  await expect(status).toContainText('Carrying on: Lantern 4');
   // on its own the slow one plays, and its three missing songs are asked for together (one after the other took 12 s)
   await slow.click();
   await expect.poll(started, { timeout: 9_000 }).toContain(61);

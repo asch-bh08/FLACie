@@ -3,20 +3,20 @@
    Performance rules: only transform and opacity move; nothing animates for ever; nothing moving has a blur or a drop-shadow. ==== */
 
 :root {
-  --j-ease: cubic-bezier(.2, .8, .2, 1);
+  --j-ease: var(--m-ease);
   --j-spring: cubic-bezier(.34, 1.56, .64, 1);
 }
 
 /* ---- pages come in: a short rise and fade when a page opens (once; Blazor puts the page's first element in afresh on each route). Only 'backwards':
    a transform left on the page after it ends would trap its menus under later parts of the page ---- */
 @keyframes j-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-main.content > :first-child { animation: j-in .32s var(--j-ease) backwards; }
-main.content > :nth-child(2) { animation: j-in .32s var(--j-ease) .04s backwards; }
-main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards; }
+main.content > :first-child { animation: j-in var(--m-page) var(--m-ease) backwards; }
+main.content > :nth-child(2) { animation: j-in var(--m-page) var(--m-ease) .04s backwards; }
+main.content > :nth-child(3) { animation: j-in var(--m-page) var(--m-ease) .08s backwards; }
 
 /* ---- rows and cards: they flow in as a list fills, a few at a time, then settle ---- */
 @keyframes j-row { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.tracks > li:nth-child(-n+12), .grid > .card:nth-child(-n+18), .q-item:nth-child(-n+10) { animation: j-row .28s var(--j-ease) backwards; }
+.tracks > li:nth-child(-n+12), .grid > .card:nth-child(-n+18), .q-item:nth-child(-n+10) { animation: j-row var(--m-page) var(--m-ease) backwards; }
 .tracks > li:nth-child(2), .grid > .card:nth-child(2), .q-item:nth-child(2) { animation-delay: .02s; }
 .tracks > li:nth-child(3), .grid > .card:nth-child(3), .q-item:nth-child(3) { animation-delay: .04s; }
 .tracks > li:nth-child(4), .grid > .card:nth-child(4), .q-item:nth-child(4) { animation-delay: .06s; }

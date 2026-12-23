@@ -77,9 +77,11 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     const nav = (to: string) => page.evaluate((u) => (window as any).Blazor.navigateTo(u), to);
     await nav(w >= 1200 ? '/' : '/songs');
     await page.waitForTimeout(1500);
+    // an account's first visit has the welcome card above the rows; whether an earlier test put it away is chance
+    if (w >= 1200) { const got = page.locator('.welcome').getByRole('button', { name: 'Got it' }); if (await got.count()) { await got.click(); await expect(page.locator('.welcome')).toHaveCount(0); } }
     await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
     const barH = (await page.locator('.player .bar').boundingBox())!.height;
-    // how far below the page's last thing the scroll can go, measured with the bar up and with it away; on a PC also Home's three columns and the
+    // how far below the page's last thing the scroll can go, measured with the bar up and with it away; on a PC also Home's rows and the
     // side menu's foot
     const room = () => page.evaluate(() => {
       const c = document.querySelector('.content') as HTMLElement;
@@ -100,7 +102,11 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     if (w >= 1200) {
       expect(up.railPad - away.railPad).toBeGreaterThanOrEqual(barH - 8);
       expect(up.tri).toBeGreaterThan(0);
-      expect(away.tri - up.tri).toBeGreaterThanOrEqual(barH - 8);
+      // (4a1, 22 Dec: Home's top has a height of its own, so that rows show under it; what the bar leaves goes to those rows: they are drawn where it stood)
+      expect(away.tri).toBeGreaterThanOrEqual(up.tri);
+      const rows = await page.evaluate((h) => [.2, .5, .8].map((k) => { const r = document.querySelector('.home-hero ~ .shelf .row-scroll')!.getBoundingClientRect(); return r.top < innerHeight - h * k && !!document.elementFromPoint(r.left + 60, innerHeight - h * k)?.closest('.home-hero ~ .shelf'); }), barH);
+      const there = await page.evaluate((h) => { const r = document.querySelector('.home-hero ~ .shelf .row-scroll')!.getBoundingClientRect(); return JSON.stringify({ row: [r.left, r.top, r.bottom].map(Math.round), scrolled: scrollY, at: [.2, .5, .8].map((k) => { const e = document.elementFromPoint(r.left + 60, innerHeight - h * k); return `${e?.tagName}.${e?.getAttribute('class')} in ${e?.closest('section, nav, header, main')?.className}`; }) }); }, barH);
+      expect(rows, `Home's rows are where the bar was: ${there}`).toEqual([true, true, true]);
     }
     // the bar itself keeps its height while folded (the fold looks as before)
     expect((await page.locator('.player .bar').evaluate((e) => (e as HTMLElement).offsetHeight))).toBeGreaterThan(barH - 2);

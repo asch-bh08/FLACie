@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +68,7 @@ const still = (name) => shot(path.join(SHOTS, name + '.png'));
 async function playCopy(title, want) {
   for (let attempt = 0; attempt < 2; attempt++) {
     tapNav('Library'); await sleep(1800);
-    { const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+    await openSongs();
     // back to the top of the list (it keeps its place from the last visit)
     for (let k = 0; k < 3; k++) { sh('input swipe 540 900 540 1900 250'); await sleep(500); }
     await sleep(800);

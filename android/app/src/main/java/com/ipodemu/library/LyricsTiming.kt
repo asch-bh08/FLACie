@@ -13,8 +13,12 @@ object LyricsTiming {
     /** Timed (a moving highlight) only when the song follows them: FLACie Web heard it and found hardly a line in time = plain words (3k3 / 3k6). */
     fun showTimed(synced: Boolean, serverSaysWrong: Boolean): Boolean = synced && !serverSaysWrong
 
+    /** Whether these words have times that can be moved by hand: not plain ones, and not lines the song was heard not to follow (they show as plain words, and
+     *  the web's menu has no "Lyrics timing" for them either; 23 Dec, 3z5). */
+    fun movable(l: Lyrics?, x: LyricsProvider.ServerTiming?): Boolean = l?.synced == true && (x?.lines != null || showTimed(true, x?.wrong == true))
+
     /** One press of "Lyrics early" / "Lyrics late". */
-    const val NUDGE_STEP_MS = 500L
+    const val NUDGE_STEP_MS = 100L
     /** The furthest a nudge goes either way. */
     const val NUDGE_MAX_MS = 10_000L
     /** Another version timed closer than this is the same timing. */
@@ -76,4 +80,22 @@ object LyricsTiming {
 
     /** Words only: lower case letters and digits. */
     private fun key(s: String) = buildString { for (c in s) if (c.isLetterOrDigit()) append(c.lowercaseChar()) }
+
+    /** The server's answer as it is kept beside the lyrics: a line of numbers (the first line's time says which copy of the lyrics it belongs to), then its lines. */
+    fun writeTiming(x: LyricsProvider.ServerTiming, own: List<LyricLine>): String =
+        "1\t${own.firstOrNull()?.timeMs ?: 0}\t${x.offsetMs}\t${x.wrong}\t${x.movedAt}\t${x.linedUp}\t${x.lines != null}" + x.lines.orEmpty().joinToString("") { "\n${it.timeMs}\t${it.text}" }
+
+    fun readTiming(s: String?, own: List<LyricLine>): LyricsProvider.ServerTiming? {
+        val rows = s?.split('\n') ?: return null
+        val h = rows[0].split('\t')
+        if (h.size != 7 || h[0] != "1" || h[1].toLongOrNull() != (own.firstOrNull()?.timeMs ?: 0L)) return null
+        val lines = if (h[6] == "true") rows.drop(1).mapNotNull { r -> r.substringBefore('\t').toLongOrNull()?.let { LyricLine(it, r.substringAfter('\t', "")) } } else null
+        return LyricsProvider.ServerTiming(h[2].toLongOrNull() ?: return null, h[3] == "true", lines, false, h[4].toLongOrNull() ?: 0L, h[5] == "true")
+    }
+
+    fun shown(l: Lyrics, x: LyricsProvider.ServerTiming?, nudge: Long): Lyrics = when {
+        x?.lines != null -> Lyrics(x.lines, true, l.source).shifted(nudge)
+        !showTimed(l.synced, x?.wrong == true) -> Lyrics(l.lines, false, l.source)
+        else -> l.shifted((x?.offsetMs ?: 0L) + nudge)
+    }
 }

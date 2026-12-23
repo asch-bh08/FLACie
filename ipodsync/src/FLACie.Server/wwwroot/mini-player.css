@@ -1,7 +1,7 @@
 /* F19: the mini player window (flacie-pip.js). Inlined into the window. Colours come from the cover (--np-accent, --ground set by flacie.npAccent). */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; color: #f4efe6; font: 14px 'Archivo', system-ui, sans-serif; overflow: hidden;
+body { margin: 0; color: #f4efe6; font: var(--k-type-body) 'Archivo', system-ui, sans-serif; overflow: hidden;
   background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--np-accent, #e8774f) 32%, transparent), transparent 70%), var(--ground, #12161a); }
 .mp { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .mp-art { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
@@ -27,7 +27,7 @@ body { margin: 0; color: #f4efe6; font: 14px 'Archivo', system-ui, sans-serif; o
 /* repeat one draws its own 1 (the repeat-one icon) */
 .mp-play { background: var(--np-accent, #f4efe6); color: var(--np-accent-fg, #12161a); width: 50px; height: 50px; }
 .mp-play:hover { background: var(--np-accent, #fff); filter: brightness(1.08); }
-.mp-next { margin: 0; text-align: center; font-size: 12px; color: #c9c2b6; white-space: normal; overflow-wrap: break-word; }
+.mp-next { margin: 0; text-align: center; font-size: var(--k-type-meta); color: #c9c2b6; white-space: normal; overflow-wrap: break-word; }
 /* wider than tall: one bar, the cover on the left */
 body.wide .mp { flex-direction: row; align-items: center; gap: 14px; padding: 10px 14px; }
 body.wide .mp-art { flex: 0 0 auto; height: 100%; }

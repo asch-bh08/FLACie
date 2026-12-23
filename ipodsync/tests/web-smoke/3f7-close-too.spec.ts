@@ -22,6 +22,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.locator('.pb-more > button').first().click();
     const menu = page.locator('.pb-menu'); await expect(menu).toBeVisible();
     expect(await menu.evaluate((e) => getComputedStyle(e).animationName)).not.toBe('none');
+    await menu.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));   // open: closed sooner it turns back the way it came (3f7-popups-fit, 23 Dec)
     await page.keyboard.press('Escape'); await expect(page.locator('.pb-menu:not(.m-ghost)')).toHaveCount(0);
     expect(await ghosts(page)).toMatch(/pb-menu.*m-pop-out/);
     await expect(page.locator('.m-ghost')).toHaveCount(0);   // nothing is left behind

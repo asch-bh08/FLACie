@@ -19,6 +19,7 @@ object KitIcons {
         "chevron-left" to Icon(listOf("M15 18l-6-6 6-6"), false),
         "chevron-right" to Icon(listOf("M9 18l6-6-6-6"), false),
         "chevron-up" to Icon(listOf("M18 15l-6-6-6 6"), false),
+        "clock" to Icon(listOf("M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0z", "M12 6.5V12l3.6 2.2"), false),
         "close" to Icon(listOf("M6 6l12 12M18 6 6 18"), false),
         "device" to Icon(listOf("M9 2h6a3 3 0 0 1 3 3v14a3 3 0 0 1 -3 3h-6a3 3 0 0 1 -3 -3v-14a3 3 0 0 1 3 -3z", "M9.5 4.5h5a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1z", "M9 16.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z"), false),
         "devices" to Icon(listOf("M7.5 2.5h9a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1 -2.5 2.5h-9a2.5 2.5 0 0 1 -2.5 -2.5v-14a2.5 2.5 0 0 1 2.5 -2.5z", "M9 15a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z", "M12 7h.01"), false),

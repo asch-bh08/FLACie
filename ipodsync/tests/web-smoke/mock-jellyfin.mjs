@@ -165,6 +165,8 @@ let phoneSession = false; const sessionAsks = [];
 const me = { Id: 'u1', Name: 'tester', Policy: { IsAdministrator: true } };
 // listener / pw: a normal user (not an administrator) with the same library, for the admin-only checks (ONE APP 1i)
 const listener = { Id: 'u2', Name: 'listener', Policy: { IsAdministrator: false } };
+// newcomer / pw: an account nothing has ever been played on, for what a page says then (4e2-devices-hard; no test may play a song as this one)
+const newcomer = { Id: 'u4', Name: 'newcomer', Policy: { IsAdministrator: false } };
 let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
 
 const json = (res, code, body) => {
@@ -206,6 +208,8 @@ http
     if (u.pathname === '/__jam') {
       // ?drop=listener&hold=ms: that person's line breaks, and a new one is refused for so long (3h2)
       if (u.searchParams.has('drop')) { const t = 'mock-token' + (u.searchParams.get('drop') === 'listener' ? '-listener' : ''); jamShut.set(t, Date.now() + Number(u.searchParams.get('hold') || 0)); for (const s of jamSocks.get(t) ?? []) s.destroy(); }
+      // a new start or an end: no group is left over from a run that broke off, and whoever was in one is told (the server remembers its Jams)
+      if (u.searchParams.has('on')) { for (const g of [...jamGroups.values()]) for (const o of [...g.people]) jamLeave(o.token); }
       if (u.searchParams.has('on')) { jamOn = u.searchParams.get('on') === '1'; jamLag = 0; } if (u.searchParams.has('lag')) jamLag = Number(u.searchParams.get('lag')) || 0; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ name: g.name, people: g.people.map((x) => x.name), at: Math.round(jamAt(g)), on: !!g.on })) }); }
     if (jamOn && u.pathname === '/GetUtcTime') { const at = new Date().toISOString(); return json(res, 200, { RequestReceptionTime: at, ResponseTransmissionTime: at }); }
     if (jamOn && u.pathname.startsWith('/SyncPlay/')) {
@@ -225,9 +229,10 @@ http
         else if (g && what === 'Ready' && !g.held) { if (g.on) jamPause(g); clearTimeout(g.soon); g.soon = setTimeout(() => jamPlay(g), 400); } }
       res.writeHead(204); return res.end();
     }
-    const asListener = (req.headers.authorization || '').includes('Token="mock-token-listener"');
+    const asNew = (req.headers.authorization || '').includes('Token="mock-token-newcomer"');
+    const asListener = asNew || (req.headers.authorization || '').includes('Token="mock-token-listener"');
     // the listener (u2) and "dropped" (u3) see the same library: their user paths are answered as the tester's
-    const p = u.pathname.replace(/^\/Users\/u[23](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
+    const p = u.pathname.replace(/^\/Users\/u[234](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });
     // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes them all away.
@@ -379,11 +384,12 @@ http
       // 'guessed': only 2-login.spec.ts signs in as this one, so the wrong passwords tried there hold nobody else up
       if (b.Username === 'guessed' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'guessed' }, AccessToken: 'mock-token' });
       if (b.Username === 'listener' && b.Pw === 'pw') return json(res, 200, { User: listener, AccessToken: 'mock-token-listener' });
+      if (b.Username === 'newcomer' && b.Pw === 'pw') return json(res, 200, { User: newcomer, AccessToken: 'mock-token-newcomer' });
       return b.Username === 'tester' && b.Pw === 'pw' ? json(res, 200, { User: me, AccessToken: 'mock-token' }) : json(res, 401, { error: 'bad' });
     }
     if (!(req.headers.authorization || '').includes('Token="mock-token"') && !asListener && !droppedAsks) return json(res, 401, {});
     if (p === '/QuickConnect/Initiate') return json(res, 401, {});
-    if (p === '/Users/Me') return json(res, 200, asListener ? listener : me);
+    if (p === '/Users/Me') return json(res, 200, asNew ? newcomer : asListener ? listener : me);
     if (p.startsWith('/DisplayPreferences/')) {
       if (m !== 'POST' && prefsDelay > 0) await new Promise((r) => setTimeout(r, prefsDelay));
       if (m === 'POST') {

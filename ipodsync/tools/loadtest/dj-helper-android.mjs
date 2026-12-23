@@ -114,6 +114,11 @@ async function main() {
   // 5. closing it takes the light away
   check('it closes', await tapWord(/^Close the DJ helper$/)); await sleep(1500);
   check('closed: its button is back', texts().includes('Ask the DJ how'));
+  // 6. the lit button pressed: the light and the question box go, they lay over what it opened (23 Dec, 3z5)
+  const away = () => { const t = texts(); return !t.some((x) => /^Shown here:/.test(x)) && !t.includes('Close the DJ helper'); };
+  check('asked for a playlist again', await ask('how do I make a playlist')); await sleep(3500);
+  { const lit = (dump() ?? []).find((y) => label(y) === 'Shown here: New playlist'); if (lit) tapAt(lit.cx, lit.cy); await sleep(1500); check('the lit button pressed: the light and the box are gone', !!lit && away(), texts().slice(0, 12).join(' | ')); }
+  key('KEYCODE_BACK'); await sleep(800);
 
   // 1o9 (owner, 15 Dec: "…"): a library song's menu has Make a version, and it opens the styles FLACie Web offers
   key('KEYCODE_BACK'); await sleep(1000);
@@ -122,12 +127,42 @@ async function main() {
     for (let i = 0; i < 6 && !songs; i++) { v = dump() ?? []; songs = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (!songs) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
     if (songs) { tapNode(songs); await sleep(2500); }
     v = dump() ?? []; const more = v.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800); if (more) { tapNode(more); await sleep(2000); }
+    // 4d7 (23 Dec): the menu is short, the rest is behind More for this song, and the phone's Back goes one step, not all the way out
+    const opened = async () => { const w = texts(); return { w, has: (re) => w.some((y) => re.test(y)) }; };
+    let m = await opened(); step('4-song-menu');
+    check('4d7: the short menu has its seven rows and More', [/^Play next$/, /^Add to queue$/, /^Liked?$/, /^Add to playlist$/, /^Go to artist$/, /^Go to album$/, /^Share$/, /^More for this song$/].every((re) => m.has(re)), m.w.slice(0, 20).join(' | '));
+    check('4d7: the rarer ones are not in it', !m.has(/^Song info$|^Make a version|^Not for me/));
+    check('4d7: More opens', await tapWord(/^More for this song$/)); await sleep(1500); m = await opened(); step('4-song-menu-more');
+    check('4d7: the rest is there', [/^Start a radio/, /^Rate$/, /^Not for me$/, /^Song info$/].every((re) => m.has(re)), m.w.slice(0, 24).join(' | '));
+    { const s4 = (dump() ?? []).find((y) => y.desc === '4 stars'); check('4d7: the stars are in the row', !!s4); if (s4) { tapNode(s4); await sleep(700); } }
+    check('4d7: Song info opens', await tapWord(/^Song info$/)); await sleep(1500); step('4-song-menu-info'); m = await opened(); check('4d7: Song info has the values, not only their names', m.has(/^Length$/) && m.has(/^\d+:\d\d$/), m.w.slice(0, 14).join(' | '));
+    key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | '));
+    key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back again returns to the short menu', m.has(/^More for this song$/) && m.has(/^Play next$/), m.w.slice(0, 12).join(' | '));
+    await tapWord(/^More for this song$/); await sleep(1500);
+    // Fix the match looks something up first: Back while it does, or after, is still one step (23 Dec)
+    if (m && await tapWord(/^Fix the match$/)) { await sleep(2500); step('4-song-menu-match'); key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back from Fix the match returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | ')); }
     let mk = null;
     for (let i = 0; i < 5 && !mk; i++) { v = dump() ?? []; mk = v.find((x) => /^Make a version/.test(label(x))); if (!mk) { sh('input swipe 540 1900 540 900 400'); await sleep(900); } }
     check('1o9: a song\'s menu has Make a version', !!mk);
     if (mk) { tapNode(mk); await sleep(3500); }
     v = dump() ?? []; step('4-make-a-version');
     check('1o9: it opens the styles (Bass boosted, Sped up ...)', v.some((x) => /^Bass boosted/.test(label(x))) && v.some((x) => /^Sped up/.test(label(x))), v.map(label).filter(Boolean).slice(0, 14).join(' | ')); }
+  // 3z5: a song that just started, its words never opened: where is the lyrics timing? In More, and it is there
+  key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1200);
+  { let v = dump() ?? []; if (!v.some((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800)) { const lib = v.find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); }
+      for (let i = 0; i < 6; i++) { v = dump() ?? []; const n = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (n) { tapNode(n); await sleep(2500); break; } sh('input swipe 540 1500 540 800 400'); await sleep(900); } v = dump() ?? []; }
+    const song = v.find((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800); if (song) { tapNode(song); await sleep(5000); }
+    check('3z5: a song plays', hear().playing); check('3z5: asked where the lyrics timing is', await ask('where is the lyrics timing')); await sleep(4000); step('5-lyrics-timing');
+    const u2 = dump() ?? [], lit = u2.find((y) => label(y) === 'Shown here: More: Lyrics timing');
+    check('3z5: the DJ says it, More is lit', !!lit && u2.some((y) => /^Lyrics timing is in Now Playing's More/.test(label(y))), u2.map(label).filter(Boolean).slice(0, 20).join(' | '));
+    if (lit) { tapAt(lit.cx, lit.cy); await sleep(2000); } step('6-lyrics-timing-more');
+    check('3z5: the menu has Lyrics timing, nothing over it', texts().includes('Lyrics timing') && away(), texts().slice(0, 25).join(' | ')); }
+  // the shortest screens have no row of buttons: More is beside the heart, and it is lit there (FLACie closed while the size changes: GitHub's emulator stops otherwise)
+  const usual = () => { sh('wm size reset; wm density reset', { quiet: true }); }; process.on('exit', usual);
+  sh(`am force-stop ${PKG}`); sh('wm size 720x1000'); sh('wm density 320'); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000);
+  { check('3z5: 360 x 500 dp, asked where the lyrics timing is', await ask('where is the lyrics timing'), texts().slice(0, 20).join(' | ')); await sleep(4000); step('7-short');
+    const v = dump() ?? [], lit = v.find((y) => label(y) === 'Shown here: More: Lyrics timing'), more = v.find((y) => label(y) === 'More options'); check('3z5: 360 x 500 dp, More beside the heart is lit', !!lit && !!more && Math.abs(lit.cx - more.cx) < 12 && Math.abs(lit.cy - more.cy) < 12, v.map(label).filter(Boolean).slice(0, 25).join(' | ')); }
+  sh(`am force-stop ${PKG}`); usual();
   const failed = results.filter((x) => !x).length; console.log(`dj-helper: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);
 }

@@ -174,8 +174,42 @@ public static class LyricsSync
     static List<string> Words(string s) => s.Split([' ', '\t', '-', '/', ',', '.', '!', '?', ';', ':', '"', '(', ')', '[', ']'], StringSplitOptions.RemoveEmptyEntries)
         .Select(Key).Where(w => w.Length > 0).ToList();
 
+    static readonly (string Code, string[] Words)[] Common =
+    [
+        ("en", ["the", "and", "you", "my", "i'm", "it's", "of", "to", "is", "your", "that", "with", "for", "this", "don't"]),
+        ("de", ["ich", "und", "nicht", "du", "das", "der", "ist", "mich", "dich", "ein", "wir", "mir", "auf", "mit", "wenn"]),
+        ("nl", ["ik", "het", "niet", "een", "van", "je", "jij", "mij", "dat", "en", "voor", "maar", "wij", "naar", "ook"]),
+        ("fr", ["je", "et", "les", "pas", "tu", "est", "une", "dans", "pour", "moi", "que", "toi", "qui", "mais", "c'est"]),
+        ("es", ["que", "el", "los", "no", "te", "mi", "por", "una", "y", "con", "tu", "como", "pero", "yo", "para"]),
+        ("it", ["che", "non", "di", "il", "per", "sono", "ma", "mi", "ti", "una", "come", "io", "della", "gli", "questo"]),
+        ("pt", ["que", "eu", "não", "você", "uma", "com", "meu", "pra", "mais", "o", "e", "minha", "por", "os", "em"]),
+        ("sv", ["jag", "och", "det", "att", "är", "inte", "du", "som", "på", "min", "mig", "dig", "vi", "för", "har"]),
+    ];
+    /// <summary>What lyrics are written in, by their most common small words ("en", "de"...), or null when it isn't plain (3z5). The listener was always told
+    /// English, so a German song's lines were hardly ever found in it.</summary>
+    public static string? Language(IEnumerable<string> lines)
+    {
+        var words = lines.SelectMany(l => l.ToLowerInvariant().Replace('\u2019', '\'').Split([' ', ',', '.', '!', '?', '(', ')', '"', '-', ';', ':'], StringSplitOptions.RemoveEmptyEntries)).ToList();
+        var count = Common.Select(c => (c.Code, N: words.Count(c.Words.Contains))).OrderByDescending(c => c.N).ToList();
+        return count[0].N >= 4 && count[0].N * 2 >= count[1].N * 3 ? count[0].Code : null;
+    }
+
     /// <summary>A word as compared: lower case letters and digits, an apostrophe's ending dropped ("it's" = "its", "comin'" = "comin").</summary>
     public static string Key(string w) => new([.. w.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant)]);
+}
+
+public static class LyricsShown
+{
+    /// <summary>[l] as it is shown anywhere but on the lyrics page itself (the mini player, Retro): in this recording's own time, moved by the person's nudge;
+    /// plain words when the song doesn't follow them (3z5: these places left the timing out).</summary>
+    public static Lyrics? Shown(this ILyricsTiming? timing, UserSession s, Track t, Lyrics? l, long nudge)
+    {
+        if (l is not { Synced: true } || LiveRadio.IsLive(t)) return l;
+        var shift = nudge;
+        if (timing?.Wrong(t) == true) { if (timing.Fitted(s, t, l) is { Synced: true } fit) l = fit; else return l with { Synced = false }; }
+        else shift += timing?.OffsetFor(s, t, l, played: true) ?? 0;
+        return shift == 0 ? l : l with { Lines = [.. l.Lines.Select(x => x.TimeMs < 0 ? x : x with { TimeMs = Math.Max(0, x.TimeMs + shift) })], Words = null };
+    }
 }
 
 /// <summary>Works out and keeps how far each song's lyrics are off its recording (the server's LyricsSyncService); the web player and the phone show

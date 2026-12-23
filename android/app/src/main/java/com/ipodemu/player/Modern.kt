@@ -207,6 +207,15 @@ fun NavRail(nav: PlayerNav) {
     }
 }
 
+/** A tab's press; Search held asks the DJ (4d1, as on the web). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.tabPresses(t: Tab, src: MutableInteractionSource, onClick: () -> Unit): Modifier {
+    if (t != Tab.SEARCH) return clickable(src, null, onClick = onClick)
+    val touch = androidx.compose.ui.platform.LocalHapticFeedback.current
+    return combinedClickable(src, null, onLongClickLabel = "Ask the DJ", onLongClick = { touch.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); DjSpot.asked = true }, onClick = onClick)
+}
+
 @Composable
 private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current
@@ -215,7 +224,7 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boo
     val col = if (selected) sc.accent else Palette.dim
     // the chosen tab is ONE rounded square round its icon and its word together (owner, 30 Nov: "…", not a
     // pill behind the icon); it grows in (a spring, transform and alpha only) and the icon gives a small bounce as it is chosen
-    Box(modifier.lively().wheelTracked().clickable(src, null, onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.lively().wheelTracked().tabPresses(t, src, onClick).padding(horizontal = 2.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         val k = chosenAmount(selected, "tab")
         Box(Modifier.matchParentSize().graphicsLayer { scaleX = .85f + .15f * k; scaleY = .85f + .15f * k; alpha = k }.clip(RoundedCornerShape(14.dp)).background(sc.accent.copy(alpha = .16f)))
         Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(14.dp)))
@@ -242,6 +251,7 @@ fun LibraryHome(nav: PlayerNav) {
     val ud = app.userData
     ud.rev
     val since = rememberEntrance()
+    val pics = remember(LocalLibRev.current, ud.favorites.size, ud.recents.firstOrNull(), ud.downloads.size) { LibPics.of(app) }
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
             // design I: the serif heading, as on the web; a tab's root has no back button
@@ -256,16 +266,19 @@ fun LibraryHome(nav: PlayerNav) {
             item(key = "mine") {
                 val narrowLib = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
                 // the Offline tile opens Downloads: for administrators only (owner, 12 Dec, 0v); a phone with no server is its own administrator
-                LibTiles(since, 1, listOfNotNull(
-                    LibTile("Liked songs", Glyph.HEART_FILLED, com.ipodemu.library.offline.OfflineMath.songs(ud.favorites.size)) { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
-                    LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
+                // 4a3: Liked songs leads as a wide box of its own covers; without a heart yet it is a box in words
+                val liked: () -> Unit = { nav.push(Screen.Detail(DetailKind.FAVORITES)) }
+                if (pics.liked.isNotEmpty()) LikedBand(pics.liked, ud.favorites.size, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).helpSpot("favorites").lively().entranceRise(since, 1), liked)
+                LibTiles(since, 2, listOfNotNull(
+                    if (pics.liked.isNotEmpty()) null else LibTile("Liked songs", Glyph.HEART_FILLED, if (ud.favorites.isEmpty()) "Give a song a heart" else com.ipodemu.library.offline.OfflineMath.songs(ud.favorites.size), onClick = liked),
+                    LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) }.pic(pics.recent),
                     // listening with others (2h0, pick B): the invites waiting, a jam, live stations; a red dot while an invite waits
-                    LibTile("Mixes", Glyph.NOTE, LibMore.MIXES) { nav.push(Screen.HomeAll(HomeAll.MIXES)) },
+                    LibTile("Mixes", Glyph.NOTE, LibMore.MIXES) { nav.push(Screen.HomeAll(HomeAll.MIXES)) }.pic(pics.mixes),
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
                     // a narrow phone (an S22, 360) has ~94 dp for the words: "Offline / music" broke over two lines and its line ran to four (sweep 5 Dec)
                     if (!OfflineTile.shown(app.ui.isAdmin, app.offline.doneCount, app.offline.pendingCount, app.prefs.offlineAutoFavorites)) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)) { nav.push(Screen.Downloads) }
                     else LibTile("Offline music", Glyph.DOWNLOADED, "${com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)}, play without signal") { nav.push(Screen.Downloads) },
-                    LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
+                    LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }.pic(pics.new),
                     // it was only in the profile menu (3r8); Radio has its own part below
                     if (app.prefs.accountKind.isEmpty()) null else LibTile("Import music", Glyph.IMPORT, LibMore.IMPORT) { app.ui.importOpen = true },
                 ))
@@ -285,7 +298,7 @@ fun LibraryHome(nav: PlayerNav) {
             if (lists.isEmpty()) item(key = "pl-none") {
                 Small("None yet. Make one here, tick songs in any list, or save what is playing from Up next.", Modifier.padding(horizontal = 16.dp), maxLines = 3)
             }
-            if (lists.isNotEmpty()) item(key = "pl-row") { PlaylistShelf(nav, lists, since) }
+            if (lists.isNotEmpty()) item(key = "pl-row") { if (lists.size > 2) LeadShelf(nav, lists, since) else PlaylistShelf(nav, lists, since) }
             if (groups.shared.isNotEmpty()) {
                 item(key = "sw-head") { SharedWithYouHead(groups.shared.size, Modifier.entranceRise(since, 7).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) }
                 item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since, shared = true) }
@@ -315,10 +328,10 @@ fun LibraryHome(nav: PlayerNav) {
             item(key = "browse-head") { Section("Browse", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "browse") {
                 LibTiles(since, 10, listOf(
-                    LibTile("Artists", Glyph.ARTIST, "${lib.artists().size}") { nav.push(Screen.Lib(LibKind.ARTISTS)) },
-                    LibTile("Albums", Glyph.ALBUM, "${lib.albums().size}") { nav.push(Screen.Lib(LibKind.ALBUMS)) },
-                    LibTile("Songs", Glyph.NOTE, "${lib.songs().size}") { nav.push(Screen.Lib(LibKind.SONGS)) },
-                    LibTile("Genres", Glyph.STAR, "${lib.genres().size}") { nav.push(Screen.Lib(LibKind.GENRES)) },
+                    LibTile("Artists", Glyph.ARTIST, "${lib.artists().size}") { nav.push(Screen.Lib(LibKind.ARTISTS)) }.pic(pics.artists, round = true),
+                    LibTile("Albums", Glyph.ALBUM, "${lib.albums().size}") { nav.push(Screen.Lib(LibKind.ALBUMS)) }.pic(pics.albums),
+                    LibTile("Songs", Glyph.NOTE, "${lib.songs().size}") { nav.push(Screen.Lib(LibKind.SONGS)) }.pic(pics.songs),
+                    LibTile("Genres", Glyph.STAR, "${lib.genres().size}") { nav.push(Screen.Lib(LibKind.GENRES)) }.pic(pics.genres),
                 ))
             }
             // where the songs come from, as tiles of their own under Browse (owner, 5 Dec: the Jellyfin / Plex / NAS buttons back, Songs kept): each opens
@@ -338,18 +351,24 @@ fun LibraryHome(nav: PlayerNav) {
     }
 }
 
-private class LibTile(val title: String, val glyph: Glyph, val sub: String, val dot: Boolean = false, val onClick: () -> Unit)
+private class LibTile(val title: String, val glyph: Glyph, val sub: String, val dot: Boolean = false, val onClick: () -> Unit) {
+    var art: String? = null; var round = false
+    /** 4a3: a real cover where the icon was; without one the icon stays. */
+    fun pic(key: String?, round: Boolean = false) = apply { art = key; this.round = round }
+}
 
-/** Tiles two to a row (the Library tab, and the web's /library): a kit card with a glyph in the accent, the name in Body, a Small line under it; one tap opens it.
+/** Tiles two to a row, four on a wide screen, and every row full (the Library tab, and the web's /library): a kit card with a glyph in the accent, the name in Body, a Small line under it; one tap opens it.
  *  They fly into their grid one after another as the tab opens ([since], from the [first]th place of its stagger). */
 @Composable
 private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rCard)
     val rowH = kitSizes().row
-    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
+    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp; val narrow = screenW < 400
+    val split = LibLook.rows(tiles.size, LibLook.most(screenW.toFloat())); var from = 0
+    val rows = split.map { n -> tiles.subList(from, from + n).also { from += n } }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for ((r, row) in tiles.chunked(2).withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for ((r, row) in rows.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((c, t) in row.withIndex()) Row(
                 // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
                 Modifier.weight(1f).then(if (t.title == "Liked songs") Modifier.helpSpot("favorites") else Modifier).lively().entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
@@ -357,7 +376,8 @@ private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
                     .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent)
+                if (t.art != null) ArtImage(t.art, Modifier.size(if (narrow) 42.dp else 48.dp), thumb = true, corner = 12.dp, circle = t.round)
+                else Box(Modifier.size(if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent)
                     // a red dot while something waits there (Together: an invite)
                     if (t.dot) Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF3B4E)).semantics { contentDescription = "Something waiting" })
                 }
@@ -366,7 +386,6 @@ private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
                     Small(t.sub, maxLines = 2)
                 }
             }
-            if (row.size == 1) Box(Modifier.weight(1f))
         }
     }
 }
@@ -446,7 +465,7 @@ object LibMore {
     const val MADE = "Not live: endless songs like ones you pick"
     const val JAMS = "Listen at the same time with friends"
     const val DEVICES = "Move the music between phone, PC and speakers"
-    const val MIXES = "Made for you each day"
+    const val MIXES = "New each day"
     const val TEST = "Check your headphones and speakers"
     const val RETRO = "Play on a classic iPod, a boombox or a desk"
 }

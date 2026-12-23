@@ -2,6 +2,7 @@ package com.ipodemu.player
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +27,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -43,6 +46,9 @@ object HomeCoverPlan {
      *  top), wherever the layout puts it. On a wide screen the words stand beside the cover, so there the screen's height counts. */
     fun height(widthDp: Float, heightDp: Float, coverFoot: Float?): Float =
         if (coverFoot == null || widthDp >= 600f) height(widthDp, heightDp) else (coverFoot + widthDp * .35f).coerceIn(300f, maxOf(300f, heightDp * .9f))
+
+    /** How tall it is behind the top of a list page (Liked songs, 4e0): the web's .page-cover, gone under the first few songs. */
+    fun pageHeight(widthDp: Float, heightDp: Float): Float = if (widthDp >= 600f) (heightDp * .78f).coerceIn(420f, 760f) else (widthDp * 1.12f).coerceIn(380f, 560f)
 
     /** How much of the picture is left, from its top (0) to its foot (1): the web's mask. It ends at nothing, so there is no line. */
     val FADE = listOf(0f to 1f, .30f to 1f, .46f to .8f, .68f to .4f, .86f to .13f, .985f to 0f, 1f to 0f)
@@ -85,14 +91,41 @@ internal fun HomeCover(artKey: String?, list: LazyListState) {
     val height = with(dens) { bar.toDp() } + HomeCoverPlan.height(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat(), foot).dp
     val page = Palette.bg
     val shade = remember(page) { Brush.verticalGradient(0f to page.copy(alpha = .62f), .26f to page.copy(alpha = .36f), 1f to page.copy(alpha = .5f)) }
-    val fade = remember { Brush.verticalGradient(*HomeCoverPlan.FADE.map { (at, a) -> at to Color.Black.copy(alpha = a) }.toTypedArray()) }
-    Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(height).graphicsLayer {
+    FadedCover(artKey, height, shade) {
         val seen = list.layoutInfo.visibleItemsInfo
         val hero = seen.firstOrNull { it.key == "hero" }?.offset; val dial = seen.firstOrNull { it.key == "infinity" }?.offset
         // (before the list's first layout the page is at its top)
         val top = if (seen.isEmpty()) 0 else HomeCoverPlan.top(hero, dial, gap)
         translationY = ((top ?: 0) - bar).toFloat(); alpha = if (top == null) 0f else 1f
-        compositingStrategy = CompositingStrategy.Offscreen
+    }
+}
+
+/**
+ * A list page's own cover behind its top, as Home's, and its colour running on down the page under the songs (Liked songs and Devices, 23 Dec, 4e0 4e1 4e2; the web's
+ * .page-cover). [gone]: how far the page has scrolled, in px, so the picture goes away with it; null once its head is out of sight.
+ */
+@Composable
+internal fun PageCover(artKey: String?, colour: Color, gone: () -> Int?) {
+    if (artKey == null) return
+    val dens = LocalDensity.current; val conf = LocalConfiguration.current
+    val bar = WindowInsets.statusBars.getTop(dens)
+    val page = Palette.bg
+    val place: GraphicsLayerScope.() -> Unit = {
+        val y = gone(); translationY = -(bar + (y ?: 0)).toFloat(); alpha = if (y == null) 0f else 1f
+    }
+    val glow = remember(colour) { Brush.verticalGradient(0f to colour.copy(alpha = .30f), .6f to colour.copy(alpha = .14f), 1f to colour.copy(alpha = 0f)) }
+    Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height((conf.screenHeightDp * 1.3f).dp).graphicsLayer(place).background(glow))
+    // (one even shade: the page's words and buttons stand anywhere on it, and read on a white cover too)
+    val shade = remember(page) { Brush.verticalGradient(0f to page.copy(alpha = .66f), 1f to page.copy(alpha = .60f)) }
+    FadedCover(artKey, with(dens) { bar.toDp() } + HomeCoverPlan.pageHeight(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat()).dp, shade, place)
+}
+
+/** The picture itself, edge to edge, going out bit by bit until nothing is left of it; [place] moves its layer. */
+@Composable
+private fun FadedCover(artKey: String?, height: Dp, shade: Brush, place: GraphicsLayerScope.() -> Unit) {
+    val fade = remember { Brush.verticalGradient(*HomeCoverPlan.FADE.map { (at, a) -> at to Color.Black.copy(alpha = a) }.toTypedArray()) }
+    Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(height).graphicsLayer {
+        place(); compositingStrategy = CompositingStrategy.Offscreen
     }.drawWithContent {
         // The picture stops a few pixels before the layer does, where the fade has already reached nothing: its very last row escaped the fade and stood
         // there as a hairline, on two emulators (23 Dec).

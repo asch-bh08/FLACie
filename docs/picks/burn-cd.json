@@ -1,0 +1,33 @@
+{
+ "id": "burn-cd",
+ "item": "4e6",
+ "title": "Burn a CD",
+ "question": "Which page for burning a CD? All four do the same: favourites or a playlist, the years, one disc or two, leave a song out. Try 1 disc and 2 discs.",
+ "options": [
+  {
+   "key": "A",
+   "name": "The disc fills up",
+   "what": "A real disc on top: every slice is a song, and you see at once how full it is. The songs are the list under it.",
+   "mockup": "docs/mockups/burn-cd/a.html"
+  },
+  {
+   "key": "B",
+   "name": "List first",
+   "what": "The songs are the page. One slim bar with the time and the button stays on top while you scroll.",
+   "mockup": "docs/mockups/burn-cd/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The CD case",
+   "what": "The case as it would lie in the car: a cover made from your albums, the song list on the back.",
+   "mockup": "docs/mockups/burn-cd/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Three steps",
+   "what": "Which songs, how many discs, burn it. One step open at a time, its answer stays on the line.",
+   "mockup": "docs/mockups/burn-cd/d.html"
+  }
+ ],
+ "recommend": "A"
+}

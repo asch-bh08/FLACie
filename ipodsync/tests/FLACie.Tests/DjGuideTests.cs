@@ -31,6 +31,10 @@ public class DjGuideTests
     [InlineData("where is the equaliser", "nowplaying", "more")]
     [InlineData("play this faster", "nowplaying", "more")]
     [InlineData("play music on the tv", "devices", "devices")]
+    [InlineData("where is the lyrics timing", "nowplaying", "more")]   // 23 Dec, 3z5
+    [InlineData("the words are too early", "nowplaying", "more")]
+    [InlineData("fix the sync of the lyrics", "nowplaying", "more")]
+    [InlineData("turn the lyrics off", "nowplaying", "lyrics")]
     public void An_ask_goes_to_its_page_and_button(string ask, string page, string spot)
     {
         var g = DjGuide.Find(ask);

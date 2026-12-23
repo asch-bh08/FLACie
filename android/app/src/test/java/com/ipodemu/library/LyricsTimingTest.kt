@@ -42,17 +42,45 @@ class LyricsTimingTest {
         assertFalse(LyricsTiming.runsPastEnd(l(single), 0))
     }
 
-    @Test fun aNudgeMovesHalfASecondAndStopsAtTen() {
-        assertEquals(500L, LyricsTiming.step(0, lyricsEarly = true))
-        assertEquals(-500L, LyricsTiming.step(0, lyricsEarly = false))
+    @Test fun aNudgeMovesATenthOfASecondAndStopsAtTen() {
+        assertEquals(100L, LyricsTiming.step(0, lyricsEarly = true))
+        assertEquals(-100L, LyricsTiming.step(0, lyricsEarly = false))
         assertEquals(10_000L, LyricsTiming.step(10_000, lyricsEarly = true))
         assertEquals("1.5 s later", LyricsTiming.describe(1500))
         assertEquals("0.5 s earlier", LyricsTiming.describe(-500))
         assertEquals("", LyricsTiming.describe(0))
     }
 
+    @Test fun onlyWordsWithTimesTheSongFollowsCanBeMoved() {
+        val synced = Lyrics(listOf(LyricLine(1000, "one")), true, "x"); val plain = Lyrics(listOf(LyricLine(-1, "one")), false, "x")
+        fun said(wrong: Boolean, lines: List<LyricLine>?) = LyricsProvider.ServerTiming(0, wrong, lines, false, 0)
+        assertTrue(LyricsTiming.movable(synced, null)); assertTrue(LyricsTiming.movable(synced, said(false, null)))
+        assertFalse(LyricsTiming.movable(synced, said(true, null)))                          // heard, and it follows none of them: plain words
+        assertTrue(LyricsTiming.movable(synced, said(false, listOf(LyricLine(7000, "one")))))   // put where they are sung, stretch by stretch
+        assertFalse(LyricsTiming.movable(plain, null)); assertFalse(LyricsTiming.movable(null, null))
+    }
+
+    @Test fun noConnectionIsNotNoLyrics() {
+        assertTrue(LyricsProvider.answered(200)); assertTrue(LyricsProvider.answered(404))
+        for (busy in listOf(408, 429, 500, 503)) assertFalse(LyricsProvider.answered(busy))
+        assertFalse(LyricsProvider.believed(found = false, unanswered = true))   // looked for again next time, not in a week
+        assertTrue(LyricsProvider.believed(found = false, unanswered = false)); assertTrue(LyricsProvider.believed(found = true, unanswered = true))
+    }
+
     @Test fun otherTimingsSurviveTheCacheFile() {
         assertEquals(listOf(1500L, -200L), LyricsTiming.read(LyricsTiming.write(listOf(1500L, -200L))))
         assertTrue(LyricsTiming.read("").isEmpty())
+    }
+
+    @Test fun theServersAnswerIsKeptAndShownWithoutIt() {
+        val own = Lyrics(listOf(LyricLine(1000, "one"), LyricLine(5000, "two")), true, "x")
+        val moved = LyricsTiming.readTiming(LyricsTiming.writeTiming(LyricsProvider.ServerTiming(1200, false, null, true, 77, true), own.lines), own.lines)!!
+        assertEquals(77L, moved.movedAt); assertEquals(true, moved.linedUp)
+        assertEquals(listOf(2300L, 6300L), LyricsTiming.shown(own, moved, 100).lines.map { it.timeMs })
+        val fitted = LyricsTiming.readTiming(LyricsTiming.writeTiming(LyricsProvider.ServerTiming(0, false, listOf(LyricLine(7000, "one"), LyricLine(9000, "")), false, 0), own.lines), own.lines)
+        assertEquals(listOf(7000L to "one", 9000L to ""), LyricsTiming.shown(own, fitted, 0).lines.map { it.timeMs to it.text })
+        assertEquals(false, LyricsTiming.shown(own, LyricsProvider.ServerTiming(0, true, null, false, 0), 0).synced)
+        // another copy of the lyrics: the answer isn't about it
+        assertEquals(null, LyricsTiming.readTiming(LyricsTiming.writeTiming(moved, own.lines), listOf(LyricLine(3000, "one"))))
     }
 }

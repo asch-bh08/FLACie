@@ -25,6 +25,7 @@ test('Lyrics early and late move the words, are kept for the song, and Reset put
   await page.locator('.player button[aria-label^="Pause"]').first().click();   // (3 s songs: hold it here)
   await page.locator('.player .bar-song').click();
   await page.getByRole('tab', { name: 'Lyrics' }).click();
+  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.getByRole('menuitem', { name: /Lyrics timing/ }).click();   // out of the way until asked for (3z5)
   const early = page.getByTestId('lyrics-early'), late = page.getByTestId('lyrics-late'), now = page.locator('.ls-sync-now');
   await early.click();
   await expect(now).toContainText('later');
@@ -39,4 +40,18 @@ test('Lyrics early and late move the words, are kept for the song, and Reset put
   await expect(now).toHaveText(once);
   await page.locator('.ls-sync button', { hasText: 'Reset' }).click();
   await expect(page.locator('.ls-sync button', { hasText: 'Reset' })).toHaveCount(0);
+});
+
+// 23 Dec: a row that had moved and kept its last state (its movement over, but still listed by the browser) made the menu place itself for ever: the page froze
+test('a menu in a row whose movement is over opens, and the page goes on', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/songs');
+  const more = page.locator('.track button[aria-label^="More for"]').first(); await expect(more).toBeVisible();
+  await page.locator('.track').first().evaluate((row) => row.animate([{ transform: 'none' }, { transform: 'translate(12px, 6px)' }], { duration: 40, fill: 'forwards' }).finished.then(() => { }));
+  await more.click();
+  const item = page.getByRole('menuitem', { name: 'Add to playlist' }); await expect(item).toBeVisible();
+  const row = (await more.boundingBox())!, menu = (await page.locator('.song-sheet').first().boundingBox())!;
+  expect(Math.abs(menu.y - (row.y + row.height)), 'by its button').toBeLessThan(40);
+  await item.click(); await expect(item).toHaveAttribute('aria-expanded', 'true');
 });

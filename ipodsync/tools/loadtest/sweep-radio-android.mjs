@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, adb, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot as shot0 } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot as shot0, openSongs } from './adbui.mjs';
 // a screenshot that came back all black (the host GPU's screencap goes blank after a while; adbui only catches a tiny file): the emulator's own instead
 const shot = (f) => { shot0(f); try { const c = JSON.parse(String(execFileSync('python', ['-I', path.join(path.dirname(fileURLToPath(import.meta.url)), 'sweep-pixels.py'), 'at', f, 100, 600, 540, 1200, 900, 1800]))); if (c.every((x) => x[0] + x[1] + x[2] === 0)) adb(['emu', 'screenrecord', 'screenshot', path.resolve(f)], { quiet: true, timeout: 30000 }); } catch { } };
 
@@ -152,7 +152,7 @@ async function main() {
   const playing = () => mediaSession().state === 3;
   await sleep(15000);
   // a song first: the bar for a song, to set the radio's bar beside (S13)
-  await go('Library'); { const u = dump(); const c = u && find(u, /^Songs$/); if (c) { tapNode(c); await sleep(2500); } }
+  await go('Library'); await openSongs();
   { const u = await dumpSure(); const r = u.filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)[1]; if (r) tapAt(500, r.cy); }
   for (let i = 0; i < 60 && mediaSession().state !== 3; i++) await sleep(200);
   await sleep(2500);

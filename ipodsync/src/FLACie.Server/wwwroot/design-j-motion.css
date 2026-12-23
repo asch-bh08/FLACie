@@ -7,8 +7,6 @@
 
 :root {
   --m-spring: cubic-bezier(.34, 1.4, .64, 1);
-  --m-ease: cubic-bezier(.2, .8, .2, 1);
-  --m-out: cubic-bezier(.4, 0, 1, 1);
 }
 
 /* ---- page changes: the page you leave lifts away and fades while the new one fades in (the new page's own rise, design-j.css, plays inside it).
@@ -16,8 +14,8 @@
 :root.vt-page main.content { view-transition-name: m-page; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; animation-timing-function: var(--m-ease); }
 ::view-transition-group(m-page) { animation-duration: 0s; }
-::view-transition-old(m-page) { animation: m-page-out .18s var(--m-out) both; }
-::view-transition-new(m-page) { animation: m-page-in .3s var(--m-ease) .04s both; }
+::view-transition-old(m-page) { animation: m-page-out var(--m-quick) var(--m-out) both; }
+::view-transition-new(m-page) { animation: m-page-in var(--m-page) var(--m-ease) .04s both; }
 @keyframes m-page-out { to { opacity: 0; transform: translateY(-8px) scale(.992); } }
 @keyframes m-page-in { from { opacity: 0; } }
 
@@ -36,11 +34,11 @@
 /* ---- menus and pop-ups spring open from the button that opened them (motion.js sets --m-o to that point), a little past their size and back ---- */
 @keyframes m-pop { 0% { opacity: 0; transform: scale(.86); } 55% { opacity: 1; transform: scale(1.02); } 80% { transform: scale(.995); } 100% { opacity: 1; transform: none; } }
 @keyframes m-pop-out { to { opacity: 0; transform: scale(.94); } }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-pop .34s var(--m-ease) backwards; transform-origin: var(--m-o, top right); }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-pop var(--m-open) var(--m-ease) backwards; transform-origin: var(--m-o, top right); }
 /* the Sound pop-up the same way, out of the Sound button (3e8, owner: "…") */
-:root body .ls-volpill-pop { animation: m-pop .34s var(--m-ease) backwards; transform-origin: var(--m-o, bottom right); }
+:root body .ls-volpill-pop { animation: m-pop var(--m-open) var(--m-ease) backwards; transform-origin: var(--m-o, bottom right); }
 /* the copy left behind for a moment when one closes (motion.js): it shrinks a little and fades, and can not be clicked */
-:root body .m-ghost { animation: m-pop-out .16s var(--m-out) forwards; pointer-events: none; }
+:root body .m-ghost { animation: m-pop-out var(--m-quick) var(--m-out) forwards; pointer-events: none; }
 /* the Sound pop-up (shown by hovering) springs too */
 
 /* ---- the big tile grids (Albums, Artists) draw only the rows near the screen (flacie.js tileGrid): their tiles flow in when the page fills, as every grid's
@@ -49,7 +47,7 @@
 
 /* ---- tabs: the panel's content (Up next, Lyrics, Info) cross-fades when you change tab; Settings' and Search's sections too ---- */
 @keyframes m-fade { from { opacity: 0; transform: translateY(4px); } }
-.ls-panel > * { animation: m-fade .24s var(--m-ease) backwards; }
+.ls-panel > * { animation: m-fade var(--m-open) var(--m-ease) backwards; }
 /* the pill sliding between choices is a short-lived element motion.js puts in; the chosen button's own background waits under it */
 .m-seg-live { position: relative; isolation: isolate; }
 .m-pill { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; transform-origin: 0 0; }
@@ -99,7 +97,7 @@
   animation-delay: calc(var(--h, 0) * -1.3s); }
 .mood-tile { isolation: isolate; animation: a-rise .5s var(--m-spring) backwards; animation-delay: calc(var(--h, 0) * 55ms); }
 .mood-tile::before { z-index: 0; } .mood-tile::after { z-index: 3; }
-.artist-bubble { animation: m-pop .5s var(--m-ease) backwards; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
+.artist-bubble { animation: m-pop var(--m-open) var(--m-ease) backwards; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
 .artist-bubble { position: relative; }
 .artist-bubble.playing .cover { box-shadow: 0 0 0 3px var(--bg); }
 @keyframes a-turn { to { transform: rotate(1turn); } }
@@ -108,7 +106,7 @@
 @keyframes a-slide { from { opacity: 0; transform: translateY(14px); } }
 /* (rises, never grows or slides sideways: a full-width tile a touch bigger, or a row slid right, would make a phone's page wider than the screen while it plays) */
 @keyframes a-rise { from { opacity: 0; transform: translateY(18px); } }
-.home .shelf-head h2, .shelf-head h2 { animation: m-fade .4s var(--m-ease) backwards; }
+.home .shelf-head h2, .shelf-head h2 { animation: m-fade var(--m-open) var(--m-ease) backwards; }
 :root.pref-calm .mood-tile::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .mood-tile::after { display: none; }
@@ -342,10 +340,10 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 
 /* More motion (owner, 12 Nov: "…"). Transform and opacity only; each runs once, as the thing appears. */
 /* the player's Up next / Lyrics / Info: a switched tab slides in rather than snapping */
-.ls-panel > * { animation: m-fade .28s var(--m-ease) both; }
+.ls-panel > * { animation: m-fade var(--m-open) var(--m-ease) both; }
 /* rows of cards and song lists arrive one after another as a page opens (the first dozen; later ones are already off screen) */
-.row-scroll > .card, .grid > .card, .home-plgrid > *, .home-picklist > li, .mood-cards > * { animation: m-rise .42s var(--m-ease) both; }
-ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
+.row-scroll > .card, .grid > .card, .home-plgrid > *, .home-picklist > li, .mood-cards > * { animation: m-rise var(--m-page) var(--m-ease) both; }
+ol.tracks > li { animation: m-rise var(--m-page) var(--m-ease) both; }
 :is(.row-scroll > .card, .grid > .card, .home-plgrid > *, .home-picklist > li, .mood-cards > *, ol.tracks > li):nth-child(2) { animation-delay: .03s; }
 :is(.row-scroll > .card, .grid > .card, .home-plgrid > *, .home-picklist > li, .mood-cards > *, ol.tracks > li):nth-child(3) { animation-delay: .06s; }
 :is(.row-scroll > .card, .grid > .card, .home-plgrid > *, .home-picklist > li, .mood-cards > *, ol.tracks > li):nth-child(4) { animation-delay: .09s; }
@@ -384,7 +382,7 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
 .ver-toggle { flex: none; }
 .tracks .ver-rows { display: block; padding: 0 0 6px 56px; }
 .tracks .ver-list { margin: 0; padding: 0; border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
-.tracks .ver-list .track { animation: m-rise .3s var(--m-ease) both; }
+.tracks .ver-list .track { animation: m-rise var(--m-page) var(--m-ease) both; }
 /* Quick picks on a phone: the two big ones side by side (cover over the name), then one row per song */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .home-picklist, .home-split .home-picklist { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
@@ -420,6 +418,8 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
 .home-aura i:nth-child(2) { background: radial-gradient(closest-side, var(--tone, #24525a) 40%, transparent); }
 .home-aura i:nth-child(3) { background: radial-gradient(closest-side, var(--accent-2, var(--accent)) 40%, transparent); }
 body .at-home .rail { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg) 55%, transparent) !important; }
+/* on a phone's width the same menu is the bar at the foot, and all of Home scrolls under that one: a shelf's name ran through Search and Library (4a1, 23 Dec) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { body .app.at-home > .rail { background: var(--bg) !important; } }
 /* 2f0: the cards in a row only fade in as the row scrolls (they shrank and slid, so the row looked uneven: different sizes, odd gaps), and pointing
    at a song card lights its cover (the lift and the play button), not a box round the cover and its words */
 @supports (animation-timeline: view()) {

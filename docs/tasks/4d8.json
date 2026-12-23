@@ -1,0 +1,25 @@
+{
+ "parts": [
+  {
+   "name": "With the EQ on, the earbuds and meters read the song playing, hi-res too, never a second copy",
+   "web": "1o-ipod-desk-page 'one download: once the EQ is on, the earbuds and meters read the music itself', full run 51393731937 green",
+   "phone": "none: the ask is the web's iPod page and the web Home's opening time; the phone reads its own player, there is no second copy"
+  },
+  {
+   "name": "Why Home once took 1.0 s instead of 0.8, and a test that tells a slow machine from a slow Home",
+   "web": "1z-home-speed measures Home beside a plain page, so a slow machine no longer counts as a slow Home; full run 51393731937 green",
+   "phone": "none: the ask is the web's iPod page and the web Home's opening time; the phone reads its own player, there is no second copy"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1o-ipod-desk-page 'fits at desktop sizes, and a portrait phone keeps the iPod big'; full run 51393731937 green",
+   "phone": "none: the ask is the web's iPod page and the web Home's opening time; the phone reads its own player, there is no second copy"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: only where the meters read the sound from changed, the page looks the same",
+   "phone": "none: the ask is the web's iPod page and the web Home's opening time; the phone reads its own player, there is no second copy"
+  }
+ ],
+ "done": true
+}

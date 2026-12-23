@@ -63,6 +63,8 @@ object StreamSupport {
         override fun shouldStartPlayback(p: LoadControl.Parameters): Boolean =
             if (live && p.rebuffering) p.bufferedDurationUs >= LIVE_AGAIN_US else super.shouldStartPlayback(p)
     }
+    /** How far into its last connection a live station whose line dropped was heard, in ms; 0 to join it as it is now ([PlayerController] sets it). */
+    @Volatile var liveAtMs = 0L
     const val LIVE_AGAIN_US = 4_000_000L
 
     /** A song that is cached when it is a streamed file (not a local file, and not a transcoded HLS stream, whose pieces are one-offs: a song played
@@ -177,6 +179,7 @@ class NetworkWatch(ctx: Context, private val onUp: () -> Unit, private val onCha
         override fun onLost(network: Network) { onChange() }
     }
     init { try { cm.registerDefaultNetworkCallback(cb) } catch (_: Exception) { } }
+    val online: Boolean get() = try { cm.activeNetwork != null } catch (_: Exception) { true }
     val metered: Boolean get() = try { cm.isActiveNetworkMetered } catch (_: Exception) { true }
     fun stop() { try { cm.unregisterNetworkCallback(cb) } catch (_: Exception) { } }
 }

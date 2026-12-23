@@ -86,6 +86,7 @@ fun DevicesScreen() {
             delay(10_000)
         }
     }
+    val dim = Color(0x99FFFFFF)
     val here = app.player.current
     val others = c.sessions.filter { !it.isSelf }.sortedWith(compareBy({ !(it.itemId != null && !it.paused) }, { it.itemId == null }, { it.device }))
     val liveIds = others.mapNotNull { it.deviceId }.toSet()

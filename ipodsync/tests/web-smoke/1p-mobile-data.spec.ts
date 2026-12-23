@@ -18,9 +18,11 @@ async function signIn(page: Page) {
 async function onMobileData(page: Page, cellular: boolean) {
   await page.addInitScript((cell) => {
     if (cell) Object.defineProperty(navigator, 'connection', { value: { type: 'cellular', saveData: false, addEventListener() { }, removeEventListener() { } }, configurable: true });
-    (window as any).twins = 0;
+    (window as any).twins = 0; (window as any).copies = [];
     const AC = window.AudioContext; const make = AC.prototype.createMediaElementSource;
-    AC.prototype.createMediaElementSource = function (this: AudioContext, el: HTMLMediaElement) { (window as any).twins++; return make.call(this, el); };
+    AC.prototype.createMediaElementSource = function (this: AudioContext, el: HTMLMediaElement) { (window as any).twins++;
+      // which song each copy fetched, and when (the test songs are 3 s long: a new song's copy is no second one)
+      el.addEventListener('loadstart', () => { if (el.src) (window as any).copies.push(new URL(el.src).pathname + new URL(el.src).search); }); return make.call(this, el); };
   }, cellular);
 }
 async function playAndOpenInfo(page: Page) {
@@ -44,7 +46,11 @@ test('on mobile data the Info tab\'s live graphs wait for "Show anyway"', async 
   await page.getByRole('button', { name: 'Show anyway' }).click();
   await openOne(page);
   await expect(page.locator('canvas#viz')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as any).twins)).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).copies.length)).toBeGreaterThan(0);
+  await page.waitForTimeout(2500);
+  const copies: string[] = await page.evaluate(() => (window as any).copies);
+  expect(copies.filter((c, i) => copies.indexOf(c) !== i), 'no song is fetched twice for the graph').toEqual([]);
+  expect(copies.length, 'and none ahead of its time').toBeLessThanOrEqual(3);
 });
 
 test('on Wi-Fi the Info tab\'s live graphs start at once', async ({ page }) => {

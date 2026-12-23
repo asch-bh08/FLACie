@@ -1236,7 +1236,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
         val homeList = rememberAheadListState()
         val homeScope = androidx.compose.runtime.rememberCoroutineScope()
         Box(Modifier.fillMaxSize()) {
-        if (modern) HomeCover(picture, homeList)
+
         LazyColumn(Modifier.fillMaxSize(), state = homeList, contentPadding = PaddingValues(bottom = 24.dp)) {
             if (modern) item(key = "hero", contentType = "hero") { HomeHero(nav) { AccountAction() } }
             if (!online) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }

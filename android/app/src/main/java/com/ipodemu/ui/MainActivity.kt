@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshPermissions()
         // the open line to FLACie Web: the account's changes (favourites, playlists) arrive as soon as they are saved
-        (application as? com.ipodemu.App)?.account?.startWatching()
+        (application as? com.ipodemu.App)?.let { it.account.startWatching(); it.invites.front() }
         (application as? com.ipodemu.App)?.invites?.start()
         // the app can sit in the background for days: back on screen, a sync over 10 minutes old (or one that failed) is done again
         // downloads that waited while the app was in the background (Android may cut a background app off the network): looked at again now

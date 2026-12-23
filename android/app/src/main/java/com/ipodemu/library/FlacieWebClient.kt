@@ -408,9 +408,10 @@ class FlacieWebClient(private val prefs: Prefs) {
     fun people(): List<Person> = Invite.people(send("/api/people", "GET"))
     fun invite(to: String, kind: String, what: String, name: String): String =
         JSONObject(send("/api/invites", "POST", JSONObject().put("to", to).put("kind", kind).put("what", what).put("name", name).toString())).optString("sent")
-    fun waitInvites(seen: String): List<Invite> {
-        val c = open("/api/invites/wait?seen=" + java.net.URLEncoder.encode(seen, "UTF-8"), "GET")
-        c.readTimeout = 40_000
+    /** [hold]: how long the server may keep it open, in seconds ([InvitePace]). */
+    fun waitInvites(seen: String, hold: Int = 25): List<Invite> {
+        val c = open("/api/invites/wait?hold=$hold&seen=" + java.net.URLEncoder.encode(seen, "UTF-8"), "GET")
+        c.readTimeout = (hold + 15) * 1000
         try {
             if (c.responseCode == 404) throw NoWait()
             if (c.responseCode !in 200..299) throw java.io.IOException("http ${c.responseCode}")

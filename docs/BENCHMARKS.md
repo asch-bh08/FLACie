@@ -32,6 +32,28 @@ from what only the live server has: not found yet (3u5).
 **Found, 22 Dec 13:00 (3u5):** rebuilding the song recognition index packed all of it in memory. In a copy with 14,400 songs: 0.19 to 4.0 GB, and it stayed. Now
 it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server a day after the next web deploy.
 
+## The server itself, 23 Dec (3y8)
+`server-bench.mjs --quick` on the NUC, a library of 30,000 songs, no browser. One run each, so small gaps mean nothing.
+
+| What | 16 Dec | 23 Dec |
+|---|---|---|
+| First sync, whole library in | 14.9 s | **4.8 s** |
+| Its processor time | 41 s | **12 s** |
+| Memory, first sync | 697 MB | **365 MB** |
+| Memory after every page was opened | 837 MB | **494 MB** |
+| Home | 226 ms | **84 ms** |
+| Songs / Albums / Artists | 26 / 24 / 25 ms | **17 / 6 / 5 ms** |
+| Library / Radio | 16 / 236 ms | **7 / 4 ms** |
+| Search, results | 435 ms | **319 ms** |
+| Settings / Playlists | 3 / 3 ms | 7 / 3 ms |
+| What the phone's Home is made of | 334 ms | 280 ms |
+| The phone's next songs | 105 ms | 172 ms: slower |
+| What every song's file is (phone, each start) | 84 ms, 1.8 MB | 151 ms, 1.8 MB: slower |
+| The library's fixes (phone, each start) | 36 ms | 76 ms: slower |
+
+- The last two were sent whole at every start of the phone app. Now they carry a mark of what is in them: the phone is told "still the same" and is sent, reads and
+  draws nothing; a new one is sent packed.
+
 ## Web, later on 22 Dec: what was slower (3g1, 3u5)
 The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Compare the columns, not the numbers above: another machine.
 

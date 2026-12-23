@@ -9,6 +9,7 @@ import com.ipodemu.App
 import com.ipodemu.R
 import com.ipodemu.library.FlacieWebClient
 import com.ipodemu.library.Invite
+import com.ipodemu.library.InvitePace
 import com.ipodemu.library.InviteSeen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,22 +35,27 @@ class InviteLine(private val app: App) {
     @Volatile private var last: List<Invite> = emptyList()
     fun byId(id: String?): Invite? = last.firstOrNull { it.id == id }
 
+    private val opened = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    /** The app came on the screen: a wait after a failure is over at once. */
+    fun front() { opened.trySend(Unit) }
+
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
+            var failed = 0
             while (isActive) {
                 try {
                     // not signed in yet, or FLACie Web's address not known yet (it comes with the account): looked at again soon
                     if (!app.prefs.signedIn) { delay(5_000); continue }
                     val web = FlacieWebClient(app.prefs)
                     if (!web.available) { delay(5_000); continue }
-                    val list = web.waitInvites(seen.seen); last = list
+                    val list = web.waitInvites(seen.seen, InvitePace.hold(onScreen())); last = list; failed = 0
                     withContext(Dispatchers.Main) { waiting = list.size }
                     seen.news(list, startedAt)?.let { inv -> withContext(Dispatchers.Main) { app.ui.invite = inv; notify(inv) } }
                     if (list.isEmpty()) withContext(Dispatchers.Main) { app.ui.invite = null }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: FlacieWebClient.NoWait) { delay(60_000) }
-                catch (_: Exception) { delay(5_000) }
+                catch (_: Exception) { kotlinx.coroutines.withTimeoutOrNull(InvitePace.retryMs(++failed, onScreen())) { opened.receive() } }
             }
         }
     }

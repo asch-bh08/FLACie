@@ -27,3 +27,12 @@ class InvitesTest {
     @Test fun reads_people() =
         assertEquals(listOf(Person("p1", "Dad")), Invite.people("""[{"id":"p1","name":"Dad"},{"id":"","name":"x"}]"""))
 }
+
+/** 3y8, 23 Dec: the line for invites leaves the phone's radio alone in the pocket. */
+class InvitePaceTest {
+    @org.junit.Test fun inThePocketTheLineIsHeldLongerAndAServerOutOfReachIsAskedLessAndLess() {
+        org.junit.Assert.assertEquals(25, InvitePace.hold(true)); org.junit.Assert.assertEquals(80, InvitePace.hold(false))
+        org.junit.Assert.assertEquals(listOf(5L, 10L, 20L, 40L, 80L, 120L, 120L), (1..7).map { InvitePace.retryMs(it, false) / 1000 })
+        org.junit.Assert.assertEquals(listOf(5L, 10L, 10L), listOf(1, 2, 400).map { InvitePace.retryMs(it, true) / 1000 })
+    }
+}

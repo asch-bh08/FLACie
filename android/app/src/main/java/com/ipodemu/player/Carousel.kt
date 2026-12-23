@@ -82,12 +82,11 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
     // stepped 15 times a second, and only while it can be seen with motion on (an infinite transition redrew Home 60 times a second for ever,
     // even under Now Playing: owner, 16 Dec, "heavy cpu")
     val swayNav = LocalPlayerNav.current
-    val swayLife = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     var sway by remember { mutableStateOf(0f) }
-    LaunchedEffect(Unit) {
-        val t0 = System.nanoTime()
+    val t0 = remember { System.nanoTime() }
+    SeenEffect(Unit) {   // (not at all with the screen off or in another app: it looked twice a second there, 3y8)
         while (true) {
-            val resting = !Tweaks.ambient || swayNav?.nowPlaying == true || !swayLife.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            val resting = !Tweaks.ambient || swayNav?.nowPlaying == true
             if (!resting) sway = 3f * kotlin.math.sin((System.nanoTime() - t0) / 1e9 * Math.PI / 4).toFloat()
             kotlinx.coroutines.delay(if (resting) 400 else 66)
         }

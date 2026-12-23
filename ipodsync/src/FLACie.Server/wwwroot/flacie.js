@@ -583,7 +583,8 @@ window.flacie = (() => {
   // output (no Web Audio in its path, so the browser never resamples it to a fixed rate). The graphs read a silent twin of the same stream
   // through an AudioContext opened at the file's own sample rate, so the spectrum reaches the file's real Nyquist. Not done on iOS.
   // Once the music itself goes through Web Audio (the EQ or Mega Bass is on), the graphs read that instead, and the twin (a second download) is let go.
-  let npWaveRaf = 0, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '';
+  let npWaveRaf = 0, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '', pressAt = -1e9;
+  document.addEventListener('click', () => { pressAt = performance.now(); }, { capture: true, passive: true });
   const waveCache = new Map(), waveAsking = new Map();   // shapes kept for the songs about to play, and the ones being asked for
   let twinNext = null, bus = null, nextFor = "";   // the next song's copy, loaded ahead while the graphs are open; where every copy is plugged in; the next song's address
   let actx = null, an = null, anL = null, anR = null, twin = null, vizOn = false, vizStyle = "curve", vs = {}, vh = null, vp = null, cp = null, ctxKey = "", vizCut = 0, vizCutLabel = "";
@@ -1847,12 +1848,18 @@ window.flacie = (() => {
     },
     // a song's shape, from this page's memory, else the server, else worked out here; kept for the songs about to play
     npWaveGet(url) {
+        waveNow = url;
         if (waveCache.has(url)) return Promise.resolve(waveCache.get(url));
         let p = waveAsking.get(url);
         if (!p) {
             // a shape the server only estimated (X-Wave: rough, from the FLAC frames) is shown at once; a browser that can decode the song works out the exact one
             // in the background and sends it, so the next person gets that
-            p = fetch(url, { credentials: 'same-origin' }).then(r => {
+            // At first only a shape the server has already (known=1, quick). A new one costs a read of the whole file, there and often here too, so it is
+            // asked for once the song has stood for a moment and nothing is being pressed (the presses are ahead of the songs the server sends back): a burst of skips had every song it passed read whole (23 Dec, 1g-burst)
+            const kept = (r) => r.status === 200 ? r : null;
+            p = fetch(url + '&known=1', { credentials: 'same-origin' }).then(kept).catch(() => null)
+                .then(async (r) => { if (r) return r; do await new Promise((ok) => setTimeout(ok, 600)); while (waveNow === url && performance.now() - pressAt < 600); return waveNow === url ? fetch(url, { credentials: 'same-origin' }) : null; }).then(r => {
+                if (!r) return null;
                 if (r.ok && r.headers.get('X-Wave') === 'rough' && !flacie.metered()) flacie.npWaveMake(url).then(a => { if (Array.isArray(a) && a.length) waveCache.set(url, a); });
                 return r.ok ? r.json() : r.status === 404 ? flacie.npWaveMake(url) : null;
             }).catch(() => null)

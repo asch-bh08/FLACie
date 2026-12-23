@@ -4266,14 +4266,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
     fitted = key; tiles.setAttribute("data-fit", ""); tiles.style.removeProperty("--tile"); for (const x of all) x.removeAttribute("data-over");
     let best = null; const gap = 14;
-    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 108)); c++) {
+    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight);
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
-        const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .2, -spare / r)), over = Math.max(0, -spare - less * r);
-        const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : spare / Math.max(1, r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
+        const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
         if (!best || cost < best.cost - 2) best = { c, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
         if (spare < 0) break;
       }

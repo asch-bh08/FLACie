@@ -1247,7 +1247,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (min-width: 1280px) {
   /* (reading-flow: Tab and a screen reader go as the eye does, left to right) */
   .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); reading-flow: grid-columns; }
-  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .odial { margin-block: auto; }   /* the room left under it is shared above and below */
+  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-spin { margin-block: auto; }   /* the room left under it is shared above and below */
   .htri-mid { grid-column: 3; grid-row: 1; }
   .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
   .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
@@ -1336,11 +1336,18 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .home-cover .cover-ph { display: none; }
 .home-cover .cover.in { animation: home-cover-in .7s ease both; }
 .home-cover .cover.out { animation: home-cover-out .7s ease .5s both; }
+/* the brightest a cover gets behind words on a dark page, the darkest on a light one: a white or a black cover hid the names on it (4a1, 23 Dec). Every
+   other colour stays as it is, so no thicker shade is needed. (The ground is for a cover that has not come: nothing to hold back then) */
+.home-cover { --hold: #606060; background: var(--bg); }
+.home-cover::before { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--hold); mix-blend-mode: darken; }
+:root[data-theme="light"] .home-cover { --hold: #a6a6a6; }
+:root[data-theme="light"] .home-cover::before { mix-blend-mode: lighten; }
+.home-cover ~ .home-hero .htri-kind { color: color-mix(in srgb, var(--accent-text, var(--accent)) 55%, var(--ink)); }
 @keyframes home-cover-in { from { opacity: 0; } }
 @keyframes home-cover-out { to { opacity: 0; } }
-.home-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
+.home-cover::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
 /* a wide window (4a1): dimmer and gone before the rows below, so a cover with hard shapes doesn't run behind the names */
-@media (min-width: 761px) { .home-cover { height: clamp(420px, 68vh, 760px); }
+@media (min-width: 761px) { .home-cover { height: clamp(420px, 68vh, 760px); --hold: #8c8c8c; } :root[data-theme="light"] .home-cover { --hold: #7a7a7a; }
   .home-cover .cover img { filter: blur(14px); transform: scale(1.04); }   /* its colours and big shapes, no hard edge behind a name */
   .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 60%, transparent) 26%, color-mix(in srgb, var(--bg) 78%, transparent)); } }
 /* the quiet words stand on the picture now: a step nearer the page's ink, so they read on any cover */

@@ -113,3 +113,16 @@ test('a random pick: one click shows it and plays nothing, a double click plays 
   await tile.dblclick(); await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => !a.paused && a.currentTime > 0)), { timeout: 20_000 }).toBe(true);
   expect(await page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe(name);
 });
+
+test('whatever is dealt, the random picks end level with the block, on a small laptop too', async ({ page }) => {
+  test.setTimeout(120_000); await page.setViewportSize({ width: 1440, height: 900 }); await open(page); const bad: string[] = [];
+  for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (let i = 0; i < 6; i++) {
+      await page.getByRole('button', { name: 'New picks' }).click(); await page.waitForTimeout(700);
+      const m = await page.evaluate(() => { const b = (e: Element) => e.getBoundingClientRect().bottom, t = [...document.querySelectorAll('.htri-tile')].filter((e) => (e as HTMLElement).offsetParent); return { hole: Math.round(b(document.querySelector('.home-tri')!) - Math.max(...t.map(b))), n: t.length, below: Math.round((document.querySelector('.player') ? document.querySelector('.player')!.getBoundingClientRect().top : innerHeight) - document.querySelector('.home-hero ~ .shelf')!.getBoundingClientRect().top) }; });
+      if (Math.abs(m.hole) > 8 || m.below < 60) bad.push(`${w}: ${JSON.stringify(m)}`);
+    }
+  }
+  expect(bad.join('\n')).toBe('');
+});

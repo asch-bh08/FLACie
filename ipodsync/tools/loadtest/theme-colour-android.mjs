@@ -103,7 +103,9 @@ check("the bar keeps the song's", near(box(a.s, bar(a.u)), song, 15), `bar ${box
 await tab('Settings'); const again = await look('8-settings-again'); check("and Settings goes back to the song's", near(again.tab, song), `tabs ${again.tab}`);
 
 // ---- 3t3: a button that can't be used is faint as a whole, and full once it can ----
-await tab('Library'); await tab('Library'); await tapOn(/^Playlists$/);
+// (red until 23 Dec, on the app without this change too: the walk looked for a "Playlists" tile. The Library has none: its heading "Your playlists" opens the page with
+// New playlist, and the walk scrolled past it to the bottom. So: from the top, by the heading's name)
+await tab('Library'); await tab('Library'); for (let i = 0; i < 3; i++) { sh('input swipe 540 800 540 1700 200'); await sleep(700); } await tapOn(/^Your playlists$/);
 if (await tapOn(/^New playlist$/, 200)) {
   if (keyboard()) { key('KEYCODE_BACK'); await sleep(1000); }
   const create = (u) => u.find((x) => label(x) === 'Create');

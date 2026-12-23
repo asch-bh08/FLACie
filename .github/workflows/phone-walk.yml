@@ -29,7 +29,11 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { cache-read-only: false }
-      - run: cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -q && ls -l app/build/outputs/apk/release/
+      # (what the compiler said stands on the run's own page: a PC without gh could only read "exit code 1", 23 Dec)
+      - run: |
+          cd android && chmod +x gradlew
+          ./gradlew :app:assembleRelease -q > /tmp/build.txt 2>&1 || { tail -80 /tmp/build.txt; grep -E '^e: |: error |What went wrong|Execution failed' /tmp/build.txt | sort -u | head -8 | cut -c1-500 | sed 's/^/::error title=the phone app does not build::/'; exit 1; }
+          ls -l app/build/outputs/apk/release/
       # the playlists walk also plays a car, with a test app that only a debug build can carry
       - if: contains(steps.pick.outputs.walks, 'playlists-android')
         run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -q

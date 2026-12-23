@@ -41,6 +41,8 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
 
     // off stays off, until Settings has it back
     await hold(); await page.getByRole('menuitem', { name: 'Turn it off' }).click();
+    // (it is kept once the server has answered the press: leaving the page in the same instant took the choice along, 23 Dec)
+    await expect(dj).toBeHidden();
     await page.goto('/settings');
     const sw = page.getByRole('switch', { name: /DJ button/ });
     await expect(sw).not.toBeChecked({ timeout: 20_000 });

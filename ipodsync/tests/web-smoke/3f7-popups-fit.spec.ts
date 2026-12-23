@@ -77,8 +77,12 @@ test('a menu that is still opening already takes a press', async ({ page }) => {
 test('a menu closed while it still opens turns back from where it is', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await album(page);
+  let before = 1, after: number[] = [];
+  // the copy that folds up lives a quarter of a second: on a busy PC a single late frame can swallow it whole, then the menu is opened once more
+  for (let go = 0; go < 4 && after.length < 2; go++) {
+  await expect(page.locator('.song-sheet')).toHaveCount(0);
   // Escape about 90 ms after it came; its size is read each frame, as drawn, from the last one before it closed to the end
-  await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = [];
+  await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = []; w.__done = false;
     new MutationObserver((_, o) => { const m = document.querySelector('.song-sheet:not(.m-ghost)'); if (!m) return; o.disconnect();
       let sent = false; const t0 = performance.now(), size = (e: Element) => { const s = getComputedStyle(e).scale; return s === 'none' ? 1 : parseFloat(s); };
       const step = () => { const now = document.querySelector('.song-sheet:not(.m-ghost)'), ghost = document.querySelector('.song-sheet.m-ghost');
@@ -88,8 +92,8 @@ test('a menu closed while it still opens turns back from where it is', async ({ 
       step(); }).observe(document.body, { childList: true, subtree: true }); });
   await page.locator('.tracks button[aria-label^="More for"]').first().click();
   await page.waitForFunction(() => (window as any).__done);
-  const { before, after } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[] }));
-  console.log('TURN', before, JSON.stringify(after));
+  ({ before, after } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[] })));
+  }
   expect(before, 'it was still growing').toBeLessThan(.999); expect(after.length).toBeGreaterThan(1);
   expect(Math.max(...after), 'never bigger than it had got').toBeLessThan(before + .06);
   expect(after.at(-1)!, 'and small again at the end').toBeLessThan(after[0]);

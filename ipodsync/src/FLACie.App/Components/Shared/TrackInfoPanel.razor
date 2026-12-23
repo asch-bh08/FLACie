@@ -93,11 +93,20 @@
         @if (wall && (unavailable || !onData || allowData))
         {
             <div class="viz-wall">
+                @* the breathing cover is no graph of its own any more but a small switch (4d6, 23 Dec): on, it moves softly behind the one that is open. On unless switched off *@
+                @if (!unavailable)
+                {
+                <label class="switch-row viz-cover @(cover ? "" : "off")">
+                    <span class="viz-cover-pic" data-viz="breathe" data-rest="@(cover ? "" : "1")"><canvas aria-hidden="true"></canvas></span>
+                    <span class="viz-cover-words"><b>Breathing cover</b><small>Behind the one you open</small></span>
+                    <input type="checkbox" role="switch" aria-label="Breathing cover" checked="@cover" @onchange="ToggleCover" /><i class="switch" aria-hidden="true"></i>
+                </label>
+                }
                 <div class="viz-tiles">
                     @foreach (var (id, name) in Picks())
                     {
                         var m = id; var at = n++;
-                        <button type="button" class="viz-tile @(m == "rate" ? "rate" : at == 0 ? "main" : "")" style="--i:@at" data-viz="@m" aria-label="@name" title="@name" @onclick="() => Open(m)" @key="m">
+                        <button type="button" class="viz-tile @(m == "rate" ? "rate" : "")" style="--i:@at" data-viz="@m" aria-label="@name" title="@name" @onclick="() => Open(m)" @key="m">
                             @if (m == "rate") { <span class="viz-name">@name</span><i class="viz-rate" style="--w:@(Pct((Info ?? vizInfo)?.BitrateKbps ?? 0, RateMax))%" aria-hidden="true"></i><b>@((Info ?? vizInfo)?.BitrateKbps is > 0 and var kb ? kb + " kbps" : "not known yet")</b> }
                             else { @if (!unavailable) { <canvas aria-hidden="true"></canvas> } <span class="viz-name">@name</span> }
                         </button>
@@ -133,7 +142,7 @@
             }
             else if (unavailable) { <p class="viz-off">The live graphs aren't available in this browser.</p> }
             else if (onData && !allowData) { <p class="viz-off">The live graphs are paused on mobile data: they stream a second copy of the song, about as much data again. <button type="button" class="btn ghost" @onclick="ShowAnyway">Show anyway</button></p> }
-            else { <div class="gs-graph"><canvas id="viz" class="viz @mode @(Info?.HiRes == true ? "tall" : "")" role="img" aria-label="@Title" onpointerdown="this.dataset.x = event.clientX" onpointerup="const dx = event.clientX - (+this.dataset.x || event.clientX); if (Math.abs(dx) > 48 && event.pointerType !== 'mouse') { this.dataset.sw = 1; this.closest('.graph-box').querySelector('.gs-step.' + (dx < 0 ? 'next' : 'prev'))?.click(); }" onclick="if (this.dataset.sw) { delete this.dataset.sw; return; } flacie.graphFull(this.closest('.graph-box'), true)"></canvas></div> }
+            else { <div class="gs-graph">@if (cover && Part == "viz" && mode != "halo") { <canvas id="viz-behind" aria-hidden="true"></canvas> }<canvas id="viz" class="viz @mode @(Info?.HiRes == true ? "tall" : "")" role="img" aria-label="@Title" onpointerdown="this.dataset.x = event.clientX" onpointerup="const dx = event.clientX - (+this.dataset.x || event.clientX); if (Math.abs(dx) > 48 && event.pointerType !== 'mouse') { this.dataset.sw = 1; this.closest('.graph-box').querySelector('.gs-step.' + (dx < 0 ? 'next' : 'prev'))?.click(); }" onclick="if (this.dataset.sw) { delete this.dataset.sw; return; } flacie.graphFull(this.closest('.graph-box'), true)"></canvas></div> }
             @* in full screen: the song and a seek bar under the graph (owner, 11 Nov: "…") *@
             <div class="graph-now">
                 <span class="graph-song"><b>@Track.Title</b><small>@Track.Artist</small></span>
@@ -263,7 +272,10 @@
     [Parameter] public string? Album { get; set; }
 
     // curve = live spectrum, leds = bars, wall = scrolling spectrogram, loud = loudness meter, stereo = phase scope and L/R meters, rate = bit rate
-    string mode = "breathe";
+    string mode = "ribbons";
+    // the breathing cover behind the open graph (4d6): kept on this device, as the phone keeps its own (Prefs.vizCover). Nothing saved = on. Round bars has the cover in its middle already
+    bool cover = true, coverRead;
+    async Task ToggleCover() { cover = !cover; await Safe(() => Js.InvokeVoidAsync("localStorage.setItem", "flacie.vizCover", cover ? "1" : "0").AsTask()); }
     bool wall = true; int n;
     void Open(string m) { wall = false; Pick(m); }
     string? shown; bool unavailable;
@@ -293,8 +305,7 @@
 
     IEnumerable<(string Id, string Name)> Picks()
     {
-        // the five picked on 22 Dec first (3t1), the breathing cover the main one
-        yield return ("breathe", "Breathing cover");
+        // the ones picked on 22 Dec first (3t1); the breathing cover is the switch above them (4d6)
         yield return ("ribbons", "Ribbons");
         yield return ("halo", "Round bars");
         yield return ("hills", "Landscape");
@@ -317,11 +328,10 @@
         yield return ("rate", "Bit rate");
     }
 
-    string Title => mode switch { "rate" => "Bit rate", "curve" => "Spectrum", "leds" => "Visualizer", "wall" => "Spectrogram", "loud" => "Loudness", "ring" => "Circle", "scope" => "Waveform", "orbit" => "Orbit", "skyline" => "Skyline", "dust" => "Dust", "bars" => "Bars", "aura" => "Aura", "breathe" => "Breathing cover", "ribbons" => "Ribbons", "halo" => "Round bars", "hills" => "Landscape", "drops" => "Drops", _ => "Stereo" };
+    string Title => mode switch { "rate" => "Bit rate", "curve" => "Spectrum", "leds" => "Visualizer", "wall" => "Spectrogram", "loud" => "Loudness", "ring" => "Circle", "scope" => "Waveform", "orbit" => "Orbit", "skyline" => "Skyline", "dust" => "Dust", "bars" => "Bars", "aura" => "Aura", "ribbons" => "Ribbons", "halo" => "Round bars", "hills" => "Landscape", "drops" => "Drops", _ => "Stereo" };
     int SpecRate => (Info ?? vizInfo)?.SampleRateHz ?? 0;
     string Hint => mode switch
     {
-        "breathe" => "The cover itself, with light in its own colours spilling out behind it on every beat.",
         "ribbons" => "Three ribbons in the cover's colours: the bass, the middle and the highs. Each swells with its part of the song.",
         "halo" => "Fine bars in a ring round the cover, the bass at the bottom and the highs at the top, tall where the song is loud.",
         "hills" => "The last few seconds as hills rolling away from you: the newest sound is nearest, the bass in the middle.",
@@ -381,6 +391,7 @@
             // (while this song's file is read the graph runs at the last song's rate, nearly always this one's too, so it is not opened twice: an
             // extra copy of the song each time, 1p-mobile-data; the very first song, or a read that ends with nothing, runs at the device's own rate)
             if (Part == "viz" && (Loading || info is null)) info = Loading ? vizInfo : null;
+            if (!coverRead) { coverRead = true; try { if (await Js.InvokeAsync<string?>("localStorage.getItem", "flacie.vizCover") == "0") { cover = false; StateHasChanged(); } } catch (Exception) { } }
             await Safe(() => Js.InvokeVoidAsync("flacie.times").AsTask());
             if (outRate < 0) { try { outRate = await Js.InvokeAsync<double>("flacie.outputRate"); } catch (Exception) { outRate = 0; } StateHasChanged(); }
             if (mode == "rate" && !wall) { if (shown != "rate") { shown = "rate"; await Safe(() => Js.InvokeVoidAsync("flacie.centreStrip").AsTask()); await Safe(() => Js.InvokeVoidAsync("flacie.vizStop").AsTask()); } return; }

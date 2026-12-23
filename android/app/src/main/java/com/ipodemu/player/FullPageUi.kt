@@ -70,6 +70,8 @@ object FullPage {
     fun disc(cover: Float): Float = if (cover < 140f) 52f else PLAY
     /** What the button takes beside and under the cover. */
     const val PLAY_EDGE = PLAY_OUT + PLAY_RING
+    /** From there to the name: Shuffle, whose 48 dp begin 13 before the name, starts where Play ends, so neither takes the other's tap. */
+    const val NAME_GAP = 8f
     /** Shuffle, Share and More under the name: icons without a box (Liked songs, on its picture, has a faint one of 40), 48 dp to tap (4e9). */
     const val BOX = 40f; const val BOX_CORNER = 12f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
@@ -159,16 +161,16 @@ class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, v
 
 /**
  * A page's cover that is its Play (4e9): a tap anywhere on it plays the page's songs, and while those are on it pauses and goes on. The round button on its
- * corner shows which, and is what a screen reader and the D-pad find. [play] null: nothing to play, only the cover. The button's room is part of the size.
+ * corner shows which, and is what a screen reader (told [what] it plays) and the D-pad find. [play] null: nothing to play, only the cover. The button's room is part of the size.
  */
 @Composable
-fun PlayCover(fill: Color, ink: Color, playing: Boolean, play: (() -> Unit)?, disc: Float, modifier: Modifier = Modifier, land: Modifier = Modifier, cover: @Composable () -> Unit) {
+fun PlayCover(what: String, fill: Color, ink: Color, playing: Boolean, play: (() -> Unit)?, disc: Float, modifier: Modifier = Modifier, land: Modifier = Modifier, cover: @Composable () -> Unit) {
     val ring = LocalScheme.current.bottom
     Box(modifier) {
         Box(Modifier.padding(end = FullPage.PLAY_EDGE.dp, bottom = FullPage.PLAY_EDGE.dp).then(if (play == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = play))) { cover() }
         if (play != null) Box(Modifier.align(Alignment.BottomEnd).then(land).lively(sparks = true).size((disc + 2 * FullPage.PLAY_RING).dp).clip(CircleShape).background(ring).padding(FullPage.PLAY_RING.dp)
-            .clip(CircleShape).background(fill).focusRing(CircleShape).semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }.clickable(onClick = play),
+            .clip(CircleShape).background(fill).focusRing(CircleShape).semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }.clickable(onClickLabel = (if (playing) "pause " else "play ") + what, onClick = play),
             contentAlignment = Alignment.Center) { GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size((disc * .47f).dp), ink) }
     }
 }
@@ -254,7 +256,7 @@ internal fun FullPageScaffold(
         val top = if (big) FullPage.BIG_TOP else FullPage.BAR_H
         val coverDp = heroDp + top   // the sticky bar comes in once the cover row has gone up under it
         val narrow = maxWidth.value <= 340f
-        val column = maxWidth.value - 2 * FullPage.SIDE - heroDp - FullPage.PLAY_EDGE - 5f
+        val column = maxWidth.value - 2 * FullPage.SIDE - heroDp - FullPage.PLAY_EDGE - FullPage.NAME_GAP
         val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
         val state = rememberLazyListState()
         // Liked songs: the first song's cover behind the top, its colour down the page, and the small buttons on a ground with that colour in it (4e0, 4e1)
@@ -282,7 +284,7 @@ internal fun FullPageScaffold(
             Column {
                 // room for the bar's Back and ⋯, which float over the top of the page
                 androidx.compose.foundation.layout.Spacer(Modifier.height(top.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = FullPage.SIDE.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
+                Row(Modifier.fillMaxWidth().padding(horizontal = FullPage.SIDE.dp), horizontalArrangement = Arrangement.spacedBy(FullPage.NAME_GAP.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     // the cover grows a little and fades as it leaves (read while drawing: scrolling redraws, it does not recompose)
                     val fade = Modifier.graphicsLayer {
@@ -291,7 +293,7 @@ internal fun FullPageScaffold(
                         scaleX = m.scale; scaleY = m.scale; alpha = m.alpha
                     }
                     // (on a wide screen its covers lie across the top as well, 4a5: this one is the button)
-                    PlayCover(playFill, playInk, play.on, play.press, FullPage.disc(heroDp), fade, Modifier.landsButton(since, 0)) { Box(Modifier.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
+                    PlayCover(title, playFill, playInk, play.on, play.press, FullPage.disc(heroDp), fade, Modifier.landsButton(since, 0)) { Box(Modifier.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
                         // a playlist of many albums: four of their covers, as the web's mosaic
                         // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
                         if (liked) LikedHeart(Modifier.fillMaxSize())
@@ -344,7 +346,7 @@ private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title:
             }
             // Play grows in with the bar; it takes no taps while hidden
             Box(Modifier.size(FullPage.ROUND.dp).graphicsLayer { val s = .5f + .5f * p; scaleX = s; scaleY = s; alpha = p }.clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).background(playFill)
-                .then(if (shown) Modifier.lively(sparks = true).semantics { role = Role.Button; contentDescription = if (play.on) "Pause" else "Play" }.clickable(onClick = play.press) else Modifier.clearAndSetSemantics { }),
+                .then(if (shown) Modifier.lively(sparks = true).semantics { role = Role.Button; contentDescription = if (play.on) "Pause" else "Play" }.clickable(onClickLabel = (if (play.on) "pause " else "play ") + title, onClick = play.press) else Modifier.clearAndSetSemantics { }),
                 contentAlignment = Alignment.Center) { GlyphIcon(if (play.on) Glyph.PAUSE else Glyph.PLAY, Modifier.size(FullPage.ROW_ICON.dp), playInk) }
             // (the header has its own while it is on screen)
             if (more.isNotEmpty() && shown) Box(Modifier.graphicsLayer { alpha = p }) { IconAction(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, size = FullPage.ROUND.dp) }

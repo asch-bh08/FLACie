@@ -8,7 +8,7 @@
 @inject IJSRuntime Js
 @* on the cover, not in the row: page-c.css lays it over the whole cover, so a press anywhere on the cover counts. While this page's songs play it pauses and goes on *@
 @{ var going = Player.PlaysFrom(Songs, Context, ContextId); var word = going && Player.Playing ? "Pause" : "Play"; }
-<button type="button" class="pb-play" @onclick="PlayOrPause" disabled="@(Songs.Count == 0)" aria-label="@word" title="@word"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="28" /></button>
+<button type="button" class="pb-play" @onclick="PlayOrPause" disabled="@(Songs.Count == 0)" aria-label="@word" aria-description="@Context" title="@word"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="28" /></button>
 <div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
 @* Radio is in More, with what it does under it (owner, 21 Dec, 3m2: "…") *@
@@ -18,7 +18,7 @@
     <button class="pb-sq" @onclick="Share" aria-label="Share" title="Share"><Icon Name="share" Size="22" /></button>
 }
     <span class="pb-more">
-        <button class="@($"pb-sq {(open ? "on" : "")}")" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /></button>
+        <button class="@($"pb-sq {(open ? "on" : "")}")" @ref="moreEl" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /></button>
         @if (open)
         {
             <div class="pb-menu" role="menu" aria-label="More" tabindex="-1" @ref="menuEl">
@@ -114,7 +114,7 @@
 
     bool open, picking, busy;
     Item? asking;
-    ElementReference menuEl;
+    ElementReference menuEl, moreEl;
     string? focusedFor;
 
     // the card keeps the focus while it's open, whatever it shows (a choice that asks first, the playlists), so Escape always closes it
@@ -128,7 +128,11 @@
 
     static string Ring(int have, int of) => (Math.Clamp(have / (double)of, 0, 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     void Toggle() { open = !open; picking = false; asking = null; }
-    void Key(KeyboardEventArgs e) { if (e.Key == "Escape") { open = false; picking = false; asking = null; } }
+    async Task Key(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape" || !open) return;
+        open = false; picking = false; asking = null; try { await moreEl.FocusAsync(); } catch (Exception) { }   // back where the keyboard was
+    }
     async Task Close(Func<Task> then) { open = false; picking = false; asking = null; await then(); await Changed.InvokeAsync(); }
     async Task Share()
     {

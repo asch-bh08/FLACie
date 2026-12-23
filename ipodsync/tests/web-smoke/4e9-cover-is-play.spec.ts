@@ -67,7 +67,18 @@ test('it fits: every size, long names, one song, none, a phone on its side, big 
       expect(a.icons.length, at).toBe(3); expect(Math.min(...a.icons.map((i) => Math.min(i.w, i.h))), `${at}: big enough to press`).toBeGreaterThanOrEqual(48);
       expect(Math.abs(a.drawn.l - a.h1.l), `${at}: the icons under the name's first letter`).toBeLessThanOrEqual(4);
       expect(a.icons[0].t, `${at}: under the name`).toBeGreaterThanOrEqual(a.h1.b); expect(a.icons[2].r, at).toBeLessThanOrEqual(w);
+      expect(a.icons[0].l, `${at}: Shuffle's press area does not lie under Play`).toBeGreaterThanOrEqual(a.play.r - .5);
       if (a.row && !url.endsWith('p3')) { expect(a.row.t, `${at}: the songs clear of Play`).toBeGreaterThan(a.play.b); if (!url.startsWith('/artist')) expect(a.row.b, `${at}: the first song on the first screen`).toBeLessThanOrEqual(a.bottom + 1); }
     }
   }
+});
+
+test('by keyboard: Escape in More goes back to More, and the ring stands round Play', async ({ page }) => {
+  test.setTimeout(90_000); await seed(); await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page); await open(page, '/playlist/p1');
+  const more = page.locator('.page-buttons').getByRole('button', { name: 'More', exact: true }), play = page.locator('.page-c .pb-play');
+  await expect(play, 'a screen reader hears what it plays').toHaveAttribute('aria-description', 'Late Night Drive');
+  await more.focus(); await page.keyboard.press('Enter'); await expect(page.locator('.pb-menu')).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(page.locator('.pb-menu')).toHaveCount(0); await expect(more).toBeFocused();
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await expect(play).toBeFocused();
+  expect(await play.evaluate((e) => getComputedStyle(e).outlineOffset)).toBe('5px');
 });

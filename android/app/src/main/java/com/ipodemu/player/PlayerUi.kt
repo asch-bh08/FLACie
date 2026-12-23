@@ -4609,13 +4609,16 @@ fun musicBrainzSheet(app: App, nav: PlayerNav, t: Track) {
     own = SheetSpec("MusicBrainz", chosen.title + " - " + chosen.artist + (if (chosen.album.isNotEmpty()) " (" + chosen.album + ")" else ""), items); nav.sheet = own
 }
 
+/** Why nothing came: no connection here, or [who] is down or busy (in flight mode it blamed MusicBrainz, 23 Dec, 4d7). */
+internal fun noAnswer(who: String, online: Boolean) = if (online) "$who did not answer. Try again in a minute." else "No connection. Try again when this phone is online."
+
 /** The pictures the Cover Art Archive has for the match, to pick one, as on the web. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun mbCovers(app: App, nav: PlayerNav, t: Track, chosen: com.ipodemu.library.mb.MbChoice) {
     val waiting = SheetSpec("Choose a cover", "Looking for pictures…", emptyList()); nav.sheet = waiting
     app.mb.covers(chosen) { found ->
         if (nav.sheet !== waiting) return@covers   // closed or gone back meanwhile
-        nav.sheet = if (found.isNullOrEmpty()) SheetSpec("Choose a cover", null, listOf(SheetItem(if (found == null) "The Cover Art Archive did not answer. Try again in a minute." else "The Cover Art Archive has no pictures for this release.", Glyph.CLOSE) { }))
+        nav.sheet = if (found.isNullOrEmpty()) SheetSpec("Choose a cover", null, listOf(SheetItem(if (found == null) noAnswer("The Cover Art Archive", app.player.online()) else "The Cover Art Archive has no pictures for this release.", Glyph.CLOSE) { }))
         else SheetSpec("Choose a cover", "From the Cover Art Archive. It changes the cover in FLACie only, never your files.", emptyList(), body = { c ->
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 found.forEach { (img, small) ->
@@ -4639,7 +4642,7 @@ private fun mbSearch(app: App, nav: PlayerNav, t: Track) {
     app.mb.search(t) { ranked ->
         if (nav.sheet !== waiting) return@search   // closed or gone back meanwhile: the answer never opens over something else
         val items = ArrayList<SheetItem>()
-        if (ranked == null) items += SheetItem("MusicBrainz did not answer. Try again in a minute.", Glyph.CLOSE) { }
+        if (ranked == null) items += SheetItem(noAnswer("MusicBrainz", app.player.online()), Glyph.CLOSE) { }
         else if (ranked.isEmpty()) items += SheetItem("MusicBrainz knows nothing like this song.", Glyph.CLOSE) { }
         else for ((c, score) in ranked) items += SheetItem("${score.toInt()}%  ${c.title} - ${c.artist}" + (if (c.album.isNotEmpty()) " (${c.album})" else "") + (c.year?.let { "  $it" } ?: ""), Glyph.NOTE) {
             app.mb.overlay.set(app.mb.keyOf(t), c); app.ui.say("Matched: ${c.title}")

@@ -4266,9 +4266,23 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
   const cover = (tiles, h) => {
-    const all = [...tiles.children], w = tiles.clientWidth, key = [w, Math.round(h), tiles.textContent].join("|");
+    const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
     if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
-    fitted = key; tiles.setAttribute("data-fit", ""); tiles.style.removeProperty("--tile"); for (const x of all) x.removeAttribute("data-over");
+    fitted = key; tiles.setAttribute("data-fit", "");
+    // a pick with a very long name made the whole block taller and pushed the rows below off a small laptop (23 Dec): it waits for the next deal
+    // while enough others were dealt
+    let all = every, over = layout(tiles, all, h);
+    for (let i = 0; i < 4 && over > 16 && all.length > 6; i++) {
+      const tallest = all.filter(x => !x.hasAttribute("data-over")).reduce((a, b) => b.offsetHeight > a.offsetHeight ? b : a);
+      all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
+      for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
+    }
+    return extra = over;
+  };
+  const layout = (tiles, all, h) => {
+    const w = tiles.clientWidth;
+    for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
+    tiles.style.removeProperty("--tile");
     let best = null; const gap = 14;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
@@ -4282,13 +4296,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
         if (spare < 0) break;
       }
     }
-    tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return extra = 0; }
+    tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
     tiles.style.setProperty("--tile", best.side + "px");
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)
     // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
     const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
-    return extra = Math.max(0, end - first - tiles.clientHeight);
+    return Math.max(0, end - first - h);
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };

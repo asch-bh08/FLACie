@@ -15,8 +15,8 @@ test('opening: the longest hold and when the last long frame was done', () => {
   assert.equal(Math.round(o.hold), 40); assert.equal(Math.round(o.done), 231);
 });
 test('quantile and median', () => { assert.equal(quantile([3, 1, 2, 4], .5), 3); assert.equal(median([1, NaN, 3]), 2); assert.ok(Number.isNaN(median([]))); });
-test('thread times: exact ones first, ticks without them', () => {
-  const st = (u, s) => `9 (a b) S ${Array(10).fill(0).join(' ')} ${u} ${s} 0`;
-  assert.deepEqual(threadMs(`app.flacie|5000000 1 1|${st(1, 1)}\nRenderThread|7000000 1 1|${st(1, 1)}\nother|9000000 1 1|${st(1, 1)}`), { main: 5, render: 7 });
-  assert.equal(threadMs(`app.flacie||${st(12, 3)}`).main, 150);
+test('thread times: the main thread by its id, wherever it stands; exact ones first, ticks without them', () => {
+  const st = (id, u, s) => `${id} (a b) S ${Array(10).fill(0).join(' ')} ${u} ${s} 0`;
+  assert.deepEqual(threadMs(`other|9000000 1 1|${st(10001, 1, 1)}\nRenderThread|7000000 1 1|${st(10002, 1, 1)}\napp.flacie|5000000 1 1|${st(9999, 1, 1)}`, 9999), { main: 5, render: 7 });
+  assert.equal(threadMs(`app.flacie||${st(9, 12, 3)}`, '9').main, 150);
 });

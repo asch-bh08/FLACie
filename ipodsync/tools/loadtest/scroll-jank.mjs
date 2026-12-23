@@ -11,7 +11,8 @@
 // Two builds against each other in one emulator session (the machine's load moves the numbers from run to run, so before and after take turns):
 //   -Extra "--apks before=<a.apk>,after=<b.apk>,before=<a.apk>,after=<b.apk> --pages home"
 // On GitHub's machines, two commits against each other: .github/workflows/scroll-bench.yml.
-//   --compile speed-profile|speed|none     how the app is compiled first: as after a night on the charger, whole, or not at all (as right after an install)
+//   --compile speed-profile|speed|none     how the app is compiled first: as after a night on the charger, whole, or not at all (as right after an install).
+//                                          Several, with commas: each build in each way, in turns
 //   --covers                               covers with the detail of real ones (slower to make: for a page or two)
 //   --stacks                               what the main thread is doing, sampled while it scrolls
 import { spawn } from 'node:child_process';
@@ -27,7 +28,7 @@ import { framesOf, uiMs, openOf, quantile, median, threadMs } from './frame-stat
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8496)), SHOTS = arg('shots', '.'), PASSES = Number(arg('passes', 2)), ITEMS = Number(arg('items', 3000));
-const PAGES = arg('pages', 'home,library,songs,albums,album,playlist,search').split(','), COMPILE = arg('compile', 'speed-profile'), STACKS = process.argv.includes('--stacks');
+const PAGES = arg('pages', 'home,library,songs,albums,album,playlist,search').split(','), MODES = arg('compile', 'speed-profile').split(','), STACKS = process.argv.includes('--stacks');
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
@@ -71,16 +72,20 @@ const way = {
 
 const pid = () => sh(`pidof ${PKG}`, { quiet: true }).trim().split(' ')[0];
 /** Processor time so far of the main and the drawing thread, ms. */
-const threads = () => threadMs(sh(`for t in /proc/${pid()}/task/*; do echo "$(cat $t/comm)|$(cat $t/schedstat)|$(cat $t/stat)"; done`, { quiet: true }));
+const threads = () => { const id = pid(); return threadMs(sh(`for t in /proc/${id}/task/*; do echo "$(cat $t/comm)|$(cat $t/schedstat)|$(cat $t/stat)"; done`, { quiet: true }), id); };
+// the music stands still while the screen is read (the bar's line moves, and Android gives no screen until nothing does: a minute each time) and plays while
+// it is measured
+const music = async (on) => { sh(`input keyevent ${on ? 126 : 127}`, { quiet: true }); await sleep(900); };
 const frames = (text) => framesOf(text);
 
 async function open(name, page, pass) {
-  const n = await way[page](); await sleep(800);
+  await music(false); const n = await way[page](); await music(true);
   sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
   const t0 = threads();
   sh(`input tap ${n.cx} ${n.cy}; sleep 2`, { quiet: true });
   const f = frames(sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true })), t1 = threads(), o = openOf(f);
   const r = { openWork: t1.main - t0.main, openHold: o.hold, openDone: o.done };
+  await music(false);
   if (page === 'search') {   // results to scroll
     const box = dump()?.find((x) => /EditText/.test(x.cls)); if (box) { tapAt(box.cx, box.cy); await sleep(900); typeText('song 1'); await sleep(3500); if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) sh('input keyevent KEYCODE_BACK'); await sleep(1500); }
   }
@@ -89,7 +94,8 @@ async function open(name, page, pass) {
 }
 
 async function scroll(name, page, pass) {
-  await sleep(1000);
+  // from the page's top: Home comes back where it was left
+  await top(); await music(true); await sleep(1000);
   if (STACKS) { sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(300); }
   sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
   const t0 = threads();
@@ -107,21 +113,22 @@ async function scroll(name, page, pass) {
 const f1 = (x) => Number.isFinite(x) ? (Math.round(x * 10) / 10).toString() : '?';
 const line = (r) => `frames ${r.frames}, janky ${f1(r.janky)}%, p50 ${r.p50}, p90 ${r.p90}, p95 ${r.p95}, p99 ${r.p99} | ui p50 ${f1(r.ui50)}, p90 ${f1(r.ui90)}, p95 ${f1(r.ui95)}, over 16 ms ${f1(r.long)} of ${f1(r.seen)} | main ${f1(r.main)} ms, render ${f1(r.render)} ms | open: work ${f1(r.openWork)}, longest ${f1(r.openHold)}, done ${f1(r.openDone)} ms`;
 
-async function compile() {
-  if (COMPILE === 'none') return;
+async function compile(how) {
+  if (how === 'none') { say(`not compiled: ${sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 300000 }).trim()}`); return; }
   // the profile that comes in the APK is put in place by the app itself some seconds after its start: asked for now
   sh(`am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n ${PKG}/androidx.profileinstaller.ProfileInstallReceiver`, { quiet: true }); await sleep(2500);
-  say(`compiled ${COMPILE}: ${sh(`cmd package compile -m ${COMPILE} -f ${PKG}`, { quiet: true, timeout: 300000 }).trim()}`);
+  say(`compiled ${how}: ${sh(`cmd package compile -m ${how} -f ${PKG}`, { quiet: true, timeout: 300000 }).trim()}`);
 }
 
 const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }) : [[arg('label', 'run'), '']];
+const turns = builds.flatMap(([n, a]) => MODES.map((m) => [MODES.length > 1 ? `${n}/${m}` : n, a, m]));
 let last = '', missed = 0;
 try {
-  for (const [name, apk] of builds) {
-    if (apk && apk !== last) { adb(['uninstall', PKG], { quiet: true }); const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
+  for (const [name, apk, how] of turns) {
+    if (apk && (apk !== last || MODES.length > 1)) { adb(['uninstall', PKG], { quiet: true }); const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
     await signIn(DEVICE_MOCK); await sleep(20000);   // the library comes in
     await welcomeAway();
-    await compile();
+    await compile(how);
     sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(12000);
     // a song on, as it is on a phone: the bar at the foot is there and moves
     tapNode(await inLibrary(/^Songs$/)); await sleep(2500);
@@ -129,17 +136,18 @@ try {
     for (let k = 0; k <= PASSES; k++) for (const p of PAGES) {   // (pass 0 fills the cover store: not counted)
       try {
         const r = { ...await open(name, p, k), ...await scroll(name, p, k) };
-        if (k) { rows.push({ name, page: p, pass: k, ...r }); say(`${name} ${p} pass ${k}: ${line(r)}`); }
-      } catch (e) { missed++; say(`FAIL ${name} ${p} pass ${k}: ${e.message}`); shot(path.join(SHOTS, `${name}-${p}-${k}-missed.png`)); }
+        // (the first time a page is opened and scrolled is told apart: covers come in, and an app that is not compiled is at its slowest)
+        rows.push({ name, page: p, pass: k, ...r }); say(`${name} ${p} ${k ? `pass ${k}` : 'FIRST'}: ${line(r)}`);
+      } catch (e) { missed++; if (missed > 6) throw new Error('too many pages missed: ' + e.message); say(`FAIL ${name} ${p} pass ${k}: ${e.message}`); shot(path.join(SHOTS, `${name}-${p}-${k}-missed.png`)); }
     }
   }
-  say(`\nmedians (${COMPILE})`);
-  for (const p of PAGES) for (const n of [...new Set(rows.map((r) => r.name))]) {
-    const mine = rows.filter((r) => r.name === n && r.page === p); if (!mine.length) continue;
+  say('\nmedians');
+  for (const first of [false, true]) for (const p of PAGES) for (const n of [...new Set(rows.map((r) => r.name))]) {
+    const mine = rows.filter((r) => r.name === n && r.page === p && (r.pass === 0) === first); if (!mine.length) continue;
     const m = {}; for (const k of Object.keys(mine[0])) if (typeof mine[0][k] === 'number') m[k] = median(mine.map((r) => r[k]));
-    say(`MEDIAN ${p.padEnd(8)} ${n.padEnd(7)} (${mine.length}): ${line(m)}`);
+    say(`${first ? 'FIRST ' : 'MEDIAN'} ${p.padEnd(8)} ${n.padEnd(7)} (${mine.length}): ${line(m)}`);
   }
-  fs.writeFileSync(arg('out', path.join(SHOTS, 'scroll-jank.json')), JSON.stringify({ compile: COMPILE, rows }, null, 1));
+  fs.writeFileSync(arg('out', path.join(SHOTS, 'scroll-jank.json')), JSON.stringify({ compile: MODES, rows }, null, 1));
   console.log('done');
   process.exit(missed ? 1 : 0);
 } catch (e) { console.log('FAILED: ' + e.message); try { shot(path.join(SHOTS, 'failed.png')); } catch { } process.exit(1); }

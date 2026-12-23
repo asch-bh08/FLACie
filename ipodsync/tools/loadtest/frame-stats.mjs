@@ -32,16 +32,16 @@ export function openOf(frames) {
 export function quantile(list, q) { if (!list.length) return NaN; const s = [...list].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; }
 export function median(list) { const s = list.filter(Number.isFinite).sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; }
 
-/** Lines of "name|schedstat|stat" -> ms of processor time of the main and the drawing thread. The main thread has the process's own id. */
-export function threadMs(text) {
+/** Lines of "name|schedstat|stat" -> ms of processor time of the main and the drawing thread. [pid]: the main thread has the process's own id (the list is sorted as
+ *  words, so 10001 comes before 9999: never the first line). */
+export function threadMs(text, pid) {
   const out = { main: NaN, render: NaN };
   for (const l of text.split('\n')) {
     const [name, sched, stat] = l.trim().split('|'); if (!stat) continue;
     const ns = Number(sched.split(' ')[0]), rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
     // (without the kernel's exact count: its ticks of 10 ms)
     const ms = ns > 0 ? ns / 1e6 : (Number(rest[11]) + Number(rest[12])) * 10;
-    if (name === 'RenderThread') out.render = ms;
-    else if (Number.isNaN(out.main)) out.main = ms;   // the first in the list: /proc sorts by id, and the main thread's is the lowest
+    if (stat.split(' ')[0] === String(pid)) out.main = ms; else if (name === 'RenderThread' && !(out.render > ms)) out.render = ms;
   }
   return out;
 }

@@ -480,7 +480,23 @@ class CoverColourMemo(private val size: Int = 64) {
     /** What a place showing [key] starts from: its own colours if read, else the last ones read (null: nothing read yet). */
     @Synchronized fun startFor(key: String?): Pair<SleeveColours, List<Int>>? = key?.let { map[it] } ?: last
 
-    companion object { val shared = CoverColourMemo() }
+    /** Whether any cover's colours have been read since the app started. */
+    val anyRead: Boolean @Synchronized get() = last != null
+
+    /**
+     * What a whole page stands in for the cover [key]: its own colours, else the last ones read, else plain greys ([WAITING]); a song with no cover at all
+     * has the design's own two ([NO_COVER]). So the teal and orange never show for a song that has a cover (4d4, 23 Dec: they did after a start).
+     */
+    fun pageFor(key: String?): Pair<SleeveColours, List<Int>> = if (key == null) NO_COVER else startFor(key) ?: WAITING
+
+    companion object {
+        val shared = CoverColourMemo()
+        val NO_COVER: Pair<SleeveColours, List<Int>> = SleeveColours.DEFAULT to SleeveColours.palette(IntArray(0))
+        /** A cover on its way and nothing read before it: what a black and white cover gives. */
+        val WAITING: Pair<SleeveColours, List<Int>> = IntArray(16) { 0xFF808080.toInt() }.let { SleeveColours.extract(it) to SleeveColours.palette(it) }
+        /** How long the page takes to change colour: slowly from one cover to the next, at once from [WAITING], so its greys don't linger. */
+        fun fadeMs(from: SleeveColours, motion: Boolean): Int = if (!motion || from == WAITING.first) 0 else 1200
+    }
 }
 
 /** The pages of Now Playing on a phone, as tabs (owner, 12 Dec): Cover first, then the web's Up next, Lyrics, Visualisers ("Visuals", the word that

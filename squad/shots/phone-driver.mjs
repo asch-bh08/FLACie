@@ -109,8 +109,8 @@ const NOW_PLAYING = ['playing', 'says-chip'];
 const inCoverColours = async () => {
   let at = {};
   for (const end = Date.now() + 40000; Date.now() < end; await sleep(400)) {
-    at = {}; for (const m of sh('logcat -d -v raw -s FLACieColour:I', { quiet: true }).matchAll(/^([a-z-]+) (cover|last|default|none|gone) after (\d+) ms/gm)) at[m[1]] = m[2];
-    if (Object.keys(at).length && !Object.values(at).some((v) => v === 'last' || v === 'default') && (!NOW_PLAYING.includes(PAGE) || at['now-playing'] === 'cover')) return;
+    at = {}; for (const m of sh('logcat -d -v raw -s FLACieColour:I', { quiet: true }).matchAll(/^([a-z-]+) (cover|last|default|waiting|none|gone) after (\d+) ms/gm)) at[m[1]] = m[2];
+    if (Object.keys(at).length && !Object.values(at).some((v) => v === 'last' || v === 'default' || v === 'waiting') && (!NOW_PLAYING.includes(PAGE) || at['now-playing'] === 'cover')) return;
   }
   if (!Object.keys(at).length) return console.log('note: this APK does not say when its colours are in (older than 4d4)');
   fail(`the cover's colours: ${JSON.stringify(at)}`);

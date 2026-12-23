@@ -13,8 +13,8 @@ import kotlinx.coroutines.delay
 internal object ColourSignal {
     const val TAG = "FLACieColour"
 
-    /** [read]: this cover's own colours are on the page. [any]: some cover's have been read before. A song without a cover is "none". */
-    fun from(key: String?, read: Boolean, any: Boolean): String = when { key == null -> "none"; read -> "cover"; any -> "last"; else -> "default" }
+    /** [read]: this cover's own colours are on the page. [any]: some cover's have been read before (those stay on until then), else it stands in greys. A song without a cover is "none". */
+    fun from(key: String?, read: Boolean, any: Boolean): String = when { key == null -> "none"; read -> "cover"; any -> "last"; else -> "waiting" }
 
     fun say(place: String, from: String, ms: Long, key: String?) { android.util.Log.i(TAG, "$place $from after $ms ms ${key?.take(24) ?: "-"}") }
 
@@ -23,7 +23,7 @@ internal object ColourSignal {
     fun Of(place: String, key: String?, read: Boolean, fadeMs: Int) {
         val since = remember(place, key) { android.os.SystemClock.elapsedRealtime() }
         LaunchedEffect(place, key, read) {
-            val ms = android.os.SystemClock.elapsedRealtime() - since; val from = from(key, read, CoverColourMemo.shared.startFor(null) != null)
+            val ms = android.os.SystemClock.elapsedRealtime() - since; val from = from(key, read, CoverColourMemo.shared.anyRead)
             if (from == "cover") delay(fadeMs + 50L)
             say(place, from, ms, key)
         }

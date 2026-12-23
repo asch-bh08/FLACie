@@ -177,7 +177,7 @@ fun Modifier.coverShadow(corner: Dp = 14.dp, elevation: Dp = 10.dp): Modifier =
 fun rememberCoverColours(artKey: String?): SleeveColours {
     val bmp = rememberArt(artKey, thumb = true)
     // the same colours Now Playing shows for this cover (CoverColourMemo); while it loads, the last ones read, never the orange default
-    var cols by remember(artKey) { mutableStateOf(CoverColourMemo.shared.startFor(artKey)?.first ?: SleeveColours.DEFAULT) }
+    var cols by remember(artKey) { mutableStateOf(firstColours(artKey, bmp).first) }
     LaunchedEffect(bmp, artKey) {
         val kept = artKey?.let { CoverColourMemo.shared[it] }
         if (kept != null) cols = kept.first

@@ -253,6 +253,35 @@ class LivingSleeveTest {
         assertNotEquals(SleeveColours.DEFAULT, memo.startFor("song-b")?.first)
     }
 
+    // 4d4, 23 Dec: after a start Now Playing stood in teal and orange, a teal strip over a red page, until its cover's colours were read
+    @Test fun aSongWithACoverNeverShowsTheFallbackColours() {
+        val memo = CoverColourMemo(4)
+        val first = memo.pageFor("song-a").first
+        assertEquals(CoverColourMemo.WAITING.first, first)
+        for ((name, c) in listOf("ground" to first.ground, "tone" to first.tone, "main" to first.main)) {
+            val rgb = listOf(16, 8, 0).map { (c shr it) and 255 }
+            assertTrue("$name is a plain grey: $rgb", rgb.max() - rgb.min() <= 6)
+        }
+        val red = SleeveColours.extract(IntArray(24 * 24) { argb(200, 20, 20) })
+        memo.remember("song-a", red, emptyList())
+        assertEquals("its own once read", red, memo.pageFor("song-a").first)
+        assertEquals("the next song keeps them until its own are in", red, memo.pageFor("song-b").first)
+    }
+
+    @Test fun aSongWithNoCoverHasTheDesignsOwnColoursEverywhereAtOnce() {
+        val memo = CoverColourMemo(4)
+        memo.remember("song-a", SleeveColours.extract(IntArray(24 * 24) { argb(200, 20, 20) }), emptyList())
+        assertEquals(CoverColourMemo.NO_COVER, memo.pageFor(null))
+        assertEquals(SleeveColours.DEFAULT, memo.pageFor(null).first)
+    }
+
+    @Test fun theGreysOfACoverOnItsWayGoAtOnceOneCoverFadesToTheNext() {
+        assertEquals(0, CoverColourMemo.fadeMs(CoverColourMemo.WAITING.first, motion = true))
+        val red = SleeveColours.extract(IntArray(24 * 24) { argb(200, 20, 20) })
+        assertEquals(1200, CoverColourMemo.fadeMs(red, motion = true))
+        assertEquals(0, CoverColourMemo.fadeMs(red, motion = false))
+    }
+
     @Test fun theMemoKeepsOnlyTheNewestCovers() {
         val memo = CoverColourMemo(2)
         val c = SleeveColours.DEFAULT

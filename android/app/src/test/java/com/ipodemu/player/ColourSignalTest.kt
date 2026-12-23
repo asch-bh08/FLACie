@@ -8,7 +8,7 @@ class ColourSignalTest {
     @Test fun only_the_covers_own_colours_count_as_the_covers() {
         assertEquals("cover", ColourSignal.from("a", read = true, any = true))
         assertEquals("last", ColourSignal.from("a", read = false, any = true))
-        assertEquals("default", ColourSignal.from("a", read = false, any = false))
+        assertEquals("waiting", ColourSignal.from("a", read = false, any = false))
     }
 
     @Test fun a_song_without_a_cover_has_nothing_to_wait_for() = assertEquals("none", ColourSignal.from(null, read = false, any = true))

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -265,7 +266,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             // Lyrics: the cover washed across the whole screen, top bar to the buttons at the foot, its colours moving with the song (owner, 10 Dec)
             if (pane == "lyrics") SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
             // the web phone's hero, back (owner, 20 Dec, 3h3/3h3a: "…", "…"): the cover itself behind the top of the player, blurred, dimmed and fading into the ground
-            else if (pane != "viz") SleeveHero(t.artKey, palette, maxHeight)
+            else if (pane != "viz") SleeveHero(t.artKey, palette, maxHeight, with(LocalDensity.current) { statusPx.toDp() })
             // Visualisers: the chosen graph behind everything, the player on top of it (owner's pick B, 16 Dec, 1r5); none chosen = the wall, on the page
             if (pane == "viz") {
                 Box(Modifier.matchParentSize().drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .7f)) })
@@ -356,17 +357,20 @@ internal fun rememberSleevePalette(t: Track, place: String? = null): SleevePalet
 internal fun rememberSleevePalette(artKey: String?, place: String? = null): SleevePalette {
     val bmp = rememberArt(artKey, thumb = false, full = true)
     // one song = one accent everywhere: the colours kept for this cover (CoverColourMemo), else the last ones read until it loads, never the orange default
-    val start = remember(artKey) { CoverColourMemo.shared.startFor(artKey) }
-    var cols by remember { mutableStateOf(start?.first ?: SleeveColours.DEFAULT) }
-    var six by remember { mutableStateOf(start?.second ?: SleeveColours.palette(IntArray(0))) }
+    val start = remember(artKey) { firstColours(artKey, bmp) }
+    var cols by remember { mutableStateOf(start.first) }
+    var six by remember { mutableStateOf(start.second) }
+    var fade by remember { mutableStateOf(0) }
     var read by remember(artKey) { mutableStateOf(false) }
+    val motion = Tweaks.motion
+    fun wear(c: Pair<SleeveColours, List<Int>>) { fade = CoverColourMemo.fadeMs(cols, motion); cols = c.first; six = c.second }
     LaunchedEffect(bmp, artKey) {
         val kept = artKey?.let { CoverColourMemo.shared[it] }
-        if (kept != null) { cols = kept.first; six = kept.second; read = true }
-        else if (bmp != null && artKey != null) withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.let { cols = it.first; six = it.second; read = true }
-        else if (artKey == null) { cols = SleeveColours.DEFAULT; six = SleeveColours.palette(IntArray(0)) }
+        if (kept != null) { wear(kept); read = true }
+        else if (bmp != null && artKey != null) withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.let { wear(it); read = true }
+        else if (artKey == null) wear(CoverColourMemo.NO_COVER)
     }
-    val ms = if (Tweaks.motion) 1200 else 0
+    val ms = fade
     if (place != null) ColourSignal.Of(place, artKey, read, ms)
     return SleevePalette(
         animateColorAsState(Color(cols.main), tween(ms), label = "sleeveMain"),
@@ -376,6 +380,18 @@ internal fun rememberSleevePalette(artKey: String?, place: String? = null): Slee
         animateColorAsState(Color(cols.toneFg), tween(ms), label = "sleeveToneFg"),
         List(6) { i -> animateColorAsState(Color(six[i]), tween(ms), label = "sleevePal$i") },
     )
+}
+
+/** The colours a place starts in. The very first cover since the app started is read here and now when a copy of it is in memory (24 x 24 pixels of it, once
+ *  a run), so no page opens in anything but its cover's; every later one is read off the main thread while the last colours stay on (4d4). */
+internal fun firstColours(artKey: String?, bmp: android.graphics.Bitmap?): Pair<SleeveColours, List<Int>> {
+    val memo = CoverColourMemo.shared
+    if (artKey != null && bmp != null && !memo.anyRead) try {
+        val t0 = System.nanoTime(); val c = coverReading(artKey, bmp)
+        android.util.Log.i(ColourSignal.TAG, "first cover read at once in ${(System.nanoTime() - t0) / 1000} us")
+        return c
+    } catch (_: Exception) { }   // (a picture whose pixels can't be read: as one that is still loading)
+    return memo.pageFor(artKey)
 }
 
 /** Reads a cover's colours from a 24 px copy and keeps them for every place showing that cover (off the main thread). */
@@ -2129,9 +2145,10 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
  * (Taken out on 26 Nov at the owner's word, back on 20 Dec at the owner's word, 3h3.)
  */
 @Composable
-private fun SleeveHero(artKey: String?, p: SleevePalette, screenH: androidx.compose.ui.unit.Dp) {
+private fun SleeveHero(artKey: String?, p: SleevePalette, screenH: Dp, up: Dp) {
     if (android.os.Build.VERSION.SDK_INT < 31 || artKey == null) return
-    Box(Modifier.fillMaxWidth().height((screenH * .616f).coerceIn(340.dp, 560.dp)).clipToBounds()) {
+    // [up]: from the very top of the screen, behind the clock, as the web's: a strip of the plain tone up there was another colour than the picture under it (4d4)
+    Box(Modifier.offset(y = -up).fillMaxWidth().height(((screenH + up) * .616f).coerceIn(340.dp, 560.dp)).clipToBounds()) {
         ArtImage(artKey, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }.blur(26.dp), thumb = true, corner = 0.dp)
         // half brightness, the fade into the ground from 42% down, and the shade at the top for the buttons, as the web draws them
         Box(Modifier.fillMaxSize().drawBehind {

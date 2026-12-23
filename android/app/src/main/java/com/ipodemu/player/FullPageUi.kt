@@ -223,7 +223,11 @@ internal fun FullPageScaffold(
                     Column(Modifier.weight(1f).landsName(since), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         // wraps to four lines, never "…" (NoCutText shrinks a little last)
                         SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 4)
-                        Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
+                        Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // on the cover the quiet words need nearly the full ink: 70 % white went under 4.5 to 1 on a white cover (4e0, as the web's --dim there)
+                            if (liked) androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides remember(sc) { Scheme(sc.top, sc.bottom, sc.accent, sc.onBg, sc.onBg.copy(alpha = .96f), sc.card, sc.cardBorder, sc.dark) }) { under() }
+                            else under()
+                        }
                     }
                 }
                 // one row: Shuffle, Share and More each in a small faint box on the left, Play in the cover's colour at the right end (3j9, 4a6, as the web's PageButtons)

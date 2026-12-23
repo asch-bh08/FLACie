@@ -95,10 +95,10 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
 /* Liked songs and Devices (4e2): a cover behind the top, as Home's (.home-cover), and its colour running on down the page under the songs (4e0, 4e1) */
 .page-cover.page-cover { height: clamp(380px, 112vw, 560px); }
 /* (one even shade: words and buttons stand anywhere on it, and read on a white cover too) */
-.page-cover.page-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 56%, transparent)); }
+.page-cover.page-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 60%, transparent)); }
 :is(.page-favourites, .page-tint)::before { content: ""; position: absolute; z-index: -2; pointer-events: none; top: calc(-1 * var(--top, 64px)); left: 0; right: 0; height: 130vh;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--np-accent, transparent) 30%, transparent), color-mix(in srgb, var(--np-accent, transparent) 14%, transparent) 60%, transparent); }
-.page-favourites .page-cover ~ .liked-hero { --dim: color-mix(in srgb, var(--ink) 88%, var(--bg)); --ink-2: var(--dim); }
+.page-favourites .page-cover ~ .liked-hero { --dim: color-mix(in srgb, var(--ink) 98%, var(--bg)); --ink-2: var(--dim); }
 .page-favourites .page-cover ~ .liked-hero.liked-hero.liked-hero :is(h1, h1 i) { color: var(--ink); }
 @media (min-width: 761px) { .page-cover.page-cover { height: clamp(420px, 78vh, 760px); } }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { :is(.page-favourites, .page-tint)::before { left: calc(-1 * var(--rail)); } }

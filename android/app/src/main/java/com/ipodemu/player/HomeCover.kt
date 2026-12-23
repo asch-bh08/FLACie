@@ -116,7 +116,7 @@ internal fun PageCover(artKey: String?, colour: Color, gone: () -> Int?) {
     val glow = remember(colour) { Brush.verticalGradient(0f to colour.copy(alpha = .30f), .6f to colour.copy(alpha = .14f), 1f to colour.copy(alpha = 0f)) }
     Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height((conf.screenHeightDp * 1.3f).dp).graphicsLayer(place).background(glow))
     // (one even shade: the page's words and buttons stand anywhere on it, and read on a white cover too)
-    val shade = remember(page) { Brush.verticalGradient(0f to page.copy(alpha = .62f), 1f to page.copy(alpha = .56f)) }
+    val shade = remember(page) { Brush.verticalGradient(0f to page.copy(alpha = .66f), 1f to page.copy(alpha = .60f)) }
     FadedCover(artKey, with(dens) { bar.toDp() } + HomeCoverPlan.pageHeight(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat()).dp, shade, place)
 }
 

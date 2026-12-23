@@ -16,12 +16,21 @@ async function like(page: Page, n: number) {
   for (let i = 0; i < n; i++) { await hearts.nth(i).click(); await page.waitForTimeout(250); }
 }
 
+// the likes belong to the account every spec signs in with: each test starts and ends without any
+async function none(page: Page) {
+  await page.goto('/favorites'); const empty = page.getByText('No liked songs yet.'), more = page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' });
+  await expect(empty.or(more).first()).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(800); if (await empty.isVisible()) return;
+  await more.click(); const clear = page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Clear all liked songs' });
+  await clear.click(); await expect(page.getByRole('menu', { name: 'More' }).getByRole('alert')).toBeVisible(); await clear.click(); await expect(empty).toBeVisible();
+}
+test.afterEach(async ({ page }) => none(page));
+
 test('the first song\'s cover fades out behind the top, at every size', async ({ page }) => {
   test.setTimeout(150_000);
-  await signIn(page, coverPng); await like(page, 5); await page.goto('/favorites');
+  await signIn(page, coverPng); await none(page); await like(page, 5); await page.goto('/favorites');
   for (const [width, height] of [[390, 844], [320, 568], [820, 1180], [1440, 900], [2560, 1200]]) {
     await page.setViewportSize({ width, height });
-    const cover = page.locator('.page-favourites .page-cover'); await expect(cover.locator('img')).toBeVisible({ timeout: 20_000 });
+    const cover = page.locator('.page-favourites .page-cover'); await expect(cover.locator('img').last()).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => cover.evaluate((e) => e.getBoundingClientRect().top + scrollY), { timeout: 5000 }).toBeLessThanOrEqual(0);
     const m = await cover.evaluate((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e), b = document.querySelector('.page-favourites .pb-sq:last-of-type, .page-favourites .pb-more .pb-sq')!;
       const heart = document.querySelector('.liked-cover')!.getBoundingClientRect();
@@ -39,9 +48,9 @@ test('its words read on a white cover too', async ({ page }) => {
   test.setTimeout(90_000);
   // the whitest cover there is, drawn by the browser itself, so the picture under the words is as bright as it gets
   await page.goto('/login'); const white = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 400; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 400); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
-  await signIn(page, () => white); await like(page, 3);
+  await signIn(page, () => white); await none(page); await like(page, 3);
   for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 844 }); await page.goto('/favorites'); await expect(page.locator('.page-cover img')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1500);
+    await page.setViewportSize({ width, height: 844 }); await page.goto('/favorites'); await expect(page.locator('.page-cover img').last()).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1500);
     for (const sel of ['.liked-hero h1', '.liked-hero .pl-facts']) {
       const el = page.locator(sel).first(), ink = await el.evaluate((e) => { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d')!; x.fillStyle = getComputedStyle(e).color; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
       const b = (await el.boundingBox())!; await el.evaluate((e) => { (e as HTMLElement).style.visibility = 'hidden'; });
@@ -54,6 +63,6 @@ test('its words read on a white cover too', async ({ page }) => {
 });
 
 test('nothing liked yet: no cover, no colour, the page as it was', async ({ page }) => {
-  await signIn(page, coverPng); await page.goto('/favorites');
+  await signIn(page, coverPng); await none(page);
   await expect(page.getByText('No liked songs yet.')).toBeVisible(); await expect(page.locator('.page-cover')).toHaveCount(0);
 });

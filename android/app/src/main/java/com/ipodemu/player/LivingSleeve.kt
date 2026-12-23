@@ -1700,7 +1700,7 @@ private fun LyricsSyncButton(word: String, description: String, held: Boolean = 
     val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     // held down: more steps until let go; the click that ends a hold is not one more
     var many by remember { mutableStateOf(false) }
-    if (held) LaunchedEffect(touch) {
+    if (held) SeenEffect(touch) {
         touch.interactions.collectLatest { i ->
             if (i is androidx.compose.foundation.interaction.PressInteraction.Press) {
                 many = false; kotlinx.coroutines.delay(450); many = true

@@ -42,9 +42,11 @@ const strip = (name) => { const e = edges(), up = e(100), under = e(156); check(
  * Library's own colours were measured as Now Playing's). */
 const isBar = (x) => /\. Open Now Playing/.test(label(x));
 const bar = async () => { let was = null; for (const end = Date.now() + 60000; Date.now() < end; await sleep(500)) { const n = (dump() ?? []).find(isBar); if (n && was && n.cx === was.cx && n.cy === was.cy) return n; was = n ?? null; } return was; };
+/** Its cover, not its middle: on a 411 dp phone the DJ's button begins right beside the middle, and a tap there opened the DJ's panel (23 Dec). */
+const left = (b) => Math.round(b.x1 + b.w * .1);
 const spoke = (s) => s.some((x) => x.from !== 'gone');
 /** Taps the bar until Now Playing says something of itself; a first tap that did nothing is a failure too, and it says how many it took. */
-async function openFrom(b) { for (let i = 1; i <= 4; i++) { tapAt(b.cx, b.cy); for (let k = 0; k < 20; k++) { if (spoke(said())) return i; await sleep(250); } } return 0; }
+async function openFrom(b) { for (let i = 1; i <= 4; i++) { tapAt(left(b), b.cy); for (let k = 0; k < 20; k++) { if (spoke(said())) return i; await sleep(250); } } return 0; }
 
 for (const s of ['window', 'transition']) sh(`settings put global ${s}_animation_scale 1`); sh('settings put global animator_duration_scale 1');   // its fades as at home
 sh('logcat -G 8M', { quiet: true });
@@ -55,7 +57,7 @@ if (!row) { shot(path.join(SHOTS, 'no-song.png')); check('a song in the list', f
 
 // 1. a song starts and Now Playing is opened at once (the bar's place is known: it is always the same)
 tapNode(row); const b1 = await bar(); if (!b1) { shot(path.join(SHOTS, 'no-bar.png')); check('the bar', false); process.exit(1); }
-now(); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); { const taps = await openFrom(b1); check('a tap on the bar opens Now Playing', taps === 1, `${taps || 'none of 4'} tap${taps === 1 ? '' : 's'} at ${b1.cx},${b1.cy}`); if (!taps) { shot(path.join(SHOTS, 'not-open.png')); process.exit(1); } } await colours('opened from the bar'); await sleep(1500); shot(path.join(SHOTS, 'opened.png')); strip('opened from the bar');
+now(); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); { const taps = await openFrom(b1); check('a tap on the bar opens Now Playing', taps === 1, `${taps || 'none of 4'} tap${taps === 1 ? '' : 's'} at ${left(b1)},${b1.cy}${taps ? '' : `; on the screen: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 12).join(' | ')}`}`); if (!taps) { shot(path.join(SHOTS, 'not-open.png')); process.exit(1); } } await colours('opened from the bar'); await sleep(1500); shot(path.join(SHOTS, 'opened.png')); strip('opened from the bar');
 const frames = () => { const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }); console.log('frames while it opened:', ['Total frames rendered', 'Janky frames', '50th percentile', '90th percentile', '95th percentile'].map((k) => (g.match(new RegExp(`^\\s*${k}: .*`, 'm')) || [''])[0].trim()).join(', ')); }; frames();
 
 // 2. the next song, five times, each cover new to it
@@ -64,8 +66,8 @@ for (let i = 1; i <= 5; i++) { now(); key('KEYCODE_MEDIA_NEXT'); await colours(`
 // 3. the app started again and Now Playing opened as soon as there is a bar, three times: no colours have been read since it started
 for (let i = 1; i <= 3; i++) {
   key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); key('KEYCODE_HOME'); await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000);
-  now(); launch(); tapAt(b1.cx, b1.cy);
-  for (let k = 0; k < 60 && !said().length; k++) { tapAt(b1.cx, b1.cy); await sleep(250); }   // pressed until the page says something: the first moment it can be opened
+  now(); launch(); tapAt(left(b1), b1.cy);
+  for (let k = 0; k < 60 && !said().length; k++) { tapAt(left(b1), b1.cy); await sleep(250); }   // pressed until the page says something: the first moment it can be opened
   if (!said().length) { shot(path.join(SHOTS, `cold-${i}.png`)); check(`started again ${i}: Now Playing opens`, false); continue; }
   shot(path.join(SHOTS, `cold-${i}-first.png`)); await colours(`started again ${i}`); await sleep(1500); strip(`started again ${i}`); shot(path.join(SHOTS, `cold-${i}.png`));
 }

@@ -9,7 +9,7 @@ async function seed() {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: AUTH })).json()).Items as any[];
   const song = (i: number) => ({ p: `${MOCK}/Audio/${items[i].Id}/stream?static=true`, t: items[i].Name, a: items[i].Artists?.[0] ?? items[i].AlbumArtist });
   const pl = (id: string, n: string, from: number, k: number) => ({ id, n, m: Date.now(), jf: null, tracks: Array.from({ length: k }, (_, i) => song(from + i)) });
-  const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [pl('tw1', 'Late Night Drive', 0, 30), pl('tw2', 'Gym Mix', 12, 26), pl('tw3', 'Sunday', 4, 25), pl('tw4', 'Throwbacks', 2, 27)], adminGuided: true, welcomed: true };
+  const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [pl('tw1', 'Late Night Drive', 0, 30), pl('tw2', 'Gym Mix', 12, 26), pl('tw3', 'Sunday', 4, 25), pl('tw4', 'Throwbacks', 2, 27), pl('tw5', 'Nothing Yet', 0, 0)], adminGuided: true, welcomed: true };
   const r = await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
   expect(r.ok).toBeTruthy();
 }
@@ -54,9 +54,9 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     const off = await page.locator('.htri-tile .cover, .odial-item .cover, .odial-mid .cover').evaluateAll((l) => l.map((c) => { const n = c.querySelector('.cover-ph svg'); if (!n) return 0; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2); }));
     expect(Math.max(...off)).toBeLessThan(3);
     await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
-    if (w >= 1340 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
-    if (w >= 1340 && (Math.abs(a.songs - a.tri) > 14 || Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
-    if (w >= 1340 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
+    if (w >= 1280 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
+    if (w >= 1280 && (Math.abs(a.songs - a.tri) > 14 || Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
+    if (w >= 1280 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
     if (a.spread > 1 || a.high < 53 || a.high > 70 || a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);
     if (a.actRows !== 1 || a.actsOver) bad.push(`${w}: buttons`);
     if (a.boxes.length || !a.page) bad.push(`${w}: scroll boxes ${a.boxes}`);
@@ -70,6 +70,16 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   await all.click(); await expect(rows).toHaveCount(total); await expect(all).toHaveText('Show less');
   await all.click(); await expect(rows).toHaveCount(few);
   await all.click(); await page.locator('.htri-tile').first().click(); await expect(all).not.toHaveText('Show less');
+  // a playlist without songs: nothing to play, and Play and Shuffle say so (they opened the player on the song before, and left shuffle on)
+  const empty = page.locator('.htri-dial .odial-item[aria-label*="Nothing Yet"], .htri-dial .odial-item[title*="Nothing Yet"]').first();
+  await empty.click(); await expect(page.locator('.htri-none')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.htri-acts button', { hasText: 'Play' }).first()).toBeDisabled(); await expect(page.locator('.htri-acts button', { hasText: 'Shuffle' })).toBeDisabled();
+  await page.locator('.htri-dial .odial-item').nth(1).click(); await expect(page.locator('.htri-acts > *')).toHaveCount(5, { timeout: 10_000 });
+  // a low wide window with the menu open: too narrow for two columns, so one, and every button on its row inside it
+  await page.setViewportSize({ width: 840, height: 525 }); await page.waitForTimeout(700);
+  const tight = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(), acts = [...document.querySelectorAll('.htri-acts > *')].map((e) => e.getBoundingClientRect());
+    return { out: Math.max(...acts.map((r) => r.right)) - b('.htri-mid').right, rows: new Set(acts.map((r) => Math.round(r.top))).size, over: document.documentElement.scrollWidth - innerWidth }; });
+  expect(tight.out).toBeLessThanOrEqual(1); expect(tight.rows).toBe(1); expect(tight.over).toBeLessThanOrEqual(1);
   // a narrow window: one column, one row of buttons, twelve picks at most
   for (const w of [390, 360, 320]) {
     await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(700);

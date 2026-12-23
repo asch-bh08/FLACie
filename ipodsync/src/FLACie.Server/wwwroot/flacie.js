@@ -4240,7 +4240,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   let watched = null, fitted = "", extra = 0;
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
-    const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1340px)").matches;
+    const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
     const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
     t.style.removeProperty("--grow");
     let grow = 0, rows = 5, row = 62;
@@ -4262,7 +4262,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
   const cover = (tiles, h) => {
-    const all = [...tiles.children], w = tiles.clientWidth, key = [w, Math.round(h), all.length, all[0].textContent, all.at(-1).textContent].join("|");
+    const all = [...tiles.children], w = tiles.clientWidth, key = [w, Math.round(h), tiles.textContent].join("|");
     if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
     fitted = key; tiles.setAttribute("data-fit", ""); tiles.style.removeProperty("--tile"); for (const x of all) x.removeAttribute("data-over");
     let best = null; const gap = 14;

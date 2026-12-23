@@ -1223,12 +1223,13 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-hero ~ .shelf > .row-scroll { gap: 8px; margin-inline: 0; padding-inline: 12px; scroll-padding-inline: 12px; }
   .home-hero ~ .shelf > .pick-grid { padding-inline: 12px; }
 }
-/* wider (4a1): the half circle and beside it the pick, its buttons and first songs; the random picks in one row under them. From 1340 px the picks stand
+/* wider (4a1): the half circle and beside it the pick, its buttons and first songs; the random picks in one row under them (one
+   column where two would be too narrow for the five buttons). From 1280 px the picks stand
    on the left, the half circle in the middle. Low enough that the rows below show under it: flacie.js measures where the block starts (--tri-top),
    how many whole rows fit, and adds a little on a low window (--grow). Nothing in it scrolls by itself: Show all opens the whole list in the page */
 @media (min-width: 761px) {
   .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 28px; }
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(290px, calc(50% - 15px))), 1fr)); gap: 20px 28px; }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
   .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 16px; }
   .htri-mid { height: var(--h); }
@@ -1243,8 +1244,9 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-grid { grid-column: 1 / -1; }
   .htri-tiles { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); align-content: space-between; }
 }
-@media (min-width: 1340px) {
-  .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); }
+@media (min-width: 1280px) {
+  /* (reading-flow: Tab and a screen reader go as the eye does, left to right) */
+  .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); reading-flow: grid-columns; }
   .htri-dial { grid-column: 2; grid-row: 1; } .htri-mid { grid-column: 3; grid-row: 1; }
   .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
   .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
@@ -1357,6 +1359,9 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-acts .ocap-act.primary > svg { background: var(--accent); }
 }
 @media (min-width: 1340px) { .home-hero > .home-tri { column-gap: clamp(36px, 3.4vw, 72px); } }
+/* a small laptop: three even columns, and the name gets the room of the time */
+@media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; } }
+.htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: 0; }
 }

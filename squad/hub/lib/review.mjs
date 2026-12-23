@@ -45,8 +45,9 @@ export class Review {
   }
   view() {
     const done = new Map(this.report.finished().map((x) => [x.item, x])), b = this.squad.d.board, names = new Map([...(b?.recent ?? []), ...(b?.groups ?? []).flatMap((g) => g.items)].map((i) => [i.id, i.name]));
+    const ticked = new Map((b?.recent ?? []).filter((r) => !r.dropped).map((r) => [r.id, r])); // the list's own ticks, also ones the report never saw
     return this.#fresh().map((x) => {
-      const m = this.d.mine[x.id], f = done.get(x.id);
+      const m = this.d.mine[x.id], f = done.get(x.id) ?? ticked.get(x.id);
       return { ...x, name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: !m || x.at > m.seen, answer: m ? { what: m.what, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
     });
   }

@@ -5,8 +5,10 @@ using Microsoft.Net.Http.Headers;
 namespace FLACie.Server;
 
 /// <summary>What the server has learned about each .m4a (is it Apple Lossless, and where its frames are), kept so a player's many Range requests cost one look.</summary>
-public sealed class AlacCache
+public sealed class AlacCache(Func<DateTime>? clockNow = null)
 {
+    readonly Func<DateTime> now = clockNow ?? (() => DateTime.UtcNow);
+    readonly ConcurrentDictionary<string, DateTime> plain = new();
     readonly ConcurrentDictionary<string, (Task<AlacInfo?> Task, long Used)> cache = new();
     long clock;
     /// <summary>How many songs' layouts are kept in memory (each is a frame table, about 100 KB). A full cache drops the least recently used quarter, never everything at once
@@ -21,6 +23,19 @@ public sealed class AlacCache
         // a failed look (the file was busy, the network blinked, no answer) is not remembered: the next play looks again
         var t = cache.AddOrUpdate(key, _ => (Look(make), used), (_, e) => (e.Task.IsFaulted || e.Task.IsCanceled ? Look(make) : e.Task, used)).Task;
         return t.WaitAsync(ct);
+    }
+
+    /// <summary>The file and its layout, or null when it is not Apple Lossless. The layout belongs to the file as it was: kept by the file's length too, so a file replaced
+    /// under the same name (a fixer's rewrite, a better copy) is looked at again. Kept by its name alone, the new file was read with the old one's layout and never played until
+    /// a restart (23 Dec, behind a red 1z-viz-no-info). "Not Apple Lossless" holds for ten minutes: such a song's many Range requests must not each ask its length first.</summary>
+    public async Task<(IRangeSource Src, AlacInfo Info)?> OpenAsync(string file, Func<CancellationToken, Task<IRangeSource>> open, Func<IRangeSource, CancellationToken, Task<AlacInfo?>> read, CancellationToken ct)
+    {
+        if (plain.TryGetValue(file, out var until) && now() < until) return null;
+        var src = await open(ct);
+        if (await Get(file + "|" + src.Length, look => read(src, look), ct) is { } info) return (src, info);
+        if (plain.Count > Capacity * 4) plain.Clear();
+        plain[file] = now().AddMinutes(10);
+        return null;
     }
 
     static async Task<AlacInfo?> Look(Func<CancellationToken, Task<AlacInfo?>> make)
@@ -60,25 +75,16 @@ public static class AlacServe
 
     public static async Task<(IRangeSource Src, AlacInfo Info)?> OpenAsync(UserSession s, Track t, JellyfinClient jf, IHttpClientFactory hf, AlacCache cache, CancellationToken ct)
     {
-        IRangeSource? src = null;
-        string key;
         if (t.Source == TrackSource.Jellyfin && s.Jellyfin is { } a && t.JellyfinId is { Length: > 0 } id)
         {
-            key = "jf|" + a.Server + "|" + id;
             var http = hf.CreateClient("media");
-            var info = await cache.Get(key, async look => { var r = await HttpRangeSource.OpenAsync(http, () => jf.Authorized(a, jf.StreamUrl(a, id)), look); return await Mp4Alac.ReadAsync(r, look); }, ct);
-            if (info is null) return null;
-            src = await HttpRangeSource.OpenAsync(http, () => jf.Authorized(a, jf.StreamUrl(a, id)), ct);
-            return (src, info);
+            return await cache.OpenAsync("jf|" + a.Server + "|" + id, async c => await HttpRangeSource.OpenAsync(http, () => jf.Authorized(a, jf.StreamUrl(a, id)), c), Mp4Alac.ReadAsync, ct);
         }
         if (t.Source == TrackSource.Nas && s.Nas is { } n)
         {
             var rel = NasClient.RelPath(n, t.Path);
-            long size; try { size = await Task.Run(() => NasClient.Size(n, rel), ct); } catch (FileNotFoundException) { return null; }
-            src = new NasRangeSource(n, rel, size);
-            key = "nas|" + n.Host + "|" + n.Share + "|" + rel + "|" + size;
-            var info = await cache.Get(key, look => Mp4Alac.ReadAsync(src, look), ct);
-            return info is null ? null : (src, info);
+            try { return await cache.OpenAsync("nas|" + n.Host + "|" + n.Share + "|" + rel, async c => new NasRangeSource(n, rel, await Task.Run(() => NasClient.Size(n, rel), c)), Mp4Alac.ReadAsync, ct); }
+            catch (FileNotFoundException) { return null; }
         }
         return null;
     }

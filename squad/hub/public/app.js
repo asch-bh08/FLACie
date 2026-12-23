@@ -98,6 +98,7 @@ function take(p) {
   if (p.room) { seq = Math.max(seq, p.room.at(-1).seq); drawRoom(p.room); }
   if ('board' in p) { const old = board; board = p.board; const news = finished(old); drawDone(news); if (news.length && tab === 'list' && !hold) tickOff(news); else drawList(); }
   if (p.machines) { pcs.take(p.machines); pcs.strip($('#strip')); talkTo.fresh(); }
+  if (p.places) pcs.places(p.places);
   if (p.report !== undefined) away.fresh(p.report); if (p.picks) away.again();
   if (p.chats) talkTo.take(p.chats);
   if (p.jarvis) talk.take(p.jarvis); else if (p.state || 'board' in p) talk.fresh();

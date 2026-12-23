@@ -31,6 +31,8 @@ public sealed class GateOptions
     public int SlowMs { get; set; } = 1500;
     /// <summary>A request faster than this counts toward growing the limit.</summary>
     public int FastMs { get; set; } = 500;
+    /// <summary>A shared request without an answer for this long hangs: the song a person is looking at asks anew instead of joining it.</summary>
+    public int HangingMs { get; set; } = 10_000;
     public int FastRunToGrow { get; set; } = 8;
     public int MaxRetries { get; set; } = 2;
     public int BreakerFailures { get; set; } = 6;
@@ -160,7 +162,15 @@ public sealed class JellyfinGate
     // ---- coalescing identical GETs ----
 
     readonly Dictionary<string, Shared> shared = new();
-    sealed class Shared { public required Task Task; public required CancellationTokenSource Cts; public int Refs; public required Type Type; }
+    sealed class Shared { public required Task Task; public required CancellationTokenSource Cts; public int Refs; public required Type Type; public required GatePriority P; public long SentAt = -1; }
+
+    /// <summary>Whether someone new may wait for a request that is on its way: not when it still waits in a line behind this asker's own, and the song a person looks
+    /// at does not wait for one that hangs (each new try joined the same dead request, so a song's details stayed away for minutes after the server was well).</summary>
+    bool Joinable(Shared e, GatePriority asker)
+    {
+        var sent = Volatile.Read(ref e.SentAt);
+        return sent < 0 ? e.P <= asker : asker != GatePriority.Playing || NowMs() - sent < Options.HangingMs;
+    }
 
     /// <summary>Like <see cref="RunAsync{T}"/>, but callers with the same <paramref name="key"/> (method + URL + token) at the same time share one request.</summary>
     public async Task<T> RunSharedAsync<T>(string key, GatePriority priority, Func<CancellationToken, Task<T>> send, CancellationToken ct, int? slowMs = null)
@@ -169,12 +179,12 @@ public sealed class JellyfinGate
         lock (shared)
         {
             // only a request that is still running is shared: one that has just finished (its entry is removed a moment later) must not answer a question asked after it
-            if (shared.TryGetValue(key, out var e) && e.Type == typeof(T) && !e.Task.IsCompleted) { e.Refs++; entry = e; Interlocked.Increment(ref coalescedCount); }
+            if (shared.TryGetValue(key, out var e) && e.Type == typeof(T) && !e.Task.IsCompleted && Joinable(e, priority)) { e.Refs++; entry = e; Interlocked.Increment(ref coalescedCount); }
             else
             {
                 var cts = new CancellationTokenSource();
-                entry = new Shared { Cts = cts, Refs = 1, Type = typeof(T), Task = null! };
-                var task = RunAsync(priority, send, cts.Token, slowMs: slowMs);
+                entry = new Shared { Cts = cts, Refs = 1, Type = typeof(T), P = priority, Task = null! };
+                var task = RunAsync(priority, c => { Volatile.Write(ref entry.SentAt, NowMs()); return send(c); }, cts.Token, slowMs: slowMs);
                 entry.Task = task;
                 shared[key] = entry;
                 _ = task.ContinueWith(_ => { lock (shared) { if (shared.TryGetValue(key, out var cur) && ReferenceEquals(cur, entry)) shared.Remove(key); } cts.Dispose(); }, TaskScheduler.Default);

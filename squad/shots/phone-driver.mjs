@@ -41,6 +41,16 @@ if (PAGE === 'signin') {
   await press(/^Sign in with a NAS$/); pic('nas'); check('the NAS has its page', texts().some((x) => /^Your NAS$/.test(x)) && texts().includes('Shared folder')); key('KEYCODE_BACK'); await sleep(1200);
   await press(/^Music on this phone$/); pic('this-phone'); check('music on this phone says what it asks for', texts().includes('Allow access and start') && texts().includes('Start without access')); key('KEYCODE_BACK'); await sleep(1200);
   for (const [d, w] of [[480, 360], [540, 320]]) { sh(`wm density ${d}`); await sleep(3500); pic(`start-${w}`); const n = (dump() || []).filter((x) => /^(Sign in with|Music on this)/.test(label(x))); check(`${w} dp: the three ways in are on the screen`, n.length === 3 && n.every((x) => x.cy < 2380)); }
+  // 4d5: the name is on every step and nothing is pushed off by it: the smallest phone with 130 % text, the keyboard open, a tablet, a phone on its side
+  const named = (dump() || []).some((x) => label(x) === 'FLACie');
+  const whole = (name, re, n) => { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), it = u.filter((x) => re.test(label(x))), logo = u.find((x) => label(x) === 'FLACie'); check(`${name}: what the step needs is whole`, it.length >= n && it.every((x) => x.y2 <= h && x.y2 - x.y1 > 60), it.map((x) => `${label(x)} ${x.y1}-${x.y2}`).join(', '));
+    if (named) check(`${name}: the name is whole and clear of the rest`, !!logo && logo.y1 >= 0 && !it.some((x) => x.y1 < logo.y2 && x.y2 > logo.y1 && x.x1 < logo.x2 && x.x2 > logo.x1), logo ? `${logo.x1},${logo.y1}-${logo.x2},${logo.y2}` : 'not there'); };
+  sh('settings put system font_scale 1.3'); await sleep(3500); pic('small-big-text'); whole('320 dp, 130 %, start', /^(Sign in with|Music on this)/, 3);
+  await press(/^Sign in with Jellyfin$/); pic('small-server'); whole('320 dp, 130 %, server', /^(Back$|Your Jellyfin server|Continue)/, 3);
+  tapNode((dump() || []).find((x) => /EditText/.test(x.cls))); await sleep(2500); pic('small-keyboard'); whole('320 dp, 130 %, keyboard', /^(Back$|Your Jellyfin server)/, 2); key('KEYCODE_BACK'); await sleep(1000);
+  await press(/^Use a password instead$/); pic('small-password'); whole('320 dp, 130 %, password', /^(Back$|Your account$)/, 2); await press(/^Back$/); await press(/^Back$/);
+  sh('settings put system font_scale 1.0'); sh('wm density 240'); await sleep(4000); pic('tablet'); whole('a tablet, start', /^(Sign in with|Music on this)/, 3); await press(/^Sign in with Jellyfin$/); pic('tablet-server'); whole('a tablet, server', /^(Back$|Your Jellyfin server|Continue)/, 3); await press(/^Back$/);
+  sh('wm density reset'); sh('wm size 2400x1080'); await sleep(4000); pic('side'); whole('on its side, start', /^(Sign in with Jellyfin|Sign in with a NAS)/, 2); sh('wm size reset');
   sh('wm density reset'); await sleep(3000);
   // a server that isn't there says so, on the page it happened on
   await press(/^Sign in with Jellyfin$/); const f = (dump() || []).find((x) => /EditText/.test(x.cls)); tapNode(f); await sleep(800); typeText('http://10.0.2.2:1'); await sleep(1000); key('KEYCODE_BACK'); await sleep(800);
@@ -104,6 +114,20 @@ const go = {
   // a song playing and another album open: the page in its own cover's colour, the bar in the song's
   albumplaying: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await sleep(2500); await go.albums(); sh('input swipe 540 1500 540 700 400'); await sleep(1200); await tap(/Album \d+/, 600, 1700); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
+  // the visualisers (4d6): the wall, the breathing cover's switch, one opened with it and one without, and it is remembered after a restart
+  visuals: async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const sw = () => (dump() || []).find((x) => /^Breathing cover/.test(label(x)) && x.y2 - x.y1 < 260), wall = async () => { await tap(/^Visual/, 1700); await sleep(3000); };
+    await go.playing(); await wall(); pic('phone'); pic('wall');
+    const old = !sw(), first = sw();
+    if (!old) { check('the switch is there and on', /, on$/i.test(label(first)), label(first)); check('it is a small one', first.y2 - first.y1 <= 190, `${first.y2 - first.y1} px high`); }
+    await tap(/^Ribbons$/, 200, 1700); await sleep(2500); pic('ribbons'); if (old) process.exit(0);
+    check('Ribbons opens with it', (dump() || []).some((x) => /^Ribbons\./.test(label(x)))); key('KEYCODE_BACK'); await sleep(1500);
+    tapNode(sw()); await sleep(1500); pic('wall-off'); check('a tap switches it off', /, off$/i.test(label(sw() || {}))); await tap(/^Ribbons$/, 200, 1700); await sleep(2500); pic('ribbons-off'); key('KEYCODE_BACK'); await sleep(1200);
+    sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); await go.playing(); await wall(); check('off is remembered', /, off$/i.test(label(sw() || {}))); tapNode(sw()); await sleep(1200); check('and on again', /, on$/i.test(label(sw() || {})));
+    for (const [d, w, f] of [[540, 320, '1.3'], [240, 720, '1.0']]) { sh(`settings put system font_scale ${f}`); sh(`wm density ${d}`); await sleep(5000); if (!sw()) await wall(); pic(`wall-${w}`); const n = sw(); check(`${w} dp, text ${f}: the switch is whole`, !!n && n.x1 >= 0 && n.y1 > 0, n ? `${n.x1},${n.y1}-${n.x2},${n.y2}` : 'not there'); }
+    sh('settings put system font_scale 1.0'); sh('wm density reset'); console.log(ok ? 'visuals: all passed' : 'visuals: FAILED'); process.exit(ok ? 0 : 1);
+  },
   // the picture at the top opened; Devices at its foot
   menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),

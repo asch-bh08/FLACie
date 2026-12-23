@@ -18,3 +18,8 @@ test('fewer accounts: the one with most of its week left works', () => {
 test('nothing chosen, an unknown PC or too many accounts is refused and changes nothing', () => {
   const { s, d } = make(); for (const x of [{ pcs: [], count: 1 }, { pcs: ['nope'], count: 1 }, { pcs: ['pc1'], count: 3 }, { pcs: ['pc1'], count: 0 }]) assert.throws(() => s.workOn(x)); assert.ok(!d.a1.stopWanted && !s.d.hosts.pc1.rest);
 });
+test('a chat that was not chosen is stopped again when it wakes up by itself, and Start brings it back for good', () => {
+  const { w, s, d } = make(); s.workOn({ pcs: ['pc1'], count: 2 }); w.run(4); assert.equal(d.a4.state, 'stopped'); assert.ok(d.a4.benched); assert.ok(!d.a2.benched);
+  w.set('a4', 'working'); w.run(4); assert.equal(d.a4.state, 'stopped');
+  s.start(['a4']); w.run(4); assert.ok(!d.a4.benched); assert.notEqual(d.a4.state, 'stopped');
+});

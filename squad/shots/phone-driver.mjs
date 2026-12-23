@@ -24,8 +24,9 @@ if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || PAGE === '
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
   // songs of just [k] albums, turn about, for the playlists whose covers are looked at (4a5)
-  const byAlbum = Object.values(items.filter((x) => x.Album).reduce((m, x) => ((m[`${x.AlbumArtist} ${x.Album}`] ??= []).push(x), m), {})).filter((a) => a.length >= 4);
-  const ofAlbums = (k) => Array.from({ length: k * 4 }, (_, i) => byAlbum[i % k][Math.floor(i / k)]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
+  // (the made-up albums have only a few of these songs each: the fullest first, up to four from each)
+  const byAlbum = Object.values(items.filter((x) => x.Album).reduce((m, x) => ((m[`${x.AlbumArtist} ${x.Album}`] ??= []).push(x), m), {})).sort((a, b) => b.length - a.length);
+  const ofAlbums = (k) => byAlbum.slice(0, k).flatMap((a) => a.slice(0, 4)).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
   await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: PAGE === 'library-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-page' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })).concat(PAGE === 'long-play' ? [['One record', 1], ['Two of a kind', 2], [LONG_LIST, 5]].map(([n, k], i) => ({ id: `albums${i}`, n, m: Date.now() - (i + 1) * 1000, jf: null, tracks: ofAlbums(k) })) : []) });
 }
 requireEmulator(); await requireMock(MOCK);

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -64,7 +65,8 @@ async function hardCases(web, item, q, pick) {
       sh(`input swipe ${W / 2} ${H * .7 | 0} ${W / 2} ${H * .4 | 0} 400`); await sleep(1200);
     }
     const said = [...all].join(' | ');
-    check(`${name}: every part of the page is there with very long names`, /This phone/.test(said) && said.includes(long) && said.includes(song) && /Where you were/i.test(said) && /Car mode/.test(said), said.slice(0, 600));
+    const gone = [['This phone', /This phone/.test(said)], ['the long device name', said.includes(long)], ['the long song name', said.includes(song)], ['Where you were', /Where you were/i.test(said)], ['Car mode', /Car mode/.test(said)]].filter((x) => !x[1]).map((x) => x[0]);
+    check(`${name}: every part of the page is there with very long names`, !gone.length, gone.length ? `missing: ${gone.join(', ')}; seen: ${said.slice(0, 500)}` : '');
     check(`${name}: no button is squeezed`, bad.size === 0, [...bad].slice(0, 6).join(', '));
   }
   normal(); await sleep(4000);
@@ -95,17 +97,7 @@ async function main() {
   if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
 
   // 3. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
-  requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-  const field = ui?.find((n) => /EditText/.test(n.cls));
-  tapAt(field.cx, field.cy); await sleep(600); typeText(`http://10.0.2.2:${PORT}`); await sleep(600); key('KEYCODE_BACK'); await sleep(800);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
-  await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  await signIn(`http://10.0.2.2:${PORT}`);   // (typed by hand here before, a half typed address went on and the walk never got in: 23 Dec)
   await sleep(15000);   // the library and the account sync (FLACie Web's address)
   // nothing plays anywhere yet, and a laptop left off an hour ago: the top offers that song (4e2)
   const first = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=5`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items?.[4];

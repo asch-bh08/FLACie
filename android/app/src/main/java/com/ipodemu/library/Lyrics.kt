@@ -48,6 +48,9 @@ class LyricsProvider(private val app: App) {
     /** The lyrics if they are already loaded in memory (for a caller that can't wait), else null. */
     fun cached(t: Track): Lyrics? = synchronized(mem) { mem[cacheKey(t)] }
 
+    /** The song's words were looked for and have no times (or there are none): nothing to move (3z5). */
+    fun timeless(t: Track): Boolean = synchronized(mem) { val k = cacheKey(t); mem.containsKey(k) && mem[k]?.synced != true }
+
     suspend fun get(t: Track): Lyrics? = withContext(Dispatchers.IO) {
         val key = cacheKey(t)
         synchronized(mem) { if (mem.containsKey(key)) return@withContext mem[key] }

@@ -12,7 +12,7 @@ const N = {
 };
 // What is different, as labels on the picture: squad/board/callouts.js draws them
 const D = {
-  k: { '.tp .duo3.x-liked': 'Cover, not icon', '.mine': 'Bigger covers', '.t-made .gl': 'New icon', '.brw': 'Covers here too' },
+  k: { '.tp .duo3.x-mixes': 'Cover, not icon', '.mine': 'Bigger covers', '.t-made .gl': 'New icon', '.brw': 'Covers here too' },
   l: { '.tp .t-newsongs': 'Row of covers', '.mine': 'Extra big covers', '.t-made': 'Only words, new icon', '.brw': 'Large words' },
   m: { '.tp .t-newsongs': 'Box is a cover', '.mine': 'Bigger covers', '.t-made': 'Quiet list, new icon', '.brw': 'Three small covers' },
   n: { '.tp': 'Only words', '.mine': 'Bigger covers', '.t-made .gl': 'New icon', '.bsw': 'Rows of covers' },

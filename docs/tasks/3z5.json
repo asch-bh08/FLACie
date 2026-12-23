@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "The early and late buttons stay in reach while the words scroll",
-   "web": null,
+   "web": "3z5-lyrics-timing.spec: in view and on top before and after scrolling either way, 3 sizes; pictures looked at",
    "phone": null
   },
   {
    "name": "A tenth of a second a press, held down it goes on",
-   "web": null,
+   "web": "same spec: 0.1 s a press, held goes on and stops on release, at the song's end too",
    "phone": null
   },
   {
    "name": "Synced lyrics are right by themselves: the whole song is heard, one offset or one per stretch",
-   "web": null,
+   "web": "same spec: every line heard 0.4 s late, moved by 400 ms by itself, the old nudge gone",
    "phone": null
   },
   {
    "name": "Songs judged before are heard again",
-   "web": null,
+   "web": "same spec: an answer from an older rule is heard once more",
    "phone": null
   },
   {
@@ -52,7 +52,7 @@
   },
   {
    "name": "The timing buttons are away until asked for in More, and the timing is right without them",
-   "web": null,
+   "web": "same spec: opened from More, closed with its cross; nothing of it on the page before",
    "phone": null
   }
  ]

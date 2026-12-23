@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Search held opens the DJ's question box; a short press still goes to Search",
-   "web": null,
+   "web": "4d1-dj-hold-search.spec at 1280, 390 and 320: held opens the question box, the page stays, a tap goes to Search",
    "phone": null
   },
   {
    "name": "It works while the DJ button is hidden or off, and says so there",
-   "web": null,
+   "web": "same spec: button off, the hold still asks, Escape leaves nothing behind",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "same spec at 320x568, 390x844, 1280x900: the box is inside the window",
    "phone": null
   },
   {

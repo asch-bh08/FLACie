@@ -58,7 +58,7 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
       if (w < 760) { expect(play.y).toBeGreaterThanOrEqual(a.y + a.height); expect(play.x).toBeGreaterThan(more.x + more.width); expect(play.x + play.width).toBeGreaterThan(w - 24); }
       else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + 1); }
       expect(Math.abs(play.y + play.height / 2 - more.y - more.height / 2)).toBeLessThanOrEqual(1);   // one row
-      expect(list.y).toBeLessThan(w < 760 ? 300 : 310);   // the first song on the top third of a phone
+      expect(list.y).toBeLessThan(w < 760 ? 300 : w >= 1100 ? 326 : 310);   // the first song on the top third of a phone; a wide PC window's cover is 16 px bigger (4d3)
       await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     };

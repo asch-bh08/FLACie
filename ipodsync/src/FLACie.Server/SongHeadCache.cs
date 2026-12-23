@@ -41,6 +41,10 @@ public sealed class SongHeadCache(int maxEntries, long maxBytes, TimeSpan keep, 
         }
     }
 
+    /// <summary>Lets go of the starts kept too long: only asking for one dropped it, so after the last song up to 48 MB stayed for good (3s4, 23 Dec).</summary>
+    public void DropOld() { lock (gate) foreach (var k in map.Where(kv => now() - kv.Value.At > keep.TotalMilliseconds).Select(kv => kv.Key).ToList()) map.Remove(k); }
+    public long Held { get { lock (gate) return map.Values.Sum(e => (long)e.Head.Bytes.Length); } }
+
     readonly Dictionary<(string, string), TaskCompletionSource> reading = [];
 
     /// <summary>An early read of a song's start has begun; call what is returned when it ends (kept or not).</summary>

@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +59,7 @@ const still = (name) => shot(path.join(SHOTS, name + '.png'));
 
 // 1. the first song from Library > Songs, then Next nineteen times: twenty songs started, one after another
 await tapNav('Library'); await sleep(1800);
-{ const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+await openSongs();
 {
   const u = await dumpSure();
   const row = u.find((n) => /^Song \d+$/.test(label(n)) && n.cy > 500 && n.cy < 2000);

@@ -121,10 +121,15 @@ await cli(async () => {
         await live('/albums'); const albums = await p.locator('main a[href^="/album/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))].slice(0, 4));
         for (const a of albums) { await live(a); await p.getByRole('button', { name: /^More for / }).first().click(); await p.getByRole('menuitem', { name: 'Add to playlist' }).first().click(); await p.getByRole('menuitem', { name: 'Add to Late Night Drive' }).click(); await p.waitForTimeout(400); }
       }
+      if (page === '/devices') {   // other devices of the account (4e2): a phone that plays, a tablet that is off, and where they were in the last hours
+        await fetch(`${mock}/__sessions?on=1`);
+        for (const [deviceId, device, kind, title, itemId, positionMs, paused, context] of [['tablet-9', 'Galaxy Tab', 'Phone', 'Paper 5', 's5', 30_000, true, null], ['phone-1', 'Pixel 8', 'Phone', 'Lantern 4', 's4', 65_000, false, 'Road trip'], ['phone-1', 'Pixel 8', 'Phone', 'Harbour 3', 's3', 48_000, false, 'Road trip'], ['pc-2', 'FLACie for Windows', 'Computer', 'Signal 2', 's2', 122_000, true, 'Late Night Drive']])
+          await fetch(`${base}/api/where`, { method: 'POST', headers: { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': mock, 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId, device, kind, title, artist: 'Aurora Vale', itemId, positionMs, durationMs: 200_000, paused, queue: [itemId], index: 0, context }) });
+      }
       const r = await p.goto(at, { waitUntil: 'load' });
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
-      await sleep(1500);   // (the page's own opening motion)
+      await sleep(page === '/devices' ? 6000 : 1500);   // (the page's own opening motion; Devices asks for the others every 4 s)
       if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size !== 'phone') { await t.hover(); await p.waitForTimeout(500); } }
       if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200);
         await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });   // the page it opened: its covers and its opening motion too

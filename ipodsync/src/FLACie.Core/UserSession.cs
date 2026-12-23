@@ -526,7 +526,7 @@ public sealed class UserSession
                 if (lr is null) { ratings.Add(JsonNode.Parse(rr.ToJsonString())); changed = true; }
                 else if ((rr["w"]?.GetValue<long>() ?? 0) > (lr["w"]?.GetValue<long>() ?? 0)) { lr["r"] = rr["r"]?.DeepClone(); lr["w"] = rr["w"]?.DeepClone(); changed = true; }
             }
-            Profile["ratings"] = ratings;
+            Profile["ratings"] = ratings; own = null;
         }
         profileSeen = seen;
         if (changed) { ProfileRev++; Changed?.Invoke(); }
@@ -598,19 +598,54 @@ public sealed class UserSession
 
     // ---- favourites and playlists (in the profile) ----
 
-    public IReadOnlyList<PlaylistEntry> Favorites => (Profile["favorites"] as JsonArray ?? []).OfType<JsonObject>().Select(Entry).ToList();
+    public IReadOnlyList<PlaylistEntry> Favorites { get { lock (listLock) return (Profile["favorites"] as JsonArray ?? []).OfType<JsonObject>().Select(Entry).ToList(); } }
+
+    /// <summary>The favourites and stars, found by a song's path or by its title and artist. A search asks about every song it matches and a page about every
+    /// row: going through the lists each time, cleaning every title again, took 4.8 s for one search with 500 ratings and 30,000 songs (3y8, 23 Dec).</summary>
+    sealed class OwnSongs
+    {
+        public readonly JsonArray? Favs, Rates; public readonly int FavCount, RateCount;
+        readonly HashSet<string> favPaths = [], favKeys = [];
+        readonly Dictionary<string, (int At, int Stars)> ratePaths = [], rateKeys = [];
+        public OwnSongs(JsonArray? favs, JsonArray? rates)
+        {
+            Favs = favs; Rates = rates; FavCount = favs?.Count ?? 0; RateCount = rates?.Count ?? 0;
+            foreach (var f in (favs ?? []).OfType<JsonObject>()) { favPaths.Add(S(f, "p")); favKeys.Add(Matching.MatchKey(S(f, "t"), S(f, "a"))); }
+            var at = 0;   // the newest first: of two entries for a song, the first in the list is the one meant
+            foreach (var r in (rates ?? []).OfType<JsonObject>())
+            {
+                var x = (at++, Ratings.Clamp(r["r"]?.GetValue<int>() ?? 0));
+                ratePaths.TryAdd(S(r, "p"), x); rateKeys.TryAdd(Matching.MatchKey(S(r, "t"), S(r, "a")), x);
+            }
+        }
+        public bool Favourite(Track t) => favPaths.Contains(t.Path) || favKeys.Contains(Matching.MatchKey(t));
+        public int Stars(Track t) =>
+            (ratePaths.TryGetValue(t.Path, out var p), rateKeys.TryGetValue(Matching.MatchKey(t), out var k)) switch { (true, true) => p.At <= k.At ? p.Stars : k.Stars, (true, _) => p.Stars, (_, true) => k.Stars, _ => 0 };
+    }
+    OwnSongs? own;
+    /// <summary>Made again when a list was replaced, grew or shrank; an entry changed in place sets <see cref="own"/> to null.</summary>
+    OwnSongs Own
+    {
+        get
+        {
+            lock (listLock)
+            {
+                var (f, r) = (Profile["favorites"] as JsonArray, Profile["ratings"] as JsonArray);
+                return own is { } o && ReferenceEquals(o.Favs, f) && ReferenceEquals(o.Rates, r) && o.FavCount == (f?.Count ?? 0) && o.RateCount == (r?.Count ?? 0) ? o : own = new(f, r);
+            }
+        }
+    }
 
     /// <summary>How far a search lifts this person's own song among close matches (<see cref="SearchRank.MaxBoost"/>): a favourite most, a good rating some.
-    /// The favourites are looked up once per search (a set), not once per song.</summary>
+    /// The lists are gone through once, not once per song (<see cref="OwnSongs"/>).</summary>
     public Func<Track, int> SearchBoost()
     {
-        var paths = new HashSet<string>(Favorites.Select(f => f.Path));
-        var keys = new HashSet<string>(Favorites.Select(f => Matching.MatchKey(f.Title, f.Artist)));
-        return t => (paths.Contains(t.Path) || keys.Contains(Matching.MatchKey(t)) ? 30 : 0) + (Rating(t) >= 4 ? 10 : 0);
+        var mine = Own;
+        return t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
     }
     /// <summary>This person's own song for search's Top result: a favourite, rated well, or played (the phone also counts one kept offline).</summary>
     public bool IsOwnSong(Track t) => SearchBoost()(t) > 0 || (t.JellyfinId is { } id && PlayStats.Any(p => p.Plays > 0 && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)));
-    public bool IsFavorite(Track t) => Favorites.Any(f => f.Path == t.Path || Matching.MatchKey(f.Title, f.Artist) == Matching.MatchKey(t));
+    public bool IsFavorite(Track t) => Own.Favourite(t);
 
     public void ToggleFavorite(Track t)
     {
@@ -620,7 +655,7 @@ public sealed class UserSession
             var hit = arr.OfType<JsonObject>().FirstOrDefault(f => S(f, "p") == t.Path || Matching.MatchKey(S(f, "t"), S(f, "a")) == Matching.MatchKey(t));
             if (hit is not null) { arr.Remove(hit); Removed(hit); }
             else { var e = EntryJson(t); e["w"] = Now(); arr.Insert(0, e); }
-            Profile["favorites"] = arr;
+            Profile["favorites"] = arr; own = null;
         }
         Changed?.Invoke();
     }
@@ -665,24 +700,28 @@ public sealed class UserSession
     JsonObject? RatingEntry(Track t) => (Profile["ratings"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(r => S(r, "p") == t.Path || Matching.MatchKey(S(r, "t"), S(r, "a")) == Matching.MatchKey(t));
 
     /// <summary>The song's stars, 0 when it is not rated.</summary>
-    public int Rating(Track t) => RatingEntry(t) is { } r ? Ratings.Clamp(r["r"]?.GetValue<int>() ?? 0) : 0;
+    public int Rating(Track t) => Own.Stars(t);
 
     /// <summary>Rates a song (0 clears it). The time is kept so the newest choice wins when two devices disagree.</summary>
     public void SetRating(Track t, int stars)
     {
         stars = Ratings.Clamp(stars);
-        var arr = Profile["ratings"] as JsonArray ?? new JsonArray();
-        var hit = RatingEntry(t);
-        if (hit is not null) arr.Remove(hit);
-        if (stars > 0) arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = stars, ["w"] = Now() });
-        else arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = 0, ["w"] = Now() });   // a cleared rating is kept (with its time) so the clearing wins over an older rating elsewhere
-        while (arr.Count > 5000) arr.RemoveAt(arr.Count - 1);
-        Profile["ratings"] = arr; Changed?.Invoke();
+        lock (listLock)
+        {
+            var arr = Profile["ratings"] as JsonArray ?? new JsonArray();
+            var hit = RatingEntry(t);
+            if (hit is not null) arr.Remove(hit);
+            if (stars > 0) arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = stars, ["w"] = Now() });
+            else arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = 0, ["w"] = Now() });   // a cleared rating is kept (with its time) so the clearing wins over an older rating elsewhere
+            while (arr.Count > 5000) arr.RemoveAt(arr.Count - 1);
+            Profile["ratings"] = arr; own = null;
+        }
+        Changed?.Invoke();
     }
 
     /// <summary>The rated songs, newest rating first (cleared ones left out).</summary>
-    public IReadOnlyList<(PlaylistEntry Entry, int Stars)> Rated => (Profile["ratings"] as JsonArray ?? []).OfType<JsonObject>()
-        .Where(r => (r["r"]?.GetValue<int>() ?? 0) > 0).Select(r => (Entry(r), r["r"]!.GetValue<int>())).ToList();
+    public IReadOnlyList<(PlaylistEntry Entry, int Stars)> Rated { get { lock (listLock) return (Profile["ratings"] as JsonArray ?? []).OfType<JsonObject>()
+        .Where(r => (r["r"]?.GetValue<int>() ?? 0) > 0).Select(r => (Entry(r), r["r"]!.GetValue<int>())).ToList(); } }
 
     // ---- play history (in the profile, so Listen again follows the account) ----
 

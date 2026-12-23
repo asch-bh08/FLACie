@@ -4,7 +4,7 @@
 .radio-make { display: flex; align-items: center; gap: 10px; max-width: 620px; padding: 10px 14px; border-radius: 14px; background: var(--k-glass-fill, #ffffff12); border: 1px solid var(--k-glass-rim, #ffffff24); }
 .radio-make input { flex: 1; min-width: 0; background: none; border: 0; color: inherit; font: inherit; font-size: 16px; outline: none; }
 .radio-sec .k-h2 { margin: 0; }
-.radio-sub { margin: 4px 0 14px; opacity: .72; font-size: 14px; }
+.radio-sub { margin: 4px 0 14px; opacity: .72; font-size: var(--k-type-meta); }
 .radio-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 18px; }
 .radio-tile { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; min-width: 0; }
 .radio-cover { position: relative; display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden;
@@ -13,7 +13,7 @@
 .radio-tile:hover .radio-cover, .radio-tile:focus-visible .radio-cover { transform: translateY(-6px) scale(1.03); box-shadow: 0 24px 44px -16px hsl(var(--rt-h) 80% 45% / .95); }
 .radio-tag { position: absolute; top: 10px; left: 10px; padding: 3px 7px; border-radius: 6px; background: #0000005c; color: #fff; font: 600 10px/1 'DM Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
 .radio-cover-name { position: absolute; left: 12px; right: 12px; bottom: 12px; color: #fff; font-weight: 800; font-size: clamp(16px, 1.6vw, 21px); line-height: 1.1; overflow-wrap: anywhere; text-shadow: 0 2px 12px #0008; }
-.radio-tile-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+.radio-tile-name { font-weight: 700; font-size: var(--k-type-body); overflow-wrap: anywhere; }
 .radio-tile-sub { font-size: 13px; opacity: .68; overflow-wrap: anywhere; }
 .radio-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
 .radio-country select, .radio-find { padding: 9px 12px; border-radius: 12px; background: var(--k-glass-fill, #ffffff12); border: 1px solid var(--k-glass-rim, #ffffff24); color: inherit; font: inherit; }
@@ -52,7 +52,7 @@
 .radio-actions .k-btn { display: inline-flex; align-items: center; gap: 8px; }
 .radio-others { display: flex; gap: 8px; flex-wrap: wrap; }
 .radio-up { margin: 0 0 8px; }
-.radio-song { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--ink, #fff) 7%, transparent); animation: radio-row-in .45s both; }
+.radio-song { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--ink, #fff) 7%, transparent); animation: radio-row-in var(--m-page) var(--m-ease) both; }
 .radio-song:nth-child(-n+12) { animation-delay: calc(var(--i, 0) * 1ms); }
 @keyframes radio-row-in { from { transform: translateY(10px); opacity: 0; } }
 .radio-song-art { flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; }
@@ -91,8 +91,8 @@
 .radio-pop-initial { font: 800 54px/1 var(--k-sans); color: #fff9; }
 .radio-pop-logo ~ .radio-pop-initial { display: none; }
 .radio-pop-live { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 3px 7px; border-radius: 6px; background: #e5484d; color: #fff; font: 700 10px/1 'DM Mono', monospace; letter-spacing: .12em; }
-.radio-pop-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
-.radio-pop-sub { font-size: 12px; opacity: .7; overflow-wrap: anywhere; }
+.radio-pop-name { font-weight: 700; font-size: var(--k-type-body); overflow-wrap: anywhere; }
+.radio-pop-sub { font-size: var(--k-type-meta); opacity: .7; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .radio-pop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
 /* Near me's answer when the browser won't say where it is (owner, 13 Dec: "…") */
 .radio-near-note { flex-basis: 100%; color: var(--k-ink-2, #ffffffb3); font-size: 13px; line-height: 1.35; }
@@ -120,22 +120,22 @@
 .st-tile:active .st-face { transform: scale(.97); }
 .st-tile:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
 .st-tile-live { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 8px; background: #000000a6; color: #fff; font-weight: 700; font-size: 13px; }
-.st-tile-now { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.st-tile-now { display: flex; flex-direction: column; min-width: 0; font-size: var(--k-type-meta); line-height: 1.35; overflow-wrap: anywhere; }
 .st-tile-now small { font-size: 13px; opacity: .72; }
 .st-alone { max-width: 620px; }
 .st-row { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 8px 2px 4px; margin-top: 4px; }
 .st-row .st-tile { flex: none; width: 168px; scroll-snap-align: start; }
-.st-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 14px; }
+.st-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: var(--k-type-meta); }
 .st-who { display: inline-flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .st-wait { font-weight: 600; }
-.st-ask { position: fixed; z-index: 2000; top: max(16px, env(safe-area-inset-top)); left: 50%; width: min(460px, calc(100vw - 24px)); translate: -50% 0; padding: 16px; border-radius: 18px; background: #14272bf2; color: #fff; box-shadow: 0 24px 60px #000a; animation: st-ask-in .5s cubic-bezier(.2,.9,.25,1.2) both; }
+.st-ask { position: fixed; z-index: 2000; top: max(16px, env(safe-area-inset-top)); left: 50%; width: min(460px, calc(100vw - 24px)); translate: -50% 0; padding: 16px; border-radius: 18px; background: #14272bf2; color: #fff; box-shadow: 0 24px 60px #000a; animation: st-ask-in var(--m-page) var(--m-ease) both; }
 .st-ask p { margin: 0 0 12px; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; } .st-ask small { opacity: .75; font-size: 13px; }
 .st-ask div { display: flex; gap: 10px; } .st-ask .k-btn { flex: 1; justify-content: center; }
 @keyframes st-ask-in { from { transform: translateY(-140%); } }
 @media (max-width: 720px) { .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; } .st-row .st-tile { width: 146px; } }
 @media (prefers-reduced-motion: reduce) { .st-face { transition: none; } .st-ask { animation: none; } }
 .ls-transport button:disabled { opacity: var(--k-disabled); cursor: default; }
-.st-askdj { max-width: none; } .st-answer { margin: 8px 0 0; font-size: 14px; }
+.st-askdj { max-width: none; } .st-answer { margin: 8px 0 0; font-size: var(--k-type-meta); }
 
 /* 3d3: the For You mixes on Home use the Radio row's tiles; a mix with only one or two covers shows its first one whole */
 .radio-mosaic.one { grid-template-columns: 1fr; grid-template-rows: 1fr; }

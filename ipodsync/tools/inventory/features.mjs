@@ -55,7 +55,7 @@ export const FEATURES = {
     ['Song menu', 'Everything you can do with a song: hold it, or the three dots', 'SongMenu:Song info', 'PlayerUi:fun openTrackSheet|openTrackSheet'],
     ['Select many songs', 'Play, queue or add them all at once', 'TrackList:Select all', 'PlayerUi:"Select all"'],
     ['Fix a wrong match', 'Find the right album on MusicBrainz, choose a cover', 'MusicBrainzMatch:Find on MusicBrainz + api:/art', 'PlayerUi:"Find a different match'],
-    ['Covers filled in', 'Missing covers are found by themselves', 'job:CoverFillService + job:CacheJanitor', 'CoverFetcher: '],
+    ['Covers filled in', 'Missing covers are found by themselves', 'job:CoverFillService + job:CacheJanitor + job:MemoryKeeper', 'CoverFetcher: '],
     ['Versions of one song', 'The same song in other files is shown once', 'Search:Other versions', 'PlayerUi:Hi-Res version'],
     ['Library kept up to date', 'New files appear without a reload', 'job:LibrarySyncService + job:LibraryCleanupService + Settings:Reload library', 'SettingsUi:"Reload library'],
     ['Finds the song again', 'A song whose file moved or was swapped plays from its other copy', null, 'OtherCopy: ', 'by design: the web always asks the server for the current file'],
@@ -76,7 +76,7 @@ export const FEATURES = {
     ['Follow the import', 'What is found, coming or failed', 'page:/imports/{JobId}/downloads', 'ImportUi:"Try again'],
     ['Charts', 'Top lists of a country as playlists, new every day', 'page:/charts + job:ChartsService + api:/api/charts', 'ExploreUi:"Charts" + SettingsUi:"Daily charts'],
     ['Share inside the server', 'With one person or everyone', 'SharePlaylist:Everyone on this server', 'InviteUi:Make public'],
-    ['Share as a link', 'Song, album or playlist, with a picture', 'ShareButton:Share + page:/s/{Id} + api:/api/share', 'PlayerUi:"Share"'],
+    ['Share as a link', 'Song, album or playlist, with a picture', 'PageButtons:Share + page:/s/{Id} + api:/api/share', 'PlayerUi:"Share"'],
   ],
   'DJ': [
     ['DJ between songs', 'Talks about the song that comes: styles, how often, volume, music under it', 'DjPanel:Classic radio + api:/api/dj/next + api:/api/dj/clip + api:/api/dj/settings + job:DjWarmService', 'DjPanelUi:"Talk after skips'],

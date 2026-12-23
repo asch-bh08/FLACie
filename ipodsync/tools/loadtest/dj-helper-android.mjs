@@ -114,6 +114,11 @@ async function main() {
   // 5. closing it takes the light away
   check('it closes', await tapWord(/^Close the DJ helper$/)); await sleep(1500);
   check('closed: its button is back', texts().includes('Ask the DJ how'));
+  // 6. the lit button pressed: the light and the question box go, they lay over what it opened (23 Dec, 3z5)
+  const away = () => { const t = texts(); return !t.some((x) => /^Shown here:/.test(x)) && !t.includes('Close the DJ helper'); };
+  check('asked for a playlist again', await ask('how do I make a playlist')); await sleep(3500);
+  { const lit = (dump() ?? []).find((y) => label(y) === 'Shown here: New playlist'); if (lit) tapAt(lit.cx, lit.cy); await sleep(1500); check('the lit button pressed: the light and the box are gone', !!lit && away(), texts().slice(0, 12).join(' | ')); }
+  key('KEYCODE_BACK'); await sleep(800);
 
   // 1o9 (owner, 15 Dec: "…"): a library song's menu has Make a version, and it opens the styles FLACie Web offers
   key('KEYCODE_BACK'); await sleep(1000);
@@ -142,6 +147,16 @@ async function main() {
     if (mk) { tapNode(mk); await sleep(3500); }
     v = dump() ?? []; step('4-make-a-version');
     check('1o9: it opens the styles (Bass boosted, Sped up ...)', v.some((x) => /^Bass boosted/.test(label(x))) && v.some((x) => /^Sped up/.test(label(x))), v.map(label).filter(Boolean).slice(0, 14).join(' | ')); }
+  // 3z5: a song that just started, its words never opened: where is the lyrics timing? In More, and it is there
+  key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1200);
+  { let v = dump() ?? []; if (!v.some((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800)) { const lib = v.find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); }
+      for (let i = 0; i < 6; i++) { v = dump() ?? []; const n = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (n) { tapNode(n); await sleep(2500); break; } sh('input swipe 540 1500 540 800 400'); await sleep(900); } v = dump() ?? []; }
+    const song = v.find((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800); if (song) { tapNode(song); await sleep(5000); }
+    check('3z5: a song plays', hear().playing); check('3z5: asked where the lyrics timing is', await ask('where is the lyrics timing')); await sleep(4000); step('5-lyrics-timing');
+    const u2 = dump() ?? [], lit = u2.find((y) => label(y) === 'Shown here: More: Lyrics timing');
+    check('3z5: the DJ says it, More is lit', !!lit && u2.some((y) => /^Lyrics timing is in Now Playing's More/.test(label(y))), u2.map(label).filter(Boolean).slice(0, 20).join(' | '));
+    if (lit) { tapAt(lit.cx, lit.cy); await sleep(2000); } step('6-lyrics-timing-more');
+    check('3z5: the menu has Lyrics timing, nothing over it', texts().includes('Lyrics timing') && away(), texts().slice(0, 25).join(' | ')); }
   const failed = results.filter((x) => !x).length; console.log(`dj-helper: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);
 }

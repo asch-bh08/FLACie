@@ -32,22 +32,22 @@
 .sp .links li > svg { display: none; }
 
 /* ---- sentences in the sans face; the mono stays for short labels and numbers ---- */
-.sp .hint, .sp p.hint, .sp .set-head .hint, .hp .hint, .sp details.hint { font-family: var(--sans); font-size: 14px; line-height: 1.5; letter-spacing: 0; color: var(--dim); }
+.sp .hint, .sp p.hint, .sp .set-head .hint, .hp .hint, .sp details.hint { font-family: var(--sans); font-size: var(--k-type-meta); line-height: 1.5; letter-spacing: 0; color: var(--dim); }
 .sp .set-head .hint, .sp .dl-intro, .sp > .hint { max-width: 72ch; }
 /* a sentence in a full-width card stops at a comfortable line length instead of running across the whole screen */
 .sp .panel > .hint { max-width: 80ch; }
 .sp .page-head .sub { flex-basis: 100%; font-family: var(--sans); font-size: 15px; letter-spacing: 0; text-transform: none; max-width: 72ch; }
 /* the line under a Server admin heading ("Tap a number to see what is behind it") is a sentence too */
-.sp .shelf-head small { font-family: var(--sans); font-size: 14px; letter-spacing: 0; text-transform: none; }
+.sp .shelf-head small { font-family: var(--sans); font-size: var(--k-type-meta); letter-spacing: 0; text-transform: none; }
 /* the sentence under a page title keeps a little room before the first card */
 .sp > p.hint { margin: 0 0 20px; }
 /* a checkbox with a sentence beside it, the notification choices and the "(optional)" notes inside labels are words, not labels */
-.sp label.check:not(.switch-row):not(.dl-every):not(.dj-level) { display: flex; align-items: flex-start; gap: 10px; font-family: var(--sans); font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 1.45; }
+.sp label.check:not(.switch-row):not(.dl-every):not(.dj-level) { display: flex; align-items: flex-start; gap: 10px; font-family: var(--sans); font-size: var(--k-type-body); letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 1.45; }
 .sp label.check input { width: auto; margin-top: 3px; flex: none; }
 .sp label .opt { font-family: var(--sans); font-size: 13px; letter-spacing: 0; text-transform: none; }
 /* (the :not() chain matches design I's label rule, so these win over its mono capitals) */
 .sp label.check-chip:not(.switch-row):not(.dl-every):not(.dj-level) { font-family: var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
-.sp .check-chip span { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; font-family: var(--sans); font-size: 14px; font-weight: 500; transition: transform .15s ease; }
+.sp .check-chip span { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; font-family: var(--sans); font-size: var(--k-type-body); font-weight: 500; transition: transform .15s ease; }
 /* the summary that opens "Hear each voice" and the sign-in page's "Use username and password": words, big enough to tap */
 .sp details > summary { display: list-item; padding: 11px 0; box-sizing: border-box; min-height: 44px; font-family: var(--sans); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
 
@@ -107,7 +107,7 @@
    off when the computer asks for less motion or Settings → Animations is off ---- */
 @media (prefers-reduced-motion: no-preference) {
   :root:not(.pref-calm) .sp > .panel, :root:not(.pref-calm) .sp > .admin-block, :root:not(.pref-calm) .sp > .acct-hero, :root:not(.pref-calm) .sp > .stats,
-  :root:not(.pref-calm) .hp > .panel, :root:not(.pref-calm) .login-card { animation: j-rise .32s cubic-bezier(.2, .7, .2, 1) backwards; }
+  :root:not(.pref-calm) .hp > .panel, :root:not(.pref-calm) .login-card { animation: j-rise var(--m-page) var(--m-ease) backwards; }
 }
 @keyframes j-rise { from { opacity: 0; transform: translateY(8px); } }
 
@@ -119,7 +119,7 @@
   .sp .subnav, .hp .hp-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
   .sp .subnav::-webkit-scrollbar, .hp .hp-tabs::-webkit-scrollbar { display: none; }
   .sp .subnav a, .hp .hp-tabs button { flex: none; }
-  .sp .page-head .sub { font-size: 14px; }
+  .sp .page-head .sub { font-size: var(--k-type-meta); }
 }
 
 /* the sign-in page's "Use username and password" (item 38): a quiet button with the shared chevron, turned while open, not the browser's triangle */

@@ -257,7 +257,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** What the system media session (media buttons, notification, Bluetooth, Android Auto) controls: a window of the queue, commands sent here (see [SessionPlayer]). */
     @OptIn(UnstableApi::class)
     val sessionPlayer: Player by lazy {
-        SessionPlayer(this, prefs, { t -> try { App.of(ctx).lyrics.let { l -> l.cached(t)?.shifted(l.nudge(t)) } } catch (_: UninitializedPropertyAccessException) { null } },
+        SessionPlayer(this, prefs, { t -> try { App.of(ctx).lyrics.let { l -> l.cached(t)?.let { own -> l.shown(t, own) } } } catch (_: UninitializedPropertyAccessException) { null } },
             labelOf = { t -> BrowseTree.songLine(t, AppBrowseSource(App.of(ctx))) })
     }
     @OptIn(UnstableApi::class)

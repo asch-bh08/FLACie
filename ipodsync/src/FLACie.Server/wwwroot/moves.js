@@ -66,7 +66,7 @@
   const OWN = ".viz-tile, .bar-song, .top-chip, .ipod, .opair-item, .odial *, .htri-sel-art, .skel, input, .ls-lyrics *, .np-seek *";
   const btnOf = t => { const b = t instanceof Element ? t.closest(BTN) : null; return b && !b.matches(OWN) && !b.closest(".retro, .ipod-dock") && !b.disabled ? b : null; };
   // a wide row or card moves a little, a small button more: the edge moves about the same few pixels
-  // (its own width, not the one on the screen: a menu's row met by the mouse while the menu still springs open is a quarter as wide there, and grew 19 px too far, 23 Dec)
+  // (its laid out width: on the screen a row of a menu that is still growing out of its button is a tenth as wide, so it was swollen by 9 % and ran out of the menu, 23 Dec)
   const amount = (b, px) => Math.min(.12, px * 2 / Math.max(b.offsetWidth || b.getBoundingClientRect().width, 24));
   const set = (b, scale, lift, duration, easing, dip) => {
     const now = getComputedStyle(b), was = { scale: now.scale, translate: now.translate }; if (b.__mv) b.__mv.cancel();

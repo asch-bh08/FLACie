@@ -6,7 +6,7 @@
 @inject SaveLinks Saves
 @inject IJSRuntime Js
 <div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
-    <button class="pb-play" @onclick="() => Player.PlayInOrder(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /><span class="pb-word">Play</span></button>
+    <button class="pb-play" @onclick="() => { OnPlay?.Invoke(); return Player.PlayInOrder(Songs, Context, ContextId); }" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /><span class="pb-word">Play</span></button>
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
 @* Radio is in More, with what it does under it (owner, 21 Dec, 3m2: "…") *@
     @* no Download button: every song is there or comes down by itself (owner, 15 Dec: "…") *@
@@ -38,9 +38,9 @@
                     @* says what the menu is for: every song on the page (owner, 21 Dec, 3l5: the mockup's list menu) *@
                     @* what the menu is for, in one small row (owner, 21 Dec, 3n4: "…"):
                        the cover with the kind's icon on its corner, the name and how many songs; no line of words above it (3n9) *@
-                    var kindWord = SaveWord.Contains("album", StringComparison.OrdinalIgnoreCase) ? "album" : SaveWord.Contains("their", StringComparison.OrdinalIgnoreCase) ? "artist" : SaveWord.Contains("liked", StringComparison.OrdinalIgnoreCase) ? "liked" : "playlist";
+                    var kindWord = SaveWord.Contains("album", StringComparison.OrdinalIgnoreCase) ? "album" : SaveWord.Contains("their", StringComparison.OrdinalIgnoreCase) ? "artist" : SaveWord.Contains("liked", StringComparison.OrdinalIgnoreCase) ? "liked" : SaveWord.Contains("genre", StringComparison.OrdinalIgnoreCase) ? "genre" : SaveWord.Contains("mix", StringComparison.OrdinalIgnoreCase) ? "mix" : "playlist";
                     <div class="pb-for" role="group" aria-label="@("This menu is for the whole " + (kindWord == "liked" ? "list" : kindWord) + ": " + Context)">
-                        <span class="pb-for-art">@if (Songs.FirstOrDefault() is { } first) { <Cover ArtKey="@(Art.KeyFor(first))" Size="40" /> }<i><Icon Name="@(kindWord == "liked" ? "heart" : kindWord)" Size="12" /></i></span>
+                        <span class="pb-for-art">@if (Songs.FirstOrDefault() is { } first) { <Cover ArtKey="@(Art.KeyFor(first))" Size="40" /> }<i><Icon Name="@(kindWord == "liked" ? "heart" : kindWord is "genre" or "mix" ? "note" : kindWord)" Size="12" /></i></span>
                         <span class="pb-for-words"><b>@Context</b><small>@Songs.Count @(Songs.Count == 1 ? "song" : "songs")</small></span>
                     </div>
                     @foreach (var it in Items)
@@ -68,6 +68,8 @@
     /// <summary>After any of the page's own choices has run: the page draws itself again (<c>StateHasChanged</c>). A plain function given to a child does not do
     /// that by itself: the DJ choice kept its old word and Share's sheet stayed shut until something else drew the page.</summary>
     [Parameter, EditorRequired] public EventCallback Changed { get; set; }
+    /// <summary>What else happens as Play is pressed (a made list remembers that it was played).</summary>
+    [Parameter] public Action? OnPlay { get; set; }
     /// <summary>A page's own Share (a playlist's: Make public and people, 2d1); else Share sends a link.</summary>
     [Parameter] public Func<Task>? OnShare { get; set; }
     /// <summary>The words of More's "save every song to this computer" (2e5): Save whole playlist, Save album...</summary>

@@ -1,21 +1,16 @@
 @inherits UserComponent
 @implements IDisposable
 @*
-    The full-screen player, "Living Sleeve". The cover sets the colours of the whole screen (flacie.npAccent); two soft fields in those colours drift behind
-    everything while a song plays. One column: the cover, the title, one format chip, the song's own loudness as the seek bar (flacie.npWave, from
+    The full-screen player, "Living Sleeve". The cover sets the colours of the whole screen (flacie.npAccent); it stands still on
+    them, soft and dim, and only the Lyrics page has glows that move with the song. One column: the cover, the title, one format chip, the song's own loudness as the seek bar (flacie.npWave, from
     /api/wave), prev / a big play / next, and a dock for shuffle, the lyrics, the queue, more and repeat. The lyrics, the queue and the song's facts are one
     panel: beside the cover on a wide screen, a sheet that slides up over it on a phone. On a phone the player covers the whole screen and the dock stays
     clear of the system's home gesture at the bottom.
 *@
 @{ var t = Player.Current; }
 <div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(tab == "lyrics" ? "lyrics-tab" : "") @(tab == "viz" ? "viz-tab" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
-    @* the background: a subtle visualiser in the cover's colours (owner, 9 Dec; flacie.aura); the two drifting fields stay underneath as before it starts *@
-    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i>@if (t is not null) { <span class="ls-wash"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-    @if (t is not null)
-    {
-        @* phone: the cover full-bleed across the top, fading into the ground colour (on a PC the same picture is a card, .ls-cover) *@
-        <div class="ls-hero" aria-hidden="true"><Cover @key="@(Art.KeyFor(t) is { } hk ? CoverOverrides.Map(hk) : null)" ArtKey="@(Art.KeyFor(t))" Class="ls-hero-img" Full="true" /><i class="ls-fade"></i><i class="ls-scrim"></i></div>
-    }
+    @* the background: the cover's own colour, still (living-sleeve.css); these glows are the Lyrics page's (moving, flacie.aura) and the Visualisers' (still) only (3h3a, 23 Dec) *@
+    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl">@if (t is not null) { <span class="ls-wash"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
     <header class="ls-top">
         <button class="ls-icon ls-glass" @onclick="Back" aria-label="Close Now Playing" title="Close Now Playing"><Icon Name="chevron-down" Size="24" /></button>
         <span class="ls-where">@(t is null ? "" : WhereLine(t))</span>
@@ -212,22 +207,6 @@
                                     </li>
                                 }
                             </ol>
-                            @* the timing check (owner, 6 Dec: Gold Dust "…"): nudge them half a second at a
-                               time, or take another version's timing; kept per song, as on the phone *@
-                            @if (lyrics.Synced)
-                            {
-                                <div class="ls-sync" data-testid="lyrics-sync">
-                                    <button type="button" class="ls-sync-b" @onclick="() => Nudge(true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
-                                    <button type="button" class="ls-sync-b" @onclick="() => Nudge(false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
-                                    @if (nudge != 0) { <span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button> }
-                                    else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
-                                </div>
-                                @foreach (var alt in auto != 0 ? [] : lyrics.Alts ?? [])
-                                {
-                                    if (alt == nudge) continue;
-                                    <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
-                                }
-                            }
                             <p class="ls-hint ls-src">Lyrics from @lyrics.Source</p>
                         }
                     }
@@ -356,6 +335,28 @@
                         </div>
                     }
                 </div>
+                @* the timing check: only there once asked for in the More menu (23 Dec, 3z5), then under the words and never scrolled away with them until it is
+                   closed or the song ends (kept per song, as on the phone): a tenth of a second at a time, held down it keeps going *@
+                @if (tab == "lyrics" && timingFor == t.Path && lyrics is { Synced: true } && !lyricsLoading)
+                {
+                    <div class="ls-sync" data-testid="lyrics-sync">
+                        <button type="button" class="ls-sync-b" @onpointerdown="e => HoldNudge(e, true)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
+                        <button type="button" class="ls-sync-b" @onpointerdown="e => HoldNudge(e, false)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
+                        @if (nudge != 0) { <span class="ls-sync-said"><span class="ls-sync-now">Shown <span class="ls-sync-by">@LyricsTiming.Describe(nudge)</span></span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button></span> }
+                        else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
+                        <button type="button" class="ls-sync-b ls-sync-x" @onclick="() => { StopNudge(); timingFor = null; }" aria-label="Close lyrics timing" title="Close lyrics timing"><Icon Name="x" Size="18" /></button>
+                        @if (auto == 0 && (lyrics.Alts ?? []).FirstOrDefault(x => x != nudge) is var alt and not 0)
+                        {
+                            <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
+                        }
+                        <span class="sr-only" role="status">@(nudge != 0 ? "Lyrics shown " + LyricsTiming.Describe(nudge) : "")</span>
+                    </div>
+                }
+                else if (tab == "lyrics" && timingFor == t.Path && lyrics is { Synced: false } && !lyricsLoading)
+                {
+                    <div class="ls-sync" data-testid="lyrics-no-times" role="status"><span class="ls-sync-now">These words have no times to move</span>
+                        <button type="button" class="ls-sync-b ls-sync-x" @onclick="() => timingFor = null" aria-label="Close lyrics timing" title="Close lyrics timing"><Icon Name="x" Size="18" /></button></div>
+                }
                 @* ONE APP 1g-2, layout B on a phone: with Lyrics or Info open the playing song stays in reach at the sheet's foot: its line, a full-width
                    seek line with the times at its ends, previous / play / next, and Shuffle / Repeat as slots (the room under short lyrics was empty) *@
                 @if (panelOpen && tab != "queue")
@@ -660,7 +661,7 @@
     /// <summary>Where Listen picked this song up, if it did: marked on the seek bar, with a label that goes back there (owner, 15 Dec, 1q3).</summary>
     double? Carried(Track t) => Player.CarriedOn is { } c && c.Path == t.Path ? c.At : null;
     string? Mark(Track t) => Carried(t) is { } at && Player.Duration > 0 ? Math.Clamp(at / Player.Duration, 0, 1).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : null;
-    public override void Dispose() { onAirTimer?.Dispose(); if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
+    public override void Dispose() { StopNudge(); onAirTimer?.Dispose(); if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
         <button class="ls-icon ls-more-btn" data-help="more" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
@@ -691,6 +692,8 @@
                 }
                 <small class="nps-label">Song</small>
                 @if (at == "p" && Player.UpNext(1).Any()) { <button role="menuitem" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
+                @* there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row (3z5, 23 Dec) *@
+                @if (lyricsLoading || lyricsFor != LiveRadio.LyricsKey(t, onAir) || lyrics is { Synced: true }) { var moved = LyricsSvc.Nudge(t); <button role="menuitem" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (moved != 0) { <small class="menu-val">@LyricsTiming.Describe(moved)</small> }</button> }
                 <a role="menuitem" href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)</small></a>
                 @if (t.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@t.Album</small></a> }
                 <button role="menuitem" @onclick='async () => { CloseMore(); await Sharing.ShareAsync(Session, "song", t.Title, [t]); }'><Icon Name="share" Size="20" />Share</button>
@@ -979,9 +982,11 @@
         }
     }
     static async Task StopAura(IJSObjectReference a) { try { await a.InvokeVoidAsync("stop"); await a.DisposeAsync(); } catch (Exception) { } }
-    void TimingDone(string _) => InvokeAsync(() =>
+    void TimingDone(string _) => InvokeAsync(async () =>
     {
         if (Player.Current is not { } t || lyricsFor != LiveRadio.LyricsKey(t, onAir)) return;
+        // moved by hand to make up for the old timing: the server took that back when it put the lines right (3z5)
+        if (!LiveRadio.IsLive(t) && nudge != LyricsSvc.Nudge(t)) { nudge = LyricsSvc.Nudge(t); lyricsPushed = null; StateHasChanged(); }
         // lyrics made by ear just now for the song open with none
         if (lyrics is null && !lyricsLoading && Timing?.Made(Session, t) is { } made) { lyrics = made; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
         if (lyrics is null or { Words: not null }) return;
@@ -996,6 +1001,10 @@
             if (fitted is null && lyrics.Synced) { lyrics = lyrics with { Synced = false }; auto = 0; lyricsPushed = null; StateHasChanged(); }
             return;
         }
+        // plain words, or lines lined up by ear, by an older judgement that no longer holds: the song's own lines again (3z5)
+        if (!LiveRadio.IsLive(t) && lyrics.Source != MadeLyrics.Source && await LyricsSvc.GetAsync(t, Session.Jellyfin) is { Synced: true } own && lyricsFor == t.Path
+            && lyrics is { Words: null } && !(lyrics.Synced && lyrics.Lines.SequenceEqual(own.Lines))) { lyrics = own; auto = 0; lyricsPushed = null; StateHasChanged(); }
+        if (lyrics is null) return;
         var a = Timing?.OffsetFor(Session, t, lyrics) ?? 0;
         if (a != auto) { auto = a; lyricsPushed = null; StateHasChanged(); }
     });
@@ -1004,6 +1013,23 @@
     /// <summary>How much later this song's lyrics are shown (ms; negative: sooner), kept per song on the server.</summary>
     long nudge;
     void Nudge(bool lyricsEarly) => SetNudge(LyricsTiming.Step(nudge, lyricsEarly));
+    /// <summary>The song whose timing buttons were asked for (More, Lyrics timing): they go with it (3z5).</summary>
+    string? timingFor;
+    void OpenTiming(Track t) { CloseMore(); timingFor = t.Path; if (!panelOpen || tab != "lyrics") Open("lyrics"); }
+    int holding;
+    /// <summary>One step at once, then more while the button is held.</summary>
+    async Task HoldNudge(PointerEventArgs e, bool lyricsEarly)
+    {
+        if (e.Button != 0) return;
+        var mine = ++holding; var song = Player.Current?.Path;
+        Nudge(lyricsEarly); StateHasChanged();
+        await Task.Delay(450);
+        // the button can go from under the finger (the next song, another tab, the player closed): then no release comes, so it is looked at each time
+        while (mine == holding && lyrics is { Synced: true } && Player.Current?.Path == song && tab == "lyrics" && timingFor == song && Math.Abs(nudge) < LyricsTiming.NudgeMaxMs) { Nudge(lyricsEarly); StateHasChanged(); await Task.Delay(110); }
+    }
+    void StopNudge() => holding++;
+    /// <summary>A press from the keyboard (a click with no pointer).</summary>
+    void KeyNudge(MouseEventArgs e, bool lyricsEarly) { if (e.Detail == 0) Nudge(lyricsEarly); }
     void SetNudge(long ms)
     {
         if (Player.Current is not { } t) return;

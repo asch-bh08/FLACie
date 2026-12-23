@@ -50,7 +50,7 @@ for (const href of ['/albums', '/settings', '/library']) {
     const before = await arrivals(page);
     await page.mouse.move(2, 2);   // (a card under the pointer lifts: that is its hover, not a leftover)
     // every entrance started, as it starts (a look afterwards can come after the opening is over on a busy machine)
-    await page.evaluate(() => { const w = window as any; w.__mIn = []; const orig = Element.prototype.animate; Element.prototype.animate = function (k: any, o: any) { if (Array.isArray(k) && k.length === 3 && o && typeof o === 'object' && (o.duration === 520 || o.duration === 560)) w.__mIn.push(o.delay); return orig.call(this, k, o); }; });
+    await page.evaluate(() => { const w = window as any; w.__mIn = []; const orig = Element.prototype.animate; Element.prototype.animate = function (k: any, o: any) { if (Array.isArray(k) && k.length === 3 && o && typeof o === 'object' && o.duration === 300) w.__mIn.push(o.delay); return orig.call(this, k, o); }; });
     await go(page, href);
     expect(await arrived(page, before)).toBe(true);
     const mid = await units(page);

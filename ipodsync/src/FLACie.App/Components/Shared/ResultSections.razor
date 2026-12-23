@@ -270,7 +270,9 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
     {
         <section aria-label="Songs" class="sr-section sr-side-songs">
             <h2 class="section k-section"><i>Songs</i></h2>
-            @if (SongsList is not null) { @SongsList(new(listSongs.Take(listShown).ToList(), SideRows)) }
+            @* the song on top is the only hit and the catalog has none: more by its artist, not an empty half (23 Dec) *@
+            @if (listSongs.Count == 0 && CatalogSongs.Count == 0 && moreSongs.Count > 0) { <TrackList Tracks="moreSongs.Take(SideRows).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /> }
+            else if (SongsList is not null) { @SongsList(new(listSongs.Take(listShown).ToList(), SideRows)) }
             else { <TrackList Tracks="listSongs.Take(SideRows).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /> }
             <button class="k-btn-sm sr-more" data-testid="see-all-songs" @onclick='() => PickKind("songs")'>See all songs</button>
         </section>

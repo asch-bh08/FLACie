@@ -127,7 +127,7 @@ public abstract class RetroBase : UserComponent
     }
     List<PlaylistTape> tapes = []; string tapesKey = "";
 
-    protected Task Toggle() => Player.Toggle();
+    protected Task Toggle() => PlayKey();
     protected Task Next() => Player.Next();
     protected Task Prev() => Player.Prev();
     protected async Task Pause() { if (Player.Playing) await Player.Toggle(); }

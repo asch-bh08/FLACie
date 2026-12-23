@@ -121,10 +121,13 @@ fun MonoLabel(text: String, modifier: Modifier = Modifier, size: Float = 11f, co
 fun KindFacts(kind: String, facts: String, modifier: Modifier = Modifier, size: Float = 11f, upper: Boolean = true, maxLines: Int = 2, mono: Boolean = true) {
     val words = PageKind.facts(kind, facts)
     if (kind.isEmpty() && words.isEmpty()) return
-    Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        if (kind.isNotEmpty()) GlyphIcon(PageKind.glyph(kind), Modifier.padding(top = 1.dp).size((size + 4).dp).semantics { contentDescription = kind.substringBefore(" · ") }, LocalScheme.current.accent)
-        if (words.isNotEmpty()) { if (mono) MonoLabel(words, size = size, upper = upper, maxLines = maxLines)
-            else KitTxt(words, KitStyle.SMALL, ipod = size, color = LocalScheme.current.onBgDim, maxLines = maxLines) }
+    // the icon's middle on the middle of the first line's letters, at any text size (23 Dec: it hung a little lower than the words): the letters stand on
+    // the baseline and are .7 of the type size tall, so their middle is .35 above it, as the web's .kind-mark
+    val middle = with(androidx.compose.ui.platform.LocalDensity.current) { (.35f * if (mono || !LocalStyle.current.modern) size else KitTokens.SMALL).sp.roundToPx() }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (kind.isNotEmpty()) GlyphIcon(PageKind.glyph(kind), Modifier.alignBy { it.measuredHeight / 2 + middle }.size((size + 4).dp).semantics { contentDescription = kind.substringBefore(" · ") }, LocalScheme.current.accent)
+        if (words.isNotEmpty()) { if (mono) MonoLabel(words, Modifier.alignByBaseline(), size = size, upper = upper, maxLines = maxLines)
+            else KitTxt(words, KitStyle.SMALL, ipod = size, modifier = Modifier.alignByBaseline(), color = LocalScheme.current.onBgDim, maxLines = maxLines) }
     }
 }
 

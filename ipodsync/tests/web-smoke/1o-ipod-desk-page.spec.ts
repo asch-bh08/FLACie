@@ -255,9 +255,11 @@ test.describe.serial('desk look on /ipod', () => {
     await expect(amp).toHaveAttribute('data-meter-mode', 'spec');
     await expect(amp.locator('canvas[data-spectrum]')).toBeVisible();
     await expect(amp.locator('[data-needle]')).toBeHidden();
-    // its scale reaches half the song's sample rate (a 44.1 kHz song: 22 kHz), and the analyser is opened at the song's own rate to see that high
-    await expect(amp.locator('.face-spec .hz')).toContainText('22k');
-    await expect.poll(() => page.evaluate(() => (window as any).flacie.vizFrame()?.fileRate)).toBe(44100);
+    // its scale reaches half the song's sample rate, and the analyser is opened at the song's own rate to see that high. Which song it is, the shuffle
+    // decides: a 96 kHz one was right at 48k and failed a test that wanted 22k (23 Dec)
+    const khz = parseFloat((await amp.getByTestId('desk-rate').textContent())!), top: Record<string, string> = { '44.1': '22k', '48': '24k', '96': '48k', '192': '96k' };
+    await expect(amp.locator('.face-spec .hz span').nth(-2)).toHaveText(top[khz]);
+    await expect.poll(() => page.evaluate(() => (window as any).flacie.vizFrame()?.fileRate)).toBe(khz * 1000);
     await expect(amp.locator('.face-spec .hz')).toContainText('Hz');
     // the EQ: five bands, each one shaping the music
     await amp.locator('[data-meter=eq]').click();

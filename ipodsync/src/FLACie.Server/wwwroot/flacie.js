@@ -354,7 +354,7 @@ window.flacie = (() => {
     const at = audio.currentTime, src = audio.src;
     liveStall = setTimeout(() => { if (audio.src === src && !audio.paused && audio.currentTime <= at + 0.5) liveReconnect("stall"); }, livePlayed ? 8000 : 25000);
   });
-  audio.addEventListener("ended", () => { if (isLive(audio.src)) { liveReconnect("ended"); return; } send("OnEnded"); });
+  audio.addEventListener("ended", () => { if (isLive(audio.src)) { liveReconnect("ended"); return; } endedAt = performance.now(); stopNext = false; send("OnEnded"); });
   // buffering: the play button shows a spinner (html.buffering) from the moment a song is asked for until it has data to play
   const root = document.documentElement;
   const buffering = on => { root.classList.toggle("buffering", !!on); };
@@ -423,8 +423,8 @@ window.flacie = (() => {
     setTimeout(() => { if (audio.src !== src) return; audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.setActionHandler("play", () => window.flacie.play());
-    navigator.mediaSession.setActionHandler("pause", () => window.flacie.pause());
+    navigator.mediaSession.setActionHandler("play", () => { if (!(stopNext && holdNext())) window.flacie.play(); });
+    navigator.mediaSession.setActionHandler("pause", () => { if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
     navigator.mediaSession.setActionHandler("nexttrack", () => send("OnNext"));
     navigator.mediaSession.setActionHandler("previoustrack", () => send("OnPrev"));
     navigator.mediaSession.setActionHandler("seekto", e => { selfSeek = false; audio.currentTime = e.seekTime; });
@@ -1503,6 +1503,11 @@ window.flacie = (() => {
   // Play or Pause pressed while a song of a burst of skips waits to load: kept for when it does. The player is silent during the wait, so Pause was taken
   // for Play and the music went on (22 Dec, found by 1l-ratings)
   const pendingSet = (on) => { if (!pendingLoad) return false; pendingPlay = on; send("OnState", on); return true; };
+  // Pause pressed just as a song ends: until the server has sent the next one the player is stopped, so Pause was taken for Play and the next song played
+  // on (23 Dec, behind a red 1z-viz-no-info). It is kept for the song that comes. True = it was pressed in that gap; pressed again, it plays after all
+  let endedAt = 0, stopNext = false;
+  const inGap = () => endedAt > 0 && performance.now() - endedAt < 4000;
+  const holdNext = () => { if (!inGap()) return false; stopNext = !stopNext; send("OnState", !stopNext); return true; };
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
@@ -1578,6 +1583,8 @@ window.flacie = (() => {
     },
     load(ref, url, title, artist, album, art, autoplay, dur, startAt, nextUrl) {
       dotnet = ref;
+      if (stopNext && inGap()) autoplay = false;
+      endedAt = 0; stopNext = false;
       swapMatch = 1; swapGain = 1;
       vizArt = art || ""; pip.meta(title, artist, art);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album, artwork: art ? [{ src: art, sizes: "500x500", type: "image/jpeg" }] : [] });
@@ -1688,10 +1695,11 @@ window.flacie = (() => {
     sheetMode() { return window.matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches; },
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
     toggle() {
-      if (pendingSet(!pendingPlay)) return;
+      if (pendingSet(!pendingPlay) || holdNext()) return;
       if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause();
     },
-    play() { if (pendingSet(true)) return; if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
+    play() { if (pendingSet(true)) return; const held = stopNext && inGap(); endedAt = 0; stopNext = false; if (held) { send("OnState", false); return; }   // (repeat one starts the same song again this way)
+      if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
     // [words]: for each line [start, end, start, end ...] of its words in ms, or null; none at all for a song timed by the line
     setLyrics(times, words) {
       // when a line's turn comes. A line is lit a hair early: the eye needs it before it is sung. Timed by the word, the page glides up in the
@@ -2603,7 +2611,7 @@ window.flacie = (() => {
     // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "…"): a folded phone opens on the cover as before
     npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
     ready() { return audio.readyState >= 3; },
-    pause() { pendingSet(false); audio.pause(); },
+    pause() { endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
     focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },
     playing() { return !audio.paused; },

@@ -329,7 +329,10 @@ data class PlayerSnap(val track: Track?, val playing: Boolean, val shuffle: Bool
                       val breakOn: Track? = null, val breakEnding: Boolean = false, val advertsOn: Track? = null,
                       /** How long the song is, once that is known, and the list it plays from: read from the player where they are drawn, and here so that such a place is built
                        *  again when they change ([rememberSnapNews]). */
-                      val lengthMs: Long = 0L, val context: String? = null)
+                      val lengthMs: Long = 0L, val context: String? = null,
+                      /** While the line is weak or gone, what its words are made from: plays the copy on the phone (1), the smaller stream (2), slow to start (4). [SignalLine] asks
+                       *  the player itself. */
+                      val stall: Int = 0)
 
 @Composable
 fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
@@ -363,7 +366,8 @@ private fun snapOf(player: PlayerController, prefs: Prefs, lib: com.ipodemu.libr
     val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) }.let { com.ipodemu.library.LiveRadio.withStandIn(it, cur) }
         else cur?.let { com.ipodemu.library.LiveRadio.withStandIn(it) }
     return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
-        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn, player.durationMs, player.contextName)
+        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn, player.durationMs, player.contextName,
+        if (player.signal() == com.ipodemu.playback.SignalState.ONLINE) 0 else (if (player.currentPlaysLocal()) 1 else 0) + (if (player.currentLowQuality()) 2 else 0) + (if (player.startingSlowly()) 4 else 0))
 }
 
 @Composable

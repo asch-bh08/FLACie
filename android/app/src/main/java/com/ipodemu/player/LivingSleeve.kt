@@ -198,7 +198,7 @@ private fun SText(text: String, modifier: Modifier = Modifier, family: FontFamil
 @Composable
 fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val t = snap.track ?: return
-    val palette = rememberSleevePalette(t)
+    val palette = rememberSleevePalette(t, "now-playing")
     val app = LocalApp.current
     // the + in the bottom row: the same playlist picker as the More sheet's "Add to playlist"
     val addToPlaylist: () -> Unit = { nav.sheet = playlistPicker(app, nav, t) }
@@ -358,23 +358,25 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
 
 /** The cover's colours, read once per cover off the main thread from a 24 px copy; a song with no cover gets the default, and one whose cover is still loading keeps the last colours until it is in. */
 @Composable
-internal fun rememberSleevePalette(t: Track): SleevePalette = rememberSleevePalette(t.artKey)
+internal fun rememberSleevePalette(t: Track, place: String? = null): SleevePalette = rememberSleevePalette(t.artKey, place)
 
-/** The same colours from a cover key alone: another device's song (the remote) has no Track here. */
+/** The same colours from a cover key alone: another device's song (the remote) has no Track here. [place]: the page says when they are in ([ColourSignal]). */
 @Composable
-internal fun rememberSleevePalette(artKey: String?): SleevePalette {
+internal fun rememberSleevePalette(artKey: String?, place: String? = null): SleevePalette {
     val bmp = rememberArt(artKey, thumb = false, full = true)
     // one song = one accent everywhere: the colours kept for this cover (CoverColourMemo), else the last ones read until it loads, never the orange default
     val start = remember(artKey) { CoverColourMemo.shared.startFor(artKey) }
     var cols by remember { mutableStateOf(start?.first ?: SleeveColours.DEFAULT) }
     var six by remember { mutableStateOf(start?.second ?: SleeveColours.palette(IntArray(0))) }
+    var read by remember(artKey) { mutableStateOf(false) }
     LaunchedEffect(bmp, artKey) {
         val kept = artKey?.let { CoverColourMemo.shared[it] }
-        if (kept != null) { cols = kept.first; six = kept.second }
-        else if (bmp != null && artKey != null) withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.let { cols = it.first; six = it.second }
+        if (kept != null) { cols = kept.first; six = kept.second; read = true }
+        else if (bmp != null && artKey != null) withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.let { cols = it.first; six = it.second; read = true }
         else if (artKey == null) { cols = SleeveColours.DEFAULT; six = SleeveColours.palette(IntArray(0)) }
     }
     val ms = if (Tweaks.motion) 1200 else 0
+    if (place != null) ColourSignal.Of(place, artKey, read, ms)
     return SleevePalette(
         animateColorAsState(Color(cols.main), tween(ms), label = "sleeveMain"),
         animateColorAsState(Color(cols.second), tween(ms), label = "sleeveSecond"),

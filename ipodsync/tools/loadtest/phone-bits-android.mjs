@@ -138,6 +138,34 @@ try {
     key('KEYCODE_BACK'); await sleep(1500); await tab('Library'); for (let i = 0; i < 4; i++) { sh('input swipe 540 700 540 1900 200'); await sleep(700); } const tile = await down(/^Offline( music)?$/); S('offline-tile');
     check('3g9 Library has the Offline tile', !!tile); check('3g9 and it counts the song', !!find(dump(), /^1 song(,|$)/));
   }
+  // 3e8: from the tap to the first frame that answers it, and to the menu standing still, seven times each, by Android's own clocks (the touch in its
+  // events log, the frames in gfxinfo); then in the hard cases: no connection, a small phone with big text
+  if (PARTS.includes('opens')) {
+    const med = (l) => [...l].sort((x, y) => x - y)[Math.floor(l.length / 2)];
+    const frames = () => sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).split('---PROFILEDATA---').flatMap((part) => {
+      const l = part.trim().split('\n').map((x) => x.trim()), h = l[0].split(','), at = h.indexOf('FrameCompleted'); if (at < 0) return [];
+      return l.slice(1).map((r) => Number(r.split(',')[at]) / 1e6).filter((x) => x > 0 && x < 1e15); }).sort((x, y) => x - y);
+    const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').filter((l) => /input_interaction/.test(l))[0] ?? '')?.[1] ?? NaN) * 1000;
+    const timed = async (name, btn, open) => {
+      const first = [], still = []; let missed = 0;
+      for (let i = 0; i < 7; i++) {
+        const b = btn(); if (!b) { missed++; await sleep(800); continue; }
+        await sleep(600); sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapAt(b.cx, b.cy); await sleep(1300);
+        const t = touched(), f = frames().filter((x) => x > t && x < t + 1200); if (f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } else missed++;
+        if (!open(dump() ?? [])) missed++;
+        if (i === 6) S(`opens-${name.replace(/\W+/g, '-')}`);
+        key('KEYCODE_BACK'); await sleep(900);
+      }
+      console.log(`  ${name}: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
+      check(`3e8 ${name} opens each time`, missed === 0, `${missed} missed`); return [med(first), med(still)];
+    };
+    const rowMore = () => dump()?.find((n) => /^More (options )?for /.test(label(n)) && n.cy > 500 && n.cy < 1700), inSong = (u) => has(u, 'Play next') || has(u, 'Add to playlist');
+    const toSongs = async () => { await tab('Library'); let n = null; for (let i = 0; i < 7 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1000); } } if (!n) throw new Error('no Songs tile'); tapNode(n); await waitUi(() => rowMore(), 15000, 1000); };
+    await timed('the account', accountAt, (u) => has(u, 'Sign out'));
+    await toSongs(); await timed('a song', rowMore, inSong);
+    sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(1500);
+    try { await timed('a song, no connection', rowMore, inSong); } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
+  }
   // 3f5: the bar is carried anywhere by the finger and is the chip on the way; let go near home it is the bar, far away it is the chip at the top
   if (PARTS.includes('bar')) {
     const seen = (re) => dump()?.find((n) => re.test(label(n)));

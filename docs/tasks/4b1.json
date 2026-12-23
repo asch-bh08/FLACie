@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "One tap on the big cover plays what is on it (quiet play mark, no Play button); two taps spin it, never mixed up",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Nothing touches or crowds the cover, on every size",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Shuffle where Spin was, the song list stays",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Two short song lines, then one row of picks",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Named actions for a screen reader, a small hint once",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

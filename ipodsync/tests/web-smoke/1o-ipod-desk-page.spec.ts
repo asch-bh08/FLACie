@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { toRow } from './ipod-helpers';
 
 // The iPod desk on the real /ipod page (Look › Desk), against the mock Jellyfin: the emulator lying on the desk still works exactly as on the stage,
 // the journal, the CDs and the note follow the song, every iPod family fits its place, and the desk holds still when motion is reduced.
@@ -23,7 +24,7 @@ const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console
 /** Starts playing from the iPod: the last main-menu row is "Shuffle Songs" on the click-wheel iPods. */
 async function shuffle(page: Page) {
   await page.getByTestId('ipod-keys').focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  await toRow(page, 'Shuffle Songs');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
 }

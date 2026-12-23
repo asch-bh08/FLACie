@@ -82,8 +82,8 @@ public static class IpodContent
         "m:songs" => new IpodLevel("Songs", SongRows(lib.Songs), IpodKind.Songs, lib.Songs),
         "m:artists" => Groups("Artists", lib.Artists, "a:", false, IpodKind.Artists),
         "m:albums" => Groups("Albums", lib.Albums, "b:", true, IpodKind.Albums),
-        "m:genres" => Groups("Genres", Genres(lib), "g:", false, IpodKind.Albums),
-        "m:pl" => Groups("Playlists", playlists(), "p:", false, IpodKind.Albums),
+        "m:genres" => Groups("Genres", Genres(lib), "g:", false, IpodKind.Names),
+        "m:pl" => Groups("Playlists", playlists(), "p:", false, IpodKind.Names),
         "m:cover" => Groups("Covers", lib.Albums, "c:", true, IpodKind.CoverFlow),
         _ => null,
     };

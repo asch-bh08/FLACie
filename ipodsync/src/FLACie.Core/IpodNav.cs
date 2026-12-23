@@ -1,8 +1,8 @@
 namespace FLACie.Core;
 
 /// <summary>One line of an iPod menu. <see cref="Id"/> tells the page what it opens or plays; <see cref="Opens"/> draws the right-hand arrow; <see cref="Value"/> is the setting shown on the right; <see cref="Checked"/> draws a tick (or room for one).</summary>
-/// <summary>What a list holds: the screen picks its look from it (an artwork pane for songs, albums and artists; Cover Flow; plain settings rows).</summary>
-public enum IpodKind { Menu, Songs, Albums, Artists, Settings, Memos, CoverFlow, Generic }
+/// <summary>What a list holds: the screen picks its look from it (a cover beside a menu; albums in two lines with their cover; Cover Flow; names alone for playlists and genres).</summary>
+public enum IpodKind { Menu, Songs, Albums, Artists, Settings, Memos, CoverFlow, Generic, Names }
 
 public sealed record IpodRow(string Label, string Id, bool Opens = true, string? Value = null, bool? Checked = null, string? ArtKey = null, string? Sub = null, string? Detail = null);
 
@@ -17,7 +17,10 @@ public sealed class IpodNav(int visibleRows = 6)
     readonly List<Frame> stack = [];
     int visible = Math.Max(2, visibleRows);
     /// <summary>Rows that fit the screen (the family and size decide); changing it keeps every level's highlight on screen.</summary>
-    public int VisibleRows { get => visible; set { visible = Math.Max(2, value); foreach (var f in stack) Scroll(f); } }
+    public int VisibleRows { get => stack.Count == 0 ? visible : Fit(stack[^1]); set { visible = Math.Max(2, value); foreach (var f in stack) Scroll(f); } }
+    /// <summary>How many rows fit for a kind of list (the two-line albums are taller); null: <see cref="VisibleRows"/> for all.</summary>
+    public Func<IpodKind, int>? Fits { get; set; }
+    int Fit(Frame f) => Fits is null ? visible : Math.Max(2, Fits(f.Kind));
     public IpodKind Kind => stack.Count == 0 ? IpodKind.Menu : stack[^1].Kind;
     /// <summary>+1 after going deeper, -1 after going back, 0 otherwise: the page uses it for the slide direction.</summary>
     public int LastMove { get; private set; }
@@ -69,8 +72,8 @@ public sealed class IpodNav(int visibleRows = 6)
     void Scroll(Frame f)
     {
         if (f.Selected < f.Top) f.Top = f.Selected;
-        else if (f.Selected >= f.Top + VisibleRows) f.Top = f.Selected - VisibleRows + 1;
-        f.Top = Math.Clamp(f.Top, 0, Math.Max(0, f.Rows.Count - VisibleRows));
+        else if (f.Selected >= f.Top + Fit(f)) f.Top = f.Selected - Fit(f) + 1;
+        f.Top = Math.Clamp(f.Top, 0, Math.Max(0, f.Rows.Count - Fit(f)));
     }
 }
 

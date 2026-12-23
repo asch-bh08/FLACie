@@ -160,36 +160,42 @@ public class IpodPrefsTests
 public class IpodMenusTests
 {
     static string[] L(IEnumerable<IpodRow> r) => r.Select(x => x.Label).ToArray();
+    static IpodModel M(string id) => IpodModels.Get(id);
     static readonly IReadOnlySet<string> None = new HashSet<string>();
 
     [Fact] public void EachFamilyHasItsOwnMainMenu()
     {
-        Assert.Equal(["Playlists", "Browse", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(IpodFamily.Mono, None, false)));
-        Assert.Equal(["Music", "Covers", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(IpodFamily.Video, None, false)));
-        Assert.Equal(["Music", "Covers", "Extras", "Settings", "Shuffle Songs", "Now Playing"], L(IpodMenus.Root(IpodFamily.Nano, None, true)));
-        Assert.Equal(["No Music", "Music", "Covers", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(IpodFamily.Video, None, false, anyMusic: false)));
+        // the black-and-white ones: Playlists and Browse at the top up to the 3rd generation and the 1st mini, Music from the 4th on; Backlight on all
+        foreach (var id in new[] { "ipod1", "ipod2", "ipod3", "mini" }) Assert.Equal(["Playlists", "Browse", "Extras", "Settings", "Shuffle Songs", "Backlight"], L(IpodMenus.Root(M(id), None, false)));
+        foreach (var id in new[] { "ipod4", "mini2" }) Assert.Equal(["Music", "Extras", "Settings", "Shuffle Songs", "Backlight", "Now Playing"], L(IpodMenus.Root(M(id), None, true)));
+        Assert.Equal(["Music", "Covers", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("video5"), None, false)));
+        Assert.Equal(["Music", "Covers", "Extras", "Settings", "Shuffle Songs", "Now Playing"], L(IpodMenus.Root(M("classic6"), None, true)));
+        Assert.Equal(["No Music", "Music", "Covers", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("video5"), None, false, anyMusic: false)));
         Assert.Equal("FLACie", IpodMenus.RootTitle);
     }
 
     [Fact] public void HiddenEntriesGoButTheFixedOnesStay()
     {
         var hide = new HashSet<string> { "Extras", "Settings", "Music", "Shuffle Songs" };
-        Assert.Equal(["Music", "Covers", "Settings"], L(IpodMenus.Root(IpodFamily.Video, hide, false)));
-        var mm = IpodMenus.MainMenu(IpodFamily.Video, new HashSet<string> { "Extras" });
+        Assert.Equal(["Music", "Covers", "Settings"], L(IpodMenus.Root(M("video5"), hide, false)));
+        var mm = IpodMenus.MainMenu(M("video5"), new HashSet<string> { "Extras" });
         Assert.Equal(["Covers", "Extras", "Shuffle Songs"], L(mm)); Assert.Equal([true, false, true], mm.Select(r => r.Checked!.Value).ToArray());
     }
 
     [Fact] public void MusicMenuDiffersForTheMonoModels()
     {
-        Assert.Equal("Browse", IpodMenus.MusicTitle(IpodFamily.Mono)); Assert.Equal("Music", IpodMenus.MusicTitle(IpodFamily.Nano));
-        Assert.Equal(["Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(IpodFamily.Mono)));
-        Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(IpodFamily.Video)));
+        Assert.Equal("Browse", IpodMenus.MusicTitle(M("ipod3"))); Assert.Equal("Music", IpodMenus.MusicTitle(M("ipod4"))); Assert.Equal("Music", IpodMenus.MusicTitle(M("classic6")));
+        Assert.Equal(["Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("ipod3"))));
+        Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("ipod4"))));
+        Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("video5"))));
     }
 
     [Fact] public void SettingsPagesShowTheirValues()
     {
-        Assert.Equal(["Appearance", "Playback", "Controls", "Main Menu", "About", "Account", "FLACie Settings", "Reset Settings"], L(IpodMenus.Settings()));
-        var p = new IpodPrefs(); p.ChooseModel("nano2"); p.Color = 1;
+        var p = new IpodPrefs(); var set = IpodMenus.Settings(new IpodPlayback(true, 1, 1, 0, 0, true, 0, 0, ""), p);
+        Assert.Equal(["About", "Main Menu", "Shuffle", "Repeat", "Volume Limit", "Even Volume", "Clicker", "Playback", "Controls", "Appearance", "Account", "FLACie Settings", "Reset Settings"], L(set));
+        Assert.Equal(["Songs", "All", "Off", "On", "Off"], set.Where(r => r.Value is not null).Select(r => r.Value!).ToArray());
+        p.ChooseModel("nano2"); p.Color = 1;
         var ap = IpodMenus.Appearance(p); Assert.Equal(["Nano (2nd gen)", "Blue", "Device", "Title"], ap.Select(r => r.Value!).ToArray());
         Assert.Equal(["Medium", "Low", "Off", "Medium"], IpodMenus.Controls(p).Select(r => r.Value!).ToArray());
         var pb = IpodMenus.PlaybackPage(new IpodPlayback(true, 2, 1.25, 30, 4, true, 10, 2, "1.0"), p);
@@ -217,7 +223,7 @@ public class IpodMenusTests
         var shown = new List<string> { IpodMenus.RootTitle };
         shown.AddRange(IpodPrefs.SceneNames);
         shown.AddRange(IpodMenus.ModelGroups().Select(r => r.Label));
-        foreach (var f in new[] { IpodFamily.Mono, IpodFamily.Video, IpodFamily.Nano }) shown.AddRange(IpodMenus.Root(f, None, true).Select(r => r.Label));
+        foreach (var m in IpodModels.All) shown.AddRange(IpodMenus.Root(m, None, true).Select(r => r.Label));
         foreach (var m in IpodModels.All) { shown.Add(m.Name); shown.Add(m.Blurb); shown.AddRange(m.Colors.Select(c => c.Name)); }
         foreach (var s in shown) foreach (var mark in Marks) Assert.DoesNotContain(mark, s, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(["Black & Red"], IpodModels.Get("ipod4").Colors.Select(c => c.Name).Skip(1).ToArray());

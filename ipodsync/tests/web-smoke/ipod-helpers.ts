@@ -1,0 +1,14 @@
+import { Page } from '@playwright/test';
+
+/** The highlight of a wheel iPod's list on the row that starts with this name (from the top of the list; the lists differ per model). */
+export async function toRow(page: Page, name: string) {
+  const at = async () => ((await page.locator('[data-testid=ipod-row].sel .lcd-label').textContent()) ?? '').trim();
+  const step = async (key: string) => { const was = await at(); await page.keyboard.press(key); for (let i = 0; i < 6 && (await at()) === was; i++) await page.waitForTimeout(50); return (await at()) !== was; };
+  if ((await at()).startsWith(name)) return;
+  while (await step('ArrowUp')) { if ((await at()).startsWith(name)) return; }
+  while (await step('ArrowDown')) { if ((await at()).startsWith(name)) return; }
+  throw new Error(`no row "${name}" in this list`);
+}
+export async function openRow(page: Page, ...names: string[]) {
+  for (const n of names) { await toRow(page, n); await page.keyboard.press('Enter'); await page.waitForTimeout(350); }
+}

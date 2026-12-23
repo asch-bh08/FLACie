@@ -2178,12 +2178,18 @@ window.flacie = (() => {
       // the device is zoomed to fill the free area (the window less the panel); the zoom sits on a wrapper the page never re-renders, so a change of model or look cannot wipe it
       const fit = () => {
         const w = +device.dataset.w || 300, h = +device.dataset.h || 500;
-        const s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
-        fitEl.style.zoom = String(s);
+        let s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
+        // a black-and-white screen (data-px: how big one of its pixels is at zoom 1) is crisp when each of its pixels is a whole number of the display's: a size a
+        // little smaller is taken for that, where one is near, and the screen starts on a whole pixel
+        const px = +device.dataset.px * (devicePixelRatio || 1), n = Math.floor(px * s + 0.001), whole = px > 0 && n > 0 && n / px >= s * 0.88;
+        if (whole) s = n / px;
+        fitEl.style.zoom = String(s); fitEl.style.position = "relative"; fitEl.style.left = fitEl.style.top = "0";
+        const lcd = whole && device.querySelector(".ipod-lcd");
+        if (lcd) { const r = lcd.getBoundingClientRect(), d = devicePixelRatio || 1, off = v => (Math.round(v * d) / d - v) / s; fitEl.style.left = off(r.left) + "px"; fitEl.style.top = off(r.top) + "px"; }
       };
       fit(); addEventListener("resize", fit); stage.focus();
       const ro = new ResizeObserver(fit); ro.observe(stage);
-      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h"] });
+      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h", "data-px"] });
       const cleanup = { ro, mo, mq: marquee(stage) };
       // the keys the device uses are the device's alone: a focused button must not also click on Enter or Space, and the page-wide shortcuts (Space, arrows) must not act as well
       const keys = e => { if (["Enter", " ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) e.preventDefault(); };

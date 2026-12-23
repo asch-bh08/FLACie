@@ -133,7 +133,7 @@ object SearchLayout {
     /** The covers across a playlist's own page: one from each album, four of them. Songs with a picture of their own made one album's cover show four times
      * (4a5, the web's PageBand.Covers). */
     fun listCovers(tracks: List<Track>): List<String> =
-        tracks.filter { it.artKey != null }.distinctBy { if (it.album.isNotEmpty()) it.albumKey else it.artKey }.mapNotNull { it.artKey }.distinct().take(4).let(::four)
+        tracks.filter { it.artKey != null }.distinctBy { if (it.album.isNotEmpty()) it.albumKey else it.artKey }.mapNotNull { it.artKey }.distinct().take(4).let { four(it) }
 
     /** Always four (23 Dec): songs of two or three albums go round again, the same cover never beside itself; one album stays its one cover. */
     fun four(arts: List<String>): List<String> = when (arts.size) { 2 -> listOf(arts[0], arts[1], arts[1], arts[0]); 3 -> arts + arts[0]; else -> arts }

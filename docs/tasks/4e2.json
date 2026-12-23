@@ -48,12 +48,12 @@
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Spotify Connect: one press moves the music. Same here, plus where each device was. Its lead: volume of the other device, a new control, so left for a pick",
-   "phone": null
+   "phone": "Spotify Connect moves the music with one press; so does this (walk: Carry on plays the tablet's song here), plus where each device was. Volume of another device: for a pick"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "nothing playing anywhere: Carry on with the newest song, with its device, when and where; tested in 4e2-devices-hard.spec",
-   "phone": null
+   "phone": "devices-android walk, 8ac228ea7: nothing playing anywhere, the top offers Carry on with the newest moment"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

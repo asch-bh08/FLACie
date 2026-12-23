@@ -28,7 +28,7 @@ public sealed class VibeIndex
 
     public void Save()
     {
-        try { var tmp = file + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(vibes)); File.Move(tmp, file, true); }
+        try { SafeFile.Write(file, JsonSerializer.Serialize(vibes)); }
         catch (Exception) { /* written again at the next save */ }
     }
 }

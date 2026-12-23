@@ -206,7 +206,7 @@ public static class MediaEndpoints
             if (songs.Count == 0) return Results.NotFound();
             ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpBodyControlFeature>()!.AllowSynchronousIO = true;   // ZipArchive writes as it goes
             ctx.Response.ContentType = "application/zip";
-            ctx.Response.Headers.ContentDisposition = new System.Net.Mime.ContentDisposition { FileName = SaveLinks.ZipName(link.Name), DispositionType = "attachment" }.ToString();
+            ctx.Response.Headers.ContentDisposition = SaveLinks.Attachment(link.Name);
             var missed = new List<string>();
             using var zip = new System.IO.Compression.ZipArchive(ctx.Response.Body, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true);
             var n = 0;
@@ -283,9 +283,8 @@ public static class MediaEndpoints
             // which cannot decode a whole Hi-Res file, still shows the song's shape. It is marked rough; a browser that can decode the song sends the exact one.
             var rough = file + ".rough";
             if (known is "1" && !File.Exists(rough)) return Results.NoContent();   // "not yet": no 404, which a browser logs as an error
-            if (!File.Exists(rough) && WaveTrack(s, p) is { } t && MediaInfo.FromExtension(t.FilePath ?? t.Path) == "flac"
-                && await ReadWhole(s, t, jf, hf, ctx.RequestAborted) is { } bytes && WaveShape.FromFlac(bytes) is { } bars)
-                await File.WriteAllBytesAsync(rough, bars.Select(b => (byte)b).ToArray());
+            if (!File.Exists(rough) && WaveTrack(s, p) is { } t && MediaInfo.FromExtension(t.FilePath ?? t.Path) == "flac")
+                await RoughWaves.MakeAsync(rough, () => ReadWhole(s, t, jf, hf, ctx.RequestAborted), ctx.RequestAborted);
             if (!File.Exists(rough)) return Results.NotFound();
             ctx.Response.Headers["X-Wave"] = "rough";
             return Results.Json((await File.ReadAllBytesAsync(rough)).Select(b => (int)b));
@@ -543,11 +542,14 @@ public static class MediaEndpoints
                     artMisses.Set(flightKey, true, CoverAnswers.MissKept);
                     return new CoverResult(null, false);
                 }
-                return new CoverResult(await covers.SaveAsync(key, variant, bytes, type), false);
+                // a disk that takes nothing more: the cover is shown all the same, only not kept (3s4)
+                try { return new CoverResult(await covers.SaveAsync(key, variant, bytes, type), false); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.LogWarning("A cover could not be kept: {Why}", e.Message); return new CoverResult(null, false, bytes, type); }
             }
             CoverResult got;
             try { got = await coverFlights.RunAsync(flightKey, Fetch, ctx.RequestAborted); }
             catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested) { return Results.Empty; }
+            if (got.Unkept is { } shown) { ctx.Response.Headers.CacheControl = Kept; return Results.Bytes(shown, got.Type); }
             if (got.File is not { } saved) return Missing(got.Transient);
             ctx.Response.Headers.CacheControl = Kept;
             return Cover(saved);
@@ -591,7 +593,7 @@ public static class MediaEndpoints
     }
 
     /// <summary>What a cover lookup came to: the saved file, or nothing (<see cref="Transient"/>: Jellyfin could not answer right now, so it is not a cover that does not exist).</summary>
-    sealed record CoverResult(string? File, bool Transient);
+    sealed record CoverResult(string? File, bool Transient, byte[]? Unkept = null, string? Type = null);
 
     static readonly SingleFlight<CoverResult> coverFlights = new();
 
@@ -615,6 +617,8 @@ public static class MediaEndpoints
                 using var req = jf.Authorized(a, jf.StreamUrl(a, t.JellyfinId));
                 using var res = await hf.CreateClient("media").SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength > Max) return null;
+                // (an answer that doesn't say how long it is stops at the limit too)
+                if (res.Content.Headers.ContentLength is null) await res.Content.LoadIntoBufferAsync(Max, ct);
                 return await res.Content.ReadAsByteArrayAsync(ct);
             }
             if (t.Source == TrackSource.Nas && s.Nas is { } n)

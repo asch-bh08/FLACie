@@ -26,18 +26,24 @@ public sealed class SaveLinks(Func<DateTime>? clock = null)
     public Link? Find(string token, string userId) =>
         links.TryGetValue(token, out var l) && l.UserId == userId && now() - l.Made <= Lasts ? l : null;
 
-    static string Safe(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c is '/' or '\\' or ':' or '?' or '*' or '"' or '<' or '>' or '|' ? '_' : c)).Trim();
-
     /// <summary>"01 Artist - Title.flac": numbered so the folder keeps the page's order, as wide as the biggest number.</summary>
     public static string EntryName(int n, int of, Track t)
     {
         // one just downloaded plays from ".../file?path=Artist%2FSong.m4a": its file's name is in there
         var at = t.Path.IndexOf("/file?path=", StringComparison.Ordinal);
         var ext = MediaInfo.FromExtension(t.FilePath ?? (at < 0 ? t.Path : Uri.UnescapeDataString(t.Path[(at + "/file?path=".Length)..])));
-        return n.ToString().PadLeft(Math.Max(2, of.ToString().Length), '0') + " " + Safe($"{t.Artist} - {t.Title}") + (ext.Length > 0 ? "." + ext.ToLowerInvariant() : "");
+        return n.ToString().PadLeft(Math.Max(2, of.ToString().Length), '0') + " " + FileNames.Clean($"{t.Artist} - {t.Title}") + (ext.Length > 0 ? "." + ext.ToLowerInvariant() : "");
     }
 
-    public static string ZipName(string name) => (Safe(name) is { Length: > 0 } s ? s : "FLACie") + ".zip";
+    public static string ZipName(string name) => (FileNames.Clean(name) is { Length: > 0 } s ? s : "FLACie") + ".zip";
+
+    /// <summary>The header that names the zip: the real name for every browser of today (filename*), and one in plain letters beside it. The old way wrote a name
+    /// with other letters as a mail header, which browsers save under a garbled name (3s4).</summary>
+    public static string Attachment(string name)
+    {
+        var zip = ZipName(name);
+        return $"attachment; filename=\"{string.Concat(zip.Select(c => c is < ' ' or > '~' or '"' or '\\' ? '_' : c))}\"; filename*=UTF-8''{Uri.EscapeDataString(zip)}";
+    }
 
     /// <summary>What to ask for a song's own file: Jellyfin, or the file mover for one just downloaded that Jellyfin has not scanned in yet. Null for a song on
     /// the music drive (read directly) or one nobody can be asked for. Only the person's own file mover ever gets its key.</summary>

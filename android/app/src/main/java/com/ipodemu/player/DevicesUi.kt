@@ -69,9 +69,7 @@ fun DevicesScreen() {
     var where by remember { mutableStateOf<List<WhereYouWere.Device>>(emptyList()) }
     var whereFailed by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf<String?>(null) }
-    var status by remember { mutableStateOf<String?>(null) }
     var picked by remember { mutableStateOf<String?>(null) }
-    var fromTop by remember { mutableStateOf(false) }
     var wholeDay by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -104,15 +102,15 @@ fun DevicesScreen() {
     val top = all.firstOrNull { it.id == picked } ?: all[DevicesOrder.onTop(all.map { it.state })]
     val moments = remember(where, filter) { where.filter { filter == null || it.deviceId == filter }.flatMap { d -> d.moments.map { d to it } }.sortedByDescending { it.second.at } }
 
-    val latest = remember(where) { where.flatMap { it.moments }.maxByOrNull { it.at } }
+    val latest = remember(where) { where.flatMap { d -> d.moments.map { d to it } }.maxByOrNull { it.second.at } }
 
     fun carryOn(m: WhereYouWere.Moment) {
-        status = "Finding the songs…"
+        ui.say("Finding the songs…")   // (said over the page: under the list it stood out of sight of the row that was pressed)
         scope.launch {
             val from = where.firstOrNull { d -> d.moments.any { it.id == m.id } }
-            val at = try { c.carryOn(withContext(Dispatchers.IO) { web.whereOne(m.id) }, from?.deviceId, from?.moments?.maxByOrNull { it.at }?.id == m.id) } catch (_: Exception) { null }
+            val at = try { c.carryOn(withContext(Dispatchers.IO) { web.whereOne(m.id) }, from?.deviceId, from?.moments?.maxByOrNull { it.at }?.id == m.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { ui.say("Couldn't carry on just now. Try again in a moment.", warn = true); return@launch }
             if (at != null) picked = null   // it plays here now: this phone stands on top
-            status = if (at != null) "Carrying on: ${m.title}, ${WhereYouWere.where(at, m.context)}." else "“${m.title}” isn't in this library, so it can't play here."
+            if (at != null) ui.say("Carrying on: ${m.title}, ${WhereYouWere.where(at, m.context)}") else ui.say("“${m.title}” isn't in this library, so it can't play here", warn = true)
         }
     }
 
@@ -149,14 +147,18 @@ fun DevicesScreen() {
                             }
                             Small("${WhereYouWere.clock(top.atMs)} of ${WhereYouWere.clock(top.ofMs)}", color = Color(0xB3FFFFFF))
                         }
-                    } else Small(if (top.isSelf) "Play here on another device brings its song over, at the same second, and pauses it there." else "It is on, and ready for a song.", color = dim, maxLines = 4, align = middle)
+                    } else if (!top.isSelf) Small("It is on, and ready for a song.", color = dim, maxLines = 4, align = middle)
+                    else if (others.any { it.itemId != null }) Small("Play here on another device brings its song over, at the same second, and pauses it there.", color = dim, maxLines = 4, align = middle)
                     if (top.isSelf && here != null && others.any { it.controllable }) Small("To move it, pick a device below.", color = dim, maxLines = 2, align = middle)
                     val between = if (wide) Arrangement.spacedBy(8.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                     // nothing plays: the newest moment of the last day, one press away (4e2)
-                    if (top.isSelf && here == null) latest?.let { GlossPill("Carry on with ${it.title}", { fromTop = true; carryOn(it) }, Modifier.padding(top = 8.dp), icon = Glyph.PLAY, primary = true, height = 40.dp) }
+                    if (top.isSelf && here == null) latest?.let { (d, m) ->
+                        GlossPill("Carry on with ${m.title}", { carryOn(m) }, Modifier.padding(top = 8.dp), icon = Glyph.PLAY, primary = true, height = 40.dp)
+                        Small("${named(app, d)}, ${WhereYouWere.ago(m.at, now)}, ${WhereYouWere.where(m.positionMs, m.context)}", color = Color(0xB3FFFFFF), maxLines = 3, align = middle)
+                    }
                     if (s != null || top.away != null) FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = between, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (s?.itemId != null) GlossPill("Play here", { picked = null; c.takeOver(s) }, icon = Glyph.PLAY, primary = true, height = 40.dp)
-                        top.away?.let { d -> GlossPill("Carry on here", { fromTop = true; carryOn(d.moments.first()) }, icon = Glyph.PLAY, primary = true, height = 40.dp) }
+                        top.away?.let { d -> GlossPill("Carry on here", { carryOn(d.moments.first()) }, icon = Glyph.PLAY, primary = true, height = 40.dp) }
                         // its Now Playing: the same player as this phone's, driving that device (owner, 26 Nov)
                         if (s?.itemId != null && s.controllable) GlossPill("Now Playing", { ui.remoteId = s.id; ui.remoteOpen = true; ui.devicesOpen = false }, icon = Glyph.NOTE, height = 40.dp)
                         if (here != null && s != null && s.controllable) GlossPill("Send this phone’s song", { c.sendTo(s) }, icon = Glyph.DEVICES, height = 40.dp)
@@ -166,7 +168,6 @@ fun DevicesScreen() {
                         IconButton(if (s.paused) Glyph.PLAY else Glyph.PAUSE, if (s.paused) "Play" else "Pause", { c.command(s, "PlayPause") })
                         IconButton(Glyph.NEXT, "Next", { c.command(s, "NextTrack") })
                     }
-                    if (fromTop) status?.let { Small(it, color = sc.accent, maxLines = 3, align = middle) }
                 }
             }
             if (wide) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) { DevicePicture(top, 240.dp, 14.dp); words() }
@@ -175,7 +176,7 @@ fun DevicesScreen() {
             if (all.size > 1) {
                 SectionTitle("Your devices")
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (d in all) DeviceRow(d, d.id == top.id, now) { picked = d.id; status = null; scope.launch { scroll.animateScrollTo(0) } }
+                    for (d in all) DeviceRow(d, d.id == top.id, now) { picked = d.id; scope.launch { scroll.animateScrollTo(0) } }
                 }
                 if (!c.connected && others.isEmpty()) Small("Connecting…", color = dim)
             } else if (!c.available) { SectionTitle("Other devices need a sign-in"); Small("Sign in with Jellyfin to see and control your other devices.", color = dim, maxLines = 3) }
@@ -186,6 +187,7 @@ fun DevicesScreen() {
                 !web.available -> Small("Add your FLACie Web address in Settings to keep where each device was.", color = dim, maxLines = 3)
                 where.isEmpty() -> Small(if (whereFailed) "Can't reach FLACie Web just now." else "Nothing yet. As you play music on any device signed in to this account, FLACie keeps where you were for a day.", color = dim, maxLines = 4)
                 else -> {
+                    Small("The last 24 hours. Pick one to carry on from there, here.", color = dim, maxLines = 2)
                     if (where.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DesignChip("All", filter == null, { filter = null })
                         // (always in the same order: the newest first moved them under the finger as devices reported)
@@ -195,7 +197,7 @@ fun DevicesScreen() {
                         for ((d, m) in if (wholeDay) moments else moments.take(DevicesOrder.FEW)) {
                             // the newest one of a device that still plays that song: where it is now, as that is where Carry on starts (22 Dec, 3k1)
                             val on = com.ipodemu.library.Handover.stillPlaying(c.sessions, d.deviceId)?.takeIf { it.itemId == m.itemId && d.moments.maxByOrNull { x -> x.at }?.id == m.id }
-                            MomentRow(m, named(app, d), artOf(app, m), now, on?.let { com.ipodemu.library.Handover.carryOnAt(m.positionMs, m.itemId, true, it, now) }) { fromTop = false; carryOn(m) }
+                            MomentRow(m, named(app, d), artOf(app, m), now, on?.let { com.ipodemu.library.Handover.carryOnAt(m.positionMs, m.itemId, true, it, now) }) { carryOn(m) }
                         }
                     }
                     if (moments.size > DevicesOrder.FEW) Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { wholeDay = !wholeDay }, contentAlignment = Alignment.Center) {
@@ -203,7 +205,6 @@ fun DevicesScreen() {
                     }
                 }
             }
-            if (!fromTop) status?.let { Small(it, color = sc.accent, maxLines = 3) }
             // Jam and Car mode live here (3r8)
             SectionTitle("Listen together")
             Row(Modifier.widthIn(max = 640.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -286,6 +287,7 @@ private fun DeviceRow(d: ShownDevice, on: Boolean, now: Long, onPick: () -> Unit
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Body(d.name, weight = FontWeight.SemiBold, color = if (on) LocalScheme.current.accent else Color.White, maxLines = 2)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (d.title != null) GlyphIcon(kindGlyph(d.kind), Modifier.size(14.dp), Color(0x99FFFFFF))
                 StateDot(d.state)
                 Small(d.said(now) + when { d.title != null -> ", " + d.title; d.isSelf -> ", " + android.os.Build.MODEL; else -> "" }, color = Color(0x99FFFFFF), maxLines = 2)
             }

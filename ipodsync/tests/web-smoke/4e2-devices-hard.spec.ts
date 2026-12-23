@@ -58,10 +58,11 @@ test('nothing plays anywhere: the newest moment is one press away; the page stay
   await request.post('/api/where', { headers: PHONE, data: { deviceId: 'phone-1', device: 'Pixel 8', kind: 'Phone', title: 'Lantern 4', artist: 'Aurora Vale', itemId: 's4', positionMs: 65_000, durationMs: 178_000, paused: true, queue: ['s3', 's4', 's5'], index: 1, context: 'Road trip' } });
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await signIn(page); await page.goto('/devices');
-  const on = page.locator('.dv-last'); await expect(on).toHaveText('Carry on with Lantern 4', { timeout: 15_000 });
+  const on = page.locator('.dv-last'); await expect(on).toHaveText('Carry on with Lantern 4', { timeout: 15_000 }); await expect(page.locator('.dv-from')).toHaveText(/^Pixel 8, (just now|\d+ min ago), at 1:05 in Road trip$/);
+  await expect(top(page)).not.toContainText('Play here');   // (no device has a song to bring over)
   await request.get(`${MOCK}/__outage?ms=6000`); await page.waitForTimeout(5000);   // (the page asks for the devices every 4 s)
   await expect(on).toBeVisible(); await expect(page.locator('.dv-moment').first()).toBeVisible(); await request.get(`${MOCK}/__outage?ms=0`);
   await page.evaluate(() => { const f = (window as any).flacie, real = f.load.bind(f); (window as any).__loads = []; f.load = (...a: any[]) => { (window as any).__loads.push([a[2], a[8]]); return real(...a); }; });
   await on.click(); await expect.poll(() => page.evaluate(() => (window as any).__loads[0])).toEqual(['Lantern 4', 65]);
-  await expect(top(page).locator('.dv-status')).toContainText('Carrying on: Lantern 4'); expect(errors).toEqual([]);
+  await expect(page.locator('.toast')).toContainText('Carrying on: Lantern 4'); expect(errors).toEqual([]);
 });

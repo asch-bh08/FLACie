@@ -95,7 +95,7 @@ for (const width of [1280, 390]) {
     await page.evaluate(() => { const f = (window as any).flacie; (window as any).__loads = []; const real = f.load.bind(f);
       f.load = (...a: any[]) => { (window as any).__loads.push({ title: a[2], startAt: a[8] }); return real(...a); }; });
     await expect(moment).toHaveAttribute('aria-label', /^Carry on from Lantern 4 at 1:05, Pixel 8/); await moment.click();
-    await expect(page.locator('.dv-status')).toContainText('Carrying on: Lantern 4');
+    await expect(page.locator('.toast')).toContainText('Carrying on: Lantern 4');
     // it plays here: the phone's song, from where it was, under the playlist it came from
     await expect.poll(() => page.evaluate(() => (window as any).__loads[0]), { timeout: 15_000 }).toEqual({ title: 'Lantern 4', startAt: 65 });
     await page.screenshot({ path: path.join(SHOTS, `web-devices-carried-on-${width}.png`), fullPage: true });

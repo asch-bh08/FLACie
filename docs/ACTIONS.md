@@ -1474,7 +1474,7 @@ Part of: Carry on
 
 | Control | How | Test |
 |---|---|---|
-| Carry on with … | tap | - |
+| Carry on with … | tap | devices-android |
 | Play here | tap | - |
 | Carry on here | tap | devices-android |
 | Now Playing | tap | devices-android |

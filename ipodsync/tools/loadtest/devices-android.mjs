@@ -60,6 +60,13 @@ async function main() {
   tapNode(find(ui, 'Sign in with Quick Connect'));
   await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
   await sleep(15000);   // the library and the account sync (FLACie Web's address)
+  // nothing plays anywhere yet, and a laptop left off an hour ago: the top offers that song (4e2)
+  const first = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=5`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items?.[4];
+  if (first) {
+    await fetch(`${WEBURL}/api/where`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ deviceId: 'laptop-3', device: 'Laptop', kind: 'Computer', title: first.Name, artist: first.Artists?.[0] ?? '', itemId: first.Id, positionMs: 42_000, durationMs: 180_000, paused: true, queue: [first.Id], index: 0, context: null }) });
+    await tapLabel(/^Devices$/); const offer = await waitUi((n) => n.some((x) => label(x).includes(`Carry on with ${first.Name}`)), 25000, 1500);
+    check('nothing plays: the top offers the newest moment', !!offer?.some((x) => label(x).includes(`Carry on with ${first.Name}`)), labels().slice(0, 20).join(' | ')); shot(S('android-devices-nothing-plays'));
+  } else check('the mock has songs to leave off in', false);
   const nav = (dump() ?? []).length && find(dump(), 'Search', { minY: 2000 }); if (nav) tapNode(nav); await sleep(2000);
   await tapLabel(/^Songs$/);
   const row = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000)[1];

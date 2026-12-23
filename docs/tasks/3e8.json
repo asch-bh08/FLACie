@@ -8,11 +8,11 @@
   {
    "name": "Every pop-up grows out of the button pressed, the sound and DJ ones too",
    "web": "3e4-smooth and 3f7-close-too: opened from the pressed button's place, sound and DJ panels too, all ten browser parts passed",
-   "phone": null
+   "phone": "GrowFromTest.everyMenuUsesIt + EveryPopUpMovesTest: every window opens with the shared motion, scaled up from the tap point"
   },
   {
    "name": "Pressing a button opens it without a wait you can feel",
-   "web": null,
+   "web": "3e8-press-opens: a song's, the page's and the account's menu are open while the mouse is still down, stay, and the keyboard still opens them",
    "phone": null
   },
   {

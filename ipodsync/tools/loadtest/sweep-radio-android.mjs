@@ -162,20 +162,17 @@ async function main() {
   // and a short list with Show more (here, with FLACie Web beside it and a song playing, the dial has its quick picks)
   { await go('Home'); await sleep(2500); await putAwayCards();
     let v = await dumpSure();
-    const row = (u) => { const p = u.find((x) => /^(Play|Pause)$/.test(label(x)) && x.cy > 300 && x.cy < 1880 && u.some((y) => label(y) === 'Open player' && Math.abs(y.cy - x.cy) < 60));
-      return p ? u.filter((x) => /^(Play|Pause|Open player|Shuffle|Spin|See all|Playing now)$/.test(label(x)) && Math.abs(x.cy - p.cy) < 60) : null; };
+    // (4b1, 22 Dec: the name between the song list and Shuffle, then two short songs; Play is the big cover itself)
+    const row = (u) => { const l = u.find((x) => label(x) === 'Its songs' && x.cy < 1880), p = l && u.find((x) => label(x) === 'Shuffle' && Math.abs(x.cy - l.cy) < 12); return p ? [l, p] : null; };
     const dial = v.some((x) => /^QUICK PICKS/i.test(label(x)) || /^Quick picks$/.test(label(x)));
-    for (let i = 0; i < 4 && !(row(v) && row(v)[0].cy < 900); i++) { sh('input swipe 540 1500 540 1000 500'); await sleep(1200); v = await dumpSure(); }
     snapAt('s20-home-pick');
     const btns = row(v) ?? [];
     log('S20 Home:', v.map(label).filter(Boolean).slice(0, 40).join(' | '));
     check('S20: Home has the dial', dial);
-    check('S20: under it, the song\'s name and ONE row of buttons', btns.length >= 2 && new Set(btns.map((b) => Math.round(b.cy / 40))).size === 1 && v.some((x) => /^Playing now$/i.test(label(x)) || /^PLAYING NOW$/.test(label(x))),
-      btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | '));
-    const by = btns[0]?.cy ?? 0;
-    const rows = v.filter((x) => /^Song \d+$/.test(label(x)) && x.cy > by && x.cy < 1880);
-    const more = v.find((x) => /^Show (more|even more|all)$/.test(label(x)) && x.cy > by);
-    check('S20: ...then a short list with Show more', rows.length > 0 && rows.length <= 6 && !!more, `${rows.length} rows, ${more ? label(more) : 'no Show more'}`);
+    check('S20: under it, the song\'s name between the song list and Shuffle', btns.length === 2 && v.some((x) => /^Playing now/i.test(label(x))), btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | '));
+    const by = btns[0]?.cy ?? 0, picks = v.find((x) => label(x) === 'Random picks');
+    const rows = v.filter((x) => /Song \d+/.test(label(x)) && x.cy > by && x.cy < (picks?.cy ?? 1880) && x.w > 60);
+    check('S20: ...then two short songs, then the row of picks', new Set(rows.map((r) => Math.round(r.cy / 100))).size <= 3 && rows.length > 0 && !!picks, `${rows.length} rows, picks at ${picks?.cy}`);
     const boxes = v.filter((x) => x.cy > by && x.cy < 1880 && x.w > 300 && x.x1 >= 30 && x.x2 <= 1050 && x.h > 600);
     check('S20: no inset box round the pick (the rows run the page\'s width)', rows.every((r) => r.x1 < 300) && boxes.length === 0, `rows from x ${rows.map((r) => r.x1).join(',')}; boxes ${boxes.length}`);
   }
@@ -204,10 +201,9 @@ async function main() {
     log('Home after the restart:', words.slice(0, 30).join(' | '));
     check('S11: back after leaving during the song over the adverts, Home carries on with the station', words.some((w) => STATION.test(w)) && !words.includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
     // and Play there plays the station
-    // its Play: the one beside Open player, under the station's name (scrolled up into view)
-    sh('input swipe 540 1500 540 900 500'); await sleep(1200);
+    // its Play: the big cover (4b1)
     const w = await dumpSure();
-    const play = w.find((x) => label(x) === 'Play' && x.cy < 1900 && x.cy > 300 && w.some((y) => label(y) === 'Open player' && Math.abs(y.cy - x.cy) < 60)); if (play) { tapNode(play); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); await sleep(2500); }
+    const play = w.find((x) => /^(Play|Pause) /.test(x.desc || '') && x.w > 180 && x.cy < 1500); if (play) { tapNode(play); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); await sleep(2500); }
     check('S11: ...and its Play plays the station', !!play && playing() && (STATION.test(desc()) || desc().startsWith(B.title + ',') || /^Ad break/.test(desc())), `${play ? 'Play tapped' : 'no Play on Home'}; state ${mediaSession().state}; ${desc().slice(0, 80)}`);
     if (!playing()) { key('KEYCODE_MEDIA_PLAY'); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); }
   }

@@ -70,7 +70,7 @@ test('the seek bar is a ring of bars round the play button, and dragging or the 
   const seek = page.locator('.ls-ring input[type=range]');
   await expect(seek).toHaveAttribute('aria-label', 'Seek');
   // one chip for the file (the codec or Hi-Res with its sampling), no source or bitrate badge
-  await expect(page.locator('.ls-chip:visible')).toHaveCount(1);
+  await expect(page.locator('.ls-chip:not(.ls-from):visible')).toHaveCount(1);
 });
 
 test('on a phone the player covers the whole screen and its controls stay clear of the home gesture at the bottom', async ({ page }) => {

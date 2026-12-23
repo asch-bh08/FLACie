@@ -1,0 +1,33 @@
+{
+ "id": "devices",
+ "item": "4d0",
+ "title": "The Devices page",
+ "question": "Which Devices page? All four do everything today’s page does. Tap the devices and Play here to try them.",
+ "options": [
+  {
+   "key": "A",
+   "name": "One big device, like Home",
+   "what": "The device that plays stands on top with its cover behind it, as on Home. The others are a quiet list; a tap puts one on top.",
+   "mockup": "docs/mockups/devices/a.html"
+  },
+  {
+   "key": "B",
+   "name": "A wall, like the Library",
+   "what": "Every device is a big cover of what it plays, side by side as in the Library. A tap opens its buttons.",
+   "mockup": "docs/mockups/devices/b.html"
+  },
+  {
+   "key": "C",
+   "name": "One calm list",
+   "what": "Every device is a line with its song, its time and its own buttons at once. Nothing to open first.",
+   "mockup": "docs/mockups/devices/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Home’s half circle",
+   "what": "The devices stand round the one in the middle, as the covers do on Home. A tap brings one to the middle.",
+   "mockup": "docs/mockups/devices/d.html"
+  }
+ ],
+ "recommend": "A"
+}

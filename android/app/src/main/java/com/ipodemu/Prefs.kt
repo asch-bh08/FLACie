@@ -432,6 +432,10 @@ class Prefs(ctx: Context) {
     var carVisual: String
         get() = sp.getString("carVisual", "") ?: ""
         set(v) = sp.edit().putString("carVisual", v).apply()
+    /** The breathing cover behind the open visualiser (4d6): on unless switched off; the web keeps its own the same way ("flacie.vizCover"). */
+    var vizCover: Boolean
+        get() = sp.getBoolean("vizCover", true)
+        set(v) = sp.edit().putBoolean("vizCover", v).apply()
     /** Streaming quality: 0 = automatic (full quality, a lower bitrate only when the connection can't keep up), 1 = always full, 2 = always data saver. */
     var streamQuality: Int
         get() = sp.getInt("streamQuality", 0)
@@ -447,6 +451,10 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("djSettings", v).putLong("djSettingsAt", System.currentTimeMillis()).apply()
     /** The DJ mic said why it wants the microphone once (before Android's own question). */
     /** The bar's "swipe it away" hint has been said once (owner, 7 Dec: the ✕ became a swipe). */
+    /** Home's big cover: two taps spin it. Said once, or never when it was found first (4b1). */
+    var spinKnown: Boolean
+        get() = sp.getBoolean("spinKnown", false)
+        set(v) = sp.edit().putBoolean("spinKnown", v).apply()
     /** "Display over other apps" was asked for once, by What's this song?'s tile or shortcut (RecogniseTrampoline). */
     var overlayAsked: Boolean
         get() = sp.getBoolean("overlayAsked", false)

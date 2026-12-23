@@ -3,6 +3,8 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4c9** [DONE: Saved as a standing rule and sent to every account 23 Dec] (owner, 23 Dec ~00:48): So: After every message the owner is taken to be away: acknowledge it, answer it and keep working without waiting
+- [x] **4c8** [DONE: The phone's top button says More: List, Live, Machines, Screens, Mockups, Room; seen at 360 wide, live 23 Dec] (owner, 23 Dec ~00:46): So: Hub on a phone: every page must be easy to find, not only the ones in the bottom bar
 - [x] **4c7** [DONE: Hub, Machines page: PCs and number of accounts, tried at PC and phone size, live 23 Dec 00:39] (owner, 23 Dec ~00:32): So: Hub, by morning: one control to choose where the accounts work (all PCs, only the servers as tonight, or each PC on its own) and how many accounts work
 - [x] **4c5** [DONE: Review shows only the newest picture of a page, live 23 Dec 00:38; tests] (owner, 23 Dec ~00:29): So: Review shows only the newest picture of each page; a page changed again since leaves the older ones out
 - [x] **4c2** [DONE: be9bfdc6d, live on the Hub and read back on all four PCs] (owner, 22 Dec ~23:12): So: Mockups may differ slightly when labels and arrows on the picture show what is different, not text; and whatever the owner says anywhere reaches the Hub and every account

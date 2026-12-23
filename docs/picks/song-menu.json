@@ -1,0 +1,33 @@
+{
+ "id": "song-menu",
+ "item": "4d7",
+ "title": "The song menu",
+ "question": "Which menu for the three dots on a song? Every action of today is in all four, and you can tap through them.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Cover and cards",
+   "what": "The song on top with its heart and stars, two play buttons, then the rest in three cards. Longest of the four, so it scrolls.",
+   "mockup": "docs/mockups/song-menu/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Six big buttons",
+   "what": "What you do most as six big buttons, artist and album as pictures, and one short list. Fix the match and Hi-Res sit inside Song info.",
+   "mockup": "docs/mockups/song-menu/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Short menu, then more",
+   "what": "Only seven everyday rows. The rest is one tap further, behind the last row; on a PC it opens beside the menu.",
+   "mockup": "docs/mockups/song-menu/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Everything at once",
+   "what": "Every action on one screen with no scrolling: two columns on the phone, a wide panel with the cover on a PC.",
+   "mockup": "docs/mockups/song-menu/d.html"
+  }
+ ],
+ "recommend": "B"
+}

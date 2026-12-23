@@ -131,14 +131,18 @@
             <span class="lib-cover-text"><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></span></a>
     };
 
-    // the covers of the boxes: looked up again only when the library, the hearts, what was played or the playlists changed, not on every render
-    (Library, int, string?, int, string?) lookedFor; List<string> liked = []; string? listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt; int newCount, genres;
+    // the covers of the boxes: looked up again only when the library, the hearts, what was played or the playlists changed, not on every render,
+    // and kept with the account, so opening the page again finds them ready
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Found> kept = new();
+    sealed record Found((Library, int, string?, int, string?, int) For, List<string> Liked, string?[] Art, int New, int Genres);
+    (Library, int, string?, int, string?, int) lookedFor; List<string> liked = []; string? listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt; int newCount, genres;
     void Look(IReadOnlyList<FLACie.Core.Playlist> playlists)
     {
         var hist = Session.History; var favs = Session.Favorites;
-        var now = (Lib, favs.Count, favs.FirstOrDefault()?.Path + "|" + hist.FirstOrDefault()?.Path, playlists.Count, playlists.FirstOrDefault()?.Id + "|" + playlists.FirstOrDefault()?.Entries.Count);
+        var now = (Lib, favs.Count, favs.FirstOrDefault()?.Path + "|" + hist.FirstOrDefault()?.Path, playlists.Count, playlists.FirstOrDefault()?.Id + "|" + playlists.FirstOrDefault()?.Entries.Count, DateTime.UtcNow.DayOfYear);
         if (lookedFor.Item1 is not null && ReferenceEquals(lookedFor.Item1, now.Item1) && lookedFor.Equals(now)) return;
         lookedFor = now;
+        if (kept.TryGetValue(Session, out var had) && ReferenceEquals(had.For.Item1, now.Item1) && had.For.Equals(now)) { liked = had.Liked; (listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt) = (had.Art[0], had.Art[1], had.Art[2], had.Art[3], had.Art[4], had.Art[5], had.Art[6], had.Art[7]); (newCount, genres) = (had.New, had.Genres); return; }
         var used = new HashSet<string>();
         // a cover not on another box yet; when there is no other, the first one after all
         string? Fresh(IEnumerable<string?> from) { string? first = null; foreach (var a in from.Take(400)) { if (a is null) continue; if (used.Add(a)) return a; first ??= a; } return first; }
@@ -153,5 +157,6 @@
         songArt = Fresh(Lib.Songs.Take(400).Select(t => t.ArtKey));
         var by = Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList(); genres = by.Count;
         genreArt = Fresh(by.Take(8).SelectMany(g => g.Take(40)).Select(t => t.ArtKey));
+        kept.AddOrUpdate(Session, new(now, liked, [listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt], newCount, genres));
     }
 }

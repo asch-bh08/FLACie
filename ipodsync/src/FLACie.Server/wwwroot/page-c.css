@@ -51,6 +51,15 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   .page-c .page-buttons .pb-play { order: 0; margin: 0 20px 0 0; }
   .page-c .page-buttons .pb-menu { left: 80px; top: calc(100% + 6px); }
 }
+/* a wide PC window has the room: everything in the row is bigger, still inside the height of the cover (4d3) */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .page-c .page-buttons { gap: 8px; padding-top: 6px; }
+  .page-c .page-buttons .pb-play { width: 80px; height: 80px; border-radius: 24px; margin-right: 16px; }
+  .page-c .page-buttons .pb-play svg { width: 34px !important; height: 34px !important; }
+  .page-c .page-buttons .pb-sq { width: 56px; height: 56px; padding: 0; border-radius: 17px; }
+  .page-c .page-buttons > .pb-play + .pb-sq { margin-left: 0; }
+  .page-c .page-buttons .pb-sq svg { width: 27px !important; height: 27px !important; }
+}
 
 /* the songs edge to edge: no box round them */
 html:not(.old-playlist) body .pl-page.page-c .pl-main > ol.tracks:has(> li) { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }

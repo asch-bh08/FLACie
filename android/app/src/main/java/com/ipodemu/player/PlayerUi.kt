@@ -1072,25 +1072,28 @@ object HomeBackdrop {
 private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     if (LocalHardware.current || !LocalStyle.current.modern) { HomeScreenBody(nav, snap); return }
     val app = LocalApp.current
-    // the colours of the cover at the top of Home (the song playing, else the one to carry on with), exactly as Now Playing paints that song
-    // (owner, 4 Dec: "…"): its tone fading
-    // into its ground. The cover picked in the selector only lights its own ring
-    val art = snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } ?: app.ui.homePickArt
-    val p = rememberSleevePalette(art)
+    // the chosen cover, the big one in the half circle: the song playing or played last until another is picked (22 Dec, 3z7). Home wears its colours and has the
+    // picture itself behind the top. A live station's logo is no cover: then the song played last
+    val lastArt = app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey }
+    val picture = (app.ui.homePickArt ?: snap.track?.artKey)?.takeIf { com.ipodemu.library.LiveRadio.standIn(it) == null } ?: lastArt
+    val p = rememberSleevePalette(picture)
     val base = LocalScheme.current
     val top = p.tone
     // the page's own colour below the fade is the plain dark (3c6), so what is painted "in the page's colour" on Home matches it
     val scheme = remember(p, base) {
-        Scheme(top, mutableStateOf(Palette.bg), p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
+        Scheme(top, mutableStateOf(Palette.bg), p.main, mutableStateOf(base.onBg), mutableStateOf(androidx.compose.ui.graphics.lerp(base.onBgDim, base.onBg, .5f)),   // (the quiet words stand on the picture: a step nearer white)
             androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
     // the plain dark page of every other tab with the cover's colour fading in at the top, gone by the dial's middle (owner, 20 Dec, 3c6: "…"; it was the cover's colour all the way down, with its picture behind the greeting)
+    // (up under the status bar too: it began under it, in a line)
+    val bar = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current).toFloat()
     Box(Modifier.fillMaxSize().drawBehind {
-        drawRect(Palette.bg)
-        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, Palette.bg), endY = HomeBackdrop.darkAt(size.width, size.height, density)))
+        val from = androidx.compose.ui.geometry.Offset(0f, -bar); val all = androidx.compose.ui.geometry.Size(size.width, size.height + bar)
+        drawRect(Palette.bg, from, all)
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, Palette.bg), startY = -bar, endY = HomeBackdrop.darkAt(size.width, size.height, density)), from, all)
     }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
-            HomeScreenBody(nav, snap)
+            HomeScreenBody(nav, snap, picture)
             // typing in Home's box: a dropdown over Home, as Spotify's (owner, 3 Dec: "…"); Home stays under it
             if (app.ui.homeSearching) HomeSearchDrop(nav)
         }
@@ -1098,7 +1101,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
 }
 
 @Composable
-private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
+private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = null) {
     if (LocalHardware.current) { HardwareHome(nav, snap); return }
     val app = LocalApp.current
     val sc = LocalScheme.current
@@ -1209,6 +1212,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
         // its next few items are built before they are scrolled to (3g0)
         val homeList = rememberAheadListState()
         val homeScope = androidx.compose.runtime.rememberCoroutineScope()
+        Box(Modifier.fillMaxSize()) {
+        if (modern) HomeCover(picture, homeList)
         LazyColumn(Modifier.fillMaxSize(), state = homeList, contentPadding = PaddingValues(bottom = 24.dp)) {
             if (modern) item(key = "hero", contentType = "hero") { HomeHero(nav) { AccountAction() } }
             if (!online) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
@@ -1246,7 +1251,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 val picks = remember(qp, libRev, nowPath) { com.ipodemu.library.QuickPicks.forDial((qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }).map { t ->   // (the strong ones, however many: owner 7-8 Dec, no hard caps but not 22)
                     InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
                         rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
-                        open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath,
+                        open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath, first = { t },
                         shuffle = { val all = qp!!.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
                 val pls = remember(lists.size, lists.firstOrNull()?.id, libRev, app.userData.rev) { lists.take(40).map { pl ->
@@ -1258,7 +1263,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
                 // the new top (owner, 12 Dec, 0t): Playlists | Quick picks, the pick in the dial's centre, its songs or the queue under it
-                Box(Modifier.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
+                Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
             if (modern && mood == null && (qp != null || lists.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
@@ -1448,6 +1453,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     lib.nasOnlyTracks().takeIf { it.isNotEmpty() }?.let { n -> MenuRow("NAS only", Glyph.NAS, "${n.size}") { nav.push(Screen.Lib(LibKind.NAS)) } }
                 }
             }
+        }
         }
     }
 }

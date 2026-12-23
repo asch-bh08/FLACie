@@ -2652,6 +2652,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The queue item of [t]. Every queue is built through here (a list played on the phone, the car's lists and voice requests, Autoplay, a queue
      *  restored at start-up), so a downloaded song always plays from the phone. */
+    /** The first bytes of [t] into the player's cache ahead of a likely play (Home's big cover, its first tap: 4b1). Nothing for a song on the phone or a live station. */
+    suspend fun warmStart(t: Track) {
+        if (LiveRadio.isLive(t)) return
+        val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { if (onPhone(t)) null else when (sourceOf(t)) { PlaySource.From.STREAM, PlaySource.From.OPUS -> item(t).localConfiguration?.uri?.toString(); else -> null } }
+        if (url != null && url.startsWith("http")) com.ipodemu.library.TapToEar.warm?.invoke(url)
+    }
+
     private fun item(t: Track): MediaItem {
         // (a song saved under the server's older address plays from the server in use: from the old one it went without the sign-in and never started)
         val uri = if (t.path.startsWith("content:") || t.path.startsWith("file:") || t.path.startsWith("http:") ||

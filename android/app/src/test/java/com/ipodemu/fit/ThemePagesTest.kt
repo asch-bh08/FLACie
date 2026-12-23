@@ -47,6 +47,9 @@ class ThemePagesTest {
         val app = RuntimeEnvironment.getApplication() as App
         app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.ui.setLogin("account")
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        // battery saver, so what moves by itself rests: with songs that have covers Home shows "Artists on repeat", and the ring round the artist playing now
+        // turns for as long as it is on screen (turningRing, made so in b133), so the test waited for a stillness that never comes
+        org.robolectric.Shadows.shadowOf(app.getSystemService(android.os.PowerManager::class.java)).setIsPowerSaveMode(true)
         val songs = listOf(red, rose, blue, grey, bare, gone)
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.runOnUiThread { app.library.fitShow(songs) }

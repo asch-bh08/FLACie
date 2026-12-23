@@ -348,10 +348,13 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
 @Composable
 fun rememberSnapNews(player: PlayerController, prefs: Prefs): PlayerSnap {
     val lib = LocalApp.current.library
-    val tick = remember(player) { mutableIntStateOf(0) }
-    DisposableEffect(player) { val d = player.observe { tick.intValue++ }; onDispose { d() } }
-    val news = remember(player, prefs, lib) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { tick.intValue; snapOf(player, prefs, lib) } }
-    return news.value
+    // compared as the report comes in, so an equal one touches no state. (A derivedStateOf was not enough: Compose builds a place with such a "perhaps changed" again
+    // whenever the page round it is built, and the app's root was, at the same report: RedrawTest, 23 Dec.)
+    val news = remember(player, prefs, lib) { mutableStateOf(snapOf(player, prefs, lib)) }
+    DisposableEffect(news) { val d = player.observe { news.value = snapOf(player, prefs, lib) }; news.value = snapOf(player, prefs, lib); onDispose { d() } }
+    // built for another reason (a setting): what holds now, as [rememberSnap] reads it
+    val told = news.value; val now = snapOf(player, prefs, lib)
+    return if (now == told) told else now
 }
 
 private fun snapOf(player: PlayerController, prefs: Prefs, lib: com.ipodemu.library.Library): PlayerSnap {

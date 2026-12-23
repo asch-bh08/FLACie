@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
  * them moves and scales one into the other while the full player slides up. Outside that layout (or with nothing to share) the modifier does nothing.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
-class SharedCoverScope(val shared: SharedTransitionScope, val visibility: AnimatedVisibilityScope)
+data class SharedCoverScope(val shared: SharedTransitionScope, val visibility: AnimatedVisibilityScope)
 
 val LocalSharedCover = compositionLocalOf<SharedCoverScope?> { null }
 

@@ -123,7 +123,7 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
     val modern = !ui.ipodTheme
     val style = remember(model, cw, modern) { IpodStyle(model, cw, modern) }
     val mode = if (modern) 0 else ui.viewMode
-    val snap = rememberSnap(app.player, app.prefs)
+    val snap = rememberSnapNews(app.player, app.prefs)
 
     // administrators of the FLACie server get the Hi-Res download (and the Dashboard); without a server the phone's own user is its administrator
     val adminWeb = remember { com.ipodemu.library.FlacieWebClient(app.prefs) }

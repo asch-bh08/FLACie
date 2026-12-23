@@ -40,7 +40,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(rows).toHaveCount(total);
     const seen = page.locator('.htri-queue li.track:visible');
     expect(await seen.count()).toBeLessThan(12);
-    await expect(page.locator('.htri-more')).toHaveCount(0);
+    await expect(page.locator('.home-tri').getByRole('button', { name: /^Show (\d+ )?more/ })).toHaveCount(0);   // no steps here (.htri-more, the old step button, is Open player's class since 4a1)
     // nothing scrolls inside the page
     const scrolls = await page.locator('.htri-queue').evaluate((ol) => {
       for (let e: HTMLElement | null = ol as HTMLElement; e && e !== document.body; e = e.parentElement) {

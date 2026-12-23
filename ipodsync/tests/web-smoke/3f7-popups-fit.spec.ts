@@ -14,7 +14,7 @@ async function album(page: Page) {
   await page.locator('html[data-live]').waitFor({ state: 'attached' });
 }
 
-for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['tablet', 820, 1180, false], ['wide window', 1920, 1080, false]] as const)
+for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['tablet', 820, 1180, false], ['wide window', 1920, 1080, false], ['phone on its side', 740, 360, false]] as const)
   test(`every menu is whole inside the window (${name})`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
@@ -24,6 +24,16 @@ for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['ta
       await page.locator(button).first().click();
       const m = page.locator(`${menu}:not(.m-ghost)`); await expect(m).toBeVisible();
       expect(await m.evaluate((e) => getComputedStyle(e).animationName), `${what} grows out of the pressed button`).toBe('k-from-tap');
+      // and out of the button itself: the account panel's point was once measured while the panel was still off the screen
+      if (menu === '.account-menu') {
+        const off = await m.evaluate((e, sel) => {
+          e.getAnimations().forEach((a) => a.pause());
+          const c = getComputedStyle(e), k = c.scale === 'none' ? 1 : parseFloat(c.scale), [x, y] = c.transformOrigin.split(' ').map(parseFloat), r = e.getBoundingClientRect(), b = document.querySelector(sel)!.getBoundingClientRect();
+          e.getAnimations().forEach((a) => a.play());
+          return Math.hypot(r.left + k * x - b.left - b.width / 2, r.top + k * y - b.top - b.height / 2);
+        }, button);
+        expect(off, `${what}: px between the point it grows from and the button`).toBeLessThan(24);
+      }
       if (menu === '.song-sheet') await m.locator('.nps-head b').evaluate((e, t) => { e.textContent = t; }, LONG);
       await m.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => { }))));
       const r = await m.evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, wide: e.scrollWidth - e.clientWidth }; });

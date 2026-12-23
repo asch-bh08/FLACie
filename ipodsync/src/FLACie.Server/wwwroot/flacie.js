@@ -3917,6 +3917,23 @@ window.flacie.recogniseLive = async (net, tab) => {
   window.addEventListener("click", (e) => { if (!e.isTrusted || !pressed || !e.detail) return; const mine = pressed === e.target || pressed.contains(e.target); pressed = null; if (mine) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 })();
 
+// Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, instead of standing open by itself (3f7, 23 Dec)
+(() => {
+  let asked = null, at = 0;
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("button[aria-haspopup][aria-expanded=false]"); if (b) { asked = b; at = performance.now(); } }, true);
+  document.addEventListener("keydown", (e) => {
+    const b = asked;
+    if (e.key !== "Escape" || !e.isTrusted || !b || performance.now() - at > 1500 || b.getAttribute("aria-expanded") !== "false") return;
+    asked = null;
+    const off = () => { look.disconnect(); clearTimeout(end); document.removeEventListener("click", again, true); };
+    const again = (c) => { if (b.contains(c.target)) off(); };   // pressed once more meanwhile: that press counts
+    const look = new MutationObserver(() => { if (b.getAttribute("aria-expanded") !== "true") return; off(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    const end = setTimeout(off, 3000);
+    look.observe(b, { attributes: true, attributeFilter: ["aria-expanded"] });
+    document.addEventListener("click", again, true);
+  }, true);
+})();
+
 // The rolling words (owner, 7 Dec: "…"): words that must stay on one line (the bar's song, a page's title in the
 // top bar, Now Playing's artist, a dial's label...) slide slowly to their end and back when they are wider than their box, never cut with "…". Rows
 // and cards wrap instead (the CSS). Only the box's own scroll moves, so Blazor's text is never touched; with less motion asked for, they wrap.

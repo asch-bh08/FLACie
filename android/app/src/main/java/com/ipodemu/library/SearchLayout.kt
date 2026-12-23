@@ -130,10 +130,13 @@ object SearchLayout {
     /** The covers a playlist's picture is made of: four different ones as one square, else just its first (or none). */
     fun listArt(songs: List<String?>): List<String?> = songs.filterNotNull().distinct().take(4).let { if (it.size == 4) it else listOf(it.firstOrNull()) }
 
-    /** The covers across a playlist's own page: one from each album, up to four. Songs with a picture of their own made one album's cover show four times
+    /** The covers across a playlist's own page: one from each album, four of them. Songs with a picture of their own made one album's cover show four times
      * (4a5, the web's PageBand.Covers). */
     fun listCovers(tracks: List<Track>): List<String> =
-        tracks.filter { it.artKey != null }.distinctBy { if (it.album.isNotEmpty()) it.albumKey else it.artKey }.mapNotNull { it.artKey }.distinct().take(4)
+        tracks.filter { it.artKey != null }.distinctBy { if (it.album.isNotEmpty()) it.albumKey else it.artKey }.mapNotNull { it.artKey }.distinct().take(4).let { four(it) }
+
+    /** Always four (23 Dec): songs of two or three albums go round again, the same cover never beside itself; one album stays its one cover. */
+    fun four(arts: List<String>): List<String> = when (arts.size) { 2 -> listOf(arts[0], arts[1], arts[1], arts[0]); 3 -> arts + arts[0]; else -> arts }
 
     /** A search's outside songs with those already on their way to the library ([coming]) that it names put first, each song once: a song being fetched is
      *  never "nothing found" (owner, 15 Dec). */

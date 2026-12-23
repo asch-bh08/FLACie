@@ -123,7 +123,8 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
 
     /** What the player is doing, as the main thread last saw it (ten times a second while Retro is open). The page reads this, never the player:
      * a call that waited for the main thread could deadlock, as the main thread itself waits for the WebView to draw. */
-    private class Snap(val path: String?, val playing: Boolean, val pos: Long, val dur: Long, val index: Int, val queue: List<String>, val ready: Boolean, val volume: Float)
+    private class Snap(val path: String?, val playing: Boolean, val pos: Long, val dur: Long, val index: Int, val queue: List<String>, val ready: Boolean, val volume: Float,
+                       val sleep: String = "off", val sleepLeft: Long = 0)
     @Volatile private var snap = Snap(null, false, 0, 0, -1, emptyList(), false, 1f)
     private var queueRev = -1
     private var queueNow: List<String> = emptyList()
@@ -150,7 +151,7 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
             val list = p.queueTracks(); playOrder = playOrder(p.exo, list.size)
             queueSongs = playOrder.mapNotNull { list.getOrNull(it) }; queueNow = queueSongs.map { it.path }
         }
-        snap = Snap(p.current?.path, p.wantsToPlay, p.positionMs, p.durationMs, playOrder.indexOf(p.exo.currentMediaItemIndex), queueNow, p.buffered, p.volume)
+        snap = Snap(p.current?.path, p.wantsToPlay, p.positionMs, p.durationMs, playOrder.indexOf(p.exo.currentMediaItemIndex), queueNow, p.buffered, p.volume, RetroWords.name(p.sleepMode), p.sleepRemainingMs)
     }
 
     fun watch(on: Boolean) {
@@ -182,6 +183,11 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
             // Retro's Shuffle or Repeat changed: "<0|1>,<0|1|2>"
             "modes" -> { val m = arg.split(','); if (m.size == 2) post { app.prefs.shuffle = m[0] == "1"; app.prefs.repeat = m[1].toIntOrNull()?.coerceIn(0, 2) ?: 0; player.applyModes() }; "" }
             "speed" -> { arg.toFloatOrNull()?.let { s -> post { player.setSpeed(s) } }; "" }
+            // an iPod's EQ, sleep timer, stars and On-The-Go list are the app's own (3t9)
+            "eq" -> eq(arg)
+            "sleep" -> { post { when (arg) { "song" -> player.setSleepEndOfTrack(); "album" -> player.setSleepEndOfAlbum(); else -> player.setSleepTimer(arg.toIntOrNull()?.coerceIn(0, 24 * 60) ?: 0) } }; "" }
+            "rate" -> { val at = arg.indexOf('\n'); val stars = arg.take(maxOf(at, 0)).toIntOrNull(); if (stars != null) byPath[arg.substring(at + 1)]?.let { t -> post { app.userData.setRating(t, stars) } }; "" }
+            "onthego" -> { onTheGo(arg.split('\n').filter { it in byPath }); "" }
             "facts" -> facts(arg)
             "frame" -> frame()
             "close" -> { main.post { activity.finish() }; "" }
@@ -212,7 +218,27 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
     private fun lists(): String = JSONObject().apply {
         put("pl", JSONArray().apply { for (pl in com.ipodemu.player.shownPlaylists(app)) put(JSONObject().put("n", pl.name).put("p", JSONArray(pl.paths.toList()))) })
         put("fav", JSONArray(app.userData.favorites.toList().asReversed()))
+        put("stars", JSONArray().apply { for (t in byPath.values) app.userData.rating(t).let { if (it > 0) put(JSONObject().put("p", t.path).put("r", it)) } })
+        put("hist", JSONArray().apply { for (p in app.userData.recents.toList()) put(JSONObject().put("p", p).put("w", app.userData.recentAt[p] ?: 0L)) })
     }.toString()
+
+    /** The app's EQ: five bands in dB, "a,b,c,d,e"; set when given some, always answered as they are now. */
+    private fun eq(arg: String): String {
+        val b = com.ipodemu.playback.SharedEq.read(arg) ?: return app.prefs.eqBands.ifEmpty { "0,0,0,0,0" }
+        val text = com.ipodemu.playback.SharedEq.write(b)
+        post { app.prefs.eqBands = text; app.prefs.eq = com.ipodemu.playback.SharedEq.nameOf(b); player.applyEq() }
+        return text
+    }
+
+    /** Songs held on an iPod go on the app's own On-The-Go playlist, made the first time. */
+    private fun onTheGo(paths: List<String>) {
+        if (paths.isEmpty()) return
+        post {
+            val d = app.userData
+            val id = (d.playlists.firstOrNull { !it.theirs && it.name == RetroWords.ON_THE_GO } ?: d.createPlaylist(RetroWords.ON_THE_GO)).id
+            for (p in paths) d.addToPlaylist(id, p)
+        }
+    }
 
     private val fetches = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val fetchId = java.util.concurrent.atomic.AtomicInteger()
@@ -258,6 +284,7 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
             put("p", n.path ?: JSONObject.NULL); put("pl", n.playing); put("pos", n.pos); put("dur", n.dur); put("i", n.index)
             put("sh", app.prefs.shuffle); put("rp", app.prefs.repeat)
             put("qr", queueRev)
+            put("sm", n.sleep); put("sl", n.sleepLeft)
             if (withQueue) put("q", JSONArray(n.queue))
         }.toString()
     }
@@ -308,5 +335,14 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
         val f = analysis.freq
         for (k in f.indices) { if (k > 0) sb.append(','); sb.append(f[k]) }
         return sb.toString()
+    }
+}
+
+/** The words Retro and the app share (FLACie.RetroWasm/Bridge.cs). */
+object RetroWords {
+    const val ON_THE_GO = "On-The-Go"
+    fun name(m: com.ipodemu.playback.SleepMode): String = when (m) {
+        com.ipodemu.playback.SleepMode.OFF -> "off"; com.ipodemu.playback.SleepMode.MINUTES -> "min"
+        com.ipodemu.playback.SleepMode.END_OF_TRACK -> "song"; com.ipodemu.playback.SleepMode.END_OF_ALBUM -> "album"
     }
 }

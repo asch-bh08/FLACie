@@ -112,6 +112,7 @@ for (const [w, h] of [[320, 568], [1440, 900]] as const)
     const more = m.getByRole('menuitem', { name: 'More for this song' }); await more.scrollIntoViewIfNeeded(); await expect(more).toBeInViewport();
     await page.screenshot({ path: `test-results/shots/4d7-long-${w}-1.png` });
     await m.getByRole('menuitem', { name: 'Add to playlist' }).click(); const row = m.getByRole('menuitem', { name: `Add to ${LONG}` }).first(); await expect(row).toBeVisible();
-    await page.waitForTimeout(500); expect(await inside(page)).toEqual([]); expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await page.mouse.move(1, 1); await page.waitForTimeout(700);   // (a row under the mouse grows 2.5 px at each side, moves.js: measured without it)
+    expect(await inside(page)).toEqual([]); expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: `test-results/shots/4d7-long-${w}-2.png` });
   });

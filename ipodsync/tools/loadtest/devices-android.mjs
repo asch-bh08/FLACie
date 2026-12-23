@@ -69,7 +69,7 @@ async function hardCases(web, item, q, pick) {
       sh(`input swipe ${W / 2} ${low} ${W / 2} ${high} 400`); await sleep(1200);
     }
     const said = [...all].join(' | ');
-    const gone = [['This phone', /This phone/.test(said)], ['the long device name', said.includes(long)], ['the long song name', said.includes(song)], ['Where you were', /Where you were/i.test(said)], ['Car mode', /Car mode/.test(said)]].filter((x) => !x[1]).map((x) => x[0]);
+    const gone = [['This phone', /This phone/.test(said)], ['the long device name', said.includes(long)], ['the long song name', said.includes(song)], ['Where you were', /Where you were/i.test(said)], ['Jam', /Everyone hears the same song/.test(said)], ['Car mode', /Big buttons for the road/.test(said)]].filter((x) => !x[1]).map((x) => x[0]);
     check(`${name}: every part of the page is there with very long names`, !gone.length, gone.length ? `missing: ${gone.join(', ')}; swiped ${low} to ${high} of ${H}, ${blind} of 9 looks empty; seen: ${said.slice(0, 700)}` : '');
     check(`${name}: no button is squeezed`, bad.size === 0, [...bad].slice(0, 6).join(', '));
   }
@@ -103,6 +103,10 @@ async function main() {
   // 3. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
   await signIn(`http://10.0.2.2:${PORT}`);   // (typed by hand here before, a half typed address went on and the walk never got in: 23 Dec)
   await sleep(15000);   // the library and the account sync (FLACie Web's address)
+  // no other device has ever been here: the page says so instead of an empty list (4e2, part 5)
+  await tapLabel(/^Devices$/); const alone = await waitUi((n) => n.some((x) => /Only this phone so far/.test(label(x))), 25000, 1500);
+  check('only this phone: the page says so', !!alone?.some((x) => /Only this phone so far/.test(label(x))), labels().slice(0, 20).join(' | ')); shot(S('android-devices-only-this'));
+  await tapLabel(/^Home$/, 1500);
   // nothing plays anywhere yet, and a laptop left off an hour ago: the top offers that song (4e2)
   const first = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=5`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items?.[4];
   if (first) {

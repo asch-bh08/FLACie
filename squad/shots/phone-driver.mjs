@@ -13,7 +13,7 @@ const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || '
 // Now Playing and the bar as at home, with the DJ and the microphone (4d4), and a song with loud and quiet parts
 const DJ_PAGES = ['playing', 'says-chip', 'says-bar'], WIDTH = Number(arg('width', process.env.SQUAD_PHONE_WIDTH || 0));   // --width 390: the screen that many dp wide and 844 tall, as web-shot's phone
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--colours']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'song-menu' ? ['--long', '1'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--covers']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'song-menu' ? ['--long', '1'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);

@@ -271,7 +271,7 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
             if (words) {
                 // a name too long for the chip rolls round slowly (Modifier.basicMarquee moves only text wider than its box)
                 androidx.compose.foundation.text.BasicText("${t.title} · ${t.artist}", Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp),
-                    style = androidx.compose.ui.text.TextStyle(color = Palette.ink, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = DesignFonts.sans, color = Palette.ink, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, softWrap = false)
                 PlayingBars(snap.playing, main, Modifier.size(width = 12.dp, height = 12.dp))
             }
         }

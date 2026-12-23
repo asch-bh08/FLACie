@@ -12,13 +12,15 @@ class WordsTest {
         "it is Go home" to Regex("^\\s*(Go Home|(Go )?[Bb]ack (to )?[Hh]ome)\\s*$"),
         "it is Add to playlist" to Regex("^\\s*Add to (a playlist…?|playlist…)\\s*$"),
         "it is Equaliser" to Regex("^\\s*Equalizer\\s*$"),
+        // DAB radio: real stations. Live stations: FLACie's own, from the library. Mixes: endless, one person's (3w4)
+        "real radio is DAB radio, an endless one is a mix" to Regex("No live stations called|Live stations you saved|Making the station|^No station for"),
         "a button starts with a capital" to Regex("^\\s*(clear all|undo)\\s*$"),
     )
 
     private fun wrong(text: String) = rules.firstOrNull { it.second.containsMatchIn(text) }?.first
 
     @Test fun the_rules_catch_the_old_words() {
-        for (w in listOf("Retry", "Retry all", "Go back home", "Add to playlist…", "Equalizer", "undo")) assertTrue(w, wrong(w) != null)
+        for (w in listOf("Retry", "Retry all", "Go back home", "Add to playlist…", "Equalizer", "undo", "Making the station…")) assertTrue(w, wrong(w) != null)
         for (w in listOf("Try again", "Go home", "Add to playlist", "Equaliser", "Undo", "Retry-After")) assertEquals(w, null, wrong(w))
     }
 

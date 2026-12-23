@@ -1,0 +1,64 @@
+{
+ "parts": [
+  {
+   "name": "The black-and-white iPods run their own system: menus, pixel signs, Backlight, Now Playing, stars",
+   "web": "3t9-ipod-system.spec: title bar 20 px, six rows of 18, outlined scroll bar, Backlight, 1 of 12, stars; all in whole pixels",
+   "phone": null
+  },
+  {
+   "name": "The 2005 and 2007 colour iPods: half menu with a drifting cover, full-width lists, albums in two lines, words",
+   "web": "3t9-ipod-system.spec: full-width lists in 2005; in 2007 a half menu of 160 px beside the cover, two-line albums; letters sharp beside the moving cover (1t-ipod-sharp-anim.spec)",
+   "phone": null
+  },
+  {
+   "name": "The wheel: letter by letter on a fast spin, hold the middle for Browse and On-The-Go",
+   "web": "3t9-ipod-hold.spec: a real fast spin goes L to Z one letter a step and row by row when slow; hold menu; On-The-Go holds both songs",
+   "phone": null
+  },
+  {
+   "name": "The touch iPods: letters, song bar and volume land where they are pressed at any drawn size",
+   "web": "1t-ipod-touch.spec: letters on touch1 and nano7 go to that letter, song bar and volume pressed in the middle are half, drawn enlarged; run here 23 Dec",
+   "phone": null
+  },
+  {
+   "name": "Liked, newest and last played songs, lyrics, and long names that scroll",
+   "web": "3t9-ipod-more.spec: the lists FLACie keeps, the lyrics page, the big letter, scrolling names; run here 23 Dec",
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "3t9-hard-cases.spec: every scene with nothing playing, a very long name and no connection; passed here 23 Dec",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "1n-ipod-desk.spec: the desk at 1600, 1280, 390 and 360 wide; 1t-ipod-touch: touch iPods enlarged; passed here 23 Dec",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "iPod.js: one Classic, online only, Cover Flow and a Brick game. Here every iPod's own system, lyrics, EQ, stars; gap closed: fast-spin letters, held button, laps",
+   "phone": "iPod.js: one Classic, online only, Cover Flow and a Brick game. Here every iPod's own system, lyrics, EQ, stars; gap closed: fast-spin letters, held button, laps; offline too"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "the clock's face, laps, sleep timer and EQ as lists on the iPods themselves, the player's own presets (3t9-ipod-extras.spec)",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "What is set on an iPod in the phone app (EQ, sleep timer, stars, On-The-Go) is the app's own, and the app's stars and last played songs show on it",
+   "web": "none: on the web the iPods use the page's own player and account already (3t9-ipod-extras and -hold specs)",
+   "phone": null
+  }
+ ]
+}

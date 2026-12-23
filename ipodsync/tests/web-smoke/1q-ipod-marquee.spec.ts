@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { toRow } from './ipod-helpers';
 
 // Text too long for an iPod's screen scrolls, as on a real iPod: the Now Playing title, artist and album, the highlighted menu row, the touch iPods'
 // Now Playing, the Cover Flow caption. It scrolls inside its own line (never past the screen's edge), pauses at each end, and holds still (with an
@@ -21,7 +22,7 @@ async function openIpod(page: Page, prefs: Record<string, unknown>) {
 }
 async function shuffle(page: Page) {
   await page.getByTestId('ipod-keys').focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  await toRow(page, 'Shuffle Songs');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
 }

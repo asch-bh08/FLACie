@@ -29,5 +29,9 @@
    "mockup": "docs/mockups/burn-cd/d.html"
   }
  ],
- "recommend": "A"
+ "recommend": "A",
+ "built": {
+  "at": "2026-12-23T20:59:05.007Z",
+  "commit": "left out of FLACie, kept on work/a3-cd"
+ }
 }

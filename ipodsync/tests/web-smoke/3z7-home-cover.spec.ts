@@ -23,7 +23,7 @@ async function play(page: Page, n: number) {
   await expect(page.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
 }
 
-for (const [name, width, height] of [['phone', 390, 844], ['small', 320, 568], ['desktop', 1440, 900], ['wide', 2560, 1200]] as const) {
+for (const [name, width, height] of [['phone', 390, 844], ['tablet', 820, 1180], ['small', 320, 568], ['desktop', 1440, 900], ['wide', 2560, 1200]] as const) {
   test(`the cover fades into the page behind Home, ${name}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });

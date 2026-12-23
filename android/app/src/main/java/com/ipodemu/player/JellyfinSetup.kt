@@ -65,13 +65,13 @@ fun JellyfinSetupScreen() {
             KitTxt("Server URL (e.g. http://your-server:8096)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 url, { url = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             KitTxt("API key (Jellyfin dashboard > Advanced > API Keys)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 apiKey, { apiKey = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             GlossPill(if (lib.jellyfinConnecting) "Connecting…" else "Connect", {

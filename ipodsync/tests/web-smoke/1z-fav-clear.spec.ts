@@ -23,6 +23,7 @@ test('Clear all liked songs, then Undo', async ({ page }) => {
     const row = page.locator('.tracks .track').nth(n - 1);
     const heart = row.getByRole('button', { name: 'Add to liked songs' });
     if (await heart.count()) await heart.click();
+    await expect(heart).toHaveCount(0);   // the server has it: leaving the page right after the press lost the second one (23 Dec)
   }
   await page.goto('/favorites');
   const titles = () => page.locator('.tracks .track-title').allInnerTexts().then((a) => a.map((x) => x.trim()));

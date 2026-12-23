@@ -1132,6 +1132,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // gave up at the sixth)
                 if (state == Player.STATE_READY) { seeking = false; retries = 0 }
                 liveState(state)
+                logEnd(state)
                 watchStart(state)
                 lastState = state
             }
@@ -1558,16 +1559,22 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     // Each play is measured by the time it was really heard (seeks and pauses add nothing) and reported once, when the next song starts, the
     // queue is cleared or the song is thumbed down; a repeat is a new play. What is done with it (the listening log) never touches playback.
     private val meter = com.ipodemu.library.PlayMeter()
-    private var metered: Track? = null
     /** A play is over: the song and the seconds heard. */
     var onPlayEnded: ((Track, Double) -> Unit)? = null
-    private fun endPlay() {
-        val t = metered ?: return
-        metered = null
-        val heard = meter.end(android.os.SystemClock.elapsedRealtime())
+    private val playLog = com.ipodemu.library.PlayLog<Track>(meter) { t, heard ->
         try { onPlayEnded?.invoke(t, heard) } catch (e: Exception) { android.util.Log.w("FLACie", "play log failed: ${e.message}") }
     }
-    private fun beginPlay(t: Track) { endPlay(); metered = t; meter.start(android.os.SystemClock.elapsedRealtime(), exo.isPlaying, speed) }
+    private fun now() = android.os.SystemClock.elapsedRealtime()
+    private fun endPlay() = playLog.end(now())
+    private fun beginPlay(t: Track) = playLog.begin(t, now(), exo.isPlaying, speed)
+    /** The app is swiped away: what was heard of the song counts, as when the web's tab closes (3w8). */
+    fun playOver() = endPlay()
+    // the queue's last song has no next one to end it: it counts as it ends (a live station's stream ending is only a reconnect)
+    private fun logEnd(state: Int) {
+        val cur = trackAt(exo.currentMediaItemIndex)
+        if (state == Player.STATE_ENDED) { if (cur != null && !com.ipodemu.library.LiveRadio.isLive(cur)) playLog.ranOut(now()) }
+        else if (state == Player.STATE_READY) playLog.ready(cur, now(), exo.isPlaying, speed)
+    }
 
     /**
      * Thumbs down: the song leaves the queue wherever it is. If it is the one playing, the next song starts; with nothing after it the
@@ -2663,6 +2670,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The queue item of [t]. Every queue is built through here (a list played on the phone, the car's lists and voice requests, Autoplay, a queue
      *  restored at start-up), so a downloaded song always plays from the phone. */
+    /** The first bytes of [t] into the player's cache ahead of a likely play (Home's big cover, its first tap: 4b1). Nothing for a song on the phone or a live station. */
+    suspend fun warmStart(t: Track) {
+        if (LiveRadio.isLive(t)) return
+        val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { if (onPhone(t)) null else when (sourceOf(t)) { PlaySource.From.STREAM, PlaySource.From.OPUS -> item(t).localConfiguration?.uri?.toString(); else -> null } }
+        if (url != null && url.startsWith("http")) com.ipodemu.library.TapToEar.warm?.invoke(url)
+    }
+
     private fun item(t: Track): MediaItem {
         // (a song saved under the server's older address plays from the server in use: from the old one it went without the sign-in and never started)
         val uri = if (t.path.startsWith("content:") || t.path.startsWith("file:") || t.path.startsWith("http:") ||

@@ -29,6 +29,13 @@ public static class IpodActions
         }
     }
 
+    /// <summary>The sleep timer set to one of its steps, straight from its list (Extras &gt; Sleep Timer).</summary>
+    public static async Task SleepAsync(int step, IpodPrefs prefs, PlayerState player)
+    {
+        prefs.SleepChoice = Math.Clamp(step, 0, IpodPrefs.SleepMinutes.Length - 1);
+        if (prefs.SleepChoice == 0) await player.SetSleepAsync(SleepMode.Off); else await player.SetSleepAsync(SleepMode.Minutes, IpodPrefs.SleepMinutes[prefs.SleepChoice]);
+    }
+
     /// <summary>The Playback / About figures the settings rows show.</summary>
     public static IpodPlayback Info(PlayerState player, IpodPrefs prefs, Library lib, int playlists) =>
         new(player.Shuffle, player.Repeat, player.Speed, player.SleepMode == SleepMode.Off ? 0 : IpodPrefs.SleepMinutes[Math.Clamp(prefs.SleepChoice, 1, IpodPrefs.SleepMinutes.Length - 1)],

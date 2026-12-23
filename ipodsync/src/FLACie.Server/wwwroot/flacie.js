@@ -2232,12 +2232,18 @@ window.flacie = (() => {
       // the device is zoomed to fill the free area (the window less the panel); the zoom sits on a wrapper the page never re-renders, so a change of model or look cannot wipe it
       const fit = () => {
         const w = +device.dataset.w || 300, h = +device.dataset.h || 500;
-        const s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
-        fitEl.style.zoom = String(s);
+        let s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
+        // a black-and-white screen (data-px: how big one of its pixels is at zoom 1) is crisp when each of its pixels is a whole number of the display's: a size a
+        // little smaller is taken for that, where one is near, and the screen starts on a whole pixel
+        const px = +device.dataset.px * (devicePixelRatio || 1), n = Math.floor(px * s + 0.001), whole = px > 0 && n > 0 && n / px >= s * 0.88;
+        if (whole) s = n / px;
+        fitEl.style.zoom = String(s); fitEl.style.position = "relative"; fitEl.style.left = fitEl.style.top = "0";
+        const lcd = whole && device.querySelector(".ipod-lcd");
+        if (lcd) { const r = lcd.getBoundingClientRect(), d = devicePixelRatio || 1, off = v => (Math.round(v * d) / d - v) / s; fitEl.style.left = off(r.left) + "px"; fitEl.style.top = off(r.top) + "px"; }
       };
       fit(); addEventListener("resize", fit); stage.focus();
       const ro = new ResizeObserver(fit); ro.observe(stage);
-      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h"] });
+      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h", "data-px"] });
       const cleanup = { ro, mo, mq: marquee(stage) };
       // the keys the device uses are the device's alone: a focused button must not also click on Enter or Space, and the page-wide shortcuts (Space, arrows) must not act as well
       const keys = e => { if (["Enter", " ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) e.preventDefault(); };
@@ -2281,9 +2287,9 @@ window.flacie = (() => {
       // a press held on next/previous seeks (again and again while held), held on MENU goes home: the ring's zones and the 3rd generation's buttons alike
       const holdLater = () => {
         st.hold = setTimeout(() => {
-          if (st.rotating || st.last === null || (!st.key && ringless())) return;
+          if (st.rotating || st.last === null || (!st.key && st.zone !== "center" && ringless())) return;
           if (st.zone === "next" || st.zone === "prev") { st.held = true; const go = () => { if (st.last === null) return; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); st.hold = setTimeout(go, 130); }; go(); }
-          else if (st.zone === "menu") { st.held = true; ref.invokeMethodAsync("Hold", "menu").catch(() => { }); }
+          else if (st.zone === "menu" || st.zone === "center") { st.held = true; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); }
         }, 500);
       };
       const down = e => {
@@ -2460,8 +2466,21 @@ window.flacie = (() => {
       touchOs.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { touchOs.io.disconnect(); ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "300px" });
       touchOs.io.observe(el);
     },
+    // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near (Safari does not hold the place by itself)
+    iosTo(list, index) { const row = list && list.querySelectorAll(".ios-row")[index]; if (row) list.scrollTop = row.offsetTop - list.offsetTop; },
+    /** How far down [el] a press at [y] is, 0 to 1 (-1: not there). */
+    iosDown(el, y) { const r = el?.getBoundingClientRect(); return r?.height ? Math.min(1, Math.max(0, (y - r.top) / r.height)) : -1; },
+    /** How far along the bar [id] a press at [x] is, 0 to 1 (-1: not there). */
+    iosAcross(id, x) { const r = touchOs?.root.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return r?.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : -1; },
+    iosUp(el, ref) {
+      if (!touchOs || !el) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
+      const io = touchOs.up1 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); const l = el.parentElement, h = l.scrollHeight; ref.invokeMethodAsync("Earlier").then(() => requestAnimationFrame(() => { if (!CSS.supports("overflow-anchor", "auto")) l.scrollTop += l.scrollHeight - h; })).catch(() => { }); } }, { root: el.parentElement, rootMargin: "300px 0px 0px 0px" });
+      io.observe(el);
+    },
     iosDispose() {
       if (!touchOs) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
       touchOs.root.removeEventListener("pointerdown", touchOs.down); removeEventListener("pointermove", touchOs.move); removeEventListener("pointerup", touchOs.up); touchOs.root.removeEventListener("click", touchOs.click, true);
       if (touchOs.io) touchOs.io.disconnect(); touchOs = null;
     },
@@ -4241,7 +4260,9 @@ flacie.djBtn = (() => {
     // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
     let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
     const spot = (e) => e.target.closest?.("[data-dj-hold]");
-    on(document, "pointerdown", (e) => { gone(); asked = false; if (!spot(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
+    // the search box (23 Dec) only while it is empty, not on its own buttons; a finger held in the field itself stays the browser's (paste)
+    const holds = (e) => { const s = spot(e); return s && (s.dataset.djHold !== "box" || !(s.querySelector("input")?.value || e.target.closest("button") || (e.pointerType === "touch" && e.target.closest("input")))); };
+    on(document, "pointerdown", (e) => { gone(); asked = false; if (!holds(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
     on(document, "pointermove", (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) gone(); }, { capture: true, passive: true });
     for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)

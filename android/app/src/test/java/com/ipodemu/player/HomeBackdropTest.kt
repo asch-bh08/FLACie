@@ -5,7 +5,7 @@ import org.junit.Test
 
 /**
  * Home's background (owner, 20 Dec, 3c6: "…"): the cover's colour at the top, the
- * plain dark page by about the middle of the dial, never a solid colour or the cover picture itself.
+ * plain dark page by about the middle of the dial, never a solid colour. (The picture itself is over it since 22 Dec, 3z7: HomeCoverTest.)
  */
 class HomeBackdropTest {
     // a folded Fold7 in dp at density 1: the dial is about as wide as the screen and starts under the 128 dp greeting

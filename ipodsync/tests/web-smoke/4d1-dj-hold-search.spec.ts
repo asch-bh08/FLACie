@@ -32,3 +32,22 @@ for (const [width, height] of [[390, 844], [320, 568], [1280, 900]] as const) {
     await search.click(); await expect(page).toHaveURL(/\/search/);
   });
 }
+
+// 23 Dec: on wide windows the search box at the top is the bigger target, so held it asks as well; a click still types there, and with words in it a hold is the browser's
+test('The search box at the top held asks the DJ too', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/songs');
+  const field = page.locator('.top-search input'), box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' });
+  await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-live', '');
+  const hold = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); };
+  for (const sel of ['.top-search input', '.top-search > svg']) {
+    await hold(sel); await expect(box, sel).toBeFocused(); await expect(page).toHaveURL(/\/songs$/);
+    await page.keyboard.type('play'); await expect(box).toHaveValue('play'); await expect(field).toHaveValue(''); await box.fill('');   // the words go to the DJ, not the search (closed, the box keeps them)
+    await page.keyboard.press('Escape'); await expect(box).toHaveCount(0);
+  }
+  await field.click(); await expect(field).toBeFocused(); await expect(box).toHaveCount(0);
+  await page.keyboard.type('harbour'); await expect(field).toHaveValue('harbour');
+  await hold('.top-search input'); await expect(box).toHaveCount(0);
+});

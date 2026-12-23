@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { toRow } from './ipod-helpers';
 import { signIn, open } from './sharp-helpers';
 
 // The iPod on the desk is big enough to read and use: at 1920x1080 its screen text is not tiny, the wheel is a decent target, and it lies clear of every prop.
@@ -44,7 +45,7 @@ test.describe('desk iPod size', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await open(page, { model: 'classic6', look: 2, panel: false });
     await page.getByTestId('ipod-keys').focus();
-    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+    await toRow(page, 'Shuffle Songs');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('desk-open-cd').click();

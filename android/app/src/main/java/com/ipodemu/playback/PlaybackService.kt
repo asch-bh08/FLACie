@@ -410,6 +410,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         App.of(this).player.persistNow()   // the swipe-away stops the music, but the queue comes back (paused) next time
         App.of(this).player.djStop()
+        App.of(this).player.playOver()   // before the queue is cleared: the song heard so far is kept (3w8)
         val p = App.of(this).player.exo
         p.pause()
         p.stop()

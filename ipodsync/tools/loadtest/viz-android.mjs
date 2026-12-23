@@ -4,7 +4,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, drag, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -87,7 +87,7 @@ tapAt(420, hideBtn(await dumpSure())?.cy ?? bar.cy); check('Now Playing opens', 
 // a swipe that left the same one open is done once more; one that went anywhere but to [name] is wrong
 const swipeTo = async (name, wait) => {
   const open = (u) => u.map((x) => /^(.+?)\. .*Tap for all the graphs/.exec(x.desc || label(x))?.[1]).find(Boolean); const was = open(await dumpSure()); let u = [];
-  for (let i = 0; i < 2; i++) { sh('input swipe 850 800 250 800 300'); await sleep(wait); u = await dumpSure(); if (open(u) !== was) break; }
+  for (let i = 0; i < 2; i++) { drag(850, 800, 250, 800); await sleep(wait); u = await dumpSure(); if (open(u) !== was) break; }
   return u;
 };
 // 1z2 (owner, 17 Dec: "…"): a library song's Info always has its rows, never "…"
@@ -105,10 +105,10 @@ await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
 { const m = breathing(u2), o = tile(u2, 'Ribbons'); check('the breathing cover is a small switch over the wall, on', !!m && !!o && m.cy < o.cy && m.h < o.h && /on$/.test(label(m)), m && o ? `${m.w}x${m.h}, tiles ${o.w}x${o.h}` : 'not both there');
   tapNode(o || { cx: 300, cy: 700 }); await sleep(2500); check('a tapped one takes the page', !!at(await dumpSure(), 'Ribbons')); snapAt('2a-ribbons');
   for (const name of ['Round bars', 'Landscape', 'Drops']) { const u = await swipeTo(name, name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(u, name)); }
-  key('KEYCODE_BACK'); await sleep(1500); sh('input swipe 540 1250 540 600 500'); await sleep(1500); u2 = await dumpSure(); }
+  key('KEYCODE_BACK'); await sleep(1500); drag(540, 1250, 540, 600); await sleep(1500); u2 = await dumpSure(); }
 check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
 check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));
-for (let i = 0; i < 3 && !tile(u2, 'Circle'); i++) { sh('input swipe 540 1250 540 800 500'); await sleep(1200); u2 = await dumpSure(); }
+for (let i = 0; i < 3 && !tile(u2, 'Circle'); i++) { drag(540, 1250, 540, 800); await sleep(1200); u2 = await dumpSure(); }
 tapNode(tile(u2, 'Circle') || { cx: 300, cy: 900 }); await sleep(2000); u2 = await dumpSure(); snapAt('3-circle');
 check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum'));
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
@@ -128,7 +128,7 @@ print(json.dumps([lit(0.16, 0.22), lit(0.37, 0.43)]))`, f])));
 // 1z3 (owner, 17 Dec: "…"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round
 u2 = await swipeTo("Ribbons", 1800); check('all 17: after Bit rate it goes round to Ribbons', !!at(u2, 'Ribbons'));
 key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!breathing(u2));
-for (let i = 0; i < 3 && !tile(u2, 'Spectrum'); i++) { sh('input swipe 540 1250 540 800 500'); await sleep(1200); u2 = await dumpSure(); }
+for (let i = 0; i < 3 && !tile(u2, 'Spectrum'); i++) { drag(540, 1250, 540, 800); await sleep(1200); u2 = await dumpSure(); }
 tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();
 { const f = find(u2, 'Full screen'); check('it has a full screen button', !!f); if (f) { tapNode(f); await sleep(2000); snapAt('9-full'); key('KEYCODE_BACK'); await sleep(1200); } }
 tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!(tile(u2, 'Spectrum') || breathing(u2)));
@@ -167,7 +167,7 @@ if (does('narrow')) {
       if (f !== '1.0') { await restart('settings put system font_scale 1.0'); await openWall(W); }
     }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
-    for (let i = 0; i < 20; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1200)) break; sh(`input swipe ${Math.round(W / 2)} 1130 ${Math.round(W / 2)} 480 500`); await sleep(1200); }   // (from inside the wall: at 320 dp it ends at 1230 px, a finger put down at 1250 was on the song's name and moved nothing, 51441626163)
+    for (let i = 0; i < 20; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1200)) break; drag(W / 2, 1130, W / 2, 480); await sleep(1200); }   // (from inside the wall: at 320 dp it ends at 1230 px, a finger put down at 1250 was on the song's name and moved nothing, 51441626163)
     u = await dumpSure(); snapAt(`w${dp}-wall`);
     const rate = u.find((x) => /^Bit rate, /.test(label(x)));
     check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 76 * px && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');
@@ -176,10 +176,10 @@ if (does('narrow')) {
       const kb = u.filter((x) => /kbps$/.test(label(x)));
       check(`${dp}: Bit rate page names and numbers inside the screen`, names.length === 4 && [...names, ...kb].every((x) => x.x1 >= 0 && x.x2 <= W),
         [...names, ...kb].map((x) => `${label(x)}@${x.x1}-${x.x2}`).join(' '));
-      sh(`input swipe ${Math.round(W * .8)} 800 ${Math.round(W * .2)} 800 160`); await sleep(1800); }
+      drag(W * .8, 800, W * .2, 800); await sleep(1800); }
     // the wall again, then Loudness. The wall comes back at its top, so Loudness is further down (the walk swiped towards the top and never met it, 51392016922)
     key('KEYCODE_BACK'); await sleep(1500);
-    for (let i = 0; i < 10 && !tile(await dumpSure(), 'Loudness'); i++) { sh(`input swipe ${Math.round(W / 2)} 1150 ${Math.round(W / 2)} 750 600`); await sleep(1200); }
+    for (let i = 0; i < 10 && !tile(await dumpSure(), 'Loudness'); i++) { drag(W / 2, 1150, W / 2, 750); await sleep(1200); }
     u = await dumpSure(); const loud = tile(u, 'Loudness');
     if (loud) { tapNode(loud); await sleep(2500); snapAt(`w${dp}-loudness`); }
     else snapAt(`w${dp}-no-loudness`);
@@ -196,7 +196,7 @@ if (does('off')) {
     const b = hideBtn(await dumpSure()); if (!b) return null;
     tapAt(420, b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
     const v = (await dumpSure()).find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
-    for (let i = 0; i < 4 && !breathing(await dumpSure()); i++) { sh('input swipe 540 500 540 1250 400'); await sleep(1000); }
+    for (let i = 0; i < 4 && !breathing(await dumpSure()); i++) { drag(540, 500, 540, 1250); await sleep(1000); }
     return breathing(await dumpSure());
   };
   let m = await wall(); if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); }

@@ -356,6 +356,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
                 paused = !rd.RootElement.GetProperty("playing").GetBoolean();
                 if (rd.RootElement.GetProperty("t").GetDouble() is var t0 && t0 > 0) at = t0;
             }
+            // a station has no second to go back to: it is joined where it is now (asked for its 300th second, the browser waited for it in silence; 2c9)
+            if (tracks[Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1)] is var was && LiveRadio.IsLive(was)) at = 0;
             var contextId = r.TryGetProperty("x", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.String ? x.GetString() : null;
             await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, Context, contextId, keepOrder: true);
         }

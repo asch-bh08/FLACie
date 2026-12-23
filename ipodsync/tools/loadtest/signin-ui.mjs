@@ -14,7 +14,8 @@ export async function signIn(server) {
   const field = (n) => n?.find((x) => /EditText/.test(x.cls)), start = ui;
   // a tap can get lost just after the emulator booted (22 Dec, twice; never in ten later fresh starts: first-tap-android.mjs): again, and it says so
   for (let i = 0; i < 3; i++) {
-    tapNode(find(start, 'Sign in with Jellyfin'));
+    // where the button is now, not where it was first seen: with the phone's animations on it was still sliding in, and three taps went beside it (23 Dec)
+    await sleep(700); tapNode(find(dump() ?? start, 'Sign in with Jellyfin') ?? find(start, 'Sign in with Jellyfin'));
     ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') && field(n), 15000, 1000);
     if (ui) break;
     console.log(`the tap on Sign in with Jellyfin did nothing (${i + 1})`);

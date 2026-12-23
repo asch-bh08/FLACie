@@ -95,7 +95,8 @@ await sleep(6000);
 // (the page's foot reached: the thing can stand lower than [maxY] there, down to the playing bar or the tabs. On a 390 dp screen Songs did, 23 Dec)
 const roomAbove = () => { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), low = u.filter((x) => x.cy > h * .75 && /^(Library|Explore|Home|Hide player|Pause|Play)$/.test(label(x))).map((x) => x.y1); return Math.min(h, ...low) - 40; };
 const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
-  for (let i = 0; i < 6; i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh('input swipe 540 1600 540 900 400'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
+  // (down the page and then back up: a page that filled in late was swiped past what was looked for, and it stood just above the line, 23 Dec)
+  for (let i = 0; i < (scroll ? 14 : 6); i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh(i < 6 ? 'input swipe 540 1600 540 900 400' : 'input swipe 540 900 540 1400 500'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); fail(String(re));
 };
 // The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.
@@ -161,7 +162,7 @@ const libraryWalk = async () => {
     const seen = new Set(), holes = new Set(), wide = new Set(); let band = null, lead = null, beside = [], was = '', u = dump() || [];
     for (let step = 0; step < 14; step++) {
       const { w, h } = size(), boxes = u.filter((x) => BOXES.test(label(x)) && x.w > 100 * px && x.h >= 40 * px), rows = {};
-      for (const b of boxes) { seen.add(label(b)); rows[b.y1] = Math.max(rows[b.y1] ?? 0, b.x2); }
+      for (const b of boxes) { seen.add(label(b)); rows[b.y1] = Math.max(rows[b.y1] ?? 0, b.x2); if (b.y2 < h * .8 && b.y1 > 150) { const o = boxes.find((x) => x.y1 === b.y1 && x.y2 < h * .8 && b.h - x.h > 3 * px); if (o) holes.add(`${label(o)} is lower than ${label(b)}`); } }
       for (const [y, x] of Object.entries(rows)) if (Math.abs(w - 16 * px - x) > 6 * px) holes.add(`${boxes.filter((b) => b.y1 === Number(y)).map(label).join('+')} ends ${Math.round((w - x) / px)} dp from the edge`);
       for (const x of u.filter((y) => BOXES.test(label(y)))) if (x.x2 > w || x.x1 < 0) wide.add(label(x));
       const b = at(u, /^Liked songs$/); if (b && (!band || b.h > band.h)) band = b;
@@ -226,15 +227,18 @@ const go = {
   // the visualisers (4d6): the wall, the breathing cover's switch, one opened with it and one without, and it is remembered after a restart
   visuals: async () => {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
-    const sw = () => (dump() || []).find((x) => /^Breathing cover/.test(label(x)) && x.y2 - x.y1 < 260), wall = async () => { await tap(/^Visual/, 1700); await sleep(3000); };
-    await go.playing(); await wall(); pic('phone'); pic('wall');
+    const sw = () => (dump() || []).find((x) => /^Breathing cover/.test(label(x)) && x.y2 - x.y1 < 260), hold = async () => { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); },
+      // (graphs that move are never still, and the screen is only read when it is: on GitHub's emulator every reading came back empty. The picture is taken live, the reading paused, 23 Dec)
+      live = async (n) => { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); pic(n); await hold(); },
+      wall = async (...names) => { await tap(/^Visual/, 1700); await sleep(3000); names.forEach(pic); await hold(); };
+    await go.playing(); await wall('phone', 'wall');
     const old = !sw(), first = sw();
     if (!old) { check('the switch is there and on', /, on$/i.test(label(first)), label(first)); check('it is a small one', first.y2 - first.y1 <= 190, `${first.y2 - first.y1} px high`); }
-    await tap(/^Ribbons$/, 200, 1700); await sleep(2500); pic('ribbons'); if (old) process.exit(0);
+    await tap(/^Ribbons$/, 200, 1700); await live('ribbons'); if (old) process.exit(0);
     check('Ribbons opens with it', (dump() || []).some((x) => /^Ribbons\./.test(label(x)))); key('KEYCODE_BACK'); await sleep(1500);
-    tapNode(sw()); await sleep(1500); pic('wall-off'); check('a tap switches it off', /, off$/i.test(label(sw() || {}))); await tap(/^Ribbons$/, 200, 1700); await sleep(2500); pic('ribbons-off'); key('KEYCODE_BACK'); await sleep(1200);
+    tapNode(sw()); await sleep(1500); pic('wall-off'); check('a tap switches it off', /, off$/i.test(label(sw() || {}))); await tap(/^Ribbons$/, 200, 1700); await live('ribbons-off'); key('KEYCODE_BACK'); await sleep(1200);
     sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); await go.playing(); await wall(); check('off is remembered', /, off$/i.test(label(sw() || {}))); tapNode(sw()); await sleep(1200); check('and on again', /, on$/i.test(label(sw() || {})));
-    for (const [d, w, f] of [[540, 320, '1.3'], [240, 720, '1.0']]) { sh(`am force-stop ${PKG}`); sh(`settings put system font_scale ${f}`); sh(`wm density ${d}`); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); /* FLACie closed first: GitHub's emulator itself stops when the screen changes size under the running graphs (23 Dec, six times) */ await go.playing(); await wall(); pic(`wall-${w}`); const n = sw(); check(`${w} dp, text ${f}: the switch is whole`, !!n && n.x1 >= 0 && n.y1 > 0, n ? `${n.x1},${n.y1}-${n.x2},${n.y2}` : 'not there'); }
+    for (const [d, w, f] of [[540, 320, '1.3'], [240, 720, '1.0']]) { sh(`am force-stop ${PKG}`); sh(`settings put system font_scale ${f}`); sh(`wm density ${d}`); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); /* FLACie closed first: GitHub's emulator itself stops when the screen changes size under the running graphs (23 Dec, six times) */ await go.playing(); await wall(`wall-${w}`); const n = sw(); check(`${w} dp, text ${f}: the switch is whole`, !!n && n.x1 >= 0 && n.y1 > 0, n ? `${n.x1},${n.y1}-${n.x2},${n.y2}` : 'not there'); }
     sh('settings put system font_scale 1.0'); sh('wm density reset'); console.log(ok ? 'visuals: all passed' : 'visuals: FAILED'); process.exit(ok ? 0 : 1);
   },
   // a song's menu (4d7): the short one and More on five screens, the rows of a song with a very long name, no connection, and how fast it opens (Android's own clocks)
@@ -243,8 +247,9 @@ const go = {
     const SHORT = [/^Play next$/, /^Add to queue$/, /^Liked?$/, /^Add to playlist$/, /^Go to artist$/, /^Go to album$/, /^Share$/, /^More for this song$/], REST = [/^Start a radio/, /^Rate$/, /^Not for me$/, /^Song info$/];
     const LONG = /^(Smack That|The Boy Is Mine|Everything Now|Stop Making)/, mores = () => (dump() || []).filter((x) => /^More (options )?for /.test(label(x)) && x.w > 20).sort((a, b) => a.cy - b.cy);
     const open = async (long) => { for (let i = 0; i < 8; i++) { const h = Math.max(...(dump() || []).map((x) => x.y2), 1), dj = (dump() || []).find((x) => /^Ask the DJ how$/.test(label(x))), all = mores().filter((x) => x.cy > h * 0.2 && x.cy < h * 0.85 && !(dj && x.cx > dj.x1 && x.cx < dj.x2 && x.cy > dj.y1 && x.cy < dj.y2)),   /* (not one under the DJ's button: on its side that lies over the first row's three dots) */ m = long ? all.find((x) => LONG.test(label(x).replace(/^More (options )?for /, ''))) : all[0]; if (m) { tapNode(m); await sleep(1800); return label(m); } if (long) sh('input swipe 540 1500 540 900 400'); else if (i > 1) sh(`input swipe 540 ${Math.round(h * .7)} 540 ${Math.round(h * .45)} 500`);   /* on its side the page's top fills the screen: down to a row */ await sleep(1000); } pic('no-more'); console.log('on the screen:', (dump() || []).map(label).filter(Boolean).slice(0, 14).join(' | ')); fail('a song with More'); };
+    // (the swipe starts on the rows: More under them stands still, and on a phone on its side it began there, so nothing moved, 23 Dec)
     // every row of [res] is there, whole, inside the screen and clear of the phone's own bar, after a scroll where the sheet is longer than the screen
-    const whole = async (name, res) => { const seen = new Set(), bad = []; for (let k = 0; k < 4; k++) { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), w = Math.max(...u.map((x) => x.x2)); for (const re of res) for (const x of u.filter((y) => re.test(label(y)))) { if (x.x1 < 0 || x.x2 > w) bad.push(`${label(x)} ${x.x1}-${x.x2} of ${w}`); if (x.y2 <= h - 30 && x.h > 20) seen.add(String(re)); } if (seen.size === res.length) break; sh(`input swipe ${w >> 1} ${Math.round(h * 0.8)} ${w >> 1} ${Math.round(h * 0.5)} 400`); await sleep(1000); }
+    const whole = async (name, res) => { const seen = new Set(), bad = []; for (let k = 0; k < 7; k++) { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), w = Math.max(...u.map((x) => x.x2)); for (const re of res) for (const x of u.filter((y) => re.test(label(y)))) { if (x.x1 < 0 || x.x2 > w) bad.push(`${label(x)} ${x.x1}-${x.x2} of ${w}`); if (x.y2 <= h - 30 && x.h > 20) seen.add(String(re)); } if (seen.size === res.length) break; const m = u.find((x) => /^More for this song$/.test(label(x))), from = m ? Math.min(h * 0.8, m.y1 - 60 * h / 1080) : h * 0.8; sh(`input swipe ${w >> 1} ${Math.round(from)} ${w >> 1} ${Math.round(from - h * 0.3)} 400`); await sleep(1000); }
       check(`${name}: every row whole`, seen.size === res.length && !bad.length, [...res.filter((r) => !seen.has(String(r))).map((r) => `missing ${r}`), ...bad].join(', ')); };
     const away = async () => { for (let i = 0; i < 4 && (dump() || []).some((x) => /^(Play next|Start a radio.*|More for this song|MusicBrainz match)$/.test(label(x))); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
     await go.songs(); await sleep(3000);

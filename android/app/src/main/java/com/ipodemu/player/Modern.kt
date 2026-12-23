@@ -365,23 +365,24 @@ private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
     val shape = RoundedCornerShape(Kit.rCard)
     val rowH = kitSizes().row
     val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp; val narrow = screenW < 400
+    val tight = screenW < 360 && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f   // big text on the smallest phone: the picture gives way, or "Albums" and "headphones" broke in the middle (23 Dec, 4a3)
     val split = LibLook.rows(tiles.size, LibLook.most(screenW.toFloat())); var from = 0
     val rows = split.map { n -> tiles.subList(from, from + n).also { from += n } }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for ((r, row) in rows.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for ((r, row) in rows.withIndex()) Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {   // side by side as tall as the tallest (4a3)
             for ((c, t) in row.withIndex()) Row(
                 // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
-                Modifier.weight(1f).then(if (t.title == "Liked songs") Modifier.helpSpot("favorites") else Modifier).lively().entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
+                Modifier.weight(1f).then(if (t.title == "Liked songs") Modifier.helpSpot("favorites") else Modifier).lively().entranceRise(since, first + r * 2 + c).fillMaxHeight().heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
                     .semantics { contentDescription = t.title; stateDescription = t.sub; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = t.onClick)
-                    .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 8.dp),
+                    .padding(horizontal = if (tight) 8.dp else if (narrow) 10.dp else 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (t.art != null) ArtImage(t.art, Modifier.size(if (narrow) 42.dp else 48.dp), thumb = true, corner = 12.dp, circle = t.round)
-                else Box(Modifier.size(if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent)
+                if (t.art != null) ArtImage(t.art, Modifier.size(if (tight) 32.dp else if (narrow) 42.dp else 48.dp), thumb = true, corner = 12.dp, circle = t.round)
+                else Box(Modifier.size(if (tight) 32.dp else if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent)
                     // a red dot while something waits there (Together: an invite)
                     if (t.dot) Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF3B4E)).semantics { contentDescription = "Something waiting" })
                 }
-                Column(Modifier.padding(start = if (narrow) 10.dp else 12.dp)) {
+                Column(Modifier.padding(start = if (tight) 8.dp else if (narrow) 10.dp else 12.dp)) {
                     Body(t.title, weight = FontWeight.SemiBold, maxLines = 2)   // two lines rather than "Favou…" at 360 (old bug 1)
                     Small(t.sub, maxLines = 2)
                 }

@@ -13,6 +13,12 @@ class PageKindTest {
 
 /** Liked songs' cover is the heart, as the web's .liked-cover (3m0): both tops of the page draw LikedHeart, which has the heart on it (its own file since 4e0). */
 class LikedHeartCoverTest {
+    /** 4e0 (23 Dec): on a phone on its side the big cover is drawn before the top bar, so it lies behind it; under the bar it began with an edge and cut the account's circle in half. */
+    @Test fun theBigCoverLiesBehindTheBar() {
+        val page = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText()
+        val cover = page.indexOf("DetailKind.FAVORITES && look != null && tracks.isNotEmpty()"); val bar = page.indexOf("if (!fullPage) TopBar(if (heroPage)")
+        org.junit.Assert.assertTrue("cover at $cover, bar at $bar", cover in 1 until bar && "PageCover(" !in page.substring(bar))
+    }
     @Test fun likedSongsHasTheHeartCover() {
         val page = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText(); val cover = java.io.File("src/main/java/com/ipodemu/player/FullPageUi.kt").readText()
         // the narrow page and the wide one both draw it, and it is the heart

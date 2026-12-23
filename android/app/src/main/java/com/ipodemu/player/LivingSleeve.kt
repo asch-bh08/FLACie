@@ -1711,7 +1711,7 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
 
 /** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b), on two lines where a row is too narrow for it. */
 @Composable
-private fun LyricsSyncButton(word: String, description: String, modifier: Modifier = Modifier, held: Boolean = false, glyph: Glyph? = null, onClick: () -> Unit) {
+internal fun LyricsSyncButton(word: String, description: String, modifier: Modifier = Modifier, held: Boolean = false, glyph: Glyph? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val press by androidx.compose.runtime.rememberUpdatedState(onClick)
     val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

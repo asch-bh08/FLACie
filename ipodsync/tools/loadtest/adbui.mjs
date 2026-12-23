@@ -85,6 +85,11 @@ export async function openSongs() {
   return !!chip;
 }
 export const tapAt = (x, y) => sh(`input tap ${x} ${y}`);
+/**
+ * A finger over the screen that always moves on its way. `input swipe` waits for the app to take the finger down, and once that takes longer than the swipe it lifts it at the
+ * other end without one move in between: the app sees a tap, which closed the open graph instead of turning to the next (GitHub's slow emulator, 23 Dec).
+ */
+export const drag = (x1, y1, x2, y2, steps = 6) => sh(`input motionevent DOWN ${Math.round(x1)} ${Math.round(y1)}; ` + Array.from({ length: steps }, (_, i) => `input motionevent MOVE ${Math.round(x1 + (x2 - x1) * (i + 1) / steps)} ${Math.round(y1 + (y2 - y1) * (i + 1) / steps)}; `).join('') + `input motionevent UP ${Math.round(x2)} ${Math.round(y2)}`);
 export function tapNode(n) { tapAt(n.cx, n.cy); }
 export function tapText(s, opts) { const n = find(dump(), s, opts); if (!n) return false; tapNode(n); return true; }
 export function typeText(s) {

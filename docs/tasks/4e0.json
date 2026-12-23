@@ -3,12 +3,12 @@
   {
    "name": "Wide windows: the empty space at the top of Liked songs holds a big cover that fades out into the page",
    "web": "4e0-liked-cover.spec.ts at 320, 390, 820, 1440 and 2560; seen at 1440 beside the picture from before",
-   "phone": null
+   "phone": "walk liked-page in GitHub run 51448288063: a tablet, 720 dp"
   },
   {
    "name": "The phone the same where there is room",
    "web": "none: this part is the phone app; the website at phone size has the cover too, seen at 390",
-   "phone": null
+   "phone": "walk liked-page in GitHub run 51448288063, five screens, pictures looked at: the cover behind the top fades out into the page"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

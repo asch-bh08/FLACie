@@ -284,9 +284,20 @@ window.flacie = (() => {
   audio.addEventListener("play", () => send("OnState", true));
   audio.addEventListener("pause", () => send("OnState", false));
   // live radio (owner, 13 Dec: "…", "…"): a live stream has no end
-  // and no earlier second to go back to. A drop, an end or a long stall reconnects to what is on air now (1 s, 2 s, 4 s ... up to 8 s apart, never
-  // skipped); playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
+  // and no earlier second to go back to. A drop, an end or a long stall reconnects at once, then 0.5 s, 1 s, 2 s, 3 s apart, never skipped (23 Dec, 2c9: it
+  // was 1 s, then up to 8, all of it silence), telling the server how far the sound had come, which goes on from there; playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
+  // [livePos]: the second the last connection that gave sound had reached; [liveCame], [liveCameAt]: how much sound has come, and when more last did
+  let livePos = 0, liveOf = "", liveCame = 0, liveCameAt = 0, liveJoined = false;
+  const LIVE_DEAD = 3000;
+  const liveComing = () => {
+    if (!isLive(audio.src)) return;
+    const b = audio.buffered, end = b.length ? b.end(b.length - 1) : 0;
+    if (end !== liveCame) { liveCame = end; liveCameAt = performance.now(); }
+    if (audio.currentTime > 0.5) { livePos = audio.currentTime; liveOf = new URL(audio.src, location.href).searchParams.get("r") ?? ""; }
+    if (!liveHolding && livePlayed && audio.currentTime > 3) liveTries = 0;   // it plays: the next drop is taken up at once again
+  };
+  for (const e of ["progress", "timeupdate", "waiting"]) audio.addEventListener(e, liveComing);
   let liveTries = 0, liveTimer = 0, livePausedAt = 0, liveStall = 0, livePlayed = false;
   // a cushion of sound before a station plays, and again after any gap (owner, 14 Dec: "…"): the stream
   // comes through the tunnel in uneven bursts, and a player started with nothing banked ran dry, came back on each scrap and ran dry again. It
@@ -322,6 +333,9 @@ window.flacie = (() => {
       if (most >= 1 && performance.now() - mostAt > 700) { liveHoldOff(); return; }
       // not started after 25 s (some stations take a while), or started but nothing more for 15 s: open it again; some, but slowly: play what there is
       const waited = performance.now() - t0;
+      liveComing();
+      // it had played, and now nothing at all comes: the line is dead without having said so (another network), so it is asked for afresh (2c9)
+      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > (audio.readyState < 1 ? 6000 : LIVE_DEAD)) { liveHoldOff(); liveReconnect("dead"); return; }
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
         const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
       }
@@ -329,23 +343,32 @@ window.flacie = (() => {
     };
     liveHoldTimer = setTimeout(check, 250);
   };
-  const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); return u; };
+  // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
+  audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });
+  const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
     if (!isLive(src) || liveTimer) return;
-    const wait = Math.min(8000, 1000 * Math.pow(2, liveTries++));
+    const wait = why === "resume" ? 0 : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
     root.classList.add("live-reconnecting");
-    liveTimer = setTimeout(() => {
+    const go = () => {
       liveTimer = 0;
       if (audio.src !== src) return;
-      livePlayed = false; liveHoldOff();
+      liveComing(); livePlayed = false; liveHoldOff(); liveCame = 0;
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
+      // Play after a pause joins it live; a dropped line goes on from where the sound stopped
+      // (at: the second it was heard to; of: the connection that second is counted in, which is not always the last one tried)
+      if (why !== "resume" && livePos > 0) { u.searchParams.set("at", livePos.toFixed(2)); u.searchParams.set("of", liveOf); }
       audio.src = u.toString(); liveConnectAt = performance.now(); liveHold();
-    }, why === "resume" ? 0 : wait);
+    };
+    // (not through a timer when it is to happen now: a silent tab in the background gets its timers late)
+    if (wait) liveTimer = setTimeout(go, wait); else go();
   };
+  // the network is back: at once, whatever wait was left
+  addEventListener("online", () => { if (liveTimer) { clearTimeout(liveTimer); liveTimer = 0; liveTries = 0; liveReconnect("online"); } });
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
-  audio.addEventListener("playing", () => { liveTries = 0; livePlayed = true; clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
+  audio.addEventListener("playing", () => { if (!liveHolding) liveTries = 0; livePlayed = true; liveJoined = isLive(audio.src); clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
   audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveHoldOff(); livePausedAt = performance.now(); } });
   audio.addEventListener("play", () => {
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
@@ -1598,7 +1621,7 @@ window.flacie = (() => {
       document.title = title ? `${title} · ${artist}` : "FLACie";
       const open = () => {
         pendingLoad = 0;
-        livePlayed = false; liveHoldOff();
+        livePlayed = false; liveHoldOff(); livePos = 0; liveCame = 0; liveJoined = false; clearTimeout(liveTimer); liveTimer = 0; liveTries = 0;
         audio.src = url;
         liveConnectAt = isLive(url) ? performance.now() : 0;
         autoplay = pendingPlay;
@@ -4391,12 +4414,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
     let all = every, over = layout(tiles, all, h);
     for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
-      const tallest = all.filter(x => !x.hasAttribute("data-over")).reduce((a, b) => b.offsetHeight > a.offsetHeight ? b : a);
+      // (the row after the last one shown counts too: a long name just there is what kept that row out, and taking a shown one away left the hole, 23 Dec)
+      const near = all.slice(0, shown.n + shown.c), tallest = near.reduce((a, b) => shown.tall.get(b) > shown.tall.get(a) ? b : a);
       all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
       for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
     }
     return extra = over;
   };
+  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
@@ -4404,17 +4429,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     let best = null; const gap = 14;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
-      const tall = all.map(x => x.offsetHeight);
+      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
         const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
         const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
-        if (!best || cost < best.cost - 2) best = { c, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
         if (spare < 0) break;
       }
     }
-    tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
+    shown = best; tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
     tiles.style.setProperty("--tile", best.side + "px");
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)

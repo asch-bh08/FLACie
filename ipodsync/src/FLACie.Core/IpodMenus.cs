@@ -56,7 +56,8 @@ public static class IpodMenus
     public static IReadOnlyList<IpodRow> Extras() => [new("Clock", "m:clock", false), new("Sleep Timer", "m:sleep"), new("Stopwatch", "m:stopwatch", false), new("Voice Memos", "m:memos")];
 
     /// <summary>The sleep timer's list, a tick at the one that runs (minutes; 0 = Off).</summary>
-    public static IReadOnlyList<IpodRow> Sleep(int minutes) => IpodPrefs.SleepMinutes.Select((m, i) => new IpodRow(m == 0 ? "Off" : m + " Minutes", "set:sleep:" + i, false, null, m == minutes)).ToList();
+    public static IReadOnlyList<IpodRow> Sleep(int minutes) => IpodPrefs.SleepMinutes.Select((m, i) => new IpodRow(m == 0 ? "Off" : m + " Minutes", "set:sleep:" + i, false, null, m == minutes))
+        .Append(new("End of Song", "set:sleep:" + IpodPrefs.SleepSong, false, null, minutes == IpodPrefs.SleepSong)).Append(new("End of Album", "set:sleep:" + IpodPrefs.SleepAlbum, false, null, minutes == IpodPrefs.SleepAlbum)).ToList();
 
     /// <summary>Settings &gt; EQ: the player's own presets (<see cref="SceneEq"/>), Off first, a tick at the one the music goes through. A setting made by hand is a row of its own, so it is seen.</summary>
     public static IReadOnlyList<IpodRow> Eq(string now) => [.. SceneEq.Presets.Select((p, i) => new IpodRow(EqWord(p.Name), "set:eq:" + i, false, null, p.Name == now)), .. now == SceneEq.Custom ? new IpodRow[] { new("Custom", "m:none", false, null, true) } : []];
@@ -105,7 +106,7 @@ public static class IpodMenus
             new("Even Out Volume", "cyc:level", false, s.EvenVolume ? "On" : "Off"),
             new("Crossfade", "cyc:fade", false, s.FadeSeconds <= 0 ? "Off" : s.FadeSeconds + " s"),
             new("Volume Limit", "cyc:volumeLimit", false, LimitName(p)),
-            new("Sleep Timer", "cyc:sleep", false, s.SleepMinutes <= 0 ? "Off" : s.SleepMinutes + " min"),
+            new("Sleep Timer", "cyc:sleep", false, s.SleepMinutes switch { 0 => "Off", IpodPrefs.SleepSong => "End of song", IpodPrefs.SleepAlbum => "End of album", var m => m + " min" }),
         ]);
         return rows;
     }

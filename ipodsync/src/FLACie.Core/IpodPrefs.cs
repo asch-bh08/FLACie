@@ -43,8 +43,10 @@ public sealed class IpodPrefs
     public HashSet<string> HiddenMenu { get; } = [];
     /// <summary>The desk look's props (iPod panel › Desk).</summary>
     public DeskOptions Desk { get; private set; } = new();
-    /// <summary>Which sleep-timer step is on (an index into <see cref="SleepMinutes"/>); not saved, a timer does not outlive the page.</summary>
-    public int SleepChoice { get; set; }
+    /// <summary>The sleep timer's end with the song or the album, where minutes are asked for.</summary>
+    public const int SleepSong = -1, SleepAlbum = -2;
+    /// <summary>The step of <see cref="SleepMinutes"/> a timer of this many minutes shows as: the first one long enough (the app can set others, 3t9).</summary>
+    public static int SleepStep(int minutes) => minutes <= 0 ? 0 : Array.FindIndex(SleepMinutes, m => m >= minutes) is >= 0 and var at ? at : SleepMinutes.Length - 1;
 
     /// <summary>Pick another iPod: its first colour is shown (as on the Android emulator).</summary>
     public void ChooseModel(string id) { Model = id; Color = 0; }

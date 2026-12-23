@@ -19,8 +19,7 @@ public static class IpodActions
             case "level": await player.SetLevelVolumeAsync(!player.LevelVolume); return true;
             case "fade": { var ch = FadeBetween.Choices.ToList(); await player.SetFadeSecsAsync(ch[(Math.Max(0, ch.IndexOf(player.FadeSecs)) + 1) % ch.Count]); return true; }
             case "sleep":
-                prefs.SleepChoice = player.SleepMode == SleepMode.Off ? 1 : (prefs.SleepChoice + 1) % IpodPrefs.SleepMinutes.Length;
-                if (prefs.SleepChoice == 0) await player.SetSleepAsync(SleepMode.Off); else await player.SetSleepAsync(SleepMode.Minutes, IpodPrefs.SleepMinutes[prefs.SleepChoice]);
+                await SleepAsync(SleepNow(player) is >= 0 and var on ? (IpodPrefs.SleepStep(on) + 1) % IpodPrefs.SleepMinutes.Length : 0, player);
                 return true;
             default:
                 if (!prefs.Cycle(name)) return false;
@@ -30,14 +29,19 @@ public static class IpodActions
     }
 
     /// <summary>The sleep timer set to one of its steps, straight from its list (Extras &gt; Sleep Timer).</summary>
-    public static async Task SleepAsync(int step, IpodPrefs prefs, PlayerState player)
+    public static async Task SleepAsync(int step, PlayerState player)
     {
-        prefs.SleepChoice = Math.Clamp(step, 0, IpodPrefs.SleepMinutes.Length - 1);
-        if (prefs.SleepChoice == 0) await player.SetSleepAsync(SleepMode.Off); else await player.SetSleepAsync(SleepMode.Minutes, IpodPrefs.SleepMinutes[prefs.SleepChoice]);
+        if (step < 0) { await player.SetSleepAsync(step == IpodPrefs.SleepSong ? SleepMode.EndOfTrack : SleepMode.EndOfAlbum); return; }
+        var minutes = IpodPrefs.SleepMinutes[Math.Min(step, IpodPrefs.SleepMinutes.Length - 1)];
+        if (minutes == 0) await player.SetSleepAsync(SleepMode.Off); else await player.SetSleepAsync(SleepMode.Minutes, minutes);
     }
+
+    /// <summary>The timer as the iPod's lists show it: the player's own, wherever it was set.</summary>
+    static int SleepNow(PlayerState player) => player.SleepMode switch
+    { SleepMode.Off => 0, SleepMode.EndOfTrack => IpodPrefs.SleepSong, SleepMode.EndOfAlbum => IpodPrefs.SleepAlbum, _ => IpodPrefs.SleepMinutes[IpodPrefs.SleepStep(player.SleepSetMinutes)] };
 
     /// <summary>The Playback / About figures the settings rows show.</summary>
     public static IpodPlayback Info(PlayerState player, IpodPrefs prefs, Library lib, int playlists) =>
-        new(player.Shuffle, player.Repeat, player.Speed, player.SleepMode == SleepMode.Off ? 0 : IpodPrefs.SleepMinutes[Math.Clamp(prefs.SleepChoice, 1, IpodPrefs.SleepMinutes.Length - 1)],
+        new(player.Shuffle, player.Repeat, player.Speed, SleepNow(player),
             player.FadeSecs, player.LevelVolume, lib.Songs.Count, playlists, RetroHost.Version, player.Dj is null ? null : player.DjOn);
 }

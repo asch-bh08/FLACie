@@ -112,6 +112,11 @@ await cli(async () => {
         await live('/albums'); const albums = await p.locator('main a[href^="/album/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))].slice(0, 4));
         for (const a of albums) { await live(a); await p.getByRole('button', { name: /^More for / }).first().click(); await p.getByRole('menuitem', { name: 'Add to playlist' }).first().click(); await p.getByRole('menuitem', { name: 'Add to Late Night Drive' }).click(); await p.waitForTimeout(400); }
       }
+      if (page === '/devices') {   // the only device here would be this one: a phone that plays, a tablet that is off, and where both were today (4e2)
+        await fetch(`${mock}/__sessions?on=1`); const was = (d) => fetch(`${base}/api/where`, { method: 'POST', headers: { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': mock, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'Phone', artist: 'Aurora Vale', durationMs: 180000, index: 0, ...d }) });
+        for (const [id, title, at] of [['s5', 'Paper 5', 30000], ['s7', 'Harbour 7', 95000]]) await was({ deviceId: 'tablet-9', device: 'Kitchen tablet', title, itemId: id, positionMs: at, paused: true, queue: [id], context: null });
+        for (const [id, title, at] of [['s3', 'Harbour 3', 41000], ['s4', 'Lantern 4', 65000], ['s6', 'Static 6', 61000]]) await was({ deviceId: 'phone-1', device: 'Pixel 8', title, itemId: id, positionMs: at, paused: false, queue: [id], context: 'Road trip' });
+      }
       if (page === '/favorites') {   // nobody has liked anything here: six songs of different albums, or the page shows none of what it is about (4e1)
         const ws = p.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 15000 }).catch(() => null); await p.goto('/songs'); await ws; await p.waitForTimeout(1200);
         const heart = p.locator('.track button[aria-label="Add to liked songs"]'); await heart.first().waitFor({ timeout: 20000 });

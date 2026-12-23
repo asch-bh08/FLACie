@@ -402,10 +402,12 @@ object PageTypes {
 /**
  * A Standard page of the one frame: the shared top bar (back top left unless the page is a tab root, the serif title, the account) over the
  * page's content. [nav] is null where a screen is still an overlay (the iPod theme): then only the content, with the screen's own header.
+ * [behind]: drawn under the header too (a page's big cover, 4e2).
  */
 @Composable
-fun FramePage(nav: PlayerNav?, title: String, content: @Composable () -> Unit) {
-    if (nav == null) { content(); return }
+fun FramePage(nav: PlayerNav?, title: String, behind: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    if (nav == null) { behind?.invoke(); content(); return }
+    behind?.invoke()
     // the header comes in first, then the page under it (the overhaul, 10 Dec: a page's content staggers in)
     val since = rememberEntrance()
     Column(Modifier.fillMaxSize()) {

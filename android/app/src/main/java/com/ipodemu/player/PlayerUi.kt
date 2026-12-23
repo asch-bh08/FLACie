@@ -2394,7 +2394,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             if (fullPage) {
                 DetailFullPage(d.kind, art, title, subtitle, info, tracks, nav, snap, userId, kindLabel, djKey, entrance, listLook, missing, missingBefore, recs, rows, userSongs.second.size)
             } else if (wide) {
-                if (d.kind == DetailKind.FAVORITES && look != null) PageCover(art, Color(look.colours.main), null)   // the room is there: the big cover behind both columns (4e0)
+                if (d.kind == DetailKind.FAVORITES && look != null) PageCover(art, Color(look.colours.main)) { 0 }   // the room is there: the big cover behind both columns (4e0)
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(DetailFit.sideWidth(this@BoxWithConstraints.maxWidth.value).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)

@@ -101,18 +101,17 @@ internal fun HomeCover(artKey: String?, list: LazyListState) {
 }
 
 /**
- * A list page's own cover behind its top, as Home's, and its colour running on down the page under the songs (Liked songs, 23 Dec, 4e0 4e1; the web's
- * .page-cover). [list]: the songs' list whose first item is the page's head, so the picture scrolls away with it; null where the head has a column of its own.
+ * A list page's own cover behind its top, as Home's, and its colour running on down the page under the songs (Liked songs and Devices, 23 Dec, 4e0 4e1 4e2; the web's
+ * .page-cover). [gone]: how far the page has scrolled, in px, so the picture goes away with it; null once its head is out of sight.
  */
 @Composable
-internal fun PageCover(artKey: String?, colour: Color, list: LazyListState?) {
+internal fun PageCover(artKey: String?, colour: Color, gone: () -> Int?) {
     if (artKey == null) return
     val dens = LocalDensity.current; val conf = LocalConfiguration.current
     val bar = WindowInsets.statusBars.getTop(dens)
     val page = Palette.bg
     val place: GraphicsLayerScope.() -> Unit = {
-        val gone = list != null && list.firstVisibleItemIndex > 0
-        translationY = -(bar + if (list == null || gone) 0 else list.firstVisibleItemScrollOffset).toFloat(); alpha = if (gone) 0f else 1f
+        val y = gone(); translationY = -(bar + (y ?: 0)).toFloat(); alpha = if (y == null) 0f else 1f
     }
     val glow = remember(colour) { Brush.verticalGradient(0f to colour.copy(alpha = .30f), .6f to colour.copy(alpha = .14f), 1f to colour.copy(alpha = 0f)) }
     Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height((conf.screenHeightDp * 1.3f).dp).graphicsLayer(place).background(glow))

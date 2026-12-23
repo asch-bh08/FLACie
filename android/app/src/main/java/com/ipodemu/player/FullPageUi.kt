@@ -198,7 +198,7 @@ internal fun FullPageScaffold(
         val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
         val state = rememberLazyListState()
         // Liked songs: the first song's cover behind the top, its colour down the page, and the small buttons on a ground with that colour in it (4e0, 4e1)
-        if (liked) PageCover(art, playFill, state)
+        if (liked) PageCover(art, playFill) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
         val box = if (liked && art != null) playFill.copy(alpha = .24f).compositeOver(Palette.bg.copy(alpha = .78f)) else null
         val header: @Composable () -> Unit = {
             Column {

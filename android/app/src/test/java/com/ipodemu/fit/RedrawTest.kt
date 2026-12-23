@@ -63,8 +63,8 @@ class RedrawTest {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val songs = library()
         val lists = (1..4).map { k -> app.userData.createPlaylist("List $k").also { l -> songs.drop(k * 11).take(60).forEach { app.userData.addToPlaylist(l.id, it.path) } } }
-        Composer.setTracer(counter)
-        try { ActivityScenario.launch(MainActivity::class.java).use {
+        Composer.setTracer(counter)   // (there is no way to take it off again: it is asleep unless [count] is running)
+        ActivityScenario.launch(MainActivity::class.java).use {
             rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }
             rule.waitForIdle()
             val pages = listOf("home" to Screen.Home, "library" to Screen.Library, "songs" to Screen.Lib(LibKind.SONGS), "albums" to Screen.Lib(LibKind.ALBUMS),
@@ -82,7 +82,7 @@ class RedrawTest {
                 val scrolled = count { repeat(4) { rule.onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(width - 30f, height * .75f), Offset(width - 30f, height * .35f), 200) }; rule.mainClock.advanceTimeBy(800); rule.waitForIdle() } }
                 println("redraw $name, scrolled: ${scrolled.total()}\n${scrolled.top(30)}")
             }
-        } } finally { Composer.setTracer(null) }
+        }
     }
 
     /** 600 songs on 50 albums by 25 artists. */

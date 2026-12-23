@@ -54,6 +54,22 @@ it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server 
 - The last two were sent whole at every start of the phone app. Now they carry a mark of what is in them: the phone is told "still the same" and is sent, reads and
   draws nothing; a new one is sent packed.
 
+## Web, what you do on a phone, 23 Dec (3y8)
+`every-page.mjs --sizes phone --part actions` on the NUC (no graphics card), 13,000 songs, from the press to what it is for. The middle of 3 to 5 presses in one round.
+
+| Action | 16 Dec | 23 Dec |
+|---|---|---|
+| Open Now Playing | 843 ms | **141 ms** |
+| Go to Library, its own top on the screen | 555 ms | **231 ms** |
+| Type a search, last letter to results | 202 ms | **108 ms** |
+| Tap a song to sound | 210 ms | **148 ms** |
+| Open an album | 138 ms | 129 ms |
+| Open a song's menu | 36 ms | 35 ms |
+| Next to sound | 115 ms | 144 ms: slower, one round |
+| Go to Settings, its own top on the screen | 111 ms | 233 ms: slower |
+
+- "Go to" used to be timed to the new address, which comes while the old page is still on the screen. It now waits for the new page's own top; Library and Settings above are timed that way.
+
 ## Web, later on 22 Dec: what was slower (3g1, 3u5)
 The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Compare the columns, not the numbers above: another machine.
 

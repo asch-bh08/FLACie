@@ -12,7 +12,7 @@ permissions:
 concurrency: { group: "scroll-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   web:
-    if: contains(github.event.head_commit.message, '\nweb ') || contains(github.event.head_commit.message, '\nonly web')
+    if: contains(github.event.head_commit.message, 'web --pages')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

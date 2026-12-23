@@ -8,7 +8,7 @@ import org.junit.Test
 /** Queue item 0z, option C (owner, 13 Dec): the big-cover page with a sticky bar, and its one button set. */
 class FullPageTest {
     @Test fun theOneButtonSetIsFourShapes() {
-        assertEquals(56f, FullPage.PLAY); assertEquals(40f, FullPage.BOX); assertTrue(FullPage.ROUND >= 48f)
+        assertEquals(60f, FullPage.PLAY); assertTrue(FullPage.disc(FullPage.heroCover(320f)) >= 48f); assertEquals(40f, FullPage.BOX); assertTrue(FullPage.ROUND >= 48f)
         assertEquals(48f, FullPage.ROUND)
         assertEquals(32f, FullPage.CHIP_H)
         assertEquals(24f, FullPage.ROW_ICON); assertEquals(48f, FullPage.ROW_TAP)

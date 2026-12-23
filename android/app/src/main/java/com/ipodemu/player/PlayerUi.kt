@@ -2521,7 +2521,7 @@ private fun DetailFullPage(
     // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
     val artistName = remember(tracks, kind) { if (kind == DetailKind.ALBUM) tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
     FullPageScaffold(
-        art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) },
+        art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), rememberPagePlay(tracks, title, djKey, snap),
         // an album's cover, and a playlist's (its four-cover square or its one cover), land the cover flying in from the card that opened them (3c8)
         actions, more, round = kind == DetailKind.ARTIST, liked = kind == DetailKind.FAVORITES, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
         band = bandCovers(kind, art, tracks, listLook), roomier = kind == DetailKind.ALBUM || isList,
@@ -2755,11 +2755,15 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         val big = FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat()) && kind != "Artist" && kind != "Liked songs"
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
+        // the cover is Play, as on the upright page (4e9)
+        val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
+        PlayCover(Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap)) {
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.62f, (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
         // Liked songs has the heart for a cover, never other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0; the web's .liked-cover)
         else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedHeart(Modifier.fillMaxSize()) }
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(if (big) .86f else .7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
+        }
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, big), maxLines = 3)
             // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
@@ -2768,12 +2772,10 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
             KindFacts(kind, line2, Modifier.padding(top = 2.dp), size = 13f, upper = false, maxLines = 2)
         }
-        // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings). Icons only, in one row with
-        // Share (owner, 28 Nov: "…"), Play the widest; as the web's album, artist and genre pages
-        if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconMain(Glyph.PLAY, "Play", Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) }, Modifier.weight(1.6f), iconSize = 30.dp)
-            IconMain(Glyph.SHUFFLE, "Shuffle", Color(cols.tone), Color(cols.toneFg), { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
-            if (kind in SLOT_ROW_KINDS) IconMain(Glyph.SHARE, "Share", Color(cols.tone), Color(cols.toneFg), { if (kind == "Playlist" && playlistId != null) app.ui.sharingPlaylist = playlistId else shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
+        // Shuffle and Share as quiet icons under the name (4e9); Shuffle is shuffled, whatever the shuffle switch was
+        if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4).offset(x = (-13).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            BoxButton(Glyph.SHUFFLE, "Shuffle", { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
+            if (kind in SLOT_ROW_KINDS) BoxButton(Glyph.SHARE, "Share", { shareSongs(app, "playlist", title, tracks) })
         }
         // what is not obvious keeps its words, on its own row (an album's Keep offline)
         if (tracks.isNotEmpty() && kind == "Album") Row(Modifier.fillMaxWidth().entranceRise(since, 5)) { KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f)) }
@@ -2879,26 +2881,25 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             val wide = cardW >= 520.dp
             // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
             val big = isList && FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())   // a tablet (4a4)
-            val side = when { big -> minOf(cardW, 240.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
+            val side = when { big -> minOf(cardW - FullPage.PLAY_EDGE.dp, 240.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW - FullPage.PLAY_EDGE.dp, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
             // Shuffle alone (Favourites) is a whole row across the card under the cover, not a slot in the name's column (owner, 4 Dec)
             val onlyShuffle = !isList && !(playlistId != null && djKey != null && app.player.djAvailable)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { tracks.mapNotNull { it.artKey }.distinct().take(4) }
+                val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
+                PlayCover(Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
                 if (kind == "Liked songs") LikedHeart(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
                 else if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
                     }
                 } else ArtImage(art, Modifier.size(side).coverShadow(12.dp, 14.dp), corner = 16.dp)
+                }
                 Column(Modifier.widthIn(min = 150.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KitTxt(title, KitStyle.BODY, ipod = if (big) (if (title.length > 24) 24f else 32f) else if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
                     KindFacts(kind, "")
-                    if (tracks.isNotEmpty()) {
-                        IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) },
-                            Modifier.fillMaxWidth().then(if (wide) Modifier.widthIn(max = 360.dp) else Modifier), iconSize = 26.dp)
-                    }
                 }
             }
             // the quieter buttons across the whole card, each with its word under it (owner, 6 Dec: "…"); the Download one opens the download options

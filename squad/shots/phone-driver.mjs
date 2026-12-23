@@ -287,7 +287,7 @@ const go = {
     }
     console.log(ok ? 'liked-page: all passed' : 'liked-page: FAILED'); process.exit(ok ? 0 : 1);
   },
-  // the top of an album, an artist and a playlist. 4a6: Shuffle, Share and More small at the left, a long Play in the rest of the row. 4a4, 4a5: where the
+  // the top of an album, an artist and a playlist. 4e9: the cover is Play; Shuffle, Share and More are icons under the name. 4a4, 4a5: where the
   // window is wide the header is bigger, the covers lie across the top, and the first song starts no lower (MEASURE lines, compared with a run before).
   // Playlists of one, two and several albums and one with a very long name, on five screens
   'long-play': async () => {
@@ -309,13 +309,17 @@ const go = {
         const name = u.find((x) => label(x).startsWith(title.split(',')[0]) && x.y1 < h * .6), first = u.filter((x) => /^More options for /.test(label(x))).sort((a, b) => a.y1 - b.y1)[0];
         console.log(`MEASURE ${slug}: screen ${dp(w)}x${dp(h)} dp; name ${name ? `${dp(name.x1)},${dp(name.y1)} ${dp(name.w)}x${dp(name.h)}` : 'not found'}; first song ${first ? dp(first.y1) : 'not on the screen'}`);
         check(`${page}, ${what}: the name is on the screen, inside it`, !!name && name.x1 >= 0 && name.x2 <= w, name ? `${dp(name.x1)}-${dp(name.x2)} of ${dp(w)}` : title);
-        const at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.filter((x) => /^Play$/.test(label(x)) && more && Math.abs(x.cy - more.cy) < 30 * px).sort((a, b) => b.w - a.w)[0], small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
+        const at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.find((x) => /^Play$/.test(label(x)) && x.w > 44 * px && x.cy < h * .6), small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
         // on its side the header is a column beside the songs with buttons of its own: there Play is whole on the first screen (under a cover of nearly the full height it was below it, 23 Dec)
         if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen'); }
         else {
-          const room = more ? w - more.x2 : 0, says = play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${play.x1}-${play.x2} of ${w}, small ${small.map((x) => dp(x.w)).join(',')}` : 'no Play in the row of More';
-          check(`${page}, ${what}: a long Play in one row with the small ones`, !!play && play.w >= Math.min(room * 0.7, 350 * px) && play.x2 <= w && play.x1 >= more.x2, says);
-          check(`${page}, ${what}: the small ones stay small and whole`, small.length >= 2 && small.every((x) => x.x1 >= 0 && x.w <= 64 * px && x.x2 <= (play?.x1 ?? w) + 2), says);
+          const says = `${play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${dp(play.x1)},${dp(play.y1)}` : 'no Play'}, small ${small.map((x) => `${dp(x.w)} at ${dp(x.x1)},${dp(x.y1)}`).join('; ')}`;
+          // 4e9: Play is round on the corner of the cover, left of the name, and clear of the first song
+          check(`${page}, ${what}: a round Play on the cover, left of the name, clear of the songs`, !!play && Math.abs(play.w - play.h) <= 2 && dp(play.w) >= 48 && !!name && play.x2 <= name.x1 + 1 && (!first || play.y2 <= first.y1), says);
+          check(`${page}, ${what}: three icons in one row under the name, whole`, small.length >= 2 && small.every((x) => dp(x.w) >= 47 && x.x2 <= w && Math.abs(x.cy - small[0].cy) < 4) && small[0].y1 >= (name?.y2 ?? 0) - 2, says);
+          // a tap on the far corner of the cover plays, the next pauses
+          if (what === '412 dp' && play) { const side = 150 * px, x = Math.round(play.x2 - 13 * px - side + 20 * px), y = Math.round(play.y2 - 13 * px - side + 20 * px), now = (w0) => waitUi((n) => n.some((q) => label(q) === w0 && Math.abs(q.cx - play.cx) < 20 * px && Math.abs(q.cy - play.cy) < 20 * px), 12000, 700);
+            sh(`input tap ${x} ${y}`); check(`${page}: a tap on the cover plays, and it says Pause`, await now('Pause')); pic(`${page}-on`); sh(`input tap ${x} ${y}`); check(`${page}: the next one pauses`, await now('Play')); }
           const back = at(/^Back$/); check(`${page}, ${what}: nothing stands on Back`, !!back && [name, play, ...small].filter(Boolean).every((x) => x.x1 >= back.x2 || x.y1 >= back.y2), back ? `Back to ${dp(back.x2)},${dp(back.y2)}` : 'no Back');
         }
         if (what !== '412 dp') await reset();

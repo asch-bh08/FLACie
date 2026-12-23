@@ -21,8 +21,8 @@ class WideHeaderTest {
     }
 
     @Test fun theBiggerHeaderIsNoHigherThanTheCompactOne() {
-        // (both without the status bar: the room on top, the cover, what is under it)
-        assertTrue(FullPage.BIG_TOP + FullPage.BIG_COVER + 4f <= FullPage.headerHeight(720f))
+        // (without the status bar: the room on top, the cover, what is under it; 244 dp is where the songs started before the cover was Play, 4e9)
+        assertTrue(FullPage.BIG_TOP + FullPage.BIG_COVER + FullPage.PLAY_EDGE + FullPage.HEAD_AIR <= 244f); assertTrue(FullPage.headerHeight(720f) <= 244f)
         assertTrue(FullPage.BIG_COVER > FullPage.heroCover(720f))
     }
 

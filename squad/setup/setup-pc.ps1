@@ -130,7 +130,7 @@ foreach ($g in Find-Exe 'git.exe' @("$env:ProgramFiles\Git\cmd\git.exe", "$tools
   if ((Test-Path $b) -and "$(& $g --version)" -match '(\d+)\.(\d+)' -and ([int]$Matches[1] -gt 2 -or [int]$Matches[2] -ge 34)) { $git = $g; $bash = $b; break }
 }
 if ($git) { Say "using $git" } else {
-  Assert-Room $tools 1 'Git'; $u = Get-Asset 'git-for-windows/git' '^PortableGit-.*-64-bit\.7z\.exe$'; if (-not $u) { Stop-Setup 'could not find Git to download' }
+  Assert-Room $tools 1 'Git'; $u = Get-Asset 'git-for-windows/git' '^PortableGit-.*-64-bit\.7z\.exe$'; if (-not $u) { Stop-Setup 'could not find Git to download. Is the internet on?' }
   Get-File $u "$tools\dl\git.7z.exe"; $p = Start-Process "$tools\dl\git.7z.exe" -ArgumentList '-y', "-o$tools\git" -Wait -PassThru -WindowStyle Hidden
   $git = "$tools\git\cmd\git.exe"; $bash = "$tools\git\bin\bash.exe"; if (-not (Test-Path $git)) { Stop-Setup "Git did not unpack (code $($p.ExitCode))" }
   Remove-Item "$tools\dl\git.7z.exe" -Force -ErrorAction SilentlyContinue; Say "put in $tools\git"
@@ -145,8 +145,13 @@ if ((Test-Path $repo) -and -not (Test-Ours $repo) -and (Get-ChildItem $repo -For
 if ((Test-Path $wt) -and (Get-ChildItem $wt -Force -Filter 'squad-a*' | Where-Object { -not (Test-Ours $_.FullName) })) { Say "$wt has older projects: they stay as they are"; $wt = 'C:\wt-squad' }
 if (-not (Test-Ours $repo)) {
   Assert-Room 'C:' 8 'The code, with what is built from it'
-  & $git clone -q -c core.longpaths=true --branch $MAIN $URL $repo; if ($LASTEXITCODE -ne 0) { Stop-Setup 'the code did not download. Is the internet on?' }
-  & $git -C $repo config flacie.squad yes; Say "cloned to $repo"
+  # made under another name and marked before it gets its own: cut off halfway, it was taken for an older project the next time
+  $part = "$repo.setup-part"; if (Test-Path $part) { Remove-Item $part -Recurse -Force }   # (only ever this setup's own half-done download)
+  & $git clone -q -c core.longpaths=true --branch $MAIN $URL $part; if ($LASTEXITCODE -ne 0) { Stop-Setup 'the code did not download. Is the internet on?' }
+  & $git -C $part config flacie.squad yes
+  if (Test-Path $repo) { Remove-Item $repo -Force -ErrorAction SilentlyContinue }   # an empty folder (one with anything in it was left alone above)
+  Rename-Item $part (Split-Path -Leaf $repo); if (-not (Test-Ours $repo)) { Stop-Setup "the code could not get its folder $repo" }
+  Say "cloned to $repo"
 } else {
   & $git -C $repo fetch -q; & $git -C $repo merge -q --ff-only '@{u}'
   if ($LASTEXITCODE -eq 0) { Say 'up to date' } else { Later 'the code here could not be brought up to date by itself; the setup goes on with what is here' }
@@ -163,7 +168,7 @@ Step 'Node 24'
 $node = Find-Exe 'node.exe' @("$env:ProgramFiles\nodejs\node.exe", "$tools\node\node.exe") | Where-Object { "$(& $_ -v)" -match '^v(\d+)' -and [int]$Matches[1] -ge 24 -and (Test-Path (Join-Path (Split-Path $_) 'npm.cmd')) } | Select-Object -First 1
 if ($node) { Say "using $node" } else {
   Assert-Room $tools 1 'Node'; $sums = "$(& curl.exe -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt)"
-  if ($sums -notmatch '([0-9a-f]{64})\s+(node-v24[\d.]+-win-x64\.zip)') { Stop-Setup 'could not find Node 24 to download' }
+  if ($sums -notmatch '([0-9a-f]{64})\s+(node-v24[\d.]+-win-x64\.zip)') { Stop-Setup 'could not find Node 24 to download. Is the internet on?' }
   $sha = $Matches[1]; Get-File "https://nodejs.org/dist/latest-v24.x/$($Matches[2])" "$tools\dl\node.zip"
   if ((Get-FileHash "$tools\dl\node.zip" -Algorithm SHA256).Hash -ne $sha) { Stop-Setup 'the Node download was damaged; run the setup again' }
   Expand-Into "$tools\dl\node.zip" "$tools\node" -Inner; $node = "$tools\node\node.exe"; Say "put in $tools\node"
@@ -195,7 +200,7 @@ if ($py) { Say "using $py" } else {   # (one without Pillow is not added to: tha
 Step 'GitHub''s own tool'
 $gh = Find-Exe 'gh.exe' @("$env:ProgramFiles\GitHub CLI\gh.exe", "$tools\gh\bin\gh.exe") | Select-Object -First 1
 if ($gh) { Say "using $gh" } else {
-  $u = Get-Asset 'cli/cli' '_windows_amd64\.zip$'; if (-not $u) { Stop-Setup 'could not find the GitHub tool to download' }
+  $u = Get-Asset 'cli/cli' '_windows_amd64\.zip$'; if (-not $u) { Stop-Setup 'could not find the GitHub tool to download. Is the internet on?' }
   Get-File $u "$tools\dl\gh.zip"; Expand-Into "$tools\dl\gh.zip" "$tools\gh"; $gh = "$tools\gh\bin\gh.exe"; Say "put in $tools\gh"
 }
 

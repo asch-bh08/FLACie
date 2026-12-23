@@ -1,5 +1,6 @@
 # The PC setup from nothing, on GitHub's Windows machines, with a made-up bundle (no real token, key or sign-in).
 # "zero": the machine's own tools are hidden first. "old": they are there, with an old project and an old emulator that must stay as they were.
+# "hard": unpacked in a long folder name with spaces and signs, first opened without internet, then after a download that was cut off halfway.
 name: PC setup
 
 on:
@@ -14,7 +15,7 @@ jobs:
     name: "${{ matrix.kind }}"
     runs-on: windows-latest
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { kind: [zero, old] } }
+    strategy: { fail-fast: false, matrix: { kind: [zero, old, hard] } }
     defaults: { run: { shell: powershell } }
     env: { KIND: "${{ matrix.kind }}", ANDROID_HOME: "", ANDROID_SDK_ROOT: "", ANDROID_NDK_HOME: "", JAVA_HOME: "" }
     steps:
@@ -33,6 +34,17 @@ jobs:
           git -C C:\fake\repo init -q; git -C C:\fake\repo config user.name Test; git -C C:\fake\repo config user.email test@example.com
           powershell -NoProfile -ExecutionPolicy Bypass -File squad\setup\make-bundle.ps1 test-pc -Hand $h -Repo C:\fake\repo -Key C:\fake\debug.keystore
           if ($LASTEXITCODE) { exit 1 }; Expand-Archive "$h\bundles\FLACie-setup-test-pc.zip" C:\unzipped
+          # setup.cmd is started from here, with whatever folder it was unpacked in
+          $dir = 'C:\unzipped\FLACie-setup-test-pc'
+          if ($env:KIND -eq 'hard') { $long = "C:\My downloads & things (1), $('a very long folder name ' * 3)end"; Rename-Item C:\unzipped $long; $dir = "$long\FLACie-setup-test-pc" }
+          "@call `"$dir\setup.cmd`" -NoSignIn -Branch $($env:GITHUB_REF -replace '^refs/heads/', '') < nul" | Set-Content C:\fake\open.cmd -Encoding ascii
+      - name: Without internet, and with a download that was cut off
+        if: matrix.kind == 'hard'
+        run: |
+          $env:HTTPS_PROXY = $env:HTTP_PROXY = $env:ALL_PROXY = 'http://127.0.0.1:9'   # nothing answers there
+          cmd /c C:\fake\open.cmd; $log = Get-Content C:\FLACie-handoff\setup.log -Raw
+          if ($log -notmatch 'STOPPED: .*Is the internet on\?' -or $log -match '(?m)^READY' -or (Test-Path C:\FLACie)) { Write-Host '::error title=setup::without internet it must stop, say so and leave no half folder'; exit 1 }
+          New-Item -ItemType Directory -Force C:\FLACie.setup-part\.git | Out-Null; 'half' | Set-Content C:\FLACie.setup-part\.git\HEAD; New-Item -ItemType Directory C:\FLACie | Out-Null; exit 0
       - name: An older project and emulator that must not change
         if: matrix.kind == 'old'
         run: |
@@ -43,8 +55,7 @@ jobs:
         run: |
           if ($env:KIND -eq 'zero') { foreach ($d in 'Git', 'nodejs', 'dotnet', 'Eclipse Adoptium', 'Java', 'Microsoft', 'Android', 'GitHub CLI') { if (Test-Path "$env:ProgramFiles\$d") { Rename-Item "$env:ProgramFiles\$d" "$d.hidden" -ErrorAction Continue } }; $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0" }
           $env:PATHEXT = '.COM;.EXE;.BAT;.CMD'
-          $b = $env:GITHUB_REF -replace '^refs/heads/', ''
-          cmd /c "C:\unzipped\FLACie-setup-test-pc\setup.cmd -NoSignIn -Branch $b < nul"
+          cmd /c C:\fake\open.cmd
           $log = Get-Content C:\FLACie-handoff\setup.log -Raw; if ($log -notmatch '(?m)^READY') { Write-Host '::error title=setup::did not reach READY'; exit 1 }; exit 0
       - name: What is there now
         run: |
@@ -60,7 +71,11 @@ jobs:
           $avds = @(cmd /v:on /c "call C:\FLACie-handoff\env.cmd & !ANDROID_HOME!\emulator\emulator.exe -list-avds") -match '^squad_phone_'
           Check "the emulators are made ($($avds -join ', '))" ($avds.Count -eq $pc.phoneSlots)
           Check 'the browser is there' ([bool](cmd /v:on /c "call C:\FLACie-handoff\env.cmd & dir /b !PLAYWRIGHT_BROWSERS_PATH!" | Select-String chromium))
-          Check 'heavy.ps1 runs a command with quotes' ("$(powershell -NoProfile -ExecutionPolicy Bypass -File C:\FLACie-handoff\heavy.ps1 -Dir C:\fake -Lane main -Cmd 'echo \"a b\"')" -match '"a b"|old heavy')
+          Check 'heavy.ps1 runs a command with quotes' ("$(powershell -NoProfile -ExecutionPolicy Bypass -File C:\FLACie-handoff\heavy.ps1 -Dir C:\fake -Lane main -Cmd 'echo \"a b\"')" -match '"a b"')
+          $p = "$(powershell -NoProfile -ExecutionPolicy Bypass -File C:\FLACie-handoff\heavy.ps1 -Dir C:\fake -Lane phone -Cmd 'echo slot %FLACIE_SLOT% %FLACIE_AVD%')"
+          Check 'heavy.ps1 is the repo''s own and gives a phone job its emulator' ($p -match 'slot 1 squad_phone_1' -and $p -notmatch 'old heavy')
+          Check 'both scripts and the beta lock are in the repo it follows' (-not ('heavy.ps1', 'ship-beta.ps1', 'beta-lock.ps1' | Where-Object { -not (Test-Path "$repo/squad/setup/handoff/$_") }))
+          if ($env:KIND -eq 'hard') { Check 'the cut-off download was started again in its own place' ($repo -eq 'C:/FLACie' -and -not (Test-Path C:\FLACie.setup-part) -and -not (Test-Path C:\FLACie-squad)) }
           $h = @(cmd /c "call C:\FLACie-handoff\env.cmd & git -C $repo config --local --get-all credential.helper"); Check "only the GitHub tool signs git in ($($h -join ' | '))" ($h.Count -eq 2 -and $h[0] -eq '' -and $h[1] -match 'gh\.exe')
           Check 'private notes are not seen by git' (-not (cmd /c "call C:\FLACie-handoff\env.cmd & git -C $repo status --porcelain"))
           if ($env:KIND -eq 'old') {
@@ -72,6 +87,6 @@ jobs:
       - name: Again, which must change nothing
         run: |
           $sw = [Diagnostics.Stopwatch]::StartNew(); $before = Get-Content C:\FLACie-handoff\pc.json -Raw
-          cmd /c "C:\unzipped\FLACie-setup-test-pc\setup.cmd -NoSignIn -Branch $($env:GITHUB_REF -replace '^refs/heads/', '') < nul"
+          cmd /c C:\fake\open.cmd
           "$([int]$sw.Elapsed.TotalSeconds) s"; $n = ([regex]::Matches((Get-Content C:\FLACie-handoff\setup.log -Raw), '(?m)^READY')).Count
           if ($n -lt 2 -or (Get-Content C:\FLACie-handoff\pc.json -Raw) -ne $before -or @(cmd /c "call C:\FLACie-handoff\env.cmd & git -C $(($before | ConvertFrom-Json).repo) config --local --get-all credential.helper").Count -ne 2) { Write-Host "::error title=setup::the second run ($n)"; exit 1 }

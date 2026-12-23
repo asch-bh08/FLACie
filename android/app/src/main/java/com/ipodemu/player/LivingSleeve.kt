@@ -1707,7 +1707,7 @@ private fun LyricsSyncButton(word: String, description: String, held: Boolean = 
         touch.interactions.collectLatest { i ->
             if (i is androidx.compose.foundation.interaction.PressInteraction.Press) {
                 many = false; kotlinx.coroutines.delay(450); many = true
-                while (true) { press(); kotlinx.coroutines.delay(110) }
+                repeat(200) { press(); kotlinx.coroutines.delay(110) }   // from one end of the nudge to the other: more than that does nothing
             } else if (i is androidx.compose.foundation.interaction.PressInteraction.Cancel) many = false   // no click comes after this one
         }
     }

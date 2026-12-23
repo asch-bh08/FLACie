@@ -95,6 +95,29 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
             return new(this, at, lead, onMeta);
         }
     }
+    /// <summary>The listener's line dropped and is back (2c9, 23 Dec): on from second [from] of this recording, where their sound stopped, or from the last
+    /// [LiveEdge.KeepSecs] when they missed more than that. The station isn't asked again, so it doesn't matter whether it answers just now. Null when this kind of
+    /// sound can't be begun there.</summary>
+    public Reader? Rejoin(Action<string, double> onMeta, double from)
+    {
+        lock (gate)
+        {
+            if (done || sound.Count == 0) return null;
+            var at = Math.Clamp((long)(Math.Max(from, end / perSec - LiveEdge.KeepSecs) * perSec), sound[0].At, end); var lead = head;
+            if (ogg is not null) { if (ogg.From(at) is not { } o) return null; (at, lead) = o; }
+            else if (head.Length > 0) at = Math.Max(44, at - (at - 44) % 4);
+            else
+            {
+                // a whole frame is looked for from a little before the place (there may be nothing after it yet): at most a third of a second is heard twice
+                var b = Math.Max(sound[0].At, at - 6000);
+                if (LiveEdge.FrameFrom(Slice(b, 16384)) is >= 0 and var skip) at = b + skip; else return null;
+            }
+            seen++; var r = new Reader(this, at, lead, onMeta);
+            // what is on air was named before this place
+            if (at > 0 && metas.FindLastIndex(m => m.At < at) is >= 0 and var i) onMeta(metas[i].Meta, 0);
+            return r;
+        }
+    }
     byte[] Slice(long at, int n)
     {
         var o = new MemoryStream();
@@ -149,8 +172,10 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
+    /// <summary>How long a station is taken in after its listener's line went, for them to come back to (a tunnel, Wi-Fi to mobile data).</summary>
+    public static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
     /// <summary>Nobody is listening, and nobody will come back to it.</summary>
-    public bool Unwanted(DateTime now) { lock (gate) return seen <= 0 && now - Idle > (LeftAt is null ? TimeSpan.FromSeconds(3) : TimeSpan.FromMinutes(20)); }
+    public bool Unwanted(DateTime now) { lock (gate) return seen <= 0 && now - Idle > (LeftAt is null ? Grace : TimeSpan.FromMinutes(20)); }
 }
 
 /// <summary>

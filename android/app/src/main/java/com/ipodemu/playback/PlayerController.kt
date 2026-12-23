@@ -83,7 +83,7 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
             ServerUrl.under(uriStr, plexUrl) -> http.setRequestProperty("X-Plex-Token", prefs.plexToken)
             ServerUrl.under(uriStr, moverUrl) -> http.setRequestProperty("X-Api-Key", prefs.fileMoverApiKey)
         }
-        if (!jellyfin) return http.open(dataSpec)
+        if (!jellyfin) return http.open(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs).let { if (it == uriStr) dataSpec else dataSpec.buildUpon().setUri(it).build() })
         return com.ipodemu.library.JellyfinNet.gate.withPermitBlocking(priority, "stream", { e ->
             (e as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         }) { http.open(dataSpec) }
@@ -1108,7 +1108,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // looked at once the change is complete: this runs inside setMediaItems, before play() puts in the shuffle order, and the player's own
                 // order then often looked nearly over, so Autoplay added its songs to a playlist that had just started (owner, 6 Nov)
                 handler.post { checkQueueLow() }
-                (mediaItem?.localConfiguration?.tag as? Track)?.let { StreamSupport.live = LiveRadio.isLive(it); if (!LiveRadio.isLive(it)) playedAt[com.ipodemu.library.matchKey(it.title, it.artist)] = System.currentTimeMillis()
+                (mediaItem?.localConfiguration?.tag as? Track)?.let { StreamSupport.live = LiveRadio.isLive(it); if (it.path != livePosOf) StreamSupport.liveAtMs = 0L; if (!LiveRadio.isLive(it)) playedAt[com.ipodemu.library.matchKey(it.title, it.artist)] = System.currentTimeMillis()
                     startedItem(it); if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) breakStarted(it)
                     // a station read ahead is ready already, so no READY comes to start asking what is on
                     if (LiveRadio.isLive(it)) handler.post(onAirPoll) }
@@ -1935,13 +1935,33 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     // ---- live radio (owner, 13 Dec: "…") ---------------------------------------
-    // A station never cuts out: a drop, an end or 8 s with no sound opens the same station afresh after 1, 2, 4, then 8 s, for ever ([LiveReconnect]).
+    // A station never cuts out: a drop, an end or a line with nothing more coming opens the same station again, at once and then every few seconds, for ever ([LiveReconnect]),
+    // from the second it was heard to (the server keeps the station coming in meanwhile).
     // Play after a pause joins the station where it is now (as a radio does, the same on every device), not where it was paused. No seeking.
 
     /** The playing item is a live station. */
     val liveNow: Boolean get() = current?.let(LiveRadio::isLive) == true
     private val liveRetry = LiveReconnect()
     private var liveRejoin: Runnable? = null
+    // how much sound this connection has brought, when more last came, and how far it was heard: for a line that is dead without saying so (2c9)
+    private var liveHeard = false
+    private var liveCame = 0L
+    private var liveCameAt = 0L
+    private var livePosMs = 0L
+    private var livePosOf: String? = null
+    private val liveWatch = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            if (!liveNow || !exo.playWhenReady) return
+            handler.postDelayed(this, 500L)
+            if (exo.playbackState != Player.STATE_READY && exo.playbackState != Player.STATE_BUFFERING) return
+            val now = android.os.SystemClock.elapsedRealtime(); val pos = exo.currentPosition; val came = exo.bufferedPosition
+            if (livePosOf != current?.path) { livePosOf = current?.path; livePosMs = 0L; liveHeard = false; liveCame = 0L; liveCameAt = now }
+            if (pos > 500 && exo.playbackState == Player.STATE_READY) { livePosMs = pos; liveHeard = true }
+            if (came != liveCame) { liveCame = came; liveCameAt = now }
+            if (liveRejoin == null && LiveReconnect.dead(liveHeard, liveCame > 0, now - liveCameAt, came - pos)) liveReconnect("nothing more comes")
+        }
+    }
     private var liveBufferingSince = -1L
     private val liveStall = object : Runnable {
         override fun run() {
@@ -2119,7 +2139,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private fun liveState(state: Int) {
         if (!liveNow) { liveBufferingSince = -1L; handler.removeCallbacks(liveStall); return }
         when (state) {
-            Player.STATE_READY -> { liveRetry.playing(); liveServerFails = 0; liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
+            Player.STATE_READY -> { liveRetry.playing(); liveServerFails = 0; handler.post(liveWatch); liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
             Player.STATE_BUFFERING -> if (exo.playWhenReady) {
                 if (liveBufferingSince < 0) liveBufferingSince = android.os.SystemClock.elapsedRealtime()
                 handler.removeCallbacks(liveStall); handler.postDelayed(liveStall, 1_000L)
@@ -2130,19 +2150,32 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private var liveServerFails = 0
+    private var liveFailedAt = 0L
+    /** The station as played through the server, while its own address stands in for it. */
+    private var liveServer: Track? = null
+    private fun liveSwap(from: Track, to: Track) {
+        val idx = exo.currentMediaItemIndex
+        queue = queue.map { if (it.path == from.path) to else it }; queueRev++; liveServerFails = 0
+        exo.replaceMediaItem(idx, item(to))
+    }
     private fun liveError(error: androidx.media3.common.PlaybackException) {
         val t = current ?: return
         val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
         // the station's own address, when the phone has it: at once if the server forgot the station (it restarted and nobody listed it since),
-        // after two tries in a row if the server can't be reached or fails (owner, 13 Dec: "…")
+        // after a few tries in a row if the server can't be reached or fails (owner, 13 Dec: "…")
         if (LiveRadio.idOf(t.path) != null) {
+            val now = android.os.SystemClock.elapsedRealtime()
             liveServerFails = if (code == 0 || code >= 500) liveServerFails + 1 else 0
-            if (code == 404 || liveServerFails >= 2) LiveRadio.stationOf(t)?.let { st ->
-                val own = LiveRadio.asTrack(st); val idx = exo.currentMediaItemIndex
+            if (liveServerFails <= 1) liveFailedAt = now
+            if (code == 404 || LiveReconnect.ownAddress(liveServerFails, now - liveFailedAt, netWatch.online)) LiveRadio.stationOf(t)?.let { st ->
+                val own = LiveRadio.asTrack(st)
                 Diag.add("radio", "\"${st.name}\" ${if (code == 404) "not known to the server" else "the server didn't answer"}: its own address")
-                queue = queue.map { if (it.path == t.path) own else it }; queueRev++; liveServerFails = 0
-                exo.replaceMediaItem(idx, item(own))
+                liveServer = if (code == 404) null else t
+                liveSwap(t, own)
             }
+        } else liveServer?.let { s ->
+            // its own address dropped too: the server's again, with the song names and the ad breaks (before, it stayed without them until the station was picked again)
+            if (LiveRadio.idOf(s.path)?.let { LiveRadio.known[it]?.url } == t.path) { Diag.add("radio", "\"${s.title}\" through the server again"); liveServer = null; liveSwap(t, s) }
         }
         liveReconnect("${error.errorCodeName}${if (code > 0) " http $code" else ""}")
     }
@@ -2151,16 +2184,18 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private fun liveReconnect(why: String, index: Int = exo.currentMediaItemIndex) {
         val path = trackAt(index)?.path ?: return
         val wait = liveRetry.failed()
-        Diag.add("radio", "\"${trackAt(index)?.title}\" $why: again in ${wait / 1000} s")
+        Diag.add("radio", "\"${trackAt(index)?.title}\" $why: again in $wait ms")
         liveRejoin?.let(handler::removeCallbacks)
-        val r = Runnable { if (exo.currentMediaItemIndex == index && trackAt(index)?.path == path) rejoinLive(index) }
+        val r = Runnable { liveRejoin = null; if (exo.currentMediaItemIndex == index && trackAt(index)?.path == path) rejoinLive(index, if (livePosOf == path) livePosMs else 0L) }
         liveRejoin = r
         handler.postDelayed(r, wait)
     }
 
-    /** The station from where it is now: a fresh connection (stop, then prepare again) instead of the buffered past. */
-    private fun rejoinLive(index: Int) {
-        liveBufferingSince = -1L
+    /** The station from where it is now, or on from [heardMs] of the connection that dropped: a fresh connection (stop, then prepare again) instead of the buffered past. */
+    private fun rejoinLive(index: Int, heardMs: Long = 0L) {
+        liveBufferingSince = -1L; liveCame = 0L; liveCameAt = android.os.SystemClock.elapsedRealtime(); StreamSupport.liveAtMs = heardMs
+        if (heardMs == 0L) { liveRejoin?.let(handler::removeCallbacks); liveRejoin = null; livePosMs = 0L }
+        handler.postDelayed(liveWatch, 500L)
         exo.stop(); selfSeekTo(index, 0L); exo.prepare()
     }
 
@@ -2615,6 +2650,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The connection came back: an interrupted stream is restarted at once instead of after its timeout. */
     private fun nudge() {
+        liveRejoin?.let { r -> handler.removeCallbacks(r); r.run(); return }
         if (exo.playbackState == Player.STATE_IDLE && exo.playerError != null && exo.playWhenReady) exo.prepare()
     }
 

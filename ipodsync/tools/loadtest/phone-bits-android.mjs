@@ -141,10 +141,10 @@ try {
   // 3f5: the bar is carried anywhere by the finger and is the chip on the way; let go near home it is the bar, far away it is the chip at the top
   if (PARTS.includes('bar')) {
     const seen = (re) => dump()?.find((n) => re.test(label(n)));
-    const BAR = /\. Open Now Playing$/, CHIP = /Hold for the song menu/;
+    const BAR = /\. Open Now Playing$/, CHIP = /Hold for the song menu/; const ROW = /^(Song \d+$|Smack That|The Boy Is Mine|Everything Now)/;
     if (!seen(BAR)) {
       await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
-      tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(r, /^Song \d+$/, { minY: 500 })); await sleep(3500);
+      tapNode(n); await sleep(1500); const r = await waitUi((u) => find(u, ROW, { minY: 500 }), 15000, 1000); tapNode(find(r, ROW, { minY: 500 })); await sleep(3500);
     }
     const b = seen(BAR), x = 330, y = b.cy;
     // one shell for the whole pull: a call per step would take half a second each

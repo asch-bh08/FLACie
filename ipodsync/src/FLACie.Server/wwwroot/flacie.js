@@ -3764,13 +3764,16 @@ window.flacie.recogniseLive = async (net, tab) => {
   // How much of the chip it is by now, 0 to 1: it starts to turn 24 px from home and is the chip 224 px away (BarDrag.morph in the phone app).
   const morph = (dx, dy) => { const k = Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 24) / 200)); return k * k * (3 - 2 * k); };
   // The chip it turns into: a picture of it, over the page. The real one is only there once the bar is put away.
+  const said = (bar) => [".bar-text b", ".bar-text small"].map((q) => bar.querySelector(q)?.textContent?.trim()).filter(Boolean).join(" \u00b7 ");
+  const dress = (el, bar) => {
+    const art = bar.querySelector(".cover"), [pic, name] = el.children; name.textContent = said(bar); pic.replaceChildren();
+    if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
+  };
   const ghostOf = (bar) => {
     const el = document.createElement("div"); el.className = "bar-ghost"; el.setAttribute("aria-hidden", "true"); el.inert = true;
-    const pic = document.createElement("span"), name = document.createElement("b"), art = bar.querySelector(".cover");
-    if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
-    name.textContent = [bar.querySelector(".bar-text b")?.textContent, bar.querySelector(".bar-text small")?.textContent].map((t) => t?.trim()).filter(Boolean).join(" \u00b7 ");
+    el.append(document.createElement("span"), document.createElement("b")); dress(el, bar);
     el.style.cssText = getComputedStyle(bar).getPropertyValue("--np-accent") ? "--np-accent:" + getComputedStyle(bar).getPropertyValue("--np-accent") : "";
-    el.append(pic, name); document.body.append(el); return el;
+    document.body.append(el); return el;
   };
   const put = (s, dx, dy) => {
     const k = morph(dx, dy), { r, cw, ch } = s, w = r.width + (cw - r.width) * k, h = r.height + (ch - r.height) * k;
@@ -3782,7 +3785,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     s.face.style.opacity = String(Math.max(0, 1 - k * 3.5)); s.bar.style.opacity = k < .3 ? "1" : "0";
     s.gx = r.left + dx + left; s.gy = r.top + dy + top;
     Object.assign(s.ghost.style, { translate: s.gx + "px " + s.gy + "px", width: w + "px", height: h + "px", opacity: String(Math.min(1, k / .25)) });
-    s.ghost.style.setProperty("--in", String(Math.min(1, Math.max(0, (k - .3) / .35))));
+    s.ghost.style.setProperty("--in", String(Math.min(1, Math.max(0, (k - .12) / .3))));
   };
   // far enough to be put away when it is let go, held still (a flick has its own rule)
   const far = (s) => -s.dy > 140 || Math.abs(s.dx) > s.w / 3;
@@ -3827,6 +3830,7 @@ window.flacie.recogniseLive = async (net, tab) => {
       getSelection()?.removeAllRanges();
     }
     g.dx = dx; g.dy = dy; put(g, dx, dy);
+    if (said(g.bar) !== g.ghost.children[1].textContent) dress(g.ghost, g.bar);   // the next song began while it was carried
     // a light tick where letting go starts to put it away, and where it stops to: felt, so the eyes can stay on the page
     if (far(g) !== !!g.far) { g.far = !g.far; try { navigator.vibrate?.(8); } catch { } }
     g.pts.push([e.timeStamp, e.clientX, e.clientY]); while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 100) g.pts.shift();

@@ -597,7 +597,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
         // the chip it is turning into, in the middle of the shape, coming up as the bar's own words go
         if (carried) Box(Modifier.align(Alignment.Center).size(ChipFit.MAX.dp, 40.dp).graphicsLayer {
             translationX = shapeNow(full[0], full[1]).center.x - full[0] / 2
-            alpha = ((BarDrag.morph(at.value.x, at.value.y, density) - .35f) / .45f).coerceIn(0f, 1f)
+            alpha = ((BarDrag.morph(at.value.x, at.value.y, density) - .15f) / .35f).coerceIn(0f, 1f)
         }) { NowChip(snap, null, Modifier.fillMaxSize()) }
         HoldBarPanel(held, snap, main, tone) { held = false }
     }

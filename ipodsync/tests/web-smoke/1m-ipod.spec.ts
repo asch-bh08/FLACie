@@ -108,7 +108,7 @@ test.describe.serial('ipod mode', () => {
     await page.getByTestId('ipod-keys').focus();
     await page.keyboard.press('Enter');
     await expect(title(page)).toHaveText('Music');
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Covers', 'Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);   // the 2007 menus have the covers at the top
 
     // the 4th generation has Music; the three before it have Playlists and Browse in the main menu itself
     await page.goto('about:blank'); await openIpod(page, { model: 'ipod4' }); await openRow(page, 'Music');

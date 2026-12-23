@@ -24,8 +24,13 @@ for (const scene of SCENES.slice(1)) test(`${scene}: nothing playing, a long nam
   let down = false; const lines: (() => void)[] = [];
   await page.routeWebSocket(/_blazor/, (ws) => { if (down) { void ws.close({ code: 1011 }); return; } const server = ws.connectToServer(); lines.push(() => { void server.close(); void ws.close({ code: 1011 }); }); });
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') require('fs').appendFileSync('/tmp/a3-polish-stack.txt', scene + ' CONSOLE ' + m.text() + '\n'); }); page.on('pageerror', (e) => require('fs').appendFileSync('/tmp/a3-polish-stack.txt', scene + ' ' + e.stack + '\n'));
   await signIn(page);
   await open(page, scene);
+  // (opened on a wide window the Retro panel is open; on a phone it is a sheet over the scene, so it is closed as a person would)
+  const panel = page.getByTestId('ipod-panel');
+  if ((await panel.getAttribute('class'))!.includes('open')) await page.getByTestId('ipod-gear').click();
+  await expect(panel).not.toHaveClass(/\bopen\b/);
   for (const [w, h] of [[320, 568], [768, 1024], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350);
     expect(await out(page), `empty at ${w}`).toEqual([]);

@@ -132,7 +132,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             using var watch = new Timer(_ => { if (tape.Unwanted(DateTime.UtcNow) || !tapes.Values.Any(x => x.Tape == tape)) try { stop.Cancel(); } catch (ObjectDisposedException) { } }, null, 2000, 2000);
             try
             {
-                await LiveFeed.RunAsync(tape, o, ct => IcyStream.OpenAsync(url, ct), (t, u) => OnAir(id, t, u), s => log.LogInformation("Radio: {Name} {What}", st.Name, s), stop.Token);
+                await LiveFeed.RunAsync(tape, o, ct => IcyStream.OpenAsync(url, ct), (t, u) => OnAir(id, t, u), s => { log.LogInformation("Radio: {Name} {What}", st.Name, s); Notes?.Add($"{st.Name} {s} ({player})"); }, stop.Token);
             }
             catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or ObjectDisposedException) { }
             finally

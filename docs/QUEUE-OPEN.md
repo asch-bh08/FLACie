@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4d6** (owner, 23 Dec ~01:19): So: Visualizer tab: the breathing cover becomes a small switch inside the tab instead of a big choice of its own, still on by default, web and phone (follows 3t1)
 - [ ] **4d5** (owner, 23 Dec ~01:18): So: The sign-in screen stays as it is; add the FLACie name in the lettering Home uses, web and phone (follows 3r2)
 - [ ] **4d4** (owner, 23 Dec ~01:08): So: Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything
 - [ ] **4d3** (owner, 23 Dec ~01:05): So: On a wide PC window the play, shuffle, share and more buttons on artist, album and playlist pages are bigger; phones stay as they are

@@ -14,7 +14,9 @@ class PageKindTest {
 /** Liked songs' cover is the heart, as the web's .liked-cover (3m0). */
 class LikedHeartCoverTest {
     @Test fun likedSongsHasTheHeartCover() {
-        val src = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText()
-        org.junit.Assert.assertTrue("else if (kind == \"Liked songs\") Box(" in src && "GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f)" in src)
+        fun src(f: String) = java.io.File("src/main/java/com/ipodemu/player/$f.kt").readText()
+        // both tops of the page (4e9): the one heart, drawn in one place
+        org.junit.Assert.assertTrue(Regex("kind == \"Liked songs\"\\).*LikedHeart\\(").findAll(src("PlayerUi")).count() >= 2)
+        org.junit.Assert.assertTrue("GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f)" in src("FullPageUi"))
     }
 }

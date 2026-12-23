@@ -27,7 +27,7 @@ class SheetMoreInSightTest {
     private fun open(text: Float) {
         val spec = SheetSpec("A song with a rather long name (Live at the Theatre)", "Somebody", names.map { SheetItem(it, Glyph.NOTE) { } }, art = "")
         spec.more = SheetItem("More for this song", Glyph.MORE, detail = "Save, radio, rate, the DJ, info") { }
-        rule.setContent { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, text)) { Sheet(spec, {}, plainSheetColours()) } }
+        rule.setContent { val d = LocalDensity.current; CompositionLocalProvider(LocalApp provides org.robolectric.RuntimeEnvironment.getApplication() as com.ipodemu.App, LocalDensity provides Density(d.density, text)) { Sheet(spec, {}, plainSheetColours()) } }
         rule.waitForIdle()
         val foot = rule.onRoot().getUnclippedBoundsInRoot().bottom
         val more = rule.onNodeWithText("More for this song").assertIsDisplayed().getUnclippedBoundsInRoot()

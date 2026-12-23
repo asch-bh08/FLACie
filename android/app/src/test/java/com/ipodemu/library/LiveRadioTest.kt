@@ -68,6 +68,10 @@ class LiveRadioTest {
         assertEquals(listOf("a", "c"), hh.songs.map { it.title }.sorted())
         assertEquals(listOf("a", "d"), RadioStations.fromLibrary("drake", lib)!!.songs.map { it.title }.sorted())
         assertEquals(null, RadioStations.fromLibrary("jazz", lib))
+        // Start a radio (4d7): what the library has, in the station's order, a song that is there twice only once
+        val st = RadioStations.Station("radio:x", "X Radio", 0, listOf("b", "not here", "a", "b").map { RadioStations.Song(it, "Somebody", 1) })
+        assertEquals(listOf("b", "a"), com.ipodemu.player.radioQueue(st) { t, _ -> lib.firstOrNull { it.title == t } }.map { it.title })
+        assertEquals(emptyList<Track>(), com.ipodemu.player.radioQueue(null) { _, _ -> null })
     }
 
     // owner, 13 Dec: "…": the directory files the UK's KISS Dance under Mexico; its .co.uk stream says where it is

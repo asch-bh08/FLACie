@@ -906,7 +906,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
     if (t.isMusic && t.album.isNotEmpty()) items += SheetItem("Go to album", Glyph.ALBUM, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
     // the mockup's last two rows (owner, 21 Dec, 3l5), as on the web: a radio from this song's artist, and what the file is
-    if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Start a radio from this", Glyph.RADIO, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.RadioStation(t.albumArtist.ifEmpty { t.artist })) }
+    if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Start a radio from this", Glyph.RADIO, group = G.GO_TO) { startRadio(app, com.ipodemu.library.primaryArtist(t.albumArtist.ifEmpty { t.artist }), t.title) }
     items += SheetItem("Song info", Glyph.INFO, group = G.GO_TO) { nav.sheet = songInfoSheet(t) }
     if (t.isMusic) items += SheetItem("Share", Glyph.SHARE, group = G.SHARE_AND_SAVE) { shareTrack(app, t) }
     if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
@@ -2503,7 +2503,7 @@ private fun DetailFullPage(
     val more = listOfNotNull(
         // the DJ on this playlist, its word says its state (in More as on the web, 3j9); keeping new songs is in Save offline
         if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
-        if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { nav.push(Screen.RadioStation(radioFrom)) } else null,
+        if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, radioFrom, title) } else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {

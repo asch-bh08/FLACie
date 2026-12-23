@@ -255,6 +255,8 @@ const go = {
     console.log(`opening: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
     if (old) { await open(true); pic('long'); process.exit(0); }
     await open(); await tap(/^More for this song$/); pic('more'); await away();
+    // a radio starts at once, as on the web: it plays and the page stays (23 Dec)
+    { await open(); await tap(/^More for this song$/); await tap(/^Start a radio/); let on = false; for (let i = 0; i < 30 && !on; i++) { on = mediaSession().state === 3; if (!on) await sleep(500); } const u = dump() || []; check('Start a radio plays, and the page stays', on && u.some((x) => /^Songs$/.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | ')); pic('radio'); key('KEYCODE_MEDIA_PAUSE'); await sleep(1200); await away(); }
     const name = await open(true); pic('long'); check('a very long name: its menu says the whole name', (dump() || []).some((x) => name.endsWith(label(x)) && label(x).length > 20), name); await whole('a very long name', SHORT); await away();
     sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(2500);
     try { await open(); pic('offline'); await whole('no connection', SHORT); await tap(/^More for this song$/); await whole('no connection, More', REST); pic('offline-more'); if ((dump() || []).some((x) => /^Fix the match$/.test(label(x)))) { await tap(/^Fix the match$/); await sleep(4000); pic('offline-match'); console.log('no connection, Fix the match says:', (dump() || []).map(label).filter(Boolean).slice(0, 12).join(' | ')); } }

@@ -51,4 +51,10 @@ test('quotes, spaces and the exit code survive the stub', { skip }, async () => 
   const r = await run([], {}, path.join(dir, 'call.ps1')); assert.match(r.out, /ARGS \["-q","-Pa\.b=c"\]/); assert.match(r.out, /CODE 37/);
   assert.equal((await run(['-Dir', dir, '-WaitMinutes', 'soon', '-Cmd', 'exit 0'])).code, 98, 'arguments that do not fit are a failure');
 });
+test('a build runs below the small commands, a walk and a test do not', { skip }, async () => {
+  fs.writeFileSync(path.join(dir, 'prio.ps1'), "'PRIO ' + [Diagnostics.Process]::GetCurrentProcess().PriorityClass");
+  const say = `powershell -NoProfile -ExecutionPolicy Bypass -File "${path.join(dir, 'prio.ps1')}"`;
+  const [b, w] = await Promise.all([`${say} & rem gradlew.bat assembleRelease`, `${say} & rem gradle run-android.ps1 smoke-android.mjs`].map((Cmd) => run(['-Lane', lane(), '-Dir', dir, '-Cmd', Cmd])));
+  assert.match(b.out, /PRIO Idle/); assert.match(w.out, /PRIO (?!Idle)/); assert.equal(b.code, 0);
+});
 test.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { } });

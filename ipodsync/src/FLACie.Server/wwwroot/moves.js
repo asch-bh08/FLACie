@@ -66,7 +66,8 @@
   const OWN = ".viz-tile, .bar-song, .top-chip, .ipod, .opair-item, .odial *, .htri-sel-art, .skel, input, .ls-lyrics *, .np-seek *";
   const btnOf = t => { const b = t instanceof Element ? t.closest(BTN) : null; return b && !b.matches(OWN) && !b.closest(".retro, .ipod-dock") && !b.disabled ? b : null; };
   // a wide row or card moves a little, a small button more: the edge moves about the same few pixels
-  const amount = (b, px) => { const r = b.getBoundingClientRect(); return Math.min(.12, px * 2 / Math.max(r.width, 24)); };
+  // (its laid out width: on the screen a row of a menu that is still growing out of its button is a tenth as wide, so it was swollen by 9 % and ran out of the menu, 23 Dec)
+  const amount = (b, px) => Math.min(.12, px * 2 / Math.max(b.offsetWidth || b.getBoundingClientRect().width, 24));
   const set = (b, scale, lift, duration, easing) => {
     const now = getComputedStyle(b), was = { scale: now.scale, translate: now.translate }; if (b.__mv) b.__mv.cancel();
     const rest = scale === 1 && !lift;

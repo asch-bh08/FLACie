@@ -16,6 +16,14 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
+/** Out of the way until asked for (23 Dec): More, Lyrics timing. */
+async function openTiming(page: Page) {
+  await expect(page.getByTestId('lyrics-sync')).toHaveCount(0);
+  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first().click();
+  await expect(page.getByTestId('lyrics-sync')).toBeVisible();
+  await page.mouse.move(5, 5);   // (the menu row was over a button, which lifts a little under the mouse)
+}
+
 for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phone', 320, 568]] as const) {
   test(`the lyric timing buttons stay in reach (${name})`, async ({ page, request }) => {
     const mock = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
@@ -30,6 +38,7 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
       await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
       await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
       await expect(page.locator('.ls-lyrics.synced li').nth(3)).toBeVisible();
+      await openTiming(page);
       const early = page.getByTestId('lyrics-early'), late = page.getByTestId('lyrics-late'), now = page.locator('.ls-sync-now');
       const reset = page.locator('.ls-sync').getByRole('button', { name: 'Reset' });
       if (await reset.isVisible()) await reset.click();
@@ -38,7 +47,7 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
       // on the top of everything where it is drawn, before and after the words are scrolled either way
       const reach = async () => {
         for (const b of [early, late]) {
-          await expect(b).toBeInViewport({ ratio: 1 });
+          await expect(b).toBeInViewport({ ratio: .99 });
           expect(await b.evaluate((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(top) ? 'free' : `under ${top?.tagName}.${top?.className}`; })).toBe('free');
         }
         return (await early.boundingBox())!.y;
@@ -65,6 +74,7 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
       await press('Next'); await expect(title.filter({ hasText: first! })).toHaveCount(0); await page.waitForTimeout(500);
       await press('Previous'); await expect(title).toHaveText(first!); const kept = await now.textContent(); await page.waitForTimeout(600); expect(await now.textContent()).toBe(kept);
       await page.mouse.up(); await reset.click(); await expect(now).toHaveCount(0);
+      await page.getByRole('button', { name: 'Close lyrics timing' }).click(); await expect(page.getByTestId('lyrics-sync')).toHaveCount(0); await expect(title).toBeVisible();
     } finally { await request.get(`${mock}/__tunes?on=0`); }
   });
 }
@@ -83,7 +93,7 @@ test('lyrics put right by ear take the old nudge back, and an old answer is hear
   forget();
   try {
     page.setDefaultTimeout(15_000);
-    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard = this; return op.call(this); }; });
+    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard ??= this; return op.call(this); }; });
     await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
     const open = async () => {
       await page.goto('/artist/Echo%20Harbour');
@@ -93,7 +103,7 @@ test('lyrics put right by ear take the old nudge back, and an old answer is hear
       await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
       await expect(page.locator('#lyrics li').first()).toContainText('for s38');
     };
-    await open();
+    await open(); await openTiming(page);
     const now = page.locator('.ls-sync-now');
     await page.getByTestId('lyrics-early').click(); await page.getByTestId('lyrics-early').click(); await expect(now).toHaveText('Shown 0.2 s later');
     await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThan(0);

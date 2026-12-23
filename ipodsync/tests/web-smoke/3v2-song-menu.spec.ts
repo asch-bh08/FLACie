@@ -25,6 +25,7 @@ test('Lyrics early and late move the words, are kept for the song, and Reset put
   await page.locator('.player button[aria-label^="Pause"]').first().click();   // (3 s songs: hold it here)
   await page.locator('.player .bar-song').click();
   await page.getByRole('tab', { name: 'Lyrics' }).click();
+  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.getByRole('menuitem', { name: /Lyrics timing/ }).click();   // out of the way until asked for (3z5)
   const early = page.getByTestId('lyrics-early'), late = page.getByTestId('lyrics-late'), now = page.locator('.ls-sync-now');
   await early.click();
   await expect(now).toContainText('later');

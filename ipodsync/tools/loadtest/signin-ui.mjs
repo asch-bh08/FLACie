@@ -26,9 +26,13 @@ export async function signIn(server) {
   if (hasIme) { sh(`ime disable ${ime}`, { quiet: true }); await sleep(800); }
   try { for (let i = 0; ; i++) {
     const f = field(ui); tapAt(f.cx, f.cy); await sleep(700);
-    key('KEYCODE_MOVE_END'); sh(`input keyevent ${Array((f.text || '').length + 4).fill('KEYCODE_DEL').join(' ')}`);
-    typeText(server); await sleep(900);
+    key('KEYCODE_MOVE_END');
+    // the first half stood there, right, nine times in a row (23 Dec): only what is missing is typed then, instead of all of it again
+    const half = f.text && f.text !== server && server.startsWith(f.text) ? f.text : '';
+    if (!half) sh(`input keyevent ${Array((f.text || '').length + 4).fill('KEYCODE_DEL').join(' ')}`);
+    typeText(server.slice(half.length)); await sleep(900);
     ui = dump() ?? ui;
+    for (let k = 0, was = null; k < 6 && field(ui)?.text !== server && field(ui)?.text !== was; k++) { was = field(ui)?.text; await sleep(700); ui = dump() ?? ui; }   // still arriving: read when it stands still
     if (field(ui)?.text === server) break;
     // the emulator's own keyboard can freeze as it starts for the first time on a slow machine (22 Dec): its box is answered with Wait
     if (has(ui, "Gboard isn't responding")) { console.log('the keyboard froze: waiting for it'); tapNode(find(ui, 'Wait')); await sleep(10000); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; }

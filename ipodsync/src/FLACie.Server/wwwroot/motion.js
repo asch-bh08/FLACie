@@ -73,7 +73,7 @@
   // over within ~350 ms of waiting. Each is one Web Animation filling 'backwards' only, so nothing keeps a transform afterwards. The older CSS
   // entrances of the same things (page-in, j-in, rise, flow-in, m-rise...) are stopped on those elements so the two do not play on top of each other.
   // Home has its own (design-j-motion.css); Retro moves its own parts.
-  const COLL = ".grid, .tracks, .row-scroll, .lib-tiles, .dv-grid, .pl-grid, .mood-chips, .subnav, .home-plgrid, .imp-dl-list, .pe-list";
+  const COLL = ".grid, .tracks, .row-scroll, .lib-tiles, .dv-list, .pl-grid, .mood-chips, .subnav, .home-plgrid, .imp-dl-list, .pe-list";
   const ENTER = /^(page-in|j-in|j-row|rise|flow-in|m-rise|m-fade|a-rise|a-slide|fade-in|home-pick-in|m-row-in)$/;
   const quiet = el => { for (const a of el.getAnimations()) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); };
   // the parts: a spring that rises a touch past its place (never grows past its size: a full-width part a touch wider would widen a phone's page)
@@ -152,7 +152,7 @@
       for (const a of waiting) if (a[0].isConnected && a[1].isConnected && a[2].isConnected) slide(...a);
       // an album's cover, or a playlist's four-cover square (else its one cover): a playlist opened with no cover flying, unlike an album (owner,
       // 19-20 Dec, 3c8: "…")
-      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible); if (to) name(to, "m-hero"); }
+      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible) || document.querySelector(".pg-band") /* a wide window's covers across the top (4a5): the card opens into them */; if (to) name(to, "m-hero"); }
       choreo();   // the new page's parts start arriving as its picture is taken: the new view is live, so they play in it
     });
     if (!vt) slides = null;
@@ -169,7 +169,7 @@
   addEventListener("popstate", () => { if (location.pathname !== path) { const was = path; path = location.pathname; pageMove(was); } });
 
   // ---- Now Playing: the pressed cover flies into the big one. [data-np] marks what opens the player (the player bar's song, the current row, Home's picks) ----
-  const npCover = () => [...document.querySelectorAll(".np .np-cover")].find(visible) || [...document.querySelectorAll(".np .ls-cover .cover, .np .ls-hero .cover")].find(visible) || null;
+  const npCover = () => [...document.querySelectorAll(".np .np-cover")].find(visible) || [...document.querySelectorAll(".np .ls-cover .cover")].find(visible) || null;
   const barCover = () => document.querySelector(".player .bar-song .cover");
   const barTitle = () => { const t = document.querySelector(".player .bar-song .cover ~ * b, .player .bar-song .cover ~ * strong, .player .bar-song .cover ~ *"); return visible(t) ? t : null; };
   // owner, 16 Dec, pick C "morph": closing is the opening backwards. The player folds down into the bar (or its chip), cover, title and all, and

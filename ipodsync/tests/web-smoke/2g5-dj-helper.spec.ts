@@ -47,3 +47,18 @@ for (const width of [1280, 360]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+// 23 Dec (3z5): where the lyrics' timing went. It says it, opens Now Playing if a song plays, and lights More; the row is in there
+test('the DJ helper knows where the lyrics timing is', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('flacie.playerTips', '3'); const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });   // (the mock's songs last 3 s)
+  await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
+  await page.goto('/artist/Aurora%20Vale'); await page.locator('main a[href*="/album/"]', { hasText: 'Aurora Album 2' }).first().click(); await page.locator('.tracks .track-main', { hasText: 'Static 6' }).first().click();
+  await expect(page.locator('.player')).toBeVisible(); await ask(page, 'where is the lyrics timing');
+  await expect(page.locator('.djh-line')).toContainText('Lyrics timing is in Now Playing\'s More'); await expect(page.locator('.djh-spot-label.on')).toHaveText('More: Lyrics timing', { timeout: 15_000 });
+  await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/shots/3z5-where.jpg', type: 'jpeg', quality: 80 });
+  const l = (await page.locator('.djh-spot.on').boundingBox())!, t = (await page.locator('.ls-more-btn:visible').first().boundingBox())!;
+  expect(l.x).toBeLessThanOrEqual(t.x + 1); expect(l.x + l.width).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(l.y).toBeLessThanOrEqual(t.y + 1);
+  await page.locator('.ls-more-btn:visible').first().click(); const row = page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first(); await expect(row).toBeVisible(); await expect(page.locator('.djh-card')).toHaveCount(0); await row.scrollIntoViewIfNeeded();
+  expect((await row.locator('svg').innerHTML()).trim(), 'its icon is drawn').not.toBe('');
+  await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/3z5-where-more.jpg', type: 'jpeg', quality: 80 });
+});

@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**813 controls on the web, 867 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**816 controls on the web, 869 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 67 % on the web, 60 % on the phone.
 
@@ -554,7 +554,6 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Sleep timer, Full pl
 | no words: Show | tap | - |
 | Back to the cover (3 places) | tap | - |
 | Play from this line | tap | - |
-| Use it | tap | - |
 | Save these stations to Your stations | tap | - |
 | Save the queue as a playlist | tap | 1h-queue |
 | Save these songs' files to this computer | tap | 2e5-save-all |
@@ -570,6 +569,8 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Sleep timer, Full pl
 | Lyrics early | tap | 3v2-song-menu |
 | Lyrics late | tap | 3v2-song-menu |
 | Reset | tap | 1m-ipod |
+| Close lyrics timing | tap | 3z5-lyrics-timing |
+| Use it | tap | - |
 | Next | tap | common word |
 
 ## Orbit.razor
@@ -620,7 +621,7 @@ Part of: The carousel
 
 ## PageButtons.razor
 
-Part of: many pages (a shared piece)
+Part of: Share as a link, many pages (a shared piece)
 
 | Control | How | Test |
 |---|---|---|
@@ -1061,16 +1062,18 @@ Part of: Devices, Carry on
 
 | Control | How | Test |
 |---|---|---|
+| Carry on with …, …, … | tap | 4e2-devices-hard |
 | Play here: take over …'s song | tap | - |
-| Send to …: play this device's song there | tap | 1z-devices |
+| Carry on here from where … left off | tap | - |
+| Send this …’s song to … | tap | 1z-devices |
 | Previous | tap | common word |
 | Play / Pause | tap | common word |
 | Next | tap | common word |
-| Carry on here from where … left off | tap | - |
-| All devices | tap | 1z-devices |
+| This | tap | 1z-devices |
+| All | tap | common word |
 | no words: Device Id | tap | - |
 | Carry on from … at …, …, … | tap | 1z-devices |
-| Show fewer / Show all d.States.Count | tap | - |
+| Show fewer / The whole last day | tap | - |
 | Jam Everyone hears the same song | open | - |
 | Car mode Big buttons for the road | open | - |
 
@@ -1471,14 +1474,16 @@ Part of: Carry on
 
 | Control | How | Test |
 |---|---|---|
-| Phone / This device | tap | KitTest |
+| Carry on with … | tap | devices-android |
 | Play here | tap | - |
+| Carry on here | tap | devices-android |
 | Now Playing | tap | devices-android |
-| Send to | tap | - |
-| Offline / Seen | tap | LikedOfflineDefaultTest |
-| Carry on here | tap | - |
-| All devices | tap | - |
-| Show fewer / Show all … | tap | ListStepsTest |
+| Send this phone’s song | tap | - |
+| All | tap | common word |
+| no words: carryOn | tap | - |
+| no words: DeviceRow | tap | - |
+| no words: MomentRow | tap | - |
+| no words: TogetherBox | tap | - |
 
 ## DjHelperUi.kt
 
@@ -1848,11 +1853,12 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Retro (2 places) | tap | PhoneFitTest |
 | Music’s back · / Ad break · | tap | - |
 | Ad break | tap | LiveRadioTest |
-| More options | tap | smoke-android |
-| Use it | tap | - |
+| More options | tap | lyrics-look-android |
 | Reset | tap | DjCoordinatorTest |
+| Use it | tap | - |
 | Lyrics early | tap | lyrics-look-android |
 | Lyrics late | tap | lyrics-look-android |
+| Lyrics timing | tap | lyrics-look-android |
 | Lyrics | tap | LivingSleeveTest |
 | Up next (2 places) | tap | LivingSleeveTest |
 | Visualisers | tap | NowPlayingSlotsTest |
@@ -1977,7 +1983,6 @@ Part of: Library page
 | NAS | tap | common word |
 | Voice memos | tap | - |
 | no words: IconAction | tap, hold | - |
-| no words: NavItem | tap | - |
 | no words: LibraryHome | tap | - |
 | no words: LibTiles | tap | - |
 
@@ -2026,7 +2031,7 @@ Part of: Play, pause, next, previous, Shuffle, Sleep timer, Mini player
 | (normal) | tap | - |
 | Open Now Playing | tap | PhoneFit |
 | no words: MiniPlayer | press or drag | - |
-| NOW PLAYING / PAUSED | tap | - |
+| NOW PLAYING / PAUSED | tap | DevicesOrderTest |
 | no words: NowPlayingScreen | press or drag | - |
 | no words: letGo | press or drag | - |
 | no words: shapeNow | press or drag | - |

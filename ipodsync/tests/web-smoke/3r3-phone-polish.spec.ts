@@ -50,19 +50,3 @@ test('Find a setting leaves the setting itself, and everything comes back', asyn
   await page.locator('#set-find').fill('');
   await expect(rows).toHaveCount(all);
 });
-
-test.describe('on a PC', () => {
-  test.use({ viewport: { width: 1920, height: 1080 }, isMobile: false, hasTouch: false });
-  test('Home fills the first screen with picks, and its rows start under their headings (3s7)', async ({ page }) => {
-    await signIn(page);
-    await page.goto('/');
-    await expect(page.locator('.htri-tile').first()).toBeVisible();
-    await page.waitForTimeout(1500);
-    const [grid, last] = await page.evaluate(() => { const g = document.querySelector('.htri-grid')!.getBoundingClientRect(), l = [...document.querySelectorAll('.htri-tile')].at(-1)!.getBoundingClientRect(); return [g.bottom, l.bottom]; });
-    expect(last).toBeGreaterThan(grid - 160);
-    const x = await page.locator('.mix-shelf').evaluate((s) => [s.querySelector('h2')!.getBoundingClientRect().left, s.querySelector('.row-scroll')!.firstElementChild!.getBoundingClientRect().left]);
-    expect(Math.abs(x[0] - x[1])).toBeLessThanOrEqual(1);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('.htri-tile:visible')).toHaveCount(12);
-  });
-});

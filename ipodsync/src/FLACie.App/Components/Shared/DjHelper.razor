@@ -8,7 +8,7 @@
 <div class="djh @(open || menu ? "open" : "")" data-testid="dj-helper" @ref="root">
     @if (tip && !open && !menu)
     {
-        <p class="djh-tip" role="status"><b>This is your DJ</b> Ask it how to do anything in FLACie. Hold it to move or hide it.</p>
+        <p class="djh-tip" role="status"><b>This is your DJ</b> Ask it how to do anything in FLACie. Hold it to move or hide it. Holding Search opens it too.</p>
     }
     @if (menu)
     {
@@ -64,14 +64,18 @@
 
     /// <summary>The button was held, or right-clicked (flacie.js).</summary>
     [JSInvokable] public Task Held() { open = false; menu = true; tip = false; StateHasChanged(); return Task.CompletedTask; }
+    /// <summary>Search was held (4d1): the question box, also while the button itself is hidden or off.</summary>
+    [JSInvokable] public Task Asked() { menu = false; tip = false; open = true; focus = true; StateHasChanged(); return Task.CompletedTask; }
     /// <summary>A press anywhere else, or Escape, while the options are up.</summary>
     [JSInvokable] public Task Shut() { if (menu) { menu = false; StateHasChanged(); } return Task.CompletedTask; }
+    /// <summary>Escape while the question box is up.</summary>
+    [JSInvokable] public Task Closed() { if (open) { Toggle(); StateHasChanged(); } return Task.CompletedTask; }
     /// <summary>The first-time note has been up long enough.</summary>
     [JSInvokable] public Task TipSeen() { if (tip) { tip = false; StateHasChanged(); } return Task.CompletedTask; }
 
     async Task Save(string what) { menu = false; try { await Js.InvokeVoidAsync("flacie.djBtn.set", what); } catch (Exception) { } }
-    async Task HideToday() { await Save("hide"); Toast.Show("DJ hidden until tomorrow", "Undo", () => _ = Save("on")); }
-    async Task TurnOff() { await Save("off"); Toast.Show("DJ off. Turn it on again in Settings, Appearance", "Undo", () => _ = Save("on")); }
+    async Task HideToday() { await Save("hide"); Toast.Show("DJ hidden until tomorrow. Hold Search to ask it", "Undo", () => _ = Save("on")); }
+    async Task TurnOff() { await Save("off"); Toast.Show("DJ button off. Hold Search to ask it, or turn it on in Settings", "Undo", () => _ = Save("on")); }
     Task OtherSide() => Save("side");
     void WhatCan() { menu = false; open = true; focus = true; answer = DjGuide.Unknown; act = null; }
 

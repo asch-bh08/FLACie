@@ -4,6 +4,8 @@ import com.ipodemu.App
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -40,8 +42,14 @@ class LyricsProvider(private val app: App) {
     private val dir = File(app.filesDir, "lyrics").apply { mkdirs() }
     private val mem = HashMap<String, Lyrics?>()
 
+    /** The song (its path) whose timing buttons were asked for in the player's More menu: they show on its lyrics until closed (3z5, 23 Dec). */
+    var timingFor by androidx.compose.runtime.mutableStateOf<String?>(null)
+
     /** The lyrics if they are already loaded in memory (for a caller that can't wait), else null. */
     fun cached(t: Track): Lyrics? = synchronized(mem) { mem[cacheKey(t)] }
+
+    /** The song's words were looked for and have no times (or there are none): nothing to move (3z5). */
+    fun timeless(t: Track): Boolean = synchronized(mem) { val k = cacheKey(t); mem.containsKey(k) && mem[k]?.synced != true }
 
     suspend fun get(t: Track): Lyrics? = withContext(Dispatchers.IO) {
         val key = cacheKey(t)

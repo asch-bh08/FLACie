@@ -26,6 +26,10 @@ for (const scene of SCENES.slice(1)) test(`${scene}: nothing playing, a long nam
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(String(e)));
   await signIn(page);
   await open(page, scene);
+  // (opened on a wide window the Retro panel is open; on a phone it is a sheet over the scene, so it is closed as a person would)
+  const panel = page.getByTestId('ipod-panel');
+  if ((await panel.getAttribute('class'))!.includes('open')) await page.getByTestId('ipod-gear').click();
+  await expect(panel).not.toHaveClass(/\bopen\b/);
   for (const [w, h] of [[320, 568], [768, 1024], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350);
     expect(await out(page), `empty at ${w}`).toEqual([]);

@@ -466,7 +466,7 @@
 .md-btns button { width: 12.5%; aspect-ratio: 1; border-radius: 50%; border: 0; font-size: 2.2cqw; color: #2a2c30; background: radial-gradient(circle at 40% 35%, #ffffff, #b9bdc3); box-shadow: 0 .3cqh .4cqh rgba(0,0,0,.3); }
 .md-brand { position: absolute; left: 5%; bottom: 2.4%; font-size: 1.3cqw; letter-spacing: .3em; color: #6f737a; }
 /* the MiniDiscs on the desk: fanned out, see-through tints, the disc showing, the shutter, a label */
-.md-stack { position: absolute; left: 5%; bottom: 3%; height: 15cqh; width: 40cqh; }
+.md-stack { position: absolute; left: max(5%, env(safe-area-inset-left, 0px)); bottom: 3%; height: 15cqh; width: 40cqh; }
 .md-d { position: absolute; left: 0; bottom: 0; width: 13cqh; height: 13.8cqh; padding: 0; border: 0; border-radius: .6cqh; cursor: pointer; translate: calc(var(--i) * 6.6cqh) 0; rotate: calc(var(--i) * 4deg - 6deg);
   clip-path: polygon(0 0, 88% 0, 100% 9%, 100% 100%, 0 100%); box-shadow: inset 0 0 0 .2cqh rgba(255,255,255,.45); transition: translate .25s ease; overflow: hidden; }
 @media (hover: hover) { .md-d:hover { translate: calc(var(--i) * 6.6cqh) -1.4cqh; } }
@@ -486,7 +486,7 @@
   .md-lcd { height: min(36cqw, 17cqh); } .md-jog { grid-row: auto; grid-column: 1; width: min(46cqw, 24cqh); justify-self: center; }   /* (capped by the height: a squarer stage must not push the slot off the top) */
   .md-lcd .l0 { font-size: min(3.6cqw, 2.1cqh); } .md-lcd .l1 { font-size: min(6.2cqw, 3.6cqh); } .md-lcd .l2, .md-lcd .l3 { font-size: min(4.2cqw, 2.4cqh); } .md-btns button.txt { font-size: min(3.4cqw, 2cqh); } .md-btns button { font-size: min(4.6cqw, 2.7cqh); } .md-jog .md-jog-center { font-size: min(3.4cqw, 2cqh); }
   .md-btns { justify-content: center; } .md-btns button { width: 11.5%; }
-  .md-stack { left: 4%; bottom: 3%; } .md-desk .mug { right: 6%; top: auto; bottom: 4%; }
+  .md-stack { left: max(4%, env(safe-area-inset-left, 0px)); bottom: 3%; } .md-desk .mug { right: 6%; top: auto; bottom: 4%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .md-jog, .md-jog-center, .md-disc, .md-d { transition: none; }

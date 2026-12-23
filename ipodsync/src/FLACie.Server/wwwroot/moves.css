@@ -108,11 +108,6 @@
 .row-act svg { width: 20px; height: 20px; flex: none; transition: scale .2s; }
 .row-act.armed { opacity: 1; } .row-act.armed svg { scale: 1.25; }
 
-/* 3r3 (22 Dec): the tab bar along the foot of a phone or an upright tablet is one glass on every page. It had no ground of its own (the side menu's clear
-   one reached it), so the songs scrolling under it printed through the tabs' names */
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  body .app > .rail.rail { background: color-mix(in srgb, var(--bg) 94%, transparent) !important; -webkit-backdrop-filter: var(--k-chrome-blur) !important; backdrop-filter: var(--k-chrome-blur) !important; }
-}
 /* 3r3: Now Playing on a narrow phone: the album's line has no room between the corner buttons (it broke into five lines, inside words): it goes under them */
 @media (max-width: 430px) and (orientation: portrait) {
   .ls .ls-top { flex-wrap: wrap; row-gap: 6px; }
@@ -124,5 +119,13 @@
 }
 /* 3r3: a Songs heading with nothing under it (a search the library and the shops know nothing about) */
 .sr-section:has(> .sr-mixed:empty) { display: none; }
+.sr-top-pair.both:has(> .sr-side-songs > .sr-mixed:empty) { display: block; }   /* no songs beside it: the top result has the whole width */
 /* 3r3: "Find a setting" leaves only the settings that match, not their whole group (flacie.settingsFind) */
 .find-off { display: none !important; }
+/* a made list: its own two buttons stay in sight under the row (3r3, 22 Dec), and the line on what is still coming stands under the facts */
+html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { grid-row: 7; grid-column: 1 / -1; margin: 4px 0 0 !important; }
+html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.made-missing { grid-row: 5; grid-column: 1 / -1; }
+@media (min-width: 761px) {
+  html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { grid-column: 2; margin-top: 10px !important; }
+  html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.made-missing { grid-row: 6; grid-column: 2; }
+}

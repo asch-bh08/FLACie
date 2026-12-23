@@ -1,43 +1,43 @@
 {
  "parts": [
   {
-   "name": "The cover picture itself is behind Now Playing, fading into the page",
-   "web": "22 Dec, 390x844: .ls-hero draws the song's own cover, 448x597 behind the page, blur 26 px, half bright, fading into the ground",
-   "phone": "SleeveHero in LivingSleeve.kt draws the same (62% of the screen, blur 26 dp, half bright, fade); released in b149.103, seen on the emulator with 3h3"
+   "name": "Web, on a computer: the cover itself is behind Now Playing, fading into the page's colour",
+   "web": "3h3a-calm-ground.spec, 9 passed here 23 Dec: since 23 Dec 00:59 the calm version: the cover's own colour, dim, even; it moves on Lyrics only",
+   "phone": null
+  },
+  {
+   "name": "Phone: the cover itself behind Now Playing the same way",
+   "web": null,
+   "phone": null
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": "3h3a-cover-behind.spec.ts: covers that fail to load, a pure white cover (4.5 : 1), the setting off; long names in 3r3-phone-polish.spec.ts",
+   "web": "3h3a-calm-ground.spec, 9 passed here 23 Dec: a white cover leaves every word readable; cover colours off gives one plain colour",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": "3h3a-cover-behind.spec.ts: edges reached at 844x390 and 1920x1080, sideways cover 44 to 130 px; phone width seen at 390x844",
+   "web": "3h3a-calm-ground.spec, 9 passed here 23 Dec: 390, 1366 and 1920 wide, a phone on its side with a real cover; fit.mjs 320 to 2560 found nothing here",
    "phone": null
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": "3h3a-cover-behind.spec.ts holds the median frame with the picture to the one without it (limit 1.35x + 4 ms) at 1440x900",
+   "web": null,
    "phone": null
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": "Apple Music's full-screen player, by users' reports: art-driven background where others are plain grey; gap closed by drawing the picture itself",
+   "web": null,
    "phone": null
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": "sideways the cover stands beside the title, page buttons keep their place on all four pages; both tested",
+   "web": "the page buttons stay where they are from page to page (same spec); a phone on its side has a bigger cover",
    "phone": null
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": "helper went through six pictures: hard edge of the shade softened, the 44 px sideways cover fixed; the rest was there before",
-   "phone": null
-  },
-  {
-   "name": "Computer and a phone held sideways: the picture itself is seen there too",
-   "web": "3h3a-cover-behind.spec.ts: left and right of the cover seen behind the player at 1440x900; before and after pictures saved",
+   "web": null,
    "phone": null
   }
  ]

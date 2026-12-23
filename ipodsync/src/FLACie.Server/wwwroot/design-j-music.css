@@ -12,11 +12,11 @@ main.content .mood, main.content .sr-genres .chip {
 main.content .mood.on { font-weight: 700; }
 /* (the search and filter bar keeps its softer corners: it reads as a box of fields, not a row of choices) */
 /* the charts' own list (Top Songs, Pop, Rock…) sits under Explore's tabs: a size smaller, so the two rows don't read as one */
-main.content .mood-chips[aria-label="Charts"] .mood { min-height: 36px; padding: 0 14px; font-size: 14px; }
+main.content .mood-chips[aria-label="Charts"] .mood { min-height: 36px; padding: 0 14px; font-size: var(--k-type-body); }
 main.content .mood-chips[aria-label="Charts"] { margin-top: -8px; }
 
 /* ---- the line under a shelf's title is a sentence ("Chosen for you from what you play…"): the sans, not small typewriter capitals ---- */
-main.content .shelf-head small { font-family: var(--sans); font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--dim); line-height: 1.35; }
+main.content .shelf-head small { font-family: var(--sans); font-size: var(--k-type-meta); letter-spacing: 0; text-transform: none; color: var(--dim); line-height: 1.35; }
 main.content .shelf-head > div { min-width: 0; }
 /* a shelf's Play all is a round pill on one line; on a phone it used to break into "Play / all" */
 main.content .shelf-head .chip.small { border-radius: 999px; min-height: 36px; padding: 0 14px; white-space: nowrap; flex: none; }
@@ -54,8 +54,8 @@ main.content .pl-hero .pl-play { border-radius: 999px; }
 
 /* ---- empty pages: a friendly line in the sans and one clear thing to do next, instead of a grey sentence on its own ---- */
 .empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 28px 0 12px; max-width: 52ch; }
-.empty-state .status { margin: 0; padding: 0; font-family: var(--sans); font-size: 16px; line-height: 1.5; color: var(--ink); }
-.empty-state .status small { display: block; margin-top: 2px; font-size: 14px; color: var(--dim); }
+.empty-state .status { margin: 0; padding: 0; font-family: var(--sans); font-size: var(--k-type-meta); line-height: 1.5; color: var(--ink); }
+.empty-state .status small { display: block; margin-top: 2px; font-size: var(--k-type-meta); color: var(--dim); }
 .empty-state .btn { min-height: 44px; padding: 0 20px; border-radius: 999px; font-family: var(--sans); font-size: 15px; font-weight: 600; text-decoration: none; }
 
 /* ---- Home on a phone: Quick picks as columns of four that slide sideways, like the shelves below, instead of twelve rows one under another ---- */

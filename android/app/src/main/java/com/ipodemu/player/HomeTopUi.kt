@@ -240,6 +240,7 @@ private fun ShortSongs(songs: List<Pair<Int, Track>>, nav: PlayerNav, snap: Play
 }
 
 /** The ways on from a list: a page, the player, back to what is playing. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SheetWays(ways: List<Triple<Glyph, String, () -> Unit>>, nav: PlayerNav) {
     if (ways.isEmpty()) return

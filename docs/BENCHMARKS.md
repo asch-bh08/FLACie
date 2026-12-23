@@ -56,6 +56,19 @@ it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server 
 - The last two were sent whole at every start of the phone app. Now they carry a mark of what is in them: the phone is told "still the same" and is sent, reads and
   draws nothing; a new one is sent packed.
 
+## A server that has just started, 23 Dec (3y8)
+The server compiled ahead for the machine it runs on (Docker image and the Windows app). NUC, 2,000 songs already known, both builds in turns, 5 starts each, middle (lowest to highest).
+
+| What | Before | Now |
+|---|---|---|
+| Started, ready to answer | 1.50 s (1.47 to 1.67) | **1.41 s** (1.37 to 1.45) |
+| The first Home | 732 ms (631 to 813) | **535 ms** (470 to 555) |
+| Start, sign-in and four pages | 2.58 s (2.49 to 2.69) | **2.26 s** (2.17 to 2.30) |
+| Processor time for that | 3.3 s | **2.8 s** |
+
+- What it costs: 12 MB on disk; with 30,000 songs (2 runs each) 13 to 22 MB more memory after the first sync, 26 to 46 MB more after every page was opened, and the first sync 5.1 to 5.4 s
+  instead of 4.6 to 4.8. Pages asked for again are as fast as before.
+
 ## "Still playing", 23 Dec (3y8)
 Counted from what is sent, a queue of 200 songs and 17 songs an hour; not measured on a real phone's battery.
 

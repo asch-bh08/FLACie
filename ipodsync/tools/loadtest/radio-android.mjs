@@ -17,6 +17,8 @@ const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Numbe
 // --quiet: only 2a9, a station that never names what it plays: FLACie Web knows the song by its sound and the phone shows it. A walk of its own, so nothing the
 // other station does (its adverts, a song over them) is in the way
 const QUIET = process.argv.includes('--quiet');
+// --upnext: only 1y0, Up next while your song covers the adverts and with the station on air
+const UPNEXT = process.argv.includes('--upnext');
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', ''));
 const PKG = 'app.flacie';
@@ -57,6 +59,7 @@ async function main() {
     countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 },
     { stationuuid: 'lab-quiet', name: 'ZQXV QUIET UK', url_resolved: `http://127.0.0.1:${STN}/quiet`, favicon: '', tags: 'dance', country: 'The United States Of America',
     countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 800, lastcheckok: 1 }].filter((x) => QUIET === (x.stationuuid === 'lab-quiet'));
+  if (UPNEXT) list.push({ ...list[0], stationuuid: 'lab-jazz', name: 'LAB JAZZ UK', url_resolved: `http://127.0.0.1:${STN}/live`, votes: 700 });
   const songs = await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=30`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
   const named = (i) => { const x = songs.Items[i]; return { title: x.Name, artist: (x.Artists ?? [x.AlbumArtist])[0] }; };
   const A = named(3), B = named(7); log('on air:', JSON.stringify(A), 'then adverts, then', JSON.stringify(B));
@@ -141,6 +144,7 @@ async function main() {
   const st = await waitUi((n) => n.some((x) => /LAB DANCE UK/.test(label(x)) && !/EditText/.test(x.cls)), 30000, 1500);
   step('search');
   tapNode(st.filter((x) => /LAB DANCE UK/.test(label(x)) && !/EditText/.test(x.cls))[0]);
+  if (UPNEXT) return upNext(A, B);
   // what the phone says is on, every half second, with how long since the station was tuned in
   const seen = []; const t0 = Date.now(); let shots = new Set();
   const opened = () => { const mini = (dump() ?? []).filter((n) => label(n) === A.title && n.cy > 1800).pop(); if (mini) { tapNode(mini); return true; } return false; };
@@ -220,6 +224,30 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
   for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |Recognise: |Fingerprinting|\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));
   const failed = checks.filter((c) => !c).length; console.log(`radio: ${checks.length - failed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
+
+/** 1y0: Up next over a station's adverts names the song as yours and the station it goes back to; with the station on air it lists stations, never as songs of 0:00. */
+async function upNext(A, B) {
+  const checks = []; const check = (name, pass, detail = '') => { checks.push(!!pass); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
+  const pic = (n) => { try { shot(path.join(arg('shots', here), `radio-shot-upnext-${n}.png`)); } catch { } }, d = () => mediaSession().description ?? '';
+  const until = async (f, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) if (f()) return true; return false; };
+  const words = async (re) => { const ui = await waitUi((n) => n.some((x) => re.test(label(x))), 12000, 700); return (ui ?? dump() ?? []).map(label).filter(Boolean); };
+  const tab = async () => { const t = (dump() ?? []).filter((n) => label(n) === 'Up next').pop(); if (t) { tapNode(t); await sleep(1500); } return !!t; };
+  check('the first song is on air', await until(() => d().startsWith(A.title + ','), 40000), d());
+  const mini = (dump() ?? []).filter((n) => label(n) === A.title && n.cy > 1800).pop(); if (mini) { tapNode(mini); await sleep(1500); }
+  check('Now Playing has Up next', await tab());
+  const air = await words(/^On air now$/); pic('on-air'); const air0 = air.filter((t) => /^0:00$/.test(t)).length;
+  check('1y0: on air, Up next lists stations', air.includes('On air now') && air.some((t) => /^Radio stations · 1$/.test(t)) && air.some((t) => /LAB JAZZ UK/.test(t)), air.slice(0, 30).join(' | '));
+  check('1y0: ...not as songs of 0:00', air0 === 0 && !air.some((t) => /^\d+ songs?\b/.test(t)));
+  const own = await until(() => /^Song \d+,/.test(d()) && !/LAB DANCE/.test(d()), 60000); const song = d();
+  check('one of your songs covers the adverts', own, song);
+  const over = own ? await words(/^Then back to$/) : []; pic('adverts');
+  check('1y0: over the adverts, Up next says it is your song meanwhile', over.includes('Your song during the adverts'), over.slice(0, 30).join(' | '));
+  check('1y0: ...and which station it goes back to, and when', over.includes('Then back to') && over.some((t) => /LAB DANCE/.test(t)) && over.some((t) => /^Ad break/.test(t)));
+  check('1y0: ...with no station of 0:00', over.filter((t) => /^0:00$/.test(t)).length === 0);
+  check('1y0: the station comes back by itself', await until(() => d().startsWith(B.title + ',') && /LAB DANCE/.test(d()), 90000), d()); pic('back');
+  stopAll(); const failed = checks.filter((c) => !c).length; console.log(`radio --upnext: ${checks.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }
 

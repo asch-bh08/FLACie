@@ -20,7 +20,9 @@ for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Publ
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
 
 const results = [];
-const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
+const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); if (!ok) lost(name); };
+/** What was on the screen when a check failed: its words and a picture. */
+const lost = (name) => { try { console.log('  on screen: ' + (dump() ?? []).map(label).filter(Boolean).slice(0, 40).join(' | ')); shot(path.join(SHOTS, 'fail-' + name.replace(/\W+/g, '-').slice(0, 40) + '.png')); } catch { } };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`offline-upgrade: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 
 requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
@@ -60,8 +62,8 @@ const whole = (f, id) => Object.keys(f).find((n) => n.startsWith(id) && !n.endsW
 
 // save one song at Original
 tapNav('Library'); await sleep(1800);
-{ const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
-{ const u = await dumpSure(); const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1900); check('a song has a More', !!more); if (!more) done(); tapNode(more); await sleep(1500); }
+{ const chip = await scrollTo(/^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }   // the Library's Songs tile, below the screen on some phones
+{ const u = await dumpSure(); const more = u.find((x) => /^More for Song \d+/.test(x.desc || '') && x.cy > 500 && x.cy < 1900); check('a song has a More', !!more); if (!more) done(); tapNode(more); await sleep(1500); }
 { const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (!s) done(); tapNode(s); await sleep(1500); }
 { let u = await dumpSure(); const o = u.find((x) => label(x) === 'Original'); if (o) { tapNode(o); await sleep(800); } u = await dumpSure(); const save = u.find((x) => label(x) === 'Save 1 song'); check('it asks which quality', !!o && !!save); if (!save) done(); tapNode(save); }
 const first = await until((f) => { const n = Object.keys(f); return n.length === 1 && !n[0].endsWith('.part') && f[n[0]] > 1000; }, 60000);
@@ -87,7 +89,7 @@ check('a smaller new file is left alone', !wrong, JSON.stringify(wrong ?? files(
 
 // no server: the song plays from the phone
 mock.kill('SIGKILL'); await sleep(1500);
-tapNav('Settings'); await sleep(2000);
+tapNav('Library'); await sleep(1500); tapNav('Library'); await sleep(1500);   // (the first tap may only go back to the page left open there)
 { const o = await scrollTo(/^Offline music/); if (o) tapNode(o); await sleep(2500);
   const r = await scrollTo(new RegExp('^' + name + '$')); check('it is in Offline music', !!r); snapAt('2-offline-music');
   if (r) { tapAt(400, r.cy); for (let i = 0; i < 40 && mediaSession().state !== 3; i++) await sleep(250); } check('it plays with the server gone', mediaSession().state === 3); snapAt('3-playing'); }

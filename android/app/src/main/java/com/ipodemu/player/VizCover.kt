@@ -48,8 +48,8 @@ internal object VizCover {
     fun opened(graph: String?): String? = graph?.takeIf { it != "breathe" }
     /** Beside the graph where the room is wide, else over it (living-sleeve.css, the same numbers). */
     fun beside(w: Float, h: Float): Boolean = w >= h * 1.5f
-    /** The cover's share of the room and the graph's; what is left is the gap between them. */
-    fun shares(beside: Boolean): Pair<Float, Float> = if (beside) .36f to .62f else .44f to .54f
+    /** The cover's share of the room and the graph's; what is left is the gap between them. With little height (a small phone) the graph keeps most of it. */
+    fun shares(beside: Boolean, h: Float = 1000f): Pair<Float, Float> = if (beside) .36f to .62f else if (h <= 460f) .36f to .63f else .44f to .54f
 }
 
 /** [LiveGraph], with the breathing cover over or beside it while that is switched on. */
@@ -57,7 +57,7 @@ internal object VizCover {
 internal fun CoveredGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, height: Dp, accent: Color, tone: Color, ground: Color) {
     if (!VizCover.behind(mode, VizCover.on(LocalApp.current.prefs))) { LiveGraph(mode, analysis, playing, height, accent, tone, ground); return }
     BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
-        val beside = VizCover.beside(maxWidth.value, height.value); val (c, g) = VizCover.shares(beside)
+        val beside = VizCover.beside(maxWidth.value, height.value); val (c, g) = VizCover.shares(beside, height.value)
         val ch = if (beside) height else height * c; val gh = if (beside) height else height * g
         Box(Modifier.align(Alignment.TopStart).fillMaxWidth(if (beside) c else 1f).height(ch)) { LiveGraph("breathe", analysis, playing, ch, accent, tone, ground, drive = false) }
         Box(Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (beside) g else 1f).height(gh)) { LiveGraph(mode, analysis, playing, gh, accent, tone, ground) }

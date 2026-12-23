@@ -1606,6 +1606,11 @@ body.np-open .dj-bar { display: none; }
    is the same (VizCover.kt place) */
 :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph:has(> #viz-behind) { container-type: size; }
 :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 46% 0 0; height: 54% !important; }
+/* little height (a small phone): the graph keeps most of it */
+@container (max-height: 460px) and (max-aspect-ratio: 3/2) {
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { height: 36%; }
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 37% 0 0; height: 63% !important; }
+}
 @container (min-aspect-ratio: 3/2) {
   :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { inset: 0 auto 0 0; width: 36%; height: 100%; }
   :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 0 0 0 38%; width: 62%; height: 100% !important; }
@@ -1641,7 +1646,7 @@ body.np-open .dj-bar { display: none; }
 .sm-r.on > svg { color: var(--np-accent, var(--accent)); opacity: 1; }
 .sm-r:disabled, .sm-bar button:disabled { opacity: var(--k-disabled); }
 .sm-ch { flex: none; display: grid; margin-left: auto; opacity: .6; }
-.sm-r.open, .sm-last { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.sm-r.open, .sm-r.sm-last { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 @media (hover: hover) { button.sm-r:not(:disabled):hover, a.sm-r:hover, .sm-bar button:not(:disabled):hover, .sm-back:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 .sm-r:focus-visible, .sm-bar button:focus-visible, .sm-back:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
@@ -1664,7 +1669,7 @@ body.np-open .dj-bar { display: none; }
 }
 /* the smallest phones: the whole short menu in sight, More for this song too */
 @media (max-width: 760px) and (max-height: 640px) {
-  .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; } .sm-r { min-height: 45px; } .sm-root .nps-head { margin-bottom: 4px; padding: 6px 8px; } .sm-last { margin-top: 4px; padding-block: 5px; }
+  .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; } .sm-r { min-height: 45px; } .song-sheet .sm-root .nps-head { margin-bottom: 4px; padding: 5px 8px; } .song-sheet .sm-root .nps-head .cover:not(#nps-none) { width: 46px !important; height: 46px !important; } .sm-last { margin-top: 4px; padding-block: 5px; }
 }
 .song-sheet .nps-head { margin: 0 0 8px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
 .song-sheet .nps-head .cover:not(#nps-none) { width: 52px !important; height: 52px !important; border-radius: 9px; }

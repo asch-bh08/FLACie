@@ -33,7 +33,8 @@ class VizCoverTest {
     }
 
     @Test fun theCoverAndTheGraphNeverShareRoom() {
-        for (beside in listOf(true, false)) { val (c, g) = VizCover.shares(beside); assertTrue(c + g < 1f); assertTrue(c > .3f && g > .5f) }
+        for (beside in listOf(true, false)) for (h in listOf(300f, 460f, 700f)) { val (c, g) = VizCover.shares(beside, h); assertTrue(c + g < 1f); assertTrue(c > .3f && g > .5f) }
+        assertTrue(VizCover.shares(false, 372f).second * 372f >= .35f * 640f)   // a 360x640 phone's full screen: the graph has at least a third of it
         assertFalse(VizCover.beside(390f, 420f)); assertTrue(VizCover.beside(800f, 300f))
     }
 

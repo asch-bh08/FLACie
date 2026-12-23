@@ -108,11 +108,6 @@
 .row-act svg { width: 20px; height: 20px; flex: none; transition: scale .2s; }
 .row-act.armed { opacity: 1; } .row-act.armed svg { scale: 1.25; }
 
-/* 3r3 (22 Dec): the tab bar along the foot of a phone or an upright tablet is one glass on every page. It had no ground of its own (the side menu's clear
-   one reached it), so the songs scrolling under it printed through the tabs' names */
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  body .app > .rail.rail { background: color-mix(in srgb, var(--bg) 94%, transparent) !important; -webkit-backdrop-filter: var(--k-chrome-blur) !important; backdrop-filter: var(--k-chrome-blur) !important; }
-}
 /* 3r3: Now Playing on a narrow phone: the album's line has no room between the corner buttons (it broke into five lines, inside words): it goes under them */
 @media (max-width: 430px) and (orientation: portrait) {
   .ls .ls-top { flex-wrap: wrap; row-gap: 6px; }

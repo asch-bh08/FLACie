@@ -24,12 +24,18 @@ async function openIpod(page: Page, model: string) {
 const app = (page: Page) => page.getByTestId('ios').getAttribute('data-app');
 const homeApps = async (page: Page) => page.locator('.ios-home .ios-grid .ios-app').evaluateAll((es) => es.map((e) => e.getAttribute('data-app')));
 /** A quick sideways drag across the screen with the mouse (as a finger would swipe): "left" pages forward, "right" goes back. */
-async function swipe(page: Page, dir: 'left' | 'right') {
+async function swipe(page: Page, dir: 'left' | 'right', busy = 0) {
   const b = (await page.getByTestId('ipod-touch-screen').boundingBox())!;
   const y = b.y + b.height * 0.45, from = dir === 'left' ? b.x + b.width * 0.8 : b.x + b.width * 0.2, to = dir === 'left' ? b.x + b.width * 0.2 : b.x + b.width * 0.8;
-  await page.mouse.move(from, y); await page.mouse.down();
-  await page.mouse.move((from + to) / 2, y + 2, { steps: 3 }); await page.mouse.move(to, y + 4, { steps: 3 });
-  await page.mouse.up(); await page.waitForTimeout(300);
+  // each step carries its own time, 20 ms apart: awaited one by one they took 2 s on a busy PC, which is a slow drag and rightly no swipe (23 Dec).
+  // busy: the page is held up between the press and the lift, and it still counts as the quick swipe it was
+  await page.mouse.move(from, y);
+  const cdp = await page.context().newCDPSession(page), t0 = Date.now() / 1000;
+  const send = (type: string, i: number, buttons: number) => cdp.send('Input.dispatchMouseEvent', { type: type as any, x: from + (to - from) * i / 6, y: y + 4 * i / 6, button: 'left', buttons, clickCount: 1, timestamp: t0 + i * .02 });
+  await send('mousePressed', 0, 1);
+  if (busy) await page.evaluate((ms) => { const end = performance.now() + ms; while (performance.now() < end); }, busy);
+  for (let i = 1; i <= 6; i++) await send('mouseMoved', i, 1);
+  await send('mouseReleased', 6, 0); await cdp.detach(); await page.waitForTimeout(300);
 }
 /** Whether a tap at the middle of the element lands on it (nothing, a cover say, lies over it). */
 // (the covers' pictures let taps through, so for the check they are made to catch them: a picture drawn over a button is found)
@@ -67,7 +73,7 @@ test.describe('touch iPod systems', () => {
     await expect(dots.nth(1)).toHaveClass(/on/);
     const second = await homeApps(page);
     expect(second).toEqual(['photos', 'podcasts', 'settings', 'stopwatch']);
-    await swipe(page, 'left'); await expect(dots.nth(2)).toHaveClass(/on/);
+    await swipe(page, 'left', 1200); await expect(dots.nth(2)).toHaveClass(/on/);   // (a page held up for longer than a swipe may take)
     expect(await homeApps(page)).toEqual(['flacie']);
     await swipe(page, 'left'); await expect(dots.nth(2)).toHaveClass(/on/);  // the last page stays
     await swipe(page, 'right'); await expect(dots.nth(1)).toHaveClass(/on/);

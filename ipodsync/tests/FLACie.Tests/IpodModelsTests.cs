@@ -197,7 +197,7 @@ public class IpodMenusTests
 
     [Fact] public void TheSleepTimerAndTheEqAreListsWithATick()
     {
-        var sleep = IpodMenus.Sleep(30); Assert.Equal(["Off", "15 Minutes", "30 Minutes", "60 Minutes", "90 Minutes", "120 Minutes"], L(sleep)); Assert.Equal("30 Minutes", Assert.Single(sleep, r => r.Checked == true).Label);
+        var sleep = IpodMenus.Sleep(30); Assert.Equal(["Off", "15 Minutes", "30 Minutes", "60 Minutes", "90 Minutes", "120 Minutes", "End of Song", "End of Album"], L(sleep)); Assert.Equal("30 Minutes", Assert.Single(sleep, r => r.Checked == true).Label); Assert.Equal("End of Album", Assert.Single(IpodMenus.Sleep(IpodPrefs.SleepAlbum), r => r.Checked == true).Label);
         var eq = IpodMenus.Eq("BASS"); Assert.Equal(["Off", "Rock", "Pop", "Jazz", "Classical", "Vocal", "Bass boost"], L(eq)); Assert.Equal("Bass boost", Assert.Single(eq, r => r.Checked == true).Label);
         // a setting made by hand on another page is seen, and pressing it changes nothing
         var own = IpodMenus.Eq(SceneEq.Custom)[^1]; Assert.Equal(("Custom", "m:none", true), (own.Label, own.Id, own.Checked == true));

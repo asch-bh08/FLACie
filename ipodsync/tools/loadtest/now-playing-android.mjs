@@ -38,7 +38,13 @@ function edges() {
 }
 const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 const strip = (name) => { const e = edges(), up = e(100), under = e(156); check(`${name}: the strip behind the clock is the page's own`, far(up, under) <= 24, `${up} over ${under}`); };
-const bar = async () => (await waitUi((n) => n.some((x) => /\. Open Now Playing/.test(label(x))), 60000, 400))?.find((x) => /\. Open Now Playing/.test(label(x)));
+/** The playing bar, once it stands still: it slides in, and its place read on the way was beside it later (23 Dec: every tap went under it, and the
+ * Library's own colours were measured as Now Playing's). */
+const isBar = (x) => /\. Open Now Playing/.test(label(x));
+const bar = async () => { let was = null; for (const end = Date.now() + 60000; Date.now() < end; await sleep(500)) { const n = (dump() ?? []).find(isBar); if (n && was && n.cx === was.cx && n.cy === was.cy) return n; was = n ?? null; } return was; };
+const spoke = (s) => s.some((x) => x.from !== 'gone');
+/** Taps the bar until Now Playing says something of itself; a first tap that did nothing is a failure too, and it says how many it took. */
+async function openFrom(b) { for (let i = 1; i <= 4; i++) { tapAt(b.cx, b.cy); for (let k = 0; k < 20; k++) { if (spoke(said())) return i; await sleep(250); } } return 0; }
 
 for (const s of ['window', 'transition']) sh(`settings put global ${s}_animation_scale 1`); sh('settings put global animator_duration_scale 1');   // its fades as at home
 sh('logcat -G 8M', { quiet: true });
@@ -49,7 +55,7 @@ if (!row) { shot(path.join(SHOTS, 'no-song.png')); check('a song in the list', f
 
 // 1. a song starts and Now Playing is opened at once (the bar's place is known: it is always the same)
 tapNode(row); const b1 = await bar(); if (!b1) { shot(path.join(SHOTS, 'no-bar.png')); check('the bar', false); process.exit(1); }
-now(); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(b1); await colours('opened from the bar'); await sleep(1500); shot(path.join(SHOTS, 'opened.png')); strip('opened from the bar');
+now(); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); { const taps = await openFrom(b1); check('a tap on the bar opens Now Playing', taps === 1, `${taps || 'none of 4'} tap${taps === 1 ? '' : 's'} at ${b1.cx},${b1.cy}`); if (!taps) { shot(path.join(SHOTS, 'not-open.png')); process.exit(1); } } await colours('opened from the bar'); await sleep(1500); shot(path.join(SHOTS, 'opened.png')); strip('opened from the bar');
 const frames = () => { const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }); console.log('frames while it opened:', ['Total frames rendered', 'Janky frames', '50th percentile', '90th percentile', '95th percentile'].map((k) => (g.match(new RegExp(`^\\s*${k}: .*`, 'm')) || [''])[0].trim()).join(', ')); }; frames();
 
 // 2. the next song, five times, each cover new to it

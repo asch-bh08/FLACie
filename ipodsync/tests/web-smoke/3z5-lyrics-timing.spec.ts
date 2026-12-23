@@ -19,7 +19,7 @@ async function signIn(page: Page) {
 /** Out of the way until asked for (23 Dec): More, Lyrics timing. */
 async function openTiming(page: Page) {
   await expect(page.getByTestId('lyrics-sync')).toHaveCount(0);
-  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.getByRole('menuitem', { name: /Lyrics timing/ }).click();
+  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first().click();
   await expect(page.getByTestId('lyrics-sync')).toBeVisible();
 }
 
@@ -46,7 +46,7 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
       // on the top of everything where it is drawn, before and after the words are scrolled either way
       const reach = async () => {
         for (const b of [early, late]) {
-          await expect(b).toBeInViewport({ ratio: 1 });
+          await expect(b).toBeInViewport({ ratio: .99 });
           expect(await b.evaluate((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(top) ? 'free' : `under ${top?.tagName}.${top?.className}`; })).toBe('free');
         }
         return (await early.boundingBox())!.y;

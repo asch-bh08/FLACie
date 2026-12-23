@@ -104,7 +104,7 @@ jobs:
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
           grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-260 | sed 's/^/::error title=phone walk::/' || true
           if [ -s /tmp/shots/crash.txt ]; then echo "::error title=phone walk::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi
-          [ $code = 0 ] || { [ "$(grep -cE '\bFAIL\b' /tmp/walk.txt)" -gt 0 ] || echo "::error title=phone walk::$(tail -1 /tmp/walk.txt | cut -c1-260)"; }; exit $code
+          [ $code = 0 ] || { [ "$(grep -cE '\bFAIL\b' /tmp/walk.txt)" -gt 0 ] || echo "::error title=phone walk::$( (grep -E '^[A-Za-z]*Error' /tmp/walk.txt || tail -1 /tmp/walk.txt) | tail -1 | cut -c1-260)"; }; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ strategy.job-index }}", path: /tmp/shots, retention-days: 3 }

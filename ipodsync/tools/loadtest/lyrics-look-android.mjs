@@ -68,7 +68,8 @@ if (process.argv.includes('--words')) {
   await sleep(5000); let shots = 0;
   for (const [n, re] of [['words', /^Nothing ever felt/], ['whole', /^Sing it loud/]]) {
     await pause(); let at = null;
-    for (let i = 0; i < 6 && !at; i++) { at = (await dumpSure()).find((x) => re.test(label(x))); if (!at) { sh('input swipe 540 1000 540 700 300'); await sleep(900); } }
+    // (either way: the song may be past it)
+    for (let i = 0; i < 12 && !at; i++) { at = (await dumpSure()).find((x) => re.test(label(x)) && x.cy > 400 && x.cy < 1500); if (!at) { sh(i < 7 ? 'input swipe 540 750 540 1100 300' : 'input swipe 540 1100 540 750 300'); await sleep(900); } }
     if (!at) { check(`the line to tap (${n})`, false, ((dump()) || []).map(label).filter(Boolean).slice(0, 12).join(' | ')); continue; }
     tapNode(at); if (mediaSession().state !== 3) key('KEYCODE_MEDIA_PLAY');
     await sleep(700); shot(path.join(SHOTS, `1w-${n}.png`)); shots++;

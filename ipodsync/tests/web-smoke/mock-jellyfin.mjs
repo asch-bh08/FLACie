@@ -469,7 +469,7 @@ http
       images.set(key, (images.get(key) || 0) + 1);
       if (q.get('maxWidth')) counts.imageRow++; else counts.imageFull++;
       // --shots (squad/shots/web-shot.mjs, or MOCK_COVERS=1): the drawn covers of fixtures/covers, one per album, so a picture shows what a real library looks like
-      if (realCovers.length) { const id = p.split('/')[2], s = songs.find((x) => x.Id === id), of = s ? s.AlbumArtist + s.Album : id; let h = 7; for (const c of of) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      if (realCovers.length) { const id = p.split('/')[2], s = songs.find((x) => x.Id === id), of = (s && `${s.AlbumArtist || ''}${s.Album || ''}`) || id; let h = 7; for (const c of of) h = (h * 31 + c.charCodeAt(0)) >>> 0;
         res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(realCovers[(Math.imul(h ^ h >>> 15, 0x9E3779B1) >>> 12) % realCovers.length]); }
       res.writeHead(200, { 'content-type': 'image/png' });
       return res.end(png);

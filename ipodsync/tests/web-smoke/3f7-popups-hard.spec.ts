@@ -11,6 +11,8 @@ async function album(page: Page) {
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.locator('.tracks .track-title').first().waitFor();
   await page.locator('html[data-live]').waitFor({ state: 'attached' });
+  // the rows slide in from the right: a forced press goes at once, and found its button still outside the window (23 Dec)
+  await page.locator(SONG).first().hover();
 }
 
 for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {

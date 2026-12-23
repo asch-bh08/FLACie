@@ -2,27 +2,27 @@
  "parts": [
   {
    "name": "The breathing cover is a small switch at the top of the visualisers, on by default, not a big choice",
-   "web": null,
+   "web": "4d6-viz-cover: one 60 px row with a switch, on by default, no big tile left; 320, 390 and 1440 wide",
    "phone": null
   },
   {
    "name": "Every other visualiser opens with it or without it",
-   "web": null,
+   "web": "4d6-viz-cover: behind Ribbons and Landscape, moving with the beat; not behind Round bars, which has the cover in it",
    "phone": null
   },
   {
    "name": "The choice is remembered, and an older saved choice keeps it on",
-   "web": null,
+   "web": "4d6-viz-cover: off stays off after a reload, an older saved choice leaves it on",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "4d6-viz-cover at 320x568, 390x844 and 1440x900: whole, no line cut; found and shortened the second line at 320",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "looked at the wall and the open Ribbons, before and after; pictures sent",
    "phone": null
   }
  ]

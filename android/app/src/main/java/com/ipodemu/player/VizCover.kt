@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ipodemu.Prefs
+import com.ipodemu.playback.LiveAnalysis
 
 /**
  * The breathing cover (4d6, 23 Dec): no visualiser of its own any more but a small switch over the wall of them, on unless switched off. On, the cover

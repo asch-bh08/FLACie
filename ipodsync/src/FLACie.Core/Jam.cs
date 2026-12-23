@@ -215,30 +215,28 @@ public sealed class Jam : IPlayInterceptor
     /// </summary>
     async Task KeepInLine(IPlayerHost p, long posMs, long whenMs, long aim, CancellationToken ct)
     {
-        var tries = 0;
+        var line = new JamAim(aim);
         for (var round = 0; ; round++)
         {
-            await Task.Delay(JamDrift.CheckAfterMs(round, tries), ct);
+            await Task.Delay(JamDrift.CheckAfterMs(round, line.Tries), ct);
             if (!playing || !p.Playing) continue;
             var t0 = ServerNow;
             var place = await p.PlaceNowAsync();
             var t1 = ServerNow;
             ct.ThrowIfCancellationRequested();
-            long off;
+            long ahead;
             if (place is { PositionMs: < 0 }) { round = Math.Max(-1, round - 1); continue; }   // still buffering: looked at again soon
             if (place is { } at)
             {
                 var trip = Math.Max(0, t1 - t0 - at.WaitedMs);
                 if (trip > 600) continue;   // a slow answer says too little about when it was true
-                off = JamDrift.Expected(posMs, whenMs, t1 - trip / 2) - at.PositionMs;
-                if (Math.Abs(off) <= JamDrift.LiveToleranceMs) { tries = 0; continue; }
+                if (line.Seek(JamDrift.Expected(posMs, whenMs, t1 - trip / 2) - at.PositionMs) is not { } by) continue;
+                ahead = by;
             }
             // a player that can't be asked: its last report, a few hundred ms old at most, hence the wider tolerance, and once only
             else if (round > 0 || JamDrift.Fix(JamDrift.Expected(posMs, whenMs, ServerNow), p.PositionMs, JamDrift.WebToleranceMs) is null) continue;
-            else off = 0;
-            if (tries >= 3) continue;
-            if (tries++ > 0) aim = Math.Clamp(aim + off, 0, JamLead.Max);   // still off after a seek: that seek's aim was off by this much
-            var to = JamDrift.Expected(posMs, whenMs, ServerNow) + aim;
+            else ahead = aim;
+            var to = JamDrift.Expected(posMs, whenMs, ServerNow) + ahead;
             if (p.Current is { DurationMs: > 0 } song && to > song.DurationMs - 1500) continue;   // the song is all but over
             await p.SeekRawAsync(to);
         }
@@ -329,11 +327,33 @@ public sealed class Jam : IPlayInterceptor
 /// (owner, 20 Dec, 3h2: "…"). The phone's JamDrift has the same numbers.</summary>
 public static class JamDrift
 {
-    public const long WebToleranceMs = 300, PhoneToleranceMs = 150, LiveToleranceMs = 80;
+    public const long WebToleranceMs = 300, PhoneToleranceMs = 150, LiveToleranceMs = 80, StallMs = 800;
     /// <summary>When to look next: soon after a start or a seek, then every 15 seconds.</summary>
     public static int CheckAfterMs(int round, int tries) => round <= 0 || tries is > 0 and < 3 ? 1200 : round < 3 ? 3000 : 15_000;
     public static long Expected(long groupPosMs, long whenMs, long nowMs) => groupPosMs + Math.Max(0, nowMs - whenMs);
     public static long? Fix(long expectedMs, long actualMs, long toleranceMs) => Math.Abs(expectedMs - actualMs) > toleranceMs ? expectedMs : null;
+}
+
+/// <summary>One stretch of playing: how far ahead the next seek aims, and when a player is left alone. A miss of a seek teaches the next one; a big jump that
+/// comes by itself is a stall, not a miss (taken for one, the next seek overshot by the whole stall, the three tries ran out and the player stayed that far
+/// off for the rest of the song: 3h2, 23 Dec). The phone's JamLine does the same.</summary>
+public sealed class JamAim(long aim)
+{
+    bool far;
+    public int Tries { get; private set; }
+
+    /// <summary><paramref name="behindMs"/>: how far behind the group the player is. The aim to seek with, or null to leave it.</summary>
+    public long? Seek(long behindMs)
+    {
+        if (Math.Abs(behindMs) <= JamDrift.LiveToleranceMs) { Tries = 0; far = false; return null; }
+        var jumped = Math.Abs(behindMs) > JamDrift.StallMs;
+        if (jumped && !far) Tries = 0;
+        var stall = jumped && !far;
+        far = jumped;
+        if (Tries >= 3) return null;
+        if (Tries++ > 0 && !stall) aim = Math.Clamp(aim + behindMs, 0, JamLead.Max);   // still off after a seek: that seek's aim was off by this much
+        return aim;
+    }
 }
 
 public static class JamLead

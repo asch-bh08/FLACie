@@ -514,6 +514,29 @@ else
         return midSongs;
     }
 
+    // a pick of a few songs ended its column halfway down (4f0, 23 Dec): the column runs on, level with the random picks, with songs that go with it:
+    // the same artist's first, then the same kind of music. flacie.js shows as many as fit, and none where the pick's own songs fill it
+    const int FullColumn = 14;
+    string? restFor; IReadOnlyList<Track> restSongs = []; string restHead = "";
+    IReadOnlyList<Track> RestOf(string key, Track? like, IReadOnlyList<Track> has)
+    {
+        if (has.Count >= FullColumn) return [];
+        var id = $"{key}|{like?.Path}|{has.Count}|{Lib.Songs.Count}";
+        if (restFor == id) return restSongs;
+        restFor = id;
+        var not = has.Select(t => t.Path).ToHashSet();
+        int Mix(Track t) => HashCode.Combine(t.Path, key);   // the same order each time it is drawn, another for the next pick
+        var by = like is { Artist.Length: > 0 } ? Lib.Songs.Where(t => t.Artist.Equals(like.Artist, StringComparison.OrdinalIgnoreCase) && !not.Contains(t.Path)).OrderBy(Mix).Take(5).ToList() : [];
+        not.UnionWith(by.Select(t => t.Path));
+        var kin = like is { Genre.Length: > 0 } ? by.Concat(Lib.Songs.Where(t => t.Genre.Equals(like.Genre, StringComparison.OrdinalIgnoreCase) && !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn)).Take(FullColumn).ToList() : by;
+        not.UnionWith(kin.Select(t => t.Path));
+        restHead = kin.Count >= FullColumn - 2 ? "More like this" : "More from your library";
+        return restSongs = kin.Count >= FullColumn - 2 ? kin : [.. kin, .. Lib.Songs.Where(t => !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn - kin.Count)];
+    }
+    RenderFragment Rest(string key, Track? like, IReadOnlyList<Track> has) => @<text>
+        @if (RestOf(key, like, has) is { Count: > 0 } rest) { <div class="htri-rest"><h3 class="htri-list-head">@restHead</h3><TrackList Tracks="@rest" PlayContext="@restHead" ThumbSize="40" /></div> }
+    </text>;
+
     // the song in the middle when nothing is picked: the one in the player, or played last
     string? backNow, backWas;
     /// <summary>The cover behind the top of Home (3z7). A live station's logo is no cover: the song it plays, else nothing.</summary>
@@ -621,6 +644,8 @@ else
             @ListBar("From " + al.Name)
             <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" />
         }
+        @Rest("now", Shown(t), [t, .. !inPlayer ? Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey && t.Album.Length > 0)?.Tracks ?? []
+            : Player.UpNext(FullColumn).Select(x => x.Track).ToList() is { Count: > 0 } next ? next : Player.Autoplay ? Player.AutoplayNext : []])
     </div>;
     // on live radio the song on air is what is playing, with its cover, and the station under it; until one is named (or its cover is found), the station
     // with its logo (owner, 17 Dec, 2a2)
@@ -653,6 +678,7 @@ else
         </div>
         @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
         else { <p class="htri-none">No songs in it yet</p> }
+        @Rest(m.Key, SongOf(m, songs) ?? songs.FirstOrDefault(), songs)
     </div>;
 
     // ---- the grid: random picks of every kind, labelled (owner, 12 Dec: "…") ----

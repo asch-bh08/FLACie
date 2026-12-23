@@ -60,8 +60,7 @@ class InviteLine(private val app: App) {
         }
     }
 
-    private fun onScreen() = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }.importance ==
-        android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    private fun onScreen() = com.ipodemu.library.appOnScreen()
 
     private fun notify(inv: Invite) {
         val nm = app.getSystemService(NotificationManager::class.java)

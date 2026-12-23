@@ -25,6 +25,8 @@ public sealed class Connect : IDisposable
     string? reportedItem;
     bool? lastPaused;
     long lastProgressAt, lastPosMs;
+    /// <summary>The queue Jellyfin was told last: it keeps it, so it is sent again only when it changed (3y8).</summary>
+    string? toldQueue;
 
     public bool Connected { get; private set; }
     public IReadOnlyList<ConnectSession> Sessions { get; private set; } = [];
@@ -253,33 +255,39 @@ public sealed class Connect : IDisposable
         var id = p?.Current?.JellyfinId;
         var paused = p is null || !p.Playing;
         var now = Environment.TickCount64;
-        JsonObject? body = null; string? path = null;
+        JsonObject? body = null; string? path = null; var queue = false;
         lock (this)
         {
             if (id is null) { if (reportedItem is { } old) { reportedItem = null; path = "/Sessions/Playing/Stopped"; body = new JsonObject { ["ItemId"] = old }; } }
-            else if (id != reportedItem) { reportedItem = id; lastPaused = paused; lastProgressAt = now; lastPosMs = p!.PositionMs; path = "/Sessions/Playing"; body = PlayState(p!, id, paused); }
+            else if (id != reportedItem) { reportedItem = id; lastPaused = paused; lastProgressAt = now; lastPosMs = p!.PositionMs; path = "/Sessions/Playing"; toldQueue = null; body = PlayState(p!, id, paused, ref toldQueue, out queue); }
             else if (paused != lastPaused || (tick && !paused && now - lastProgressAt >= 9_000) || Math.Abs(p!.PositionMs - (lastPosMs + (lastPaused == true ? 0 : now - lastProgressAt))) > 3_000)
             {
                 lastPaused = paused; lastProgressAt = now; lastPosMs = p!.PositionMs; path = "/Sessions/Playing/Progress";
-                body = PlayState(p!, id, paused); body["EventName"] = tick ? "TimeUpdate" : paused ? "Pause" : "Unpause";
+                body = PlayState(p!, id, paused, ref toldQueue, out queue); body["EventName"] = tick ? "TimeUpdate" : paused ? "Pause" : "Unpause";
             }
         }
-        if (path is not null) _ = PostSafe(path, body);
+        if (path is not null) _ = TellAsync(path, body, queue);
     }
+    /// <summary>A queue that never got there goes along with the next report.</summary>
+    async Task TellAsync(string path, JsonObject? body, bool queue) { if (!await PostSafe(path, body) && queue) lock (this) toldQueue = null; }
 
-    static JsonObject PlayState(IPlayerHost p, string itemId, bool paused)
+    static JsonObject PlayState(IPlayerHost p, string itemId, bool paused, ref string? told, out bool queue)
     {
         // the queue travels as Jellyfin ids, so another device can take over the whole thing
         // a window around the song playing: a 5,000-song shuffle must not be cut at its first 200 songs and lose the current one
         var all = p.Queue.Select(t => t.JellyfinId).OfType<string>().ToList();
         var q = all.Skip(Math.Max(0, all.IndexOf(itemId) - 20)).Take(200).ToList();
-        var items = new JsonArray(); for (var i = 0; i < q.Count; i++) items.Add(new JsonObject { ["Id"] = q[i], ["PlaylistItemId"] = "q" + i });
-        return new JsonObject
+        // Jellyfin looks up every song of a queue it is sent, and does that again each second until the next report: only a changed one goes along (3y8, 23 Dec)
+        var mark = string.Join(',', q); queue = mark != told; told = mark;
+        var o = new JsonObject
         {
             ["ItemId"] = itemId, ["PositionTicks"] = p.PositionMs * 10_000, ["IsPaused"] = paused, ["CanSeek"] = true, ["PlayMethod"] = "DirectPlay",
             ["RepeatMode"] = p.Repeat switch { 1 => "RepeatAll", 2 => "RepeatOne", _ => "RepeatNone" },
-            ["NowPlayingQueue"] = items, ["PlaylistItemId"] = "q" + Math.Max(0, q.IndexOf(itemId)),
+            ["PlaylistItemId"] = "q" + Math.Max(0, q.IndexOf(itemId)),
         };
+        if (!queue) return o;
+        var items = new JsonArray(); for (var i = 0; i < q.Count; i++) items.Add(new JsonObject { ["Id"] = q[i], ["PlaylistItemId"] = "q" + i });
+        o["NowPlayingQueue"] = items; return o;
     }
 
     /// <summary>Whether what a session plays is a song (Jellyfin's Audio), not a film, an episode or a video.</summary>

@@ -58,6 +58,10 @@ class JellyfinConnect(private val app: App) {
     private var reportedItem: String? = null
     private var lastProgressAt = 0L
     private var lastPaused: Boolean? = null
+    private var lastPosMs = 0L
+    /** The queue Jellyfin was told last: it keeps it, so it is sent again only when it changed (3y8). */
+    @Volatile private var toldQueue: List<String>? = null
+    private var queueWentLast = false
 
     val available: Boolean get() = prefs.hasJellyfinAccount
 
@@ -72,7 +76,7 @@ class JellyfinConnect(private val app: App) {
     // ---- reporting what this device plays ----------------------------------------------------------------------
 
     private var reporterAttached = false
-    /** Hooks the player: a new song, pause/resume and a seek report at once; progress every 10s while playing. */
+    /** Hooks the player: a new song, pause/resume and a seek report at once; while playing, progress every 10 s on the screen and once a minute in the pocket (ReportPace). */
     fun attach() {
         if (reporterAttached) return
         reporterAttached = true
@@ -88,25 +92,33 @@ class JellyfinConnect(private val app: App) {
         val id = t?.let { app.library.jellyfinIdOf(it) }
         val paused = !p.wantsToPlay
         val pos = p.positionMs
+        val now = System.currentTimeMillis(); val since = now - lastProgressAt
         when {
             id == null -> if (reportedItem != null) { val old = reportedItem!!; reportedItem = null; post("/Sessions/Playing/Stopped", JSONObject().put("ItemId", old)) }
-            id != reportedItem -> { reportedItem = id; lastPaused = paused; lastProgressAt = System.currentTimeMillis(); post("/Sessions/Playing", playState(id, pos, paused)) }
-            paused != lastPaused || (tick && !paused && System.currentTimeMillis() - lastProgressAt >= 9_000) -> {
-                lastPaused = paused; lastProgressAt = System.currentTimeMillis()
-                post("/Sessions/Playing/Progress", playState(id, pos, paused).put("EventName", if (tick) "TimeUpdate" else if (paused) "Pause" else "Unpause"))
+            id != reportedItem -> { reportedItem = id; lastPaused = paused; lastProgressAt = now; lastPosMs = pos; toldQueue = null; tell("/Sessions/Playing", id, pos, paused, null) }
+            paused != lastPaused || (tick && !paused && ReportPace.due(since, appOnScreen(), queueWentLast)) || (!tick && ReportPace.jumped(pos, lastPosMs, since, lastPaused == true)) -> {
+                val event = if (paused != lastPaused) (if (paused) "Pause" else "Unpause") else "TimeUpdate"
+                lastPaused = paused; lastProgressAt = now; lastPosMs = pos
+                tell("/Sessions/Playing/Progress", id, pos, paused, event)
             }
         }
     }
 
-    private fun playState(itemId: String, posMs: Long, paused: Boolean): JSONObject {
+    private fun tell(path: String, itemId: String, posMs: Long, paused: Boolean, event: String?) {
         // the queue travels as Jellyfin ids, so another device can take over the whole thing
         // a window around the song playing: a 5,000-song shuffle must not be cut at its first 200 songs and lose the current one
         // only those songs are read: with 10,000 queued, reading them all here on every skip stopped the app for six seconds (22 Dec, 40 quick skips)
         val q = app.player.queueWindow((app.player.queueIndex - 20).coerceAtLeast(0), 200).mapNotNull { app.library.jellyfinIdOf(it) }
-        return JSONObject().put("ItemId", itemId).put("PositionTicks", posMs * 10_000).put("IsPaused", paused).put("CanSeek", true)
+        val body = JSONObject().put("ItemId", itemId).put("PositionTicks", posMs * 10_000).put("IsPaused", paused).put("CanSeek", true)
             .put("PlayMethod", "DirectPlay").put("RepeatMode", when (prefs.repeat) { 1 -> "RepeatAll"; 2 -> "RepeatOne"; else -> "RepeatNone" })
-            .put("NowPlayingQueue", JSONArray().also { a -> q.forEachIndexed { i, x -> a.put(JSONObject().put("Id", x).put("PlaylistItemId", "q$i")) } })
             .put("PlaylistItemId", "q${q.indexOf(itemId).coerceAtLeast(0)}")
+        if (event != null) body.put("EventName", event)
+        // Jellyfin looks up every song of a queue it is sent, and does that again each second until the next report: only a changed one goes along (3y8, 23 Dec)
+        queueWentLast = q != toldQueue
+        if (queueWentLast) body.put("NowPlayingQueue", JSONArray().also { a -> q.forEachIndexed { i, x -> a.put(JSONObject().put("Id", x).put("PlaylistItemId", "q$i")) } })
+        toldQueue = q
+        val withQueue = queueWentLast
+        scope.launch { if (!postNow(path, body) && withQueue) toldQueue = null }   // it never got there: the next one brings it
     }
 
     private fun postCapabilities() {

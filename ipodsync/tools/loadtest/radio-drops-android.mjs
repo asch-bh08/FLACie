@@ -22,7 +22,9 @@ const quietly = (cmd) => new Promise((ok) => spawn(ADB, ['shell', cmd], { stdio:
 const PORT = await freePort(), WEB = await freePort(), MOCK = `http://127.0.0.1:${PORT}`, data = path.join(here, '.data-drops');
 const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '45'], { stdio: 'ignore', windowsHide: true }); kids.add(mock);
 await waitOk(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
-const station = new Station('ffmpeg'); await station.open();
+// the station is in the phone's own country, else Search leaves it out on purpose (23 Dec: it was British, the test phone American)
+const home = /[-_]([A-Z]{2})\b/.exec(String(sh('getprop persist.sys.locale; getprop ro.product.locale', { quiet: true }) ?? ''))?.[1] ?? 'US';
+const station = new Station('ffmpeg', home); await station.open();
 const line = new Line(); await line.open(() => WEB, '0.0.0.0');
 await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' },
   body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify({ services: { flacieweb: { url: `http://10.0.2.2:${line.port}` } } }) }, Client: 'ipodplayer' }) });

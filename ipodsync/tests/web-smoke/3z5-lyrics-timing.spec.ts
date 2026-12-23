@@ -21,6 +21,7 @@ async function openTiming(page: Page) {
   await expect(page.getByTestId('lyrics-sync')).toHaveCount(0);
   await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first().click();
   await expect(page.getByTestId('lyrics-sync')).toBeVisible();
+  await page.mouse.move(5, 5);   // (the menu row was over a button, which lifts a little under the mouse)
 }
 
 for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phone', 320, 568]] as const) {

@@ -83,7 +83,7 @@ check('lyrics show', !!u && sung(u), (u ?? []).map(label).filter(Boolean).slice(
 if (process.argv.includes('--words')) {
   await sleep(5000);
   for (const [n, re] of [['words', /^Nothing ever felt/], ['whole', /^Sing it loud/]]) {
-    const at = (dump() || []).find((x) => re.test(label(x))); if (!at) { check(`the line to tap (${n})`, false); continue; }
+    const at = (await waitUi((x) => x.some((e) => re.test(label(e))), 25000, 400) ?? []).find((x) => re.test(label(x)));   // (the words move on while it plays: waited for, not looked for once) if (!at) { check(`the line to tap (${n})`, false); continue; }
     tapNode(at); await sleep(700); shot(path.join(SHOTS, `1w-${n}.png`));
   }
   check('word times: shot', true);
@@ -165,6 +165,6 @@ shot(path.join(SHOTS, '2b-info-end.png'));
 { const n = (dump() || []).find((x) => /^Visualisers$|^Visuals$/i.test(label(x)) || /^Visualisers$/i.test(x.desc || '')); if (n) tapNode(n); }
 await sleep(3000);
 u = await dumpSure();
-check('the Visualisers button shows the graphs', u.some((x) => /^Spectrum$|^Curve$|^Wave/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
+check('the Visualisers button shows the graphs', u.some((x) => /^(Breathing cover|Ribbons|Round bars|Spectrum|Curve|Wave)/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
 shot(path.join(SHOTS, '3-visualisers.png'));
 done();

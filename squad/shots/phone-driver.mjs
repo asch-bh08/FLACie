@@ -16,10 +16,10 @@ process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
 if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
-if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play') {
+if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || PAGE === 'library-page') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
-  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: (PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: PAGE === 'library-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-page' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
 }
 requireEmulator(); await requireMock(MOCK);
 
@@ -114,6 +114,30 @@ const go = {
   // a song playing and another album open: the page in its own cover's colour, the bar in the song's
   albumplaying: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await sleep(2500); await go.albums(); sh('input swipe 540 1500 540 700 400'); await sleep(1200); await tap(/Album \d+/, 600, 1700); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
+  // the Library (4a3): covers where the music is, every row full, the first playlist big; on five screens, then two boxes opened
+  'library-page': async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const at = (u, re) => u.find((x) => re.test(label(x)) && x.w > 40), LEAD = /^Late night drive, \d+ songs$/;
+    await library(); await sleep(2500); pic('phone'); const old = !at(dump() || [], LEAD);
+    for (const [what, d, f, size] of [['412 dp', 420, '1.0'], ['320 dp', 540, '1.0'], ['320 dp, text 1.3', 540, '1.3'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080']]) {
+      if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
+      const px = d / 160, n = what.replace(/\W+/g, '-'), u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), left = what === 'on its side' ? 80 * px : 0; pic(`top-${n}`);
+      if (!old) {
+        const band = at(u, /^Liked songs$/); check(`${what}: Liked songs is a wide box, not a tall one`, !!band && band.w >= (w - left) * .8 && band.h <= 145 * px, band ? `${Math.round(band.w / px)}x${Math.round(band.h / px)} dp` : 'not there');
+        const boxes = u.filter((x) => /^(Recent|Mixes|New songs|Import music|Offline|Offline music)$/.test(label(x)) && x.h > 50 * px), rows = {}; for (const b of boxes) rows[b.y1] = Math.max(rows[b.y1] ?? 0, b.x2);
+        check(`${what}: every row of boxes ends at the edge`, boxes.length >= 2 && Object.values(rows).every((x) => Math.abs(w - 16 * px - x) < 6 * px), Object.values(rows).map((x) => Math.round((w - x) / px)).join(', ') + ' dp left');
+        for (let i = 0; i < 4 && !(at(dump() || [], LEAD)?.y2 < h * .86); i++) { sh(`input swipe ${w >> 1} ${Math.round(h * .7)} ${w >> 1} ${Math.round(h * .45)} 500`); await sleep(1200); }
+        const v = dump() || [], big = at(v, LEAD), k = v.filter((x) => /^(Kitchen|Long runs), \d+ songs$/.test(label(x))); pic(`lists-${n}`);
+        check(`${what}: the first playlist is as high as the two beside it`, !!big && k.length === 2 && Math.abs(Math.max(...k.map((x) => x.y2)) - big.y2) < 4 * px && Math.abs(Math.min(...k.map((x) => x.y1)) - big.y1) < 4 * px, big ? `${Math.round(big.w / px)}x${Math.round(big.h / px)} dp, ${k.length} beside it` : 'not there');
+      }
+      for (let i = 0; i < 6; i++) { sh(`input swipe ${w >> 1} ${Math.round(h * .75)} ${w >> 1} ${Math.round(h * .25)} 300`); await sleep(500); } await sleep(1000); pic(`end-${n}`);
+      for (let i = 0; i < 8; i++) { sh(`input swipe ${w >> 1} ${Math.round(h * .3)} ${w >> 1} ${Math.round(h * .8)} 200`); await sleep(400); } await sleep(800);
+      if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
+    }
+    if (!old) { await tap(/^Liked songs$/, 200); check('Liked songs opens', (dump() || []).some((x) => /^Shuffle$/.test(label(x)))); key('KEYCODE_BACK'); await sleep(1500);
+      await tap(LEAD, 200, 1e9, true); check('the big playlist opens', (dump() || []).some((x) => /^Edit$|^Play$/.test(label(x)))); }
+    console.log(ok ? 'library-page: all passed' : 'library-page: FAILED'); process.exit(ok ? 0 : 1);
+  },
   // the visualisers (4d6): the wall, the breathing cover's switch, one opened with it and one without, and it is remembered after a restart
   visuals: async () => {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };

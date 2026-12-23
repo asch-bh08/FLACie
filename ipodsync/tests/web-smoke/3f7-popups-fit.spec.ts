@@ -1,0 +1,47 @@
+import { test, expect, Page } from '@playwright/test';
+import { signIn } from './sharp-helpers';
+
+// 3f7, 3f3, 3e8 (23 Dec), the hard cases of what a button opens: whole inside the window on the smallest phone with big text, a tablet and a wide window, with a
+// name far too long; it opens with the shared motion there too, and with calm motion it is simply there.
+const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
+const MENUS = [['a song\'s More', '.tracks button[aria-label^="More for"]', '.song-sheet'], ['the page\'s More', '.pb-more > button', '.pb-menu'], ['the account', '.avatar-btn', '.account-menu']] as const;
+
+async function album(page: Page) {
+  await signIn(page);
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.tracks .track-title').first().waitFor();
+  await page.locator('html[data-live]').waitFor({ state: 'attached' });
+}
+
+for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['tablet', 820, 1180, false], ['wide window', 1920, 1080, false]] as const)
+  test(`every menu is whole inside the window (${name})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: w, height: h });
+    await album(page);
+    if (big) await page.addStyleTag({ content: 'html { font-size: 130% !important; }' });
+    for (const [what, button, menu] of MENUS) {
+      await page.locator(button).first().click();
+      const m = page.locator(`${menu}:not(.m-ghost)`); await expect(m).toBeVisible();
+      expect(await m.evaluate((e) => getComputedStyle(e).animationName), `${what} opens with a motion`).not.toBe('none');
+      if (menu === '.song-sheet') await m.locator('.nps-head b').evaluate((e, t) => { e.textContent = t; }, LONG);
+      await m.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => { }))));
+      const r = await m.evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, wide: e.scrollWidth - e.clientWidth }; });
+      expect(r.l, `${what}: left`).toBeGreaterThanOrEqual(-1); expect(r.r, `${what}: right`).toBeLessThanOrEqual(w + 1);
+      expect(r.t, `${what}: top`).toBeGreaterThanOrEqual(-1); expect(r.b, `${what}: foot`).toBeLessThanOrEqual(h + 1); expect(r.wide, `${what}: nothing runs out sideways`).toBeLessThanOrEqual(1);
+      await page.keyboard.press('Escape'); await expect(page.locator(menu)).toHaveCount(0);
+    }
+  });
+
+test('with calm motion a menu is simply there, and gone', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await album(page);
+  for (const [what, button, menu] of MENUS) {
+    await page.locator(button).first().click();
+    const m = page.locator(`${menu}:not(.m-ghost)`); await expect(m).toBeVisible();
+    const ms = await m.evaluate((e) => Math.max(0, ...e.getAnimations().map((a) => Number(a.effect!.getComputedTiming().duration))));
+    expect(ms, `${what}: no motion to sit through`).toBeLessThanOrEqual(150);
+    await page.keyboard.press('Escape'); await expect(page.locator(menu)).toHaveCount(0);
+  }
+});

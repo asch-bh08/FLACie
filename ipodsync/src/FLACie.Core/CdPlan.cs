@@ -87,13 +87,8 @@ public static class CdPlan
         return o;
     }
 
-    /// <summary>The song's file on the disc's list: "07 Artist - Title.wav", safe on Windows, never too long for it.</summary>
-    public static string FileName(int no, Track t)
-    {
-        var name = new string([.. $"{t.Artist} - {t.Title}".Select(c => c < ' ' || "<>:\"/\\|?*".Contains(c) ? ' ' : c)]);
-        name = string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        return $"{no:00} {(name.Length > 90 ? name[..90] : name).TrimEnd('.', ' ')}.wav";
-    }
+    /// <summary>The song's file on the disc's list: "07 Artist - Title.wav".</summary>
+    public static string FileName(int no, Track t) => $"{no:00} {FileNames.Clean($"{t.Artist} - {t.Title}")}.wav";
 
     /// <summary>What a car's display can show: CD-Text is plain letters, so é becomes e and a curly quote a straight one.</summary>
     public static string Plain(string s)
@@ -125,4 +120,18 @@ public static class CdPlan
         }
         return o.ToString();
     }
+
+    /// <summary>How to burn it so a car plays it: the file beside the songs. The choices that matter are the ones that go wrong: a data disc of files, an RW disc,
+    /// the fastest speed.</summary>
+    public static string HowTo(string cueName, Disc disc) => string.Join("\r\n",
+    [
+        $"{disc.Songs.Count} songs, {disc.Ms / 60_000}:{disc.Ms / 1000 % 60:00} minutes: one 80 minute disc.", "",
+        "The disc: a CD-R (700 MB, 80 min). Not CD-RW and not a DVD: many car players do not read them.", "",
+        "1. Unpack this zip to a folder.",
+        $"2. Windows: ImgBurn (free), \"Write image file to disc\", choose \"{cueName}\". The songs, their order and the names on the display are in it.",
+        "   Mac: Burn (free), the Audio tab, drag the songs in, tick CD-Text.",
+        "3. Speed: 16x, or the slowest there is up to that. Fast discs skip in a car.",
+        "4. Another program? Make an AUDIO CD (not a data CD), Disc-at-Once, 2 seconds between songs, and finalize or close the disc.", "",
+        "The songs are already as an audio CD needs them (44.1 kHz, 16 bit, stereo) and as loud as each other: leave Normalize off.", "",
+    ]);
 }

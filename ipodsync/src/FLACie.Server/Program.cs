@@ -393,6 +393,7 @@ app.MapStaticAssets();
 LookBundles.Map(app);
 app.MapAuth();
 app.MapMedia(dataDir);
+CdEndpoints.Map(app);   // 4e6: songs on audio CDs
 StreamLinks.Map(app);
 RadioService.Map(app);
 StationsApi.Map(app);

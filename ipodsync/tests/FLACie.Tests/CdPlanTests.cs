@@ -44,8 +44,40 @@ public class CdPlanTests
     public void The_cue_sheet_names_what_the_car_shows_in_plain_letters()
     {
         var c = CdPlan.Cue("Années “80”", new([T("Voyage, voyage", "Désireless"), T("99 Luftballons / 12\" Mix?", "Nena")]));
-        Assert.Contains("TITLE \"Annees '80'\"", c); Assert.Contains("PERFORMER \"Desireless\"", c); Assert.Contains("FILE \"02 Nena - 99 Luftballons 12 Mix.wav\" WAVE", c);
+        Assert.Contains("TITLE \"Annees '80'\"", c); Assert.Contains("PERFORMER \"Desireless\"", c); Assert.Contains("FILE \"02 Nena - 99 Luftballons _ 12_ Mix_.wav\" WAVE", c);
         Assert.Equal(1, c.Split("PREGAP").Length - 1); Assert.Equal(2, c.Split("INDEX 01").Length - 1);
-        Assert.True(CdPlan.FileName(7, T(new string('x', 300))).Length < 110);
+        Assert.True(CdPlan.FileName(7, T(new string('x', 300))).Length < 255);
     }
+
+    [Fact]
+    public void How_to_burn_it_says_what_goes_wrong_in_a_car()
+    {
+        var h = CdPlan.HowTo("Disc 1.cue", new([T("One"), T("Two")]));
+        Assert.StartsWith("2 songs, 8:04 minutes", h); Assert.Contains("CD-R", h); Assert.Contains("\"Disc 1.cue\"", h); Assert.Contains("AUDIO CD", h); Assert.Contains("16x", h);
+    }
+
+    /// A 48 kHz one-channel song becomes what a CD holds: 44.1 kHz, 16 bit, two channels, lifted by its gain; one that can't be read is said so.
+    [Fact]
+    public async Task A_song_becomes_a_cds_wav()
+    {
+        var dir = Directory.CreateTempSubdirectory("cd-test-").FullName;
+        try
+        {
+            string src = Path.Combine(dir, "a.wav"), to = Path.Combine(dir, "b.wav"); const int rate = 48_000, n = rate * 2;
+            await using (var w = new BinaryWriter(File.Create(src)))
+            {
+                w.Write("RIFF"u8); w.Write(36 + n * 2); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16); w.Write("data"u8); w.Write(n * 2);
+                for (var i = 0; i < n; i++) w.Write((short)(3000 * Math.Sin(i * 2 * Math.PI * 440 / rate)));
+            }
+            if (!await FLACie.Server.CdEndpoints.WavAsync(src, to, 1, default)) { Assert.False(HasFfmpeg()); return; }
+            var b = await File.ReadAllBytesAsync(to);
+            Assert.Equal(2, BitConverter.ToInt16(b, 22)); Assert.Equal(44_100, BitConverter.ToInt32(b, 24)); Assert.Equal(16, BitConverter.ToInt16(b, 34));
+            var at = b.AsSpan().IndexOf("data"u8) + 8; Assert.InRange((b.Length - at) / 4 / 44_100.0, 1.99, 2.01);
+            var peak = 0; for (var i = at + 44_100; i + 1 < b.Length - 44_100; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(b, i)));
+            Assert.InRange(peak, 5400, 6600);   // 3000 and 1 + 5 dB: twice as high
+            await File.WriteAllTextAsync(src, "no song"); Assert.False(await FLACie.Server.CdEndpoints.WavAsync(src, to, null, default));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+    static bool HasFfmpeg() { try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FLACie.Server.AudioLevels.Ffmpeg, "-version") { RedirectStandardOutput = true }); return p is not null; } catch (Exception) { return false; } }
 }

@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 
 /** The highlight of a wheel iPod's list on the row that starts with this name (from the top of the list; the lists differ per model). */
 export async function toRow(page: Page, name: string) {
@@ -11,4 +11,8 @@ export async function toRow(page: Page, name: string) {
 }
 export async function openRow(page: Page, ...names: string[]) {
   for (const n of names) { await toRow(page, n); await page.keyboard.press('Enter'); await page.waitForTimeout(350); }
+}
+/** One row down, waited for: on a busy computer the row read right after the key was still the one before (23 Dec). Gives the row's name. */
+export async function down(page: Page) {
+  const row = page.locator('[data-testid=ipod-row].sel .lcd-label'), was = await row.textContent(); await page.keyboard.press('ArrowDown'); await expect(row).not.toHaveText(was!); return (await row.textContent())!.trim();
 }

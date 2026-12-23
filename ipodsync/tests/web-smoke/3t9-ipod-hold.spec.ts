@@ -61,7 +61,8 @@ test('the wheel spun fast through Songs goes letter by letter, and row by row ag
   const b = (await page.getByTestId('ipod-wheel').boundingBox())!, cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = b.width * 0.4; let a = 0;
   const to = () => page.mouse.move(cx + r * Math.cos(a), cy + r * Math.sin(a));
   const seen = () => page.evaluate(() => (window as unknown as { seen: { row: string; letter: string }[] }).seen);
-  await to(); await page.mouse.down(); for (let i = 0; i < 90; i++) { a += Math.PI / 6; await to(); await page.waitForTimeout(12); }
+  // (as far round as a thumb at 1200 degrees a second gets in the time that really passed: with fixed steps a busy computer made the spin a slow one)
+  await to(); await page.mouse.down(); for (let i = 0, was = Date.now(); i < 90; i++) { const now = Date.now(); a += Math.min(130, Math.max(30, (now - was) * 1.2)) * Math.PI / 180; was = now; await to(); await page.waitForTimeout(12); }
   const fast = await seen(); await page.mouse.up();
   // the longest run of steps that each landed on another first letter: rows by themselves give one or two in a list like this
   const run = (l: { row: string }[]) => { let best = 0, now = 0; for (let i = 1; i < l.length; i++) { now = l[i].row[0].toUpperCase() !== l[i - 1].row[0].toUpperCase() ? now + 1 : 0; best = Math.max(best, now); } return best; };

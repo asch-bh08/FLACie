@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
-import { openRow, toRow } from './ipod-helpers';
+import { down, openRow, toRow } from './ipod-helpers';
 
 // Each iPod runs the system it really had (3t9, 23 Dec): the black-and-white one drawn in whole pixels of a 160x128 screen, the 2005 colour one with
 // full-width lists, the 2007 one with half menus and a cover beside them; the words of a song as a plain page of text.
@@ -14,7 +14,7 @@ const at = (page: Page, sel: string) => page.evaluate((q) => {
   const s = document.querySelector('.lcd-in') as HTMLElement, e = document.querySelector(q)!, a = s.getBoundingClientRect(), b = e.getBoundingClientRect(), k = a.width / s.offsetWidth, l = a.height / s.offsetHeight;
   return { x: +((b.left - a.left) / k).toFixed(1), y: +((b.top - a.top) / l).toFixed(1), w: +(b.width / k).toFixed(1), h: +(b.height / l).toFixed(1) };
 }, sel);
-const words = async (page: Page) => { const ly = page.getByTestId('ipod-lyrics'); for (let i = 0; i < 6 && !(await ly.count()); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(200); } await expect(ly).toBeVisible(); return ly; };
+const words = async (page: Page) => { const ly = page.getByTestId('ipod-lyrics'); await expect(async () => { if (!(await ly.count())) { await page.keyboard.press('Enter'); await page.waitForTimeout(200); } expect(await ly.count()).toBe(1); }).toPass({ timeout: 40_000 }); return ly; };
 
 test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1366, height: 768 }); await signIn(page); });
 
@@ -76,11 +76,11 @@ test('the upright nanos: a menu with covers under it, the cover as wide as the s
 
 test('the middle button held: a small menu from 2007 on, straight to On-The-Go before it', async ({ page }) => {
   const hold = async () => { const b = (await page.getByTestId('ipod-center').boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(900); await page.mouse.up(); };
-  await open(page, 'classic6'); await openRow(page, 'Music', 'Songs'); await page.keyboard.press('ArrowDown'); const song = (await page.locator('[data-testid=ipod-row].sel .lcd-label').textContent())!;
+  await open(page, 'classic6'); await openRow(page, 'Music', 'Songs'); const song = await down(page);
   await hold(); await expect(page.getByTestId('ipod-held')).toBeVisible(); await expect(page.getByTestId('ipod-held-row')).toHaveText(['Browse Album', 'Browse Artist', 'Add to On-The-Go', 'Cancel']);
   await page.keyboard.press('Escape'); await expect(page.getByTestId('ipod-held')).toHaveCount(0); await expect(page.getByTestId('ipod-title')).toHaveText('Songs');   // MENU only puts it away
   await hold(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-held')).toHaveCount(0);
-  await open(page, 'ipod4'); await openRow(page, 'Music', 'Songs'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); const other = (await page.locator('[data-testid=ipod-row].sel .lcd-label').textContent())!;
+  await open(page, 'ipod4'); await openRow(page, 'Music', 'Songs'); await down(page); const other = await down(page);
   await hold(); await expect(page.getByTestId('ipod-held')).toHaveCount(0); await expect(page.getByTestId('ipod-np')).toHaveCount(0);
   await page.keyboard.press('Escape'); await openRow(page, 'Playlists', 'On-The-Go'); await expect(page.locator('[data-testid=ipod-row] .lcd-label')).toHaveText(['Shuffle', song, other]);
 });

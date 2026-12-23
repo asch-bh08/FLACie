@@ -615,7 +615,7 @@ else
         if (!(desk || retro || showNow || model.Touch) || Player.Current is not { } t || t.Path == deskLyricsFor) return;
         deskLyricsFor = t.Path; deskLyrics = null;
         Lyrics? got = null;
-        try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception) { }
+        try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception e) { Console.WriteLine("FLACie retro lyrics: " + e.Message); }
         if (!timingHooked) { timingHooked = true; deskTiming = Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming; if (deskTiming is not null) deskTiming.Done += DeskTimed; }
         got = deskTiming.Shown(Session, t, got, LyricsSvc.Nudge(t));
         if (DeskLyrics.Accept(t.Path, Player.Current?.Path)) { deskLyrics = got; await InvokeAsync(StateHasChanged); }

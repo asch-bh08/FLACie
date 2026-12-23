@@ -329,6 +329,9 @@ test.describe.serial('ipod mode', () => {
       const app = () => page.getByTestId('ios').getAttribute('data-app');
       await expect.poll(app).toBe('home');
       await expect(page.locator('.ios-app[data-app="music"]').first()).toBeVisible();
+      // an app on the home screen, on whichever of its pages (the nano's holds six a page)
+      const openApp = async (id: string) => { const a = page.locator(`.ios-grid .ios-app[data-app="${id}"]`), dots = page.locator('.ios-dots button'); for (let i = 0; !(await a.count()) && i < await dots.count(); i++) { await dots.nth(i).click(); await page.waitForTimeout(400); } await a.click(); };
+      if (model !== 'nano7') {   // (the 7th nano's Music is a menu without tabs, as the real one's: 1t-ipod-touch.spec.ts walks it)
       await page.locator('.ios-grid .ios-app[data-app="music"]').click();
       await expect.poll(app).toBe('music');
       await expect(page.getByTestId('ios-tabs')).toBeVisible();
@@ -366,7 +369,8 @@ test.describe.serial('ipod mode', () => {
       await page.getByTestId('ipod-keys').focus();
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
       await expect.poll(app).toBe('home');
-      await page.locator('.ios-grid .ios-app[data-app="settings"]').click();
+      }
+      await openApp('settings');
       await expect(page.getByTestId('ios-settings')).toBeVisible();
       const shuffle = page.getByTestId('ios-setting').first();
       await expect(shuffle.locator('.ios-v')).toHaveText(/Off|Songs/);
@@ -375,9 +379,9 @@ test.describe.serial('ipod mode', () => {
       await expect(shuffle.locator('.ios-v')).not.toHaveText(before!);
       await page.getByTestId('ios-back').click();
       // Clock and Stopwatch
-      await page.locator('.ios-grid .ios-app[data-app="clock"]').click();
+      await openApp('clock');
       await expect(page.getByTestId('ios-clock')).toBeVisible(); await page.getByTestId('ios-back').click();
-      await page.locator('.ios-grid .ios-app[data-app="stopwatch"]').click();
+      await openApp('stopwatch');
       await expect(page.getByTestId('ios-sw-time')).toHaveText('00:00.00');
       await page.getByTestId('ios-sw-go').click(); await page.waitForTimeout(700);
       await page.getByTestId('ios-sw-go').click();

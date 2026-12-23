@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "A playlist's covers lie across the whole top on a wide window, one to four of them, and the first song starts no lower",
-   "web": null,
+   "web": "4a5-cover-band.spec, passed 23 Dec: one to four covers across the top, the first song no lower, the menu's words on top of them",
    "phone": null
   },
   {
@@ -12,7 +12,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "same spec: 1024, 390 and 320 wide keep the compact header, wide windows have the band",
    "phone": null
   },
   {

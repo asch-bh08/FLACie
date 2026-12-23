@@ -16,6 +16,7 @@ for (const [width, height] of [[390, 844], [320, 568], [1280, 900]] as const) {
     await expect(box).toBeFocused(); await expect(page).toHaveURL(/\/songs$/);
     const card = (await page.locator('.djh-card').boundingBox())!;
     expect(card.x).toBeGreaterThanOrEqual(0); expect(card.x + card.width).toBeLessThanOrEqual(width); expect(card.y).toBeGreaterThanOrEqual(0);
+    await page.waitForTimeout(400); await page.screenshot({ path: `test-results/shots/4d1-hold-${width}.jpg`, type: 'jpeg', quality: 75 });
     await page.getByRole('button', { name: 'Close the DJ helper' }).click(); await expect(box).toHaveCount(0);
 
     // a finger or mouse that moves off is no hold

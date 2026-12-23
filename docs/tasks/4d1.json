@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Search held opens the DJ's question box; a short press still goes to Search",
-   "web": null,
-   "phone": null
+   "web": "4d1-dj-hold-search.spec at 1280, 390 and 320: held opens the question box, the page stays, a tap goes to Search",
+   "phone": "dj-hold-android.mjs on GitHub's emulator, passed 23 Dec (run 51326605342): held opens the box, a short press goes to Search"
   },
   {
    "name": "It works while the DJ button is hidden or off, and says so there",
-   "web": null,
-   "phone": null
+   "web": "same spec: button off, the hold still asks, Escape leaves nothing behind",
+   "phone": "same walk: with the button off Search held still asks; closed, nothing stays on the page"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "same spec at 320x568, 390x844, 1280x900: the box is inside the window",
+   "phone": "same walk, at every size it sets: the box is whole on the screen"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

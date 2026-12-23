@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Album and playlist headers are bigger on wide windows: name 76 and up, cover 192, Play 80, narrow windows as before",
-   "web": null,
+   "web": "4a5-cover-band.spec: name 76 px and up (50 for very long ones), cover 192, Play 80",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "same spec: 1024, 390 and 320 wide unchanged",
    "phone": null
   },
   {

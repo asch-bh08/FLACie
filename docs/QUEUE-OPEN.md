@@ -6,6 +6,12 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4e9** (owner, 23 Dec ~15:26): So: The top of a playlist, album and artist page with its buttons: a real redesign, many different mockups to pick from, web and phone, then build the picked one (follows 4a6)
+- [ ] **4e8** (owner, 23 Dec ~15:25): So: Home, wide windows: the buttons for what is picked stand in one row under the half circle, more than two of them; the right column is the name and its songs only (follows 4a1). Phone app: the same where its Home is wide
+- [ ] **4e6** (owner, 23 Dec ~13:01): So: Burn a CD that plays in the car: where the page is, the right settings, and the owner's 80s and 90s favourites on one 80 minute disc or two
+- [ ] **4e5** (owner, 23 Dec ~12:58): So: Hub, Picks: the ten earlier Library versions go away, the Library is answered (a mix of K and O); answering one of two linked picks closes the other
+- [ ] **4e4** (owner, 23 Dec ~12:50): So: Hub, the bars per part: a percentage of how far everything in it is; a half done task counts for half
+- [ ] **4e3** (owner, 23 Dec ~12:50): So: The accounts work on the gaming PC and the streaming PC too, from now
 - [ ] **4e2** (owner, 23 Dec ~10:51): So: Devices page, web and phone: built as the new mockup that was picked (devices, A), the old page leaves Review (follows 3r8 and 4d0)
 - [ ] **4e1** (owner, 23 Dec ~10:50): So: Liked songs, web and phone: the covers' colours run into the page's background, and the row of buttons gets a better design (follows 3n5)
 - [ ] **4e0** (owner, 23 Dec ~10:50): So: Liked songs on wide windows: the space at the top is used by a big cover that fades out into the page; phone the same where there is room (follows 3m0)
@@ -37,7 +43,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4a5** (owner, 22 Dec ~21:32): So: Playlist page on wide windows: the old look with four covers across the top comes back, as a short band with the title and buttons on it, so it takes no more height than the compact header does now (with 4a4)
 - [ ] **4a4** (owner, 22 Dec ~21:32): So: Where there is room, use it: the before and after pictures on the Hub are bigger on a PC, and the album and playlist header (cover, title) is bigger on wide PC windows while phones and small windows stay compact
 - [ ] **4a3** (owner, 22 Dec ~21:30): So: The Library page is ugly and repetitive (rows of identical boxes that repeat the side menu): new mockups for web and phone to pick from, with the playlists as big covers
-- [ ] **4a2** (owner, 22 Dec ~21:30): So: The profile menu gets its shortcuts back, but fewer and nicer, on web and phone: one row of Radio, Jam and Car mode; the ones with a tab or a place of their own stay out
 - [ ] **4a1** (owner, 22 Dec ~21:24): So: Home on the web: cards on the left (fewer, so it is less tall and rows fit under it), the circle selector in the middle, its title, buttons and songs on the right; the cover art fades into the background and the title gets room for that
 - [ ] **4a0** (owner, 22 Dec ~21:09): So: Extra chats on the same accounts: account 1 stays on HS-1, account 3 on the NUC, two chats with helpers on the gaming PC and one on the streaming PC, all at the same time
 - [ ] **3z9** (owner, 22 Dec ~20:58): So: The PC setup finds old phone emulators and Android tools, shows their sizes and removes them after one Y, so only the new tools are left

@@ -130,21 +130,26 @@ test.describe.serial('beta 52 load', () => {
     const ctx = await browser.newContext({ baseURL: `http://127.0.0.1:${process.env.WEB_PORT || 5290}` });   // a browser that has never seen a cover: nothing in its own cache
     const page = await ctx.newPage();
     await signIn(page);
+    // Home, seen on the way, asks for covers of its own (some picked at random): they are all in before Albums is counted (23 Dec: one that came late was
+    // counted against the second view)
+    let last = -1; await expect.poll(async () => { const n = (await images(request)).total, still = n === last; last = n; return still; }, { timeout: 20_000, intervals: [1500] }).toBe(true);
+    const before = last;
     await page.goto('/albums');
     await expect(page.locator('.card').first()).toBeVisible({ timeout: 20_000 });
     // (polled with evaluate: waitForFunction is evaluated as a string, which the page's script policy refuses)
     await expect.poll(() => page.evaluate(() => { const imgs = [...document.images].filter((i) => i.src.includes('/art/')); return imgs.length > 0 && imgs.every((i) => i.complete); }), { timeout: 20_000 }).toBe(true);
     await page.waitForTimeout(1500);
     const shown = await page.evaluate(() => [...document.images].filter((i) => i.src.includes('/art/')).length);
+    const cost = (await images(request)).total - before;
     await ctx.close();
-    return shown;
+    return { shown, cost };
   }
 
   test('a cover is fetched from Jellyfin once at one small size, and a second view costs Jellyfin nothing', async ({ browser, request }) => {
     test.setTimeout(120_000);
     await request.get(`${MOCK}/__reset`);
-    const shown = await viewAlbums(browser, request);
-    expect(shown).toBeGreaterThan(0);
+    const one = await viewAlbums(browser, request);
+    expect(one.shown).toBeGreaterThan(0);
     const first = await images(request);
     expect(first.total, 'covers fetched for the first view').toBeGreaterThan(0);
     expect(first.repeats, 'a cover asked for twice').toBe(0);
@@ -156,9 +161,9 @@ test.describe.serial('beta 52 load', () => {
     for (const v of full) expect(v, 'cover variant').toBe('w=full q=100 ');
     // another browser (nothing cached in it) looks at the same page: the server answers from its own disk
     const second = await viewAlbums(browser, request);
-    expect(second).toBeGreaterThan(0);
-    const after = await images(request);
-    expect(after.total, 'covers fetched by a second view').toBe(first.total);
+    expect(second.shown).toBeGreaterThan(0);
+    expect(second.cost, 'covers fetched by a second view').toBe(0);
+    expect((await images(request)).repeats, 'a cover asked for twice, over both views').toBe(0);
   });
 
   test('only the Now Playing cover asks for the full picture, once', async ({ page, request }) => {

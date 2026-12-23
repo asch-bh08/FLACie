@@ -621,9 +621,9 @@ export class Squad {
     });
     const ticked = recent.filter((i) => names.has(i.id) && !was.has(i.id));
     this.d.board = {
-      at: this.now(), open: n(b.open), done: n(b.done), goal: b.goal ? { open: n(b.goal.open), done: n(b.goal.done), app: { open: n(b.goal.app?.open), done: n(b.goal.app?.done) } } : null, recent, late: late && ticked.length > 0,
+      at: this.now(), open: n(b.open), done: n(b.done), goal: b.goal ? { open: n(b.goal.open), done: n(b.goal.done), far: n(b.goal.far), app: { open: n(b.goal.app?.open), done: n(b.goal.app?.done), far: n(b.goal.app?.far) } } : null, recent, late: late && ticked.length > 0,
       groups: b.groups.slice(0, 60).map((g) => ({
-        name: line(g?.name, 120),
+        name: line(g?.name, 120), ...(g?.done !== undefined && { done: n(g.done), far: n(g.far) }),
         items: (Array.isArray(g?.items) ? g.items : []).slice(0, 1000).filter((i) => ITEM.test(i?.id ?? ''))
           .map((i) => ({ id: i.id, name: line(i.name, 600), when: line(i.when, 60), started: i.started === true, ...(i.parts && { parts: { of: n(i.parts.of), web: n(i.parts.web), phone: n(i.parts.phone) } }) })),
       })),

@@ -1,5 +1,6 @@
 # Phone scrolling and opening, two commits against each other on the same emulator, taking turns (3g0, 3g1, 3y8). Runs only when scroll/** is pushed.
 # The message of the pushed commit says what: a line "before <commit>" (left out: only this commit is measured), and "args --pages home,songs --passes 3".
+# A line "web --pages /,/songs" measures the web pages too (scroll-walk.mjs: phone and computer size, how they open, what moves); "only web" leaves the phone out.
 # Two machines, one starting with each build. The mock Jellyfin only: no real server, no secrets. The builds keep their names (no renaming), so what the
 # main thread was doing can be read; otherwise they are release builds.
 name: Scroll bench
@@ -10,7 +11,27 @@ permissions:
   contents: read
 concurrency: { group: "scroll-${{ github.ref }}", cancel-in-progress: true }
 jobs:
+  web:
+    if: contains(github.event.head_commit.message, '\nweb ') || contains(github.event.head_commit.message, '\nonly web')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+          dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub --nologo -v q | grep -E "error" || true
+          cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - env: { MSG: "${{ github.event.head_commit.message }}" }
+        run: |
+          read -ra X <<< "$(printf '%s\n' "$MSG" | sed -nE 's/^web ([A-Za-z0-9 ,=.%\/_-]+)$/\1/p' | head -1)"; W="node ipodsync/tools/perf/scroll-walk.mjs --pub /tmp/pub"
+          for r in 1 2 3; do for z in phone desktop; do $W --size $z "${X[@]}"; done; done
+          for z in phone desktop; do $W --size $z --open "${X[@]}"; $W --size $z --rules "${X[@]}"; done
   build:
+    if: ${{ !contains(github.event.head_commit.message, 'only web') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs: { args: "${{ steps.pick.outputs.args }}", two: "${{ steps.pick.outputs.two }}" }

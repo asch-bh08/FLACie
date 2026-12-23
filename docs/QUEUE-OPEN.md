@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4e4** (owner, 23 Dec ~12:50): So: Hub, the bars per part: a percentage of how far everything in it is; a half done task counts for half
 - [ ] **4e3** (owner, 23 Dec ~12:50): So: The accounts work on the gaming PC and the streaming PC too, from now
 - [ ] **4e2** (owner, 23 Dec ~10:51): So: Devices page, web and phone: built as the new mockup that was picked (devices, A), the old page leaves Review (follows 3r8 and 4d0)
 - [ ] **4e1** (owner, 23 Dec ~10:50): So: Liked songs, web and phone: the covers' colours run into the page's background, and the row of buttons gets a better design (follows 3n5)

@@ -48,6 +48,34 @@ public class StreamAndStorageSweepTests : IDisposable
         Assert.Null(await two.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
+    sealed class Made(long length) : IRangeSource
+    {
+        public long Length => length;
+        public Task<byte[]> ReadAsync(long offset, int count, CancellationToken ct) => Task.FromResult(Array.Empty<byte>());
+    }
+
+    // 23 Dec: the layout of a song's old file was kept by its name, so a replaced file was read with it and never played until a restart
+    [Fact]
+    public async Task A_song_whose_file_was_replaced_is_looked_at_again_and_an_unchanged_one_is_not()
+    {
+        var cache = new AlacCache(); long size = 1000; var looks = 0;
+        Task<(IRangeSource Src, AlacInfo Info)?> Play() => cache.OpenAsync("song", _ => Task.FromResult<IRangeSource>(new Made(size)), (src, _) => { looks++; return Task.FromResult<AlacInfo?>(new AlacInfo { TotalSamples = src.Length }); }, default);
+        Assert.Equal(1000, (await Play())!.Value.Info.TotalSamples);
+        await Play(); Assert.Equal(1, looks);
+        size = 2000;
+        Assert.Equal(2000, (await Play())!.Value.Info.TotalSamples);
+    }
+
+    [Fact]
+    public async Task A_song_that_is_not_Apple_Lossless_is_asked_about_once_in_ten_minutes()
+    {
+        var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc); var cache = new AlacCache(() => now); var opened = 0; AlacInfo? found = null;
+        Task<(IRangeSource Src, AlacInfo Info)?> Play() => cache.OpenAsync("song", _ => { opened++; return Task.FromResult<IRangeSource>(new Made(1000 + opened)); }, (_, _) => Task.FromResult(found), default);
+        Assert.Null(await Play()); Assert.Null(await Play()); Assert.Equal(1, opened);
+        found = new AlacInfo(); now = now.AddMinutes(11);   // since then replaced by an Apple Lossless one
+        Assert.NotNull(await Play());
+    }
+
     [Fact]
     public void The_folder_is_measured_once_a_minute_not_at_every_redraw()
     {

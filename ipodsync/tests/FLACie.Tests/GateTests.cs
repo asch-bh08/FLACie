@@ -317,6 +317,37 @@ public class GateTests
         await Until(() => g.Metrics().InFlight == 0);
     }
 
+    // 22 Dec: the format check in the background hung on a busy server, and every new try of the Info panel joined that same hung request, so the details stayed
+    // away long after the server was well again (1z-viz-no-info on GitHub)
+    [Fact]
+    public async Task A_song_being_looked_at_does_not_join_a_request_that_hangs()
+    {
+        long now = 1000; var g = Gate(now: () => now); var well = false; var runs = 0;
+        Task<int> Ask(GatePriority p, CancellationToken ct = default) => g.RunSharedAsync("GET /song|tok", p, async c => { Interlocked.Increment(ref runs); if (!well) await Task.Delay(Timeout.Infinite, c); return 7; }, ct);
+        using var stop = new CancellationTokenSource();
+        var hung = Ask(GatePriority.Background, stop.Token);
+        await Until(() => runs == 1);
+        now += 2000; using var early = new CancellationTokenSource();
+        var joined = Ask(GatePriority.Playing, early.Token); await Task.Delay(50); Assert.Equal(1, runs);   // still young: shared as ever
+        early.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => joined);
+        now += 20_000; well = true;
+        Assert.Equal(7, await Ask(GatePriority.Playing).WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.Equal(2, runs); Assert.False(hung.IsCompleted);   // who still waits for the old one keeps it
+        stop.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hung);
+        await Until(() => g.Metrics().InFlight == 0);
+    }
+
+    [Fact]
+    public async Task A_song_being_looked_at_does_not_wait_behind_a_held_background_request_for_the_same_thing()
+    {
+        var g = Gate(); g.Streaming = () => true; var runs = 0;
+        Task<int> Ask(GatePriority p, CancellationToken ct = default) => g.RunSharedAsync("GET /song|tok", p, _ => { Interlocked.Increment(ref runs); return Task.FromResult(7); }, ct);
+        using var stop = new CancellationTokenSource();
+        var held = Ask(GatePriority.Background, stop.Token); await Task.Delay(50); Assert.Equal(0, runs);   // a song streams: background work waits
+        Assert.Equal(7, await Ask(GatePriority.Playing).WaitAsync(TimeSpan.FromSeconds(3)));
+        stop.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held);
+    }
+
     [Fact]
     public async Task Background_work_waits_while_a_song_streams_and_starts_when_it_ends()
     {

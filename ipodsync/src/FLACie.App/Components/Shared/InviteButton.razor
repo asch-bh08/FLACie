@@ -3,7 +3,7 @@
 @* Invite to a jam or a live station (owner, 17 Dec, 2c6; mockup option A): a list of the people on this server, an Invite on each, one by one.
    They get a notification on their phone and a notice in FLACie. [Link], when given, keeps the old "…" as the list's last row. *@
 <span class="inv">
-    <button type="button" class="k-btn @(Primary ? "primary" : "k-btn-sm")" aria-expanded="@(open ? "true" : "false")" @onclick="Toggle" data-testid="invite"><Icon Name="artists" Size="18" />Invite</button>
+    <button type="button" class="k-btn @(Primary ? "primary" : "k-btn-sm")" aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")" @onclick="Toggle" data-testid="invite"><Icon Name="artists" Size="18" />Invite</button>
     @if (open)
     {
         <div class="inv-pop @(Up ? "up" : "")" role="dialog" aria-label="@($"Invite to {Name}")">

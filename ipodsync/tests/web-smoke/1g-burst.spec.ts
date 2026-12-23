@@ -46,7 +46,9 @@ test.describe.serial('beta 52 load', () => {
     await request.get(`${MOCK}/__reset`);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.locator('.ls-names h2')).toBeVisible();
-    const wrong: string[] = [];
+    const wrong: string[] = [], whole: string[] = [];
+    // (what reads a whole song: its shape worked out anew, by the server or here)
+    page.on('request', (r) => { if (/\/api\/wave\?(?!.*known=1)|\/stream\?wave=1/.test(r.url()) && r.method() === 'GET') whole.push(decodeURIComponent(r.url()).replace(/^.*\/Audio\/|\/stream.*$/g, '')); });
     // the 40 presses are made inside the page, 30 ms apart: the spacing must not depend on how long the test runner takes per click
     const seen = await page.evaluate(async () => {
       const out: { title: string; badge: string }[] = [];
@@ -58,6 +60,7 @@ test.describe.serial('beta 52 load', () => {
       }
       return out;
     });
+    expect(whole, 'no song is read whole for its shape while the skips go on (23 Dec)').toEqual([]);
     for (const s of seen) {
       const want = Object.entries(LAB).find(([p]) => s.title.startsWith(p))?.[1];
       if (want && s.badge && want !== 'HI-RES' && norm(s.badge) === 'HI-RES') wrong.push(`${s.title}: ${s.badge}`);

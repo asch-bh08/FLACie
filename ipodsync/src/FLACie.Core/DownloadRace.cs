@@ -80,7 +80,8 @@ public static class DownloadRace
                     if (quick is null) { quick = copy; deadline = Environment.TickCount64 + graceMs; }
                     else Hand(stray, copy, quick);
                 }
-                var live = runs.Where(r => !r.T.IsCompleted).ToList();
+                // not looked at yet, so one that landed since the look above is taken in the next round, not counted as "had nothing" (23 Dec)
+                var live = runs.Where(r => !seen.Contains(r.T)).ToList();
                 if (quick is not null)
                 {
                     var left = deadline - Environment.TickCount64;

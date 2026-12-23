@@ -1,6 +1,7 @@
 {
  "id": "library-3",
  "item": "4a3",
+ "with": "library-4",
  "title": "The Library page: today’s page with covers",
  "question": "Five new ones, all today’s page with covers in it. Which one? The ten earlier ones are in the next pick; one answer in either is enough.",
  "options": [

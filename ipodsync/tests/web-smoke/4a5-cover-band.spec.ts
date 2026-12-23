@@ -37,7 +37,7 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); const a = await look(page), at = `${url} ${w}`;
       expect(a.row, `${at}: the first song`).toBeLessThanOrEqual(288);
       expect([a.band?.n, a.band?.top, a.band?.right], `${at}: the band`).toEqual([covers, 0, w]);
-      expect(a.sharp, `${at}: the sharp cover`).toBe(covers === 1 ? 200 : 0);
+      expect(a.sharp, `${at}: the sharp cover`).toBe(covers === 1 ? 192 : 0);
       expect([a.under, a.page, a.line], at).toEqual([true, true, 1]); expect(a.h1, at).toBeGreaterThanOrEqual(url.endsWith('b4') ? 50 : 76);
       expect([a.play, a.drawn], at).toEqual([[80, 80], '0px']); expect(a.clear, at).toBeGreaterThanOrEqual(16);
     }

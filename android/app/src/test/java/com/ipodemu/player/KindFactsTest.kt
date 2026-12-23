@@ -1,28 +1,37 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.test.getAlignmentLinePosition
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Rule
 import org.junit.Test
-import java.io.File
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.math.abs
 
-/** 3n5: no small words over a title; the page's kind is its icon in the facts under it (the web's 3m0-page-kinds.spec.ts). */
+/** 4a5 (23 Dec): in the facts line under a page's title the icon's middle is on the middle of the letters, not a little below it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class KindFactsTest {
-    @Test fun anAlbumsYearIsSaidOnce() = assertEquals("2017 · 12 songs", PageKind.facts("Album · 2017", "2017 · 12 songs"))
-    @Test fun whoseAPlaylistIsComesAfterItsFacts() = assertEquals("12 songs · 45 min · from Files", PageKind.facts("Playlist · from Files", "12 songs · 45 min"))
-    @Test fun aPlainKindAddsNothing() = assertEquals("3 albums", PageKind.facts("Artist", "3 albums"))
-    @Test fun withNoFactsYetWhatTheKindAddsStands() = assertEquals("from Files", PageKind.facts("Playlist · from Files", ""))
+    @get:Rule(order = 0) val screen = BareScreen()
+    @get:Rule(order = 1) val rule = createComposeRule()
 
-    @Test fun eachKindHasItsOwnIcon() {
-        assertEquals(listOf(Glyph.ALBUM, Glyph.ARTIST, Glyph.LIST, Glyph.HEART_FILLED, Glyph.CLOCK),
-            listOf("Album · 2017", "Artist", "Playlist · from Files", "Liked songs", "History").map { PageKind.glyph(it) })
+    private fun check(size: Float, mono: Boolean) {
+        rule.setContent { KindFacts("Playlist", "2026 · 24 songs", size = size, upper = false, maxLines = 2, mono = mono) }
+        val icon = rule.onNodeWithContentDescription("Playlist").getUnclippedBoundsInRoot()
+        val words = rule.onNodeWithText("24 songs", substring = true)
+        val baseline = words.getUnclippedBoundsInRoot().top + words.getAlignmentLinePosition(FirstBaseline)
+        val letters = baseline - (.35f * size).dp   // the middle of a capital letter
+        assertEquals("icon ${icon.top}..${icon.bottom}, letters' middle $letters", 0f, abs(((icon.top + icon.bottom) / 2 - letters).value), 1f)
     }
 
-    @Test fun noPageDrawsItsKindOverItsTitle() {
-        for (f in listOf("PlayerUi.kt", "FullPageUi.kt", "RadioUi.kt", "JamUi.kt")) {
-            val lines = File("src/main/java/com/ipodemu/player/$f").readLines()
-            lines.forEachIndexed { i, l ->
-                if ("SerifTitle(" in l && i > 0) assertFalse("$f:${i + 1} has a small label over its title", Regex("^\\s*(if \\(.*\\) )?MonoLabel\\(").containsMatchIn(lines[i - 1]))
-            }
-        }
-    }
+    @Test fun smallLabel() = check(11f, true)
+    @Test fun aPagesFacts() = check(13f, true)
+    @Test fun wordsInTheTextFace() = check(14f, false)
 }

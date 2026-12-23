@@ -15,6 +15,12 @@ class HomeCoverTest {
         assertTrue(f[f.size - 2].second <= .15f)
     }
 
+    // 23 Dec: the last pixel row escaped the fade and was seen as a line; the picture stops where the fade is already at nothing
+    @Test fun thePictureStopsWhereNothingOfItIsLeft() {
+        val gone = HomeCoverPlan.FADE.first { it.second == 0f }.first
+        for (h in listOf(400f, 787.5f, 1368.4f, 2100f)) { val e = HomeCoverPlan.pictureEnd(h); assertTrue("$h: $e", e <= h - 3f && e >= h * gone && e == kotlin.math.floor(e)) }
+    }
+
     @Test fun itFitsEveryScreen() {
         for ((w, h) in listOf(320f to 480f, 360f to 800f, 412f to 915f, 673f to 841f, 1280f to 800f)) {
             val x = HomeCoverPlan.height(w, h)

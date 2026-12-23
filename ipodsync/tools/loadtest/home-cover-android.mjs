@@ -59,8 +59,8 @@ sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
 for (let i = 0; i < 6; i++) { sh('input swipe 1040 1600 1040 800 350'); await sleep(250); sh('input swipe 1040 800 1040 1600 350'); await sleep(250); }
 const gfx = String(sh(`dumpsys gfxinfo ${PKG}`)); console.log('scrolling:', ['Total frames rendered', 'Janky frames', '50th percentile', '90th percentile', '95th percentile'].map((k) => (gfx.match(new RegExp(`^\\s*${k}: .*`, 'm')) || [''])[0].trim()).join(', '));
 sh('input swipe 1040 1500 1040 1200 600'); await sleep(1500); see('scrolled');
-for (let i = 0; i < 4; i++) sh('input swipe 1040 1700 1040 500 250'); await sleep(1500); const down = see('down'); check('well down the page there is no picture', down.grain < 1, `grain ${down.grain.toFixed(1)}`);
-for (let i = 0; i < 9; i++) sh('input swipe 1040 600 1040 1800 200'); await sleep(2500); const back = see('back'); check('back at the top it is back', back.seen && far(back.at, on.at) <= 12, `${on.at} then ${back.at}`);
+for (let i = 0; i < 4; i++) sh('input swipe 1066 1600 1066 700 900'); await sleep(1500); const home = () => (dump() || []).some((x) => /New picks|Mixes for|Random picks|See all|Search songs/.test(label(x))), still = home(), down = see('down'); check('still on Home after scrolling down', still); check('well down the page there is no picture', down.grain < 1, `grain ${down.grain.toFixed(1)}`);
+for (let i = 0; i < 9; i++) sh('input swipe 1066 600 1066 1600 900'); await sleep(2500); const up = home(), back = see('back'); check('still on Home at the top again', up); check('back at the top it is back', back.seen && far(back.at, on.at) <= 12, `${on.at} then ${back.at}`);
 
 // a small phone, and an unfolded one
 for (const [size, dens, name] of [['720x1280', 360, 'small'], ['1812x2176', 420, 'unfolded']]) {

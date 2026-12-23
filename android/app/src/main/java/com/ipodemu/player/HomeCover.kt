@@ -22,11 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalConfiguration
@@ -45,7 +45,10 @@ object HomeCoverPlan {
         if (coverFoot == null || widthDp >= 600f) height(widthDp, heightDp) else (coverFoot + widthDp * .35f).coerceIn(300f, maxOf(300f, heightDp * .9f))
 
     /** How much of the picture is left, from its top (0) to its foot (1): the web's mask. It ends at nothing, so there is no line. */
-    val FADE = listOf(0f to 1f, .30f to 1f, .46f to .8f, .68f to .4f, .86f to .13f, .995f to 0f, 1f to 0f)
+    val FADE = listOf(0f to 1f, .30f to 1f, .46f to .8f, .68f to .4f, .86f to .13f, .985f to 0f, 1f to 0f)
+
+    /** Where the picture itself stops in a layer [height] px tall: on a whole pixel, inside the part where nothing of it is left. */
+    fun pictureEnd(height: Float): Float = (kotlin.math.floor(height) - 3f).coerceAtLeast(0f)
 
     /**
      * Where the picture's top is, in px (0 or less), so that it scrolls away with the page. [hero] and [dial]: where those two list items are now, if on screen. [gap]: how far the
@@ -90,9 +93,12 @@ internal fun HomeCover(artKey: String?, list: LazyListState) {
         val top = if (seen.isEmpty()) 0 else HomeCoverPlan.top(hero, dial, gap)
         translationY = ((top ?: 0) - bar).toFloat(); alpha = if (top == null) 0f else 1f
         compositingStrategy = CompositingStrategy.Offscreen
-    }.drawWithContent { drawContent(); drawRect(shade); 
-        // a pixel past every edge: on a height of part pixels the last row was only half masked and stood there as a hairline (23 Dec)
-        drawRect(fade, Offset(-2f, -2f), Size(size.width + 4f, size.height + 4f), blendMode = BlendMode.DstIn)
+    }.drawWithContent {
+        // The picture stops a few pixels before the layer does, where the fade has already reached nothing: its very last row escaped the fade and stood
+        // there as a hairline, on two emulators (23 Dec).
+        val end = HomeCoverPlan.pictureEnd(size.height)
+        clipRect(bottom = end) { this@drawWithContent.drawContent(); drawRect(shade) }
+        drawRect(fade, blendMode = BlendMode.DstIn)
     }) {
         Crossfade(artKey, animationSpec = tween(if (Tweaks.motion) 700 else 0), label = "homeCover") { k ->
             // a song without a cover, or a station's logo: just the page's colour, never a placeholder this big

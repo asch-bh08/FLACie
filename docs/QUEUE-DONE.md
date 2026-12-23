@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4c5** [DONE: Review shows only the newest picture of a page, live 23 Dec 00:38; tests] (owner, 23 Dec ~00:29): So: Review shows only the newest picture of each page; a page changed again since leaves the older ones out
 - [x] **4c2** [DONE: be9bfdc6d, live on the Hub and read back on all four PCs] (owner, 22 Dec ~23:12): So: Mockups may differ slightly when labels and arrows on the picture show what is different, not text; and whatever the owner says anywhere reaches the Hub and every account
 - [x] **4c1** [DONE: be9bfdc6d, labels and arrows on the mockups, a set without them is refused; the answered Home set left the pick page] (owner, 22 Dec ~23:11): So: Mockups to pick from must look clearly different at a glance; the phone Home set all looked the same, and a set already picked should leave the page
 - [x] **4c0** [DONE: bb80e3636, both picture tools close the first visit's boxes and refuse a picture with one; real pictures taken on web and phone] (owner, 22 Dec ~23:10): So: Pictures for the before and after pages never show the welcome, setup guide, tips or prompts; before and after show the same page in the same state

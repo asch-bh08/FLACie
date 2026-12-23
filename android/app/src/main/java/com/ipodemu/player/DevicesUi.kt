@@ -89,7 +89,7 @@ fun DevicesScreen() {
     val here = app.player.current
     val others = c.sessions.filter { !it.isSelf }.sortedWith(compareBy({ !(it.itemId != null && !it.paused) }, { it.itemId == null }, { it.device }))
     val liveIds = others.mapNotNull { it.deviceId }.toSet()
-    val away = where.filter { it.deviceId !in liveIds && it.deviceId != app.prefs.deviceId && !it.deviceId.startsWith("web:") }
+    val away = where.filter { it.moments.isNotEmpty() && it.deviceId !in liveIds && it.deviceId != app.prefs.deviceId && !it.deviceId.startsWith("web:") }
     // this phone first, then the ones that are on (the playing ones before the others), then the ones that are off
     val all = buildList {
         add(ShownDevice("self", "This phone", "Phone", if (here == null) DeviceState.IDLE else if (app.player.wantsToPlay) DeviceState.PLAYING else DeviceState.PAUSED,

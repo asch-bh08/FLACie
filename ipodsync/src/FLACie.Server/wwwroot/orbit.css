@@ -1247,7 +1247,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (min-width: 1280px) {
   /* (reading-flow: Tab and a screen reader go as the eye does, left to right) */
   .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); reading-flow: grid-columns; }
-  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-spin { margin-block: auto; }   /* the room left under it is shared above and below */
+  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-spin { margin-top: auto; } .htri-dial > .htri-acts { margin-bottom: auto; }   /* the room left over is shared above it and under its buttons */
   .htri-mid { grid-column: 3; grid-row: 1; }
   .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
   .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
@@ -1365,7 +1365,14 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-acts .htri-queue-btn, .htri-sel.now .htri-shuf { display: none; }   /* (Show all, and the player's own) */
   .htri-acts .ocap-act > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
   .htri-acts .ocap-act.primary > svg { background: var(--accent); }
+  /* 4e8: the picked one's buttons stand in one row under the half circle, Play the big one; beside it only its name and its songs */
+  .htri-sel .htri-acts { display: none; }
+  .htri-acts.under { align-items: flex-end; justify-content: center; margin-top: 14px; }
+  .htri-acts.under .ocap-act { color: var(--dim); } .htri-acts.under .ocap-act:not(:disabled):is(:hover, :focus-visible, .primary, .on) { color: var(--ink); }
+  .htri-acts.under .ocap-act.primary { flex-basis: 72px; } .htri-acts.under .ocap-act.primary > svg { padding: 18px; border-radius: 20px; }
+  .htri-acts.under .htri-shuf.on > svg { background: var(--accent); color: #111; }
 }
+@media (max-width: 760px) { .htri-acts.under { display: none; } }
 @media (min-width: 1340px) { .home-hero > .home-tri { column-gap: clamp(36px, 3.4vw, 72px); } }
 /* a small laptop: three even columns, and the name gets the room of the time */
 @media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; } }

@@ -28,7 +28,8 @@ static class Fake {
     if (!on.Contains(serial)) { Console.Error.WriteLine("error: device '" + serial + "' not found"); return 1; }
     int port = int.Parse(serial.Substring(9));
     if (said == "emu kill") Ask(port, "kill"); else if (said == "emu avd name") { Console.WriteLine(Ask(port, "avd")); Console.WriteLine("OK"); }
-    else if (said == "get-serialno") Console.WriteLine(serial); else if (said.Contains("getprop")) Console.WriteLine("1"); else if (said.Contains("ping")) Console.WriteLine("up"); else if (said.StartsWith("install")) Console.WriteLine("Success");
+    else if (said == "get-serialno") Console.WriteLine(serial); else if (said.Contains("getprop")) Console.WriteLine("1"); else if (said == "shell svc wifi disable") File.WriteAllText(Path.Combine(State, "net-" + port), "");   // the network starts all over
+    else if (said.Contains("ping")) { var f = Path.Combine(State, "net-" + port); if (!File.Exists(f)) f = Path.Combine(State, "emulator-" + port); int ms; int.TryParse(Environment.GetEnvironmentVariable("FAKE_NET_MS"), out ms); Console.WriteLine((DateTime.UtcNow - File.GetLastWriteTimeUtc(f)).TotalMilliseconds >= ms ? "up" : "down"); } else if (said.StartsWith("install")) Console.WriteLine("Success");
     return 0;
   }
 }

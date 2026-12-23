@@ -34,7 +34,7 @@ jobs:
   two-emulators:
     needs: apk
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 80
     env: { ANDROID_AVD_HOME: 'D:\avd' }
     steps:
       - uses: actions/checkout@v4
@@ -49,11 +49,23 @@ jobs:
           (1..30 | ForEach-Object { 'y' }) | & "$b\sdkmanager.bat" 'emulator' 'platform-tools' $img | Select-Object -Last 1
           & "$env:ANDROID_HOME\emulator\emulator.exe" -accel-check; if ($LASTEXITCODE) { '::error::this machine cannot accelerate an emulator'; exit 1 }
           New-Item -ItemType Directory -Force $env:ANDROID_AVD_HOME, C:\FLACie-handoff | Out-Null
-          foreach ($n in 'squad_phone_1', 'squad_phone_2') { 'no' | & "$b\avdmanager.bat" create avd -n $n -k $img -d pixel_6 | Out-Null; if ($LASTEXITCODE) { exit 1 } }
+          foreach ($n in 'squad_phone_1', 'squad_phone_2') { 'no' | & "$b\avdmanager.bat" create avd -n $n -k $img -d pixel_6 | Out-Null; if ($LASTEXITCODE) { exit 1 }
+            Add-Content "$env:ANDROID_AVD_HOME\$n.avd\config.ini" 'hw.cpu.ncore=2' }   # 4 cores for two phones
           $repo = $env:GITHUB_WORKSPACE
           @{ phoneSlots = 2; mainSlots = 1; avds = @('squad_phone_1', 'squad_phone_2'); repo = $repo; sdk = $env:ANDROID_HOME; avdHome = $env:ANDROID_AVD_HOME } | ConvertTo-Json | Set-Content C:\FLACie-handoff\pc.json -Encoding utf8
           "`$global:LASTEXITCODE = 98; & '$repo\squad\setup\handoff\heavy.ps1' @args; exit `$LASTEXITCODE" | Set-Content C:\FLACie-handoff\heavy.ps1
           Copy-Item (Get-ChildItem D:\apk\*.apk | Select-Object -First 1).FullName D:\apk\app.apk
+      # a phone's very first start compiles Google's apps for minutes: on 4 cores Android then put "System UI isn't responding" over the app (23 Dec).
+      # Done here first, both at once, and those pop-ups of Android's own off; a crash or freeze of FLACie is still read from the log
+      - name: Their first start
+        shell: pwsh
+        run: |
+          $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+          $jobs = 1..2 | ForEach-Object { Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "D:\first$_.txt" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\FLACie-handoff\heavy.ps1', '-Lane', 'phone', '-Dir', "$env:GITHUB_WORKSPACE\ipodsync\tools\loadtest", '-Cmd', "`"powershell -NoProfile -ExecutionPolicy Bypass -File run-android.ps1 -Label first$_ -Gpu swiftshader_indirect -Memory 3072 -BootTimeoutSec 900 -HoldOnly -HoldMinutes 8`"" }
+          $jobs | ForEach-Object { $null = $_.Handle }; $t = [Diagnostics.Stopwatch]::StartNew()
+          while (($jobs | Where-Object { -not $_.HasExited }) -and $t.Elapsed.TotalMinutes -lt 25) { Start-Sleep 60
+            foreach ($s in 'emulator-5554', 'emulator-5556') { & $adb -s $s shell settings put global hide_error_dialogs 1 2>$null; "$([int]$t.Elapsed.TotalSeconds) s $s load $(& $adb -s $s shell cat /proc/loadavg 2>$null)" } }
+          Get-Content D:\first1.txt, D:\first2.txt; if ($jobs | Where-Object { $_.ExitCode -ne 0 }) { exit 1 }
       - name: Two walks at once
         shell: pwsh
         run: |

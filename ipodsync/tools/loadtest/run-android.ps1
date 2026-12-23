@@ -136,13 +136,16 @@ try {
   Adb shell input keyevent KEYCODE_WAKEUP | Out-Null
   Adb shell wm dismiss-keyguard | Out-Null
   Adb shell svc power stayon true | Out-Null
-  # the emulator sometimes boots without a default route (the app then says "Jellyfin is not answering"): toggling Wi-Fi brings it back
-  for ($try = 0; $try -lt 4; $try++) {
-    $ping = (Adb shell 'ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && echo up || echo down') -join ''
-    if ($ping.Trim() -eq 'up') { break }
-    Log "no route to the host (10.0.2.2): toggling Wi-Fi (try $($try + 1))"
-    Adb shell svc wifi disable | Out-Null; Start-Sleep -Seconds 3; Adb shell svc wifi enable | Out-Null; Start-Sleep -Seconds 12
+  # the phone's network comes up by itself a while after the boot (10 s here, up to 30 s and more on a slow PC): waited for first. Restarting Wi-Fi before that
+  # throws away what it had, and every 16 s kept it down for good (23 Dec, GitHub's Windows machine)
+  function Wait-Route($sec) { $t = [Diagnostics.Stopwatch]::StartNew(); do { if (((Adb shell 'ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && echo up || echo down') -join '').Trim() -eq 'up') { return $true }; Start-Sleep -Seconds 2 } while ($t.Elapsed.TotalSeconds -lt $sec); $false }
+  $net = Wait-Route 60
+  # sometimes it boots without a default route (the app then says "Jellyfin is not answering"): toggling Wi-Fi brings it back
+  for ($try = 1; -not $net -and $try -le 3; $try++) {
+    Log "no route to the host (10.0.2.2): toggling Wi-Fi (try $try)"
+    Adb shell svc wifi disable | Out-Null; Start-Sleep -Seconds 3; Adb shell svc wifi enable | Out-Null; $net = Wait-Route 40
   }
+  if (-not $net) { throw 'the emulator has no network: 10.0.2.2 (this PC) never answered' }
   # the build under test, installed fresh (run-android.mjs grants the notification permission and keeps music-file access off,
   # so the emulator's own sdcard files never mix into the mock's 10,000 songs)
   if ($Apk) {

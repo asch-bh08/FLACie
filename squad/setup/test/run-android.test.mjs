@@ -50,4 +50,8 @@ test('its own emulator in somebody else\'s hands: refused, and left alone; -Reus
   assert.notEqual(r.code, 0); assert.match(r.said.replace(/\s+/g, ' '), /already online/); assert.equal(u.v.serial, 'emulator-15694'); assert.equal(u.code, 0);
   assert.match(c.adb('devices'), /15690\s+device\s+emulator-15694\s+device/); assert.ok(has(c.lock('one'))); c.kill('emulator-15690'); c.kill('emulator-15694');
 });
+test('a phone whose network needs 30 s is waited for, not restarted over and over', { skip, concurrency: true }, async () => {
+  const c = pc(15720), a = c.run('a', { direct: { FLACIE_SLOT: '1', FLACIE_AVD: 'one', FAKE_NET_MS: '30000' } }); a.go(); const r = await a.done;
+  assert.equal(r.code, 0, r.said); assert.doesNotMatch(r.said, /toggling Wi-Fi/); assert.doesNotMatch(c.log(), /svc wifi disable/);
+});
 test.after(() => { for (const p of started) { try { p.kill(); } catch { } } try { fs.rmSync(top, { recursive: true, force: true }); } catch { } });

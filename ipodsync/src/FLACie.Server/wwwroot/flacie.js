@@ -4332,7 +4332,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const level = t => {
     const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
     const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
-    t.style.removeProperty("--grow");
+    const more = t.querySelector(".htri-rest > ol.tracks");
+    t.style.removeProperty("--grow"); t.removeAttribute("data-rest");
     let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
     if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
     if (tiles?.children.length) {
@@ -4344,8 +4345,15 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       }
     }
     if (grow > 0) t.style.setProperty("--grow", Math.ceil(grow) + "px");
-    if (!ol) { t.removeAttribute("data-cut"); return; }
-    if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); if (songs >= rows) row = Math.min(68, Math.floor(high / rows * 100) / 100); }
+    // a short pick (4f0): under its own songs a line of 44 px and as many that go with it as fill the column; where that has no room for one, its own rows share it
+    const fill = (high, own) => {
+      const head = 44 + (more ? parseFloat(getComputedStyle(more.closest(".htri-sel")).rowGap) || 0 : 0), n = more ? Math.min(more.children.length, Math.floor((high - head) / 54) - own) : 0; if (n < 1) return 0;
+      const r = Math.min(68, Math.floor((high - head) / (own + n) * 100) / 100);
+      more.style.setProperty("--row", r + "px"); [...more.children].forEach((x, i) => x.toggleAttribute("data-over", i >= n));
+      t.setAttribute("data-rest", ""); return r;
+    };
+    if (!ol) { t.removeAttribute("data-cut"); if (wide && more) { const box = more.closest(".htri-sel"), above = more.parentElement.previousElementSibling; fill(box.clientHeight - (above ? above.offsetTop + above.offsetHeight - (above.offsetParent === box ? 0 : box.offsetTop) : 0), 0); } return; }   // (an empty list, or a song with nothing after it)
+    if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); row = songs >= rows ? Math.min(68, Math.floor(high / rows * 100) / 100) : fill(high, songs) || Math.min(84, Math.floor(high / songs * 100) / 100); }
     ol.style.setProperty("--row", row + "px");
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
     t.toggleAttribute("data-cut", songs > rows);

@@ -50,7 +50,7 @@ const dial = (dump() || []).filter((x) => /Late night|Sunday|Road trip|Focus/.te
 if (dial) { tapNode(dial); await sleep(3500); } const other = see('picked'); check('another cover picked: its picture takes over', !!dial && other.grain > 1 && far(other.at, rest.at) > 6, `${rest.at} then ${other.at}`);
 
 // a song playing: its cover takes over
-const play = (dump() || []).find((x) => /^Play$/.test(label(x))); if (play) tapNode(play); await sleep(5000);
+const play = (dump() || []).find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x.cy < 1300); if (play) tapNode(play); await sleep(5000);
 const on = see('playing'); check('with a song playing it is still one smooth fade', !!play && on.grain > 1 && on.jump <= 12, `grain ${on.grain.toFixed(1)}, step ${on.jump} at ${on.where}`);
 
 // it goes with the page: a little scrolled it is higher up, well down there is none

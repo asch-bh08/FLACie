@@ -702,7 +702,7 @@
 
     void Rate(Track t, int stars)
     {
-        Session.SetRating(t, stars); SaveProfile();
+        Session.SetRating(t, stars); SaveProfile(); RetroHost.Rated?.Invoke(t, stars);
         if (t.JellyfinId is { Length: > 0 } id && Session.Jellyfin is { } a) _ = Task.Run(async () => { try { await Jf.SetRatingAsync(a, id, stars); } catch { } });
     }
 

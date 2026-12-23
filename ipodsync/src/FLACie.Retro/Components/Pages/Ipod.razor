@@ -871,7 +871,7 @@ else
     void AddOnTheGo()
     {
         var list = Session.PlaylistNamed(IpodMenus.OnTheGo); foreach (var t in heldSongs) Session.AddToPlaylist(list.Id, t);
-        SaveProfile(); flash = true;   // (the screen blinks, as theirs did)
+        RetroHost.OnTheGo?.Invoke([.. heldSongs]); SaveProfile(); flash = true;   // (the screen blinks, as theirs did)
         _ = Task.Delay(700).ContinueWith(_ => InvokeAsync(() => { flash = false; StateHasChanged(); }));
     }
     [JSInvokable] public async Task Zone(string zone)
@@ -1135,7 +1135,7 @@ else
 
     void Rate(Track t, int stars)
     {
-        Session.SetRating(t, stars); SaveProfile();
+        Session.SetRating(t, stars); SaveProfile(); RetroHost.Rated?.Invoke(t, stars);
         if (t.JellyfinId is { Length: > 0 } id && Session.Jellyfin is { } a) _ = Task.Run(async () => { try { await Jellyfin.SetRatingAsync(a, id, stars); } catch { } });
     }
 

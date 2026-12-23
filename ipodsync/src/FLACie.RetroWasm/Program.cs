@@ -33,6 +33,10 @@ builder.Services.AddSingleton<IPlayerOutput>(sp => sp.GetRequiredService<AppOutp
 builder.Services.AddSingleton<PlayerState>();
 
 var host = builder.Build();
+// stars and On-The-Go lists made on an iPod are the app's (they went away with the page, 23 Dec, 3t9)
+var appJs = host.Services.GetRequiredService<IJSRuntime>();
+RetroHost.Rated = (t, stars) => AppBridge.Call(appJs, "rate", stars + "\n" + t.Path);
+RetroHost.OnTheGo = songs => AppBridge.Call(appJs, "onthego", string.Join('\n', songs.Select(t => t.Path)));
 RetroHost.Version = "FLACie for Android " + AppBridge.Version(host.Services);
 host.Services.GetRequiredService<AppSession>().Load();
 host.Services.GetRequiredService<AppOutput>().Start(host.Services);

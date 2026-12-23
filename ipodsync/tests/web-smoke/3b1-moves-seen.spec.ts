@@ -39,7 +39,7 @@ async function ready(page: Page, w: number, h = 900) {
 type Samples = Record<string, [number, string | null][]>;
 // reads each probe every frame for ms. A probe is a CSS selector (its first match's transform, opacity, scale, rotate, translate and clip-path) or
 // "vt:<name>" (the running view-transition animations of that name and the new picture's transform) or "all:<selector>" (every match, joined)
-// (press: the time counts from the press itself. On a slow machine the click can come later than the whole window, and then nothing was seen to move, 23 Dec)
+// (press: the time counts from the press itself. on a slow machine the click can come later than the whole window, 23 Dec)
 async function startSampling(page: Page, probes: Record<string, string>, ms = 1400, press = false) {
   await page.evaluate(({ probes, ms, press }) => {
     const out: Record<string, [number, string | null][]> = {}; for (const k in probes) out[k] = [];

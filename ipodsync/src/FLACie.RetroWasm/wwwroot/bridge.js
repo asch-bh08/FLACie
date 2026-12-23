@@ -9,6 +9,12 @@
   };
   const f = window.flacie;
   if (!f) return;
+  // the EQ is the app's own (3t9): what an iPod, the desk or a scene sets is heard, and shows in the app's Equaliser. "a,b,c,d,e" in dB, both ways
+  const bands = (set) => { const r = window.flacieAndroid.call("eq", set || "").split(",").map(Number); return r.length === 5 && r.every(Number.isFinite) ? r : [0, 0, 0, 0, 0]; };
+  f.eq = (b) => bands([0, 1, 2, 3, 4].map((i) => Math.max(-12, Math.min(12, Math.round(Number(b && b[i]) || 0)))).join(","));
+  f.eqGet = () => bands();
+  f.tone = (low, high) => { const b = bands(); b[0] = low; b[4] = high; const r = f.eq(b); return [r[0], r[4]]; };
+  f.toneGet = () => { const b = bands(); return [b[0], b[4]]; };
   const frame = { freq: new Uint8Array(1024), playing: false, rate: 44100, fileRate: 44100 };
   const clock = [0, 0, true];
   let at = 0, have = false;

@@ -922,6 +922,16 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         Changed?.Invoke();
     }
 
+    /// <summary>When a minutes timer ends; null without one.</summary>
+    public DateTime? SleepEndsUtc => SleepMode == SleepMode.Minutes ? sleepEndsUtc : null;
+
+    /// <summary>Takes over the timer of the player that really plays (the phone app's, 3t9): its kind and what is left of it.</summary>
+    public async Task FollowSleepAsync(SleepMode mode, long leftMs)
+    {
+        await SetSleepAsync(mode);
+        if (mode == SleepMode.Minutes) { sleepEndsUtc = DateTime.UtcNow.AddMilliseconds(leftMs); Changed?.Invoke(); }
+    }
+
     /// <summary>Adds the extend minutes to what is left (a song or album timer becomes a minutes timer).</summary>
     public async Task ExtendSleepAsync()
     {

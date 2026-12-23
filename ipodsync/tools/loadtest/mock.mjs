@@ -82,10 +82,11 @@ if (Number(arg('untagged', 0)) !== 0) {
     bare(2, 'Lone Tagless', {}),
   );
 }
+let upgrades = 0; const goneIds = new Set();   // /__upgrade
 const noPic = new Set(songs.filter((x) => x._nopic).flatMap((x) => [x.Id, x.AlbumId]));
-const sources = (x) => ({ ...strip(x), MediaSources: [{ Container: x._kind[1], Path: x.Path, Size: 20_000_000, Bitrate: x._kind[4], RunTimeTicks: x.RunTimeTicks,
+const sources = (x) => ({ ...strip(x), MediaSources: [{ Container: x._kind[1], Path: x.Path, Size: x._size ?? 20_000_000, Bitrate: x._kind[4], RunTimeTicks: x.RunTimeTicks,
   MediaStreams: [{ Type: 'Audio', Codec: x._kind[0], Channels: 2, BitRate: x._kind[4], SampleRate: x._kind[3], ...(x._kind[2] ? { BitDepth: x._kind[2] } : {}) }] }] });
-const strip = (x) => { const { _kind, _nopic, ...r } = x; return r; };
+const strip = (x) => { const { _kind, _nopic, _size, ...r } = x; return r; };
 
 // --audio FILE streams a real song for every item (so the player's loudness frame and live graphs have music to show); without it, a short silent WAV
 // --audiofor "Song 4": only that song plays the --audio file, every other one the plain tone (1s7: a station playing it can be told apart by its sound)
@@ -232,6 +233,13 @@ http.createServer(async (req, res) => {
   if (p === '/__profile') { Object.assign(cfg, PROFILES[q.get('name')] ?? PROFILES.fast); return json(res, 200, cfg); }
   if (p === '/__touch') { const n = Number(q.get('n') || 1), now = new Date().toISOString(); for (let i = 0; i < n; i++) songs[(i * 7) % songs.length].DateLastSaved = now; push('LibraryChanged', { ItemsUpdated: songs.slice(0, n).map((s) => s.Id) }); return json(res, 200, { touched: n }); }
   if (p === '/__delete') { const n = Number(q.get('n') || 1); const gone = songs.splice(songs.length - n, n); push('LibraryChanged', { ItemsRemoved: gone.map((s) => s.Id) }); return json(res, 200, { removed: n, left: songs.length }); }
+  // GET /__upgrade?name=Song%2012&size=30000000: the song's file was swapped on the server: the same song under a new id, the old id is 404 (3j7, offline-upgrade-android.mjs)
+  if (p === '/__upgrade') {
+    const s = songs.find((x) => x.Name === q.get('name')); if (!s) return json(res, 404, {});
+    const old = s.Id; s.Id = hex(5_000_000 + upgrades++); s._size = Number(q.get('size') || 30_000_000); s.DateLastSaved = new Date().toISOString(); goneIds.add(old);
+    push('LibraryChanged', { ItemsAdded: [s.Id], ItemsRemoved: [old], ItemsUpdated: [] });
+    return json(res, 200, { old, id: s.Id, size: s._size });
+  }
   // GET /__lyrics?on=1: songs answer Jellyfin's lyrics call with timed lines, one every 2.5 s (lyrics-look-android.mjs); off by default
   // &words=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, and says when each word is sung (a word every 0.4 s; 3t1), but every third line lights up whole
   if (p === '/__lyrics') { lyricsOn = q.get('on') === '1'; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
@@ -321,7 +329,10 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'audio/ogg' }); ff.stdout.pipe(res); req.on('close', () => ff.kill()); return;
   }
   if (/^\/Audio\/[^/]+\/stream/.test(p)) {
-    const wav = audioFor && songs.find((x) => x.Id === p.split('/')[2])?.Name === audioFor ? (globalThis.ownWav ??= fs.readFileSync(arg('audio', ''))) : wavAll;
+    if (goneIds.has(p.split('/')[2])) return json(res, 404, {});
+    // a swapped file is really bigger than the first: the same sound with a tail of zeros, sized by what the song says (at most four times the first)
+    const swapped = songs.find((x) => x.Id === p.split('/')[2])?._size;
+    const wav = swapped ? Buffer.concat([wavAll, Buffer.alloc(Math.round(wavAll.length * (Math.min(4, swapped / 20_000_000) - 1)))]) : audioFor && songs.find((x) => x.Id === p.split('/')[2])?.Name === audioFor ? (globalThis.ownWav ??= fs.readFileSync(arg('audio', ''))) : wavAll;
     const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     const from = r && r[1] !== '' ? +r[1] : 0, to = r && r[2] !== '' ? Math.min(+r[2], wav.length - 1) : wav.length - 1;
     stats.streamsOpened++;

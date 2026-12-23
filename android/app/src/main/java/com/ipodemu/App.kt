@@ -79,6 +79,17 @@ class App : Application() {
             // its Song info comes with it, for when there is no signal (owner, 16 Dec, 1p3)
             bg.launch { library.byPath()[path]?.let { com.ipodemu.library.SongTagsStore.get(this@App, it) } }
         }
+        // (the song playing from one keeps it until another plays: looked at again now and then)
+        offline.letGo = { files, free ->
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            fun ask(left: Set<String>) { val held = player.letGoOf(left); free(left - held); if (held.isNotEmpty()) main.postDelayed({ ask(held) }, 30_000) }
+            main.post { ask(files) }
+        }
+        var looked: Any? = null; var looking: kotlinx.coroutines.Job? = null
+        library.observe {
+            val songs = library.jellyfinTracks
+            if (songs !== looked && songs.isNotEmpty()) { looked = songs; looking?.cancel(); looking = bg.launch { kotlinx.coroutines.delay(3_000); offline.lookForUpgrades(songs) } }
+        }
         offline.onAllSaved = { words -> android.os.Handler(android.os.Looper.getMainLooper()).post { ui.say(words) } }
         mb = com.ipodemu.library.mb.MbService(this, prefs, art)
         Boot.span("restoreQueue") { player.restoreQueue(); player.restoreSleepTimer() }

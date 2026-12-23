@@ -3064,14 +3064,18 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     val app = LocalApp.current
     val libRev = rememberLibRev(app.library)
     // the focused text field used to swallow the first Back press; leave the screen straight away
-    BackHandler(enabled = !embedded && !app.ui.pickerOpen && nav.sheet == null && nav.nameDialog == null && nav.stack.size > 1) { nav.pop() }
+    BackHandler(enabled = !embedded && !app.ui.pickerOpen && nav.sheet == null && nav.nameDialog == null && !nav.nowPlaying && nav.stack.size > 1) { nav.pop() }
     val sc = LocalScheme.current
     var query by app.ui::searchQuery
-    var results by remember { mutableStateOf(Results(emptyList(), emptyList())) }
-    var web by remember { mutableStateOf(WebResults(emptyList(), emptyList())) }
+    // what this same search showed last ([SearchLast]): coming back from an album or an artist shows it at once, at the same place
+    val last = remember { SearchLast.of(query) }
+    var results by remember { mutableStateOf(last?.results ?: Results(emptyList(), emptyList())) }
+    // the words [results] answers: until they are the ones typed, nothing is said about what was not found
+    var answered by remember { mutableStateOf(if (last?.results != null) query.trim() else "") }
+    var web by remember { mutableStateOf(last?.web ?: WebResults(emptyList(), emptyList())) }
     var webLoading by remember { mutableStateOf(false) }
     // "Playlists for you": the ready-made lists matching the query (owner, 2 Nov)
-    var made by remember { mutableStateOf<List<com.ipodemu.library.MadeLists.Summary>>(emptyList()) }
+    var made by remember { mutableStateOf(last?.made ?: emptyList()) }
     val fr = remember { FocusRequester() }
     val searchFocus = androidx.compose.ui.platform.LocalFocusManager.current
     // no auto-focus: it popped the keyboard, whose first Back press hid it instead of leaving the screen (and trapped controller focus in the field)
@@ -3081,7 +3085,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     val isLink = com.ipodemu.library.LinkAnswers.linkIn(query) != null
     LaunchedEffect(query, libData) {
         val q = query.trim()
-        if (q.isEmpty() || isLink) { results = Results(emptyList(), emptyList()); return@LaunchedEffect }
+        if (q.isEmpty() || isLink) { results = Results(emptyList(), emptyList()); answered = q; return@LaunchedEffect }
         delay(140)
         results = withContext(Dispatchers.Default) {
             val lib = app.library
@@ -3095,6 +3099,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 com.ipodemu.library.SearchRank.rank(lib.albums(), { docs.album(it) }, q, 30),
             )
         }
+        answered = q; SearchLast.keep(q).results = results
         // the covers of the first results are asked for at once, as rows on screen are, before the rows are drawn
         val art = app.library.art
         (results.songs.take(10).map { it.artKey } + results.albums.take(6).map { it.artKey }).filterNotNull().distinct()
@@ -3106,9 +3111,11 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val q = query.trim()
         // guests have no servers or downloads, so the online catalog has nothing to offer them
         if (q.isEmpty() || app.ui.guest || isLink) { web = WebResults(emptyList(), emptyList()); webLoading = false; return@LaunchedEffect }
+        SearchLast.of(q)?.web?.let { web = it; webLoading = false; return@LaunchedEffect }
+        // (busy from the first letter: "Nothing in your library matches" came up for a moment before anything had been asked)
+        webLoading = true
         // 250 ms of no typing before asking (was 450: owner, 10 Dec, "…"); the web asks on every keystroke
         delay(250)
-        webLoading = true
         // one row a song, its versions under it (owner, 6 Nov: "…")
         val tq = android.os.SystemClock.elapsedRealtime()
         val groups = withContext(Dispatchers.IO) { WebCatalog.songGroups(q) }
@@ -3124,6 +3131,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         RemoteArt.prefetch(app, albums.take(8).mapNotNull { it.artUrl })
         web = WebResults(songs, albums, versions)
         webLoading = false
+        if (songs.isNotEmpty() || albums.isNotEmpty()) SearchLast.keep(q).web = web   // (nothing: perhaps no signal, so it is asked again)
     }
     LaunchedEffect(query) {
         val q = query.trim()
@@ -3136,29 +3144,31 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         if (saved.isNotEmpty()) { made = saved; RemoteArt.prefetch(app, saved.mapNotNull { it.picture }) }
         delay(350)
         val full = withContext(Dispatchers.IO) { try { web.madeSearch(q) } catch (e: Exception) { android.util.Log.w("FLACie", "made search failed: ${e.message}"); null } }
-        if (full != null) made = full
+        if (full != null) { made = full; SearchLast.keep(q).made = full }
         RemoteArt.prefetch(app, made.mapNotNull { it.picture })
     }
     // SoundCloud's remixes, flips and edits (owner, 6 Dec): under the song for a normal search, leading when the search names a version
-    var remixes by remember { mutableStateOf<com.ipodemu.library.FlacieWebClient.Remixes?>(null) }
+    var remixes by remember { mutableStateOf(last?.remixes) }
     val scope2 = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(query) {
         val q = query.trim()
-        remixes = null
+        remixes = SearchLast.of(q)?.remixes
+        if (remixes != null) return@LaunchedEffect
         if (q.length < 2 || app.ui.guest || isLink) return@LaunchedEffect
         val web = com.ipodemu.library.FlacieWebClient(app.prefs)
         if (!web.available) return@LaunchedEffect
         delay(550)
         val got = withContext(Dispatchers.IO) { try { web.remixes(q) } catch (e: Exception) { null } }
-        if (got != null) { remixes = got; RemoteArt.prefetch(app, got.list.take(8).mapNotNull { it.artUrl }) }
+        if (got != null) { remixes = got; SearchLast.keep(q).remixes = got; RemoteArt.prefetch(app, got.list.take(8).mapNotNull { it.artUrl }) }
     }
     // the next page of SoundCloud's matches when the list nears its end (a real music service's endless results; owner, 10 Dec)
-    var remixLoading by remember { mutableStateOf(false) }
+    // (which list's next page is on its way: a page still coming for the search before held back this one's, and its list ended there)
+    var remixAsking by remember { mutableStateOf<com.ipodemu.library.FlacieWebClient.Remixes?>(null) }
     val moreRemixes: () -> Unit = more@{
         val cur = remixes ?: return@more
-        if (remixLoading || !cur.more || cur.next > 2000) return@more
+        if (remixAsking === cur || !cur.more || cur.next > 2000) return@more
         val q = query.trim()
-        remixLoading = true
+        remixAsking = cur
         scope2.launch {
             val web = com.ipodemu.library.FlacieWebClient(app.prefs)
             val page = withContext(Dispatchers.IO) { try { web.remixes(q, cur.next) } catch (e: Exception) { null } }
@@ -3166,8 +3176,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 val seen = cur.list.map { it.url }.toHashSet()
                 remixes = if (page == null) com.ipodemu.library.FlacieWebClient.Remixes(cur.asked, cur.list, false, cur.next)
                     else com.ipodemu.library.FlacieWebClient.Remixes(cur.asked, cur.list + page.list.filter { seen.add(it.url) }, page.list.isNotEmpty(), cur.next + 30)
+                SearchLast.keep(q).remixes = remixes
             }
-            remixLoading = false
+            if (remixAsking === cur) remixAsking = null
         }
     }
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -3218,7 +3229,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         }
         val ownedSongs = owned.songs
         val ownedAlbums = owned.albums
-        val nothingAtAll = made.isEmpty() && r.songs.isEmpty() && r.albums.isEmpty() && w.songs.isEmpty() && w.albums.isEmpty() && !webLoading
+        val nothingAtAll = answered == q && made.isEmpty() && r.songs.isEmpty() && r.albums.isEmpty() && w.songs.isEmpty() && w.albums.isEmpty() && !webLoading
         // Ranked simply: an exact title match beats a prefix match beats a loose contains/artist-only match.
         fun songScore(t: Track) = when {
             t.title.equals(q, true) -> 0
@@ -3259,9 +3270,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             com.ipodemu.library.PlaylistHits.find(shownPlaylists(app), { it.name }, { pl -> pl.paths.mapNotNull { byPath[it] }.map { com.ipodemu.library.PlaylistHits.Song(it.title, it.artist) } }, q)
         }
         // the songs open a step at a time, as every list (owner, 14 Dec, 1f5: "…"); 0 = the first few
-        var songsShown by remember(q) { mutableStateOf(0) }
+        var songsShown by androidx.compose.runtime.saveable.rememberSaveable(q) { mutableStateOf(0) }
         var albumsExpanded by remember(q) { mutableStateOf(false) }
-        var only by remember(q) { mutableStateOf("") }
+        var only by androidx.compose.runtime.saveable.rememberSaveable(q) { mutableStateOf("") }   // (kept while a page opened from the results is up)
         // stations named like the search: saved and most played first, then live ones in this phone's country
         var stationHits by remember(q) { mutableStateOf<List<com.ipodemu.library.LiveRadio.Station>>(emptyList()) }
         LaunchedEffect(q) {
@@ -3277,18 +3288,20 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             com.ipodemu.library.LiveRadio.remember(stationHits)
         }
         // the Playlists chip's lists (null while asking) and its genre and decade
-        var listGenre by remember { mutableStateOf("") }
-        var listDecade by remember { mutableStateOf("") }
+        var listGenre by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+        var listDecade by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
         val listFilters = owned.filters ?: com.ipodemu.library.ListFilters(emptyList(), emptyList())
         var allLists by remember(q) { mutableStateOf<List<com.ipodemu.library.MadeLists.Summary>?>(null) }
+        var listsFailed by remember(q) { mutableStateOf(false) }
         val webLists = !app.ui.guest && remember { com.ipodemu.library.FlacieWebClient(app.prefs) }.available
         LaunchedEffect(q, only, listGenre, listDecade) {
-            if (only != "playlists" || !com.ipodemu.library.MadeLists.worthAsking(q)) return@LaunchedEffect
+            if (only != "playlists") return@LaunchedEffect
+            listsFailed = false
+            if (!com.ipodemu.library.MadeLists.worthAsking(q)) { allLists = emptyList(); return@LaunchedEffect }   // one letter: "Finding playlists" stayed up for ever
             allLists = null
             delay(250)
-            allLists = withContext(Dispatchers.IO) {
-                try { com.ipodemu.library.FlacieWebClient(app.prefs).madeSearch(q, "playlists", listGenre, listDecade) } catch (e: Exception) { android.util.Log.w("FLACie", "playlists filter failed: ${e.message}"); emptyList() }
-            }
+            loading { com.ipodemu.library.FlacieWebClient(app.prefs).madeSearch(q, "playlists", listGenre, listDecade) }
+                .onSuccess { allLists = it }.onFailure { android.util.Log.w("FLACie", "playlists filter failed: ${it.message}"); listsFailed = true; allLists = emptyList() }
         }
         // the row keeps its scroll offset by item key; when a new result list arrives (or a download reshuffles it) it could stay scrolled
         // a few pixels, clipping the first card, so it snaps back to the start whenever the first album changes
@@ -3297,11 +3310,15 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // Select: tick songs (a long press on one starts it, or the Select button) and Download them all at once. A song in the library is kept on the phone;
         // a catalogue result that is not in the library yet is asked for. Ids: "L" + path for a library song, "W" + artist and title for a catalogue one.
         var picks by remember { mutableStateOf<PickSet?>(null) }
-        androidx.activity.compose.BackHandler(enabled = picks != null) { picks = null }
+        // (a pop-up or Now Playing over the page closes first: Back dropped the ticks under it instead)
+        androidx.activity.compose.BackHandler(enabled = picks != null && nav.sheet == null && nav.nameDialog == null && !nav.nowPlaying) { picks = null }
         val libSongs = if ((only == "songs" || picks != null) && topSong != null) listOf(topSong) + restSongs else restSongs
         fun webId(s: WebCatalog.Song) = ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]?.let { "L" + it.path } ?: ("W" + s.artist + "|" + s.title)
         val tracksById = remember(libSongs, w.songs, ownedSongs) { HashMap<String, Track>().also { m -> libSongs.forEach { m["L" + it.path] = it }; w.songs.forEach { s -> ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]?.let { m["L" + it.path] = it } } } }
         val webById = remember(w.songs) { w.songs.associateBy { "W" + it.artist + "|" + it.title } }
+        // every song that could be ticked since Select came on: one ticked, then the words changed, was counted but never saved
+        val pickable = remember(picks == null) { HashMap<String, Any>() }
+        if (picks != null) { pickable.putAll(webById); pickable.putAll(tracksById) }
         // tap-to-ear ahead (cold tap, 9 Dec): every song you don't have gets its link found while its row is on screen (three at a time, the
         // newest first) and on a finger going down on its Download; nothing plays until the tap. The web does the same (StreamAhead.cs).
         LaunchedEffect(w.songs, ownedSongs) {
@@ -3428,7 +3445,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // the top result stays at the top (owner, 21 Dec, 3t5): the list held on to the row it was showing, so what came in above it as one typed, or
         // as the catalog answered, was out of sight over the edge. Until a finger scrolls these results they stay at their start; and a finger that
         // scrolls them wants to read them, so the keyboard gets out of the way
-        var scrolled by remember(q) { mutableStateOf(false) }
+        var scrolled by androidx.compose.runtime.saveable.rememberSaveable(q) { mutableStateOf(false) }
         val typingKeys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         LaunchedEffect(resultsState, q) {
             resultsState.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { scrolled = true; typingKeys?.hide() } }
@@ -3605,7 +3622,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     }
                     val shownLists = allLists
                     if (shownLists == null) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { BusyLine("Finding playlists", color = sc.onBgDim, ipod = 13f) } }
-                    else if (shownLists.isEmpty()) item { KitTxt("No playlists for this yet.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(16.dp), color = sc.onBgDim) }
+                    else if (shownLists.isEmpty()) item { KitTxt(if (listsFailed) "Couldn't look for playlists. Check the connection and try again." else "No playlists for this yet.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(16.dp), color = sc.onBgDim) }
                     // two covers a row
                     else items(shownLists.chunked(2), key = { row -> "pl" + row.first().id }) { row ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -3650,17 +3667,17 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         if (rmx != null && !rmx.asked) remixSection(this)
                     }
                     // (no "Searching for more…": the rest slots in as it comes; owner, 10 Dec night)
-                    if (!webLoading && w.songs.isEmpty() && !app.ui.guest) item { DownloadRequestBar(app, q) }
+                    if (answered == q && !webLoading && w.songs.isEmpty() && !app.ui.guest) item { DownloadRequestBar(app, q) }
                 }
             } }
             if (order.size == 1 && order.first() == lead) stationsRow()
         }
         picks?.let { p ->
             SearchSelectBar(p.count, p.allOf(allIds), Modifier.align(Alignment.BottomCenter), onCancel = { picks = null }, onAll = { picks = p.selectAllOrNone(allIds) }) {
-                val split = PickSet.split(p.asList()) { tracksById[it] }
+                val split = PickSet.split(p.asList()) { pickable[it] as? Track }
                 val go = { k: Int -> val kept = if (split.keep.isEmpty()) 0 else app.offline.keep(split.keep, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k)
                 var asked = 0
-                for (id in split.fetch) webById[id]?.let { s -> app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); asked++ }
+                for (id in split.fetch) (pickable[id] as? WebCatalog.Song)?.let { s -> app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); asked++ }
                 app.ui.say(if (kept + asked > 0) PickSet.summary(kept, asked) else "Already on this phone", warn = kept + asked == 0)
                 picks = null }
                 // songs saved to the phone ask which quality (2e1); fetching the rest for the library has none to pick
@@ -3857,6 +3874,20 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
 /** [versions]: each song's other versions, by [versionKey] (search shows one row a song, as Spotify does). */
 private class WebResults(val songs: List<WebCatalog.Song>, val albums: List<WebCatalog.Album>, val versions: Map<String, List<WebCatalog.Song>> = emptyMap())
 private fun versionKey(s: WebCatalog.Song) = s.artist + "|" + s.title
+
+/** The last search's answers, for as long as the app runs: Search opened again on the same words shows them at once instead of an empty page that fills again
+ *  (with no signal the catalog's songs never came back). Asked and written on the main thread only. */
+private object SearchLast {
+    class Answers(val q: String) {
+        var results: Results? = null
+        var web: WebResults? = null
+        var made: List<com.ipodemu.library.MadeLists.Summary>? = null
+        var remixes: com.ipodemu.library.FlacieWebClient.Remixes? = null
+    }
+    private var now: Answers? = null
+    fun of(query: String): Answers? = now?.takeIf { it.q.isNotEmpty() && it.q == query.trim() }
+    fun keep(q: String): Answers = of(q) ?: Answers(q).also { now = it }
+}
 
 /** "Espresso", "Espresso EP", "Espresso - Single" and "Espresso (Deluxe)" are one release when checking what's owned. */
 private fun ownedAlbumKey(artist: String, album: String) = com.ipodemu.library.primaryArtist(artist) + "|" +
@@ -4462,7 +4493,7 @@ private fun SearchIdle(nav: PlayerNav) {
                 // a serif heading like every other section (owner, 25 Nov: the search page should match the rest of the app)
                 SerifTitle("Recent searches", Modifier.weight(1f), size = 24f)
                 // a quiet word, not a chip (owner, 30 Nov: "…"), as the web's .rs-clear
-                Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable { app.prefs.recentSearches = emptyList(); recent = emptyList() }
+                Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable { app.prefs.clearSearches(); recent = emptyList(); app.account.schedulePush() }
                     .semantics { contentDescription = "Clear recent searches" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                     KitTxt("Clear", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim)
                 }
@@ -4583,6 +4614,10 @@ object RecentSearches {
         if (q.length < 2) return list
         return listOf(q) + list.filter { !it.equals(q, ignoreCase = true) && !q.startsWith(it, ignoreCase = true) }.take(9)
     }
+
+    /** This phone's searches with the account's, its own first. [cleared]: Clear was pressed here and the account does not know yet, so its old list stays out. */
+    fun merge(mine: List<String>, theirs: List<String>, cleared: Boolean): List<String> =
+        (if (cleared) mine else mine + theirs.filter { it.isNotBlank() }).distinctBy { it.lowercase() }.take(10)
 }
 
 /** Clears the queue and offers it back: Undo puts the same songs back, on the same song at the same second, paused. */

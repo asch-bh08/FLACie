@@ -83,6 +83,15 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     @Volatile var yieldTo: () -> Boolean = { false }
     /** A song finished downloading (called on the worker's thread with its path): the player swaps it into the queue as a file. */
     @Volatile var onDone: ((String) -> Unit)? = null
+    /** Files about to go (removed, or a bigger copy took over): the player lets go of them first and hands back the ones it has let go of (set by App). */
+    @Volatile var letGo: ((Set<String>, (Set<String>) -> Unit) -> Unit)? = null
+    /** Deletes files no song has any more. One the player never let go of before the app ended is taken as an orphan at the next start. */
+    private fun drop(files: List<File>) {
+        if (files.isEmpty()) return
+        fun delete(paths: Set<String>) { synchronized(lock) { val used = index.entries.mapTo(HashSet()) { fileFor(it).path }; for (p in paths) if (p !in used) File(p).delete() } }
+        val all = files.mapTo(HashSet()) { it.path }; val go = letGo
+        if (go == null) delete(all) else go(all) { free -> scope.launch { delete(free) } }
+    }
     /** The line of downloads is empty: what to say about it (3s5). Songs saved because they were liked come down by themselves and are not said. */
     @Volatile var onAllSaved: ((String) -> Unit)? = null
     @Volatile private var saved = 0
@@ -121,7 +130,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
 
     /** The finished file of a song, or null when it is not (yet) offline. */
     fun localFile(t: Track): File? {
-        val e = synchronized(lock) { index.learn(listOf(t)); index[OfflineMath.keyOf(t.path)] } ?: return null
+        val e = synchronized(lock) { learn(listOf(t)); index[OfflineMath.keyOf(t.path)] } ?: return null
         if (e.state != OfflineState.DONE) return null
         return fileFor(e).takeIf { it.exists() && it.length() > 0 }
     }
@@ -157,16 +166,46 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         return n
     }
 
-    fun remove(path: String) {
-        val key = OfflineMath.keyOf(path)
-        if (currentKey == key) cancelCurrent = true
-        synchronized(lock) { index.remove(key)?.let { fileFor(it).delete(); partFor(it).delete() }; save() }
+    fun remove(path: String) = remove(listOf(path))
+
+    /** Takes these songs off the phone, a bigger copy on its way too, in one go: the list was written once a song, which stopped the screen for a long playlist. */
+    fun remove(paths: Collection<String>) {
+        val gone = synchronized(lock) {
+            val gone = paths.flatMap { index.removeSong(OfflineMath.keyOf(it)) }
+            if (gone.isEmpty()) return
+            for (e in gone) { if (currentKey == e.key) cancelCurrent = true; partFor(e).delete() }
+            save(); gone
+        }
+        drop(gone.filter { it.state == OfflineState.DONE }.map(::fileFor))
         changed()
     }
 
+    /** One row of Offline music goes: for a bigger copy still on its way that copy only, the song stays as it is on the phone. */
+    fun remove(e: OfflineEntry) {
+        if (e.replaces == null) { remove(e.path); return }
+        synchronized(lock) { if (currentKey == e.key) cancelCurrent = true; index.stopUpgrade(e); partFor(e).delete(); save() }
+        changed()
+    }
+
+    /** [OfflineIndex.learn], and a bigger copy it put in line is saved and fetched now: it sat unsaved until the network changed or something else was downloaded.
+     *  On another thread, as this is asked while the screen is drawn. */
+    private fun learn(tracks: List<Track>) { if (index.learn(tracks)) upgradesQueued() }
+    /** The library's songs changed: a new copy of any song kept here is looked for, also of one saved by hand (only liked songs and kept playlists were looked at,
+     *  so another waited until its album or itself was opened). Off the main thread. */
+    fun lookForUpgrades(library: List<Track>) {
+        val may = OfflineUpgrade.candidates(library, synchronized(lock) { index.entries })
+        if (may.isNotEmpty()) synchronized(lock) { learn(may) }
+    }
+    private fun upgradesQueued() { scope.launch { synchronized(lock) { save() }; changed(); kick() } }
+
     fun removeAll() {
         cancelCurrent = true
-        synchronized(lock) { for (e in index.entries) { fileFor(e).delete(); partFor(e).delete() }; index.clear(); save() }
+        prefs.offlineKeptLists = KeptLists.encode(emptySet())   // or the playlists kept up to date would fetch it all again
+        val files = synchronized(lock) {
+            for (e in index.entries) partFor(e).delete()
+            index.entries.filter { it.state == OfflineState.DONE }.map(::fileFor).also { index.clear(); save() }
+        }
+        drop(files)
         changed()
     }
 
@@ -177,14 +216,14 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** How many of [favorites] play with no signal ("120 of 140 favourites ready offline"). */
-    fun favouritesReady(favorites: List<Track>): AutoDownloadPlan.Ready { rev; val f = follow(favorites); return synchronized(lock) { AutoDownloadPlan.ready(f, index) } }
+    fun favouritesReady(favorites: List<Track>): AutoDownloadPlan.Ready { rev; val f = follow(favorites); return synchronized(lock) { learn(f); AutoDownloadPlan.ready(f, index) } }
 
     /** Applies the auto-download setting: favourites are added up to the limit; downloaded favourites that are no longer favourites go. */
     fun syncFavorites(all: List<Track>) {
         if (!prefs.offlineAutoFavorites) return
         val favorites = follow(all)
-        val plan = synchronized(lock) { AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L, freeBytes, prefs.offlineKbps) }
-        for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
+        val plan = synchronized(lock) { learn(favorites); AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L, freeBytes, prefs.offlineKbps) }
+        remove(plan.removeKeys.mapNotNull { k -> synchronized(lock) { index[k] }?.path })
         if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.FAVORITE)
     }
 
@@ -201,22 +240,29 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** How many of these songs are on the phone, for the Download button of an album or a playlist. */
-    fun keepStatus(tracks: List<Track>): KeepStatus { rev; return synchronized(lock) { index.learn(tracks); KeepStatus.of(tracks) { index[OfflineMath.keyOf(it)] } } }
+    fun keepStatus(tracks: List<Track>): KeepStatus { rev; return synchronized(lock) { learn(tracks); KeepStatus.of(tracks) { index[OfflineMath.keyOf(it)] } } }
 
     /** Queues the songs of an album, a playlist or a pick that are not offline yet. Returns how many were queued. */
     fun keep(tracks: List<Track>, reason: OfflineReason, want: Int = -1): Int {
-        val add = synchronized(lock) { index.learn(tracks); KeepPlan.toEnqueue(tracks) { index[OfflineMath.keyOf(it)] } }
+        val add = synchronized(lock) { learn(tracks); KeepPlan.toEnqueue(tracks) { index[OfflineMath.keyOf(it)] } }
         return if (add.isEmpty()) 0 else enqueue(add, reason, want)
     }
 
     /** Lets go of the downloads of these songs (any reason: the person asked). */
-    fun forget(tracks: List<Track>) { for (t in tracks) if (isDownloaded(t.path) || entry(t.path) != null) remove(t.path) }
+    fun forget(tracks: List<Track>) = remove(tracks.map { it.path })
+
+    /** "Download new songs added to this playlist" switched off: the songs already here stay (saved by hand from now on). Marked as the playlist's, the next look at
+     *  another kept playlist took them all off the phone. */
+    fun stopFollowing(listId: String, tracks: List<Track>) {
+        synchronized(lock) { for (t in tracks) index[OfflineMath.keyOf(t.path)]?.let { if (it.reason == OfflineReason.PLAYLIST) it.reason = OfflineReason.MANUAL }; save() }
+        setKept(listId, false)
+    }
 
     /** Brings the downloads in line with the kept playlists: new songs download, songs that left every kept playlist go (a favourite kept offline carries on as one). */
     fun syncPlaylists(given: List<List<Track>>, givenKeys: Set<String>) {
         val lists = given.map(::follow); val favoriteKeys = givenKeys.mapTo(HashSet(), ::followKey)
-        val plan = synchronized(lock) { PlaylistKeepPlan.plan(lists, favoriteKeys, index) }
-        for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
+        val plan = synchronized(lock) { learn(lists.flatten()); PlaylistKeepPlan.plan(lists, favoriteKeys, index) }
+        remove(plan.removeKeys.mapNotNull { k -> synchronized(lock) { index[k] }?.path })
         if (plan.demoteKeys.isNotEmpty()) { synchronized(lock) { for (k in plan.demoteKeys) index[k]?.reason = OfflineReason.FAVORITE; save() }; changed() }
         if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.PLAYLIST)
     }
@@ -287,7 +333,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
 
     /** Starts the worker if there is something to do and it is not already running. */
     fun kick() {
-        synchronized(lock) { if (worker?.isActive == true || index.pendingCount == 0) return; worker = scope.launch { runWorker() } }
+        synchronized(lock) { if (worker?.isActive == true || index.pendingCount == 0) return
+            // asked for while the last run was just ending: it counted as running, and what was asked for waited for the next kick
+            worker = scope.launch { runWorker() }.also { it.invokeOnCompletion { why -> if (why == null && waitReason() == null) kick() } } }
     }
 
     private suspend fun runWorker() {
@@ -317,20 +365,20 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                 try { downloadOne(e); if (onData) prefs.addOfflineData(e.bytes - before) }
                 catch (ex: CancellationException) { throw ex }
                 // it gave way to the music: back in line as it was, the bytes so far kept, and not counted as a failure
-                catch (ex: GaveWay) { synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }; changed(); continue }
-                catch (ex: UserCancelled) { synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }; changed(); continue }
+                catch (ex: GaveWay) { synchronized(lock) { if (index.holds(e) && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }; changed(); continue }
+                catch (ex: UserCancelled) { synchronized(lock) { if (index.holds(e) && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }; changed(); continue }
                 catch (ex: Exception) {
                     var lost: OfflineEntry? = null
                     // a dropped connection or a server hiccup: the .part file stays, the song goes to the back of the line after a pause; three misses in a row = failed
                     // switching between Wi-Fi and mobile data, or the server not answering for a moment, is not the song's fault: it waits and goes again,
                     // never marked failed for it (owner, 14 Dec: "…"; the phone's log showed most were "network changed")
                     if (OfflineMath.passing(ex.message)) {
-                        synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }
+                        synchronized(lock) { if (index.holds(e) && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }
                         changed(); delay(15_000); continue
                     }
                     val tries = failures.merge(e.key, 1, Int::plus) ?: 1
                     synchronized(lock) {
-                        if (index[e.key] != null) {
+                        if (index.holds(e)) {
                             if (tries >= 3) { e.state = OfflineState.FAILED; e.error = ex.message?.take(120) ?: ex.javaClass.simpleName; failures.remove(e.key); lost = e.takeIf { e.error == "http 404" }; com.ipodemu.playback.Diag.add("download", "\"${e.title}\" failed: ${e.error} (${e.path.substringBefore("/Audio/")})") } else e.state = OfflineState.QUEUED
                             save()
                         }
@@ -338,7 +386,10 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                     changed()
                     // the server lost the song (Jellyfin gave the file a new id): the library's copy of it is downloaded instead, once (owner, 2 Nov: Moves Like Jagger)
                     lost?.let { l -> relocate?.invoke(l)?.takeIf { OfflineMath.refetchAs(l.error, l.path, it.path) }?.let { t ->
-                        com.ipodemu.playback.Diag.add("download", "\"${l.title}\" lost on the server: fetching its new copy"); moveTo(l.key, t.path); remove(l.path); enqueue(listOf(t), l.reason) } }
+                        com.ipodemu.playback.Diag.add("download", "\"${l.title}\" lost on the server: fetching its new copy"); moveTo(l.key, t.path)
+                        // a lost bigger copy only: the finished copy it was to replace stays and plays (it went with it, and the song was gone until fetched again)
+                        if (l.replaces != null) { synchronized(lock) { index.stopUpgrade(l); partFor(l).delete(); save(); learn(listOf(t)) }; changed() }
+                        else { remove(l.path); enqueue(listOf(t), l.reason) } } }
                     delay(if (tries >= 3) 500L else 4_000L * tries)
                 }
             }
@@ -373,12 +424,12 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     private fun downloadOne(e: OfflineEntry) {
         currentKey = e.key; cancelCurrent = false
         try {
-            synchronized(lock) { e.state = OfflineState.DOWNLOADING; save() }
+            synchronized(lock) { if (!index.holds(e)) return; e.state = OfflineState.DOWNLOADING; save() }
             changed()
             val part = partFor(e)
             var have = if (part.exists()) part.length() else 0L
             // the quality picked now, for a song only starting; one part way down carries on as it began
-            if (have == 0L) e.kbps = if (prefs.accountUserId.isBlank()) 0 else OfflineQuality.fetch(OfflineQuality.startAt(e.want, prefs.offlineKbps), e.sizeHint, e.durationMs)
+            if (have == 0L) e.kbps = if (prefs.accountUserId.isBlank()) 0 else OfflineQuality.fetch(OfflineQuality.startAt(e.want, synchronized(lock) { index.replacedBy(e) }?.let { OfflineUpgrade.pick(it, prefs.offlineKbps) } ?: prefs.offlineKbps), e.sizeHint, e.durationMs)
             // a converted copy is made as it is sent and can't be carried on from the middle: from its start again
             if (e.kbps > 0 && have > 0) { part.delete(); have = 0L }
             // a song saved under the server's older address is fetched from the server in use, with its sign-in: from the old address it went without
@@ -417,7 +468,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                     if (now - lastTick > 400) {
                         lastTick = now; e.bytes = written; rev++; progressNotification(e)
                         if (!networkOk()) throw IOException("network changed")   // e.g. Wi-Fi lost while on Wi-Fi-only: the part stays for later
-                        if (yieldTo()) throw GaveWay()
+                        if (yieldTo() || prefs.offlinePaused) throw GaveWay()   // paused: now, not after this song; the bytes so far stay
                     }
                 }
             }
@@ -435,10 +486,11 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         val dest = fileFor(e)
         if (!part.renameTo(dest)) { dest.delete(); if (!part.renameTo(dest)) throw IOException("could not save the file") }
         synchronized(lock) {
-            if (index[e.key] == null) { dest.delete(); return }   // removed while it downloaded
+            if (!index.holds(e)) { dest.delete(); return }   // removed while it downloaded
+            if (index.keepOld(e, dest.length())) { dest.delete(); save(); failures.remove(e.key); changed(); return }   // no bigger after all (3j7)
             e.state = OfflineState.DONE; e.bytes = dest.length(); e.total = dest.length(); e.error = null
             // a bigger copy has taken over (3j7): the older one's file goes now, not before
-            index.upgraded(e)?.let { old -> fileFor(old).delete(); partFor(old).delete() }
+            index.upgraded(e)?.let { old -> partFor(old).delete(); drop(listOf(fileFor(old))) }
             save()
         }
         failures.remove(e.key)
@@ -477,7 +529,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
 
     /** "Download now" from the notice: what is waiting comes down on mobile data this time (until the queue empties or the app restarts). */
     @Volatile var dataOnce = false
-    fun downloadNow() { dataOnce = true; kick() }
+    fun downloadNow() { dataOnce = true; changed(); kick() }
 
     private var lastNote = 0L
     private fun progressNotification(e: OfflineEntry) {

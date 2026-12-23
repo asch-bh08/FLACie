@@ -13,4 +13,11 @@ class RecentSearchesTest {
         assertEquals(10, l.size); assertEquals("song 13", l[0])
         assertEquals(l, RecentSearches.add(l, "a"))
     }
+
+    /** Clear, then the account answered with its old list: they were all back. */
+    @Test fun clearedSearchesStayCleared() {
+        assertEquals(listOf("a1", "b1"), RecentSearches.merge(listOf("a1"), listOf("A1", "", "b1"), cleared = false))
+        assertEquals(emptyList<String>(), RecentSearches.merge(emptyList(), listOf("b1"), cleared = true))
+        assertEquals(listOf("new"), RecentSearches.merge(listOf("new"), listOf("b1"), cleared = true))
+    }
 }

@@ -112,7 +112,7 @@ fun OfflineScreen(nav: PlayerNav) {
                             albums.take(12).forEach { a ->
                                 OfflineRow("${a.album} · ${a.artist}", value = "${OfflineMath.songs(a.songs)}, ${OfflineMath.formatBytes(a.bytes)}") {
                                     nav.sheet = SheetSpec("Remove “${a.album}”?", "${OfflineMath.songs(a.songs)}, ${OfflineMath.formatBytes(a.bytes)}", listOf(
-                                        SheetItem("Remove", Glyph.CLOSE) { a.paths.forEach { m.remove(it) } }, SheetItem("Keep it", Glyph.CHECK) { }))
+                                        SheetItem("Remove", Glyph.CLOSE) { m.remove(a.paths) }, SheetItem("Keep it", Glyph.CHECK) { }))
                                 }
                             }
                         }
@@ -120,8 +120,10 @@ fun OfflineScreen(nav: PlayerNav) {
                 }
                 item { SectionHeader("Offline music") }
                 if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save offline, or switch on Keep liked songs offline.", color = sc.onBgDim) } }
-                items(entries.sortedWith(compareBy({ it.state != OfflineState.DONE }, { -it.addedMs })), key = { it.key }) { e ->
-                    Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { askRemove(nav, m, e) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
+                // a tap plays on down the list as it is shown (it went the way the songs were saved: the newest, on top, had nothing after it)
+                val shown = OfflineMath.newestFirst(entries)
+                items(shown, key = { it.key }) { e ->
+                    Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, shown, e) }, onRemove = { askRemove(nav, m, e) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
                 }
                 if (entries.isNotEmpty()) item { Card { OfflineRow("Remove all downloads") { nav.sheet = SheetSpec("Remove all downloads?", "${OfflineMath.songs(m.doneCount)}, ${OfflineMath.formatBytes(used)}", listOf(
                     SheetItem("Remove all", Glyph.CLOSE) { m.removeAll() }, SheetItem("Keep them", Glyph.CHECK) { })) } } }
@@ -193,7 +195,8 @@ fun DownloadsScreen(nav: PlayerNav) {
     val songs = DownloadsOverview.songs(entries)
     val trouble = entries.filter { it.state != OfflineState.DONE }.sortedBy { if (it.state == OfflineState.FAILED) 0 else 1 }
     // worked out again only when songs finish or the lists change, not on every progress tick; only lists that hold a downloaded song are looked at
-    val shelves = remember(doneCount, ud.rev, libRev) {
+    // (by the downloads' own revision, not the count of finished ones: a row said "3 still to come" after those had failed)
+    val shelves = remember(m.stateRev, ud.rev, libRev) {
         fun hasDone(paths: Collection<String>) = paths.any { m.peek(it)?.state == OfflineState.DONE }
         fun art(paths: Collection<String>) = paths.firstNotNullOfOrNull { m.peek(it)?.takeIf { e -> e.state == OfflineState.DONE }?.artKey }
         val out = ArrayList<Shelf>()
@@ -226,7 +229,7 @@ fun DownloadsScreen(nav: PlayerNav) {
             SheetItem("Shuffle", Glyph.SHUFFLE) { val t = tracksOf(s); if (t.isNotEmpty()) app.player.play(t, t.indices.random(), true, s.list.name) },
             SheetItem("Remove download", Glyph.CLOSE) {
                 nav.sheet = SheetSpec("Remove “${s.list.name}”?", s.list.detail, listOf(
-                    SheetItem("Remove", Glyph.CLOSE) { s.keptId?.let { m.setKept(it, false) }; s.paths.forEach { m.remove(it) } }, SheetItem("Keep it", Glyph.CHECK) { }))
+                    SheetItem("Remove", Glyph.CLOSE) { s.keptId?.let { m.setKept(it, false) }; m.remove(s.paths) }, SheetItem("Keep it", Glyph.CHECK) { }))
             },
         ))
     }
@@ -307,7 +310,7 @@ private fun play(app: com.ipodemu.App, entries: List<OfflineEntry>, e: OfflineEn
 private fun askRemove(nav: PlayerNav, m: com.ipodemu.library.offline.OfflineManager, e: OfflineEntry) {
     val done = e.state == OfflineState.DONE
     nav.sheet = SheetSpec(if (done) "Remove “${e.title}”?" else "Stop saving “${e.title}”?", if (done) OfflineMath.formatBytes(e.bytes) else null, listOf(
-        SheetItem(if (done) "Remove" else "Stop and remove", Glyph.CLOSE) { m.remove(e.path) }, SheetItem("Keep it", Glyph.CHECK) { }))
+        SheetItem(if (done) "Remove" else "Stop and remove", Glyph.CLOSE) { m.remove(e) }, SheetItem("Keep it", Glyph.CHECK) { }))
 }
 
 @Composable
@@ -404,7 +407,7 @@ fun KeepNewSongsSwitch(tracks: List<Track>, listId: String) {
     if (st.kind == KeepStatus.Kind.UNAVAILABLE || st.kind == KeepStatus.Kind.NONE) return
     val kept = m.isKept(listId)
     Row(Modifier.lively().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).clickable {
-        m.setKept(listId, !kept); if (!kept) app.offlineSyncSoon()
+        if (kept) m.stopFollowing(listId, tracks) else { m.setKept(listId, true); app.offlineSyncSoon() }
     }.semantics(mergeDescendants = true) { stateDescription = if (kept) "On" else "Off" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SwitchPill(kept)
         Small("Download new songs added to this playlist", color = sc.onBgDim, maxLines = 2)

@@ -53,9 +53,15 @@ class OfflineIndex {
     val entries: List<OfflineEntry> get() = map.values.toList()
     val size: Int get() = map.size
     // a bigger copy still on its way (3j7): the finished older copy answers for its address until then
+    // (by the link the entry itself keeps too: what [learn] found is not saved, so after a restart with no signal the song would not play)
     operator fun get(key: String): OfflineEntry? = map[key]?.takeIf { it.replaces == null || it.state == OfflineState.DONE }
-        ?: sameAs[key]?.let { map[it] }?.takeIf { it.state == OfflineState.DONE } ?: map[key]
+        ?: sameAs[key]?.let { map[it] }?.takeIf { it.state == OfflineState.DONE }
+        ?: map[key]?.replaces?.let { map[it] }?.takeIf { it.state == OfflineState.DONE } ?: map[key]
     fun has(key: String): Boolean = get(key) != null
+    /** The finished copy [e] is to replace, or null. */
+    fun replacedBy(e: OfflineEntry): OfflineEntry? = e.replaces?.let { map[it] }
+    /** Whether [e] itself is still in the list: [get] may answer with the older copy it is to replace. */
+    fun holds(e: OfflineEntry): Boolean = map[e.key] === e
 
     // a song whose file changed on the server (a FLAC in place of an MP3) comes back with a new address. The copy saved here is still that song: its
     // new key -> the saved one's. Without it the copy was deleted and fetched again, and favourites ready offline dropped from 59 to 19 (owner, 16 Dec:
@@ -63,22 +69,28 @@ class OfflineIndex {
     private val sameAs = HashMap<String, String>()
     private var named: Map<String, List<OfflineEntry>> = emptyMap(); private var namedFor = -1 to -1
 
-    /** Looks for a finished copy of each of [songs] kept under an earlier address: the same title and artist, and the same length within 3 s. */
-    fun learn(songs: List<Track>) {
+    /** Looks for a finished copy of each of [songs] kept under an earlier address: the same title and artist, and the same length within 3 s.
+     *  True when a bigger copy was put in line for one of them: the caller saves the list and starts the downloads. */
+    fun learn(songs: List<Track>): Boolean {
+        var queued = false
         val missing = songs.filter { it.source == TrackSource.JELLYFIN && it.durationMs > 0 && !has(OfflineMath.keyOf(it.path)) }
-        if (missing.isEmpty() || map.isEmpty()) return
+        if (missing.isEmpty() || map.isEmpty()) return false
         val now = map.size to doneCount   // the names are worked out again only when the saved songs change
         if (now != namedFor) { named = map.values.filter { it.state == OfflineState.DONE }.groupBy { com.ipodemu.library.matchKey(it.title, it.artist) }; namedFor = now }
         for (t in missing) named[com.ipodemu.library.matchKey(t.title, t.artist)]
-            ?.filter { it.title.equals(t.title, ignoreCase = true) && kotlin.math.abs(it.durationMs - t.durationMs) <= 3_000 }
+            ?.filter { holds(it) && it.title.equals(t.title, ignoreCase = true) && kotlin.math.abs(it.durationMs - t.durationMs) <= 3_000 }
             ?.minByOrNull { kotlin.math.abs(it.durationMs - t.durationMs) }?.let { old ->
                 val key = OfflineMath.keyOf(t.path)
                 sameAs[key] = old.key
                 // a bigger file than the copy kept here (owner, 20 Dec, 3j7): it comes down too, at the same pick, and takes over once finished
-                if (OfflineUpgrade.worth(t.size, old) && map[key] == null)
+                if (OfflineUpgrade.worth(t.size, old) && map[key] == null) {
                     map[key] = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year,
-                        OfflineState.QUEUED, old.reason, 0L, 0L, old.addedMs, sizeHint = t.size, want = old.want, replaces = old.key)
+                        OfflineState.QUEUED, old.reason, 0L, 0L, old.addedMs, sizeHint = t.size,
+                        want = if (old.want >= 0) old.want else if (old.kbps > 0) old.kbps else -1, replaces = old.key)
+                    queued = true
+                }
             }
+        return queued
     }
 
     /** A bigger copy ([fresh]) has finished: the older entry it replaces leaves the index and is returned (its file is the caller's to delete). */
@@ -87,12 +99,42 @@ class OfflineIndex {
         fresh.replaces = null
         sameAs.remove(fresh.key)
         sameAs.entries.removeAll { it.value == oldKey }
-        return map.remove(oldKey)
+        val old = map.remove(oldKey) ?: return null
+        namedFor = -1 to -1   // one out, one in: the counts [learn] goes by are the same, the songs are not
+        fresh.reason = old.reason   // saved by hand, or let go by its playlist, while the new copy was on its way
+        // the server changed it again meanwhile: the copy after this one now stands behind this one, or goes when it is no bigger
+        for (e in map.values.filter { it.replaces == oldKey }) if (OfflineUpgrade.worth(e.sizeHint, fresh)) e.replaces = fresh.key else map.remove(e.key)
+        return old
+    }
+
+    /** What came down for [fresh] is no bigger than the copy it was to replace (the library's size was wrong): that copy stays, and [fresh] goes. */
+    fun keepOld(fresh: OfflineEntry, gotBytes: Long): Boolean {
+        val old = fresh.replaces?.let { map[it] }?.takeIf { it.state == OfflineState.DONE } ?: return false
+        if (old.kbps > 0 || gotBytes > old.bytes) return false
+        stopUpgrade(fresh)
+        return true
+    }
+
+    /** The bigger copy [fresh] is not wanted: the song stays as it is on the phone, and a file of that size is not fetched again. */
+    fun stopUpgrade(fresh: OfflineEntry) {
+        if (!holds(fresh)) return
+        map.remove(fresh.key)
+        fresh.replaces?.let { map[it] }?.let { old -> old.sizeHint = maxOf(old.sizeHint, fresh.sizeHint); sameAs[fresh.key] = old.key }
+    }
+
+    /** Takes a song off the phone with all there is of it: the copy that plays and a bigger one on its way. Returns the entries that went (their files are the caller's to delete). */
+    fun removeSong(key: String): List<OfflineEntry> {
+        val main = get(key) ?: return emptyList()
+        val gone = map.values.filter { it === main || it.key == key || it.replaces == main.key }
+        for (e in gone) map.remove(e.key)
+        return gone
     }
 
     /** Adds a song to download (or, when it is already there, upgrades FAVORITE to MANUAL or PLAYLIST and re-queues a failed one). Returns the entry. */
     fun add(t: Track, reason: OfflineReason, nowMs: Long, want: Int = -1): OfflineEntry {
         val key = OfflineMath.keyOf(t.path)
+        // the bigger copy of a song that is here failed: asked again, it goes again (the copy here answered for it, and nothing happened)
+        map[key]?.let { if (it.replaces != null && it.state == OfflineState.FAILED) { it.state = OfflineState.QUEUED; it.error = null } }
         val have = get(key)
         if (have != null) {
             if (reason == OfflineReason.MANUAL) have.reason = OfflineReason.MANUAL
@@ -148,6 +190,7 @@ class OfflineIndex {
                 idx.map[key] = OfflineEntry(key, path, o.optString("ti"), o.optString("ar"), o.optString("al"), o.optString("aa"), o.optString("g"), o.optLong("d"),
                     o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"), o.optInt("q"), o.optInt("w", -1), o.optString("rp").ifEmpty { null })
             }
+            for (e in idx.map.values) if (e.replaces != null && e.replaces !in idx.map) e.replaces = null   // what it was to replace is gone: a download like any other
             return idx
         }
     }
@@ -236,6 +279,9 @@ object OfflineMath {
             .map { (_, l) -> AlbumUse(l[0].album.ifEmpty { "Unknown album" }, l[0].albumArtist.ifEmpty { l[0].artist }, l.size, l.sumOf { it.bytes }, l.map { it.path }) }
             .sortedByDescending { it.bytes }
 
+    /** Offline and storage's songs as they are shown: the finished ones, newest first, then the rest. */
+    fun newestFirst(entries: List<OfflineEntry>): List<OfflineEntry> = entries.sortedWith(compareBy({ it.state != OfflineState.DONE }, { -it.addedMs }))
+
     /** Why downloading waits right now, in the words the Offline screen and the notification show; null when it may go on. */
     fun waitReason(paused: Boolean, wifiOnly: Boolean, connected: Boolean, metered: Boolean): String? = when {
         paused -> "Paused"
@@ -313,6 +359,25 @@ object OfflineMath {
 /** When a song kept offline has a new file on the server (owner, 20 Dec, 3j7: "…"): only a bigger file comes down. A copy saved here at a lower quality is judged by its original's size, so a
  *  new file merely bigger than the shrunk copy does not fetch it again. Pure. */
 object OfflineUpgrade {
+    /** The quality the bigger copy comes down at: the pick the copy here was saved with. One saved as the server's own file, with no pick kept, stays that
+     *  when the last pick ([last]) would have shrunk it: a pick made since replaced an original by a small Opus copy. */
+    fun pick(old: OfflineEntry, last: Int): Int = when {
+        old.want >= 0 -> old.want
+        old.kbps > 0 -> old.kbps
+        OfflineQuality.fetch(last, if (old.total > 0) old.total else old.bytes, old.durationMs) == 0 -> last
+        else -> 0
+    }
+
+    /** The [library]'s songs that may be the new copy of a finished one in [entries] whose own address the library no longer has: few, so [OfflineIndex.learn]
+     *  need not look at every song. A second copy beside the one kept is not a new copy of it. */
+    fun candidates(library: List<Track>, entries: List<OfflineEntry>): List<Track> {
+        val done = entries.filter { it.state == OfflineState.DONE }
+        if (done.isEmpty() || library.isEmpty()) return emptyList()
+        val here = library.mapTo(HashSet()) { OfflineMath.keyOf(it.path) }
+        val titles = done.filter { it.key !in here }.mapTo(HashSet()) { it.title.lowercase() }
+        return if (titles.isEmpty()) emptyList() else library.filter { it.title.lowercase() in titles }
+    }
+
     fun worth(newSize: Long, old: OfflineEntry): Boolean {
         if (newSize <= 0) return false
         val saved = if (old.total > 0) old.total else old.bytes

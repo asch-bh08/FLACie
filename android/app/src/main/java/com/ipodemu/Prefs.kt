@@ -373,6 +373,11 @@ class Prefs(ctx: Context) {
     var recentSearches: List<String>
         get() = (sp.getString("recentsearches", "") ?: "").split('\n').filter { it.isNotEmpty() }
         set(v) = sp.edit().putString("recentsearches", v.joinToString("\n")).apply()
+    /** Clear was pressed on the recent searches and the account has not been told yet: its list must not bring them back. */
+    var searchesCleared: Boolean
+        get() = sp.getBoolean("searchescleared", false)
+        set(v) = sp.edit().putBoolean("searchescleared", v).apply()
+    fun clearSearches() { recentSearches = emptyList(); if (signedIn) searchesCleared = true }
     /** Playlists that existed only on this device before Playlists started listing the account's own (hidden from it). */
     var hiddenPlaylists: Set<String>
         get() = sp.getStringSet("hiddenlists", null) ?: emptySet()

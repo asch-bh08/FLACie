@@ -71,5 +71,82 @@ class OfflineUpgradeTest {
         ix.learn(listOf(song(2, 30_000_000)))
         val back = OfflineIndex.decode(ix.encode())
         assertEquals(id(1), back.entries.single { it.key == id(2) }.replaces)
+        assertEquals(id(1), back[id(2)]!!.key)   // and with no signal the old copy still plays for the new address
+    }
+
+    private fun OfflineIndex.fresh(n: Int = 2) = entries.single { it.key == id(n) }
+    private fun OfflineIndex.finish(n: Int, size: Long): OfflineEntry? { val e = fresh(n); e.state = OfflineState.DONE; e.bytes = size; e.total = size; return upgraded(e) }
+
+    @Test fun the_caller_is_told_when_a_bigger_copy_is_put_in_line() {
+        val ix = kept(8_000_000)
+        assertTrue(ix.learn(listOf(song(2, 30_000_000))))
+        assertFalse(ix.learn(listOf(song(2, 30_000_000))))
+        assertFalse(kept(8_000_000).learn(listOf(song(2, 8_000_000))))
+    }
+
+    @Test fun removing_the_song_takes_both_copies() {
+        for (n in listOf(1, 2)) {
+            val ix = kept(8_000_000); ix.learn(listOf(song(2, 30_000_000)))
+            assertEquals(setOf(id(1), id(2)), ix.removeSong(id(n)).map { it.key }.toSet())
+            assertEquals(0, ix.size)
+        }
+    }
+
+    @Test fun stopping_the_new_copy_keeps_the_old_one_and_does_not_ask_again() {
+        val ix = kept(8_000_000); ix.learn(listOf(song(2, 30_000_000)))
+        ix.stopUpgrade(ix.fresh())
+        assertEquals(id(1), ix.entries.single().key)
+        assertEquals(id(1), ix[id(2)]!!.key)
+        val back = OfflineIndex.decode(ix.encode())
+        assertFalse(back.learn(listOf(song(2, 30_000_000))))
+        assertTrue(back.learn(listOf(song(3, 60_000_000))))   // a bigger one still
+    }
+
+    @Test fun after_the_swap_a_list_that_names_the_old_address_finds_the_new_copy() {
+        val ix = kept(8_000_000); ix.learn(listOf(song(2, 30_000_000))); ix.finish(2, 30_000_000)
+        val plan = PlaylistKeepPlan.plan(listOf(listOf(song(1, 8_000_000))), emptySet(), ix)
+        assertTrue(plan.add.isEmpty()); assertTrue(plan.removeKeys.isEmpty())
+    }
+
+    @Test fun a_song_saved_by_hand_meanwhile_stays_saved_by_hand() {
+        val ix = kept(8_000_000); ix.learn(listOf(song(2, 30_000_000)))
+        ix.add(song(2, 30_000_000), OfflineReason.MANUAL, 1L)
+        ix.finish(2, 30_000_000)
+        assertEquals(OfflineReason.MANUAL, ix.fresh().reason)
+    }
+
+    @Test fun changed_twice_on_the_server_one_copy_is_left() {
+        val ix = kept(8_000_000); ix.learn(listOf(song(2, 30_000_000))); ix.learn(listOf(song(3, 60_000_000)))
+        assertEquals(id(1), ix.finish(2, 30_000_000)?.key)
+        assertEquals(id(2), ix.finish(3, 60_000_000)?.key)
+        assertEquals(id(3), ix.entries.single().key)
+    }
+
+    @Test fun a_failed_new_copy_goes_again_when_asked() {
+        val ix = kept(8_000_000); ix.learn(listOf(song(2, 30_000_000)))
+        ix.fresh().state = OfflineState.FAILED
+        assertEquals(OfflineState.DONE, ix[id(2)]!!.state)   // the song still plays
+        ix.add(song(2, 30_000_000), OfflineReason.PLAYLIST, 1L)
+        assertEquals(OfflineState.QUEUED, ix.fresh().state)
+    }
+
+    @Test fun what_came_down_no_bigger_leaves_the_old_copy() {
+        val ix = kept(8_000_000); ix.learn(listOf(song(2, 30_000_000)))
+        assertFalse(ix.keepOld(ix.fresh(), 30_000_000)); assertEquals(2, ix.size)
+        assertTrue(ix.keepOld(ix.fresh(), 7_000_000))
+        assertEquals(id(1), ix.entries.single().key)
+    }
+
+    @Test fun an_original_is_not_replaced_by_a_smaller_pick_made_since() {
+        val old = kept(8_000_000).entries.single()          // about 320 kbps
+        assertEquals(0, OfflineUpgrade.pick(old, 64))
+        assertEquals(320, OfflineUpgrade.pick(old, 320))    // it came as it is under that pick: the new one follows the pick
+        assertEquals(64, OfflineUpgrade.pick(kept(8_000_000, kbps = 64, saved = 2_000_000).entries.single(), 0))
+    }
+
+    @Test fun only_songs_the_library_lost_are_looked_for() {
+        val ix = kept(8_000_000)
+        assertEquals(listOf(id(2)), OfflineUpgrade.candidates(listOf(song(2, 30_000_000)), ix.entries).map { OfflineMath.keyOf(it.path) })
+        assertTrue(OfflineUpgrade.candidates(listOf(song(1, 8_000_000), song(2, 30_000_000)), ix.entries).isEmpty())   // a second copy beside it
     }
 }

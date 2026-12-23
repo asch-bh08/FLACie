@@ -284,6 +284,7 @@ class AccountSync(private val app: App) {
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
         if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e }
         failure?.let { throw it }
+        prefs.searchesCleared = false   // the account has the list as it is here now
         prefs.accountSyncedAt = System.currentTimeMillis()
         // FLACie Web reads the account again now, so an open web page shows the change at once (owner, 3 Dec: "…")
         try { FlacieWebClient(prefs).takeIf { it.available }?.accountChanged() } catch (_: Exception) { }
@@ -410,8 +411,8 @@ class AccountSync(private val app: App) {
         r.optJSONArray("hidden")?.let { a -> p.hiddenPlaylists = p.hiddenPlaylists + List(a.length()) { a.getString(it) } }
         val incomingRatings = app.userData.ratings.parse(r.optJSONArray("ratings"))
         // the account's recent searches (the web's and other phones'), this phone's own first, ten at most
-        r.optJSONArray("searches")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { it.isNotBlank() }
-            p.recentSearches = (p.recentSearches + theirs).distinctBy { it.lowercase() }.take(10) }
+        r.optJSONArray("searches")?.let { a -> val theirs = List(a.length()) { a.optString(it) }
+            p.recentSearches = com.ipodemu.player.RecentSearches.merge(p.recentSearches, theirs, p.searchesCleared) }
         // the looks turned back on the web or another phone (the account's list wins: it is a few switches, last one set counts)
         r.optJSONArray("oldLooks")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { com.ipodemu.player.Looks.known(it) }.toSet()
             if (theirs != p.oldLooks) { p.oldLooks = theirs; kotlinx.coroutines.withContext(Dispatchers.Main) { com.ipodemu.player.Looks.off = theirs } } }

@@ -2566,6 +2566,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (swapped) schedulePrefetch()
     }
 
+    /** Files of songs kept offline are about to go ([LetGo]): queued songs move off them; the ones the playing song still reads are returned. */
+    fun letGoOf(going: Set<String>): Set<String> {
+        val files = (0 until exo.mediaItemCount).map { i -> exo.getMediaItemAt(i).localConfiguration?.uri?.takeIf { it.scheme == "file" }?.path }
+        val plan = LetGo.plan(files, exo.currentMediaItemIndex, going)
+        for (i in plan.refresh) (exo.getMediaItemAt(i).localConfiguration?.tag as? Track)?.let { exo.replaceMediaItem(i, item(it)) }
+        if (plan.refresh.isNotEmpty()) schedulePrefetch()
+        return plan.held
+    }
+
     /**
      * Fetches the next songs completely into the disk cache (two ahead on mobile data, three on Wi-Fi), so a dead zone further on is covered by audio
      * already on the phone. Only once the player has stopped reading ahead for now ([PrefetchPlan]): before, the fetcher started as each song did and

@@ -1635,6 +1635,7 @@ body.np-open .dj-bar { display: none; }
 @keyframes sm-in { from { opacity: 0; transform: translateX(14px); } }
 :root.pref-calm .sm-p { animation: none; } @media (prefers-reduced-motion: reduce) { .sm-p { animation: none !important; } }
 .sm-r { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 5px 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: 500 15px/1.2 var(--k-sans); text-align: left; text-decoration: none; }
+.menu.nps a.sm-r[role=menuitem] { display: flex; padding: 5px 12px; border-radius: 12px; }   /* a link is a row like the others: app.css has its own .menu a */
 .sm-r > svg { flex: none; opacity: .85; }
 .sm-r > span:not(.stars) { min-width: 0; overflow-wrap: break-word; }
 .sm-r.on > svg { color: var(--np-accent, var(--accent)); opacity: 1; }

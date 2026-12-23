@@ -210,6 +210,10 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     var forWhat: String? = null
     /** The kind's icon on the corner of the menu's cover (3n4 / 3n9: a familiar icon instead of "This menu is for the whole album"). */
     var forGlyph: Glyph? = null
+    /** One step back, with a ‹ before the title and by the phone's Back; none: Back closes it (4d7). */
+    var back: (() -> Unit)? = null
+    /** A few small buttons side by side under the rows (a playlist's To top, Up, Down, Remove), and the filled last row that holds the rest (4d7). */
+    var bar: List<SheetItem> = emptyList(); var more: SheetItem? = null
 }
 
 /** Liked songs: Play, Shuffle, Save offline and More, no Radio or Share (owner, 21 Dec, 3l5: the mockup). */
@@ -920,11 +924,22 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // the iPod skins keep their list as it was: the four first (favourite last), then the rows, More… one tap further in
     val more = SheetItem("More…", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
     val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + extra.filter { it.group == G.MORE } + more
-    // More…'s four are listed flat, as on Now Playing's More: the sheet has the room
-    items += trackMoreSheet(app, nav, t).items
-    // Select comes last, as on the web
-    items += extra.filter { it.group == G.MORE }
-    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, G.arrange(items), art = t.artKey ?: "", tiles = tiles, classic = classic)
+    // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday rows, then More for this song with everything else, a step further
+    val again = { openTrackSheet(app, nav, t, extra) }
+    val liked = ud.isFavorite(t)
+    val rows = listOf(tiles[0], tiles[1], SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], again)) + items.filter { it.label in SongMenuShort.EVERYDAY }
+    val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
+    val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
+    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", classic = classic).also { s ->
+        s.bar = SongMenuShort.bar(extra)
+        s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.WHAT) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
+    }
+}
+
+/** The song menu's second step (4d7): everything that is not done every day; what a row there opens comes back here. */
+private fun openTrackMore(nav: PlayerNav, t: Track, rest: List<SheetItem>, back: () -> Unit) {
+    val again = { openTrackMore(nav, t, rest, back) }
+    nav.sheet = SheetSpec(SongMenuShort.MORE, t.title, rest.map { if (SongMenuShort.opens(it.label)) SongMenuShort.step(nav, it, again) else it }).also { it.back = back }
 }
 
 /** More… on a song menu (the web's is the same four, in the same order): Rate…, The DJ and this song…, ✦ Hi-Res version…, Fix the match…. */

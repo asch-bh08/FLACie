@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -644,7 +645,9 @@ fun Sheet(
     LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(Moves.ms(if (open) 260 else Moves.EXIT_MS, Tweaks.motion), easing = MoveEase)) }
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = open
-    if (open) BackHandler { onDismiss() }
+    // one step back where the sheet came from another (4d7), else closed. [onPick] closes this one at once, so the one it goes to is not closed after it
+    val stepBack: () -> Unit = { val b = last?.back; if (b != null) onPick(SheetItem("Back", Glyph.BACK) { b() }) else onDismiss() }
+    if (open) BackHandler { stepBack() }
     // whether there is a dim at all is all that is composed: its value read here, the sheet and every row were composed again in each frame it opened (3f7)
     val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
     if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
@@ -719,6 +722,12 @@ fun Sheet(
                         if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
                         }
+                    } else if (s.back != null) Row(rise.row(-3).cascadeIn(0, s).fillMaxWidth().padding(start = 12.dp, end = 64.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconAction(Glyph.BACK, "Back", stepBack, tint = colours.ink)
+                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+                            PopTitle(s.title, null, colours.ink)
+                            if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
+                        }
                     } else if (djLook) Column(rise.row(-3).cascadeIn(0, s).padding(start = 24.dp, end = 64.dp, bottom = 6.dp)) {
                         // the web's DJ pop-up: the icon and the name in the bold sans
                         PopTitle(s.title, s.icon, colours.ink)
@@ -741,7 +750,8 @@ fun Sheet(
                             else Label(item.group, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp).semantics { heading() }, color = colours.dim)
                         }
                         val on = item.selected
-                        if (item.tile) SheetTileRow(item, colours, rise.row(i).cascadeIn(i + 2, s).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
+                        if (item.stars >= 0) SheetStars(item, colours, accent, rise.row(i).cascadeIn(i + 2, s))
+                        else if (item.tile) SheetTileRow(item, colours, rise.row(i).cascadeIn(i + 2, s).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
                         else Row(
                             rise.row(i).cascadeIn(i + 2, s).lively().fillMaxWidth()
                                 .heightIn(min = 56.dp)
@@ -755,11 +765,55 @@ fun Sheet(
                             GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else colours.ink)
                             Body(item.label, Modifier.weight(1f), color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
                             if (on) GlyphIcon(Glyph.CHECK, Modifier.size(20.dp), accent)
+                            else if (item.opens) GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), colours.dim)
                         }
                     }
+                    if (s.bar.isNotEmpty()) SheetBar(s.bar, colours, rise.row(s.items.size).cascadeIn(s.items.size + 2, s), onPick)
+                    s.more?.let { m -> SheetMore(m, colours, rise.row(s.items.size + 1).cascadeIn(s.items.size + 3, s)) { onPick(m) } }
                 }
             }
         }
+    }
+}
+
+/** The song's stars in a row of their own, tapped where they are; the same star again takes them off (4d7, the web's .sm-rate). */
+@Composable
+private fun SheetStars(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier) {
+    var now by remember(item) { mutableStateOf(item.stars) }
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(item.glyph, Modifier.size(24.dp), if (now > 0) accent else colours.ink)
+        Body(item.label, Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), color = colours.ink, weight = FontWeight.Bold, maxLines = 1)
+        for (n in 1..5) Box(Modifier.lively().size(40.dp, 48.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (n == 1) "1 star" else "$n stars"; role = Role.Button; if (n == now) stateDescription = "Selected" }
+            .clickable { now = if (now == n) 0 else n; item.stars = now; item.onStars(now) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), if (n <= now) accent else colours.ink.copy(alpha = .32f)) }
+    }
+}
+
+/** A playlist's To top, Up, Down and Remove, side by side (4d7, the web's .sm-bar). */
+@Composable
+private fun SheetBar(items: List<SheetItem>, colours: SheetColours, modifier: Modifier, onPick: (SheetItem) -> Unit) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (b in items) Column(Modifier.weight(1f).lively().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(colours.ink.copy(alpha = .09f))
+            .semantics { contentDescription = b.label; role = Role.Button }.clickable { onPick(b) }.padding(horizontal = 2.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+            val ink = if (b.label.startsWith("Remove")) Color(0xFFFF9AA6) else colours.ink
+            GlyphIcon(b.glyph, Modifier.size(20.dp).graphicsLayer { rotationZ = when { b.glyph != Glyph.CHEVRON -> 0f; b.label == "Move down" -> 90f; else -> -90f } }, ink)
+            KitTxt(SongMenuShort.BAR[b.label] ?: b.label, KitStyle.SMALL, ipod = 13f, modifier = Modifier.clearAndSetSemantics { }, color = ink, weight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+/** The filled last row that holds the rest: its name, what is in it, and a › (4d7, the web's .sm-last). */
+@Composable
+private fun SheetMore(item: SheetItem, colours: SheetColours, modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.padding(horizontal = 12.dp, vertical = 6.dp).lively().fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp)).background(colours.ink.copy(alpha = .09f))
+        .semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        GlyphIcon(item.glyph, Modifier.size(24.dp), colours.ink)
+        Column(Modifier.weight(1f)) {
+            Body(item.label, color = colours.ink, weight = FontWeight.Bold, maxLines = 2)
+            if (!item.detail.isNullOrEmpty()) Small(item.detail, color = colours.dim, maxLines = 2)
+        }
+        GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), colours.dim)
     }
 }
 

@@ -19,18 +19,22 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     for (const name of SHORT) await expect(m.getByRole('menuitem', { name, exact: name === 'Share' })).toBeVisible();
     expect(await root.locator('> [role=menuitem]').count()).toBe(8);   // the seven, and More
     for (const name of REST) await expect(m.getByRole('menuitem', { name })).toHaveCount(0);
-    expect(await inside(page)).toEqual([]);
+    // every row, a link too, has its icon beside its words, not above them
+    const beside = () => m.locator('.sm-r:visible').evaluateAll((l) => l.filter((e) => { const i = e.querySelector('svg')!.getBoundingClientRect(), r = e.getBoundingClientRect(); return Math.abs(i.top + i.height / 2 - r.top - r.height / 2) > 4; }).map((e) => e.textContent));
+    // the pointer off the rows first: the one under a mouse grows a few pixels (moves.js), and a phone has no mouse
+    const still = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(700); };
+    await still(); expect(await beside()).toEqual([]); expect(await inside(page)).toEqual([]);
     const at = await root.boundingBox();
     await page.screenshot({ path: `test-results/shots/4d7-${w}-1.png` });
     await m.getByRole('menuitem', { name: 'More for this song' }).click();
     for (const name of REST) await expect(m.getByRole('menuitem', { name })).toBeVisible();
-    await page.waitForTimeout(400); expect(await inside(page)).toEqual([]);
+    await still(); expect(await beside()).toEqual([]); expect(await inside(page)).toEqual([]);
     await page.screenshot({ path: `test-results/shots/4d7-${w}-2.png` });
     // the stars are in the row itself
     await m.getByRole('button', { name: '4 stars', exact: true }).click(); await expect(m.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await m.getByRole('button', { name: '4 stars', exact: true }).click(); await expect(m.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await m.getByRole('menuitem', { name: 'Song info' }).click(); await expect(m.locator('.song-facts')).toBeVisible();
-    await page.waitForTimeout(400); expect(await inside(page)).toEqual([]);
+    await still(); expect(await inside(page)).toEqual([]);
     await page.screenshot({ path: `test-results/shots/4d7-${w}-3.png` });
     if (narrow) {
       await expect(root).toBeHidden(); await expect(m.locator('.sm-more')).toBeHidden();

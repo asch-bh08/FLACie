@@ -859,7 +859,12 @@ fun SeekBar(fraction: Float, onSeek: (Float) -> Unit, onNudge: (Float) -> Unit, 
 class SheetItem(
     val label: String, val glyph: Glyph, val selected: Boolean = false, val group: String? = null,
     val tile: Boolean = false, val art: String? = null, val detail: String? = null, val onClick: () -> Unit,
-)
+) {
+    /** It opens a next step: a › at the row's end (4d7). */
+    var opens: Boolean = false
+    /** The row is the song's stars, tapped where they are; how many now, -1: an ordinary row (4d7). */
+    var stars: Int = -1; var onStars: (Int) -> Unit = {}
+}
 
 @Composable
 fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: SheetSpec? = null, onDismiss: () -> Unit) {

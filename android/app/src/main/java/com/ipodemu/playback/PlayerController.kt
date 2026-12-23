@@ -1395,7 +1395,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun addNext(t: Track) {
         if (interceptor?.enqueue(t, true) == true) return
         if (!hasQueue) { play(listOf(t), 0, shuffle = false); return }
-        exo.addMediaItem(exo.currentMediaItemIndex + 1, item(t)); queueChanged()
+        val before = if (exo.shuffleModeEnabled) playOrderNow() else null; val cur = exo.currentMediaItemIndex
+        exo.addMediaItem(cur + 1, item(t))
+        if (before != null) setShuffleOrderQuiet(QueueEdit.nextOrder(before, cur, cur + 1))   // on shuffle too it is the next one, not somewhere among the rest
+        queueChanged()
     }
 
     /** The songs Autoplay put in this queue, so the log can tell them from the playlist's own (owner, 6 Nov: "…"). */
@@ -1424,7 +1427,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun addToQueue(t: Track) {
         if (interceptor?.enqueue(t, false) == true) return
         if (!hasQueue) { play(listOf(t), 0, shuffle = false); return }
-        exo.addMediaItem(item(t)); queueChanged()
+        val before = if (exo.shuffleModeEnabled) playOrderNow() else null
+        exo.addMediaItem(item(t))
+        if (before != null) setShuffleOrderQuiet(QueueEdit.appendOrder(before, 1))   // on shuffle too it plays after everything already there
+        queueChanged()
     }
 
     // the song that comes next may be another one now: the DJ asks about that one instead

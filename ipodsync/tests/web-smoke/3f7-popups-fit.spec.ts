@@ -23,7 +23,7 @@ for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['ta
     for (const [what, button, menu] of MENUS) {
       await page.locator(button).first().click();
       const m = page.locator(`${menu}:not(.m-ghost)`); await expect(m).toBeVisible();
-      expect(await m.evaluate((e) => getComputedStyle(e).animationName), `${what} opens with a motion`).not.toBe('none');
+      expect(await m.evaluate((e) => getComputedStyle(e).animationName), `${what} grows out of the pressed button`).toBe('k-from-tap');
       if (menu === '.song-sheet') await m.locator('.nps-head b').evaluate((e, t) => { e.textContent = t; }, LONG);
       await m.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => { }))));
       const r = await m.evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, wide: e.scrollWidth - e.clientWidth }; });
@@ -33,10 +33,12 @@ for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['ta
     }
   });
 
-test('with calm motion a menu is simply there, and gone', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+for (const calm of ['the computer asks', 'Animations off'])
+test(`with calm motion (${calm}) a menu is simply there, and gone`, async ({ page }) => {
+  if (calm === 'the computer asks') await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await album(page);
+  if (calm === 'Animations off') await page.evaluate(() => document.documentElement.classList.add('pref-calm'));
   for (const [what, button, menu] of MENUS) {
     await page.locator(button).first().click();
     const m = page.locator(`${menu}:not(.m-ghost)`); await expect(m).toBeVisible();

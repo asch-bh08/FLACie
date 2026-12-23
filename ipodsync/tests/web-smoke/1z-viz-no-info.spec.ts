@@ -21,8 +21,13 @@ test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__item-hang`)
 test('with no file details the Visualisers draw, and Info shows the song and fills in by itself', async ({ page, request }) => {
   test.setTimeout(150_000);
   await request.get(`${MOCK}/__item-hang?id=s1`);
-  await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s: the usual 3 s one was over before a slow PC could pause it, and the next song's Info was read (22 Dec)
   await signIn(page);
+  // songs of 45 s: the usual one was over before a slow PC could pause it, and the next song's Info was read (22 Dec). For s1 that is a file replaced under the
+  // same name: whatever test had played it before left the server with the old file's layout, and the new one was skipped (23 Dec). So it is always replaced here
+  const bytes = async () => (await (await page.request.get(`/stream?p=${encodeURIComponent(`${MOCK}/Audio/s1/stream?static=true`)}`)).body()).length;
+  const before = await bytes();
+  await request.get(`${MOCK}/__tunes?on=1`);
+  expect(await bytes(), 'the new file is what is sent').toBeGreaterThan(before);
   // song s1 of the mock library, from search's Top result (as 1-pages.spec.ts plays it)
   await expect(async () => {
     await page.goto('/search?q=Velvet%201');

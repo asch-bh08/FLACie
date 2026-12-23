@@ -7,21 +7,22 @@
   {
    "key": "A",
    "name": "Only the plain doubles",
-   "what": "The words Stop playing in the bar's More menu (the Stop button is right beside it), and the microphone at the top of the page (the bar has the same one while music plays).",
-   "mockup": "docs/mockups/duplicates/a.html"
+   "what": "The words Stop playing in the bar's More menu (the Stop button is right beside it), and the microphone at the top of the page (the bar has the same one while music plays)."
   },
   {
    "key": "B",
    "name": "A, and Now Playing's top row",
-   "what": "Also: Retro and Settings leave the top of Now Playing on a computer. Retro stays in the More menus, Settings in the side menu.",
-   "mockup": "docs/mockups/duplicates/b.html"
+   "what": "Also: Retro and Settings leave the top of Now Playing on a computer. Retro stays in the More menus, Settings in the side menu."
   },
   {
    "key": "C",
    "name": "Leave everything",
-   "what": "No more buttons go.",
-   "mockup": "docs/mockups/duplicates/c.html"
+   "what": "No more buttons go."
   }
  ],
- "recommend": "A"
+ "recommend": "A",
+ "built": {
+  "at": "2026-12-23T21:07:01.790Z",
+  "commit": "answered with a second round: duplicates-2"
+ }
 }

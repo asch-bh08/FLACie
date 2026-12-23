@@ -4,210 +4,175 @@
 @inherits UserComponent
 @inject WhereStore Where
 @inject ClientRegistry Clients
-@* Devices, redone (owner, 25 Nov): the same page on the web and the phone. This device first, then every other device of the account as a card with
-   labelled actions, then "…": each device's last day, so the person can go back to where the phone was an hour ago and carry on here. *@
+@* Devices, one big device like Home (4d0, 23 Dec): the device that plays stands on top with its cover behind it and everything it can do; under it all
+   the account's devices as a quiet list, where a tap puts one on top; then the last day of all of them as one list to carry on from. *@
 <PageTitle>Devices · FLACie</PageTitle>
-@* when nothing plays here, the device that is playing comes first, as in the mockup (3l5) *@
-<div class="sp sp-devices dv @(Player.Current is null ? "self-idle" : "")">
+@{ var c = Player.Current; var all = Everyone(); var d = all.FirstOrDefault(x => x.Id == picked) ?? Default(all); var name = d.Self ? "This " + SelfWord : d.Name; }
+<div class="sp sp-devices dv">
 <Frame Title="Your devices" />
-<div class="page-lede"><p class="dv-lede">Everything signed in to this account. Move the music between them, or go back to where any of them was today.</p></div>
-
-<section class="dv-sec" aria-labelledby="dv-here">
-    <h2 id="dv-here" class="dv-h k-section">This <i>@SelfWord</i></h2>
-    @{ var c = Player.Current; }
-    <article class="dv-card self @(c is not null && Player.Playing ? "live" : "")" data-device="self">
-        @if (c is not null) { <div class="dv-wash" aria-hidden="true"><Cover ArtKey="@c.ArtKey" /></div> }
-        <div class="dv-top">
-            <span class="dv-kind"><Icon Name="@DeviceLabels.Icon(SelfKind)" Size="18" /></span>
-            <b class="dv-name">@SelfName</b>
-            <span class="dv-chips">
-                <em class="dv-chip you">This device</em>
-                <em class="dv-chip @(c is not null && Player.Playing ? "on" : "")">@(c is null ? "Idle" : Player.Playing ? "Playing" : "Paused")</em>
-            </span>
-        </div>
-        @if (c is not null)
+<section class="dv-hero @(d.Title is null ? "none" : "")" data-device="@d.Data" aria-label="@name">
+    @if (d.ArtKey is not null) { <div class="dv-fade" aria-hidden="true" @key="@("fade " + d.ArtKey)"><Cover ArtKey="@d.ArtKey" Full="true" /></div> }
+    <div class="dv-art">@if (d.Title is not null) { <Cover ArtKey="@d.ArtKey" Full="true" /> } else { <span class="dv-nil"><Icon Name="@DeviceLabels.Icon(d.Kind)" Size="64" /></span> }</div>
+    <div class="dv-words">
+        <p class="dv-who"><Icon Name="@DeviceLabels.Icon(d.Kind)" Size="20" /><b>@name</b><span class="dv-state"><i class="dv-dot @d.State.ToLowerInvariant()"></i>@Said(d)</span></p>
+        @if (d.Title is { } title)
         {
-            <div class="dv-now">
-                <Cover ArtKey="@c.ArtKey" Size="64" />
-                <div class="dv-song">
-                    <b>@c.Title</b><span>@c.Artist@(Player.Context is { Length: > 0 } ctx ? " · " + ctx : "")</span>
-                    <div class="dv-bar" aria-hidden="true"><i style="width:@Pct(Player.PositionMs, (long)(Player.Duration * 1000))%"></i></div>
-                    <small class="dv-time">@DeviceLabels.Clock(Player.PositionMs) of @DeviceLabels.Clock((long)(Player.Duration * 1000))</small>
-                </div>
+            var cut = title.TrimEnd().LastIndexOf(' ');
+            <h2 class="dv-song @(title.Length > 44 ? "long" : "")">@(cut > 0 ? title[..cut] + " " : "")<i>@(cut > 0 ? title[(cut + 1)..] : title)</i></h2>
+            <p class="dv-artist">@d.Artist@(d.Self && Player.Context is { Length: > 0 } ctx ? " · " + ctx : "")</p>
+            @if (d.Away is { } left) { <small class="dv-time">Left @DeviceLabels.Where(left.States[0].PositionMs, left.States[0].Context)</small> }
+            else
+            {
+                <div class="dv-bar" aria-hidden="true"><i style="width:@Pct(d.At, d.Of)%"></i></div>
+                <small class="dv-time">@DeviceLabels.Clock(d.At) of @DeviceLabels.Clock(d.Of)</small>
+            }
+        }
+        else
+        {
+            <h2 class="dv-song">Nothing <i>playing</i></h2>
+            @if (!d.Self) { <p class="dv-note">It is on, and ready for a song.</p> }
+            else if (all.Any(x => x.Session is { ItemId: not null })) { <p class="dv-note">Play here on another device brings its song over, at the same second, and pauses it there.</p> }
+        }
+        @if (d.Self && c is not null && all.Any(x => x.Session is { Controllable: true })) { <p class="dv-note">To move it, pick a device below.</p> }
+        @if (d.Self && c is null && moments.Count > 0)
+        {
+            @* nothing plays: the newest moment of the last day, one press away (4e2) *@
+            var (lastOn, last) = moments[0];
+            <div class="dv-actions"><button class="dv-btn primary dv-last" @onclick="() => CarryOn(last)" aria-label="Carry on with @last.Title, @Named(lastOn), @DeviceLabels.Where(last.PositionMs, last.Context)"><Icon Name="play" Size="20" /><span>Carry on with @last.Title</span></button></div>
+            <small class="dv-time dv-from">@Named(lastOn), @DeviceLabels.Ago(last.At, NowMs), @DeviceLabels.Where(last.PositionMs, last.Context)</small>
+        }
+        @if (Live is { } live)
+        {
+            <div class="dv-actions">
+                @if (d.Session is { ItemId: not null } on) { <button class="dv-btn primary" @onclick="() => PlayHere(live, on)" aria-label="Play here: take over @name's song"><Icon Name="play" Size="20" /><span>Play here</span></button> }
+                @if (d.Away is { } gone) { <button class="dv-btn primary" @onclick="() => CarryOn(gone.States[0])" aria-label="Carry on here from where @name left off"><Icon Name="play" Size="20" /><span>Carry on here</span></button> }
+                @if (Player.Current?.JellyfinId is not null && d.Session is { Controllable: true } to) { <button class="dv-btn dv-send" @onclick="() => Send(live, to, name)" aria-label="Send this @SelfWord’s song to @name"><Icon Name="share" Size="20" /><span>Send this @SelfWord’s song</span></button> }
             </div>
-            <p class="dv-note">@(Live is null ? "Sign in with Jellyfin to send this to another device." : "To move it, use Send to on another device's card.")</p>
+            @if (d.Session is { ItemId: not null, Controllable: true } r)
+            {
+                <div class="dv-remote" role="group" aria-label="Remote control of @name">
+                    <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(r, "PreviousTrack")' aria-label="Previous" title="Previous"><Icon Name="prev" Size="20" /></button>
+                    <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(r, "PlayPause")' aria-label="@(r.Paused ? "Play" : "Pause")" title="@(r.Paused ? "Play" : "Pause")"><Icon Name="@(r.Paused ? "play" : "pause")" Size="22" /></button>
+                    <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(r, "NextTrack")' aria-label="Next" title="Next"><Icon Name="next" Size="20" /></button>
+                </div>
+            }
         }
-        else { <p class="dv-note">Nothing playing here. Play here on another device takes its song over at the same second and pauses it there.</p> }
-    </article>
+    </div>
 </section>
 
-<section class="dv-sec dv-others" aria-labelledby="dv-others">
-    <h2 id="dv-others" class="dv-h k-section">Other <i>devices</i></h2>
-    @if (Live is not { } live)
-    {
-        <div class="dv-empty"><Icon Name="devices" Size="28" /><p><b>Connect needs a Jellyfin sign-in.</b> Sign out and sign in with Jellyfin to control your other FLACie players from here.</p></div>
-    }
-    else
-    {
-        var others = live.Connect.Sessions.Where(s => !s.IsSelf).OrderByDescending(s => s.ItemId is not null && !s.Paused).ThenByDescending(s => s.ItemId is not null).ThenBy(s => s.Device).ToList();
-        var liveIds = others.Select(s => s.DeviceId).OfType<string>().ToHashSet();
-        var away = devices.Where(d => !liveIds.Contains(d.DeviceId) && d.DeviceId != SelfId && !d.DeviceId.StartsWith("web:")).ToList();
-        @if (!live.Connect.Connected) { <p class="dv-note">Connecting…</p> }
-        <div class="dv-grid">
-        @foreach (var s in others)
+@if (all.Count > 1)
+{
+    <section class="dv-sec" aria-labelledby="dv-all">
+        <h2 id="dv-all" class="dv-h k-section">Your <i>devices</i></h2>
+        @* a tap far down the page brings the top back into sight, where the picked device now stands *@
+        <div class="dv-list" onclick="if (event.target.closest('.dv-dev')) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })">
+        @foreach (var x in all)
         {
-            var playing = s.ItemId is not null;
-            var kind = DeviceLabels.Kind(s.Device);
-            var name = ClientLabel.Device(s.Device, s.IsSelf, ClientLabel.InDesktopShell);
-            var pos = Estimated(s);
-            <article class="dv-card @(playing && !s.Paused ? "live" : "")" data-device="@s.Device">
-                @if (playing) { <div class="dv-wash" aria-hidden="true"><Cover ArtKey="@s.ArtKey" /></div> }
-                <div class="dv-top">
-                    <span class="dv-kind"><Icon Name="@DeviceLabels.Icon(kind)" Size="18" /></span>
-                    <b class="dv-name">@name</b>
-                    <span class="dv-chips">
-                        <em class="dv-chip">@kind</em>
-                        <em class="dv-chip @(playing && !s.Paused ? "on" : "")">@(!playing ? "Idle" : s.Paused ? "Paused" : "Playing")</em>
-                        <em class="dv-chip seen">@(s.LastSeen is { } seen ? "Seen " + DeviceLabels.Ago(new DateTimeOffset(seen).ToUnixTimeMilliseconds(), NowMs) : "Online")</em>
-                    </span>
-                </div>
-                @if (playing)
-                {
-                    <div class="dv-now">
-                        <Cover ArtKey="@s.ArtKey" Size="64" />
-                        <div class="dv-song">
-                            <b>@s.Title</b><span>@s.Artist</span>
-                            <div class="dv-bar" aria-hidden="true"><i style="width:@Pct(pos, s.DurationMs)%"></i></div>
-                            <small class="dv-time">@DeviceLabels.Clock(pos) of @DeviceLabels.Clock(s.DurationMs)</small>
-                        </div>
-                    </div>
-                }
-                else { <p class="dv-note">Nothing playing.</p> }
-                <div class="dv-actions">
-                    @if (playing) { <button class="dv-btn primary" @onclick="() => PlayHere(live, s)" aria-label="Play here: take over @name's song"><Icon Name="play" Size="16" /><span>Play here</span></button> }
-                    @if (Player.Current?.JellyfinId is not null && s.Controllable) { <button class="dv-btn" @onclick="() => Send(live, s, name)" aria-label="Send to @name: play this device's song there"><Icon Name="share" Size="16" /><span>Send to @Short(name)</span></button> }
-                    @if (playing && s.Controllable)
-                    {
-                        <span class="dv-remote" role="group" aria-label="Remote control of @name">
-                            <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(s, "PreviousTrack")' aria-label="Previous" title="Previous"><Icon Name="prev" Size="20" /></button>
-                            <button class="dv-btn dv-ic dv-ic-main" @onclick='() => live.Connect.CommandAsync(s, "PlayPause")' aria-label="@(s.Paused ? "Play" : "Pause")" title="@(s.Paused ? "Play" : "Pause")"><Icon Name="@(s.Paused ? "play" : "pause")" Size="22" /></button>
-                            <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(s, "NextTrack")' aria-label="Next" title="Next"><Icon Name="next" Size="20" /></button>
-                        </span>
-                    }
-                </div>
-            </article>
-        }
-        @foreach (var d in away)
-        {
-            var last = d.States[0];
-            <article class="dv-card away" data-device="@d.Device">
-                <div class="dv-wash" aria-hidden="true"><Cover ArtKey="@ArtOf(last)" /></div>
-                <div class="dv-top">
-                    <span class="dv-kind"><Icon Name="@DeviceLabels.Icon(d.Kind)" Size="18" /></span>
-                    <b class="dv-name">@d.Device</b>
-                    <span class="dv-chips"><em class="dv-chip">@d.Kind</em><em class="dv-chip off">Offline</em><em class="dv-chip seen">Seen @DeviceLabels.Ago(d.LastSeen, NowMs)</em></span>
-                </div>
-                <div class="dv-now">
-                    <Cover ArtKey="@ArtOf(last)" Size="64" />
-                    <div class="dv-song">
-                        <b>@last.Title</b><span>@last.Artist</span>
-                        <small class="dv-time">Left @DeviceLabels.Where(last.PositionMs, last.Context)</small>
-                    </div>
-                </div>
-                <div class="dv-actions">
-                    <button class="dv-btn primary" @onclick="() => CarryOn(last)" aria-label="Carry on here from where @d.Device left off"><Icon Name="play" Size="16" /><span>Carry on here</span></button>
-                </div>
-            </article>
+            <button type="button" class="dv-dev @(x.Id == d.Id ? "on" : "")" data-device="@x.Data" aria-pressed="@(x.Id == d.Id ? "true" : "false")" @key="x.Id" @onclick="() => picked = x.Id">
+                @if (x.Title is not null) { <Cover ArtKey="@x.ArtKey" Size="52" /> } else { <span class="dv-nil"><Icon Name="@DeviceLabels.Icon(x.Kind)" Size="22" /></span> }
+                <span class="dv-what"><b>@(x.Self ? "This " + SelfWord : x.Name)</b><small>@if (x.Title is not null) { <Icon Name="@DeviceLabels.Icon(x.Kind)" Size="14" /> }<i class="dv-dot @x.State.ToLowerInvariant()"></i>@Said(x)@(x.Title is { } t ? ", " + t : x.Self ? ", " + SelfName : "")</small></span>
+            </button>
         }
         </div>
-        @if (others.Count == 0 && away.Count == 0)
-        {
-            <div class="dv-empty"><Icon Name="devices" Size="28" /><p><b>No other device right now.</b> Open FLACie on your phone, on Windows or in another browser with this account and it shows up here.</p></div>
-        }
-    }
-</section>
+        @if (Live is { Connect.Connected: false } && all.All(x => x.Session is null)) { <p class="dv-note">Connecting…</p> }
+    </section>
+}
+else
+{
+    <section class="dv-sec dv-alone">
+        @if (Live is null) { <h2 class="dv-h k-section">Other devices need a <i>sign-in</i></h2><p class="dv-note">Sign out and sign in with Jellyfin to see and control your other devices from here.</p> }
+        else { <h2 class="dv-h k-section">Only this @SelfWord so <i>far</i></h2><p class="dv-note">@(Live.Connect.Connected ? "Open FLACie on your phone, on Windows or in another browser with this account, and it shows up here." : "Connecting…")</p> }
+    </section>
+}
 
-<section class="dv-sec" aria-labelledby="dv-where">
+<section class="dv-sec dv-where" aria-labelledby="dv-where">
     <h2 id="dv-where" class="dv-h k-section">Where you <i>were</i></h2>
-    <p class="dv-note">The last 24 hours on each device, newest first. Pick a moment to carry on from there, here.</p>
-    @if (devices.Count == 0)
-    {
-        <div class="dv-empty"><Icon Name="queue" Size="28" /><p><b>Nothing yet.</b> As you play music on any device signed in to this account, FLACie keeps where you were for a day.</p></div>
-    }
+    @if (devices.Count == 0) { <p class="dv-note">Nothing yet. As you play music on any device signed in to this account, FLACie keeps where you were for a day.</p> }
     else
     {
+        <p class="dv-note dv-how">The last 24 hours. Pick one to carry on from there, here.</p>
         @if (devices.Count > 1)
         {
             <div class="dv-filter" role="tablist" aria-label="Show the moments of">
-                <button role="tab" class="dv-pill @(filter is null ? "on" : "")" aria-selected="@(filter is null ? "true" : "false")" @onclick="() => filter = null">All devices</button>
-                @foreach (var d in devices) { <button role="tab" class="dv-pill @(filter == d.DeviceId ? "on" : "")" aria-selected="@(filter == d.DeviceId ? "true" : "false")" @onclick="() => filter = d.DeviceId">@Short(Named(d))</button> }
+                <button role="tab" class="dv-pill @(filter is null ? "on" : "")" aria-selected="@(filter is null ? "true" : "false")" @onclick="() => filter = null">All</button>
+                @* (always in the same order: the newest first moved them under the finger as devices reported) *@
+                @foreach (var w in devices.OrderBy(w => w.DeviceId != SelfId).ThenBy(w => w.Device).ThenBy(w => w.DeviceId)) { <button role="tab" @key="w.DeviceId" class="dv-pill @(filter == w.DeviceId ? "on" : "")" aria-selected="@(filter == w.DeviceId ? "true" : "false")" @onclick="() => filter = w.DeviceId">@Named(w)</button> }
             </div>
         }
-        <div class="dv-where">
-        @foreach (var d in devices.Where(d => filter is null || d.DeviceId == filter))
+        var mine = moments.Where(m => filter is null || m.Device.DeviceId == filter).ToList();
+        <ol class="dv-moments">
+        @foreach (var (w, m) in wholeDay ? mine : mine.Take(Few))
         {
-            var open = expanded.Contains(d.DeviceId);
-            var shown = open ? d.States : d.States.Take(5).ToList();
-            <section class="dv-group" aria-label="@Named(d)">
-                <header class="dv-group-head">
-                    <span class="dv-kind"><Icon Name="@DeviceLabels.Icon(d.Kind)" Size="16" /></span>
-                    <b>@Named(d)</b>
-                    <small>@d.States.Count @(d.States.Count == 1 ? "moment" : "moments") · last @DeviceLabels.Ago(d.LastSeen, NowMs)</small>
-                </header>
-                <ol class="dv-moments">
-                @foreach (var m in shown)
-                {
-                    var on = LiveAt(d, m); var at = on ?? m.PositionMs;
-                    <li class="dv-moment" data-id="@m.Id">
-                        <span class="dv-when"><b>@(on is null ? DeviceLabels.Ago(m.At, NowMs) : "Now")</b><small>@DateTimeOffset.FromUnixTimeMilliseconds(m.At).ToLocalTime().ToString("HH:mm")</small></span>
-                        <Cover ArtKey="@ArtOf(m)" Size="44" />
-                        <span class="dv-what"><b>@m.Title</b><small>@m.Artist · @DeviceLabels.Where(at, m.Context)@(m.Paused && on is null ? " · paused" : "")</small></span>
-                        <button class="dv-btn dv-ic dv-carry" @onclick="() => CarryOn(m)" aria-label="Carry on from @m.Title at @DeviceLabels.Clock(at), @Named(d), @DeviceLabels.Ago(m.At, NowMs)" title="Carry on"><Icon Name="play" Size="20" /></button>
-                    </li>
-                }
-                </ol>
-                @if (d.States.Count > 5)
-                {
-                    <button class="dv-btn ghost dv-more" @onclick="() => { if (!expanded.Remove(d.DeviceId)) expanded.Add(d.DeviceId); }">@(open ? "Show fewer" : $"Show all {d.States.Count}")</button>
-                }
-            </section>
+            var on = LiveAt(w, m); var at = on ?? m.PositionMs; var ago = on is null ? DeviceLabels.Ago(m.At, NowMs) : "Now";
+            <li @key="m.Id"><button type="button" class="dv-moment" data-id="@m.Id" data-device="@w.Device" @onclick="() => CarryOn(m)" aria-label="Carry on from @m.Title at @DeviceLabels.Clock(at), @Named(w), @ago" title="Carry on here">
+                <Cover ArtKey="@ArtOf(m)" Size="52" />
+                <span class="dv-what"><b>@m.Title</b><small>@Named(w), @DeviceLabels.Where(at, m.Context)@(m.Paused && on is null ? ", paused" : "")</small></span>
+                <span class="dv-when"><b>@ago</b>@if (on is null) { <small>@DateTimeOffset.FromUnixTimeMilliseconds(m.At).ToLocalTime().ToString("HH:mm")</small> }</span>
+            </button></li>
         }
-        </div>
+        </ol>
+        @if (mine.Count > Few) { <button type="button" class="dv-more" aria-expanded="@(wholeDay ? "true" : "false")" @onclick="() => wholeDay = !wholeDay">@(wholeDay ? "Show fewer" : "The whole last day")</button> }
     }
-    @if (status is not null) { <p class="dv-status" role="status">@status</p> }
 </section>
 
 @* Jam and Car mode live here (3r8) *@
-<section class="dv-foot" aria-label="Listen together">
-    <h2 class="dv-h k-section">Listen <i>together</i></h2>
-    <nav class="set-index">
-        <a href="/jam"><Icon Name="jam" /><b>Jam</b><small>Everyone hears the same song</small><Icon Name="chevron-right" /></a>
-        <a href="/car"><Icon Name="car" /><b>Car mode</b><small>Big buttons for the road</small><Icon Name="chevron-right" /></a>
+<section class="dv-sec dv-foot" aria-labelledby="dv-together">
+    <h2 id="dv-together" class="dv-h k-section">Listen <i>together</i></h2>
+    <nav class="dv-boxes">
+        <a href="/jam"><Icon Name="jam" /><b>Jam</b><small>Everyone hears the same song</small></a>
+        <a href="/car"><Icon Name="car" /><b>Car mode</b><small>Big buttons for the road</small></a>
     </nav>
 </section>
 </div>
 
 @code {
+    const int Few = 6;
+    /// <summary>A device as the page shows it: this one, one Jellyfin sees now, or one that is off with its last day kept here.</summary>
+    sealed record Shown(string Id, string Data, string Name, string Kind, string State, string? Title, string? Artist, string? ArtKey, long At, long Of, bool Self = false, ConnectSession? Session = null, WhereDevice? Away = null);
+    string? picked; bool wholeDay;
+    List<(WhereDevice Device, WhereState M)> moments = [];
+
+    /// <summary>All of the account's devices: this one first, then the ones that are on (the playing ones before the others), then the ones that are off.</summary>
+    List<Shown> Everyone()
+    {
+        var c = Player.Current;
+        List<Shown> all = [new("self", "self", SelfName, SelfKind, c is null ? "Idle" : Player.Playing ? "Playing" : "Paused", c?.Title, c?.Artist, c?.ArtKey, Player.PositionMs, (long)(Player.Duration * 1000), Self: true)];
+        if (Live is not { } live) return all;
+        var on = live.Connect.Sessions.Where(s => !s.IsSelf).OrderByDescending(s => s.ItemId is not null && !s.Paused).ThenByDescending(s => s.ItemId is not null).ThenBy(s => s.Device).ToList();
+        foreach (var s in on)
+        {
+            var plays = s.ItemId is not null;
+            all.Add(new("on:" + (s.DeviceId ?? s.Id), s.Device, ClientLabel.Device(s.Device, s.IsSelf, ClientLabel.InDesktopShell), DeviceLabels.Kind(s.Device), !plays ? "Idle" : s.Paused ? "Paused" : "Playing",
+                plays ? s.Title : null, s.Artist, plays ? s.ArtKey : null, Estimated(s), s.DurationMs, Session: s));
+        }
+        var ids = on.Select(s => s.DeviceId).OfType<string>().ToHashSet();
+        foreach (var w in devices.Where(w => !ids.Contains(w.DeviceId) && w.DeviceId != SelfId && !w.DeviceId.StartsWith("web:")))
+            all.Add(new("on:" + w.DeviceId, w.Device, w.Device, w.Kind, "Off", w.States[0].Title, w.States[0].Artist, ArtOf(w.States[0]), w.States[0].PositionMs, 0, Away: w));
+        return all;
+    }
+    /// <summary>What stands on top until a device is picked: this one when it has a song, else one that plays, else one with a song on it, else this one.</summary>
+    static Shown Default(List<Shown> all) => all[0].Title is not null ? all[0] : all.FirstOrDefault(x => x.State == "Playing") ?? all.FirstOrDefault(x => x.State == "Paused") ?? all[0];
+    static string Said(Shown d) => d.Away is { } a ? "Off, seen " + DeviceLabels.Ago(a.LastSeen, NowMs)
+        : d.State == "Idle" && d.Session?.LastSeen is { } seen && NowMs - new DateTimeOffset(seen).ToUnixTimeMilliseconds() is var ms and > 120_000 ? "Idle, seen " + DeviceLabels.Ago(NowMs - ms, NowMs) : d.State;
+
     /// <summary>Where a device is in a moment's song right now, when it still plays it and the moment is its newest (Carry on starts there, so the row says so: 3k1, 22 Dec).</summary>
     long? LiveAt(WhereDevice d, WhereState m) => Live is { } l && d.States.MaxBy(x => x.At)?.Id == m.Id && Handover.StillPlaying(l.Connect.Sessions, d.DeviceId) is { } on && on.ItemId == m.ItemId
         ? Handover.CarryOnAt(m.PositionMs, m.ItemId, true, on, new DateTimeOffset(l.Connect.SessionsAsOf).ToUnixTimeMilliseconds(), NowMs) : null;
     [Inject] Toasts Says { get; set; } = default!;
     /// <summary>Takes the music over; says so when none of its songs is in this library (nothing happened then, without a word).</summary>
-    async Task PlayHere(Live l, ConnectSession s) { if (!await l.Connect.TakeOverAsync(s)) Says.Show($"“{s.Title}” isn't in this library, so it can't play here", warn: true); }
+    async Task PlayHere(Live l, ConnectSession s) { picked = null; if (!await l.Connect.TakeOverAsync(s)) Says.Show($"“{s.Title}” isn't in this library, so it can't play here", warn: true); }
     // drawn again on each tick of the player's clock: the devices' times move on
     protected override bool FollowsTime => true;
     IReadOnlyList<WhereDevice> devices = [];
-    string? filter; string? status;
+    string? filter;
 
     [Inject] Toasts Toast { get; set; } = default!;
     async Task Send(Live live, ConnectSession s, string name)
     {
         var sent = await live.Connect.SendToAsync(s);
-        status = sent ? null : $"Couldn’t reach {name}. It’s still playing here.";
-        if (sent) Toast.Show($"Playing on {name}", icon: "devices", seconds: 4);
+        if (sent) Toast.Show($"Playing on {name}", icon: "devices", seconds: 4); else Toast.Show($"Couldn’t reach {name}. It’s still playing here.", warn: true);
     }
     int carrying;
-    readonly HashSet<string> expanded = [];
     Timer? poll;
     static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -219,7 +184,6 @@
     string SelfWord => ClientLabel.InDesktopShell ? "computer" : "browser";
     string Named(WhereDevice d) => d.DeviceId == SelfId ? d.Device + " (this one)" : d.Device;
 
-    static string Short(string name) => name.Length > 18 ? name[..17] + "…" : name;
     static string Pct(long pos, long dur) => (dur > 0 ? Math.Clamp(pos * 100.0 / dur, 0, 100) : 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     // a playing device's position moves on between reads of the sessions
     long Estimated(FLACie.Core.ConnectSession s) => Live is { } l && s.ItemId is not null && !s.Paused
@@ -230,6 +194,7 @@
     void Reload()
     {
         devices = Where.Devices(Session.Id, NowMs);
+        moments = devices.SelectMany(w => w.States.Select(m => (w, m))).OrderByDescending(x => x.m.At).ToList();
         if (filter is not null && devices.All(d => d.DeviceId != filter)) filter = null;   // its last moment is over a day old: all of them again, not an empty list
     }
 
@@ -244,7 +209,8 @@
     /// <summary>Plays the queue <paramref name="m"/> was playing, from that song and second, here.</summary>
     async Task CarryOn(WhereState m)
     {
-        status = "Finding the songs…";
+        // (said over the page: under the list it stood out of sight of the row that was pressed)
+        Toast.Show("Finding the songs…", icon: "devices", seconds: 30);
         var mine = ++carrying;
         // what this library lacks is asked of Jellyfin together, not one song after the other
         var asked = new Dictionary<string, Track>();
@@ -265,7 +231,7 @@
             Track? t = (m.ItemId is { } id ? Lib.ByJellyfinId(id) : null) ?? (m.Path is { } p ? Lib.ByPath(p) : null);
             if (t is null && m.ItemId is { } id2 && Live is { } l2) { try { t = await l2.Connect.ResolveAsync(id2); } catch (Exception) { } }
             if (mine != carrying) return;
-            if (t is null) { status = $"“{m.Title}” isn't in this library, so it can't play here."; return; }
+            if (t is null) { Toast.Show($"“{m.Title}” isn't in this library, so it can't play here", warn: true); return; }
             tracks.Insert(0, t); at = 0;
         }
         if (mine != carrying) return;   // another moment was picked while this one's songs were looked up (3v2, 22 Dec: the slower one took the music over)
@@ -274,7 +240,8 @@
         var newest = devices.FirstOrDefault(d => d.DeviceId == m.DeviceId)?.States.MaxBy(x => x.At)?.Id == m.Id;
         var from = Handover.CarryOnAt(m.PositionMs, m.ItemId, newest, there, there is null ? 0 : new DateTimeOffset(Live!.Connect.SessionsAsOf).ToUnixTimeMilliseconds(), NowMs);
         await Player.CarryOnAsync(tracks, at, from, m.Context);
-        status = $"Carrying on: {m.Title}, {DeviceLabels.Where(from, m.Context)}.";
+        picked = null;   // it plays here now: this device stands on top
+        Toast.Show($"Carrying on: {m.Title}, {DeviceLabels.Where(from, m.Context)}", seconds: 4);
         if (there is not null) await Live!.Connect.CommandAsync(there, "Pause");
     }
 

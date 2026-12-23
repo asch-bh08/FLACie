@@ -30,6 +30,7 @@ function css() {
     `  ${typeVars('web')}`,
     `  --k-space-page: ${all.space.page.web}px; --k-space-section: ${all.space.section.web}px; --k-space-card: ${all.space.card}px; ${all.space.gaps.map((v, i) => `--k-gap-${i + 1}: ${v}px;`).join(' ')}`,
     `  --k-touch: ${t.touch}px; --k-press: ${t.state.press}; --k-press-icon: ${t.state.pressIcon}; --k-disabled: ${t.state.disabled}; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
+    `  --m-quick: ${all.motion.quick}ms; --m-open: ${all.motion.open}ms; --m-page: ${all.motion.page}ms; --m-ease: cubic-bezier(${all.motion.ease.join(', ')}); --m-out: cubic-bezier(${all.motion.exit.join(', ')});`,
     `  --k-chip-px: ${t.chip.padX}px; --k-chip-gap: ${t.chip.gap}px; --k-chip-text: ${t.chip.text}px; --k-chip-icon: ${t.chip.icon}px; --k-row-gap: ${t.row.gap}px; --k-r-row: ${t.row.radius}px; --k-row-px: ${t.row.padX}px; --k-glass: ${t.glass.fill}; --k-rim: ${t.glass.rim};`,
     `  --k-fmt-hires: ${all.formatColour.hires}; --k-fmt-lossless: ${all.formatColour.lossless}; --k-fmt-lossy: ${all.formatColour.lossy};`,
     `  --t-r-toggle: ${tr.toggle}px; --t-r-skip: ${tr.skip}px; --t-r-play: ${tr.play}px; --t-on-tint: ${Math.round(t.transport.onTint * 100)}%;`,
@@ -66,6 +67,8 @@ object KitTokens {
     const val PRESS = ${t.state.press}f
     const val PRESS_ICON = ${t.state.pressIcon}f
     const val DISABLED = ${t.state.disabled}f
+    /** The everyday moves in ms, as the web's --m-quick, --m-open and --m-page: going away or answering a press; a menu or pop-up; a page, sheet or list's rows. */
+    const val MOTION_QUICK_MS = ${all.motion.quick}; const val MOTION_OPEN_MS = ${all.motion.open}; const val MOTION_PAGE_MS = ${all.motion.page}
     const val TIGHT_BELOW_W = ${t.tight.belowWidth}f; const val TIGHT_BELOW_H = ${t.tight.belowHeight}f
     val big = ${sz(t.sizes.big)}
     val tight = ${sz(t.sizes.tight)}

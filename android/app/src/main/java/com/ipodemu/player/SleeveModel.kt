@@ -451,6 +451,14 @@ object WaveBars {
     }
 }
 
+/** What is behind each page of Now Playing (3h3a, 23 Dec): only Lyrics moves. [coloured]: Settings, "Cover colours in the player"; off = the plain ground everywhere. */
+object SleeveGround {
+    /** The moving glows, which read the music and repaint many times a second. */
+    fun moves(page: String?, coloured: Boolean): Boolean = coloured && page == "lyrics"
+    /** The glows at all: Lyrics' moving, the Visualisers' standing still. Every other page has the calm fade. */
+    fun glows(page: String?, coloured: Boolean): Boolean = moves(page, coloured) || coloured && page == "viz"
+}
+
 object SleeveMotion {
     /** The background fields drift only while a song plays, with the app's animations on and the phone's animation scale above zero. */
     fun drifts(playing: Boolean, motionPref: Boolean, animatorScale: Float): Boolean = playing && motionPref && animatorScale > 0f

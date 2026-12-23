@@ -266,7 +266,10 @@ window.flacie = (() => {
   // an EQ kept from last time is put back as the music starts (a page can only start its audio after a click or a key)
   audio.addEventListener("play", () => { if (eqF) { wake(toneCtx); } else if (!eqFlat() && toneGraph()) toneApply(); });
   let dotnet = null, lastSent = 0;
-  const send = (m, ...a) => dotnet && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
+  // while the line to the server is down (the reconnect notice is up) nothing is sent: the music plays on and its clock ticks twice a second, and each
+  // call then ended as a page error that .catch never saw, as Blazor itself drops the failed send (3t9)
+  const lineDown = () => !!document.getElementById("components-reconnect-modal")?.matches(".components-reconnect-show, .components-reconnect-failed, .components-reconnect-rejected");
+  const send = (m, ...a) => dotnet && !lineDown() && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
   audio.addEventListener("timeupdate", () => {
     const now = performance.now();
     if (now - lastSent > 500) {
@@ -2050,7 +2053,7 @@ window.flacie = (() => {
         return [f(0), f(8), f(4)];
     },
     /**
-     * The player's background (owner, 9 Dec: "…"): five big soft glows in the cover's colours
+     * The Lyrics page's background (every other page of the player stands still, 3h3a, 23 Dec): five big soft glows in the cover's colours
      * (CSS: .ls-aura i, drifting on the GPU). This only makes them swell a little with the music's lows and highs, and only when the EQ's graph is
      * already running (never a second download): two CSS numbers on [el]'s .ls-aura, 12 times a second at most, nothing while paused, hidden,
      * on battery saver (data-calm) or with reduced motion. Without the graph no script runs at all. (A canvas here crashed Chrome's page after
@@ -2075,7 +2078,7 @@ window.flacie = (() => {
       let kicked = false;
       const quiet = () => { if (kicked) { root.style.setProperty("--np-kick", "0"); kicked = false; } };
       const tick = () => {
-        if (!box.isConnected) { clearInterval(timer); return; }
+        if (!box.isConnected) { stop(); return; }
         if (document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) { quiet(); return; }
         listen();
         // what is heard: the song's own analyser (the lyrics page, the EQ). The Visualisers' page is calm (owner, 10 Dec 21:10): nothing moves there
@@ -2091,8 +2094,14 @@ window.flacie = (() => {
         st.setProperty("--aura-lo", lo.toFixed(2)); st.setProperty("--aura-mid", mid.toFixed(2)); st.setProperty("--aura-hi", hi.toFixed(2)); st.setProperty("--aura-kick", peak.toFixed(2));
         if (breath) { root.style.setProperty("--np-kick", peak.toFixed(2)); kicked = true; }
       };
-      timer = setInterval(tick, 84);
-      return { stop() { clearInterval(timer); } };
+      // no timer behind a page that stands still: it runs only while Lyrics is up and playing (a phone's closed sheet, and the ground hidden there, count as not)
+      const sync = () => {
+        const on = root.classList.contains("lyrics-tab") && !root.classList.contains("still") && (breath ? box.clientWidth > 0 : root.classList.contains("panel-open"));
+        if (on && !timer) timer = setInterval(tick, 84); else if (!on && timer) { clearInterval(timer); timer = 0; quiet(); }
+      };
+      const seen = new MutationObserver(sync), stop = () => { clearInterval(timer); timer = 0; seen.disconnect(); removeEventListener("resize", sync); };
+      seen.observe(root, { attributes: true, attributeFilter: ["class"] }); addEventListener("resize", sync); sync();
+      return { stop };
     },
     npOpen(ref) {
       npRef = ref; document.body.classList.add("np-open");
@@ -2145,11 +2154,26 @@ window.flacie = (() => {
     // Settings' search box: keeps the groups (.set) whose text has every typed word, hides the rest, and says so when none does
     settingsFind(q) {
       const words = (q || "").toLowerCase().split(/\s+/).filter(Boolean);
+      const all = (els) => { const t = els.map((e) => e.textContent).join(" ").toLowerCase(); return words.every((w) => t.includes(w)); };
+      // each group's settings: a row is one; a small heading and what follows it, up to the next row or heading, is one
+      const secs = [...document.querySelectorAll("section.set")].map((sec) => {
+        const head = sec.querySelector(":scope > .set-head h2"), sets = []; let open = null;
+        for (const el of sec.children) {
+          if (el.classList.contains("set-head")) continue;
+          if (el.matches(".switch-row, .set-row, .form, .dj-level")) { sets.push([el]); open = null; }
+          else if (el.tagName === "H3") sets.push(open = [el]);
+          else if (open) open.push(el); else sets.push([el]);
+        }
+        return { sec, sets, whole: !!head && all([head]) };
+      });
+      const one = words.length > 0 && secs.some((s) => s.whole || s.sets.some(all));   // words that only meet across a group: that group stays whole, as before
       let shown = 0;
-      for (const sec of document.querySelectorAll("section.set")) {
-        const hit = words.every((w) => sec.textContent.toLowerCase().includes(w));
+      for (const { sec, sets, whole } of secs) {
+        const hits = one && !whole ? sets.filter(all) : sets, hit = one ? whole || hits.length > 0 : all([sec]);
         sec.hidden = !hit; if (hit) shown++;
+        for (const set of sets) for (const el of set) el.classList.toggle("find-off", one && !hits.includes(set));
       }
+      document.querySelector(".set-find")?.previousElementSibling?.classList.toggle("find-off", words.length > 0);   // the list of groups: what was found comes first
       const none = document.querySelector(".set-none"); if (none) none.hidden = shown > 0;
     },
     // Share on a detail page: the device's share sheet ("shared"), else the link copied ("copied"); "" when neither worked, "cancelled" when the person closed the sheet
@@ -3954,7 +3978,7 @@ window.flacie.recogniseLive = async (net, tab) => {
 // and cards wrap instead (the CSS). Only the box's own scroll moves, so Blazor's text is never touched; with less motion asked for, they wrap.
 (() => {
   const ROLL = [".bar-text b", ".bar-text small", ".rn-text b", ".dd-val", ".graph-song b", ".graph-song small", ".dl-activity span", ".home-hero-actions .carry-title",
-    ".home-now-text b", ".home-now-text > span", ".car-artist", ".dv-name", ".dv-song b", ".dv-song span", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
+    ".home-now-text b", ".home-now-text > span", ".car-artist", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
     ".ls-peek b", ".ls-side-song b", ".ls-side-song small", ".nps-head b", ".nps-head small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
     ".vdial-stats dd", ".pl-stats dd", ".odial-label-text b", ".odial-label-text small", ".ocap-text small"].join(",");
   const SPEED = 28, WAIT = 1600;   // px a second; ms still at each end
@@ -4159,15 +4183,25 @@ flacie.djBtn = (() => {
     on(el, "contextmenu", (e) => { if (!btn(e)) return; e.preventDefault(); clearTimeout(hold); if (!held) tell("Held"); });
     // the lift after a hold is not a press
     on(el, "click", (e) => { if (held && btn(e)) { held = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
+    // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
+    let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
+    const spot = (e) => e.target.closest?.("[data-dj-hold]");
+    on(document, "pointerdown", (e) => { gone(); asked = false; if (!spot(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
+    on(document, "pointermove", (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) gone(); }, { capture: true, passive: true });
+    for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
+    on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
+    on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
     on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.querySelector(".djh-menu")) tell("Shut"); }, { capture: true });
-    on(document, "keydown", (e) => { if (e.key === "Escape" && el.querySelector(".djh-menu")) tell("Shut"); });
-    bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); }); wake();
+    on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
+    on(document, "dj-done", () => { if (el.classList.contains("open") && !el.querySelector(".djh-menu")) tell("Closed"); });
+    bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();
     const p = read(); if (p.tip || !shown(p)) return false;
     save({ ...p, tip: true }); setTimeout(() => tell("TipSeen"), 7000); return true;
   };
   return {
     bind, gone: (el) => { bound.get(el)?.(); bound.delete(el); }, shown: () => shown(),
+    done: () => document.dispatchEvent(new Event("dj-done")),   // the lit button was pressed: the question box goes too
     set: (what) => {
       const p = read();
       if (what === "hide") { const d = new Date(); p.until = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
@@ -4213,7 +4247,8 @@ flacie.djSpot = async (spot, label, page) => {
   // it follows the button if the page moves under it, and goes when the button is pressed
   const keep = () => { if (!light.isConnected || ask !== flacie.djAsk) { removeEventListener("scroll", keep, { capture: true }); return; } const q = el.getBoundingClientRect(); Object.assign(light.style, { left: q.left - pad + "px", top: q.top - pad + "px" }); };
   addEventListener("scroll", keep, { passive: true, capture: true });
-  el.addEventListener("click", () => { if (ask === flacie.djAsk) flacie.djSpot(null); }, { once: true });
+  // ...and so does the question box: it lay over the menu that the button opened (23 Dec, 3z5)
+  el.addEventListener("click", () => { if (ask === flacie.djAsk) { flacie.djSpot(null); flacie.djBtn.done(); } }, { once: true });
 };
 // a page broke and was caught (PageGuard): told to the server, as a page whose connection died is
 flacie.pageProblem = (shown) => { try { navigator.sendBeacon("/api/diag", new Blob([JSON.stringify({ events: [{ at: Date.now(), kind: "page-broke", text: location.pathname + (shown ? " twice, said" : " put back") }] })], { type: "application/json" })); } catch { } window.__pageBroke = (window.__pageBroke || 0) + 1; };
@@ -4263,3 +4298,23 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const mouse = matchMedia("(hover: hover) and (pointer: fine)");
   document.addEventListener("scroll", e => { if (mouse.matches && e.target.classList?.contains("row-scroll")) at(e); }, { capture: true, passive: true });
 }
+
+// A page tapped while the signal is gone: the address changed and nothing else did, for up to half a minute, until the browser found out that the line
+// was dead (22 Dec, 3r3). After 2.5 s without an answer the connection's own notice says so; it goes with the first thing the server draws.
+(() => {
+  let timer = 0, watch = null;
+  const box = () => document.getElementById("components-reconnect-modal");
+  const done = () => { clearTimeout(timer); timer = 0; watch?.disconnect(); watch = null; box()?.classList.remove("rc-wait"); };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target || a.hasAttribute("download") || !document.getElementById("components-reconnect-modal")) return;
+    const to = new URL(a.href, location.href);
+    if (to.origin !== location.origin || (to.pathname === location.pathname && to.search === location.search)) return;
+    done();
+    const main = document.querySelector("main.content"); if (!main) return;
+    watch = new MutationObserver(done); watch.observe(main, { childList: true, subtree: true });
+    const title = document.querySelector("head title"); if (title) watch.observe(title, { childList: true, characterData: true, subtree: true });
+    timer = setTimeout(() => { if (location.pathname === to.pathname) box()?.classList.add("rc-wait"); else done(); }, 2500);
+  }, true);
+  addEventListener("pagehide", done);
+})();

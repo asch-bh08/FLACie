@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "A playlist's covers lie across the whole top on a wide window, one to four of them, and the first song starts no lower",
+   "web": "4a5-cover-band.spec, passed 23 Dec: one to four covers across the top, the first song no lower, the menu's words on top of them",
+   "phone": null
+  },
+  {
+   "name": "The kind's icon stands on the middle of the facts line",
+   "web": "seen 23 Dec at 1440 and 390: the icon's middle on the middle of the facts, by the text size (app.css .kind-mark)",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "same spec: 1024, 390 and 320 wide keep the compact header, wide windows have the band",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "before and after at 1440 and 390 looked at 23 Dec: covers across the top, name big, songs no lower",
+   "phone": null
+  }
+ ]
+}

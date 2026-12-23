@@ -36,6 +36,8 @@ public static class DjGuide
           "Share is in Now Playing's More: it makes a link to the song.", "nowplaying", "more", "More: Share"),
         E(@"\bequali[sz]er\b|\beq\b|\bbass\b|\btreble\b",
           "The equaliser is in Now Playing's More.", "nowplaying", "more", "More: Equaliser"),
+        E(@"\b(?:lyrics?|words|lines)\b.*\b(?:timings?|timed|sync(?:ed|hed)?|synchroni[sz]ed|early|late|earlier|later|behind|ahead|too (?:slow|fast|soon)|wrong time|(?:are|is|bit|slightly) off|line up)\b|\b(?:timings?|sync|synchroni[sz]e|adjust|nudge|delay|move)\b.*\b(?:lyrics?|words)\b",
+          "Lyrics timing is in Now Playing's More, for a song whose words follow the music. Each press moves them a tenth of a second.", "nowplaying", "more", "More: Lyrics timing"),
         E(@"\bspeed\b|\b(?:play|make) (?:it |this |songs? |music )?(?:faster|slower)\b|\bslow (?:it |this )?down\b",
           "Speed is in Now Playing's More.", "nowplaying", "more", "More: Speed"),
         E(@"\bsleep\b|\btimer\b|\bstop (?:playing |the music )?(?:after|in)\b",

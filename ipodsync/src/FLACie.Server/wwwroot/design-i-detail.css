@@ -16,7 +16,7 @@
 .detail-artist a:hover { color: var(--np-accent); }
 .detail-facts { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--ink) 70%, transparent); }
 .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
-.detail-play, .detail-shuffle { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 0; cursor: pointer; font-family: var(--sans); font-weight: 700; font-size: 16px; line-height: 1; }
+.detail-play, .detail-shuffle { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 0; cursor: pointer; font-family: var(--sans); font-weight: 700; font-size: var(--k-type-body); line-height: 1; }
 .detail-play { height: 56px; padding: 0 30px; border-radius: 20px; background: var(--np-accent); color: var(--np-accent-fg, #1a120c); transition: transform .12s; }
 .detail-play:hover { transform: scale(1.03); }
 .detail-shuffle { height: 56px; padding: 0 22px; border-radius: 999px; background: color-mix(in srgb, var(--np-accent) 22%, transparent); color: var(--ink); transition: background .3s; }
@@ -60,7 +60,7 @@ a.detail-shuffle { text-decoration: none; }
 .page-buttons button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .page-buttons button:disabled{cursor:default;opacity: var(--k-disabled)}
 .pb-play{flex:1 1 auto;min-width:96px;max-width:170px;height:50px;border:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
- background:var(--np-accent,var(--accent));color:var(--np-accent-fg,#140d0a);font-weight:700!important;font-size:16px!important;
+ background:var(--np-accent,var(--accent));color:var(--np-accent-fg,#140d0a);font-weight:700!important;font-size:var(--k-type-body)!important;
  box-shadow:0 8px 22px color-mix(in srgb,var(--np-accent,var(--accent)) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .12s}
 .pb-play:active{transform: scale(var(--k-press))}
 .pb-sq{position:relative;flex:none;width:50px;height:50px;border-radius:14px;display:grid;place-items:center;color:var(--ink);
@@ -75,7 +75,7 @@ a.detail-shuffle { text-decoration: none; }
 .pb-more{position:relative;flex:none}
 .pb-menu{position:absolute;right:0;top:calc(100% + 26px);z-index:60;width:236px;max-width:calc(100vw - 24px);max-height:min(420px,60vh);overflow-y:auto;
  background:#1d2024;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;
- animation:pb-pop .16s cubic-bezier(.2,.9,.3,1.2)}
+ animation:pb-pop var(--m-open) var(--m-ease)}
 @keyframes pb-pop{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
 .pb-menu button{display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:10px;background:none;color:var(--fg,#f3efe8);font:500 15px var(--sans);text-align:left;white-space:normal}
 .pb-menu button:hover{background:rgba(255,255,255,.06)}

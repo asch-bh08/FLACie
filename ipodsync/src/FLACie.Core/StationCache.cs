@@ -42,11 +42,9 @@ public sealed class StationCache
             try
             {
                 var keep = map.Where(kv => now - kv.Value.At <= KeptFor).ToDictionary(kv => kv.Key, kv => kv.Value);
-                var tmp = file + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(keep));
-                File.Move(tmp, file, true);
+                SafeFile.Write(file, JsonSerializer.Serialize(keep));
             }
-            catch (IOException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // still in memory; written with the next one
         }
     }
 }

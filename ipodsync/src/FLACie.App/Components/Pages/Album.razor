@@ -16,7 +16,9 @@ else
     <PageTitle>@g.Name · FLACie</PageTitle>
 <Frame Title="@g.Name" Hero="true"><Actions><PageCBar ArtKey="@g.ArtKey" /></Actions></Frame>
 @* option C (queue 1b1, as the phone's FullPageUi; page-c.css) *@
-<header class="detail-head page-c page-album" @ref="headEl">
+    List<string> band = g.ArtKey is { } bandArt ? [bandArt] : [];
+<PageBand Arts="band" />
+<header class="detail-head page-c page-album @PageBand.Of(band.Count, g.Name)" @ref="headEl">
         <Cover ArtKey="@(g.ArtKey)" Class="detail-cover" />
         <div class="detail-text">
             @* each kind of page says what it is, with its own icon (owner, 21 Dec, 3m0: "…") *@

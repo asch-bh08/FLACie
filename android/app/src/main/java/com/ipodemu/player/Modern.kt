@@ -207,6 +207,15 @@ fun NavRail(nav: PlayerNav) {
     }
 }
 
+/** A tab's press; Search held asks the DJ (4d1, as on the web). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.tabPresses(t: Tab, src: MutableInteractionSource, onClick: () -> Unit): Modifier {
+    if (t != Tab.SEARCH) return clickable(src, null, onClick = onClick)
+    val touch = androidx.compose.ui.platform.LocalHapticFeedback.current
+    return combinedClickable(src, null, onLongClickLabel = "Ask the DJ", onLongClick = { touch.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); DjSpot.asked = true }, onClick = onClick)
+}
+
 @Composable
 private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current
@@ -215,7 +224,7 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boo
     val col = if (selected) sc.accent else Palette.dim
     // the chosen tab is ONE rounded square round its icon and its word together (owner, 30 Nov: "…", not a
     // pill behind the icon); it grows in (a spring, transform and alpha only) and the icon gives a small bounce as it is chosen
-    Box(modifier.lively().wheelTracked().clickable(src, null, onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.lively().wheelTracked().tabPresses(t, src, onClick).padding(horizontal = 2.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         val k = chosenAmount(selected, "tab")
         Box(Modifier.matchParentSize().graphicsLayer { scaleX = .85f + .15f * k; scaleY = .85f + .15f * k; alpha = k }.clip(RoundedCornerShape(14.dp)).background(sc.accent.copy(alpha = .16f)))
         Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(14.dp)))

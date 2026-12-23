@@ -56,11 +56,9 @@ test.describe('phone (390 x 844)', () => {
     await expect(line.locator('.beads i.now')).toHaveText('2', { timeout: 15_000 });
   });
 
-  test('the cover is full-bleed across the top and fades into the ground', async ({ page }) => {
-    const cover = (await page.locator('.ls-hero').boundingBox())!;
-    expect(cover.x).toBe(0); expect(cover.y).toBe(0); expect(cover.width).toBe(390);
-    expect(cover.height).toBeGreaterThan(480); expect(cover.height).toBeLessThan(600);
-    await expect(page.locator('.ls-hero .ls-fade')).toHaveCount(1);
+  test('no picture is behind the player: the cover\'s own colour sinks into the ground (3h3a, 23 Dec)', async ({ page }) => {
+    await expect(page.locator('.ls-hero')).toHaveCount(0);
+    expect(await page.locator('.ls').evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('linear-gradient');
     const ground = await page.locator('.ls').evaluate((el) => getComputedStyle(el).getPropertyValue('--ground').trim());
     expect(ground).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
   });

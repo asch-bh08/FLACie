@@ -27,7 +27,7 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844]] as const) {
         await page.goto('/artist/Aurora%20Vale');
         await page.getByRole('link', { name: /Aurora Album 2/ }).first().click();
         await page.locator('.track-main', { hasText: song }).first().click();
-        await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+        await page.locator('.player [aria-label="Open Now Playing"]').first().click();
         await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
       };
       await open('Static 6');

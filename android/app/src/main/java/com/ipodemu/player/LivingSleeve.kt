@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.AnimatedVisibility
@@ -77,7 +78,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -103,6 +103,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
@@ -220,13 +221,15 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     LaunchedEffect(app.ui.djPart) { app.ui.djPart?.let { p -> tab = p; pane = p; app.ui.djPart = null } }
     // which graph the visualisers' page is on (none = the wall), kept while the player is open
     val viz = rememberSaveable(saver = androidx.compose.runtime.saveable.Saver<VizPick, String>({ it.graph ?: "" }, { VizPick(it.ifEmpty { null }, true) })) { VizPick(null, true) }
+    // Settings, "Cover colours in the player": off = the plain dark ground on every page, the lyrics' too
+    val coloured = app.ui.dynamicColor
     // the player is laid out from under the status bar down, so the strip above it showed the app's own colour (grey on the owner's phone,
     // 26 Nov): the stage's top colour is carried up through it, so the screen reads as one from the very top
     val statusPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
     val navPx = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toFloat() }
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
         drawRect(palette.ground.value)
-        drawRect(palette.tone.value, topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, statusPx + 2f))
+        drawRect(if (coloured) palette.tone.value else palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, statusPx + 2f))
         drawRect(palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1f), size = androidx.compose.ui.geometry.Size(size.width, navPx + 2f))
     }.drawWithContent {
         drawContent()
@@ -246,29 +249,28 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             // the 50/50 view (owner, 4 Dec: "…"): the top bar across the whole
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
             // and the panel on the right
-            // one fade for the whole screen, top bar and both halves (no bands or edges of colour). Lyrics and Visualisers: their moving ground
+            // one fade for the whole screen, top bar and both halves (no bands or edges of colour). Lyrics and Visualisers: their own ground
             // across the whole screen, as on a phone held upright, not a box inside the right half (owner, 11 Dec 19:50: "Bug", a fold's screenshot)
-            val wholeGround = tab == "lyrics" || tab == "viz"
-            if (wholeGround) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize(), calm = tab == "viz")
-            Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .75f)) })) {
+            val wholeGround = SleeveGround.glows(tab, coloured)
+            if (wholeGround) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize(), calm = !SleeveGround.moves(tab, coloured))
+            Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.calmGround(palette, coloured, .75f))) {
                 Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.weight(1.25f).fillMaxHeight(), fit = fit, topBar = false)
-                    SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null, ownGround = !wholeGround, modifier =
+                    SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null, ownGround = false, modifier =
                         Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 12.dp))
                 }
             }
         } else {
             BackHandler(enabled = pane != "art" && moreMode == null && nav.sheet == null) { pane = "art" }
             // Lyrics: the cover washed across the whole screen, top bar to the buttons at the foot, its colours moving with the song (owner, 10 Dec)
-            if (pane == "lyrics") SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
-            // the web phone's hero, back (owner, 20 Dec, 3h3/3h3a: "…", "…"): the cover itself behind the top of the player, blurred, dimmed and fading into the ground
-            else if (pane != "viz") SleeveHero(t.artKey, palette, maxHeight)
+            // Every other page stands still on the cover's colour, soft and dim, drawn by the page itself (3h3a, 23 Dec; the blurred cover of 3h3 went)
+            if (SleeveGround.moves(pane, coloured)) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
             // Visualisers: the chosen graph behind everything, the player on top of it (owner's pick B, 16 Dec, 1r5); none chosen = the wall, on the page
             if (pane == "viz") {
-                Box(Modifier.matchParentSize().drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .7f)) })
+                Box(Modifier.matchParentSize().calmGround(palette, coloured, .7f))
                 val analysis = remember { com.ipodemu.playback.LiveAnalysis(app.player.live) }
                 GraphBehind(viz, analysis, snap.playing, palette.main.value, palette.tone.value, palette.ground.value, Modifier.matchParentSize())
             }
@@ -315,17 +317,24 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     }
 }
 
+/** The still ground of every page but Lyrics (3h3a, 23 Dec; the web's .ls-calm): the cover's tone at the top sinking into its ground by [share] of the height.
+ *  Drawn once, again only when the song's colours change. [coloured] false (the setting): the plain ground alone. */
+private fun Modifier.calmGround(p: SleevePalette, coloured: Boolean, share: Float): Modifier = drawBehind {
+    drawRect(Brush.verticalGradient(listOf(if (coloured) p.tone.value else p.ground.value, p.ground.value), endY = size.height * share))
+}
+
 /** One of the side panes on a phone: a serif title with the way back to the cover, then Lyrics, Info or Up next filling the screen. */
 @Composable
 private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, onTab: (String) -> Unit = {}, onBack: () -> Unit) {
     val title = when (id) { "lyrics" -> "Lyrics"; "info" -> "Song info"; "viz" -> "Visualisers"; else -> "Up next" }
     // Lyrics and Visualisers: their moving ground behind the whole page, title and tabs included, and on under the status bar and the gesture
     // bar (owner, 15 Dec: "…")
-    val whole = id == "lyrics" || id == "viz"
+    val coloured = LocalApp.current.ui.dynamicColor
+    val whole = SleeveGround.glows(id, coloured)
     Box(Modifier.fillMaxSize()) {
-    if (whole) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = id == "viz")
+    if (whole) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = !SleeveGround.moves(id, coloured))
     Column(
-        Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .6f)) })
+        Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.calmGround(p, coloured, .6f))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
     ) {
         // F: no tabs; Up next has no button at the foot, so its page keeps a way back to the cover at the top
@@ -410,16 +419,11 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
     // the next two songs' shapes are made while this one plays, so the frame is drawn the moment each starts (as the web does); looked at again now and
     // then, because the prefetcher fills the cache with them as the song goes on
     LaunchedEffect(t.path) { delay(4000); while (true) { try { WaveAnalyzer.prefetch(app, app.player.upNext(2).map { it.second }) } catch (_: Exception) { }; delay(20_000) } }
-    val heroBehind = !wide && android.os.Build.VERSION.SDK_INT >= 31 && t.artKey != null
-    BoxWithConstraints(modifier.drawBehind {
-        // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
-        // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
-        // Lyrics: the whole screen is the lyrics' ground, drawn under the pages by LivingSleeveBody (owner, 10 Dec: "…")
-        // (on a phone held upright with Android 12+ the blurred cover is behind it instead, SleeveHero, and this fade would hide it)
-        if (topBar && card != "lyrics" && card != "viz" && !heroBehind) drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
-    }) {
-        // the wide view's left half has no page under it: its own ground
-        if (card == "lyrics" && wide) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize())
+    val coloured = app.ui.dynamicColor
+    // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
+    // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
+    // Lyrics: the whole screen is the lyrics' ground, drawn under the pages by LivingSleeveBody (owner, 10 Dec: "…")
+    BoxWithConstraints(modifier.then(if (topBar && card != "lyrics" && card != "viz") Modifier.calmGround(p, coloured, .7f) else Modifier)) {
         val h = maxHeight
         // nothing scrolls: a short phone shrinks the cover, then the frame's band, then puts the secondary things behind More (NowPlayingFit), and a phone
         // on its side puts the cover beside the controls. Only a split-screen sliver that no plan fits still scrolls, as a last resort
@@ -1420,18 +1424,21 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             var nudge by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(app.lyrics.nudge(if (live) t0 else t)) }   // a station's own lag is the nudge, kept for the station
             // lined up with this recording by FLACie Web (it listened to the song once), for the few songs whose lyric sources disagree; looked at again
             // a minute later while the lyrics are open, as the server may still be listening
-            var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(0L) }
-            var wrongTiming by remember(t.path) { mutableStateOf(false) }
+            val kept = remember(t.path) { if (live) null else app.lyrics.timing(t) }   // the last answer: right at once, and offline (3z5)
+            var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(kept?.offsetMs ?: 0L) }
+            var linedUp by remember(t.path) { mutableStateOf(kept?.linedUp == true) }
+            var wrongTiming by remember(t.path) { mutableStateOf(kept?.wrong == true) }
             // lyrics timed for another version, lined up to this one by ear on the server (3l3): shown as they are
-            var fitted by remember(t.path) { mutableStateOf<List<com.ipodemu.library.LyricLine>?>(null) }
+            var fitted by remember(t.path) { mutableStateOf<List<com.ipodemu.library.LyricLine>?>(kept?.lines) }
             LaunchedEffect(t.path, s.lyrics) {
                 if (live || !s.lyrics.synced) return@LaunchedEffect
-                repeat(4) { n ->
-                    val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverTiming(t, s.lyrics) }
-                    if (o != null) { auto = o.first; wrongTiming = o.second; fitted = o.third
+                repeat(16) { n ->
+                    val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.refreshTiming(t, s.lyrics) }
+                    if (o != null) { auto = o.offsetMs; linedUp = o.linedUp; wrongTiming = o.wrong; fitted = o.lines
+                        nudge = app.lyrics.nudge(t)   // one from before the lines were put right is gone
                         // still being lined up by ear: asked again, as the server may still be listening
-                        if (!o.second) return@LaunchedEffect }
-                    kotlinx.coroutines.delay(60_000L * (n + 1))
+                        if (!o.wrong && !o.again) return@LaunchedEffect }
+                    kotlinx.coroutines.delay((30_000L * (n + 1)).coerceAtMost(120_000L))
                 }
             }
             // each word's own time (3t1), asked for while the lyrics are open: the server looks and listens once, so it is asked again until it has
@@ -1480,7 +1487,8 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 }
             }
             // owner, 12 Dec: "…": the lines fade into both edges instead of being sliced
-            LazyColumn(Modifier.fillMaxSize()
+            Column(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -1517,26 +1525,39 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         color = color, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
                 }
-                // the timing check (owner, 6 Dec: Gold Dust "…"): nudge them half a second at a time,
-                // or take another version's timing (LyricsTiming); as on the web
-                if (l.synced) item {
-                    fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(if (live) t0 else t, ms) }
-                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later") { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
-                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner") { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
-                            if (nudge != 0L) {
-                                KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim)
-                                LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
-                            } else if (auto != 0L) KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim)
-                        }
-                        if (auto == 0L) for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
+                item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
+            }
+            // the timing check: only there once asked for in the More menu (23 Dec, 3z5), then under the words and never scrolled away with them until it is
+            // closed or the song ends (as on the web): a tenth of a second at a time, held down
+            // it keeps going; or another version's timing (LyricsTiming)
+            if (!l.synced && app.lyrics.timingFor == t0.path) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                KitTxt("These words have no times to move", KitStyle.SMALL, ipod = 12f, color = InkDim, modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                LyricsSyncButton("", "Close lyrics timing", glyph = Glyph.CLOSE) { app.lyrics.timingFor = null }
+            }
+            if (l.synced && app.lyrics.timingFor == t0.path) {
+                fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(if (live) t0 else t, ms) }
+                // what the two buttons did goes beside them, or above them on a narrow screen: they stay under the finger when it comes and goes
+                val said: (@Composable () -> Unit)? = if (nudge != 0L) ({
+                    KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                    LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
+                }) else if (linedUp) ({ KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim) }) else null
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    val beside = maxWidth >= 460.dp * LocalDensity.current.fontScale
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (auto == 0L && fitted == null) s.lyrics.alts.firstOrNull { it != nudge }?.let { alt -> Row(verticalAlignment = Alignment.CenterVertically) {
                             KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
                             LyricsSyncButton("Use it", "Show the lyrics ${com.ipodemu.library.LyricsTiming.describe(alt)}") { set(alt) }
+                        } }
+                        if (!beside && said != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { said() }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later", held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
+                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner", held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
+                            LyricsSyncButton("", "Close lyrics timing", glyph = Glyph.CLOSE) { app.lyrics.timingFor = null }
+                            if (beside && said != null) said()
                         }
                     }
                 }
-                item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
+            }
             }
         }
     }
@@ -1683,11 +1704,24 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
 
 /** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b). */
 @Composable
-private fun LyricsSyncButton(word: String, description: String, onClick: () -> Unit) {
+private fun LyricsSyncButton(word: String, description: String, held: Boolean = false, glyph: Glyph? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
+    val press by androidx.compose.runtime.rememberUpdatedState(onClick)
+    val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // held down: more steps until let go; the click that ends a hold is not one more
+    var many by remember { mutableStateOf(false) }
+    if (held) SeenEffect(touch) {
+        touch.interactions.collectLatest { i ->
+            if (i is androidx.compose.foundation.interaction.PressInteraction.Press) {
+                many = false; kotlinx.coroutines.delay(450); many = true
+                repeat(200) { press(); kotlinx.coroutines.delay(110) }   // from one end of the nudge to the other: more than that does nothing
+            } else if (i is androidx.compose.foundation.interaction.PressInteraction.Cancel) many = false   // no click comes after this one
+        }
+    }
     Box(Modifier.lively().heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
-        .semantics { contentDescription = "$word. $description"; role = Role.Button }.clickable(onClick = onClick).padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center) { KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink) }
+        .semantics { contentDescription = if (glyph != null) description else "$word. $description"; role = Role.Button }
+        .clickable(touch, androidx.compose.foundation.LocalIndication.current) { if (!many) press(); many = false }.padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center) { if (glyph != null) GlyphIcon(glyph, Modifier.size(16.dp), Ink) else KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink) }
 }
 
 // ---- the More sheet ----------------------------------------------------------------------------------------------------------
@@ -1722,6 +1756,11 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
             val close: (() -> Unit) -> () -> Unit = { action -> { onDismiss(); action() } }
             val off = app.offline.entry(t.path)
             val song = buildList {
+                // moving the words by hand, only when wanted (23 Dec, 3z5; as in the web's menu)
+                val lt = if (com.ipodemu.library.LiveRadio.isLive(t)) t.copy(path = "radio-on-air:" + t.artist + "|" + t.title) else t
+                // there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row
+                if (!app.lyrics.timeless(lt)) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
+                    app.lyrics.nudge(t).takeIf { it != 0L }?.let { com.ipodemu.library.LyricsTiming.describe(it) }, true, close { app.lyrics.timingFor = t.path; onOpen("lyrics") }))
                 // (Info and Lyrics are their own buttons under the cover, so they are not repeated here: owner, 7 Nov, "…";
                 // only on a screen too short for that row, where More is all that is left of it, are they listed here, first)
                 if (panes) {
@@ -2120,24 +2159,5 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
             SText("${next.title} · ${next.artist}", size = 14f, color = Ink, maxLines = 1)
         }
         GlyphIcon(Glyph.QUEUE, Modifier.size(20.dp), Ink.copy(alpha = .7f))
-    }
-}
-
-/**
- * The web phone's hero (living-sleeve.css .ls-hero): the cover across the top ~62% of the screen, blurred and at half brightness, fading into the
- * ground, so the frame's bars read on any cover. Blur needs Android 12; an older phone keeps the plain ground rather than a sharp picture.
- * (Taken out on 26 Nov at the owner's word, back on 20 Dec at the owner's word, 3h3.)
- */
-@Composable
-private fun SleeveHero(artKey: String?, p: SleevePalette, screenH: androidx.compose.ui.unit.Dp) {
-    if (android.os.Build.VERSION.SDK_INT < 31 || artKey == null) return
-    Box(Modifier.fillMaxWidth().height((screenH * .616f).coerceIn(340.dp, 560.dp)).clipToBounds()) {
-        ArtImage(artKey, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }.blur(26.dp), thumb = true, corner = 0.dp)
-        // half brightness, the fade into the ground from 42% down, and the shade at the top for the buttons, as the web draws them
-        Box(Modifier.fillMaxSize().drawBehind {
-            drawRect(Color(0x80000000))
-            drawRect(Brush.verticalGradient(0f to Color.Transparent, .42f to Color.Transparent, .92f to p.ground.value, 1f to p.ground.value))
-            drawRect(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent), endY = 110.dp.toPx()))
-        })
     }
 }

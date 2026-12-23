@@ -73,3 +73,23 @@ test('a menu that is still opening already takes a press', async ({ page }) => {
   expect(await page.evaluate(() => [(window as any).__moving, (window as any).__hit]), 'still growing, and the row is what was pressed').toEqual([true, true]);
   await expect(sheet).toHaveCount(0);
 });
+
+// 23 Dec: a row under the mouse while the menu is still small was measured then, swollen by a tenth, and ran out of the menu for as long as the mouse lay there
+test('a menu that opens under the mouse, and each of its rows opened: nothing runs out sideways', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 740, height: 360 }); await album(page);
+  await page.locator(MENUS[0][1]).first().click(); const m = page.locator('.song-sheet:not(.m-ghost)'); await expect(m).toBeVisible();
+  const grown = await m.evaluate(async (e) => {
+    const a = e.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap') ?? e.animate([{ scale: '.08' }, {}], 200); a.pause(); a.currentTime = 0;
+    const row = [...e.querySelectorAll<HTMLElement>(':scope > [role=menuitem]')][1], small = row.getBoundingClientRect().width / row.offsetWidth;
+    row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); a.finish(); await new Promise((r) => setTimeout(r, 600));
+    return { small, scale: parseFloat(getComputedStyle(row).scale), over: e.scrollWidth - e.clientWidth };
+  });
+  expect(grown.small, 'the menu was still small when the mouse met the row').toBeLessThan(.2); expect(grown.scale).toBeGreaterThan(1); expect(grown.scale).toBeLessThan(1.02); expect(grown.over).toBeLessThanOrEqual(1);
+  const subs = m.locator('.has-sub'), n = await subs.count(); expect(n).toBeGreaterThan(3);
+  for (let i = 0; i < n; i++) {
+    const what = (await subs.nth(i).innerText()).trim(); await subs.nth(i).click(); await expect(subs.nth(i)).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => m.evaluate((e) => e.scrollWidth - e.clientWidth), { message: `${what} opened` }).toBeLessThanOrEqual(1);
+    await subs.nth(i).click(); await expect(subs.nth(i)).toHaveAttribute('aria-expanded', 'false');
+  }
+});

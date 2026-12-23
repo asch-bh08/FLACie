@@ -22,7 +22,7 @@
                 <div class="md-jog" data-testid="md-jog" role="group" tabindex="0" aria-label="@("Jog dial: turn it or use the arrow keys to skip" + (Now is null ? "" : ". Now: " + Now.Title))" style="--r:@(jog)deg"
                      @onwheel="JogWheel" data-wheel data-dial @onkeydown="JogKey">
                     <i class="ring"></i>
-                    <button type="button" class="md-jog-center" data-testid="md-jog-center" data-ctl="play" aria-label="@(Playing ? "Pause" : "Play")" @onclick="PlayKey">▶❚❚</button>
+                    <button type="button" class="md-jog-center" data-testid="md-jog-center" data-ctl="play" aria-label="@(Playing ? "Pause" : "Play")" @onclick="PressPlay">▶❚❚</button>
                 </div>
                 <div class="md-btns">
                     <button type="button" data-ctl="prev" aria-label="Previous" @onclick="() => Skip(-1)">⏮</button>
@@ -58,8 +58,8 @@
 
     async Task Skip(int d) { jog += d * 30; ejected = false; if (d > 0) await Next(); else await Prev(); }
     Task JogWheel(WheelEventArgs e) => Skip(e.DeltaY > 0 ? 1 : -1);
-    Task JogKey(KeyboardEventArgs e) => e.Key switch { "ArrowRight" or "ArrowDown" => Skip(1), "ArrowLeft" or "ArrowUp" => Skip(-1), " " or "Enter" => PlayKey(), _ => Task.CompletedTask };
-    async Task PlayKey() { if (ejected) { await Insert(); return; } await Toggle(); }
+    Task JogKey(KeyboardEventArgs e) => e.Key switch { "ArrowRight" or "ArrowDown" => Skip(1), "ArrowLeft" or "ArrowUp" => Skip(-1), " " or "Enter" => PressPlay(), _ => Task.CompletedTask };
+    async Task PressPlay() { if (ejected) { ejected = false; if (Playing) return; } await Toggle(); }
     async Task Eject() { ejected = true; await Pause(); }
     async Task Insert() { if (!ejected) return; ejected = false; await Resume(); }
     async Task PlayDisc(Disc d) { ejected = false; if (d.List is { } l) await PlayPlaylist(l); else if (d.Album is { } a) await PlayAlbum(a); }

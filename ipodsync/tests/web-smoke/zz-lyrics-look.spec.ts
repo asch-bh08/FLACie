@@ -20,7 +20,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.goto('/artist/Brass%20Monkeys');
     await page.getByRole('link', { name: /Brass Album/ }).first().click();
     await page.locator('.tracks .track-main').first().click();
-    await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+    await page.locator('.player [aria-label="Open Now Playing"]').first().click();
     await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
     await expect(page.locator('.ls-lyrics li.cur').first()).toBeVisible({ timeout: 10000 });
     // every colour of a cover is found: a drawn cover of four colours gives four different glows

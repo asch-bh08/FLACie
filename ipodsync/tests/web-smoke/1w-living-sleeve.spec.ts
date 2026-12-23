@@ -34,18 +34,19 @@ test('the player takes its colour from the cover and the play button wears it', 
   expect(accent).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
   // the button fades to the new colour (1.2 s), so it is read once the fade is over
   await expect.poll(() => page.locator('.ls-play').evaluate((el) => getComputedStyle(el).backgroundColor), { timeout: 5_000 }).toBe(accent);
-  await expect(page.locator('.np-field')).toHaveCount(2);
 });
 
-test('the background moves only while playing', async ({ page }) => {
+test('the background of the lyrics moves only while playing', async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);
   await openPlayer(page);
+  await page.getByRole('tab', { name: 'Lyrics', exact: true }).first().click();
+  const running = () => page.locator('.ls-fields .ls-aura i').first().evaluate((el) => getComputedStyle(el).animationPlayState);
   await expect(page.locator('.np')).not.toHaveClass(/\bstill\b/, { timeout: 10_000 });
+  expect(await running()).toBe('running');
   await page.locator('.ls-play').click();
   await expect(page.locator('.np')).toHaveClass(/\bstill\b/);
-  const running = await page.locator('.np-field').first().evaluate((el) => getComputedStyle(el).animationPlayState);
-  expect(running).toBe('paused');
+  expect(await running()).toBe('paused');
 });
 
 test('reduced motion keeps the background still', async ({ page }) => {
@@ -53,7 +54,8 @@ test('reduced motion keeps the background still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page);
   await openPlayer(page);
-  const anim = await page.locator('.np-field').first().evaluate((el) => getComputedStyle(el).animationName);
+  await page.getByRole('tab', { name: 'Lyrics', exact: true }).first().click();
+  const anim = await page.locator('.ls-fields .ls-aura i').first().evaluate((el) => getComputedStyle(el).animationName);
   expect(anim).toBe('none');
 });
 

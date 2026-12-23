@@ -187,6 +187,14 @@ class SearchLayoutTest {
         assertEquals(listOf<String?>(null), SearchLayout.listArt(emptyList()))
     }
 
+    // 4a5, 23 Dec: the four covers on a playlist's page are four albums', also when every song has a picture key of its own
+    @Test fun aPlaylistsPageShowsOneCoverFromEachAlbum() {
+        fun t(i: Int, album: String, art: String?) = Track("p$i", "Song $i", "A", album, "A", "", i, 1, 1000, 2020, true, art, 0, 0)
+        assertEquals(listOf("k1"), SearchLayout.listCovers(listOf(t(1, "One", "k1"), t(2, "One", "k2"), t(3, "One", "k3"), t(4, "One", "k4"))))
+        assertEquals(listOf("a", "c", "d", "e"), SearchLayout.listCovers(listOf(t(1, "One", "a"), t(2, "One", "b"), t(3, "Two", "c"), t(4, "", "d"), t(5, "", "e"), t(6, "Three", "f"))))
+        assertEquals(emptyList<String>(), SearchLayout.listCovers(listOf(t(1, "One", null))))
+    }
+
     // owner, 15 Dec: a past search said "…" while that very song was being fetched (the web's OnTheirWay)
     @Test fun aSongBeingFetchedIsFoundBeforeAnythingElse() {
         fun s(artist: String, title: String) = WebCatalog.Song(artist, title, "", null, 0, 0, 0)

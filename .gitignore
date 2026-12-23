@@ -45,3 +45,4 @@ docs/screens*/
 
 # check.mjs keeps what passed here
 squad/test/.run/
+__pycache__/

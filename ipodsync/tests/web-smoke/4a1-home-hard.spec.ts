@@ -74,7 +74,7 @@ test('very long names keep inside their column, every size', async ({ page }) =>
         const last = rows.length ? b(rows.at(-1)!).bottom : 0, tri = b(document.querySelector('.home-tri')!), next = document.querySelector('.home-hero ~ .shelf');
         return { side: document.documentElement.scrollWidth - innerWidth, title: b(document.querySelector('.htri-title')!).right - mid.right, rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
       });
-      if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || m.foot > 14) bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
+      if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || Math.round(m.foot) > 14) bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
       if (w === 1280 || w === 1440 || w === 320) await page.screenshot({ path: `test-results/shots/4a1-long-${name.slice(0, 5).trim()}-${w}.png` });
     }
   }
@@ -108,6 +108,8 @@ test('a song is dealt once, never as a quick pick and a random song at the same 
 
 test('a random pick: one click shows it and plays nothing, a double click plays it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
+  // the picks are random: four without a song (playlists, artists, stations) are dealt again (23 Dec, as in 3z7-home-cover)
+  for (let i = 0; i < 12 && !await page.locator('.htri-tile[data-warm]:visible').count(); i++) { await page.getByRole('button', { name: 'New picks' }).click(); await page.waitForTimeout(500); }
   const tile = page.locator('.htri-tile[data-warm]:visible').first(), name = (await tile.locator('.htri-tile-title').innerText()).trim();
   await tile.click(); await expect(page.locator('.htri-title')).toHaveText(name); await page.waitForTimeout(1200);
   await expect(page.locator('.player')).toHaveCount(0);

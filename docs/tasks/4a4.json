@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "Album and playlist headers are bigger on wide windows: name 76 and up, cover 192, Play 80, narrow windows as before",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

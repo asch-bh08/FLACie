@@ -152,7 +152,7 @@
       for (const a of waiting) if (a[0].isConnected && a[1].isConnected && a[2].isConnected) slide(...a);
       // an album's cover, or a playlist's four-cover square (else its one cover): a playlist opened with no cover flying, unlike an album (owner,
       // 19-20 Dec, 3c8: "…")
-      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible); if (to) name(to, "m-hero"); }
+      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible) || document.querySelector(".pg-band") /* a wide window's covers across the top (4a5): the card opens into them */; if (to) name(to, "m-hero"); }
       choreo();   // the new page's parts start arriving as its picture is taken: the new view is live, so they play in it
     });
     if (!vt) slides = null;

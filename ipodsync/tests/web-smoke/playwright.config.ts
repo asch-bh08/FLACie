@@ -24,7 +24,7 @@ else {
   const songs = (from: number) => ['Brass Monkeys', 'Cobalt Sky'].flatMap((Artist) => ['Harbour', 'Lantern', 'Velvet', 'Orbit'].flatMap((w) => Array.from({ length: 60 }, (_, i) => ({ Title: `${w} ${i + from}`, Artist, DurationMs: 0 }))));
   const list = [{ Id: 'test-one', Name: 'Test Station One', Lists: 1, Songs: songs(1) }, { Id: 'test-two', Name: 'Test Station Two', Lists: 1, Songs: songs(2) }];
   for (let n = 0; n < LANES; n++) {
-    const dir = path.join(__dirname, '.pub-smoke', lane(n).data); fs.mkdirSync(dir, { recursive: true });
+    const dir = path.join(__dirname, process.env.SMOKE_PUB || '.pub-smoke', lane(n).data); fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'radio-stations.json'), JSON.stringify({ teststation: { At: new Date().toISOString(), List: list } }));
   }
 }
@@ -51,7 +51,7 @@ export default defineConfig({
     {
       // the published app, as it ships in the Docker image (static files are only served from a publish)
       // SMOKE_PREBUILT: .pub-smoke is already this code (GitHub builds it once for all its machines; check.mjs keeps it by the code's hash)
-      command: (process.env.SMOKE_PREBUILT || n > 0 ? '' : 'dotnet publish ../../src/FLACie.Server -c Release -o .pub-smoke --nologo -v q && ') + 'cd .pub-smoke && dotnet FLACie.Server.dll',
+      command: (process.env.SMOKE_PREBUILT || n > 0 ? '' : 'dotnet publish ../../src/FLACie.Server -c Release -o .pub-smoke --nologo -v q && ') + `cd ${process.env.SMOKE_PUB || '.pub-smoke'} && dotnet FLACie.Server.dll',
       env: {
         ASPNETCORE_URLS: `http://127.0.0.1:${WEB}`,
         ASPNETCORE_ENVIRONMENT: 'Production',

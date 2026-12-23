@@ -11,7 +11,7 @@ import { PKG, signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mj
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/retro'); setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
-const MOCK = `http://127.0.0.1:${PORT}`, mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '400', '--played', '30'], { stdio: 'ignore', windowsHide: true });
+const MOCK = `http://127.0.0.1:${PORT}`, mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--wavsec', '180', '--items', '400', '--played', '30'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
@@ -46,6 +46,8 @@ const ticked = () => js(`return ${ALL}.filter((r) => r.querySelector('.lcd-tick 
 const step = async (k) => { const was = await at(); await press(k, 60); for (let i = 0; i < 8 && await at() === was; i++) await sleep(60); return await at() !== was; };
 const toRow = async (name) => { if ((await at()).startsWith(name)) return true; for (const k of ['ArrowUp', 'ArrowDown']) for (let i = 0; i < 40 && await step(k); i++) if ((await at()).startsWith(name)) return true; return false; };
 const open = async (...names) => { for (const n of names) { if (!await toRow(n)) throw new Error(`no row "${n}" in ${(await rows()).slice(0, 12).join(' | ')}`); await press('Enter', 700); } };
+/** Onto the first real song: the list starts with Shuffle, which is no song to rate or to put on a list. */
+const toSong = async () => { for (let i = 0; i < 6 && /^Shuffle/.test(await at()); i++) await step('ArrowDown'); };
 const home = async () => { for (let i = 0; i < 7; i++) { const r = await rows(); if (r.some((x) => /^Extras/.test(x)) && r.some((x) => /^Settings/.test(x))) return; await press('Escape', 500); } };
 const app = (name, a = '') => js(`return window.flacieAndroid.call(${JSON.stringify(name)}, ${JSON.stringify(a)})`);
 const model = async (m, touch) => { await js(`localStorage.setItem('flacie.ipod', JSON.stringify({ model: '${m}', look: 0, scene: 0, panel: false })); location.reload()`).catch(() => { }); await sleep(1500);
@@ -55,7 +57,7 @@ const outside = () => js(`const out = [], W = innerWidth, H = innerHeight; for (
   if (document.documentElement.scrollWidth > W + 1) out.push('scrolls sideways'); return out.join('; ')`);
 const work = async () => { const m = Object.fromEntries((await cmd('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])); return (m.ScriptDuration + m.LayoutDuration + m.RecalcStyleDuration) * 1000; };
 
-requireEmulator(); await requireMock(MOCK);
+requireEmulator(); await requireMock(MOCK); sh('settings put secure immersive_mode_confirmations confirmed', { quiet: true });   // (Android's own "Viewing full screen" note lay over the pictures)
 check('signed in', await signIn(`http://10.0.2.2:${PORT}`)); await dismissGuide();
 adb(['root'], { quiet: true }); await sleep(4000); adb(['wait-for-device'], { quiet: true });
 // a song first, so the iPods have something playing, then Retro as a person opens it
@@ -76,12 +78,12 @@ try {
   await home(); await open('Settings', 'EQ', 'Rock'); await sleep(500); check("the EQ picked on the iPod is the app's", await app('eq') === '5,2,-2,2,5' && await ticked() === 'Rock', `${await app('eq')} ${await ticked()}`);
   await app('eq', '8,3,0,0,0'); await sleep(400); await home(); await open('Settings'); check('an EQ set in the app shows on the iPod', (await js(`return ${ALL}.map((r) => r.textContent).join('|')`)).includes('Bass boost')); await app('eq', '0,0,0,0,0');
   await home(); await open('Extras', 'Sleep Timer', '30 Minutes'); await sleep(1200); let st = JSON.parse(await app('state')); check("the sleep timer set on the iPod is the app's", st.sm === 'min' && st.sl > 28 * 60_000 && st.sl <= 30 * 60_000, `${st.sm} ${st.sl}`);
-  await app('sleep', 'off'); await sleep(1500); check('switched off in the app, it is off on the iPod', await ticked() === 'Off', await ticked());
-  await home(); await open('Music', 'Songs'); const first = await at(); await press('Enter', 2500); check('a song picked on the iPod plays in the app', await until(`JSON.parse(window.flacieAndroid.call('state', '')).pl`, 15_000), first);
+  await app('sleep', 'off'); t0 = Date.now(); while (await ticked() !== 'Off' && Date.now() - t0 < 10_000) await sleep(200); check('switched off in the app, it is off on the iPod', await ticked() === 'Off', `${await ticked()} after ${Date.now() - t0} ms, the app says ${JSON.parse(await app('state')).sm}`);
+  await home(); await open('Music', 'Songs'); await toSong(); const first = await at(); await press('Enter', 2500); check('a song picked on the iPod plays in the app', await until(`JSON.parse(window.flacieAndroid.call('state', '')).pl`, 15_000), first);
   for (let i = 0; i < 6 && !await js(`return !!${q('ipod-rating')}`); i++) await press('Enter', 600);
   for (let i = 0; i < 5; i++) await press('ArrowUp', 120); for (let i = 0; i < 4; i++) await press('ArrowDown', 200);
-  await sleep(700); st = JSON.parse(await app('state')); const stars = JSON.parse(await app('lists')).stars ?? []; check("stars given on the iPod are the app's", stars.some((x) => x.p === st.p && x.r === 4), JSON.stringify(stars).slice(0, 160)); S('stars');
-  await home(); await open('Music', 'Songs'); const c = await js(`const r = ${q('ipod-center')}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
+  await sleep(700); st = JSON.parse(await app('state')); const stars = JSON.parse(await app('lists')).stars ?? []; check("stars given on the iPod are the app's", stars.some((x) => x.p === st.p && x.r === 4), `${st.p?.slice(-40)} in ${JSON.stringify(stars).slice(0, 200)}`); S('stars');
+  await home(); await open('Music', 'Songs'); await toSong(); const c = await js(`const r = ${q('ipod-center')}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
   await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c[0], y: c[1] }] }); await sleep(1300); await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700);
   if ((await rows()).some((x) => /^Add to On-The-Go/.test(x))) await open('Add to On-The-Go'); await sleep(800); check("a song held on the iPod is on the app's On-The-Go playlist", (JSON.parse(await app('lists')).pl ?? []).some((p) => p.n === 'On-The-Go' && p.p.length === 1), JSON.stringify(JSON.parse(await app('lists')).pl).slice(0, 160));
   await model('classic6'); await home(); await open('Music', 'Playlists', 'Recently played'); check("the last played songs are the app's", (await rows()).length > 0 && !/^(No|Empty)/i.test((await rows())[0]), (await rows()).slice(0, 3).join(' | ')); S('played');

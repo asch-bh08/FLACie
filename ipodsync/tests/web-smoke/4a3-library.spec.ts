@@ -34,7 +34,7 @@ const look = (page: Page) => page.evaluate(() => {
 });
 
 test('4a3: covers where the music is, full rows, the first playlist big, at every size', async ({ page }) => {
-  test.setTimeout(120_000); await seed(true); await page.setViewportSize({ width: 1440, height: 900 }); await open(page); const bad: string[] = [];
+  test.setTimeout(120_000); await seed(true); await page.setViewportSize({ width: 1440, height: 900 }); await open(page); await expect(page.locator('.lib-liked-covers')).toBeVisible({ timeout: 20_000 });   /* (the likes come a moment after the page on a busy machine) */ const bad: string[] = [];
   for (const [w, h] of [[1920, 1000], [1440, 900], [1280, 720], [1024, 768], [820, 1180], [390, 844], [320, 640]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); const a = await look(page), at = `${w}: `; console.log(at, JSON.stringify(a));
     await page.screenshot({ path: `test-results/shots/4a3-${w}.png`, fullPage: w < 800 });

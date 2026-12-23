@@ -42,17 +42,22 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "iPod.js: one Classic, online only, Cover Flow and a Brick game. Here every iPod's own system, lyrics, EQ, stars; gap closed: fast-spin letters, held button, laps",
+   "phone": "iPod.js: one Classic, online only, Cover Flow and a Brick game. Here every iPod's own system, lyrics, EQ, stars; gap closed: fast-spin letters, held button, laps; offline too"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "the clock's face, laps, sleep timer and EQ as lists on the iPods themselves, the player's own presets (3t9-ipod-extras.spec)",
    "phone": null
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
    "web": null,
+   "phone": null
+  },
+  {
+   "name": "What is set on an iPod in the phone app (EQ, sleep timer, stars, On-The-Go) is the app's own, and the app's stars and last played songs show on it",
+   "web": "none: on the web the iPods use the page's own player and account already (3t9-ipod-extras and -hold specs)",
    "phone": null
   }
  ]

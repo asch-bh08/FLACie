@@ -125,6 +125,7 @@
 .ls-sync-x { padding: 0; width: 44px; display: inline-grid; place-items: center; }
 .ls-sync-said { display: inline-flex; align-items: center; gap: 8px; }
 .ls-sync-now { font-size: var(--k-type-meta); color: var(--ink-2); }
+.ls-sync-by { white-space: nowrap; }   /* never "0.2" and "s later" on two lines */
 .ls-sync-alt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 /* a phone held sideways has room for one row: two cut the early and late buttons off (3z5) */
 @media (orientation: landscape) and (max-height: 520px) {

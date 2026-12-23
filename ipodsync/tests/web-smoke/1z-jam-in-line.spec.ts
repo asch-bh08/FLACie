@@ -23,17 +23,27 @@ const inLine = async (page: Page, who: string, timeout: number) => {
   return last!;
 };
 
+// The server keeps the start of a song it has read ahead, per account, for ten minutes; a 3 s test song is kept whole. An earlier spec on the same
+// machine left Lab 1 that way, so the tester was given 3 s of it while the listener got 150 s: it ended, and there was nothing left to pause (red on
+// GitHub, 23 Dec). Reading ahead again, with the long songs on, puts what is true now in its place.
+async function readAhead(page: Page, ...ids: string[]) {
+  for (const id of ids) await expect.poll(async () => (await page.request.get(`/stream?p=${encodeURIComponent(`${MOCK}/Audio/${id}/stream?static=true`)}&pre=1`)).status(), { message: `${id} read ahead`, timeout: 60_000 }).toBeLessThan(300);
+}
+
+// (a test that ran out of time has lost its own `request`: cleaned up here, so the retry and the specs after it start clean)
+test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__jam?on=0`); await request.get(`${MOCK}/__tunes?on=0`); });
+
 test('two devices in a Jam stay on the same moment: at the start, after pause and play, and after a stall', async ({ browser, request }) => {
   test.setTimeout(200_000);
   await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s and more, not 3
   await request.get(`${MOCK}/__jam?on=1&lag=150`);
-  try {
     const a = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     const b = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     // the second device's line to FLACie: 120 ms each way, like a phone out of the house
     await b.routeWebSocket(/_blazor/, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { setTimeout(() => s.send(m), 120); }); s.onMessage((m) => { setTimeout(() => ws.send(m), 120); }); });
     for (const p of [a, b]) await p.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { (window as any).__sound = this; return op.call(this); }; });
     await signInAs(b, 'listener'); await signInAs(a, 'tester');
+    await readAhead(a, 'h1', 'h2');
     await expect.poll(async () => { const j = await (await request.get(`${MOCK}/__jam`)).json(); return (j.sockets.tester ?? 0) > 0 && (j.sockets.listener ?? 0) > 0; }, { timeout: 90_000, intervals: [1000] }).toBe(true);
     // the tester plays the long song and starts a Jam with it; the listener joins
     await a.goto('/artist/Hires%20Lab'); await a.getByRole('link', { name: /Lab Album/ }).first().click();
@@ -83,5 +93,4 @@ test('two devices in a Jam stay on the same moment: at the start, after pause an
     console.log('off by (ms), ' + said.join('; '));
     test.info().annotations.push({ type: 'off', description: said.join('; ') });
     (await import('node:fs')).mkdirSync('test-results', { recursive: true }); (await import('node:fs')).writeFileSync('test-results/jam-in-line.txt', said.join('\n'));
-  } finally { await request.get(`${MOCK}/__jam?on=0`); await request.get(`${MOCK}/__tunes?on=0`); }
 });

@@ -206,6 +206,8 @@ http
     if (u.pathname === '/__jam') {
       // ?drop=listener&hold=ms: that person's line breaks, and a new one is refused for so long (3h2)
       if (u.searchParams.has('drop')) { const t = 'mock-token' + (u.searchParams.get('drop') === 'listener' ? '-listener' : ''); jamShut.set(t, Date.now() + Number(u.searchParams.get('hold') || 0)); for (const s of jamSocks.get(t) ?? []) s.destroy(); }
+      // a new start or an end: no group is left over from a run that broke off, and whoever was in one is told (the server remembers its Jams)
+      if (u.searchParams.has('on')) { for (const g of [...jamGroups.values()]) for (const o of [...g.people]) jamLeave(o.token); }
       if (u.searchParams.has('on')) { jamOn = u.searchParams.get('on') === '1'; jamLag = 0; } if (u.searchParams.has('lag')) jamLag = Number(u.searchParams.get('lag')) || 0; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ name: g.name, people: g.people.map((x) => x.name), at: Math.round(jamAt(g)), on: !!g.on })) }); }
     if (jamOn && u.pathname === '/GetUtcTime') { const at = new Date().toISOString(); return json(res, 200, { RequestReceptionTime: at, ResponseTransmissionTime: at }); }
     if (jamOn && u.pathname.startsWith('/SyncPlay/')) {

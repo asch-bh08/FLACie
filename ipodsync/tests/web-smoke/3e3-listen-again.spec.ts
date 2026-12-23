@@ -12,8 +12,12 @@ test('3e3: Listen again lists every played song, newest first, and the history l
   if (new URL(page.url()).pathname === '/') await setupDone(page).catch(() => {});   // the guide only hides the dial, not the rows checked here
   // three songs played a month ago, in the listening log only (as on the phone, through /api/listen), never in the history
   const day = 86_400_000, now = Date.now();
-  const old = [['Velvet 25', 32], ['Orbit 26', 31], ['Harbour 27', 30]] as const;
-  const events = old.map(([title, ago], i) => ({ id: `3e3-old-${now}-${i}`, kind: 0, at: now - ago * day, path: `/old/${i}`, title, artist: 'Delta Hum', heard: 200, length: 200 }));
+  // (songs nobody has played yet on this account, which the other tests share: one of three fixed ones had been, and led the row, 23 Dec)
+  const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, all = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { authorization: 'MediaBrowser Token="mock-token"' } })).json()).Items as any[];
+  await page.goto('/'); await page.waitForTimeout(2500); const heard = new Set((await page.locator('section.shelf[aria-label="Listen again"] .song-card .card-title').allInnerTexts()).map((t) => t.trim()));
+  const fresh = all.filter((x) => /^s\d+$/.test(x.Id) && !heard.has(x.Name)).reverse().slice(0, 3); expect(fresh).toHaveLength(3);
+  const old = fresh.map((x, i) => [x.Name as string, 32 - i, x.Artists[0] as string] as const);
+  const events = old.map(([title, ago, artist], i) => ({ id: `3e3-old-${now}-${i}`, kind: 0, at: now - ago * day, path: `/old/${i}`, title, artist, heard: 200, length: 200 }));
   const sent = await page.request.post('/api/listen', { data: { events }, headers: { 'X-Emby-Token': 'mock-token' } });   // the mock's token, as the phone sends
   expect(sent.ok()).toBe(true);
   // then four songs played now, one after another

@@ -1,0 +1,58 @@
+// A pretend radio station and a pretend line, both of which can go wrong on purpose (2c9, 1z8, 23 Dec): for 1z-radio-drops.spec.ts and radio-drops-android.mjs.
+import { execFileSync } from 'node:child_process'; import http from 'node:http'; import net from 'node:net';
+
+export const PER = 16000;   // bytes a second: MP3 at 128 kbps
+export const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+export const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+
+/** A station on the clock: every listener hears the same sound at the same moment, a new one gets the last ten seconds at once, then a piece every half second. */
+export class Station {
+  t0 = Date.now() - 20_000; heldUntil = 0; joins = 0; on = new Set(); server = null; port = 0;
+  /** [ffmpeg]: the program that makes the sound. */
+  constructor(ffmpeg = 'ffmpeg') {
+    this.sound = execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=400', '-f', 'lavfi', '-i', 'anoisesrc=amplitude=0.05:sample_rate=44100:duration=400:seed=3',
+      '-filter_complex', 'amix=inputs=2', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'], { maxBuffer: 64 << 20 });
+  }
+  now() { return Math.floor((Date.now() - this.t0) / 500) * PER / 2; }
+  /** Bytes [from] to [to] of a sound that goes round and round. */
+  piece(from, to) { const o = []; for (let a = from; a < to;) { const i = a % this.sound.length, n = Math.min(to - a, this.sound.length - i); o.push(this.sound.subarray(i, i + n)); a += n; } return Buffer.concat(o); }
+  send(l) {
+    if (l.frozen || Date.now() < this.heldUntil) return;
+    const to = this.now(); if (to > l.at) { l.res.write(this.piece(l.at, to)); l.at = to; }
+  }
+  async open() {
+    this.port = await freePort();
+    this.server = http.createServer((req, res) => {
+      if (!req.url.startsWith('/live')) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(req.url.includes('/stations/') ? JSON.stringify([{ stationuuid: 'lab-drops', name: 'Lab Drops FM', url_resolved: `http://127.0.0.1:${this.port}/live`, favicon: '', tags: 'dance', country: 'The United Kingdom Of Great Britain And Northern Ireland',
+          countrycode: 'GB', language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 }]) : '[]');
+      }
+      this.joins++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-br': '128' }); res.flushHeaders();
+      const l = { res, at: Math.max(0, this.now() - 10 * PER), frozen: false }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);
+    }).listen(this.port, '127.0.0.1');
+    const t = setInterval(() => { for (const l of this.on) this.send(l); }, 100); this.server.on('close', () => clearInterval(t));
+  }
+  hold(secs) { this.heldUntil = Date.now() + secs * 1000; }
+  freeze() { for (const l of this.on) l.frozen = true; }
+  hangUp() { for (const l of this.on) l.res.destroy(); }
+  close() { this.hangUp(); this.server.close(); this.server.closeAllConnections(); }
+}
+/** The line from the browser to FLACie: held (nothing passes, nothing is lost) or cut (every connection ends, new ones are refused). */
+export class Line {
+  pairs = new Set(); held = false; cut = false; server = null; port = 0;
+  async open(to, host = '127.0.0.1') {
+    this.port = await freePort();
+    this.server = net.createServer((a) => {
+      if (this.cut) { a.destroy(); return; }
+      const b = net.connect(to(), '127.0.0.1'), p = [a, b]; this.pairs.add(p);
+      a.pipe(b); b.pipe(a); if (this.held) { a.unpipe(b); b.unpipe(a); a.pause(); b.pause(); }
+      const end = () => { this.pairs.delete(p); a.destroy(); b.destroy(); }; for (const s of p) { s.on('error', end); s.on('close', end); }
+    }).listen(this.port, host);
+  }
+  async hold(secs) { this.held = true; for (const [a, b] of this.pairs) { a.unpipe(b); b.unpipe(a); a.pause(); b.pause(); } await sl(secs * 1000); this.held = false; for (const [a, b] of this.pairs) { a.pipe(b); b.pipe(a); } }
+  async lose(secs) { this.cut = true; for (const [a, b] of [...this.pairs]) { a.destroy(); b.destroy(); } await sl(secs * 1000); this.cut = false; }
+  /** A line that died without a word, as after a change of network: what is open stays open and carries nothing, a new one works. */
+  die() { for (const [a, b] of this.pairs) { a.unpipe(b); b.unpipe(a); a.pause(); b.pause(); } }
+  close() { this.cut = true; for (const [a, b] of [...this.pairs]) { a.destroy(); b.destroy(); } this.server.close(); }
+}

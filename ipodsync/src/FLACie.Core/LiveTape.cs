@@ -112,10 +112,10 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
                 var b = Math.Max(sound[0].At, at - 6000);
                 if (LiveEdge.FrameFrom(Slice(b, 16384)) is >= 0 and var skip) at = b + skip; else return null;
             }
-            seen++; var r = new Reader(this, at, lead, onMeta);
-            // what is on air was named before this place
-            if (at > 0 && metas.FindLastIndex(m => m.At < at) is >= 0 and var i) onMeta(metas[i].Meta, 0);
-            return r;
+            seen++;
+            // what was said before this place, at the seconds it was said (below 0): the song on air began then, not now, and its lyrics go by that
+            foreach (var (when, m) in metas.Where(m => m.At < at).TakeLast(60).ToList()) onMeta(m, (when - at) / perSec);
+            return new(this, at, lead, onMeta, again: true);
         }
     }
     byte[] Slice(long at, int n)
@@ -133,11 +133,11 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         public double Began => from / tape.PerSec;
         public long AudioBytes => at - from;
         internal long At => at;
-        internal Reader(LiveTape t, long from, byte[] head, Action<string, double> say)
+        internal Reader(LiveTape t, long from, byte[] head, Action<string, double> say, bool again = false)
         {
             (tape, this.from, at, lead, onMeta) = (t, from, from, head, say); lastMeta = from; t.readers.Add(this);
             // come back to: nothing is named until the station's own name for the song, so its start is known
-            if (from > 0) say("StreamTitle='';", 0);
+            if (from > 0 && !again) say("StreamTitle='';", 0);
         }
         public override async ValueTask<int> ReadAsync(Memory<byte> to, CancellationToken ct = default)
         {

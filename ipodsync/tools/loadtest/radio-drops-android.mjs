@@ -64,6 +64,10 @@ const playing = async (ms) => { for (let i = 0; i < ms / 250 && state !== 3; i++
 if (!await playing(40000)) { shot(path.join(SHOTS, 'drops-not-playing.png')); log('FAIL the station plays', JSON.stringify(mediaSession()), said.join(' / ')); process.exit(1); }
 
 const results = [];
+// 1w7: how far behind the station's own sound (its burst of 10 s is the cushion). Only on the first connection
+{ await sleep(6000); const t = String(sh('dumpsys media_session; cat /proc/uptime', { quiet: true })), up = Number(/\n([\d.]+) [\d.]+\s*$/.exec(t)?.[1]), now = Date.now(), pkg = /package=app\.flacie[\s\S]{0,2500}/.exec(t)?.[0] ?? '';
+  const pos = Number(/position=(\d+)/.exec(pkg)?.[1]) / 1000, upd = Number(/updated=(\d+)/.exec(pkg)?.[1]) / 1000;
+  log(`behind the station's own sound: ${((now - station.joinedAt) / 1000 + 10 - pos - (up - upd)).toFixed(1)} s, 10 s of it the cushion (position ${pos}, ${(up - upd).toFixed(1)} s old)`); }
 /** Listens for [secs]; [wrong] happens after two seconds. At most [most] seconds without sound, and playing at the end. */
 async function listen(what, secs, most, wrong) {
   if (only && !what.includes(only)) return;

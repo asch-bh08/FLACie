@@ -37,5 +37,6 @@ class SignInAloneTest {
         }
     }
 
-    private fun search() = rule.onAllNodes(hasContentDescription("Search").or(hasText("Search")), useUnmergedTree = true).fetchSemanticsNodes()
+    /** What TalkBack is given. (Compose's unmerged test tree also lists what clearAndSetSemantics took away from TalkBack, so it always found Home.) */
+    private fun search() = rule.onAllNodes(hasContentDescription("Search").or(hasText("Search"))).fetchSemanticsNodes()
 }

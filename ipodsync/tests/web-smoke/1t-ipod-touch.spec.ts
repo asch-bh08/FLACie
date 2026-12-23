@@ -262,8 +262,8 @@ test.describe('touch iPod systems', () => {
     await page.locator('.ios-home .ios-app[data-app="music"]').first().click();
     if (model === 'nano7') await page.locator('.ios-row', { hasText: 'Songs' }).first().click(); else await page.locator('[data-tab="Songs"]').click();
     const az = page.getByTestId('ios-az'); await expect(az).toBeVisible(); const b = (await az.boundingBox())!;
-    /** The first letter at the top of the list on the screen. */
-    const top = () => page.getByTestId('ios-list').evaluate((l) => { const y = l.getBoundingClientRect().top; const e = [...l.querySelectorAll('.ios-row')].find((x) => x.getBoundingClientRect().bottom > y + 6)!; return e.querySelector('b')!.textContent!.replace(/^The /, '')[0]; });
+    /** The first letter at the top of the list on the screen (Shuffle, above the first song, is not one of them). */
+    const top = () => page.getByTestId('ios-list').evaluate((l) => { const y = l.getBoundingClientRect().top; const e = [...l.querySelectorAll('.ios-row:not(.shuf)')].find((x) => x.getBoundingClientRect().bottom > y + 6)!; return e.querySelector('b')!.textContent!.replace(/^The /, '')[0]; });
     const before = await top();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height * (18.5 / 27));                       // S
     await expect.poll(top).toBe('S'); expect(before).not.toBe('S'); const far = 'S';

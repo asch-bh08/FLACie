@@ -555,7 +555,7 @@ test.describe.serial('ipod mode', () => {
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     await page.keyboard.press('ArrowUp');
     await page.goto('about:blank'); await openIpod(page, { model: 'classic6' });
-    await page.getByTestId('ipod-keys').focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await page.getByTestId('ipod-keys').focus(); await openRow(page, 'Music', 'Covers');
     await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
     await expect.poll(async () => { const c = await covers('.cf'); return c.length > 1 && c.every((x) => x.ok && !x.src.includes('ArtKey')); }).toBe(true);
   });

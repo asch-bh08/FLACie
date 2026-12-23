@@ -20,6 +20,8 @@ if (-not $Lane) {
 }
 # 'web' and 'main' share their slots; the Playwright specs also share one mock library, so of those only one runs at a time however many slots there are
 $web = $Lane -eq 'web'; if ($web) { $Lane = 'main' }
+# started from inside a job that holds this lane (web-shot.mjs builds through here): run it, or it waits for itself and everybody behind it (23 Dec 2026)
+if (("$env:FLACIE_HELD" -split ',') -contains $Lane) { Set-Location $Dir; [Environment]::CurrentDirectory = (Resolve-Path $Dir).Path; Write-Host "[heavy:$Lane] inside the job that has the lane: $Cmd"; & cmd.exe /c $Cmd; exit $LASTEXITCODE }
 $pcFile = if ($env:FLACIE_PC_JSON) { $env:FLACIE_PC_JSON } else { 'C:\FLACie-handoff\pc.json' }
 $pc = $null
 if (Test-Path -LiteralPath $pcFile) { try { $pc = [IO.File]::ReadAllText($pcFile) | ConvertFrom-Json } catch { Write-Host "[heavy:$Lane] $pcFile can't be read, so one job at a time: $($_.Exception.Message)" } }
@@ -53,11 +55,17 @@ try {
   Set-Location $Dir
   [Environment]::CurrentDirectory = (Resolve-Path $Dir).Path  # cmd.exe starts in the process's folder, which Set-Location doesn't move
   Write-Host "$tag start: $Cmd  (in $Dir) at $(Get-Date -Format s)"
+  # a build takes what the others leave (23 Dec 2026): at the chats' own priority every small command stood in line behind the compiler, 0.7 to 1.1 s
+  # and at worst 6.7 s each instead of 0.2. Never for an emulator or browser tests: their timing counts.
+  $build = $Cmd -match 'gradle|dotnet (build|publish)' -and $Cmd -notmatch 'run-android|emulator|-android\.mjs|playwright|ship-'
+  if ($build) { $me = [Diagnostics.Process]::GetCurrentProcess(); $was = $me.PriorityClass; $me.PriorityClass = 'Idle' }
+  $env:FLACIE_HELD = "$env:FLACIE_HELD,$Lane"
   & cmd.exe /c $Cmd
   $code = $LASTEXITCODE
   Write-Host "$tag end: exit $code at $(Get-Date -Format s)"
   exit $code
 } finally {
+  if ($build) { $me.PriorityClass = $was }
   foreach ($m in $held) { try { $m.ReleaseMutex() } catch {} }
   foreach ($m in $all) { $m.Dispose() }
 }

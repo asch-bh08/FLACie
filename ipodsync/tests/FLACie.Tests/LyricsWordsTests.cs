@@ -139,4 +139,31 @@ public class LyricsWordsTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    sealed class Never : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) { await Task.Delay(Timeout.Infinite, ct); return null!; }
+    }
+
+    /// 23 Dec (3z5): a lyrics site that does not answer held the one listening turn, so the timing of the song that played waited for every song skipped past.
+    [Fact]
+    public async Task A_slow_lyrics_site_does_not_hold_up_a_songs_timing()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "flacie-words-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(Path.Combine(root, "lyrics"));
+        try
+        {
+            var conf = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["FLACIE_WHISPER_URL"] = "http://127.0.0.1:9" }).Build();
+            var svc = new LyricsSyncService(new JellyfinClient(new HttpClient(), "test"), null!, new DataPaths(root), conf, NullLogger<LyricsSyncService>.Instance,
+                new LyricsService(new HttpClient(new Never()), null!, root));
+            var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "tester", "T"), null);
+            for (var i = 0; i < 4; i++) Assert.Null(svc.Worded(s, Song with { Title = "Skipped " + i, Path = "jf:x" + i }, Shown(0)));   // four songs skipped past
+            await Task.Delay(100);
+            var now = Song with { Title = "The one that plays", Path = "jf:now" };
+            svc.OffsetFor(s, now, Shown(0), played: true);
+            var file = Path.Combine(root, "lyrics", LyricsSyncService.Key(now) + ".sync");
+            for (var i = 0; i < 100 && !File.Exists(file); i++) await Task.Delay(50);
+            Assert.True(File.Exists(file), "its timing was never worked on");
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

@@ -23,6 +23,8 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     readonly string? whisper = (conf["FLACIE_WHISPER_URL"] ?? Environment.GetEnvironmentVariable("FLACIE_WHISPER_URL")) is { Length: > 0 } u ? u.TrimEnd('/') : null;
     readonly ConcurrentDictionary<string, byte> queued = new();
     readonly SemaphoreSlim one = new(1, 1);
+    /// <summary>Asking the web for word times has a turn of its own: a slow answer held the listening up, for every song skipped past (3z5, 23 Dec).</summary>
+    readonly SemaphoreSlim web = new(2, 2);
 
     /// <summary>A song's lyrics timing was worked out: its key (<see cref="Key"/>).</summary>
     public event Action<string>? Done;
@@ -222,23 +224,32 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         if (!queued.TryAdd(key, 0)) return null;
         _ = Task.Run(async () =>
         {
-            await one.WaitAsync();
             try { await FindWords(s, t, l); }
             catch (Exception e) { log.LogInformation("Lyrics word by word for {Title}: {Kind}", t.Title, e.GetType().Name); }
-            finally { one.Release(); queued.TryRemove(key, out _); }
+            finally { queued.TryRemove(key, out _); }
         });
         return null;
     }
 
     async Task FindWords(UserSession s, Track t, Lyrics l)
     {
-        if (await lyrics!.WordTimesAsync(t) is not { } copies) return;   // could not be asked: the next look asks again
+        await web.WaitAsync();
+        List<List<LyricsWords.SungLine>>? copies;
+        try { copies = await lyrics!.WordTimesAsync(t); } finally { web.Release(); }
+        if (copies is null) return;   // could not be asked: the next look asks again
         void Save(List<LyricsWords.SungLine> lines)
         {
             Directory.CreateDirectory(dir);
             try { System.IO.File.WriteAllText(WordsPath(t), JsonSerializer.Serialize(new WordsFile(lines, DateTime.UtcNow))); } catch (IOException) { }
         }
         if (LyricsWords.Best(l, copies) is not { } sung) { Save([]); return; }
+        await one.WaitAsync();
+        try { await HearWords(s, t, l, sung, Save); } finally { one.Release(); }
+    }
+
+    /// <summary>Holds the word times against the song itself; the listening's one turn is held.</summary>
+    async Task HearWords(UserSession s, Track t, Lyrics l, List<LyricsWords.SungLine> sung, Action<List<LyricsWords.SungLine>> Save)
+    {
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes) return;
         async Task<(bool Asked, LyricsWords.Fit? Fit)> Listen(double from)
         {

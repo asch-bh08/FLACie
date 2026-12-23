@@ -129,3 +129,13 @@ test('whatever is dealt, the random picks end level with the block, on a small l
   }
   expect(bad.join('\n')).toBe('');
 });
+
+// 23 Dec: Home's page scrolled through the half see-through bar at the foot, its words over the bar's own
+test('on a phone the bar at the foot hides what scrolls under it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/'); await expect(page.locator('.htri-dial')).toBeVisible();
+  for (const [w, h] of [[390, 844], [320, 568], [800, 1100]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const see = await page.locator('.rail').evaluate((e) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!; c.fillStyle = getComputedStyle(e).backgroundColor; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data[3] / 255; });
+    expect(see, `${w} wide`).toBeGreaterThan(.92);
+  }
+});

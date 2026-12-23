@@ -72,8 +72,8 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
     height: calc(var(--top, 64px) + 300px); overflow: hidden; pointer-events: none;
     -webkit-mask-image: linear-gradient(to bottom, #000 50%, #0009 74%, #0003 90%, transparent); mask-image: linear-gradient(to bottom, #000 50%, #0009 74%, #0003 90%, transparent); }
   main.content:has(> .pg-band) { position: relative; isolation: isolate; }   /* the band is laid out from the page's own corner (it hung on the page's opening motion, and sat 64 px too high once that was over) */
-  .app:has(main.content > .pg-band) > .rail { z-index: 1; }   /* the menu's words stand on the covers, as on Home (they lay under them and could not be read) */
-  .app:has(main.content > .pg-band) > .rail :is(a:not(.active), .rail-label) { color: color-mix(in srgb, var(--ink) 82%, transparent); text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 67%, transparent); }
+  .rail:has(~ main.content > .pg-band) { z-index: 1; }   /* the menu's words stand on the covers, as on Home (they lay under them and could not be read) */
+  .rail:has(~ main.content > .pg-band) :is(a:not(.active), .rail-label) { color: color-mix(in srgb, var(--ink) 82%, transparent); text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 67%, transparent); }
   .pg-band .cover { flex: 1 1 0; width: auto !important; height: 100% !important; min-width: 0; max-width: none; border-radius: 0 !important; box-shadow: none !important; background: none; }
   .pg-band .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 35%; border-radius: 0 !important; }
   .pg-band .cover-ph svg { display: none; }

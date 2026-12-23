@@ -24,7 +24,7 @@ if (PAGE === 'playlist' || PAGE === 'home') {
 requireEmulator(); await requireMock(MOCK);
 
 const fail = (m) => { console.log(`not found: ${m}`); process.exit(1); };
-sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+sh('logcat -G 8M; logcat -c', { quiet: true }); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000); if (!ui) fail('the sign-in screen');
 // the sign-in screens (3r2), each step at the usual width and the first two on narrow phones; `signin` ends here
@@ -100,8 +100,20 @@ const tidy = async () => {
   for (let i = 0; i < 12 && prompt(); i++) await sleep(1200);   // (the DJ's tip goes by itself)
 };
 const library = () => tap(/^(Library|Explore)$/, 1800);
+// No picture in fallback colours (4d4): the app says in its log which colours each place stands in (ColourSignal.kt), and "cover" once its fade is over.
+// Now Playing must be in its cover's; an older APK says nothing, which is noted.
+const NOW_PLAYING = ['playing', 'says-chip'];
+const inCoverColours = async () => {
+  let at = {};
+  for (const end = Date.now() + 40000; Date.now() < end; await sleep(400)) {
+    at = {}; for (const m of sh('logcat -d -v raw -s FLACieColour:I', { quiet: true }).matchAll(/^([a-z-]+) (cover|last|default|none|gone) after (\d+) ms/gm)) at[m[1]] = m[2];
+    if (Object.keys(at).length && !Object.values(at).some((v) => v === 'last' || v === 'default') && (!NOW_PLAYING.includes(PAGE) || at['now-playing'] === 'cover')) return;
+  }
+  if (!Object.keys(at).length) return console.log('note: this APK does not say when its colours are in (older than 4d4)');
+  fail(`the cover's colours: ${JSON.stringify(at)}`);
+};
 // the thing is found first, then pressed: reading the screen takes longer than the message lasts
-const saying = async (re, press) => { await sleep(1500); const n = (dump() || []).filter((x) => re.test(label(x))).pop(); if (!n) fail(String(re)); press(n); await sleep(500); shot(path.join(arg('shots', '.'), 'phone.png')); console.log('done'); process.exit(0); };
+const saying = async (re, press) => { await sleep(1500); await inCoverColours(); const n = (dump() || []).filter((x) => re.test(label(x))).pop(); if (!n) fail(String(re)); press(n); await sleep(500); shot(path.join(arg('shots', '.'), 'phone.png')); console.log('done'); process.exit(0); };
 const hold = (n) => sh(`input swipe ${n.cx} ${n.cy} ${n.cx} ${n.cy} 900`);
 const go = {
   // the top of Home, once the circle selector is there: Quick picks are worked out as the app starts, so it is started again
@@ -221,5 +233,6 @@ if (!go[PAGE]) fail(`page ${PAGE}`);
 await tidy(); await go[PAGE](); await sleep(2000);
 for (let i = 0; i < 10 && prompt(); i++) await sleep(1200);
 if (prompt()) fail(`a page without prompts: "${prompt()}" is still on it`);
+await inCoverColours();
 shot(path.join(arg('shots', '.'), 'phone.png'));
 console.log('done'); process.exit(0);

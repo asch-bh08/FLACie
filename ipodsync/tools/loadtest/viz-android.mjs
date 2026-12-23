@@ -4,7 +4,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -12,6 +13,8 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ?
 const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/motion');
 // --part wall | narrow | off: one of its three parts, each on an emulator of its own (23 Dec: GitHub's emulator stopped by itself after ten minutes of graphs, five times,
 // and every check after it failed); without it all three, one after another
+// --dp 320 | 360: the narrow part's one width, so each has an emulator of its own (it stopped at the second width, 51392016922)
+const DPS = arg('dp', '') ? [Number(arg('dp', ''))] : [360, 320];
 const PART = arg('part', ''), does = (p) => !PART || PART === p; if (!/^(wall|narrow|off)?$/.test(PART)) throw new Error('--part wall, narrow or off');
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -36,28 +39,9 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`viz: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 
-requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-}
-key('KEYCODE_BACK'); await sleep(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
-check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
-await sleep(5000);
+requireEmulator(); await requireMock(MOCK);
+// the shared sign-in (it reads the typed address back: this walk's own typed "http:" and went on, 51431256556)
+try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { check('signed in', false, e.message); shot(path.join(SHOTS, '0-nologin.png')); done(); }
 { const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 
 // a screen read now and then comes back empty on the emulator: read again until it has something
@@ -143,24 +127,32 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
 // the row, its page's names clear of their bars, and Loudness with room at its sides. Shots for the eye; the checks are what a dump can prove.
 if (does('narrow')) {
   // (narrower by its density, the screen's own size untouched)
-  for (const dp of [360, 320]) {
-    const W = 1080, px = W / dp;
-    // FLACie closed whole before the screen changes: GitHub's emulator itself stopped each time the visualisers opened again in a FLACie that had lived through a
-    // new screen size, also on an emulator that had done nothing else (part narrow, 51386312526); after a fresh start they open (part off, the same run)
-    sh(`am force-stop ${PKG}`); await sleep(500); sh(`wm density ${Math.round(px * 160)}`, { quiet: true }); await sleep(4000);
+  // FLACie closed whole before the screen or the text size changes: GitHub's emulator itself stopped each time the visualisers opened again in a FLACie that
+  // had lived through a new screen size (part narrow, 51386312526); after a fresh start they open (part off, the same run)
+  const restart = async (change) => {
+    sh(`am force-stop ${PKG}`); await sleep(500); sh(change, { quiet: true }); await sleep(4000);
     sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
     if (!hideBtn(await dumpSure())) await playSong(0);
-    tapNav('Home'); await sleep(2500); snapAt(`w${dp}-home`);
-    let u = await dumpSure(); const b = hideBtn(u); check(`${dp}: the bar shows on Home`, !!b);
-    if (!b) continue;
+  };
+  const openWall = async (W) => {
+    const b = hideBtn(await dumpSure()); if (!b) return false;
     tapAt(Math.round(W * .35), b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
-    u = await dumpSure(); const v = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
+    const v = (await dumpSure()).find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
+    return true;
+  };
+  for (const dp of DPS) {
+    const W = 1080, px = W / dp;
+    await restart(`wm density ${Math.round(px * 160)}`);
+    tapNav('Home'); await sleep(2500); snapAt(`w${dp}-home`);
+    const bar = !!hideBtn(await dumpSure()); check(`${dp}: the bar shows on Home`, bar); if (!bar) continue;
+    await openWall(W);
     // 4d6: the breathing cover's switch is whole at the top of the wall, with big text too
+    let u;
     for (const f of dp === 320 ? ['1.0', '1.3'] : ['1.0']) {
-      if (f !== '1.0') { sh(`settings put system font_scale ${f}`, { quiet: true }); await sleep(3500); }
+      if (f !== '1.0') { await restart(`settings put system font_scale ${f}`); await openWall(W); }
       const m = breathing(await dumpSure()); snapAt(`w${dp}-switch-${f}`);
-      check(`${dp}, text ${f}: the breathing cover's switch is whole`, !!m && m.x1 >= 0 && m.x2 <= W && m.h >= 40 * px, m ? `${m.x1}-${m.x2} of ${W}, ${m.h} high` : 'not there');
-      if (f !== '1.0') { sh('settings put system font_scale 1.0', { quiet: true }); await sleep(3500); }
+      check(`${dp}, text ${f}: the breathing cover's switch is whole`, !!m && m.x1 >= 0 && m.x2 <= W && m.y1 >= 0 && m.h >= 40 * px, m ? `${m.x1}-${m.x2} of ${W}, ${m.y1}-${m.y2}` : 'not there');
+      if (f !== '1.0') { await restart('settings put system font_scale 1.0'); await openWall(W); }
     }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
     for (let i = 0; i < 9; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
@@ -173,9 +165,9 @@ if (does('narrow')) {
       check(`${dp}: Bit rate page names and numbers inside the screen`, names.length === 4 && [...names, ...kb].every((x) => x.x1 >= 0 && x.x2 <= W),
         [...names, ...kb].map((x) => `${label(x)}@${x.x1}-${x.x2}`).join(' '));
       sh(`input swipe ${Math.round(W * .8)} 800 ${Math.round(W * .2)} 800 160`); await sleep(1800); }
-    // the wall again, then Loudness
+    // the wall again, then Loudness. The wall comes back at its top, so Loudness is further down (the walk swiped towards the top and never met it, 51392016922)
     key('KEYCODE_BACK'); await sleep(1500);
-    for (let i = 0; i < 4 && !tile(await dumpSure(), 'Loudness'); i++) { sh(`input swipe ${Math.round(W / 2)} 450 ${Math.round(W / 2)} 1250 500`); await sleep(1200); }
+    for (let i = 0; i < 10 && !tile(await dumpSure(), 'Loudness'); i++) { sh(`input swipe ${Math.round(W / 2)} 1150 ${Math.round(W / 2)} 750 600`); await sleep(1200); }
     u = await dumpSure(); const loud = tile(u, 'Loudness');
     if (loud) { tapNode(loud); await sleep(2500); snapAt(`w${dp}-loudness`); }
     else snapAt(`w${dp}-no-loudness`);

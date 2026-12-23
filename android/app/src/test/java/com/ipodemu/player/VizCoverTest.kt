@@ -26,6 +26,16 @@ class VizCoverTest {
         } finally { VizCover.set(prefs, true) }
     }
 
+    @Test fun aChoiceSavedBeforeTheSwitchLeavesItOn() {
+        // car mode keeps the graph it last showed, and that could be the breathing cover while it was one of them: that is not the switch, which stays on
+        val kept = prefs.carVisual
+        try {
+            prefs.carVisual = "breathe"
+            assertTrue(Prefs(RuntimeEnvironment.getApplication()).vizCover)
+            assertTrue(VizCover.behind("ribbons", VizCover.on(prefs)))
+        } finally { prefs.carVisual = kept }
+    }
+
     @Test fun behindEveryOtherOneButTheTwoThatCannotHaveIt() {
         val all = infoGraphs(0, 2).map { it.first }
         assertEquals(setOf("halo", "rate"), all.filterNot { VizCover.behind(it, true) }.toSet())

@@ -230,14 +230,15 @@ function drawHome() {
   notes.working(s.accounts.filter((a) => a.state === 'working' && !a.offline).map((a) => [colour(a.id), a.feed ?? []]));
 }
 // Always say what is counted: the owner's asks, not steps or files.
-const portion = (g) => `${Math.floor(100 * g.done / Math.max(1, g.done + g.open))}%`;
-const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${portion(s.goal.app)}, the Hub and setup ${portion({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
+// A half done ask counts for half: `far` is the open asks' own percentages added up (4e4).
+const howFar = (g) => Math.min(100, Math.floor((100 * g.done + (g.far ?? 0)) / Math.max(1, g.done + g.open))), portion = (g) => `${howFar(g)}%`;
+const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${portion(s.goal.app)}, the Hub and setup ${portion({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open, far: (s.goal.far ?? 0) - (s.goal.app.far ?? 0) })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
 let part = null, partKey = '';
 function drawParts() {
-  const g = (board?.groups ?? []).map((x) => ({ name: x.name, n: x.items.length })).filter((x) => x.n), key = JSON.stringify([g, part]); if (key === partKey) return; partKey = key;
+  const g = (board?.groups ?? []).map((x) => ({ name: x.name, n: x.items.length, at: x.done === undefined ? null : howFar({ done: x.done, open: x.items.length, far: x.far }) })).filter((x) => x.n), key = JSON.stringify([g, part]); if (key === partKey) return; partKey = key;
   if (part && !g.some((x) => x.name === part)) part = null;
-  const most = Math.max(1, ...g.map((x) => x.n)), pick = (name) => { part = name; partKey = drawn = ''; drawParts(); drawList(); };
-  $('#parts').replaceChildren(...g.map((x) => { const i = el('i'); i.style.transform = `scaleX(${x.n / most})`; return el('button', { type: 'button', onclick: () => { pick(x.name); location.hash = 'list'; } }, el('span', {}, x.name), el('b', {}, `${x.n} open`), el('div', { className: 'bar' }, i)); }));
+  const pick = (name) => { part = name; partKey = drawn = ''; drawParts(); drawList(); };
+  $('#parts').replaceChildren(...g.map((x) => { const i = el('i'); i.style.transform = `scaleX(${(x.at ?? 0) / 100})`; return el('button', { type: 'button', onclick: () => { pick(x.name); location.hash = 'list'; } }, el('span', {}, x.name), el('b', {}, x.at === null ? `${x.n} open` : `${x.at}% \u00b7 ${x.n} open`), x.at !== null && el('div', { className: 'bar' }, i)); }));
   $('#lparts').replaceChildren(...(g.length > 1 ? [[null, 'Everything', g.reduce((n, x) => n + x.n, 0)], ...g.map((x) => [x.name, x.name, x.n])] : []).map(([k, w, n]) => el('button', { type: 'button', 'aria-pressed': String(part === k), onclick: () => pick(k) }, w, el('small', {}, String(n)))));
 }
 function findList() {

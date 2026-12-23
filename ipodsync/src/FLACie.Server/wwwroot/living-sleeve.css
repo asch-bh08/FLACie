@@ -1537,7 +1537,7 @@ body.np-open .dj-bar { display: none; }
     .ls-side-foot .ls-peek .cover { flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; }
     .ls-side-foot .ls-peek > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
     .ls-side-foot .ls-peek small { font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
-    .ls-side-foot .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; }
+    .ls-side-foot .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; /* fit: ok, a name too long for it glides (flacie.js, the moving lines) */ }
     .ls-side-foot .ls-peek > svg { flex: none; opacity: .7; }
   }
   /* the foot takes room: the transport is one row, Shuffle and Repeat icon-only at its ends, as the phone app */

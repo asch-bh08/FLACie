@@ -6,6 +6,11 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4c7** (owner, 23 Dec ~00:32): So: Hub, by morning: one control to choose where the accounts work (all PCs, only the servers as tonight, or each PC on its own) and how many accounts work
+- [ ] **4c6** (owner, 23 Dec ~00:30): So: Look for things like outdated pictures on the Hub by ourselves and fix them
+- [ ] **4c5** (owner, 23 Dec ~00:29): So: Review shows only the newest picture of each page; a page changed again since leaves the older ones out
+- [ ] **4c4** (owner, 23 Dec ~00:28): So: Tonight: work without stopping, break nothing, forget nothing, no poor design; mockups and before and after pictures ready for the morning; the account whose week resets next uses all of its week and every 5-hour limit
+- [ ] **4c3** (owner, 23 Dec ~00:19): So: Tonight: account 1 works too, the owner is away, and only the home server, the main PC and the NUC are on
 - [ ] **4b9** (owner, 22 Dec ~22:54): So: Once a day each account looks at where time and usage went and builds the tool or automation that saves the most
 - [ ] **4b8** (owner, 22 Dec ~22:48): So: Phone emulators when the fast PCs are off: GitHub's machines first, and the home server, NUC and main PC between midnight and 7 when nobody uses them
 - [ ] **4b7** (owner, 22 Dec ~22:42): So: Every account builds and tests on the same version of the code and tools; old builds are cleared by themselves so every machine keeps space free

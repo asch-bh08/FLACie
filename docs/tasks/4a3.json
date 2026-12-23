@@ -2,62 +2,62 @@
  "parts": [
   {
    "name": "Liked songs leads: a wide box of its covers, lower than in mockup O",
-   "web": null,
+   "web": "4a3-library.spec at 7 sizes: a band of four of its covers, 150 px high at most on phones, 190 on a laptop; shade over the covers",
    "phone": null
   },
   {
    "name": "Playlists, New songs, Mixes, Recently played: a real cover where the icon was",
-   "web": null,
+   "web": "4a3-library.spec: 7 boxes with a real cover, none used twice; an account without songs shows icons",
    "phone": null
   },
   {
    "name": "Every row of boxes is filled, no holes, at every width",
-   "web": null,
+   "web": "4a3-library.spec: every row of boxes ends at the page's edge at 320 to 1920; few playlists: the big one takes the room left",
    "phone": null
   },
   {
    "name": "Your playlists: the first one big, two rows of smaller covers beside it, all bigger than now",
-   "web": null,
+   "web": "4a3-library.spec: the big one at least 1.9 times a small one, two rows beside it, ends within 24 px of them",
    "phone": null
   },
   {
    "name": "Browse: a cover for Artists, Albums, Songs and Genres",
-   "web": null,
+   "web": "Seen in the pictures (library-desktop after) and counted in 4a3-library.spec",
    "phone": null
   },
   {
    "name": "What is not music stays words and an icon",
-   "web": null,
+   "web": "Radio, Together, Sound, Import keep icon and words; seen at 1440 and 820, light and dark",
    "phone": null
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "4a3-library.spec: nothing yet, a playlist without songs, a very long name (two lines, whole on hover); 2g2 shared with you",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "4a3-library.spec and 1w-sizes: 320x640 to 1920x1000, nothing cut, no sideways scroll; light theme looked at",
    "phone": null
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "25 openings each: server 13 ms against 11, first paint 144 against 124 (one frame: 60 covers instead of 9); scrolling 33 ms longest frame both",
    "phone": null
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "Spotify's Library (grid of covers, pins on top): covers say it before the words do; closed with covers on every music box and Liked songs first",
    "phone": null
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "No cover is used twice across the boxes, so each box looks like itself; lookups kept, ready at the next opening",
    "phone": null
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "Helper's list: empty room beside few playlists, six-line names, the big one not level, Mixes' three lines: fixed; Browse checked by the spec",
    "phone": null
   }
  ]

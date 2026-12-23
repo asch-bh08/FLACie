@@ -25,7 +25,7 @@ class SessionPlayer(
     private val c: PlayerController, private val prefs: Prefs, private val lyricsOf: (Track) -> com.ipodemu.library.Lyrics?,
     /** The car's line for the playing song when nothing else is shown: artist, format and source ([BrowseTree.songLine]). */
     private val labelOf: (Track) -> String? = { null },
-) : SimpleBasePlayer(Looper.getMainLooper()) {
+) : RowPlayer(Looper.getMainLooper()) {
     /** Queue indices of the items last shown, in order (what a controller's item index means). */
     private var shown: List<Int> = emptyList()
 
@@ -176,15 +176,20 @@ class SessionPlayer(
     }
 
     companion object {
-        /**
-         * [row] with [line] in place of the artist on the player's screen, its item in the queue left as it is. A line written into the item made the whole queue a
-         * new one: up to 101 songs were sent to the car again at every line of the lyrics and every word from the DJ (3r9).
-         */
-        internal fun says(row: MediaItemData, line: String?): MediaItemData =
-            if (line == null) row else row.buildUpon().setMediaMetadata((row.mediaMetadata ?: row.mediaItem.mediaMetadata).buildUpon().setArtist(line).build()).build()
         private val QUEUE_TITLE: androidx.media3.common.MediaMetadata = androidx.media3.common.MediaMetadata.Builder().setTitle("Up next").build()
         private val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(*CarActions.commands(live = false).toIntArray()).build()
         /** Live radio: the same, without seeking inside the stream. */
         private val LIVE_COMMANDS: Player.Commands = Player.Commands.Builder().addAll(*CarActions.commands(live = true).toIntArray()).build()
     }
+}
+
+/** The rows of the car's queue, apart from the line the player shows for the one playing. */
+@UnstableApi
+abstract class RowPlayer(looper: Looper) : SimpleBasePlayer(looper) {
+    /**
+     * [row] with [line] in place of the artist on the player's screen, its item in the queue left as it is. A line written into the item made the whole queue a
+     * new one: up to 101 songs were sent to the car again at every line of the lyrics and every word from the DJ (3r9).
+     */
+    protected fun says(row: MediaItemData, line: String?): MediaItemData =
+        if (line == null) row else row.buildUpon().setMediaMetadata((row.mediaMetadata ?: row.mediaItem.mediaMetadata).buildUpon().setArtist(line).build()).build()
 }

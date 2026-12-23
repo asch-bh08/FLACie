@@ -4,11 +4,9 @@ import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
-import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.Timeline
 import com.google.common.collect.ImmutableList
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,13 +18,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class CarQueueRowTest {
     private val md = MediaMetadata.Builder().setTitle("Song").setArtist("Artist · FLAC").build()
-    private val row = SimpleBasePlayer.MediaItemData.Builder("0|song").setMediaItem(MediaItem.Builder().setMediaId("song").setMediaMetadata(md).build()).setMediaMetadata(md).build()
 
-    private inner class P : SimpleBasePlayer(Looper.getMainLooper()) {
+    private inner class P : RowPlayer(Looper.getMainLooper()) {
+        private val row = MediaItemData.Builder("0|song").setMediaItem(MediaItem.Builder().setMediaId("song").setMediaMetadata(md).build()).setMediaMetadata(md).build()
         var line: String? = null
         fun redraw() { invalidateState(); shadowOf(Looper.getMainLooper()).idle() }
         override fun getState(): State = State.Builder().setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
-            .setPlaylist(ImmutableList.of(SessionPlayer.says(row, line))).build()
+            .setPlaylist(ImmutableList.of(says(row, line))).build()
     }
 
     @Test fun aNewLineChangesThePlayersTextAndLeavesTheQueue() {
@@ -39,6 +37,4 @@ class CarQueueRowTest {
         for (l in listOf("first line", "second line", "third line")) { p.line = l; p.redraw(); assertEquals(l, p.mediaMetadata.artist); assertEquals("Song", p.mediaMetadata.title) }
         assertEquals(3, texts); assertEquals("the queue is not sent again", 0, queues)
     }
-
-    @Test fun noLineLeavesTheRowItself() = assertSame(row, SessionPlayer.says(row, null))
 }

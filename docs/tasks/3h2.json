@@ -42,8 +42,8 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "Spotify Jam: users report songs restarting at 0:00 when a line comes back (community.spotify.com 5647575). Here: back in line by itself, 16 and 38 ms off (1z-jam-in-line)",
+   "phone": "Spotify Jam: users report songs restarting at 0:00 when a line comes back (community.spotify.com 5647575). Here: rejoins by itself, 0 ms off after Play (walk 51166858406)"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

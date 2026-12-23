@@ -83,3 +83,29 @@ test('letters typed before the page is live wait for the new box, and never turn
   await box.fill('Later');
   expect(await swap()).toEqual({ value: '', told: '' });
 });
+
+// The press is on its way as the page goes live (23 Dec, a red 1z-search-top): the button pressed is replaced by the live one before the finger or mouse comes up,
+// so the browser makes no click of it and nothing opened. Held down here until the page is live, so it always happens.
+for (const kind of ['mouse', 'finger'] as const)
+  test(`a button held down while the page goes live is pressed when it is let go (${kind})`, async ({ browser }) => {
+    const ctx = await browser.newContext(kind === 'finger' ? { viewport: { width: 390, height: 844 }, hasTouch: true } : { viewport: { width: 1440, height: 900 } }), page = await ctx.newPage();
+    await page.goto('/login');
+    await page.locator('#jf-form summary').click();
+    await page.locator('#user').fill('tester');
+    await page.locator('#password').fill('pw');
+    await page.locator('#jf-form button[type="submit"]').click();
+    await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+    let go = () => { }; const held = new Promise<void>((ok) => { go = ok; });
+    await page.routeWebSocket(/_blazor/, (ws) => { const server = ws.connectToServer(); ws.onMessage((m) => server.send(m)); server.onMessage(async (m) => { await held; ws.send(m); }); });
+    await page.goto('/artist/Hires%20Lab');
+    const avatar = page.locator('.avatar-btn'), menu = page.locator('.account-menu:not(.m-ghost)');
+    await avatar.evaluate((e) => { (window as any).first = e; });
+    const b = (await avatar.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+    const cdp = await ctx.newCDPSession(page), touch = (type: 'touchStart' | 'touchEnd') => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x, y }] : [] });
+    if (kind === 'mouse') { await page.mouse.move(x, y); await page.mouse.down(); } else await touch('touchStart');
+    go(); await expect(page.locator('html[data-live]')).toBeAttached({ timeout: 20_000 });
+    expect(await page.evaluate(() => (window as any).first.isConnected), 'the button pressed is gone, another stands there').toBe(false);
+    if (kind === 'mouse') await page.mouse.up(); else await touch('touchEnd');
+    await expect(menu).toBeVisible({ timeout: 5000 }); await page.waitForTimeout(700); await expect(menu, 'and it stays open: pressed once').toBeVisible();
+    await ctx.close();
+  });

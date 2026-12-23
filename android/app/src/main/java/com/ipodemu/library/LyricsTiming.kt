@@ -14,7 +14,7 @@ object LyricsTiming {
     fun showTimed(synced: Boolean, serverSaysWrong: Boolean): Boolean = synced && !serverSaysWrong
 
     /** One press of "Lyrics early" / "Lyrics late". */
-    const val NUDGE_STEP_MS = 500L
+    const val NUDGE_STEP_MS = 100L
     /** The furthest a nudge goes either way. */
     const val NUDGE_MAX_MS = 10_000L
     /** Another version timed closer than this is the same timing. */
@@ -76,4 +76,22 @@ object LyricsTiming {
 
     /** Words only: lower case letters and digits. */
     private fun key(s: String) = buildString { for (c in s) if (c.isLetterOrDigit()) append(c.lowercaseChar()) }
+
+    /** The server's answer as it is kept beside the lyrics: a line of numbers (the first line's time says which copy of the lyrics it belongs to), then its lines. */
+    fun writeTiming(x: LyricsProvider.ServerTiming, own: List<LyricLine>): String =
+        "1\t${own.firstOrNull()?.timeMs ?: 0}\t${x.offsetMs}\t${x.wrong}\t${x.movedAt}\t${x.linedUp}\t${x.lines != null}" + x.lines.orEmpty().joinToString("") { "\n${it.timeMs}\t${it.text}" }
+
+    fun readTiming(s: String?, own: List<LyricLine>): LyricsProvider.ServerTiming? {
+        val rows = s?.split('\n') ?: return null
+        val h = rows[0].split('\t')
+        if (h.size != 7 || h[0] != "1" || h[1].toLongOrNull() != (own.firstOrNull()?.timeMs ?: 0L)) return null
+        val lines = if (h[6] == "true") rows.drop(1).mapNotNull { r -> r.substringBefore('\t').toLongOrNull()?.let { LyricLine(it, r.substringAfter('\t', "")) } } else null
+        return LyricsProvider.ServerTiming(h[2].toLongOrNull() ?: return null, h[3] == "true", lines, false, h[4].toLongOrNull() ?: 0L, h[5] == "true")
+    }
+
+    fun shown(l: Lyrics, x: LyricsProvider.ServerTiming?, nudge: Long): Lyrics = when {
+        x?.lines != null -> Lyrics(x.lines, true, l.source).shifted(nudge)
+        !showTimed(l.synced, x?.wrong == true) -> Lyrics(l.lines, false, l.source)
+        else -> l.shifted((x?.offsetMs ?: 0L) + nudge)
+    }
 }

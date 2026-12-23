@@ -23,7 +23,7 @@ const text = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s
 /** GitHub's public answers; signed in when gh is (more questions an hour), else as anyone. */
 async function api(p) {
   const g = spawnSync('gh', ['api', p], { encoding: 'utf8', windowsHide: true, maxBuffer: 32 << 20 }); if (g.status === 0) return JSON.parse(g.stdout);
-  const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Refused(`GitHub says ${r.status}`, 2); return r.json();
+  const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Refused(r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0' ? `GitHub answers no more questions until ${new Date(Number(r.headers.get('x-ratelimit-reset')) * 1000).toTimeString().slice(0, 5)} (60 an hour without gh): build on, look again then` : `GitHub says ${r.status}`, 2); return r.json();
 }
 async function failures(id) {
   const jobs = (await api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`)).jobs, out = [], flaky = []; let tests = 0;
@@ -52,6 +52,12 @@ async function onGitHub() {
   const passed = fs.existsSync(pass) ? JSON.parse(fs.readFileSync(pass, 'utf8')) : {}; if (passed[code]) { console.log(`PASSED before on this very code (${passed[code]})`); return 0; }
   git(['fetch', '-q', 'origin', 'ui/living-sleeve']);
   if (kind === 'touched' && !git(['diff', '--name-only', 'origin/ui/living-sleeve...HEAD', '--', ...AREAS]).out.trim()) { console.log('nothing in the app changed: nothing to test'); return 0; }
+  // a run asked to replace the one before starts by the push alone: a PC without gh has 60 questions an hour, and with none left nothing could be started (23 Dec)
+  if (flag('replace') && flag('no-wait')) {
+    const there = git(['ls-remote', 'origin', `refs/heads/${branch}`]).out.split(/\s/)[0];
+    if (there !== sha) git(['push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`]);
+    console.log(`${there === sha ? 'already started' : 'started'}: https://github.com/${SLUG}/actions?query=branch%3A${encodeURIComponent(branch)}`); return 0;
+  }
   let r = await find(branch, sha);
   if (!r && !flag('replace')) { // starting again kills the run before: 116 of 187 runs died like that on 22 Dec, about a day of machine time
     const on = await find(branch); if (on && on.status !== 'completed') throw new Refused(busy(on, kind), 2);
@@ -80,11 +86,13 @@ async function onEmulators() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
   if (!names.length || names.length > 6 || names.some((n) => !/^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/.test(n) || !fs.existsSync(path.join(root, 'ipodsync/tools/loadtest', n.split(' ')[0])))) throw new Refused('name 1 to 6 walks from ipodsync/tools/loadtest, for example "smoke-android.mjs --only core"', 2);
   const tree = git(['rev-parse', 'HEAD^{tree}']).out.trim(), f = path.join(run, 'walks.json'), id = createHash('sha256').update([tree, ...names].join('\n')).digest('hex').slice(0, 24);
-  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = flag('replace') ? null : old[id], r = null;
+  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = old[id], r = null;   // the same walks on the same code are never started twice, --replace or not: change something, or read that run
   if (!sha) {
     sha = git(['commit-tree', tree, '-p', 'HEAD', '-m', ['WALK', ...names].join('\n')]).out.trim();
     git(['push', '-q', '--force', 'origin', `${sha}:refs/heads/walk/${account}`]);   // earlier walks go on: nothing cancels them
     fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...old, [id]: sha }));
+    // the push starts it; looking it up first cost a question, and with none left it said "no more questions" as if nothing had started, so it was started twice (23 Dec)
+    if (flag('no-wait')) { console.log(`walking: commit ${sha.slice(0, 9)}, https://github.com/${SLUG}/actions/workflows/phone-walk.yml`); return 0; }
   }
   for (let i = 0; i < 20 && !r; i++) { r = await find(`walk/${account}`, sha, 'phone-walk.yml').catch((e) => { if (/404/.test(e.message)) return null; throw e; }); if (!r) await sleep(4000); }
   if (!r) throw new Refused('GitHub did not start the walk', 2);

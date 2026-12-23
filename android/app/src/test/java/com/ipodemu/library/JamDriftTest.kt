@@ -43,5 +43,16 @@ class JamDriftTest {
         assertEquals(now, at)
     }
     @Test fun a_phone_that_will_not_line_up_is_left_alone() { val line = JamLine(0, 0); assertEquals(3, (1..20).count { line.look(it * 15_000L, 0, 0) != null }) }
+    @Test fun a_stall_right_after_a_seek_is_not_taken_for_the_seeks_miss() {
+        val line = JamLine(0, 0)
+        assertEquals(1_200L, line.look(1_200, 900, 300_000))     // a little behind: a seek
+        assertEquals(2_400L, line.look(2_400, 800, 300_000))     // it stalled: not aimed 1.6 s further
+    }
+    @Test fun a_phone_left_alone_is_still_put_right_after_a_stall() {
+        val line = JamLine(0, 0)
+        for (i in 1..3) line.look(i * 1_200L, i * 1_200L - 300, 300_000)
+        assertNull(line.look(10_000, 9_700, 300_000))
+        assertTrue(line.look(20_000, 18_000, 300_000) != null)
+    }
     @Test fun no_seek_as_the_song_ends() = assertNull(JamLine(0, 0).look(99_000, 90_000, 100_000))
 }

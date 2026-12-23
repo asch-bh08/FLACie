@@ -42,6 +42,26 @@ public partial class OneTypeSystemTests
         Assert.True(bad.Count == 0, "use var(--k-type-label), var(--k-type-meta) or var(--k-type-body):\n" + string.Join("\n", bad));
     }
 
+    // 3t3, picked 23 Dec: a name, a button, a chip or a value is 15, what explains it 13, a small label 11; nothing in between. What is typed stays 16: under
+    // that a phone zooms the page in on the field. Home and the volume dial follow with 4a1, sign-in keeps its own look.
+    [GeneratedRegex(@"([^{};]*)\{([^{}]*)\}")]
+    private static partial Regex Rule();
+    [GeneratedRegex(@"(?<![-\w])font(?:-size)?:(?![^;}]*clamp)[^;}]*?(?<![/\w.])1[2467]px[^;}]*")]
+    private static partial Regex Between();
+    [GeneratedRegex(@"\binput\b|#hp-num|home-hero|opair|htri|lib-tile|vdial|\.vd-")]
+    private static partial Regex Own16();
+    [Fact]
+    public void No_text_sits_between_a_name_and_a_note()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "FLACie.Server", "wwwroot"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var bad = Directory.GetFiles(Path.Combine(dir!.FullName, "src", "FLACie.Server", "wwwroot"), "*.css").Where(f => !Retro.Append("signin.css").Contains(Path.GetFileName(f)))
+            .SelectMany(f => Rule().Matches(Comment().Replace(File.ReadAllText(f), "")).Where(m => !Own16().IsMatch(m.Groups[1].Value) && Between().IsMatch(m.Groups[2].Value))
+                .Select(m => $"{Path.GetFileName(f)}: {m.Groups[1].Value.Trim()} {Between().Match(m.Groups[2].Value).Value}")).ToList();
+        Assert.True(bad.Count == 0, "a name is var(--k-type-body), a note var(--k-type-meta), a label var(--k-type-label):\n" + string.Join("\n", bad));
+    }
+
     [Theory]
     [InlineData("font: 14px system-ui, sans-serif", true)]
     [InlineData("font-family: Arial", true)]

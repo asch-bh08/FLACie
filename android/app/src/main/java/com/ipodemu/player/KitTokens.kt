@@ -13,6 +13,8 @@ object KitTokens {
     const val PRESS = 0.94f
     const val PRESS_ICON = 0.9f
     const val DISABLED = 0.45f
+    /** The everyday moves in ms, as the web's --m-quick, --m-open and --m-page: going away or answering a press; a menu or pop-up; a page, sheet or list's rows. */
+    const val MOTION_QUICK_MS = 160; const val MOTION_OPEN_MS = 240; const val MOTION_PAGE_MS = 300
     const val TIGHT_BELOW_W = 360f; const val TIGHT_BELOW_H = 640f
     val big = KitSizes(main = 56.dp, small = 44.dp, slot = 60.dp, icon = 52.dp, row = 72.dp, cover = 52.dp, coverR = 8.dp)
     val tight = KitSizes(main = 52.dp, small = 40.dp, slot = 52.dp, icon = 48.dp, row = 64.dp, cover = 44.dp, coverR = 8.dp)
@@ -31,9 +33,9 @@ object KitTokens {
     val glassFill = androidx.compose.ui.graphics.Color(0x0FFFFFFF); val glassRim = androidx.compose.ui.graphics.Color(0x24FFFFFF)
     /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */
     /** The type hierarchy (phone sizes in sp): display, title, section, item, body, meta, label, lyrics. */
-    const val TYPE_DISPLAY = 34f; const val TYPE_TITLE = 30f; const val TYPE_SECTION = 24f; const val TYPE_ITEM = 16f; const val TYPE_BODY = 15f; const val TYPE_META = 13f; const val TYPE_LABEL = 11f; const val TYPE_LYRICS = 26f
+    const val TYPE_DISPLAY = 34f; const val TYPE_TITLE = 30f; const val TYPE_SECTION = 24f; const val TYPE_ITEM = 15f; const val TYPE_BODY = 15f; const val TYPE_META = 13f; const val TYPE_LABEL = 11f; const val TYPE_LYRICS = 26f
     /** Spacing (dp): the page's side margin, between sections, inside a card, and the gaps 1-5. */
     val spacePage = 16.dp; val spaceSection = 28.dp; val spaceCard = 16.dp
     val gaps = listOf(4.dp, 8.dp, 12.dp, 16.dp, 24.dp)
-    const val TITLE = 30f; const val SECTION = 24f; const val BODY = 16f; const val SMALL = 14f; const val LABEL = 11f; const val LABEL_TRACK = 0.12f
+    const val TITLE = 30f; const val SECTION = 24f; const val BODY = 15f; const val SMALL = 13f; const val LABEL = 11f; const val LABEL_TRACK = 0.12f
 }

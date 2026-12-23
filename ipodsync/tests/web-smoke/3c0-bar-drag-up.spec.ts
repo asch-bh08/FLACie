@@ -20,8 +20,13 @@ async function playSomething(page: Page, nth = 0) {
   await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
 }
 async function dragUp(page: Page, dy: number, steps = 12) {
-  const b = (await page.locator('.player .bar-text').boundingBox())!;
-  const x = b.x + Math.min(40, b.width / 2), y = b.y + b.height / 2;
+  // (a brush may count as a tap: on a slow machine Now Playing opened only after closeNp had looked, and the bar under it had no place to press; put away until the bar is there, 23 Dec)
+  let b: { x: number; y: number; width: number; height: number } | null = null;
+  await expect(async () => {
+    if (await page.locator('.np').count()) await page.keyboard.press('Escape');
+    b = await page.locator('.player .bar-text').boundingBox({ timeout: 1000 }); expect(b).not.toBeNull(); expect(await page.locator('.np').count()).toBe(0);
+  }).toPass({ timeout: 15_000 });
+  const x = b!.x + Math.min(40, b!.width / 2), y = b!.y + b!.height / 2;
   await page.mouse.move(x, y); await page.mouse.down();
   for (let i = 1; i <= steps; i++) { await page.mouse.move(x, y - (dy * i) / steps); await page.waitForTimeout(16); }
   await page.mouse.up();

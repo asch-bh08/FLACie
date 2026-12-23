@@ -1,0 +1,64 @@
+{
+ "parts": [
+  {
+   "name": "The early and late buttons stay in reach while the words scroll",
+   "web": "3z5-lyrics-timing.spec: in view and on top before and after scrolling either way, 3 sizes; pictures looked at",
+   "phone": null
+  },
+  {
+   "name": "A tenth of a second a press, held down it goes on",
+   "web": "same spec: 0.1 s a press, held goes on and stops on release, at the song's end too",
+   "phone": null
+  },
+  {
+   "name": "Synced lyrics are right by themselves: the whole song is heard, one offset or one per stretch",
+   "web": "same spec: every line heard 0.4 s late, moved by 400 ms by itself, the old nudge gone",
+   "phone": null
+  },
+  {
+   "name": "Songs judged before are heard again",
+   "web": "same spec: an answer from an older rule is heard once more",
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "3z5-timing-hard.spec: listener down or answering nonsense, words without times, the line cut and back, no page errors",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "same spec, nine windows from 320 to 2560 wide and phones held sideways, every button in reach (sideways cut two off: fixed)",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "same spec: the timing row opens within 400 ms; it is not on the page until asked for",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Roon and Symfonium: users ask for a lyrics offset, none in the app. Here 0.1 s a press, and songs are put right by ear",
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "lyrics put right by ear take an old nudge back by themselves; a song's own nudge shows its value in More",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "Sonnet, 23 Dec, eight findings: missing clock icon, the DJ's box over the menu and a split number fixed; the rest is as the owner reviewed it",
+   "phone": null
+  },
+  {
+   "name": "The timing buttons are away until asked for in More, and the timing is right without them",
+   "web": "same spec: opened from More, closed with its cross; nothing of it on the page before",
+   "phone": null
+  },
+  {
+   "name": "Asked where the lyrics timing is, the DJ says it and lights the button (More, Lyrics timing)",
+   "web": "2g5-dj-helper.spec: asked, the DJ says More: Lyrics timing, More is lit, pressed the box goes and the row with its clock is there; also before the words were ever opened (3z5-timing-hard)",
+   "phone": null
+  }
+ ]
+}

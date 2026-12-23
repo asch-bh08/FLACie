@@ -106,9 +106,10 @@ class PlaybackService : MediaLibraryService() {
         ).also { it.onChange = { refreshLayout(force = true) } }
     }
 
-    private fun <T> async(block: () -> T): ListenableFuture<T> {
+    /** Off the main thread. [needsLibrary]: the car started FLACie and its songs are still being read: that wait gets a thread of its own. */
+    private fun <T> async(needsLibrary: Boolean = false, block: () -> T): ListenableFuture<T> {
         val f = SettableFuture.create<T>()
-        cars.answers.execute { try { f.set(block()) } catch (e: Throwable) { f.setException(e) } }
+        (if (needsLibrary && !App.of(this).library.loaded) cars.waiting else cars.answers).execute { try { f.set(block()) } catch (e: Throwable) { f.setException(e) } }
         return f
     }
 
@@ -125,6 +126,7 @@ class PlaybackService : MediaLibraryService() {
         n.group?.let { extras.putString(STYLE_GROUP, it) }
         if (n.cover) extras.putInt(STYLE_SINGLE, STYLE_GRID)
         if (n.offline) extras.putLong(DOWNLOAD_STATUS, 2L)
+        CarActions.rowActions(n.id).takeIf { it.isNotEmpty() }?.let { extras.putStringArrayList(ROW_ACTIONS, ArrayList(it)) }
         md.setExtras(extras)
         return MediaItem.Builder().setMediaId(n.id).setMediaMetadata(md.build()).build()
     }
@@ -134,12 +136,17 @@ class PlaybackService : MediaLibraryService() {
         // without CONTENT_STYLE_SUPPORTED the car ignores every hint (albums and playlists came out as plain lists)
         // folders as covers by default (the car took no notice of the hint on the Albums and Playlists tabs themselves); Home asks for a list on its own item
         putBoolean(STYLE_SUPPORTED, true); putInt(STYLE_BROWSABLE, STYLE_GRID); putInt(STYLE_PLAYABLE, STYLE_LIST); putBoolean(SEARCH_SUPPORTED, true)
+        putParcelableArrayList(ROOT_ACTIONS, ArrayList(listOf(CarActions.PLAY_NEXT to R.drawable.ic_car_queue_next, CarActions.ADD_TO_QUEUE to R.drawable.ic_car_queue_add).map { (id, icon) -> Bundle().apply {
+            putString(ACTION_KEY + "ID", id); putString(ACTION_KEY + "LABEL", CarActions.rowActionName(id))
+            putString(ACTION_KEY + "ICON_URI", "android.resource://$packageName/drawable/" + resources.getResourceEntryName(icon))
+        } }))
     }).build()
 
     private val library = object : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(favCommand).add(speedCommand).add(shuffleCommand).add(repeatCommand).add(djCommand).add(talkCommand)
-                .add(radioCommand).add(nextStationCommand).add(saveStationCommand).build()
+                .add(radioCommand).add(nextStationCommand).add(saveStationCommand)
+                .add(SessionCommand(CarActions.PLAY_NEXT, Bundle.EMPTY)).add(SessionCommand(CarActions.ADD_TO_QUEUE, Bundle.EMPTY)).build()
             // Android Auto connected: the DJ's "Where" is now the car, and its button goes on the car's screen (see layout)
             if (isCar(session, controller)) main.post { countCars(); refreshLayout(force = true) }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).setCustomLayout(layout()).build()
@@ -151,6 +158,8 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             val app = App.of(this@PlaybackService)
+            if (customCommand.customAction == CarActions.PLAY_NEXT || customCommand.customAction == CarActions.ADD_TO_QUEUE)
+                return rowAction(customCommand.customAction, args.getString(ACTION_KEY + "MEDIA_ITEM_ID") ?: customCommand.customExtras.getString(ACTION_KEY + "MEDIA_ITEM_ID").orEmpty())
             // the player's own thread is the main thread, where this runs
             // a button that can't do its job says so on the car's screen instead of doing nothing (owner, 25 Nov: "…")
             val ok = try {
@@ -165,7 +174,7 @@ class PlaybackService : MediaLibraryService() {
                     // the song plays on and a mix of its artist follows it (owner, 13 Dec, queue 1d0)
                     CMD_RADIO -> app.player.current?.takeIf { !com.ipodemu.library.LiveRadio.isLive(it) }?.let { t ->
                         app.player.carNote("Starting radio from “${t.title}”…")
-                        cars.slow.execute { CarRadio.startFrom(app, t) }; true
+                        cars.radio.execute { CarRadio.startFrom(app, t) }; true
                     } ?: if (app.player.current?.let { com.ipodemu.library.LiveRadio.isLive(it) } == true) {
                         // on a live station the Radio button moves on to the next station, rather than a note the car barely shows (owner, 14 Dec: "…")
                         app.player.carNote("Next station…"); app.player.next(); true
@@ -188,12 +197,14 @@ class PlaybackService : MediaLibraryService() {
             Futures.immediateFuture(LibraryResult.ofItem(nodeItem(BrowseNode(BrowseTree.ROOT, "FLACie", null, browsable = true, playable = false, artKey = null)), rootParams()))
 
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            async {
+            // the tabs themselves are always the same four: never behind anything
+            if (parentId == BrowseTree.ROOT) Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(BrowseTree.page(BrowseTree.root(), page, pageSize).map(::nodeItem)), params))
+            else async(needsLibrary = true) {
                 val app = App.of(this@PlaybackService); val t0 = android.os.SystemClock.elapsedRealtime()
                 // the car keeps its first answer (telling it to look again did not refresh an open playlist): wait for the library rather than answer "No items"
-                if (parentId != BrowseTree.ROOT) CoverWait.until({ app.library.loaded }, 20_000)
+                CoverWait.until({ app.library.loaded }, 20_000)
                 val all = cars.all(parentId) { BrowseTree.all(parentId, AppBrowseSource(app)) }
-                val nodes = BrowseTree.page(all, page, pageSize)
+                val nodes = BrowseTree.answer(parentId, all, page, pageSize)
                 cars.gave(parentId, all)
                 opened.add(parentId)
                 // the covers of this page are fetched in the background, so the next look finds them
@@ -218,16 +229,18 @@ class PlaybackService : MediaLibraryService() {
 
         // the car waits for "results ready" before it asks for them: without it the search spun for ever
         override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> =
-            async {
+            async(needsLibrary = true) {
                 val app = App.of(this@PlaybackService)
                 CoverWait.until({ app.library.loaded }, 20_000)
-                val n = BrowseTree.searchNodes(query, 0, BrowseTree.MAX_PAGE, AppBrowseSource(app)).size
+                val n = found(app, query).size
                 session.notifySearchResultChanged(browser, query, n, params)
                 LibraryResult.ofVoid()
             }
 
         override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            async { LibraryResult.ofItemList(ImmutableList.copyOf(BrowseTree.searchNodes(query, page, pageSize, AppBrowseSource(App.of(this@PlaybackService))).map(::nodeItem)), params) }
+            async(needsLibrary = true) { LibraryResult.ofItemList(ImmutableList.copyOf(BrowseTree.answer("search:" + query.trim(), found(App.of(this@PlaybackService), query), page, pageSize).map(::nodeItem)), params) }
+        /** The search is done once: it used to be done again, the web's part too, for the answer itself. */
+        private fun found(app: App, query: String) = cars.all("search:" + query.trim()) { BrowseTree.searchAll(query, AppBrowseSource(app)) }
 
         /** A request to play something: a browse id (handled by the player, see PlayerController.sessionPlayer) or a voice request ("play X"), which becomes the first matching song. */
         /** Play pressed on the car's (or a Bluetooth stereo's) FLACie card before anything was picked: the queue of last time carries on. The card's
@@ -238,10 +251,13 @@ class PlaybackService : MediaLibraryService() {
             else Futures.immediateFailedFuture(UnsupportedOperationException("nothing to carry on with"))
 
         override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            async {
-                val src = AppBrowseSource(App.of(this@PlaybackService))
+            async(needsLibrary = mediaItems.any { it.mediaId.isEmpty() }) {
+                val app = App.of(this@PlaybackService); val src = AppBrowseSource(app)
                 val out = mediaItems.map { item ->
                     val q = item.requestMetadata.searchQuery
+                    // "play music on FLACie", with no words of what: something plays (Android asks this of every app); nothing did
+                    if (item.mediaId.isEmpty() && q != null && q.isBlank()) return@map item.buildUpon().setMediaId(if (app.player.hasSavedQueue()) BrowseTree.RESUME else BrowseTree.SHUFFLE).build()
+                    if (item.mediaId.isEmpty() && !q.isNullOrBlank() && !app.player.djAvailable) CoverWait.until({ app.library.loaded }, 20_000)
                     if (item.mediaId.isEmpty() && !q.isNullOrBlank() && App.of(this@PlaybackService).player.djAvailable) item.buildUpon().setMediaId(BrowseTree.askId(q)).build()
                     else if (item.mediaId.isEmpty() && !q.isNullOrBlank()) {
                         val first = BrowseTree.searchPlay(q, src)?.let { r -> r.tracks[r.index] }
@@ -250,6 +266,21 @@ class PlaybackService : MediaLibraryService() {
                 }
                 MediaSession.MediaItemsWithStartPosition(out, startIndex, startPositionMs)
             }
+    }
+
+    /** Play next or Add to queue on a song's row in the car. */
+    private fun rowAction(action: String, mediaId: String): ListenableFuture<SessionResult> {
+        val app = App.of(this); val f = SettableFuture.create<SessionResult>()
+        cars.answers.execute {
+            val t = try { BrowseTree.songOf(mediaId, AppBrowseSource(app)) } catch (_: Exception) { null }
+            main.post {
+                val ok = try { if (t == null) false else { if (action == CarActions.PLAY_NEXT) app.player.addNext(t) else app.player.addToQueue(t); true } } catch (e: Exception) {
+                    Diag.add("error", "car row ${action.substringAfterLast('.')}: ${e.message ?: e.javaClass.simpleName}"); false }
+                f.set(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_UNKNOWN,
+                    Bundle().apply { putString(ACTION_KEY + "RESULT_MESSAGE", CarActions.rowActionSaid(action, t?.title?.takeIf { ok })) }))
+            }
+        }
+        return f
     }
 
     override fun onCreate() {
@@ -274,6 +305,8 @@ class PlaybackService : MediaLibraryService() {
         // only the phone's screens used to load the library: a car that woke FLACie on its own had nothing to show. It loads here too (a second start while
         // it is loading does nothing)
         app.library.start()
+        // a station list that came after the car was answered
+        CarRadio.onNews = { main.post { if (BrowseTree.RADIO in opened) session?.notifyChildrenChanged(BrowseTree.RADIO, BrowseTree.MAX_PAGE, null) } }
         val revs = scope.launch { androidx.compose.runtime.snapshotFlow { app.userData.rev }.collect { listsChanged() } }
         val unPlayer = unobserve
         unobserve = { unPlayer?.invoke(); unLib(); revs.cancel() }
@@ -287,14 +320,17 @@ class PlaybackService : MediaLibraryService() {
         val s = session ?: return@Runnable
         val src = AppBrowseSource(App.of(this))
         // the tabs, and every list the car has opened: a playlist opened while the library was still loading showed "No items" and kept it
-        val ids = (BrowseTree.LIVE + opened.toList().takeLast(60)).distinct()
+        // (not a list nobody has opened: with no car at all, every heart and every song started had the whole library's lists made again. Not Radio either: it isn't
+        // from the library, and it says so itself when its lists have changed)
+        cars.telling()
+        val ids = synchronized(opened) { opened.toList() }.filter { it != BrowseTree.RADIO }.takeLast(60)
         cars.slow.execute { for (id in ids) {
             val all = try { cars.all(id) { BrowseTree.all(id, src) } } catch (_: Exception) { continue }
             // only what really changed: a heart used to send the car back to every list it had ever opened
             if (cars.differs(id, all)) { android.util.Log.d("FLACieCar", "changed $id"); s.notifyChildrenChanged(id, all.size.coerceAtMost(BrowseTree.MAX_PAGE), null) }
         } }
     }
-    private fun listsChanged() { cars.changed(); main.removeCallbacks(tellCar); main.postDelayed(tellCar, 1000) }
+    private fun listsChanged() { cars.changed(); main.removeCallbacks(tellCar); main.postDelayed(tellCar, cars.tellIn()) }
 
     /**
      * Android Auto on the phone (or a car's own Android), by Media3's checks and by its package (the car connects through the older browser API).
@@ -384,7 +420,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         unobserve?.invoke(); unobserve = null
-        main.removeCallbacks(tellCar); scope.cancel()
+        main.removeCallbacks(tellCar); scope.cancel(); CarRadio.onNews = null
         App.of(this).player.let { it.carControllers = 0; it.djRelease() }
         if (micWarm) { micWarm = false; com.ipodemu.player.MicSpeech.disarm() }
         session?.release()
@@ -413,6 +449,10 @@ class PlaybackService : MediaLibraryService() {
         private const val STYLE_SINGLE = "android.media.browse.CONTENT_STYLE_SINGLE_ITEM_HINT"
         private const val STYLE_LIST = 1; private const val STYLE_GRID = 2
         private const val SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
+        // Android Auto's custom browse actions (androidx.media3.session.legacy.MediaConstants)
+        private const val ROOT_ACTIONS = "androidx.media.utils.extras.CUSTOM_BROWSER_ACTION_ROOT_LIST"
+        private const val ROW_ACTIONS = "androidx.media.utils.extras.CUSTOM_BROWSER_ACTION_ID_LIST"
+        private const val ACTION_KEY = "androidx.media.utils.extras.KEY_CUSTOM_BROWSER_ACTION_"
         private const val DOWNLOAD_STATUS = "android.media.extra.DOWNLOAD_STATUS"
     }
 }

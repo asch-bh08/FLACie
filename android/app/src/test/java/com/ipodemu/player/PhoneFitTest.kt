@@ -112,8 +112,12 @@ class PhoneFitTest {
         assertEquals(180f, DetailFit.coverCap(320f, 568f, 340f))
         assertEquals(274.5f, DetailFit.coverCap(412f, 915f), .1f)
         assertEquals(300f, DetailFit.coverCap(768f, 1024f))
-        for ((w, h) in listOf(568f to 320f, 640f to 360f, 915f to 412f)) assertTrue(DetailFit.coverCap(w, h) <= h * .45f + .5f)
-        assertTrue(DetailFit.coverCap(568f, 280f) >= 140f)
+        for ((w, h) in listOf(640f to 360f, 915f to 412f)) {
+            // the bar over the page (72 dp), 16 around and between, the name on one line, the artist, and Play whole
+            assertTrue("$w x $h", 72f + 16f + DetailFit.coverCap(w, h) + 16f + 50f + 4f + 22f + 16f + 56f <= h)
+        }
+        assertEquals(88f, DetailFit.coverCap(568f, 280f))
+        assertEquals(300f, DetailFit.coverCap(1280f, 800f))
     }
 
     @Test fun detailTwoPanesOnLandscapePhonesWithTheRail() {

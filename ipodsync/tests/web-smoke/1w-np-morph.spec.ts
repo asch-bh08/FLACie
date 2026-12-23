@@ -1,4 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
+
+/** The fold as it starts, set to its end by hand and measured there: on a busy PC no frame need be drawn in its 360 ms, and a test that looked frame by frame saw nothing (23 Dec). */
+const catchFold = (page: Page) => page.evaluate(() => {
+  const own = Element.prototype.animate; (window as any).fold = null;
+  window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 0);   // (the fold starts a frame after the press: here at once, drawn or not)
+  Element.prototype.animate = function (...a) {
+    const x = own.apply(this, a);
+    if (this.matches('.np') && document.documentElement.classList.contains('np-into')) {
+      x.pause(); x.currentTime = 359;
+      const r = this.getBoundingClientRect(), c = [...this.querySelectorAll('.np-cover')].map((e) => e.getBoundingClientRect().height).filter((v) => v > 0);
+      (window as any).fold = { y: r.top + r.height / 2, h: r.height, cover: Math.min(...c) };
+    }
+    return x;
+  };
+});
+const fold = async (page: Page) => { await expect.poll(() => page.evaluate(() => (window as any).fold), { message: 'the player folds as it closes' }).not.toBeNull(); return page.evaluate(() => (window as any).fold as { y: number; h: number; cover: number }); };
 
 // Now Playing folds back into the bar as it closes, the opening backwards (owner, 16 Dec, pick C: Morph)
 for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
@@ -19,22 +35,11 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.locator('.np').getByRole('button', { name: 'Pause' }).first().click();   // the test songs last 3 s: a new one would swap the cover as it flies
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `test-results/morph-${name}-open.png` });
-    // watched from inside the page: what plays as it closes, and how small the cover gets
-    const seen = page.evaluate(() => new Promise<{ anim: string; w: number }>((res) => {
-      let anim = '', least = 9999; const t0 = performance.now();
-      const look = () => {
-        const np = document.querySelector('.np.closing');
-        if (np) { if (document.documentElement.classList.contains('np-into')) anim = 'fold'; const fold = np.getAnimations().find((x) => !(x instanceof CSSAnimation)); if (fold) { fold.pause(); fold.currentTime = 359; } const c = np.querySelector('.np-cover'); if (c) { const r = c.getBoundingClientRect(); if (r.height) least = Math.min(least, r.height); } }
-        if (performance.now() - t0 > 1500) res({ anim, w: least }); else requestAnimationFrame(look);
-      };
-      look();
-    }));
+    await catchFold(page);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(220);
     await page.screenshot({ path: `test-results/morph-${name}-mid.png` });
-    const s = await seen;
-    expect(s.anim).toBe('fold');
-    expect(s.w).toBeLessThan(160);   // (from 461 on a PC, 303 on a phone; the fold is set to its end by hand, as a busy PC draws only a few frames)
+    expect((await fold(page)).cover).toBeLessThan(160);   // (from 461 on a PC, 303 on a phone)
     await expect(page.locator('.np.ls')).toHaveCount(0);
     // and the bar opens it again at the first press
     await bar.click();
@@ -62,17 +67,9 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     const c = (await chip.boundingBox())!;
     await chip.click();
     await expect(page.locator('.np.ls')).toBeVisible(); await page.waitForTimeout(1300);
-    const end = await page.evaluate(async () => {
-      (document.querySelector('.np [aria-label="Close Now Playing"]') as HTMLElement).click();
-      let last: any = null; const t0 = performance.now();
-      while (performance.now() - t0 < 2500) {
-        await new Promise((r) => requestAnimationFrame(r));
-        const np = document.querySelector('.np.closing'); if (!np) { if (last) break; continue; }
-        const fold = np.getAnimations().find((x) => !(x instanceof CSSAnimation)); if (!fold) continue;   // set to its end by hand: a busy PC draws only a few frames
-        fold.pause(); fold.currentTime = 359; const r = np.getBoundingClientRect(); return { y: r.top + r.height / 2, h: r.height };
-      }
-      return last;
-    });
+    await catchFold(page);
+    await page.locator('.np [aria-label="Close Now Playing"]').first().evaluate((e) => (e as HTMLElement).click());
+    const end = await fold(page);
     expect(end.h).toBeLessThan(h / 3);
     expect(Math.abs(end.y - c.y - c.height / 2)).toBeLessThan(h / 5);
   });

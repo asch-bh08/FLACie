@@ -67,7 +67,7 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
    out between its sections (a tall phone, a tablet, a PC) */
 /* (28 Nov: sharing the room out left gaps that looked like something failed to load: the page reads top down now, as the phone's) */
 .lib-home { min-height: calc(100dvh - var(--top, 64px) - var(--tabs, 0px) - 40px); justify-content: flex-start; }
-.lib-empty-line { margin: 0; color: var(--dim); font-size: 14px; }   /* (the frame took the title out of the page: the room is shared above, between and below) */
+.lib-empty-line { margin: 0; color: var(--dim); font-size: var(--k-type-meta); }   /* (the frame took the title out of the page: the room is shared above, between and below) */
 
 /* 3d2 (owner, 19-20 Dec: "…"): a playlist someone shared with you by name
    wears a "Shared" tag on its cover's corner, on the Library shelf and the Playlists page, readable over any cover */
@@ -76,3 +76,46 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
   background: color-mix(in srgb, var(--bg, #000) 72%, transparent); backdrop-filter: blur(6px); pointer-events: none; }
 .lib-shared .k-section, .pl-shared-head .k-section { display: inline-flex; align-items: center; gap: 8px; }
 .pl-shared-head { margin-top: 18px; }
+
+/* ---- 4a3 (23 Dec, the pick between K and O): covers where the music is. Liked songs leads as a box of its own covers, as high as the two rows of boxes beside it;
+   no row of boxes is half empty; the first playlist is as high as the two rows of smaller ones beside it, its name on it. */
+.lib-top { display: grid; gap: 10px; }
+.lib-pic { flex: none; width: 48px; height: 48px; }
+.lib-pic .cover, .lib-pic .cover img { width: 100%; height: 100%; border-radius: 12px; }
+.lib-pic.round .cover, .lib-pic.round .cover img { border-radius: 50%; }
+.lib-liked { position: relative; overflow: hidden; align-items: flex-end; min-height: 124px; padding: 14px; isolation: isolate; }
+.lib-liked.bare { align-items: center; min-height: var(--k-row); background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 30%, var(--k-glass)), var(--k-glass)); }
+.lib-liked-covers { position: absolute; inset: 0; z-index: -1; display: flex; }
+.lib-liked-covers::after { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(to top, color-mix(in srgb, #0b0d0e 88%, transparent), color-mix(in srgb, #0b0d0e 62%, transparent) 44%, transparent 88%); }
+.lib-liked-covers .cover { flex: 1 1 0; min-width: 0; width: auto; height: 100%; border-radius: 0; box-shadow: none; }
+.lib-liked-covers .cover img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; transition: transform .5s; }
+.lib-liked:not(.bare) { color: #f6f1ea; } .lib-liked:not(.bare) small { color: #e9e2d8; }
+.lib-liked .lib-glyph { background: var(--accent); color: var(--accent-fg, #1a120c); }
+.lib-home .lib-liked .lib-tile-text b { font: 400 26px/1.1 var(--serif); }
+.lib-tiles.lib-yours.five > :last-child { grid-column: 1 / -1; }
+.lib-cover-pic { position: relative; display: block; }
+.lib-mosaic { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; overflow: hidden; border-radius: 16px; }
+.lib-mosaic .cover.square, .lib-mosaic .cover.square img { width: 100%; border-radius: 0 !important; box-shadow: none; }
+.lib-cover-text { display: block; } .lib-cover-text > * { display: block; }
+.lib-covers.lead { --s: 86px; --big: calc(2 * var(--s) + 100px); --lead: 204px; grid-template: auto auto / minmax(var(--lead), 1fr); grid-auto-columns: var(--s); gap: 12px; align-items: start; }   /* (as high as two of the small ones with their words; with few playlists it takes the room they leave, so the row ends where the page does) */
+.lib-covers .lib-cover .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }   /* (a very long name took six lines and pushed the page down; its page says it whole) */
+.lib-covers.lead > :first-child { grid-row: 1 / 3; box-sizing: border-box; width: 100%; min-height: var(--big); align-self: stretch; margin: 0; padding: 0; position: relative; border-radius: 18px; overflow: hidden; }
+.lib-covers.lead > :first-child .lib-cover-pic { height: 100%; } .lib-covers.lead > :first-child :is(.lib-mosaic, .lib-cover-pic > .cover) { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 18px; }
+.lib-covers.lead > :first-child .lib-mosaic { grid-template-rows: 1fr 1fr; } .lib-covers.lead > :first-child .cover { height: 100%; aspect-ratio: auto; min-height: 0; } .lib-covers.lead > :first-child .cover img { height: 100%; object-fit: cover; }
+.lib-covers.lead > :first-child .lib-cover-text { position: absolute; z-index: 1; inset: auto 0 0; padding: 46px 14px 12px; background: linear-gradient(to top, #0b0d0ee0, #0b0d0e99 55%, transparent); color: #f6f1ea; }
+.lib-covers.lead > :first-child .card-title { font: 400 24px/1.1 var(--serif); color: inherit; margin: 0 0 2px; } .lib-covers.lead > :first-child .card-sub { color: #e9e2d8; }
+.lib-more { display: grid; gap: 22px; }
+.lib-sources { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+@media (hover: hover) { .lib-liked:hover .cover img { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .lib-liked-covers .cover img { transition: none; } .lib-liked:hover .cover img { transform: none; } }
+@media (min-width: 761px) {
+  .lib-covers.lead { --s: 108px; --lead: var(--big); gap: 14px; } .lib-covers.lead > :first-child .card-title { font-size: 28px; }
+  .lib-tiles.lib-yours { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lib-tiles.lib-yours.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .lib-yours.five > * { grid-column: span 2; } .lib-tiles.lib-yours.five > :nth-last-child(-n+2) { grid-column: span 3; }
+}
+@media (min-width: 1000px) { .lib-more { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 28px; align-items: start; } .lib-more .lib-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1280px) {
+  .lib-top { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .lib-liked { min-height: 0; } .lib-home .lib-liked .lib-tile-text b { font-size: 32px; }
+  .lib-tiles.lib-yours { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1600px) and (min-height: 900px) { .lib-pic { width: 60px; height: 60px; } .lib-covers.lead { --s: 140px; } }

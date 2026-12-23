@@ -1,13 +1,16 @@
 package com.ipodemu.player
 
+import com.ipodemu.player.DeviceState.IDLE
+import com.ipodemu.player.DeviceState.OFF
+import com.ipodemu.player.DeviceState.PAUSED
+import com.ipodemu.player.DeviceState.PLAYING
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Which device is on top of the Devices page until one is picked (4e2), the same as the web's (WhereStoreTests). */
+/** Devices, one big device on top (4d0, 23 Dec): which one stands there until one is picked. The web: 1z-devices.spec.ts. */
 class DevicesOrderTest {
-    private fun top(all: String): String = DevicesOrder.top(all.split(" ").map { it.split(":") }, { it[0] == "self" }, { it[1] == "play" }, { it[1] != "idle" })[0]
-    @Test fun whatPlaysIsOnTopThisPhoneFirst() {
-        assertEquals("self", top("self:play a:play")); assertEquals("c", top("self:idle a:idle b:song c:play")); assertEquals("a", top("self:song a:play"))
-        assertEquals("self", top("self:song a:song")); assertEquals("a", top("self:idle a:song")); assertEquals("self", top("self:idle a:idle"))
-    }
+    @Test fun thisPhoneWhenItHasASong() { assertEquals(0, DevicesOrder.onTop(listOf(PLAYING, PLAYING))); assertEquals(0, DevicesOrder.onTop(listOf(PAUSED, PLAYING))) }
+    @Test fun elseTheOneThatPlays() = assertEquals(2, DevicesOrder.onTop(listOf(IDLE, PAUSED, PLAYING, OFF)))
+    @Test fun elseAPausedOne() = assertEquals(1, DevicesOrder.onTop(listOf(IDLE, PAUSED, IDLE)))
+    @Test fun elseThisPhone() { assertEquals(0, DevicesOrder.onTop(listOf(IDLE, IDLE, OFF))); assertEquals(0, DevicesOrder.onTop(listOf(IDLE))) }
 }

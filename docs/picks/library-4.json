@@ -1,0 +1,68 @@
+{
+ "id": "library-4",
+ "item": "4a3",
+ "title": "The Library page: the ten earlier ones",
+ "question": "All ten from before, as they were. Like one better than the five new ones? Pick it here; one answer in either pick is enough.",
+ "options": [
+  {
+   "key": "F",
+   "name": "Today’s page, in order",
+   "what": "Full covers: playlists. Small preview: Liked, Recently played, New songs and Mixes, in today’s cards with real covers for the icon. Only words: Artists, Albums, Songs, Genres.",
+   "mockup": "docs/mockups/library-2/f.html"
+  },
+  {
+   "key": "G",
+   "name": "The wall plus an All page",
+   "what": "The words on top from the first round’s A stay. All shows full covers for playlists, one line of small covers for Liked, Albums and Artists, and only words for the rest.",
+   "mockup": "docs/mockups/library-2/g.html"
+  },
+  {
+   "key": "H",
+   "name": "Boxes by weight",
+   "what": "Today’s boxes, but sized by what matters: one big box with playlist covers, four middle ones with a preview, four small ones with only a name and a number.",
+   "mockup": "docs/mockups/library-2/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Wall and side column",
+   "what": "Playlists as a wall. Beside it on a PC, below it on the phone: Liked, your last three songs and small previews. Artists, Albums, Songs and Genres are only words.",
+   "mockup": "docs/mockups/library-2/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Covers, then one list",
+   "what": "One row of extra big playlist covers to swipe. Under it one calm list: the top four lines show a preview at the end, the last four are only words.",
+   "mockup": "docs/mockups/library-2/j.html"
+  },
+  {
+   "key": "A",
+   "name": "One wall of covers",
+   "what": "Playlists fill the page as big covers. The words on top swap the wall for albums, artists, songs or genres, so there is hardly any scrolling.",
+   "mockup": "docs/mockups/library/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Every part its own shape",
+   "what": "One page to scroll: playlists as big covers with one in front, liked songs as a red band, new albums as spines in a crate, artists as circles, radio as a tuning dial.",
+   "mockup": "docs/mockups/library/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The record stand",
+   "what": "One big cover at a time with its songs right under it. Swipe to the next one; on a PC the covers stand left and the songs right. You never leave the page.",
+   "mockup": "docs/mockups/library/c.html"
+  },
+  {
+   "key": "D",
+   "name": "The mosaic",
+   "what": "Everything you have on one wall, no headings. Big squares are playlists, small ones albums, circles artists. On the phone, Radio and Import are two bright tiles in it.",
+   "mockup": "docs/mockups/library/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Big words",
+   "what": "The calmest one: a short list of large words. Tap one and its covers open right under it; playlists are open when you arrive.",
+   "mockup": "docs/mockups/library/e.html"
+  }
+ ]
+}

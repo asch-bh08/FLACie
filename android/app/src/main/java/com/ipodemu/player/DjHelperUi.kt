@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -79,12 +81,21 @@ class LatestAsk {
 }
 
 /** Where each button the DJ helper can point at is on the screen right now (a [helpSpot] name, the same names as the web's data-help). */
-object HelpSpots { val rects = mutableStateMapOf<String, Rect>() }
+object HelpSpots {
+    val rects = mutableStateMapOf<String, Rect>()
+    /** The button the light is on, and how often it was pressed: a press puts the light and the question box away, they lay over the menu it opened (23 Dec, 3z5). */
+    var lit: String? = null
+    var presses by androidx.compose.runtime.mutableIntStateOf(0)
+}
 
 /** Marks a button the DJ helper can light (owner, 18 Dec, 2g5), by the same name the web gives it. */
 fun Modifier.helpSpot(key: String): Modifier = composed {
     androidx.compose.runtime.DisposableEffect(key) { onDispose { HelpSpots.rects.remove(key) } }
     onGloballyPositioned { HelpSpots.rects[key] = it.boundsInWindow() }
+        .pointerInput(key) { awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial) != null && HelpSpots.lit == key) HelpSpots.presses++
+        } }
 }
 
 /** One answer of the DJ helper, as the server's /api/dj/guide gives it (FLACie.Core DjGuide: one list for the web and the phone). */
@@ -129,6 +140,9 @@ object DjSpot {
     /** Room left at the end of a long page so its last rows scroll clear of the DJ helper button (3n2: it covered Settings' "Fetch ahead" switch
      *  and the Devices words): the button's 52 dp and its gap. */
     const val CLEAR_DP = 76
+
+    /** Search was held (4d1): the question box opens, also while the button is hidden or off. */
+    var asked by androidx.compose.runtime.mutableStateOf(false)
 
     // ---- quiet, moved or hidden (3s6, 22 Dec, mockup B; the web's flacie.djBtn) ----
     /** Changes when a choice about the button does, so what draws it reads it again. */
@@ -188,13 +202,23 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     LaunchedEffect(touched, open, menu) { quiet = false; if (!open && !menu) { delay(2500); quiet = true } }
     LaunchedEffect(DjSpot.scrolledAt) { if (DjSpot.scrolledAt > 0L && !open && !menu) quiet = true }
     val awake by animateFloatAsState(if (quiet) 0f else 1f, if (Tweaks.motion) tween(320, easing = OutEase) else androidx.compose.animation.core.snap(), label = "dj")
-    androidx.activity.compose.BackHandler(menu) { menu = false }
+    val field = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(DjSpot.asked) {
+        if (!DjSpot.asked) return@LaunchedEffect
+        menu = false; tip = false; open = true
+        delay(120); try { field.requestFocus() } catch (_: Exception) { }
+        DjSpot.asked = false
+    }
+    // Back closes what is open, it does not leave the page under it (4d1)
+    androidx.activity.compose.BackHandler(open || menu) { menu = false; if (open) { open = false; answer = null; doIt = null; spot = null; target = null; label = null } }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val where = nav.top to nav.nowPlaying
     var shownAt by remember { mutableStateOf<Any?>(null) }
     // the light goes when the page changes under it (the button it showed was pressed, or Back)
     LaunchedEffect(where) { if (shownAt != null && shownAt != where) { spot = null; target = null; label = null; shownAt = null } }
+    LaunchedEffect(HelpSpots.presses) { if (HelpSpots.lit != null) { open = false; answer = null; doIt = null; spot = null; target = null; label = null; shownAt = null } }
     LaunchedEffect(spot) {
+        HelpSpots.lit = spot
         val k = spot ?: return@LaunchedEffect
         var r: Rect? = null
         for (i in 0 until 30) { r = HelpSpots.rects[k]; if (r != null) break; delay(100) }
@@ -261,14 +285,14 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         if ((shown && !nav.nowPlaying) || open) Column(Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = if (barUp) 168.dp else 92.dp), horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tip && !open && !menu) Column(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 KitTxt("This is your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))
-                KitTxt("Ask it how to do anything in FLACie. Hold it to move or hide it.", KitStyle.SMALL, ipod = 14f, color = Color(0xFF17171E), maxLines = 4)
+                KitTxt("Ask it how to do anything in FLACie. Hold it to move or hide it. Holding Search opens it too.", KitStyle.SMALL, ipod = 14f, color = Color(0xFF17171E), maxLines = 5)
             }
             if (menu) Column(Modifier.widthIn(max = 280.dp).fillMaxWidth(.8f).clip(RoundedCornerShape(18.dp)).background(Color(0xF517171E)).border(1.dp, Kit.glassRim, RoundedCornerShape(18.dp)).padding(14.dp)) {
                 SerifTitle("Your DJ", Modifier.padding(start = 10.dp, bottom = 6.dp), size = 24f, maxLines = 1, italicWords = 1)
-                DjOption("Hide it for now") { menu = false; DjSpot.hideToday(app.prefs); app.ui.say("DJ hidden until tomorrow", "Undo") { DjSpot.turn(app.prefs, true) } }
+                DjOption("Hide it for now") { menu = false; DjSpot.hideToday(app.prefs); app.ui.say("DJ hidden until tomorrow. Hold Search to ask it", "Undo") { DjSpot.turn(app.prefs, true) } }
                 DjOption("Move it to the other side") { menu = false; DjSpot.otherSide(app.prefs) }
                 DjOption("What can it do?") { asked.drop(); menu = false; open = true; answer = GuideAnswer("It finds any page or button, changes small settings, and talks between songs.", null, null, null, null) }
-                DjOption("Turn it off") { menu = false; DjSpot.turn(app.prefs, false); app.ui.say("DJ off. It is in Settings", "Undo") { DjSpot.turn(app.prefs, true) } }
+                DjOption("Turn it off") { menu = false; DjSpot.turn(app.prefs, false); app.ui.say("DJ button off. Hold Search to ask it, or turn it on in Settings", "Undo") { DjSpot.turn(app.prefs, true) } }
             }
             if (open) Column(
                 Modifier.widthIn(max = 340.dp).fillMaxWidth(.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xF517171E)).border(1.dp, Kit.glassRim, RoundedCornerShape(18.dp)).padding(14.dp),
@@ -277,7 +301,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x66000000)).border(1.dp, Kit.glassRim, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                         if (q.isEmpty()) KitTxt("How do I…", KitStyle.SMALL, ipod = 15f, color = sc.onBgDim)
-                        BasicTextField(q, { q = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Ask the DJ how to do something" }, singleLine = true,
+                        BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(field).semantics { contentDescription = "Ask the DJ how to do something" }, singleLine = true,
                             textStyle = TextStyle(fontFamily = DesignFonts.sans, color = sc.onBg, fontSize = 15.sp), cursorBrush = SolidColor(sc.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { ask() }))
                     }

@@ -44,8 +44,9 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     }
     await live(page, url);
     const hero = page.locator('.pl-hero');
-    const art = hero.locator('.pl-mosaic');
-    await expect(art).toBeVisible({ timeout: 20_000 });
+    // on a wide window the four covers lie across the whole top instead of in the square beside the name (4a5, its own spec measures them)
+    const across = w >= 1100;
+    await expect(across ? page.locator('.pg-band') : hero.locator('.pl-mosaic')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1200);
     await page.mouse.move(2, 2);
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
@@ -54,16 +55,20 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
       const side = w >= 1100 ? 192 : w > 760 ? 176 : w > 340 ? 112 : 96;
       expect(Math.abs(a.width - side)).toBeLessThanOrEqual(1); expect(Math.abs(a.height - side)).toBeLessThanOrEqual(1);
       expect(t.x).toBeGreaterThanOrEqual(a.x + a.width + 8);
-      expect(t.y).toBeGreaterThanOrEqual(a.y - 1); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);
+      // a wide window's big name, its lines and the big Play are a little taller than the cover and stand on its middle (4a4)
+      const over = across ? 9 : 1;
+      expect(t.y).toBeGreaterThanOrEqual(a.y - over); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);
       if (w < 760) { expect(play.y).toBeGreaterThanOrEqual(a.y + a.height); expect(play.x).toBeGreaterThan(more.x + more.width); expect(play.x + play.width).toBeGreaterThan(w - 24); }
-      else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + 1); }
+      else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + over); }
+      expect(play.width).toBeGreaterThan(w <= 340 ? 100 : w < 760 ? 150 : 180);   // a long Play with its word, where the room was empty (4a6, 23 Dec)
+      expect(await page.locator(`${head} .pb-word`).evaluate((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline')).toBe(true);
       expect(Math.abs(play.y + play.height / 2 - more.y - more.height / 2)).toBeLessThanOrEqual(1);   // one row
       expect(list.y).toBeLessThan(w < 760 ? 300 : w >= 1100 ? 326 : 310);   // the first song on the top third of a phone; a wide PC window's cover is 16 px bigger (4d3)
       await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     };
-    await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
-    await expect(hero.locator('.pl-mosaic .cover')).toHaveCount(4);
+    if (!across) await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
+    await expect(page.locator(across ? '.pg-band .cover' : '.pl-hero .pl-mosaic .cover')).toHaveCount(4);
     // More opens inside the window
     await hero.locator('.pb-more > button').click();
     const m = await box('.pb-menu'); expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(w);

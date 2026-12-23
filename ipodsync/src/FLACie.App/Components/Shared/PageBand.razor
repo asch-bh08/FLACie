@@ -1,0 +1,19 @@
+@* The covers behind a playlist's or album's header on a wide window (4a5, page-c.css .pg-band): up to four side by side across the whole top, fading
+   down into the page; one alone fills it, soft and enlarged, behind its sharp self. Not drawn, and its pictures not asked for, on a narrow window. *@
+@if (Arts.Count > 0)
+{
+    <div class="pg-band" data-n="@Math.Min(4, Arts.Count)" aria-hidden="true">@foreach (var a in Arts.Take(4)) { <Cover @key="a" ArtKey="@a" Full="true" /> }</div>
+}
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Arts { get; set; } = [];
+    /// <summary>The covers a list is shown with: one from each of its first albums, up to four (a song's own picture where it has no album), so four songs
+    /// of one album are not the same cover four times.</summary>
+    public static List<string> Covers(IEnumerable<FLACie.Core.Track> tracks) =>
+        tracks.Where(t => t.ArtKey is not null).DistinctBy(t => t.Album.Length > 0 ? t.AlbumKey : t.ArtKey).Select(t => t.ArtKey!).Distinct().Take(4).ToList();
+    /// <summary>The header's extra classes: that it has a band, whether the sharp cover stays beside the name (one cover), and how long the name is.</summary>
+    public static string Of(int covers, string name)
+    {
+        var alone = covers == 1; var (room, line) = alone ? (22, 34) : (30, 40);   // (line: longer than this takes two lines, so the size two lines have room for)
+        return covers == 0 ? "" : $"banded {(alone ? "band-one" : "band-many")} {(name.Length > line ? "name-xl" : name.Length > room ? "name-l" : "")}".TrimEnd();
+    }
+}

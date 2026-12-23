@@ -166,6 +166,9 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         try { return File.Exists(NudgeFile(t)) && long.TryParse(File.ReadAllText(NudgeFile(t)).Trim(), out var v) ? v : 0; } catch (IOException) { return 0; }
     }
 
+    /// <summary>A song's nudge changed (its path): the mini player and Retro move their lyrics with it (3z5).</summary>
+    public event Action<string>? Nudged;
+
     public void SetNudge(Track t, long ms)
     {
         try
@@ -174,6 +177,7 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
             if (ms == 0) File.Delete(NudgeFile(t)); else File.WriteAllText(NudgeFile(t), Math.Clamp(ms, -LyricsTiming.NudgeMaxMs, LyricsTiming.NudgeMaxMs).ToString());
         }
         catch (IOException) { }
+        Nudged?.Invoke(t.Path);
     }
 
     string NudgeFile(Track t) => Path.Combine(cacheDir, Key(t) + ".nudge");

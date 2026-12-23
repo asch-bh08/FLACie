@@ -13,7 +13,7 @@ async function signIn(page: Page) {
 }
 const litIndex = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.ls-lyrics li')].findIndex((li) => li.classList.contains('cur')));
 async function openLyrics(page: Page) {
-  await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+  await page.locator('.player [aria-label="Open Now Playing"]').first().click();
   await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
   await expect(page.locator('.ls-lyrics li.cur').first()).toBeVisible({ timeout: 10_000 });
 }

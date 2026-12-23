@@ -8,17 +8,18 @@
   {
    "name": "Each opens its page and the menu closes",
    "web": "1z-account-panel.spec.ts: Radio opens its page and the panel goes",
-   "phone": null
+   "phone": "phone-bits walk 51335171450: Radio, Jam and Car mode each open and the menu closes; seen on its pictures"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "1z-account-panel.spec.ts: 320x568, 320 and 768 with 130 % text, 844x390 on its side and 2560: three whole tiles in one row, Sign out reachable; Jam and Car mode open too",
+   "phone": "phone-bits walk 51335171450: one row at 411 and 320 dp and at 320 dp with 130 % text, words whole; seen on its picture"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "seen at 390 and 1440, 22 Dec",
    "phone": "before and after pictures seen, same row as the web"
   }
- ]
+ ],
+ "done": true
 }

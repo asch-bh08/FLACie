@@ -1,0 +1,54 @@
+{
+ "parts": [
+  {
+   "name": "The picked one's buttons stand in one row under the half circle, not beside the name",
+   "web": "4a1-home-three-parts: one row, level pictures, under the half circle at nine window sizes (13 of 13 Home tests, 23 Dec 17:00); pictures home-desktop, home-1366",
+   "phone": null
+  },
+  {
+   "name": "More than two buttons there: Play next, Spin, See all, Playing now; for the song that is on Previous, Next, Open player",
+   "web": "test '4e8: the buttons under the half circle do what they say': Play next, Next, Open player, Playing now pressed and answered; Spin in 1z-home-dial-actions",
+   "phone": null
+  },
+  {
+   "name": "The other column is only the name and its songs, so more songs fit",
+   "web": "4a1-home-three-parts: the songs end level with the cards, no scroll boxes, buttons only under the half circle; picture",
+   "phone": null
+  },
+  {
+   "name": "Fits small laptops, wide windows and two columns",
+   "web": "4a1-home-three-parts at 2560, 1920, 1500, 1440, 1366, 1280, 1100, 1024 and 768 wide",
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "4a1-home-hard: very long names at eight sizes, white, black and loud covers, a cover that fails; 4a1-home-three-parts: an empty playlist's buttons are off; no Shuffle on live radio",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "4a1-home-hard at 320, 390, 840 to 2560; under 761 px the row beside the name stays",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "1z-home-speed: best 574 ms, the shared branch's 572 ms, same PC, 23 Dec",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Spotify on a PC, its community pages read 23 Dec: queueing from Home is a right click, a Play next button only a wish there; here it is one press under the pick. Behind: nothing found",
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "Play next, and for the song that is on Previous, Next and Open player; Spin for an account without playlists (was hidden); no Shuffle on live radio",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "Sonnet helper, eight findings: Shuffle on live radio, the two-line word, the name column and Album fixed; Spin on the phone is two taps on purpose (4b1); headset over Shuffle at 320: account 2",
+   "phone": null
+  }
+ ]
+}

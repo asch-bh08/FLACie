@@ -440,9 +440,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val sc = LocalScheme.current
-    val pos by rememberPosition(app.player, snap.playing)
-    val dur = app.player.durationMs
-    val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    // read only where the ring is drawn: read here, the whole bar was composed again four times a second while a song played, also under a finger (3f5)
+    val pos = rememberPosition(app.player, snap.playing)
     // on a short screen the bar is slimmer and sits closer to the bottom: it took a fifth of the 360 dp RG Rotate
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
     // design I (the web's bar-phone): the bar is tinted with the cover's tone, the title is serif with its last word in italics, a mono
@@ -491,7 +490,9 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     at.value = zero; carried = false
                 } }
                 detectDragGestures(
-                    onDragStart = { flight[0]?.cancel(); vt.resetTracking(); total = zero; where = zero; live = false; far = false; if (!carried) grab.floatValue = it.x },
+                    onDragStart = { flight[0]?.cancel(); vt.resetTracking(); total = zero; where = zero; live = false; far = false; if (!carried) grab.floatValue = it.x
+                        // the chip is built now, while the bar still stands still: built as it began to move, the first frame under the finger came late (3f5)
+                        carried = true },
                     onDragEnd = {
                         val v = vt.calculateVelocity(); val o = at.value
                         if (live && BarDrag.away(o.x, o.y, v.x, v.y, barW, density)) {
@@ -514,7 +515,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     onDragCancel = { home() },
                 ) { ch, d ->
                     total += d
-                    if (!live && BarDrag.deliberate(total.x, total.y, density)) { live = true; carried = true }
+                    if (!live && BarDrag.deliberate(total.x, total.y, density)) live = true
                     if (!live) return@detectDragGestures
                     // (its own place moves with the finger, so the speed is measured from how far it has come, not from where the finger is on it)
                     ch.consume(); where += d; vt.addPosition(ch.uptimeMillis, where)
@@ -539,6 +540,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 val ring = MiniRing.path(on.width, on.height, 1.5.dp.toPx(), 18.dp.toPx() - 1.5.dp.toPx())
                 if (on.left != 0f || on.top != 0f) ring.translate(on.topLeft)
                 drawPath(ring, Color(cols.toneFg).copy(alpha = .16f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                val dur = app.player.durationMs; val frac = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f
                 if (frac > 0f) {
                     val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(ring, false) }
                     val played = androidx.compose.ui.graphics.Path().also { m.getSegment(0f, m.length * frac, it, true) }

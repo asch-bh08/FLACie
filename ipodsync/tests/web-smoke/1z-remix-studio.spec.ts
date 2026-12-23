@@ -38,6 +38,7 @@ test.describe('remix studio', () => {
     const more = page.getByRole('button', { name: /^More for / }).nth(n);
     await expect(more).toBeVisible({ timeout: 20_000 });
     await more.click();
+    await page.getByRole('menuitem', { name: 'More for this song' }).click();
     await page.getByRole('menuitem', { name: 'Make a version' }).click();
     await expect(sheet(page)).toBeVisible();
   };

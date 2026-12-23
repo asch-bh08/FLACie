@@ -1,81 +1,102 @@
-/* ==== Devices in the look of Home (pick "devices" A, 23 Dec, 4e2): one device on top over its own cover, a quiet list of all of them, then where you were,
-   one list. The cover behind and the page's tint are page-c.css's .page-cover and .page-tint. The phone's DevicesUi.kt draws the same page. ==== */
+/* ==== Devices, one big device like Home (4d0, 23 Dec): the device that plays on top, its cover soft behind it, then all devices as a quiet list, the last
+   day as one list, and Jam and Car mode as two boxes. The phone's DevicesUi.kt draws the same page. Loaded after the design-i/j files, so these win. ==== */
+.dv { position: static; }
+main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the cover behind is laid out from the page's own corner: from the text's, it had a hard edge at the top and both sides */
 .dv-sec { margin: 34px 0 0; }
-.dv-h { margin: 0 0 12px; }
-.dv-h i { font-style: italic; }
-.dv-note { margin: 4px 0 10px; max-width: 60ch; color: var(--dim); font-size: var(--k-type-meta); line-height: 1.45; }
-.page-cover ~ .dv-hero { --dim: color-mix(in srgb, var(--ink) 88%, var(--bg)); }
-.dv-none { display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); color: var(--dim); }
+.dv-h { margin: 0 0 12px; font-family: var(--serif); font-weight: 400; line-height: 1; letter-spacing: 0; }
+.dv-h i, .dv-song i { font-style: italic; }
+.dv-note { margin: 6px 0 0; max-width: 56ch; color: var(--dim); font-size: var(--k-type-meta); line-height: 1.45; }
 
 /* ---- the device on top ---- */
-.dv-hero { display: grid; justify-items: center; gap: 18px; padding: 6px 0 0; text-align: center; }
-.dv-hero .dv-art, .dv-hero .cover.dv-art { width: 210px !important; height: 210px !important; border-radius: 14px; overflow: hidden; box-shadow: 0 14px 34px #0009; }
-.dv-hero .dv-art.dv-none { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); }
-.dv-hero .dv-art img { width: 100%; height: 100%; object-fit: cover; }
-.dv-words { width: 100%; max-width: 360px; min-width: 0; }
-.dv-who { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 0; font-size: 15px; overflow-wrap: anywhere; }
-.dv-state { display: inline-flex; align-items: center; gap: 7px; color: var(--dim); }
-.dv-state > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 45%, var(--bg)); }
-.dv-state.playing > i { background: #5fd38a; } .dv-state.paused > i { background: #ffc247; }
-.dv-state.off > i { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 55%, var(--bg)); }
-.dv-title { margin: 8px 0 2px; font: 400 clamp(32px, 4.2vw, 56px)/1.04 var(--serif); overflow-wrap: anywhere; }
-.dv-title i { font-style: italic; }
-.dv-artist { margin: 0; color: var(--dim); font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
-.dv-bar { margin: 14px 0 6px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 20%, transparent); overflow: hidden; }
-.dv-bar i { display: block; height: 100%; background: var(--np-accent, var(--accent)); border-radius: 2px; }
-.dv-time { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
-
-/* ---- its buttons: words first, its remote under them ---- */
+.dv-fade { --gap: max(0px, (100vw - var(--rail, 0px) - 2400px) / 2); position: absolute; z-index: -1; top: calc(-1 * var(--top, 64px)); left: calc(-1 * var(--rail, 0px) - var(--gap)); right: calc(-1 * var(--gap));
+  height: 540px; overflow: hidden; pointer-events: none; animation: dv-in .35s ease both;
+  /* faint enough that the words on it read, also over a white cover (the test measures it); fainter at the left of a wide window, where the side menu is */
+  mask-image: linear-gradient(#0000005c 45%, #00000026 75%, transparent); }
+.dv-fade .cover { width: 100% !important; height: 100% !important; max-width: none; border-radius: 0 !important; background: none; box-shadow: none !important; }
+.dv-fade .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 30%; border-radius: 0 !important; filter: blur(18px); transform: scale(1.08); }
+.dv-fade .cover-ph svg { display: none; }
+@keyframes dv-in { from { opacity: 0; } }
+.dv-hero { display: grid; gap: 18px; justify-items: center; text-align: center; padding-top: 6px; }
+.dv-art { width: min(210px, 100%); aspect-ratio: 1; }
+.dv-art .cover, .dv-art .dv-nil { width: 100% !important; height: 100% !important; border-radius: 14px; overflow: hidden; box-shadow: 0 14px 34px #0009; }
+.dv-art .cover img { width: 100%; height: 100%; object-fit: cover; }
+.dv-nil { display: grid; place-items: center; color: var(--dim); background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent) !important; }
+.dv-words { width: 100%; max-width: 340px; min-width: 0; }
+.dv-who { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 0; font-size: 15px; color: color-mix(in srgb, var(--ink) 88%, var(--bg)); }
+.dv-who b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.dv-state { white-space: nowrap; }
+.dv-dot { display: inline-block; width: 8px; height: 8px; margin: 0 7px 1px 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 45%, var(--bg)); }
+.dv-dot.playing { background: var(--k-ok, #5fd38a); }
+.dv-dot.paused { background: #ffc247; }
+.dv-dot.off { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, var(--bg)); }
+.dv-song { margin: 8px 0 2px; font-family: var(--serif); font-weight: 400; font-size: 40px; line-height: 1.02; letter-spacing: 0; overflow-wrap: break-word; }
+.dv-song.long { font-size: 28px; }
+.dv-artist { margin: 0; font-size: 15px; color: color-mix(in srgb, var(--ink) 78%, var(--bg)); overflow-wrap: break-word; }
+.dv-bar { height: 4px; margin: 12px 0 6px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
+.dv-bar i { display: block; height: 100%; border-radius: 2px; background: var(--k-cover, var(--accent)); }
+.dv-time { font-size: var(--k-type-meta); color: color-mix(in srgb, var(--ink) 72%, var(--bg)); font-variant-numeric: tabular-nums; }
 .dv-actions, .dv-remote { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
 .dv-actions:empty { display: none; }
-.dv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; border: 1px solid transparent; color: var(--ink); font: 600 15px/1.2 var(--sans); text-decoration: none;
-  background: color-mix(in srgb, var(--np-accent, var(--accent)) 24%, color-mix(in srgb, var(--bg) 78%, transparent)); transition: background-color .15s, transform .12s ease; }
-.dv-hero .dv-btn { height: auto; min-height: 48px; padding: 8px 18px; border-radius: 16px; }
-.dv-hero .dv-btn:not(.primary):hover { background: color-mix(in srgb, var(--np-accent, var(--accent)) 38%, var(--bg)); }
-.dv-btn:active { transform: scale(var(--k-press)); }
-.dv-btn:focus-visible, .dv-row:focus-visible, .dv-carry:focus-visible, .dv-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dv-hero .dv-btn.primary { background: var(--np-accent, var(--accent)); border-color: transparent; color: var(--np-accent-fg, var(--accent-fg, #1a120c)); }
-.dv-hero .dv-btn.primary:hover { filter: brightness(1.08); }
-.dv-hero .dv-btn.dv-ic { width: 52px; height: 52px; padding: 0; }
 
-/* ---- every device, and every moment: rows with nothing round them ---- */
+/* ---- all devices: a cover or the device's icon, its name, and what it does ---- */
 .dv-list { display: grid; gap: 4px 24px; }
-.dv-row, .dv-carry { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; min-height: 64px; padding: 6px; border: 0; border-radius: 14px; background: none; color: var(--ink);
-  font: inherit; text-align: left; cursor: pointer; }
-.dv-row:hover, .dv-carry:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.dv-row.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.dv-row > .cover, .dv-row > .dv-none, .dv-carry > .cover { width: 52px !important; height: 52px !important; border-radius: 8px; overflow: hidden; }
-.dv-what { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dv-what b { font-weight: 600; overflow-wrap: anywhere; }
-.dv-what small { color: var(--dim); font-size: var(--k-type-meta); line-height: 1.3; overflow-wrap: anywhere; }
-.dv-row .dv-state > i { align-self: flex-start; margin-top: .4em; }
+.dv-dev, .dv-moment { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 8px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+.dv-dev:hover, .dv-moment:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.dv-dev.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.dv-dev.on b { color: var(--accent-text, var(--accent)); }
+.dv-dev:focus-visible, .dv-moment:focus-visible, .dv-more:focus-visible, .dv-boxes a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dv-dev > :is(.cover, .dv-nil), .dv-moment > .cover { flex: none; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; }
+.dv-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dv-what b { font-weight: 600; font-size: var(--k-type-body); line-height: 1.25; overflow-wrap: anywhere; }
+.dv-what small { color: var(--dim); font-size: var(--k-type-meta); line-height: 1.35; overflow-wrap: anywhere; }
+
+/* ---- "Where you were": one list of all devices' moments, newest first; a press carries on from there ---- */
+.dv-filter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.dv-pill { flex: none; padding: 0 16px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
 .dv-moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 24px; }
-.dv-moment { min-width: 0; }
-.dv-carry { grid-template-columns: 52px minmax(0, 1fr) auto; }
-.dv-when { color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
-.dv-filter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
-.dv-pill { flex: none; white-space: nowrap; }
-.dv-more { display: block; width: 100%; min-height: 48px; margin-top: 6px; border: 0; border-radius: 14px; background: none; color: var(--dim); font: 500 15px/1.2 var(--sans); cursor: pointer; }
+.dv-when { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; color: var(--dim); font-size: var(--k-type-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dv-when b { font-weight: 500; }
+.dv-when small { font-size: var(--k-type-label); }
+.dv-more { display: block; width: 100%; min-height: 48px; margin-top: 6px; border: 0; border-radius: 14px; background: none; color: var(--dim); font: 500 var(--k-type-body)/1.2 var(--sans); cursor: pointer; }
 .dv-more:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.dv-status { margin: 16px 0 0; text-align: center; color: var(--accent-text, var(--accent)); font-size: 15px; }
+.dv-from { display: block; margin-top: 10px; overflow-wrap: anywhere; }
+.dv-how { margin: 0 0 12px; }
+.dv-what small svg { margin: 0 7px -2px 0; }
 
-/* ---- Jam and Car mode ---- */
-.dv-foot { margin-bottom: 8px; }
-.dv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }
-.dv-two a { display: grid; gap: 4px; align-content: start; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); text-decoration: none; }
-.dv-two a:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.dv-two svg { margin-bottom: 8px; color: var(--accent-text, var(--accent)); }
-.dv-two small { color: var(--dim); font-size: var(--k-type-meta); }
+/* ---- Listen together: two boxes ---- */
+.dv-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }
+.dv-boxes a { display: flex; flex-direction: column; gap: 3px; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); text-decoration: none; transition: background-color .15s; }
+.dv-boxes a:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.dv-boxes svg { width: 24px; height: 24px; margin-bottom: 9px; color: var(--accent); }
+.dv-boxes b { font-weight: 600; font-size: var(--k-type-body); }
+.dv-boxes small { color: var(--dim); font-size: var(--k-type-meta); line-height: 1.35; }
 
-/* ---- a PC and a tablet on its side: the cover beside its words, the lists in two columns ---- */
-@media (min-width: 761px) {
-  .dv-hero { grid-template-columns: 300px minmax(0, 1fr); justify-items: start; align-items: center; gap: 36px; padding: 18px 0; text-align: left; }
-  .dv-hero .dv-art, .dv-hero .cover.dv-art { width: 300px !important; height: 300px !important; }
-  .dv-words { max-width: 560px; }
+/* ---- the page's buttons (other pages use them too): an icon and a word, always the same shape; the main one filled ---- */
+.dv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--i-line, #f4efe659); background: transparent; color: var(--ink); font: 600 var(--k-type-body)/1 var(--sans); text-decoration: none; white-space: nowrap;
+  transition: background-color .15s, border-color .15s, transform .12s ease; }
+.dv-btn:hover { background: color-mix(in srgb, var(--ink, #f4efe6) 8%, transparent); }
+.dv-btn:active { transform: scale(var(--k-press)); }
+.dv-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dv-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #1a120c); }
+.dv-btn.primary:hover { background: var(--accent-2, var(--accent)); }
+.dv-btn.dv-last { max-width: 100%; padding-block: 8px; white-space: normal; line-height: 1.2; } .dv-last span { overflow-wrap: anywhere; }
+.dv-btn.ghost { border-color: transparent; color: var(--dim); }
+
+.dv-btn.dv-ic { width: 48px; height: 48px; padding: 0; justify-content: center; }
+
+@media (min-width: 900px) {
+  .dv-fade { mask-image: linear-gradient(#000 45%, #0006 75%, transparent), linear-gradient(to right, #0000002e, #00000052 55%, #00000085); mask-composite: intersect; }
+  .dv-hero { grid-template-columns: 300px minmax(0, 1fr); gap: 36px; justify-items: start; align-items: center; text-align: left; padding: 18px 0; }
+  .dv-art { width: min(300px, 100%); }
+  .dv-words { max-width: 520px; }
   .dv-who, .dv-actions, .dv-remote { justify-content: flex-start; }
+  .dv-song { font-size: 60px; }
+  .dv-song.long { font-size: 38px; }
   .dv-list, .dv-moments { grid-template-columns: 1fr 1fr; }
-  .dv-status { text-align: left; }
 }
-@media (max-width: 340px) { .dv-hero .dv-art, .dv-hero .cover.dv-art { width: 168px !important; height: 168px !important; } }
-:root[data-theme="light"] .dv-state.playing > i { background: #1b7348; } :root[data-theme="light"] .dv-state.paused > i { background: #b87400; }
-@media (prefers-reduced-motion: reduce) { .dv-btn { transition: none; } }
+/* a wide, low window (a laptop, a phone on its side): a smaller cover, so the devices begin on the first screen */
+@media (max-height: 760px) { .dv-art { width: min(190px, 100%); } }
+@media (min-width: 900px) and (max-height: 760px) { .dv-hero { grid-template-columns: 220px minmax(0, 1fr); padding: 6px 0; } .dv-art { width: min(220px, 100%); } .dv-song { font-size: 48px; } }
+:root[data-theme="light"] .dv-dot.paused { background: #b87700; }
+@media (prefers-reduced-motion: reduce) { .dv-btn, .dv-dev, .dv-moment { transition: none; } .dv-fade { animation: none; } }

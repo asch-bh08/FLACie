@@ -1,8 +1,8 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import * as path from 'node:path';
 
-// Devices in the look of Home (4e2, 23 Dec): one device on top with labelled actions, every device in a list, and "…": each device's
-// last day, from which a past moment can be picked and carried on here. The phone's states arrive at /api/where with its Jellyfin token, as the app sends them.
+// Devices, one big device like Home (4d0, 23 Dec): the device that plays on top with everything it can do, all devices as a list (a tap puts one on top),
+// and one list of the last day's moments of all of them, from which one is carried on here. The phone's states arrive at /api/where with its Jellyfin token.
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 const SHOTS = path.join(__dirname, '..', '..', '..', 'docs', 'screens-devices-2026-11-25');
@@ -55,41 +55,47 @@ for (const width of [1280, 390]) {
     await page.goto('/devices');
     await expect(page.locator('h1')).toHaveText(/Your devices/);
     await expect(page.locator('h1 i')).toHaveText('devices');   // design I: the last word in italics
-    // one device on top (4e2): nothing plays here, so it is the phone that plays, with everything it can do; the list under it has every device, this one first
-    const top = page.locator('.dv-hero'), rows = page.locator('.dv-row');
+    // nothing plays here, so the phone that plays stands on top, with its cover behind it and its time as "1:05 of 3:30"
+    const top = page.locator('.dv-hero'), list = page.locator('.dv-list'), dev = (n: string) => list.locator(`.dv-dev[data-device="${n}"]`);
     await expect(top).toHaveAttribute('data-device', 'Pixel 8', { timeout: 15_000 });
-    await expect(rows.first()).toHaveAttribute('data-device', 'self');
-    await expect(rows.first()).toContainText('(this one)');
-    await expect(top.locator('.dv-title')).toHaveText('Static 6');
-    for (const label of ['Play here', 'Previous', 'Pause', 'Next']) await expect(top.getByRole('button', { name: label, exact: false }).first()).toBeVisible();
+    await expect(top.locator('.dv-song')).toHaveText('Static 6'); await expect(top.locator('.dv-song i')).toHaveText('6');
+    await expect(top.locator('.dv-state')).toHaveText('Playing');
     await expect(top.locator('.dv-time')).toContainText(' of ');
-    await expect(page.locator('.page-cover img')).toHaveCount(1);
-    // a tap puts another on top: the tablet is not in the sessions, so it is off, with where it left off
-    const tab = page.locator('.dv-row[data-device="Galaxy Tab"]');
-    await expect(tab.locator('.dv-state')).toContainText(/^Off, seen /);
-    await tab.click(); await expect(tab).toHaveAttribute('aria-pressed', 'true');
-    await expect(top).toHaveAttribute('data-device', 'Galaxy Tab'); await expect(top.locator('.dv-time')).toContainText('Left at 0:30');
-    await expect(top.getByRole('button', { name: /Carry on here/ })).toBeVisible();
-    await rows.first().click(); await expect(top.locator('.dv-title')).toHaveText('Nothing playing'); await expect(page.locator('.page-cover')).toHaveCount(0);
-    await page.locator('.dv-row[data-device="Pixel 8"]').click(); await expect(top.locator('.dv-title')).toHaveText('Static 6');
+    await expect(top.locator('.dv-fade')).toHaveCount(1);
+    for (const label of ['Play here', 'Previous', 'Pause', 'Next']) await expect(top.getByRole('button', { name: label, exact: false }).first()).toBeVisible();
+    // all of them are in the list, this one first; the one on top is marked
+    await expect(list.locator('.dv-dev').first()).toHaveAttribute('data-device', 'self');
+    await expect(dev('self')).toContainText('This browser');
+    await expect(dev('Pixel 8')).toHaveAttribute('aria-pressed', 'true'); await expect(dev('Pixel 8')).toContainText('Playing, Static 6');
+    // the tablet is not in the sessions: it says when it was seen, and a tap puts it on top with where it left off
+    await expect(dev('Galaxy Tab')).toContainText(/^Galaxy TabOff, seen .*, Paper 5$/);
+    await dev('Galaxy Tab').click();
+    await expect(top).toHaveAttribute('data-device', 'Galaxy Tab'); await expect(top.locator('.dv-time')).toHaveText('Left at 0:30');
+    await expect(top.getByRole('button', { name: /Carry on here/ })).toBeVisible(); await expect(top.getByRole('button', { name: 'Next' })).toHaveCount(0);
+    await expect(top).toBeInViewport({ ratio: .6 });   // also after a tap far down a narrow page
+    // this one has nothing on it: it says what Play here does
+    await dev('self').click(); await expect(top.locator('.dv-song')).toHaveText('Nothing playing');
+    await dev('Pixel 8').click(); await expect(top.locator('.dv-song')).toHaveText('Static 6');
     // every button says what it does
     for (const b of await page.locator('.dv button').all()) expect(((await b.innerText()).trim() || (await b.getAttribute('aria-label')) || '').length).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: path.join(SHOTS, `web-devices-${width}.png`), fullPage: true });
 
-    // Where you were: the phone's moment with a relative time, and Carry on
-    const moment = page.locator('.dv-moment[data-device="Pixel 8"]', { hasText: 'Lantern 4' }).first();
-    await expect(moment.locator('.dv-when')).toHaveText(/just now|min ago/);
-    await expect(moment.locator('.dv-what small')).toContainText('at 1:05 in Road trip');
-    // the device pills narrow the list to one device
+    // Where you were: every device's moments in one list, each with its device, its place and when
+    const moments = page.locator('.dv-moment'), moment = page.locator('.dv-moment[data-device="Pixel 8"]', { hasText: 'Lantern 4' }).first();
+    await expect(moment.locator('.dv-when b')).toHaveText(/just now|min ago/);
+    await expect(moment.locator('.dv-what small')).toHaveText('Pixel 8, at 1:05 in Road trip');
+    // the pills narrow the list to one device
+    // (in view and at rest first: the sections slide into place as they scroll in, and a press in that same instant lands beside the pill)
+    await page.locator('.dv-filter').scrollIntoViewIfNeeded(); await page.waitForTimeout(600);
     await page.locator('.dv-filter').getByRole('tab', { name: 'Galaxy Tab' }).click();
-    await expect(page.locator('.dv-moment[data-device="Pixel 8"]')).toHaveCount(0); await expect(page.locator('.dv-moment[data-device="Galaxy Tab"]').first()).toBeVisible();
-    await page.locator('.dv-filter').getByRole('tab', { name: 'All', exact: true }).click();
+    await expect(moments.filter({ hasNotText: 'Galaxy Tab' })).toHaveCount(0); await expect(moments.first()).toContainText('Paper 5');
+    await page.locator('.dv-filter').getByRole('tab', { name: 'All' }).click();
     // what the page asks the browser to play (the mock's FLAC files are not real audio, so the song itself fails and moves on: the ask is what counts)
     await page.evaluate(() => { const f = (window as any).flacie; (window as any).__loads = []; const real = f.load.bind(f);
       f.load = (...a: any[]) => { (window as any).__loads.push({ title: a[2], startAt: a[8] }); return real(...a); }; });
-    await moment.getByRole('button', { name: /Carry on from Lantern 4/ }).click();
-    await expect(page.locator('.dv-status')).toContainText('Carrying on: Lantern 4');
+    await expect(moment).toHaveAttribute('aria-label', /^Carry on from Lantern 4 at 1:05, Pixel 8/); await moment.click();
+    await expect(page.locator('.toast')).toContainText('Carrying on: Lantern 4');
     // it plays here: the phone's song, from where it was, under the playlist it came from
     await expect.poll(() => page.evaluate(() => (window as any).__loads[0]), { timeout: 15_000 }).toEqual({ title: 'Lantern 4', startAt: 65 });
     await page.screenshot({ path: path.join(SHOTS, `web-devices-carried-on-${width}.png`), fullPage: true });
@@ -123,7 +129,7 @@ test('Carry on from a phone that still plays that song: from where it is now, no
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await page.goto('/devices');
-  await expect(page.locator('.dv-hero[data-device="Pixel 8"] .dv-title')).toHaveText('Static 6', { timeout: 15_000 });
+  await expect(page.locator('.dv-hero[data-device="Pixel 8"] .dv-song')).toHaveText('Static 6', { timeout: 15_000 });
   await loads(page); await request.get(`${MOCK}/__session-asks`);
   await page.getByRole('button', { name: /Carry on from Static 6/ }).first().click();
   const at = await first(page);
@@ -160,7 +166,10 @@ test('Send to the phone: the phone is told to play and the bar says so', async (
   // inside the app, so the song stays on
   await page.evaluate(() => (window as any).Blazor.navigateTo('/devices'));
   await request.get(`${MOCK}/__session-asks`);
-  const send = page.getByRole('button', { name: /^Send to / }).first(); await expect(send).toBeVisible({ timeout: 15_000 });
+  // this browser plays, so it stands on top; the phone is picked from the list and gets the song
+  await expect(page.locator('.dv-hero')).toHaveAttribute('data-device', 'self');
+  await page.locator('.dv-dev[data-device="Pixel 8"]').click({ timeout: 15_000 });
+  const send = page.getByRole('button', { name: /^Send this browser.s song to Pixel 8$/ }); await expect(send).toBeVisible({ timeout: 15_000 });
   const said = expect(page.locator('.player .bar-text .says')).toHaveText(/^Playing on \S/, { timeout: 15_000 });
   await send.click(); await said;
   expect(await (await request.get(`${MOCK}/__session-asks`)).json()).toContain('PlayNow');

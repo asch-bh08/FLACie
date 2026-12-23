@@ -30,9 +30,11 @@ test('the song menu names its song, and Song info and Start a radio work', async
   // which song: its cover with the song icon on the corner, no words above (3n4 / 3n9)
   await expect(menu.locator('.nps-head .nps-art i svg')).toBeVisible();
   await expect(menu.locator('.nps-for')).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'More for this song' }).click();
   await menu.getByRole('menuitem', { name: /Song info/ }).click();
   await expect(menu.locator('.song-facts dt', { hasText: 'Length' })).toBeVisible();
   await expect(menu.locator('.song-facts dd').nth(1)).toHaveText(/^\d+:\d\d/);
+  await menu.getByRole('button', { name: 'Back' }).last().click();   // (a phone's width: each step is a page with a way back)
   await menu.getByRole('menuitem', { name: 'Start a radio from this' }).click();
   await expect(page.locator('.toast, [role="status"]').filter({ hasText: /radio/i }).first()).toBeVisible({ timeout: 15_000 });
   expect(errors).toEqual([]);

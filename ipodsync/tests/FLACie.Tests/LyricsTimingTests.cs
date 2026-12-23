@@ -44,8 +44,8 @@ public class LyricsTimingTests
     [Fact]
     public void A_nudge_moves_half_a_second_and_stops_at_ten()
     {
-        Assert.Equal(500, LyricsTiming.Step(0, lyricsEarly: true));
-        Assert.Equal(-500, LyricsTiming.Step(0, lyricsEarly: false));
+        Assert.Equal(100, LyricsTiming.Step(0, lyricsEarly: true));
+        Assert.Equal(-100, LyricsTiming.Step(0, lyricsEarly: false));
         Assert.Equal(10_000, LyricsTiming.Step(10_000, lyricsEarly: true));
         Assert.Equal("1.5 s later", LyricsTiming.Describe(1500));
         Assert.Equal("0.5 s earlier", LyricsTiming.Describe(-500));

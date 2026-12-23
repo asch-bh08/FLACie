@@ -8,17 +8,18 @@
   {
    "name": "On every step and with the keyboard open nothing is pushed off or cut",
    "web": "4d5-signin-name on the start, code and password steps, also 390x420 as with the keyboard open: nothing covered or off the page",
-   "phone": null
+   "phone": "signin-steps-android.mjs, GitHub run 51310896737 (23 Dec): PASS at every size: small phone, big text, sideways, tablet; each step whole with the keyboard open"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4d5-signin-name at 320x568 and 820x1180 with text at 130 %, 844x390 and 1440x900: passed",
-   "phone": null
+   "phone": "signin-steps-android.mjs, GitHub run 51310896737 (23 Dec): PASS at every size: small phone, big text, sideways, tablet"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at phone and PC size, before and after; pictures sent",
    "phone": "looked at both pictures, usual phone size; web looked at earlier; both pairs sent"
   }
- ]
+ ],
+ "done": true
 }

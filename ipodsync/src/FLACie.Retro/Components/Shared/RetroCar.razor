@@ -40,7 +40,7 @@
             <div class="cu-keys">
                 <button type="button" data-ctl="eject" aria-label="Eject" @onclick="Eject">⏏</button>
                 <button type="button" data-ctl="prev" aria-label="Previous" @onclick="Prev">⏮</button>
-                <button type="button" data-ctl="play" aria-label="@(Playing ? "Pause" : "Play")" @onclick="PlayKey">⏯</button>
+                <button type="button" data-ctl="play" aria-label="@(Playing ? "Pause" : "Play")" @onclick="PressPlay">⏯</button>
                 <button type="button" data-ctl="next" aria-label="Next" @onclick="Next">⏭</button>
                 <button type="button" data-ctl="eq" aria-label="@($"EQ: {EqName}. Press for the next sound")" title="@($"Sound: {EqName} (press for the next)")" @onclick="EqKey">EQ</button>
             </div>
@@ -74,7 +74,7 @@
     string Freq => (87.5 + Hash(Now?.Path) % 205 / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
     string ArtStyle => Now?.ArtKey is { } k ? $"--art:url('/art/{Uri.EscapeDataString(FLACie.Core.CoverOverrides.Map(k)!)}?v=3')" : "";
 
-    async Task PlayKey() { if (ejected) { await Insert(); return; } await Toggle(); }
+    async Task PressPlay() { if (ejected) { ejected = false; if (Playing) return; } await Toggle(); }
     async Task Eject() { ejected = true; await Pause(); }
     async Task Insert() { if (!ejected) return; ejected = false; await Resume(); }
     async Task PlayPreset(Preset p) { ejected = false; if (p.Station is { } s) await Player.ShuffleAll(s.Tracks, Ctx(s)); else if (p.Album is { } a) await PlayAlbum(a); }

@@ -8,7 +8,7 @@
 .si-wall i { aspect-ratio: 1; border-radius: 10px; }
 .si-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#11141633, #111416d9 58%); }
 @keyframes si-drift { to { transform: translateY(-50%); } }
-.si-sheet { box-sizing: border-box; width: 100%; max-width: 480px; display: grid; gap: 12px; padding: 26px 24px calc(28px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: #15191b; animation: si-rise .45s cubic-bezier(.2, .8, .2, 1); }
+.si-sheet { box-sizing: border-box; width: 100%; max-width: 480px; display: grid; gap: 12px; padding: 26px 24px calc(28px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: #15191b; animation: si-rise var(--m-page) var(--m-ease); }
 @keyframes si-rise { from { transform: translateY(40%); opacity: 0; } }
 /* the name in Home's lettering (design-i.css .wordmark; 4d5) */
 .si .si-name { box-sizing: border-box; width: 100%; max-width: 480px; padding: 16px 24px 14px; font: 400 36px/1 var(--serif, 'Instrument Serif', serif); letter-spacing: -.01em; color: #f4f2f6; text-shadow: 0 1px 12px #0009; }

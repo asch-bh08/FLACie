@@ -28,6 +28,15 @@ object CarActions {
         else -> listOfNotNull(Id.REPEAT, Id.FAVORITE, Id.SHUFFLE, if (speedButton) Id.SPEED else null)
     }.take(MAX)
 
+    // What a song's row in the car's lists can do without playing it now (the car's own "custom browse actions": at the end of the row or under its ⋮; cars that
+    // know them only). Handled by PlaybackService, as the phone's own Play next and Add to queue.
+    const val PLAY_NEXT = "com.ipodemu.PLAY_NEXT"; const val ADD_TO_QUEUE = "com.ipodemu.ADD_TO_QUEUE"
+    /** On songs only: a station, a folder or a button has nothing to put in the queue. */
+    fun rowActions(mediaId: String): List<String> = if (mediaId.startsWith("s:")) listOf(PLAY_NEXT, ADD_TO_QUEUE) else emptyList()
+    fun rowActionName(action: String) = if (action == PLAY_NEXT) "Play next" else "Add to queue"
+    /** What the car says when it is done, or could not be. */
+    fun rowActionSaid(action: String, title: String?): String = if (title == null) "That song isn't there any more" else if (action == PLAY_NEXT) "Plays next: $title" else "Added to the queue: $title"
+
     const val RADIO_NAME = "Start radio from this song"
     const val NEXT_STATION_NAME = "Next station"
     fun saveStationName(saved: Boolean) = if (saved) "Station saved" else "Save station"

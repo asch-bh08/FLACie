@@ -118,7 +118,7 @@ fun CarScreen(onExit: () -> Unit) {
                 ) { GlyphIcon(Glyph.CLOSE, Modifier.size(26.dp), ink) }   // the ✕ alone (owner, 28 Nov: no word on the obvious), as the web
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .22f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    MonoLabel("● Car mode", size = 12f, color = accent)
+                    MonoLabel("● Car mode", size = 13f, color = accent)
                 }
             }
         }
@@ -147,7 +147,7 @@ fun CarScreen(onExit: () -> Unit) {
                     }.padding(12.dp),
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalVizArt provides t?.artKey) { LiveGraph(viz, analysis, snap.playing, maxHeight, accent, tone, ground) }
-                MonoLabel(CarVisuals.firstOrNull { it.first == viz }?.second ?: "", Modifier.align(Alignment.TopEnd), size = 12f, color = Color(0xA6F4EFE6))
+                MonoLabel(CarVisuals.firstOrNull { it.first == viz }?.second ?: "", Modifier.align(Alignment.TopEnd), size = 13f, color = Color(0xA6F4EFE6))
                 // the web's arrows on the graph (plan D9, 13 Dec): the previous and the next graph, big enough to hit while driving
                 for ((label, back) in listOf("Previous graph" to true, "Next graph" to false)) {
                     Box(Modifier.align(if (back) Alignment.CenterStart else Alignment.CenterEnd).lively().size(56.dp).clip(RoundedCornerShape(50)).background(Color(0x55000000))

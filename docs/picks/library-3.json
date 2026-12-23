@@ -1,0 +1,39 @@
+{
+ "id": "library-3",
+ "item": "4a3",
+ "title": "The Library page: today’s page with covers",
+ "question": "Five new ones, all today’s page with covers in it. Which one? The ten earlier ones are in the next pick; one answer in either is enough.",
+ "options": [
+  {
+   "key": "K",
+   "name": "A cover for each icon",
+   "what": "The closest to today. Full covers: playlists, a bit bigger. Preview: a real cover where the icon was, in the top boxes and Browse. Text: everything that is not music.",
+   "mockup": "docs/mockups/library-3/k.html"
+  },
+  {
+   "key": "L",
+   "name": "Big, small, words",
+   "what": "Full covers: playlists, extra big. Preview: a row of small covers in each top box. Text: everything from Radio down loses its box, and Browse is large words.",
+   "mockup": "docs/mockups/library-3/l.html"
+  },
+  {
+   "key": "M",
+   "name": "Boxes made of covers",
+   "what": "Full covers: the top boxes are covers themselves, and playlists. Preview: three small covers at the end of each Browse box. Text: one quiet list for the rest.",
+   "mockup": "docs/mockups/library-3/m.html"
+  },
+  {
+   "key": "N",
+   "name": "Words up top, covers below",
+   "what": "Full covers: playlists, then a row of covers for artists, albums, songs and genres in Browse. Text: the top six are only names and numbers.",
+   "mockup": "docs/mockups/library-3/n.html"
+  },
+  {
+   "key": "O",
+   "name": "One big, the rest small",
+   "what": "Full covers: a large Liked songs box and a large first playlist. Preview: one cover in the other boxes, faces on Radio and Jams. Text: devices, sound and sources.",
+   "mockup": "docs/mockups/library-3/o.html"
+  }
+ ],
+ "recommend": "K"
+}

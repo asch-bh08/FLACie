@@ -6,9 +6,10 @@
 @inject Toasts Toast
 @inject SaveLinks Saves
 @inject IJSRuntime Js
-@* on the cover, not in the row: page-c.css lays it over the whole cover, so a press anywhere on the cover counts. While this page's songs play it pauses and goes on *@
+@* on the cover, not in the row: page-c.css lays it over the whole cover, so a press anywhere on the cover counts. While this page's songs play it pauses and goes on.
+   It says whose Play it is: "Pause" alone was the player's name as well, two of them to a screen reader (23 Dec) *@
 @{ var going = Player.PlaysFrom(Songs, Context, ContextId); var word = going && Player.Playing ? "Pause" : "Play"; }
-<button type="button" class="pb-play" @onclick="PlayOrPause" disabled="@(Songs.Count == 0)" aria-label="@word" aria-description="@Context" title="@word"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="28" /></button>
+<button type="button" class="pb-play" @onclick="PlayOrPause" disabled="@(Songs.Count == 0)" aria-label="@($"{word} {Context}".Trim())" title="@word"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="28" /></button>
 <div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
 @* Radio is in More, with what it does under it (owner, 21 Dec, 3m2: "…") *@

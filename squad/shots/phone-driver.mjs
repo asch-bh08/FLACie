@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const tools = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'ipodsync', 'tools', 'loadtest');
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from '../../ipodsync/tools/loadtest/adbui.mjs';
 import { seedProfile } from '../../ipodsync/tools/loadtest/signin-android.mjs';
+import { typeAddress } from '../../ipodsync/tools/loadtest/signin-ui.mjs';
 import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -79,15 +80,8 @@ for (let i = 0; i < 4 && !field; i++) {
   field = box((await waitUi((n) => !!box(n), 12000, 1000)) || []);
 }
 if (!field) fail('the server box');
-// (a busy emulator loses letters: read back what is in the box, and typed again when it is not the whole address)
-const URL_ = `http://10.0.2.2:${PORT}`; let typed = '';
-for (let i = 0; i < 4 && typed !== URL_; i++) {
-  tapAt(field.cx, field.cy); await sleep(800); if (typed) { key('KEYCODE_MOVE_END'); for (let k = 0; k < typed.length + 3; k++) key('KEYCODE_DEL'); }
-  typeText(URL_); for (let k = 0; k < 6 && typed !== URL_; k++) { await sleep(800); typed = box(dump() || [])?.text ?? ''; }
-}
-if (typed !== URL_) fail(`the whole address in the server box ("${typed}")`); key('KEYCODE_BACK'); await sleep(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000); if (!ui) fail('the sign-in button');
-tapNode(find(ui, 'Sign in with Quick Connect'));
+// (typed as every other walk does: this had a way of its own, and on a slow emulator the keyboard swallowed the address four times in a row, 23 Dec)
+await typeAddress(dump() ?? [], `http://10.0.2.2:${PORT}`).catch((e) => fail(e.message));
 if (!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in'), 60000, 1500)) fail('Home: the sign-in did not go through');
 await sleep(6000);
 
@@ -96,7 +90,7 @@ await sleep(6000);
 const roomAbove = () => { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), low = u.filter((x) => x.cy > h * .75 && /^(Library|Explore|Home|Hide player|Pause|Play)$/.test(label(x))).map((x) => x.y1); return Math.min(h, ...low) - 40; };
 const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   // (down the page and then back up: a page that filled in late was swiped past what was looked for, and it stood just above the line, 23 Dec)
-  for (let i = 0; i < (scroll ? 14 : 6); i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh(i < 6 ? 'input swipe 540 1600 540 900 400' : 'input swipe 540 900 540 1400 500'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
+  for (let i = 0; i < (scroll ? 26 : 6); i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh(i < 11 ? 'input swipe 540 1600 540 900 400' : 'input swipe 540 900 540 1400 500') /* (11 down: at 320 dp with big text Browse is more than six away, 23 Dec) */; if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); fail(String(re));
 };
 // The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.
@@ -220,9 +214,10 @@ const go = {
     const janky = [], p90 = [], p99 = [], count = [];
     for (let k = 0; k < 4; k++) { sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); for (const [y1, y2] of [[1700, 700], [1700, 700], [1700, 700], [700, 1700], [700, 1700], [700, 1700]]) { sh(`input swipe 540 ${y1} 540 ${y2} 500`); await sleep(300); } await sleep(700);
       if ((dump() || []).some((x) => label(x) === 'Back')) { key('KEYCODE_BACK'); await sleep(1500); continue; }
-      const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }), n = (re) => Number(re.exec(g)?.[1] ?? NaN); if (k > 0) { count.push(n(/Total frames rendered: (\d+)/)); janky.push(n(/Janky frames: \d+ \(([\d.]+)%/)); p90.push(n(/90th percentile: (\d+)ms/)); p99.push(n(/99th percentile: (\d+)ms/)); } }
+      const g = sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }), n = (re) => Number(re.exec(g)?.[1] ?? NaN); if (k > 0) { count.push(n(/Total frames rendered: (\d+)/)); janky.push(n(/Janky frames: \d+ \(([\d.]+)%/)); p90.push(n(/90th percentile: (\d+)ms/)); p99.push(n(/99th percentile: (\d+)ms/)); } }
     console.log(`scrolling: janky ${med(janky)} % (${janky.join(', ')}), 90th ${med(p90)} ms (${p90.join(', ')}), 99th ${med(p99)} ms (${p99.join(', ')}), frames ${count.join(', ')}`);
-    process.exit(first.length ? 0 : 1);
+    if (!(med(count) > 0)) console.log('FAIL the scrolling was not measured:', JSON.stringify(sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).slice(0, 300)));   // it said "passed" with no number at all (23 Dec)
+    process.exit(first.length && med(count) > 0 ? 0 : 1);
   },
   // the visualisers (4d6): the wall, the breathing cover's switch, one opened with it and one without, and it is remembered after a restart
   visuals: async () => {

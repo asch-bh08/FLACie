@@ -4,23 +4,10 @@ import { sh, sleep, has, find, label, tapNode, tapAt, typeText, key, waitUi, dum
 
 const PKG = 'app.flacie';
 
-export async function signIn(server) {
-  requireEmulator();   // it clears the app: only ever on an emulator (emulator-NNNN), never a real phone
-  sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1500);
-  if (!ui) throw new Error('the sign-in screen never came');
-  const field = (n) => n?.find((x) => /EditText/.test(x.cls)), start = ui;
-  // a tap can get lost just after the emulator booted (22 Dec, twice; never in ten later fresh starts: first-tap-android.mjs): again, and it says so
-  for (let i = 0; i < 3; i++) {
-    // where the button is now, not where it was first seen: with the phone's animations on it was still sliding in, and three taps went beside it (23 Dec)
-    await sleep(700); tapNode(find(dump() ?? start, 'Sign in with Jellyfin') ?? find(start, 'Sign in with Jellyfin'));
-    ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') && field(n), 15000, 1000);
-    if (ui) break;
-    console.log(`the tap on Sign in with Jellyfin did nothing (${i + 1})`);
-  }
-  if (!ui) throw new Error('the server address box never came');
+const field = (n) => n?.find((x) => /EditText/.test(x.cls));
+
+/** On the server's page ([ui]): the address into its box, and Sign in with Quick Connect pressed. */
+export async function typeAddress(ui, server) {
   // typed keys go through the emulator's own keyboard first, and on a slow machine that swallows them (23 Dec: nothing, or the first half of the
   // address, nine times in a row): it is switched off while the address is typed, so each letter goes straight to the box
   const ime = sh('settings get secure default_input_method', { quiet: true }).trim(), hasIme = /^[\w.]+\/[\w.]+$/.test(ime);
@@ -45,6 +32,26 @@ export async function signIn(server) {
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
   tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800);
   } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
+}
+
+export async function signIn(server) {
+  requireEmulator();   // it clears the app: only ever on an emulator (emulator-NNNN), never a real phone
+  sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1500);
+  if (!ui) throw new Error('the sign-in screen never came');
+  const start = ui;
+  // a tap can get lost just after the emulator booted (22 Dec, twice; never in ten later fresh starts: first-tap-android.mjs): again, and it says so
+  for (let i = 0; i < 3; i++) {
+    // where the button is now, not where it was first seen: with the phone's animations on it was still sliding in, and three taps went beside it (23 Dec)
+    await sleep(700); tapNode(find(dump() ?? start, 'Sign in with Jellyfin') ?? find(start, 'Sign in with Jellyfin'));
+    ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') && field(n), 15000, 1000);
+    if (ui) break;
+    console.log(`the tap on Sign in with Jellyfin did nothing (${i + 1})`);
+  }
+  if (!ui) throw new Error('the server address box never came');
+  await typeAddress(ui, server);
   const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);
   if (!inside) throw new Error('not signed in after three minutes');
   await sleep(3000);

@@ -36,7 +36,7 @@ test('the mini player has the seek bar with times, shuffle, repeat, heart, DJ an
   await signIn(page);
   await page.goto('/artist/Aurora%20Vale');
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await page.locator('.page-c .pb-play').click();
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('section.player')).not.toHaveAttribute('data-pip-next', '');
   const mp = await startMini(page, 340, 520);
@@ -68,7 +68,7 @@ test('a window wider than it is tall shows one bar with the cover on the left', 
   await signIn(page);
   await page.goto('/artist/Brass%20Monkeys');
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await page.locator('.page-c .pb-play').click();
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   const mp = await startMini(page, 560, 150);
   await expect(mp.locator('body')).toHaveClass(/wide/);
@@ -85,7 +85,7 @@ test('the cover keeps its size whether the lyric line is one line, two lines or 
   await signIn(page);
   await page.goto('/artist/Aurora%20Vale');
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await page.locator('.page-c .pb-play').click();
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   const mp = await startMini(page, 480, 720);
   const boxes: string[] = [];

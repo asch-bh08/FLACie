@@ -41,15 +41,15 @@ test('the cover is Play: a press on its far corner starts the songs, the next pa
   for (const url of ['/playlist/p1', '/artist/Hires%20Lab', '/playlist/p2']) {
     await open(page, url);
     const play = page.locator('.page-c .pb-play'), c = (await look(page)).cover, press = () => page.mouse.click(c.l + c.w * .5, c.t + 12);
-    await expect(play).toHaveAccessibleName('Play');
-    await press(); await expect(play, 'it plays').toHaveAccessibleName('Pause', { timeout: 15_000 });
+    await expect(play).toHaveAccessibleName(/^Play ./);
+    await press(); await expect(play, 'it plays').toHaveAccessibleName(/^Pause ./, { timeout: 15_000 });
     const song = await page.locator('.player').innerText();
-    await press(); await expect(play, 'it pauses').toHaveAccessibleName('Play');
-    await press(); await expect(play, 'and goes on').toHaveAccessibleName('Pause');
+    await press(); await expect(play, 'it pauses').toHaveAccessibleName(/^Play ./);
+    await press(); await expect(play, 'and goes on').toHaveAccessibleName(/^Pause ./);
     expect((await page.locator('.player').innerText()).split('\n')[0], 'the same song').toBe(song.split('\n')[0]);
   }
   // another list's cover says Play while this one is on
-  await open(page, '/playlist/p2'); await expect(page.locator('.page-c .pb-play')).toHaveAccessibleName('Play');
+  await open(page, '/playlist/p2'); await expect(page.locator('.page-c .pb-play')).toHaveAccessibleName(/^Play ./);
   await open(page, '/playlist/p3'); await expect(page.locator('.page-c .pb-play'), 'an empty playlist').toBeDisabled();
 });
 
@@ -76,7 +76,7 @@ test('it fits: every size, long names, one song, none, a phone on its side, big 
 test('by keyboard: Escape in More goes back to More, and the ring stands round Play', async ({ page }) => {
   test.setTimeout(90_000); await seed(); await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page); await open(page, '/playlist/p1');
   const more = page.locator('.page-buttons').getByRole('button', { name: 'More', exact: true }), play = page.locator('.page-c .pb-play');
-  await expect(play, 'a screen reader hears what it plays').toHaveAttribute('aria-description', 'Late Night Drive');
+  await expect(play, 'a screen reader hears what it plays').toHaveAccessibleName('Play Late Night Drive');
   await more.focus(); await page.keyboard.press('Enter'); await expect(page.locator('.pb-menu')).toBeFocused();
   await page.keyboard.press('Escape'); await expect(page.locator('.pb-menu')).toHaveCount(0); await expect(more).toBeFocused();
   await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await expect(play).toBeFocused();

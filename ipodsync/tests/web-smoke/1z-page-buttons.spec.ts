@@ -60,7 +60,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       await expect(row, name).toBeVisible({ timeout: 20_000 });
       // the same ones, in the same order; Liked songs has no Radio or Share (owner, 21 Dec, 3l5: the mockup)
       const words = name === 'favourites' ? WORDS.filter((x) => x !== 'Share') : WORDS;
-      await expect(page.locator('.page-c .pb-play'), `${name} Play on the cover`).toHaveAccessibleName('Play');
+      await expect(page.locator('.page-c .pb-play'), `${name} Play on the cover`).toHaveAccessibleName(/^Play ./);
       const buttons = row.locator(':scope > button, :scope > .pb-more > button');
       await expect(buttons, name).toHaveCount(words.length);
       for (let i = 0; i < words.length; i++) {

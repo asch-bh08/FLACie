@@ -3,17 +3,17 @@
   {
    "name": "A playlist's covers lie across the whole top on a wide window, one to four of them, and the first song starts no lower",
    "web": "4a5-cover-band.spec, passed 23 Dec: one to four covers across the top, the first song no lower, the menu's words on top of them",
-   "phone": null
+   "phone": "Seen in walk long-play in run 51455100437: four covers across the top on a tablet and on its side"
   },
   {
    "name": "The kind's icon stands on the middle of the facts line",
    "web": "seen 23 Dec at 1440 and 390: the icon's middle on the middle of the facts, by the text size (app.css .kind-mark)",
-   "phone": null
+   "phone": "Looked at enlarged, walk long-play in run 51455100437: the icon's middle on the middle of the facts, playlist and album"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "same spec: 1024, 390 and 320 wide keep the compact header, wide windows have the band",
-   "phone": null
+   "phone": "walk long-play in run 51455100437: 320 dp with text 1.3 to 1600 dp, a name of five lines whole"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
@@ -23,7 +23,7 @@
   {
    "name": "Asked 23 Dec: a playlist always has four covers side by side, and the pictures show four different ones",
    "web": "4a5-cover-band.spec: two, three and six albums give four covers side by side at 1920 to 1200, four in the square on narrow windows, and the shade lies over them (pixel read)",
-   "phone": null
+   "phone": "Seen in walk long-play in run 51455100437: playlists of 16, 5 and 2 songs show four covers, two of two albums turn about"
   },
   {
    "name": "Asked 23 Dec: the four covers in a square beside the name, with the covers across the top behind it",

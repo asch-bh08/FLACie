@@ -5,7 +5,7 @@
 @{ var word = Player.Playing && Player.PlaysFrom(Songs, Context, ContextId) ? "Pause" : "Play"; }
 <span class="pc-bar">
     <Cover ArtKey="@ArtKey" Size="64" Class="pc-mini" />
-    <button type="button" class="pc-bar-play" aria-label="@word" title="@word" onclick="document.querySelector('.page-c .pb-play')?.click()"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="22" /></button>
+    <button type="button" class="pc-bar-play" aria-label="@($"{word} {Context}".Trim())" title="@word" onclick="document.querySelector('.page-c .pb-play')?.click()"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="22" /></button>
 </span>
 @code {
     [Parameter] public string? ArtKey { get; set; }

@@ -3,12 +3,12 @@
   {
    "name": "Album and playlist headers are bigger on wide windows: name 76 and up, cover 192, Play 80, narrow windows as before",
    "web": "4a5-cover-band.spec: name 76 px and up (50 for very long ones), cover 192, Play 80",
-   "phone": null
+   "phone": "Seen in walk long-play in run 51455100437: on a 720 dp tablet the head is bigger, Play 360 dp; phones as they were"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "same spec: 1024, 390 and 320 wide unchanged",
-   "phone": null
+   "phone": "walk long-play in run 51455100437: 320 dp with text 1.3, 412, 720, both on their side: name inside the screen, first song in sight"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

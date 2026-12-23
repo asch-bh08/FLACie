@@ -69,7 +69,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       expect(await font(hero.locator('.pl-facts'))).not.toContain('DM Mono');   // plain words since 3j9
       // a small rounded cover beside the name at every size (3j9)
       expect(await radius(hero.locator('.cover').first())).toBeGreaterThanOrEqual(14);
-      const play = hero.getByRole('button', { name: 'Play', exact: true });
+      const play = hero.locator('.pb-play');
       expect(await radius(play)).toBeGreaterThanOrEqual(14);
       expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(48);
       const bg = await play.evaluate((e) => getComputedStyle(e).backgroundColor);
@@ -117,7 +117,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       expect(await font(fh)).toContain('Instrument Serif');   // the new playlist page's serif, as the playlist (1b7: "favs ... the new playlist page")
       await expect(fh.locator('i')).toBeVisible();
       expect(await font(page.locator('.pl-hero .pl-facts'))).not.toContain('DM Mono');
-      expect(await radius(page.locator('.pl-hero').getByRole('button', { name: 'Play', exact: true }))).toBeGreaterThanOrEqual(14);
+      expect(await radius(page.locator('.pl-hero .pb-play'))).toBeGreaterThanOrEqual(14);
       expect(await noSideScroll(page)).toBe(true);
     });
   });

@@ -1,5 +1,6 @@
-// One page or act of squad/shots/phone-driver.mjs as a walk of its own, so check.mjs --walk can run it on GitHub's emulators:
-//   node squad/test/check.mjs --walk "page-android.mjs --page hand-over" "page-android.mjs --page one-cover"
-const i = process.argv.indexOf('--page'); if (i < 0) { console.log('FAIL say which page: --page hand-over'); process.exit(1); }
-process.env.SQUAD_PHONE_PAGE = process.argv[i + 1];
+// One of phone-shot.mjs's pages as a walk, so GitHub's emulators can take its pictures and run its checks (23 Dec: this PC's emulator was too slow to sign in):
+//   node squad/test/check.mjs --walk "page-android.mjs --page song-menu" "page-android.mjs --page long-play" --no-wait
+const at = process.argv.indexOf('--page');
+if (at < 0) { console.log('Error: name a page, --page song-menu'); process.exit(2); }
+process.env.SQUAD_PHONE_PAGE = process.argv[at + 1];
 await import('../../../squad/shots/phone-driver.mjs');

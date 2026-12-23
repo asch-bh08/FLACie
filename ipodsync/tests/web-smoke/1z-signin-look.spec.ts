@@ -20,8 +20,8 @@ for (const [w, h] of [[1440, 900], [844, 390], [390, 844], [320, 568]] as const)
     expect(await h1.evaluate(e => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
     await expect(jelly).toBeInViewport({ ratio: 1 }); await expect(typed).toBeInViewport({ ratio: 1 });
     await fits();
-    // a phone: the sheet stands on the bottom edge; wider: a card in the middle
-    await expect.poll(async () => { const r = (await sheet.boundingBox())!; return Math.round(r.y + r.height); }).toBe(w < 600 ? h : Math.round(h / 2 + (await sheet.boundingBox())!.height / 2));
+    // a phone: the sheet stands on the bottom edge; wider: the name and the card under it (4d5) stand in the middle together
+    await expect.poll(async () => { const r = (await sheet.boundingBox())!, n = (await page.locator('.si-name').boundingBox())!, foot = r.y + r.height; return Math.abs(w < 600 ? foot - h : (n.y + foot) / 2 - h / 2); }).toBeLessThanOrEqual(1);
     await jelly.click();
     await expect(h1).toHaveText('Enter this code');
     await expect(page.locator('#qc-code')).toHaveText('482 913');

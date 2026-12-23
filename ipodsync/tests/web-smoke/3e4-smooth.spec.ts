@@ -84,7 +84,8 @@ test('3e8: the Sound pop-up and the DJ panel spring out of their buttons', async
     await expect.poll(() => page.evaluate(() => (window as any).__open)).toBeGreaterThan(0);
     const ms = Math.round(await page.evaluate(() => (window as any).__open));
     await page.waitForTimeout(500);   // (the DJ panel is moved over its button after it opens)
-    const r = (await p.boundingBox())!;
+    // (the button read together with the pop-up: Now Playing may settle a little further after the press, and both move with it, 23 Dec)
+    const r = (await p.boundingBox())!; b = (await page.locator(btn).first().boundingBox()) ?? b;
     const { name, o } = await p.evaluate((el) => ({ name: getComputedStyle(el).animationName, o: getComputedStyle(el).transformOrigin }));
     console.log(`3e8 ${pop}: opened in ${ms} ms, animation ${name}, from ${o}`);
     expect(name).toBe('m-pop');

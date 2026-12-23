@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
@@ -66,13 +68,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.ipodemu.Need
 import com.ipodemu.library.JellyfinDiscovery
@@ -129,6 +136,8 @@ fun LoginScreen() {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(SiGround)) {
         val wide = maxWidth >= 600.dp
+        // the name (4d5): over the sheet or the card where there is height for it, else in the row of Back or the title, so it takes no room from a step
+        val low = maxHeight < 480.dp
         CoverWall(if (wide) 6 else 3, wide)
         AnimatedContent(step, Modifier.fillMaxSize(), label = "sign in", transitionSpec = {
             val ms = if (Tweaks.motion) 280 else 0
@@ -136,18 +145,25 @@ fun LoginScreen() {
         }) { at ->
             // a phone: the ways in are a sheet over the wall, every step after it a whole page; a tablet: a card in the middle
             val sheet = at == Step.START
-            Box(if (wide || sheet) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(SiGround), contentAlignment = if (wide) Alignment.Center else if (sheet) Alignment.BottomCenter else Alignment.TopCenter) {
-                val card = when { wide -> Modifier.safeDrawingPadding().padding(24.dp).widthIn(max = 480.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF15191B))
+            val over = (wide || sheet) && !low
+            Column(if (wide) Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp) else if (sheet) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(SiGround),
+                verticalArrangement = if (wide) Arrangement.Center else if (sheet) Arrangement.Bottom else Arrangement.Top, horizontalAlignment = Alignment.CenterHorizontally) {
+                if (over) SiName(36f, if (wide) Modifier.padding(bottom = 16.dp) else Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 14.dp))
+                val card = when { wide -> Modifier.widthIn(max = 480.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF15191B))
                     sheet -> Modifier.riseIn().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Color(0xFF15191B)); else -> Modifier }
-                Column(card.fillMaxWidth().verticalScroll(rememberScrollState()).then(if (wide) Modifier else Modifier.safeDrawingPadding().imePadding()).padding(horizontal = 24.dp, vertical = if (sheet || wide) 26.dp else 18.dp),
+                Column(card.weight(1f, fill = !wide && !sheet).fillMaxWidth().verticalScroll(rememberScrollState()).then(if (wide) Modifier else Modifier.safeDrawingPadding().imePadding()).padding(horizontal = 24.dp, vertical = if (sheet || wide) 26.dp else 18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!sheet) Box(Modifier.offset((-12).dp).lively().size(48.dp).clip(RoundedCornerShape(16.dp)).semantics { role = Role.Button; contentDescription = "Back" }.clickable { back() }, contentAlignment = Alignment.Center) {
-                        GlyphIcon(Glyph.BACK, Modifier.size(24.dp), SiInk)
+                    if (!sheet) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Box(Modifier.offset((-12).dp).lively().size(48.dp).clip(RoundedCornerShape(16.dp)).semantics { role = Role.Button; contentDescription = "Back" }.clickable { back() }, contentAlignment = Alignment.Center) {
+                            GlyphIcon(Glyph.BACK, Modifier.size(24.dp), SiInk)
+                        }
+                        if (!over) SiName(28f)
                     }
                     val size = if (sheet || wide) 34f else 40f
                     when (at) {
                         Step.START -> {
-                            SiTitle("Your music, everywhere", size)
+                            if (over) SiTitle("Your music, everywhere", size)
+                            else Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Box(Modifier.weight(1f)) { SiTitle("Your music, everywhere", size) }; SiName(24f, Modifier.padding(top = 6.dp)) }
                             SiMain("Sign in with Jellyfin", focusFirst = true) { go(Step.SERVER) }
                             SiRow("Sign in with a NAS", Glyph.NAS) { go(Step.NAS) }
                             SiRow("Music on this phone", Glyph.DEVICES) { go(Step.PHONE) }
@@ -256,6 +272,13 @@ internal object WallTile {
     private val shades = intArrayOf(34, 150, 330, 215, 96, 8, 190, 262)
     fun of(i: Int): Triple<Color, Color, Int> =
         Triple(Color.hsl(hues[(i * 5 + i / 8) % 8].toFloat(), .55f, .46f), Color.hsl(shades[(i * 3 + i / 8) % 8].toFloat(), .48f, .18f), 110 + i * 41 % 360)
+}
+
+/** The name as Home writes it: the serif, "ie" in italics and in the accent (the web's .si-name). */
+@Composable
+private fun SiName(size: Float, modifier: Modifier = Modifier) {
+    val word = remember { buildAnnotatedString { append("FLAC"); withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Color(0xFFFFA07C))) { append("ie") } } }
+    NoCutText(word, modifier, style = TextStyle(color = SiInk, fontSize = size.sp, fontFamily = DesignFonts.serif, lineHeight = size.sp, letterSpacing = (-0.01f).em, shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 18f)))
 }
 
 @Composable

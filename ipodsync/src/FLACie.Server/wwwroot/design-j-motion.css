@@ -256,6 +256,8 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 .app.frame-full::before, .app.at-home::before { display: none; }
 /* the menu stands on the same light as the page */
 .app:not(.at-home):not(.frame-full) > .rail { background: transparent; }
+/* (as the bar along the bottom it lies over the songs: there it keeps its own ground, or their names show through it) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .app:not(.at-home):not(.frame-full) > .rail { background: var(--bg); } }
 /* the playing song's chip keeps the song's colours on every page */
 .top-chip { --np-accent: var(--song-accent); --np-accent-fg: var(--song-accent-fg); --accent: var(--song-accent); --accent-fg: var(--song-accent-fg); --ground: var(--song-ground); --tone: var(--song-tone); --tonefg: var(--song-tonefg); }
 

@@ -19,7 +19,7 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__stream?delay=0`); });
+test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__stream?delay=0`); await request.get(`${MOCK}/__tunes?on=0`); });
 
 test('the song picked gets its VU shape first, not after the next songs\' shapes', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -27,6 +27,7 @@ test('the song picked gets its VU shape first, not after the next songs\' shapes
   fs.rmSync(path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'waves'), { recursive: true, force: true });
   fs.mkdirSync(path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'waves'), { recursive: true });
   await signIn(page);
+  await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s: a shape is asked for once the song has stood a moment, and the usual 3 s one was over by then (23 Dec)
   await request.get(`${MOCK}/__stream?delay=500`);   // a whole file takes a few seconds to read
   await page.goto('/artist/Cobalt%20Sky');
   await page.getByRole('link', { name: /Cobalt Album/ }).first().click();

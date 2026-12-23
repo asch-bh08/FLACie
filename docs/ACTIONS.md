@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**812 controls on the web, 865 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**813 controls on the web, 867 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 67 % on the web, 59 % on the phone.
 
@@ -895,6 +895,7 @@ Part of: Visualisers, Song info
 
 | Control | How | Test |
 |---|---|---|
+| Breathing cover | change | 1z-car |
 | kbps / not known yet | tap | 1o-ipod-desk-page |
 | All the visualisers | tap | 1z-viz-picked |
 | Previous graph | tap | 1z-car |
@@ -1612,7 +1613,7 @@ Part of: many pages (a shared piece)
 | Control | How | Test |
 |---|---|---|
 | Play (2 places) | tap | common word |
-| On | tap | common word |
+| On (2 places) | tap | common word |
 | no words: PageChip | tap | - |
 
 ## Gestures.kt
@@ -1880,7 +1881,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | In a Jam / Jam | tap | - |
 | Devices (2 places) | tap | PhoneFitTest |
 | Car mode | tap | AccountMenuTest |
-| Play next | tap | smoke-android |
+| Play next | tap | phone-bits-android |
 | Add to queue | tap | - |
 | Remove from liked songs / Add to liked songs (2 places) | tap | WordsTest |
 | Add to playlist | tap | WordsTest |
@@ -1916,8 +1917,8 @@ Part of: Sign in
 
 | Control | How | Test |
 |---|---|---|
-| Sign in with a NAS | tap | - |
-| Music on this phone | tap | - |
+| Sign in with a NAS | tap | signin-steps-android |
+| Music on this phone | tap | moves-android |
 | Its address / Or type its address | type | - |
 | Address (2 places) | type | JellyfinDiscoveryTest |
 | Username (2 places) | type | - |
@@ -2078,7 +2079,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Control | How | Test |
 |---|---|---|
 | Back | tap | common word |
-| Play next (4 places) | tap | smoke-android |
+| Play next (4 places) | tap | phone-bits-android |
 | Add to queue (2 places) | tap | - |
 | Remove from liked songs / Add to liked songs (3 places) | tap | WordsTest |
 | Add to playlist (3 places) | tap | WordsTest |
@@ -2389,7 +2390,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Swipe a song right | tap | - |
 | Swipe a song left | tap | - |
 | Face buttons | tap | - |
-| Music on this phone | tap | - |
+| Music on this phone | tap | moves-android |
 | Notifications | tap | PermissionPlanTest |
 | Account details (2 places) | tap | - |
 | Sync your profile | tap | - |
@@ -2530,13 +2531,21 @@ Part of: Up next
 
 | Control | How | Test |
 |---|---|---|
-| Play next | tap | smoke-android |
+| Play next | tap | phone-bits-android |
 | Move up | tap | SongMenuGroupsTest |
 | Move down | tap | smoke-android |
 | Remove from the queue | tap | smoke-android |
 | Save the queue as a playlist | tap | - |
 | On air: / Switch to | tap | - |
 | no words: DrawerRow (4 places) | tap | - |
+
+## VizCover.kt
+
+Part of: Visualisers
+
+| Control | How | Test |
+|---|---|---|
+| Breathing cover, ${if (on) / else | tap | CarListsTest |
 
 ## VolumeDialUi.kt
 
@@ -2579,7 +2588,7 @@ Part of: Home screen widget
 
 # Gestures and keys in the web's scripts
 
-55 places. "What" is the note the code has above it, cut short.
+62 places. "What" is the note the code has above it, cut short.
 
 ## flacie-pip.js
 
@@ -2593,6 +2602,7 @@ Part of: Home screen widget
 
 | How | What |
 |---|---|
+| tap | Live views for the Info tab: spectrum, bars, spectrogram, loudness, stereo. Playback itself goes straight from |
 | tap | a tile pressed, or the way back to the wall: where it is now is where the other grows out of (before the page  |
 | the browser's Back | Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back |
 | keys (Escape) | (an open pop-up closes first: watchOutside) |
@@ -2629,7 +2639,12 @@ Part of: Home screen widget
 | press or drag | a mouse resting on a cover makes it the big one (the ring holds still under the pointer; it turns that cover t |
 | tap | a drag is not a click: the cover under the pointer at its end is not picked |
 | keys (ArrowRight, ArrowDown, ArrowLeft, ArrowUp, Enter, Space) | a drag is not a click: the cover under the pointer at its end is not picked |
+| press or drag | A menu opens as the mouse goes down, not when it comes up again (3e8, 22 Dec): a press lasts about a tenth of  |
+| tap | the click of the same press is that one: it would close it again |
+| tap | Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, in |
+| keys | Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, in |
 | tap | it follows the button if the page moves under it, and goes when the button is pressed |
+| tap | A page tapped while the signal is gone: the address changed and nothing else did, for up to half a minute, unt |
 
 ## headphones.js
 

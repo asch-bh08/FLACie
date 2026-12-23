@@ -39,7 +39,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// The five visualisers picked on 22 Dec (3t1): Breathing cover (the main one), Ribbons, Round bars, Landscape and Drops. The web's are the same
+// The five visualisers picked on 22 Dec (3t1): Breathing cover (since 4d6 a switch, VizCover.kt), Ribbons, Round bars, Landscape and Drops. The web's are the same
 // (viz-more.js); keep the two alike.
 
 /** The playing song's cover, for the graphs that show it and for their colours (null: no cover). */

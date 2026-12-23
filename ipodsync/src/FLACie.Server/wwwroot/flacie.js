@@ -354,7 +354,7 @@ window.flacie = (() => {
     const at = audio.currentTime, src = audio.src;
     liveStall = setTimeout(() => { if (audio.src === src && !audio.paused && audio.currentTime <= at + 0.5) liveReconnect("stall"); }, livePlayed ? 8000 : 25000);
   });
-  audio.addEventListener("ended", () => { if (isLive(audio.src)) { liveReconnect("ended"); return; } send("OnEnded"); });
+  audio.addEventListener("ended", () => { if (isLive(audio.src)) { liveReconnect("ended"); return; } endedAt = performance.now(); stopNext = false; send("OnEnded"); });
   // buffering: the play button shows a spinner (html.buffering) from the moment a song is asked for until it has data to play
   const root = document.documentElement;
   const buffering = on => { root.classList.toggle("buffering", !!on); };
@@ -423,8 +423,8 @@ window.flacie = (() => {
     setTimeout(() => { if (audio.src !== src) return; audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.setActionHandler("play", () => window.flacie.play());
-    navigator.mediaSession.setActionHandler("pause", () => window.flacie.pause());
+    navigator.mediaSession.setActionHandler("play", () => { if (!(stopNext && holdNext())) window.flacie.play(); });
+    navigator.mediaSession.setActionHandler("pause", () => { if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
     navigator.mediaSession.setActionHandler("nexttrack", () => send("OnNext"));
     navigator.mediaSession.setActionHandler("previoustrack", () => send("OnPrev"));
     navigator.mediaSession.setActionHandler("seekto", e => { selfSeek = false; audio.currentTime = e.seekTime; });
@@ -583,7 +583,8 @@ window.flacie = (() => {
   // output (no Web Audio in its path, so the browser never resamples it to a fixed rate). The graphs read a silent twin of the same stream
   // through an AudioContext opened at the file's own sample rate, so the spectrum reaches the file's real Nyquist. Not done on iOS.
   // Once the music itself goes through Web Audio (the EQ or Mega Bass is on), the graphs read that instead, and the twin (a second download) is let go.
-  let npWaveRaf = 0, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '';
+  let npWaveRaf = 0, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '', pressAt = -1e9;
+  document.addEventListener('click', () => { pressAt = performance.now(); }, { capture: true, passive: true });
   const waveCache = new Map(), waveAsking = new Map();   // shapes kept for the songs about to play, and the ones being asked for
   let twinNext = null, bus = null, nextFor = "";   // the next song's copy, loaded ahead while the graphs are open; where every copy is plugged in; the next song's address
   let actx = null, an = null, anL = null, anR = null, twin = null, vizOn = false, vizStyle = "curve", vs = {}, vh = null, vp = null, cp = null, ctxKey = "", vizCut = 0, vizCutLabel = "";
@@ -1122,7 +1123,18 @@ window.flacie = (() => {
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     vizStep(vizF); views[vizStyle]?.(vizF);
+    // the breathing cover behind it (4d6), on its own canvas with its own memory; soft and dimmed there, so it needs no more than 1.25 pixels a point
+    const back = document.getElementById("viz-behind");
+    if (back && views.breathe) {
+      const s = Math.min(dpr, 1.25), bw = Math.round(vizBox[0] * s), bh = Math.round(vizBox[1] * s), mine = vs;
+      if (back.width !== bw || back.height !== bh) { back.width = bw; back.height = bh; backMem = {}; }
+      if (backCv !== back) { backCv = back; backF.g = back.getContext("2d"); }
+      backF.w = bw; backF.h = bh; backF.dpr = s; backF.ts = ts; backF.playing = vizF.playing; backF.c = vizCol;
+      vs = backMem; vizStep(backF); views.breathe(backF); vs = mine;
+    }
   };
+  let backCv = null, backMem = {};
+  const backF = {};
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
   let wallOn = false, wallTiles = [], wallTurn = 0, wallCol = null, wallColAt = 0, vizFromBox = null, vizFromId = "";
@@ -1145,7 +1157,7 @@ window.flacie = (() => {
       const w = Math.round(t.box[0] * dpr), h = Math.round(t.box[1] * dpr);
       if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; t.mem = null; }
       [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT] = t.mem || [{}, null, null, null, null, 0, 0, performance.now()];
-      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused; wallF.c = wallCol;
+      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused && !t.cv.parentElement.dataset.rest; wallF.c = wallCol;
       try { vizStep(wallF); views[t.id](wallF); } catch { }
       t.mem = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT];
     });
@@ -1155,7 +1167,7 @@ window.flacie = (() => {
   const wallDrop = () => { if (wallRo) wallRo.disconnect(); if (wallIo) wallIo.disconnect(); wallRo = wallIo = null; wallTiles = []; };
   // the tiles on the page now (looked at again five times a second: the page may have drawn them anew)
   const wallFind = () => {
-    const cvs = [...document.querySelectorAll(".viz-tile canvas")];
+    const cvs = [...document.querySelectorAll(".viz-tile canvas, .viz-cover canvas")];
     if (cvs.length === wallTiles.length && cvs.every((c, i) => wallTiles[i].cv === c)) return;
     wallDrop();
     wallTiles = cvs.map(cv => {
@@ -1491,6 +1503,11 @@ window.flacie = (() => {
   // Play or Pause pressed while a song of a burst of skips waits to load: kept for when it does. The player is silent during the wait, so Pause was taken
   // for Play and the music went on (22 Dec, found by 1l-ratings)
   const pendingSet = (on) => { if (!pendingLoad) return false; pendingPlay = on; send("OnState", on); return true; };
+  // Pause pressed just as a song ends: until the server has sent the next one the player is stopped, so Pause was taken for Play and the next song played
+  // on (23 Dec, behind a red 1z-viz-no-info). It is kept for the song that comes. True = it was pressed in that gap; pressed again, it plays after all
+  let endedAt = 0, stopNext = false;
+  const inGap = () => endedAt > 0 && performance.now() - endedAt < 4000;
+  const holdNext = () => { if (!inGap()) return false; stopNext = !stopNext; send("OnState", !stopNext); return true; };
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
@@ -1566,6 +1583,8 @@ window.flacie = (() => {
     },
     load(ref, url, title, artist, album, art, autoplay, dur, startAt, nextUrl) {
       dotnet = ref;
+      if (stopNext && inGap()) autoplay = false;
+      endedAt = 0; stopNext = false;
       swapMatch = 1; swapGain = 1;
       vizArt = art || ""; pip.meta(title, artist, art);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album, artwork: art ? [{ src: art, sizes: "500x500", type: "image/jpeg" }] : [] });
@@ -1676,10 +1695,11 @@ window.flacie = (() => {
     sheetMode() { return window.matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches; },
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
     toggle() {
-      if (pendingSet(!pendingPlay)) return;
+      if (pendingSet(!pendingPlay) || holdNext()) return;
       if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause();
     },
-    play() { if (pendingSet(true)) return; if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
+    play() { if (pendingSet(true)) return; const held = stopNext && inGap(); endedAt = 0; stopNext = false; if (held) { send("OnState", false); return; }   // (repeat one starts the same song again this way)
+      if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
     // [words]: for each line [start, end, start, end ...] of its words in ms, or null; none at all for a song timed by the line
     setLyrics(times, words) {
       // when a line's turn comes. A line is lit a hair early: the eye needs it before it is sung. Timed by the word, the page glides up in the
@@ -1847,12 +1867,18 @@ window.flacie = (() => {
     },
     // a song's shape, from this page's memory, else the server, else worked out here; kept for the songs about to play
     npWaveGet(url) {
+        waveNow = url;
         if (waveCache.has(url)) return Promise.resolve(waveCache.get(url));
         let p = waveAsking.get(url);
         if (!p) {
             // a shape the server only estimated (X-Wave: rough, from the FLAC frames) is shown at once; a browser that can decode the song works out the exact one
             // in the background and sends it, so the next person gets that
-            p = fetch(url, { credentials: 'same-origin' }).then(r => {
+            // At first only a shape the server has already (known=1, quick). A new one costs a read of the whole file, there and often here too, so it is
+            // asked for once the song has stood for a moment and nothing is being pressed (the presses are ahead of the songs the server sends back): a burst of skips had every song it passed read whole (23 Dec, 1g-burst)
+            const kept = (r) => r.status === 200 ? r : null;
+            p = fetch(url + '&known=1', { credentials: 'same-origin' }).then(kept).catch(() => null)
+                .then(async (r) => { if (r) return r; do await new Promise((ok) => setTimeout(ok, 600)); while (waveNow === url && performance.now() - pressAt < 600); return waveNow === url ? fetch(url, { credentials: 'same-origin' }) : null; }).then(r => {
+                if (!r) return null;
                 if (r.ok && r.headers.get('X-Wave') === 'rough' && !flacie.metered()) flacie.npWaveMake(url).then(a => { if (Array.isArray(a) && a.length) waveCache.set(url, a); });
                 return r.ok ? r.json() : r.status === 404 ? flacie.npWaveMake(url) : null;
             }).catch(() => null)
@@ -2585,7 +2611,7 @@ window.flacie = (() => {
     // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "…"): a folded phone opens on the cover as before
     npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
     ready() { return audio.readyState >= 3; },
-    pause() { pendingSet(false); audio.pause(); },
+    pause() { endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
     focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },
     playing() { return !audio.paused; },
@@ -2976,7 +3002,7 @@ window.flacieUi = (() => {
 // [onlyOpen]: a click on the graph opens it but never closes it.
 flacie.graphFull = (box, onlyOpen) => {
   // the canvas is sized for the new box at once, whether or not the graph is drawing just then (paused, or between frames): it looked blurry for a moment
-  const fit = () => { try { window.flacieVizDirty?.(); const cv = box && box.querySelector('canvas'); if (!cv) return; const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const fit = () => { try { window.flacieVizDirty?.(); const cv = box && box.querySelector('canvas.viz'); if (!cv) return; const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
     const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(4e6 / (r.width * r.height))), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } } catch { } };
   for (const ms of [0, 60, 200, 450, 900]) setTimeout(fit, ms);
@@ -3904,6 +3930,23 @@ window.flacie.recogniseLive = async (net, tab) => {
   });
   // the click of the same press is that one: it would close it again
   window.addEventListener("click", (e) => { if (!e.isTrusted || !pressed || !e.detail) return; const mine = pressed === e.target || pressed.contains(e.target); pressed = null; if (mine) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+})();
+
+// Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, instead of standing open by itself (3f7, 23 Dec)
+(() => {
+  let asked = null, at = 0;
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("button[aria-haspopup][aria-expanded=false]"); if (b) { asked = b; at = performance.now(); } }, true);
+  document.addEventListener("keydown", (e) => {
+    const b = asked;
+    if (e.key !== "Escape" || !e.isTrusted || !b || performance.now() - at > 1500 || b.getAttribute("aria-expanded") !== "false") return;
+    asked = null;
+    const off = () => { look.disconnect(); clearTimeout(end); document.removeEventListener("click", again, true); };
+    const again = (c) => { if (b.contains(c.target)) off(); };   // pressed once more meanwhile: that press counts
+    const look = new MutationObserver(() => { if (b.getAttribute("aria-expanded") !== "true") return; off(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    const end = setTimeout(off, 3000);
+    look.observe(b, { attributes: true, attributeFilter: ["aria-expanded"] });
+    document.addEventListener("click", again, true);
+  }, true);
 })();
 
 // The rolling words (owner, 7 Dec: "…"): words that must stay on one line (the bar's song, a page's title in the

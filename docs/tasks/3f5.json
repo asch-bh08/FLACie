@@ -13,7 +13,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3f5-bar-hard: a name far wider than the screen, no connection, calm motion, the next song starting while it is carried",
-   "phone": null
+   "phone": "GitHub run 51217846110, phone-bits barhard: a name far too long and no connection, carried home it is the bar, let go far away the chip"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -28,12 +28,12 @@
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "YouTube's miniplayer: moved anywhere, snaps into place, easy to pull back. Closed: ours goes anywhere, turns into the chip on the way, lands on the real one, and comes back when pulled",
-   "phone": null
+   "phone": "the same against YouTube's miniplayer as on the web: goes anywhere, becomes the chip on the way, comes back when pulled (emulator walk of 22 Dec)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "a light tick where letting go puts it away, Escape carries it home, and it says its song halfway: 3f5-bar-hard",
-   "phone": null
+   "phone": "in the code: a light tick where letting go starts or stops putting it away (NowPlayingUi, BarDrag.away); TalkBack can tuck it away. Not felt on a real phone"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

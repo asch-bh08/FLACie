@@ -54,6 +54,7 @@ While you work
 - The shared branch stays green: a failure there is everyone's. Whoever sees it first fixes it before landing more.
 - Usage: every step re-reads the whole chat. Join shell commands that belong together into one call, read only the lines you need, never re-read a file you just wrote, no screenshots "to be sure" when a test says it, and finish an item in as few steps as you can.
 - Heavy work (Gradle, emulator, Playwright, dotnet test) goes through C:\FLACie-handoff\heavy.ps1 on this PC. One web deploy and one beta at a time: if the script says another is running, do something else and come back.
+- On a Linux PC (the NUC) heavy work goes through `squad/runner/heavy.sh <command>`, one at a time; `heavy.sh --who` says who has it (23 Dec). A change that is hard to see on a picture: `web-shot.mjs --mark "<css>|Two or three words"` draws the ring and the words on it.
 - Every change the owner can SEE needs a before and an after picture, web and phone: take one before you touch the code and one after, same page and size, then `node squad/shots/change.mjs <item> web|phone <name> before|after <file.jpg>`. The owner's report on the Hub shows them.
 - See a page: `node squad/shots/web-shot.mjs --page <path> --size phone --out $SQUAD_SHOT_DIR/<name>.jpg` (phone: phone-shot.mjs). The newest file there shows on the Hub. Look at an image only when you need to: it costs usage.
 - Subagents: up to 2 at once when pieces are independent and it is really quicker (Sonnet for reading, routine and tests; Opus for design and hard logic; never Haiku).

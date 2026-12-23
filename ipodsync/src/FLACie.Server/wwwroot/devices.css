@@ -17,7 +17,7 @@ main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the 
 .dv-fade .cover-ph svg { display: none; }
 @keyframes dv-in { from { opacity: 0; } }
 .dv-hero { display: grid; gap: 18px; justify-items: center; text-align: center; padding-top: 6px; }
-.dv-art { width: 210px; aspect-ratio: 1; }
+.dv-art { width: min(210px, 100%); aspect-ratio: 1; }
 .dv-art .cover, .dv-art .dv-nil { width: 100% !important; height: 100% !important; border-radius: 14px; overflow: hidden; box-shadow: 0 14px 34px #0009; }
 .dv-art .cover img { width: 100%; height: 100%; object-fit: cover; }
 .dv-nil { display: grid; place-items: center; color: var(--dim); background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent) !important; }
@@ -78,7 +78,7 @@ main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the 
 .dv-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dv-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #1a120c); }
 .dv-btn.primary:hover { background: var(--accent-2, var(--accent)); }
-.dv-btn.dv-last { max-width: 100%; } .dv-last span { overflow: hidden; text-overflow: ellipsis; padding-block: 3px; }
+.dv-btn.dv-last { max-width: 100%; padding-block: 8px; white-space: normal; line-height: 1.2; } .dv-last span { overflow-wrap: anywhere; }
 .dv-btn.ghost { border-color: transparent; color: var(--dim); }
 
 .dv-btn.dv-ic { width: 48px; height: 48px; padding: 0; justify-content: center; }
@@ -86,7 +86,7 @@ main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the 
 @media (min-width: 900px) {
   .dv-fade { mask-image: linear-gradient(#000 45%, #0006 75%, transparent), linear-gradient(to right, #0000002e, #00000052 55%, #00000085); mask-composite: intersect; }
   .dv-hero { grid-template-columns: 300px minmax(0, 1fr); gap: 36px; justify-items: start; align-items: center; text-align: left; padding: 18px 0; }
-  .dv-art { width: 300px; }
+  .dv-art { width: min(300px, 100%); }
   .dv-words { max-width: 520px; }
   .dv-who, .dv-actions, .dv-remote { justify-content: flex-start; }
   .dv-song { font-size: 60px; }
@@ -94,7 +94,7 @@ main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the 
   .dv-list, .dv-moments { grid-template-columns: 1fr 1fr; }
 }
 /* a wide, low window (a laptop, a phone on its side): a smaller cover, so the devices begin on the first screen */
-@media (max-height: 760px) { .dv-art { width: 190px; } }
-@media (min-width: 900px) and (max-height: 760px) { .dv-hero { grid-template-columns: 220px minmax(0, 1fr); padding: 6px 0; } .dv-art { width: 220px; } .dv-song { font-size: 48px; } }
+@media (max-height: 760px) { .dv-art { width: min(190px, 100%); } }
+@media (min-width: 900px) and (max-height: 760px) { .dv-hero { grid-template-columns: 220px minmax(0, 1fr); padding: 6px 0; } .dv-art { width: min(220px, 100%); } .dv-song { font-size: 48px; } }
 :root[data-theme="light"] .dv-dot.paused { background: #b87700; }
 @media (prefers-reduced-motion: reduce) { .dv-btn, .dv-dev, .dv-moment { transition: none; } .dv-fade { animation: none; } }

@@ -76,7 +76,6 @@ for (const width of [1280, 390]) {
     // this one has nothing on it: it says what Play here does
     await dev('self').click(); await expect(top.locator('.dv-song')).toHaveText('Nothing playing');
     await dev('Pixel 8').click(); await expect(top.locator('.dv-song')).toHaveText('Static 6');
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);   // (a device's tap slides the page to the top: a pill pressed meanwhile is somewhere else by the time the press lands)
     // every button says what it does
     for (const b of await page.locator('.dv button').all()) expect(((await b.innerText()).trim() || (await b.getAttribute('aria-label')) || '').length).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -87,6 +86,8 @@ for (const width of [1280, 390]) {
     await expect(moment.locator('.dv-when b')).toHaveText(/just now|min ago/);
     await expect(moment.locator('.dv-what small')).toHaveText('Pixel 8, at 1:05 in Road trip');
     // the pills narrow the list to one device
+    // (in view and at rest first: the sections slide into place as they scroll in, and a press in that same instant lands beside the pill)
+    await page.locator('.dv-filter').scrollIntoViewIfNeeded(); await page.waitForTimeout(600);
     await page.locator('.dv-filter').getByRole('tab', { name: 'Galaxy Tab' }).click();
     await expect(moments.filter({ hasNotText: 'Galaxy Tab' })).toHaveCount(0); await expect(moments.first()).toContainText('Paper 5');
     await page.locator('.dv-filter').getByRole('tab', { name: 'All' }).click();

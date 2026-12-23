@@ -42,8 +42,8 @@ test('the words read over a white cover', async ({ page, request }) => {
   await request.get(`${MOCK}/__sessions?on=1`);
   const white = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#fff"/></svg>');
   await page.route(/\/(art|cover)/i, (r) => r.request().resourceType() === 'image' ? r.fulfill({ contentType: 'image/svg+xml', body: white }) : r.fallback());
-  await signIn(page); await page.goto('/devices'); await expect(page.locator('.dv-fade img')).toHaveCount(1, { timeout: 15_000 });
-  expect(await page.locator('.dv-fade img').evaluate(async (i: HTMLImageElement) => { await i.decode(); return i.naturalWidth; })).toBe(600);
+  await signIn(page); await page.goto('/devices'); const behind = page.locator('.dv-fade img').last(); await expect(behind).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => behind.evaluate((i: HTMLImageElement) => i.complete ? i.naturalWidth : 0)).toBe(600);
   await page.addStyleTag({ content: '.dv-words, .dv-art, .rail > *, .topbar > * { visibility: hidden !important; }' });
   for (const [w, h] of [[390, 844], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700);

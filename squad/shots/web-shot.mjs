@@ -92,6 +92,13 @@ await cli(async () => {
         FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${closed}`,
         FLACIE_DOWNLOADS: 'on', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50' }, 'web.log'), 'the web app');
 
+      // the Library of somebody who uses it (4a3): hearts and playlists; an empty account shows nothing of the page
+      if (page === '/library' && !flag('empty')) {
+        const H = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' }, all = (await (await fetch(`${mock}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: H })).json()).Items;
+        const song = (i) => { const x = all[i % all.length]; return { p: `${mock}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist, w: Date.now() - i * 60000 }; }; let m = Date.now();
+        const lists = ['Late Night Drive', 'Gym Mix', 'Sunday', 'Throwbacks', 'Long Way Home', 'Kitchen', 'Focus', 'Rain', 'Road Trip', 'Slow', 'Party', 'Classics', 'New Finds'].map((n, k) => ({ id: `shot${k}`, n, m: m -= 1000, jf: null, tracks: Array.from({ length: 9 + k * 3 }, (_, i) => song(k * 11 + i * (k % 3 ? 7 : 1))) }));
+        await fetch(`${mock}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: H, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify({ v: 2, updated: Date.now(), services: {}, favorites: Array.from({ length: 24 }, (_, i) => song(i * 7)), playlists: lists, adminGuided: true, welcomed: true }) }, Client: 'ipodplayer' }) });
+      }
       browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
         .catch((e) => { throw new Refused(/Executable doesn't exist/.test(e.message) ? 'No Chromium here: run "npx playwright install chromium" in ipodsync/tests/web-smoke' : `the browser did not start: ${e.message.split('\n')[0]}`, 3); });
       const ctx = await browser.newContext({ ...SIZES[size], baseURL: base });

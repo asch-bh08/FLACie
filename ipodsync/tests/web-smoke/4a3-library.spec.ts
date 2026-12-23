@@ -1,0 +1,59 @@
+import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
+
+// 4a3 (23 Dec, the pick between two mockups): the Library shows covers where the music is. Liked songs leads as a box of its own covers, no row of boxes is half
+// empty, the first playlist is as high as the two rows of smaller ones beside it; what is not music keeps an icon and words.
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
+async function seed(full: boolean) {
+  const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: AUTH })).json()).Items as any[];
+  const song = (i: number) => ({ p: `${MOCK}/Audio/${items[i % items.length].Id}/stream?static=true`, t: items[i % items.length].Name, a: items[i % items.length].Artists?.[0] ?? items[i % items.length].AlbumArtist });
+  let m = Date.now(); const names = ['Late Night Drive', 'Gym Mix', 'Sunday', 'Throwbacks', 'Songs For A Very Long Journey Through The Mountains At Night', 'Kitchen', 'Focus', 'Rain', 'Nothing Yet'];
+  const playlists = full ? names.map((n, k) => ({ id: `li${k}`, n, m: m -= 1000, jf: null, tracks: n === 'Nothing Yet' ? [] : Array.from({ length: 9 + k * 3 }, (_, i) => song(k * 7 + i * 5)) })) : [];
+  const profile = { v: 2, updated: Date.now(), services: {}, favorites: full ? Array.from({ length: 24 }, (_, i) => ({ ...song(i * 7), w: Date.now() - i })) : [], playlists, adminGuided: true, welcomed: true };
+  const r = await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
+  expect(r.ok).toBeTruthy();
+}
+async function open(page: Page) {
+  await page.goto('/login'); await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login')); if (new URL(page.url()).pathname === '/') await setupDone(page);
+  await page.goto('/library'); await expect(page.locator('.lib-tile').first()).toBeVisible({ timeout: 20_000 });
+}
+const look = (page: Page) => page.evaluate(() => {
+  const box = (e: Element) => e.getBoundingClientRect(), all = (s: string) => [...document.querySelectorAll(s)];
+  // each row of boxes in a group ends where the group ends
+  const holes = all('.lib-tiles').flatMap((g) => { const w = box(g), rows = new Map<number, number>(); for (const t of g.children) { const b = box(t); rows.set(Math.round(b.top), Math.max(rows.get(Math.round(b.top)) ?? 0, b.right)); } return [...rows.values()].filter((r) => w.right - r > 3).map((r) => `${g.getAttribute('aria-label') ?? g.className}: ${Math.round(w.right - r)}`); });
+  const cut = all('.lib-tile b, .lib-tile small, .lib-cover .card-title').filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+  const liked = box(document.querySelector('.lib-liked')!), yours = box(document.querySelector('.lib-yours')!), lead = document.querySelector('.lib-covers.lead');
+  const small = lead ? [...lead.children].slice(1).map((c) => box(c.querySelector('.lib-cover-pic')!)) : [];
+  return { holes, cut, side: document.documentElement.scrollWidth - innerWidth, liked: Math.round(liked.height), beside: liked.right <= yours.left, level: Math.round(liked.bottom - yours.bottom),
+    pics: all('.lib-pic').length, icons: all('.lib-tile .lib-glyph').length, big: lead ? Math.round(box(lead.children[0]).width) : 0, bigH: lead ? Math.round(box(lead.children[0]).height) : 0, small: small.map((b) => Math.round(b.width)), rows: new Set(small.map((b) => Math.round(b.top))).size,
+    gap: lead ? Math.round(box(lead).right - Math.max(...[...lead.children].map((c) => box(c).right))) : 0, foot: lead ? Math.round(Math.max(...[...lead.children].slice(1).map((c) => box(c).bottom)) - box(lead.children[0]).bottom) : 0,
+    square: small.every((b) => Math.abs(b.width - b.height) < 2), ends: Math.round(box(document.querySelector('.lib-section')!).bottom - box(document.querySelector('.lib-top')!).top) };
+});
+
+test('4a3: covers where the music is, full rows, the first playlist big, at every size', async ({ page }) => {
+  test.setTimeout(120_000); await seed(true); await page.setViewportSize({ width: 1440, height: 900 }); await open(page); const bad: string[] = [];
+  for (const [w, h] of [[1920, 1000], [1440, 900], [1280, 720], [1024, 768], [820, 1180], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); const a = await look(page), at = `${w}: `; console.log(at, JSON.stringify(a));
+    await page.screenshot({ path: `test-results/shots/4a3-${w}.png`, fullPage: w < 800 });
+    if (a.holes.length) bad.push(at + 'holes ' + a.holes); if (a.cut.length) bad.push(at + 'cut ' + a.cut); if (a.side > 0) bad.push(at + 'sideways ' + a.side);
+    // the name of Liked songs is read on any cover: the dark shade lies over the covers, not under them
+    if (!await page.evaluate(() => { const c = document.querySelector('.lib-liked-covers')!, z = getComputedStyle(c, '::after').zIndex; return z !== 'auto' && Number(z) > 0; })) bad.push(at + 'the shade is under the covers');
+    if (a.pics !== 7) bad.push(at + a.pics + ' covers'); if (a.rows !== 2 || !a.square) bad.push(at + 'the small ones ' + a.rows); if (a.gap > 2) bad.push(at + `${a.gap} px empty beside the playlists`); if (Math.abs(a.foot) > 24) bad.push(at + `the big one ends ${a.foot} px from the small ones`);
+    if (a.big < a.small[0] * 1.9 || (w > 760 ? a.big < a.bigH - 64 : a.bigH < a.big || a.big > w * .66)) bad.push(at + `the big one ${a.big}x${a.bigH}`);
+    if (w >= 1280 ? !a.beside || Math.abs(a.level) > 1 || a.liked > (w > 1600 ? 215 : 190) : a.beside || a.liked > 150) bad.push(at + `Liked songs ${a.liked} high, ${a.level}`);
+  }
+  expect(bad.join('\n')).toBe('');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('.lib-liked').click(); await expect(page).toHaveURL(/\/favorites$/); await page.goBack();
+  await page.locator('.lib-covers.lead > :first-child').click(); await expect(page).toHaveURL(/\/playlist\/li/);
+});
+
+test('4a3: an account with nothing yet: words and icons, no empty covers', async ({ page }) => {
+  await seed(false); await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
+  await expect(page.locator('.lib-liked')).toContainText('Give a song a heart'); await expect(page.locator('.lib-liked .cover')).toHaveCount(0); await page.waitForTimeout(900);   // (the boxes have risen into place)
+  const a = await look(page); expect([a.holes, a.cut, a.side]).toEqual([[], [], 0]);
+  await page.screenshot({ path: 'test-results/shots/4a3-empty.png' });
+});

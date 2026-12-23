@@ -55,7 +55,7 @@
 .ls-names h2 i { font-style: italic; }
 .ls-names h2.long { font-size: 40px; }
 .ls-byline { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-top: 6px; }
-.ls-artist { margin: 0; min-width: 0; max-width: 100%; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.ls-artist { margin: 0; min-width: 0; max-width: 100%; font-size: var(--k-type-body); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .ls-artist a { color: inherit; text-decoration: none; } .ls-artist a:hover { text-decoration: underline; }
 .ls-album { font-weight: 500; color: var(--ink-2); }
 .ls-chips { display: inline-flex; gap: 6px; }
@@ -109,7 +109,7 @@
 .ls-side { min-height: 0; display: flex; flex-direction: column; }
 .ls-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0 10px; }
 .ls-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 24px; background: var(--glass); }
-.ls-seg button { min-height: 38px; padding: 0 18px; border: 0; border-radius: 20px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+.ls-seg button { min-height: 38px; padding: 0 18px; border: 0; border-radius: 20px; background: none; color: var(--ink-2); font: inherit; font-size: var(--k-type-body); font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
 .ls-seg button.on { background: var(--ink); color: #140d10; }
 /* the panel's edges fade into the background instead of cutting the text off */
 .ls-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(180deg, transparent, #000 40px, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(180deg, transparent, #000 40px, #000 calc(100% - 64px), transparent); padding: 24px 4px 80px; }
@@ -152,14 +152,14 @@
 /* the song's facts: a header card for the file (what it is, in the cover's colour), the graph in its own card, then the song and the file as quiet
    lists on soft cards. No lines between rows: spacing and two tones of text do the work. */
 .ls-info .ls-why { padding: 16px; margin-bottom: 14px; border-radius: 22px; background: var(--glass); }
-.ls-info .ls-why h4 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
-.ls-info .ls-why p { margin: 0; font-size: 16px; }
+.ls-info .ls-why h4 { margin: 0 0 6px; font-size: var(--k-type-body); color: var(--ink-2); }
+.ls-info .ls-why p { margin: 0; font-size: var(--k-type-meta); }
 .ls-info .info { gap: 14px; padding-bottom: 24px; }
 .ls-info .info-head { padding: 18px; border-radius: 22px; background: linear-gradient(135deg, color-mix(in srgb, var(--np-accent) 30%, transparent), var(--glass)); }
 .ls-info .fmt-big { min-width: 0; height: auto; padding: 10px 16px; border-radius: 16px; background: var(--ink); color: #140d10; font-size: 18px; letter-spacing: .02em; }
 .ls-info .fmt-big.hires { background: var(--np-accent); color: #140d10; }
 .ls-info .info-head b { font-size: 18px; }
-.ls-info .info-head small { color: var(--ink-2); font-size: 14px; }
+.ls-info .info-head small { color: var(--ink-2); font-size: var(--k-type-meta); }
 .ls-info .graph-box { padding: 16px; border-radius: 22px; background: var(--glass); display: flex; flex-direction: column; gap: 10px; }
 .ls-info .facts { gap: 6px; }
 .ls-info .fact.choose { padding: 7px 12px; border: 0; background: var(--glass); }
@@ -171,7 +171,7 @@
 .ls-info .bar-track i { background: var(--np-accent); }
 .ls-info .kv-sec { border: 0; padding: 16px 18px; border-radius: 22px; background: var(--glass); }
 .ls-info .kv-sec h4 { color: var(--ink-3); margin-bottom: 12px; }
-.ls-info .kv { gap: 10px 20px; font-size: 14px; }
+.ls-info .kv { gap: 10px 20px; font-size: var(--k-type-body); }
 .ls-info .kv dt { color: var(--ink-3); }
 .ls-info .kv dd { color: var(--ink); }
 .ls-info .hint { color: var(--ink-2); }
@@ -179,7 +179,7 @@
 /* the panel's tabs: outlined, the chosen one filled */
 .ls-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; }
 .ls-seg { display: flex; gap: 8px; padding: 0; background: none; }
-.ls-seg button { height: 40px; min-height: 0; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.ls-seg button { height: 40px; min-height: 0; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: var(--k-type-body); cursor: pointer; }
 .ls-seg button.on { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 700; }
 .ls .q-head small { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .ls .q-head b { font-family: var(--serif); font-weight: 400; font-size: 26px; }
@@ -255,7 +255,7 @@
   .ls-art { --frame: 30px; }
   .ls-ring { width: 62px; height: 48px; } .ls-play { width: 62px; height: 48px; margin: -24px 0 0 -31px; border-radius: 18px; }
   .ls-play svg { width: 24px; height: 24px; }
-  .ls-times { font-size: 14px; }
+  .ls-times { font-size: var(--k-type-body); }
 }
 
 /* ---- Info: the file at a glance, its numbers as tiles, then one big graph picked from tabs, then the details ---- */
@@ -283,7 +283,7 @@
 .ls-info .bar-track i { background: var(--np-accent); }
 .ls-info .kv-sec { border: 0; padding: 16px 18px; border-radius: 22px; background: color-mix(in srgb, var(--tone) 40%, transparent); }
 .ls-info .kv-sec h4 { margin: 0 0 12px; font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .14em; color: var(--ink-2); }
-.ls-info .kv { gap: 10px 20px; font-size: 14px; }
+.ls-info .kv { gap: 10px 20px; font-size: var(--k-type-body); }
 .ls-info .kv dt { font-family: var(--mono); font-size: var(--k-type-meta); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); padding-top: 2px; }
 .ls-info .kv dd { color: var(--ink); }
 .ls-info .hint { color: var(--ink-2); }
@@ -362,7 +362,7 @@
 
 /* Up next's head: where it plays from, and Save (the queue as a playlist) at the right */
 .np.ls .q-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
-.np.ls .q-save { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid rgba(244,239,230,.25); background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.np.ls .q-save { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid rgba(244,239,230,.25); background: transparent; color: inherit; font: inherit; font-size: var(--k-type-body); cursor: pointer; }
 .np.ls .q-save:hover { background: rgba(244,239,230,.08); }
 .np.ls .q-save:focus-visible { outline: 2px solid var(--np-accent, #fff); outline-offset: 2px; }
 
@@ -412,7 +412,7 @@
 /* the DJ's words while it talks (DjCaption.razor): over the foot of the cover, faded in and out by opacity only */
 .np-dj-caption { display: none; }
 .ls-art .np-dj-caption { display: block; align-self: end; z-index: 2; position: relative; box-sizing: border-box; max-width: calc(min(100cqw, 100cqh, 640px) - 2 * var(--frame, 30px) - 24px); margin: 0 0 calc(var(--frame, 30px) + 14px); padding: 10px 16px; border-radius: 14px;
-  background: #000000b8; color: #fff; font-size: 17px; line-height: 1.35; text-align: center; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+  background: #000000b8; color: #fff; font-size: var(--k-type-body); line-height: 1.35; text-align: center; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
 .ls-art .np-dj-caption.on { opacity: 1; }
 .ls-art .np-dj-caption:empty { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .ls-art .np-dj-caption { transition: none; } }
@@ -800,7 +800,7 @@ body.np-open .dj-bar { display: none; }
   .ls-peek .cover { flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; }
   .ls-peek > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .ls-peek small { font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
-  .ls-peek b { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .ls-peek > svg { flex: none; opacity: .7; }
   .ls-stage:has(.ls-tip:not([hidden])) .ls-peek { display: none; }
   /* the lyrics start near the top of the sheet and end near its foot (a fifth of the sheet was empty above them) */
@@ -881,7 +881,7 @@ body.np-open .dj-bar { display: none; }
   .ls-side-cover { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; color: inherit; cursor: pointer; } .ls-side-cover:not(.ls-side-logo) { background: none; }
   .ls-side-song span { display: flex; flex-direction: column; min-width: 0; }
   .ls-side-song b, .ls-side-song small { white-space: nowrap; overflow: hidden; text-overflow: clip; }
-  .ls-side-song b { font: 600 16px/1.25 var(--k-sans); } .ls-side-song small { font: 14px/1.3 var(--k-sans); color: var(--dim); }
+  .ls-side-song b { font: 600 var(--k-type-body)/1.25 var(--k-sans); } .ls-side-song small { font: var(--k-type-meta)/1.3 var(--k-sans); color: var(--dim); }
   .ls-side-seek input { width: 100%; height: 36px; margin: -4px 0; accent-color: var(--ink); }
   .ls-side-times { display: flex; justify-content: space-between; font: 500 11px/1 var(--k-mono); letter-spacing: .12em; color: var(--dim); font-variant-numeric: tabular-nums; }
   /* previous / play / next on the first row, Shuffle and Repeat as two wide slots under them (their words did not fit at the row's ends) */
@@ -988,7 +988,7 @@ body.np-open .dj-bar { display: none; }
 .nps-head > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .nps-head b { font: 400 24px/1.1 var(--k-serif, Georgia, serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .nps-head b i { font-style: italic; }
-.nps-head small { font: 14px/1.3 var(--k-sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.nps-head small { font: var(--k-type-meta)/1.3 var(--k-sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .nps-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 4px 4px; }
 .menu.nps .nps-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 60px; margin: 0; padding: 0;
   border: 0; border-radius: 18px; background: var(--k-glass, #ffffff12); color: var(--ink); text-align: center; font: 600 var(--k-type-meta)/1.15 var(--k-sans); white-space: normal; }
@@ -996,9 +996,9 @@ body.np-open .dj-bar { display: none; }
 .menu.nps .nps-tile.on { color: var(--np-accent, var(--ink)); }
 .nps-label { display: block; padding: 14px 12px 4px; font: 500 11px/1 var(--k-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .menu.nps > :is(button, a)[role=menuitem]:not(.nps-tile) { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 0 12px;
-  border-radius: 12px; font: 500 16px/1.2 var(--k-sans); text-align: left; }
+  border-radius: 12px; font: 500 var(--k-type-body)/1.2 var(--k-sans); text-align: left; }
 .menu.nps > :is(button, a)[role=menuitem] > svg { flex: none; opacity: .85; }
-.menu.nps .menu-val { margin-left: auto; padding-left: 12px; max-width: 45%; white-space: normal; overflow-wrap: break-word; font-size: 14px; opacity: 1; color: var(--dim); }
+.menu.nps .menu-val { margin-left: auto; padding-left: 12px; max-width: 45%; white-space: normal; overflow-wrap: break-word; font-size: var(--k-type-body); opacity: 1; color: var(--dim); }
 .menu.nps .menu-val + .chev { margin-left: 8px; }
 .menu.nps > .has-sub:not(:has(.menu-val)) .chev { margin-left: auto; }
 .menu.nps .sub { padding-left: 46px !important; }
@@ -1082,10 +1082,10 @@ body.np-open .dj-bar { display: none; }
 .dj-pop .dj-pop-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
 .dj-pop input[type="range"] { accent-color: var(--np-accent, #e8774f); }
 .dj-pop .dj-pop-title { display: flex; align-items: center; gap: 8px; margin: 0; padding-right: 52px; min-height: 44px; font-size: 18px; }
-.dj-pop h3 { margin: 8px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
+.dj-pop h3 { margin: 8px 0 0; font-size: var(--k-type-label); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
 .dj-pop .switch-row { width: 100%; margin: 0; padding: 6px 0; gap: 12px; }
 .dj-pop .switch-row span { flex: 1; min-width: 0; }
-.dj-pop .switch-row small { font-size: 12px; }
+.dj-pop .switch-row small { font-size: var(--k-type-meta); }
 .dj-pop .switch { background: color-mix(in srgb, var(--ink, #fff) 18%, transparent); }
 .dj-pop .switch-row input:checked ~ .switch { background: var(--np-accent, #e8774f); }
 /* the DJ panel's sliders (owner, 2 Dec: "…"): a 150 x 18 px target squeezed beside its label was easy to miss or to let go of early;
@@ -1383,7 +1383,7 @@ body.np-open .dj-bar { display: none; }
 .graph-box.gs .gs-strip::-webkit-scrollbar { display: none; }
 .graph-box.gs .gs-strip::before, .graph-box.gs .gs-strip::after { content: ""; flex: 0 0 40%; }
 .graph-box.gs .gs-strip .gtab { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: none; white-space: nowrap;
-  font: 500 14px/1 var(--sans); color: rgba(255,255,255,.45); cursor: pointer; transition: color .25s, background .25s; }
+  font: 500 var(--k-type-body)/1 var(--sans); color: rgba(255,255,255,.45); cursor: pointer; transition: color .25s, background .25s; }
 .graph-box.gs .gs-strip .gtab:hover { color: rgba(255,255,255,.8); }
 .graph-box.gs .gs-strip .gtab { position: relative; }
 .graph-box.gs .gs-strip .gtab.on { color: #fff; font-weight: 600; background: none; }
@@ -1423,7 +1423,7 @@ body.np-open .dj-bar { display: none; }
   transform: scaleX(0); opacity: 0; transition: transform .26s var(--m-ease), opacity .26s; }
 .ls .ls-seg button.on::after { transform: scaleX(1); opacity: 1; }
 .ls .ls-seg button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-@media (max-width: 760px) { .ls .ls-seg button { padding: 0 10px; font-size: 14px; } .ls .ls-seg button::after { left: 10px; right: 10px; } }
+@media (max-width: 760px) { .ls .ls-seg button { padding: 0 10px; font-size: var(--k-type-body); } .ls .ls-seg button::after { left: 10px; right: 10px; } }
 @media (max-width: 380px) { .ls .ls-seg button { padding: 0 8px; font-size: 13px; } .ls .ls-seg button::after { left: 8px; right: 8px; } }
 @media (prefers-reduced-motion: reduce) { .ls .ls-seg button, .ls .ls-seg button::after { transition: opacity .15s; } }
 
@@ -1431,10 +1431,10 @@ body.np-open .dj-bar { display: none; }
 .ls-onrepeat { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #F3ECE0) 7%, transparent); color: var(--ink, #F3ECE0); animation: ls-rep-in .5s cubic-bezier(.2,.9,.25,1) both; }
 .ls-onrepeat > span:first-of-type { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ls-onrepeat small { font: 500 11px var(--k-type-mono-family, 'JetBrains Mono'), monospace; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
-.ls-onrepeat b { font-size: 14px; font-weight: 600; }
+.ls-onrepeat b { font-size: var(--k-type-body); font-weight: 600; }
 .ls-onrepeat .beads { display: flex; align-items: center; gap: 4px; }
 .ls-onrepeat .beads i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: color-mix(in srgb, var(--ink, #F3ECE0) 16%, transparent); transition: all .4s cubic-bezier(.34,1.56,.64,1); }
-.ls-onrepeat .beads i.now { width: 26px; height: 26px; font-size: 12px; background: var(--ink, #F3ECE0); color: #000; animation: ls-bead .6s cubic-bezier(.34,1.56,.64,1) both; }
+.ls-onrepeat .beads i.now { width: 26px; height: 26px; font-size: var(--k-type-label); background: var(--ink, #F3ECE0); color: #000; animation: ls-bead .6s cubic-bezier(.34,1.56,.64,1) both; }
 @keyframes ls-rep-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes ls-bead { from { transform: scale(.2); } to { transform: none; } }
 
@@ -1457,14 +1457,14 @@ body.np-open .dj-bar { display: none; }
 .nps .sub .eq-inline { padding: 4px 16px 10px; }
 .ls-longskip { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }
 /* live radio on Now Playing (owner, 13 Dec: "…"): a red LIVE line over the song on air, a LIVE tag on the cover */
-.np-live-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; font: 700 12px/1.2 'DM Mono', monospace; letter-spacing: .14em; color: #fff; }
+.np-live-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; font: 700 var(--k-type-label)/1.2 'DM Mono', monospace; letter-spacing: .14em; color: #fff; }
 .np-live-line b { background: #e5484d; color: #fff; padding: 4px 8px; border-radius: 6px; }
 .np-live-line span { letter-spacing: .04em; font-weight: 600; opacity: .85; overflow-wrap: anywhere; }
 .np-live-dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 0 #e5484d99; animation: np-live-pulse 1.6s ease-out 6; }
 @keyframes np-live-pulse { to { box-shadow: 0 0 0 10px #e5484d00; } }
 .np-live-song { overflow-wrap: anywhere; }
 .ls-cover { position: relative; }
-.np-live-tag { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px; background: #e5484d; color: #fff; font: 700 12px/1 'DM Mono', monospace; letter-spacing: .14em; pointer-events: none; }
+.np-live-tag { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px; background: #e5484d; color: #fff; font: 700 var(--k-type-label)/1 'DM Mono', monospace; letter-spacing: .14em; pointer-events: none; }
 .np-live-tag i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 :root.live-reconnecting .np-live-line b::after { content: " · reconnecting"; }
 :root.pref-calm .np-live-dot { animation: none; }
@@ -1551,13 +1551,13 @@ body.np-open .dj-bar { display: none; }
 .says { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--np-accent); font-weight: 600; animation: says-in var(--m-open) var(--m-ease); }
 .says > svg { flex: none; } .says > span { min-width: 0; overflow-wrap: anywhere; }
 .says.warn { color: #ffc247; }
-.ls-chips .badge.ls-chip.says { max-width: 100%; background: var(--np-accent); color: var(--np-accent-fg); font: 600 14px/1.25 Archivo, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; }
+.ls-chips .badge.ls-chip.says { max-width: 100%; background: var(--np-accent); color: var(--np-accent-fg); font: 600 var(--k-type-meta)/1.25 Archivo, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; }
 .ls-chips .badge.ls-chip.says.warn { background: #ffc247; color: #221500; }
 .ls-chips .badge.ls-chip.says.stays { min-height: 44px; padding: 6px 6px 6px 12px; cursor: pointer; }
 .ls-chips .badge.ls-chip.says.stays b { flex: none; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 16%, transparent); font-weight: 700; }
-.player .bar-text .says { flex: 0 1 100%; font-size: 14px; line-height: 1.2; text-align: left; }
+.player .bar-text .says { flex: 0 1 100%; font-size: var(--k-type-meta); line-height: 1.2; text-align: left; }
 .player .bar-text:has(.says.long) > b { display: none; }   /* a longer one takes the title's line too, so nothing of it is cut */
-@media (max-width: 600px) { .player .bar-text .says.longest { font-size: 12px; } }   /* three lines on a narrow phone, inside the bar */
+@media (max-width: 600px) { .player .bar-text .says.longest { font-size: var(--k-type-meta); } }   /* three lines on a narrow phone, inside the bar */
 .toast[data-quiet] { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); animation: none; }
 @keyframes says-in { from { opacity: 0; translate: 0 8px; } }
 :root.pref-calm .says { animation: none; }
@@ -1591,14 +1591,14 @@ body.np-open .dj-bar { display: none; }
   font: inherit; background: rgba(0,0,0,.26); animation: viz-in .5s cubic-bezier(.2,1.2,.3,1) calc(var(--i) * 32ms) backwards;
   transition: transform .28s cubic-bezier(.2,1.4,.3,1), background .25s, box-shadow .25s; }
 .viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
-.viz-name { flex: none; padding: 4px 12px 9px; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.viz-name { flex: none; padding: 4px 12px 9px; font-size: var(--k-type-body); font-weight: 600; line-height: 1.25; }
 /* the breathing cover's switch over them (4d6, 23 Dec), and the cover behind the graph that is open */
 .viz-wall .viz-cover { flex: none; box-sizing: border-box; width: 100%; max-width: 380px; min-height: 60px; margin: 0 0 10px; padding: 8px 14px 8px 8px; gap: 12px; border-radius: 18px; background: rgba(0,0,0,.26); color: #fff; }
 .viz-cover-pic { flex: none; width: 44px; height: 44px; border-radius: 12px; overflow: hidden; transition: opacity .25s; }
 .viz-cover-pic canvas { display: block; width: 44px; height: 44px; }
 .viz-cover.off .viz-cover-pic { opacity: .45; }
 .viz-cover .viz-cover-words { flex: 1 1 0; min-width: 0; }
-.viz-cover-words b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.viz-cover-words b { font-size: var(--k-type-body); font-weight: 600; line-height: 1.3; }
 .viz-wall .viz-cover small { font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.72); }
 .viz-wall .viz-cover .switch { background: rgba(255,255,255,.24); }
 .viz-wall .viz-cover .switch::after { box-shadow: 0 1px 3px #0006; }

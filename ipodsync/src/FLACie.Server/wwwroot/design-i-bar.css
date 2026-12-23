@@ -125,7 +125,7 @@ body.np-open .dl-activity { display: none; }
 .player .bar-menu [role=menuitem] { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
 .player .bar-menu [role=menuitem]:hover { background: var(--surface-3); }
 .player .bar-menu [role=menuitem] span { display: grid; gap: 2px; }
-.player .bar-menu [role=menuitem] b { font-size: 14px; font-weight: 600; }
+.player .bar-menu [role=menuitem] b { font-size: var(--k-type-body); font-weight: 600; }
 .player .bar-menu [role=menuitem] small { font-size: var(--k-type-meta); color: var(--dim); }
 .player .bar-menu [role=menuitem].on b { color: var(--accent-text); }
 

@@ -14,15 +14,15 @@
 .mv .mv-play { flex: none; width: 56px; height: 56px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #ffffff1c; color: inherit; cursor: pointer; }
 .mv-line { flex: none; height: 5px; margin: 16px 0 7px; border-radius: 3px; background: #ffffff26; overflow: hidden; }
 .mv-line i { display: block; height: 100%; background: var(--mv-a); transform-origin: left; transition: transform .5s linear; }
-.mv-time { display: flex; justify-content: space-between; padding-bottom: 14px; font-size: 14px; color: #d9cfcd; font-variant-numeric: tabular-nums; }
+.mv-time { display: flex; justify-content: space-between; padding-bottom: 14px; font-size: var(--k-type-meta); color: #d9cfcd; font-variant-numeric: tabular-nums; }
 .mv-four { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 16px; }
-.mv-four button { min-width: 0; min-height: 60px; padding: 6px 14px; border: 0; border-radius: 18px; display: flex; align-items: center; gap: 11px; text-align: left; font: 500 16px/1.15 var(--sans, sans-serif); background: #ffffff14; color: inherit;
+.mv-four button { min-width: 0; min-height: 60px; padding: 6px 14px; border: 0; border-radius: 18px; display: flex; align-items: center; gap: 11px; text-align: left; font: 500 var(--k-type-body)/1.15 var(--sans, sans-serif); background: #ffffff14; color: inherit;
   cursor: pointer; transition: background .18s, color .18s, scale .12s; }
 .mv-four svg { flex: none; }
 .mv-four button.sel { background: var(--mv-a); color: var(--mv-on); }
 .mv :is(.mv-four button, .mv-keep, .mv-play, .mv-x):active:not(:disabled) { scale: .96; }
 .mv .mv-note { margin: -4px 0 12px; }
-.mv .mv-keep { flex: none; width: 100%; min-height: 54px; border: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font: 600 17px/1.2 var(--sans, sans-serif); background: var(--mv-a); color: var(--mv-on);
+.mv .mv-keep { flex: none; width: 100%; min-height: 54px; border: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font: 600 var(--k-type-body)/1.2 var(--sans, sans-serif); background: var(--mv-a); color: var(--mv-on);
   cursor: pointer; }
 .mv .mv-keep:disabled { background: #ffffff12; color: #cfc6c4; cursor: default; opacity: 1; }
 .mv :focus-visible { outline: 2px solid var(--mv-a); outline-offset: 2px; }

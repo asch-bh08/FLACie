@@ -796,7 +796,7 @@ fun TrackRow(
                     if (!narrow && !owned) SourceBadge(t.source)
                 }
                 // times are DM Mono in design I, so the columns of digits line up
-                if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
+                if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
                 // no "+" on the row since 21 Dec (owner, 3l2: "mockup verison"): adding to a playlist is in the ⋯ sheet
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {

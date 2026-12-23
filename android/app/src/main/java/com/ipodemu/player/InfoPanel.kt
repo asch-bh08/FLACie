@@ -511,7 +511,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
             }
             val seek: @Composable (Modifier) -> Unit = { m ->
                 Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MonoLabel(fmtTime((frac * dur).toLong()), size = 12f, color = InfoDim, upper = false)
+                    MonoLabel(fmtTime((frac * dur).toLong()), size = 13f, color = InfoDim, upper = false)
                     Box(Modifier.weight(1f).height(40.dp)
                         .semantics { contentDescription = "Seek"; stateDescription = fmtTime((frac * dur).toLong()) + " of " + fmtTime(dur) }
                         .pointerInput(Unit) { detectTapGestures { o -> app.player.seekTo(((o.x / size.width).coerceIn(0f, 1f) * app.player.durationMs).toLong()) } }
@@ -524,7 +524,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                             drawRoundRect(accent, Offset(0f, y - hh / 2), Size(size.width * frac, hh), CornerRadius(hh))
                             drawCircle(InfoInk, (if (drag >= 0f) 12 else 9).dp.toPx(), Offset(size.width * frac, y))
                         })
-                    MonoLabel(fmtTime(dur), size = 12f, color = InfoDim, upper = false)
+                    MonoLabel(fmtTime(dur), size = 13f, color = InfoDim, upper = false)
                 }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(tone.copy(alpha = .55f)).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

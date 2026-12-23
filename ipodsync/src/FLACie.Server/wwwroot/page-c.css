@@ -22,7 +22,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detai
 html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 i { font-style: italic !important; }
 html body main.content > .detail-head.page-c .detail-artist { grid-row: 3; }
 html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.content > .detail-head.page-c .detail-facts) { grid-row: 4; display: block !important; margin-top: 4px !important;
-  font: 400 14px/1.35 var(--sans) !important; letter-spacing: 0; text-transform: none; color: var(--ink-2, var(--dim)); }
+  font: 400 var(--k-type-meta)/1.35 var(--sans) !important; letter-spacing: 0; text-transform: none; color: var(--ink-2, var(--dim)); }
 
 /* its one row of buttons: Shuffle, Share and More each in a small faint box (40 drawn, 48 to press) on the left, Play a little bigger at the right end
    where the thumb is, with clear room between (4a6) */

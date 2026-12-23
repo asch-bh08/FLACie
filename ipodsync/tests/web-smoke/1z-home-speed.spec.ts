@@ -25,7 +25,7 @@ test('Home shows its shelves quickly', async ({ page }) => {
   const times: number[] = [], shelves: number[] = [];
   // how busy this machine is: the same signed-in site without Home's work. On GitHub's shared machines the very same code took 273 ms one night and
   // 1,255 the next (23 Dec), so a slow machine is allowed in step with that page; a slower Home is not
-  const plain = async () => { const t0 = Date.now(); await page.goto('/devices'); await page.locator('#dv-here').waitFor({ timeout: 15000 }); return Date.now() - t0; };
+  const plain = async () => { const t0 = Date.now(); await page.goto('/devices'); await page.locator('main [id^="dv-"]').first().waitFor({ timeout: 15000 }); return Date.now() - t0; };
   await plain(); const others: number[] = [];
   for (let i = 0; i < 4; i++) {
     others.push(await plain());

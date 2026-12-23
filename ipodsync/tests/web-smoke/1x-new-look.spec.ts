@@ -171,9 +171,9 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await page.getByRole('tab', { name: 'Info', exact: true }).click();
       await expect(page.locator('.info .fmt-big')).toBeVisible({ timeout: 20_000 });
       expect(await page.locator('.info-stats .stat').count()).toBeGreaterThanOrEqual(2);
-      // where it plays from is no card in Info, and no chip on the player (3t2)
+      // where it plays from is no card in Info, and only Jellyfin's mark on the player, never the word (3t2, 4d2)
       await expect(page.locator('.info-from')).toHaveCount(0);
-      await expect(page.locator('.ls-chips .ls-from')).toHaveCount(0);
+      await expect(page.locator('.ls-chips .ls-from')).toHaveText('');
       // owner, 9 Dec: the song's details first; 10 Dec: the visualisers have their own tab, so Info has no graph
       expect(await page.locator('.info > *').first().getAttribute('class')).toContain('info-file');
       await expect(page.locator('.ls-info .graph-box')).toHaveCount(0);

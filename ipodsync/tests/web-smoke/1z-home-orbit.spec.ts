@@ -39,7 +39,7 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await dial.locator('.odial-item').count();
     // five out at a time, all of them when there are fewer; every one whole and inside the page
-    expect(total).toBeGreaterThan(5); expect(await shown(page)).toBe(5);
+    expect(total).toBeGreaterThan(1); expect(await shown(page)).toBe(Math.min(5, total));   // (Quick picks: as many as this library has, five on a fresh one)
     // (the name in the middle column since 12 Dec)
     const title = page.locator('.htri-mid .htri-title');
     const first = await title.textContent();

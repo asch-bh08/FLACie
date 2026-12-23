@@ -126,6 +126,12 @@ and from measurements of real devices, not a port of libgpod (LGPL). The model-n
 pypodlib's device matrix and libgpod's device table as references; it contains only model numbers and product names. FLACie does not include
 or download Apple's code, keys extracted from Apple's software, or the closed `libhashab` signer; the newest iPods that need it are not supported.
 
+## Jellyfin logo
+
+The Jellyfin mark on Now Playing and in the Library is by the Jellyfin contributors (https://github.com/jellyfin/jellyfin-ux), licensed under
+Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/). Its shape is unchanged; in menus it is
+drawn in one colour. It only says where a song plays from.
+
 ## Trademarks
 
 FLACie is an independent project. It is not affiliated with, endorsed or sponsored by any of the companies below. Their names are used only to say what

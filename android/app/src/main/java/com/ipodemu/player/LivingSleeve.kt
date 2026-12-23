@@ -198,7 +198,7 @@ private fun SText(text: String, modifier: Modifier = Modifier, family: FontFamil
 @Composable
 fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val t = snap.track ?: return
-    val palette = rememberSleevePalette(t)
+    val palette = rememberSleevePalette(t, "now-playing")
     val app = LocalApp.current
     // the + in the bottom row: the same playlist picker as the More sheet's "Add to playlist"
     val addToPlaylist: () -> Unit = { nav.sheet = playlistPicker(app, nav, t) }
@@ -358,23 +358,25 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
 
 /** The cover's colours, read once per cover off the main thread from a 24 px copy; a song with no cover gets the default, and one whose cover is still loading keeps the last colours until it is in. */
 @Composable
-internal fun rememberSleevePalette(t: Track): SleevePalette = rememberSleevePalette(t.artKey)
+internal fun rememberSleevePalette(t: Track, place: String? = null): SleevePalette = rememberSleevePalette(t.artKey, place)
 
-/** The same colours from a cover key alone: another device's song (the remote) has no Track here. */
+/** The same colours from a cover key alone: another device's song (the remote) has no Track here. [place]: the page says when they are in ([ColourSignal]). */
 @Composable
-internal fun rememberSleevePalette(artKey: String?): SleevePalette {
+internal fun rememberSleevePalette(artKey: String?, place: String? = null): SleevePalette {
     val bmp = rememberArt(artKey, thumb = false, full = true)
     // one song = one accent everywhere: the colours kept for this cover (CoverColourMemo), else the last ones read until it loads, never the orange default
     val start = remember(artKey) { CoverColourMemo.shared.startFor(artKey) }
     var cols by remember { mutableStateOf(start?.first ?: SleeveColours.DEFAULT) }
     var six by remember { mutableStateOf(start?.second ?: SleeveColours.palette(IntArray(0))) }
+    var read by remember(artKey) { mutableStateOf(false) }
     LaunchedEffect(bmp, artKey) {
         val kept = artKey?.let { CoverColourMemo.shared[it] }
-        if (kept != null) { cols = kept.first; six = kept.second }
-        else if (bmp != null && artKey != null) withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.let { cols = it.first; six = it.second }
+        if (kept != null) { cols = kept.first; six = kept.second; read = true }
+        else if (bmp != null && artKey != null) withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.let { cols = it.first; six = it.second; read = true }
         else if (artKey == null) { cols = SleeveColours.DEFAULT; six = SleeveColours.palette(IntArray(0)) }
     }
     val ms = if (Tweaks.motion) 1200 else 0
+    if (place != null) ColourSignal.Of(place, artKey, read, ms)
     return SleevePalette(
         animateColorAsState(Color(cols.main), tween(ms), label = "sleeveMain"),
         animateColorAsState(Color(cols.second), tween(ms), label = "sleeveSecond"),
@@ -668,7 +670,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
             }, size = 15.5f, weight = FontWeight.Bold)
-            // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it). On a
+            // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
             if (chips && said != null) SaysChip(said.text, said.glyph, if (said.warn) Kit.amber else p.main.value, if (said.warn) Kit.onAmber else onMain)
@@ -686,6 +688,8 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                         val fg = if (ai.hiRes) Color(DesignColour.readableOn(p.main.value.toArgb())) else p.toneFg.value
                         QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, if (ai.hiRes) p.main.value else p.tone.value, fg)
                     }
+                    // where it plays from: Jellyfin's own mark, no word (4d2)
+                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip()
                 }
             }
             if (station != null) StationStrip(Ink)

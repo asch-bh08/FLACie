@@ -172,8 +172,8 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
     // 3u8 (22 Dec): a page with a cover of its own wears that cover's; the others the song's, or with nothing playing what Home shows
     val worn = ui.dynamicColor && modern
     val songArt = snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } ?: ui.homePickArt
-    val songLook = coverColoursOrNull(if (worn) songArt else null)
-    val pageLook = coverColoursOrNull(if (worn) nav.overrideArt else null)
+    val songLook = coverColoursOrNull(if (worn) songArt else null, "song")
+    val pageLook = coverColoursOrNull(if (worn) nav.overrideArt else null, "page")
     androidx.compose.runtime.SideEffect { nav.pageLook = pageLook }
     val look = (if (nav.nowPlaying) null else pageLook) ?: songLook
     val coverAccent = look?.let { androidx.compose.ui.graphics.Color(it.main) }

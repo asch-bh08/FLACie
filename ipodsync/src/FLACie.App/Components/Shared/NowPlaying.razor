@@ -91,7 +91,7 @@
                         <div class="ls-byline">
                             <p class="ls-artist"><a href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true">@t.Artist</a>@if (AlbumOf(t).Length > 0) { <span class="ls-album"> · <a href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true">@AlbumOf(t)</a></span> }</p>
                             @* the artist has its line to itself; under it one chip for the file with the sound-wave mark: what it is (or Hi-Res) and its sampling, nothing
-                               until this song's own facts are in, and no source word (3t2) *@
+                               until this song's own facts are in, and no source word (3t2): Jellyfin's own mark says where it plays from (4d2) *@
                             <span class="ls-chips" data-says>
                                 <Says Chip="true">
                                 @* your song over a station's adverts: the chip says so while they last, and a tap on it is the way back (Up next has it as a button too) *@
@@ -102,6 +102,7 @@
                                 {
                                     <span class="badge fmt ls-chip @(fi.HiRes ? "hires" : "")"><Icon Name="wave" Size="13" Weight="2.2" /><span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span>@if (shownInfo is { Sampling.Length: > 0 } si) { <span class="ls-chip-dim">@si.Sampling</span> }</span>
                                 }
+                                @if (t.Source == TrackSource.Jellyfin) { <span class="badge ls-chip ls-from" role="img" aria-label="Playing from Jellyfin" title="Playing from Jellyfin"><JellyfinMark /></span> }
                                 }
                                 </Says>
                             </span>

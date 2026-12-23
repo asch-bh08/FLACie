@@ -114,7 +114,7 @@ fun AppRoot(activity: MainActivity) {
             // "What's this song?" (owner, 6 Dec, mockups L2 + R3): full screen in the cover's colours, over whichever look is on; it draws its own ground
             PageOver(ui.recogniseOpen && ui.loginMode.isNotEmpty()) { CompositionLocalProvider(LocalStyle provides oStyle) { RecogniseScreen { ui.recogniseOpen = false } } }
             // why we are about to ask for a permission (music on this phone, notifications): never before sign-in
-            val asked = remember { arrayOfNulls<Need>(1) }   // kept while the page fades away
+            val asked = remember { arrayOfNulls<com.ipodemu.Need>(1) }   // kept while the page fades away
             ui.permissionReason?.let { asked[0] = it }
             PageOver(ui.permissionReason != null && ui.loginMode.isNotEmpty()) { asked[0]?.let { need -> overlay { PermissionReasonScreen(need) } } }
             // first run and after signing out: nothing else until the user signs in or picks guest

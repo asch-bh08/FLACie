@@ -103,7 +103,8 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
       // (4a1, 22 Dec: Home's top has a height of its own, so that rows show under it; what the bar leaves goes to those rows: they are drawn where it stood)
       expect(away.tri).toBeGreaterThanOrEqual(up.tri);
       const rows = await page.evaluate((h) => [.2, .5, .8].map((k) => { const r = document.querySelector('.home-hero ~ .shelf .row-scroll')!.getBoundingClientRect(); return r.top < innerHeight - h * k && !!document.elementFromPoint(r.left + 60, innerHeight - h * k)?.closest('.home-hero ~ .shelf'); }), barH);
-      expect(rows, 'Home\'s rows are where the bar was').toEqual([true, true, true]);
+      const there = await page.evaluate((h) => { const r = document.querySelector('.home-hero ~ .shelf .row-scroll')!.getBoundingClientRect(); return JSON.stringify({ row: [r.left, r.top, r.bottom].map(Math.round), scrolled: scrollY, at: [.2, .5, .8].map((k) => { const e = document.elementFromPoint(r.left + 60, innerHeight - h * k); return `${e?.tagName}.${e?.getAttribute('class')} in ${e?.closest('section, nav, header, main')?.className}`; }) }); }, barH);
+      expect(rows, `Home's rows are where the bar was: ${there}`).toEqual([true, true, true]);
     }
     // the bar itself keeps its height while folded (the fold looks as before)
     expect((await page.locator('.player .bar').evaluate((e) => (e as HTMLElement).offsetHeight))).toBeGreaterThan(barH - 2);

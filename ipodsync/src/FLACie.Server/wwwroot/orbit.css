@@ -1347,7 +1347,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @keyframes home-cover-out { to { opacity: 0; } }
 .home-cover::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
 /* a wide window (4a1): dimmer and gone before the rows below, so a cover with hard shapes doesn't run behind the names */
-@media (min-width: 761px) { .home-cover { height: clamp(420px, 68vh, 760px); --hold: #8c8c8c; } :root[data-theme="light"] .home-cover { --hold: #7a7a7a; }
+@media (min-width: 761px) { .home-cover { height: clamp(420px, 68vh, 760px); --hold: #6a6a6a; } :root[data-theme="light"] .home-cover { --hold: #868686; }
   .home-cover .cover img { filter: blur(14px); transform: scale(1.04); }   /* its colours and big shapes, no hard edge behind a name */
   .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 60%, transparent) 26%, color-mix(in srgb, var(--bg) 78%, transparent)); } }
 /* the quiet words stand on the picture now: a step nearer the page's ink, so they read on any cover */

@@ -50,8 +50,8 @@ Left on a screen, Now Playing goes back to its plain form after a few seconds.
 | 4 | The upright nanos: large cover, menu over the page, words over the darkened cover (?) | Nano 4, 5 | has the shuffle step, two-line albums and the words page; cover and menu still to do |
 | 5 | Real sizes for the small ones: 176x132 and 138x110, with a small pixel face (needs a free one: check the licence) | Nano 1-2, minis | |
 | 6 | The wheel: letter by letter on a fast spin, hold the middle (Browse Artist/Album, Add to On-The-Go), On-The-Go list | all wheels | built 23 Dec: letter by letter, the hold menu, On-The-Go as a playlist |
-| 7 | Extras: Clock with a face, Alarms/Sleep Timer, Stopwatch with laps, a brick game of our own | all wheels | |
-| 8 | Search with the wheel; EQ in Settings (the tone presets exist); Composers and Compilations when the library has them | 2005 on | |
+| 7 | Extras: Clock with a face, Alarms/Sleep Timer, Stopwatch with laps, a brick game of our own | all wheels | built 23 Dec: clock face, sleep timer, laps; the game still to do |
+| 8 | Search with the wheel; EQ in Settings (the tone presets exist); Composers and Compilations when the library has them | 2005 on | EQ built 23 Dec; the rest still to do |
 | 9 | Nano 6: tiles, turning; nano 7: round icons | Nano 6, 7 | |
 | 10 | Touch 1-4: iPhone OS as it was, words over the cover on a tap | Touch 1-4 | |
 | 11 | Touch 5-7: check each against its iOS | Touch 5-7 | |

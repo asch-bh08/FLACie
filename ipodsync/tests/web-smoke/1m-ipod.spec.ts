@@ -199,7 +199,7 @@ test.describe.serial('ipod mode', () => {
     await openRow(page, 'Settings');
     await expect(title(page)).toHaveText('Settings');
     // a black-and-white screen shows six rows; the switches are changed right in the list
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['About', 'Main Menu', 'Shuffle', 'Repeat', 'Volume Limit', 'Even Volume']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['About', 'Main Menu', 'Shuffle', 'Repeat', 'Volume Limit', 'EQ']);
     await toRow(page, 'Repeat'); await expect(sel(page).locator('.lcd-val')).toHaveText('Off');
     await page.keyboard.press('Enter'); await expect(sel(page).locator('.lcd-val')).toHaveText('All');
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await expect(sel(page).locator('.lcd-val')).toHaveText('Off');

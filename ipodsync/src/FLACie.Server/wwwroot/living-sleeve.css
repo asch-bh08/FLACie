@@ -1566,6 +1566,15 @@ body.np-open .dj-bar { display: none; }
 
 /* the chips go onto a second line rather than under the heart on the narrowest phones */
 .ls-chips { flex-wrap: wrap; max-width: 100%; }
+/* the quality and the mark of where it plays from are one line at every size (4d2; the mark fell onto a second line on a small phone, 23 Dec): in the smallest windows the air between them gives way, never the words */
+.ls-chips:has(> .ls-from) { flex-wrap: nowrap; }
+.ls-chips > .ls-from { flex: none; }
+.ls-chips:has(> .ls-from) > .fmt { min-width: 0; flex: 0 1 auto; }
+@media (max-width: 360px), (max-height: 430px) {
+  .ls-chips:has(> .ls-from) { gap: 4px; }
+  .ls-chips:has(> .ls-from) > .badge.ls-chip.fmt { gap: 4px; padding-inline: 5px; }
+  .ls-chips > .badge.ls-chip.ls-from { padding-inline: 3px; }
+}
 /* your own song over a station's adverts (owner, 17 Dec, 1y0, 1y2): said in the cover, a fade up from its bottom edge with the station's logo; amber in lists,
    where live is red */
 .bar-live.ad-break { background: #ffc247; color: #221500; }
@@ -1577,12 +1586,6 @@ body.np-open .dj-bar { display: none; }
 .ls-chips .badge.ls-chip.says.warn { background: #ffc247; color: #221500; }
 .ls-chips .badge.ls-chip.says.stays { min-height: 44px; padding: 6px 6px 6px 12px; cursor: pointer; }
 .ls-chips .badge.ls-chip.says.stays b { flex: none; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 16%, transparent); font-weight: 700; }
-/* where there is little width beside the cover or the heart, the quality and the mark of where it plays from still share one line (23 Dec, 4d2: the mark fell under it
-   and took the cover's height): the letters closer, less air around them */
-@media (max-width: 360px), (orientation: landscape) and (max-height: 500px) {
-  .ls-chips:has(> .ls-from) { gap: 4px; max-width: calc(100% + 16px); }
-  .ls-chips:has(> .ls-from) > .badge.ls-chip:not(.says) { gap: 4px; padding-inline: 5px; letter-spacing: 0; }
-}
 .player .bar-text .says { flex: 0 1 100%; font-size: var(--k-type-meta); line-height: 1.2; text-align: left; }
 .player .bar-text:has(.says.long) > b { display: none; }   /* a longer one takes the title's line too, so nothing of it is cut */
 @media (max-width: 600px) { .player .bar-text .says.longest { font-size: var(--k-type-meta); } }   /* three lines on a narrow phone, inside the bar */

@@ -13,15 +13,15 @@ const title = (page: Page) => page.getByTestId('ipod-title'), key = (page: Page,
 const ticked = (page: Page) => page.getByTestId('ipod-row').filter({ has: page.locator('.lcd-tick > *') }).locator('.lcd-label');
 /** What of the open tool lies outside its page of the screen, or on top of another part of it. */
 const outside = (page: Page) => page.getByTestId('ipod-tool').evaluate((e) => {
-  const s = e.getBoundingClientRect(), out: string[] = []; let foot = s.top;
-  for (const x of [...e.children]) { const r = x.getBoundingClientRect(); if (r.top < s.top - 1 || r.bottom > s.bottom + 1 || r.left < s.left - 1 || r.right > s.right + 1) out.push(`${x.getAttribute('class')} outside`); if (r.top < foot - 1) out.push(`${x.getAttribute('class')} over the one above`); foot = r.bottom; }
+  const s = e.getBoundingClientRect(), out: string[] = []; let foot = document.querySelector('.lcd-hdr')!.getBoundingClientRect().bottom;
+  for (const x of [...e.children]) { const r = x.getBoundingClientRect(); if (r.top < s.top - 1 || r.bottom > s.bottom + 1 || r.left < s.left - 1 || r.right > s.right + 1) out.push(`${x.getAttribute('class')} outside`); if (r.top < foot - 1) out.push(`${x.getAttribute('class')} over what is above it`); foot = r.bottom; }
   return out;
 });
 test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1366, height: 768 }); await signIn(page); });
 
-for (const model of ['mini1', 'ipod4', 'nano2', 'video5', 'classic6', 'nano4']) test(`${model}: clock, sleep timer, stopwatch with laps`, async ({ page }) => {
+for (const model of ['mini', 'ipod4', 'nano2', 'video5', 'classic6', 'nano4']) test(`${model}: clock, sleep timer, stopwatch with laps`, async ({ page }) => {
   test.setTimeout(60_000); await open(page, model); await openRow(page, 'Extras', 'Clock');
-  await expect(page.getByTestId('ipod-tool-time')).toHaveText(/\d{1,2}:\d{2}/); await expect(page.getByTestId('ipod-clock-face')).toHaveCount(['mini1', 'ipod4'].includes(model) ? 0 : 1);
+  await expect(page.getByTestId('ipod-tool-time')).toHaveText(/\d{1,2}:\d{2}/); await expect(page.getByTestId('ipod-clock-face')).toHaveCount(['mini', 'ipod4'].includes(model) ? 0 : 1);
   await expect.poll(() => outside(page)).toEqual([]); if (process.env.SQUAD_SHOT_DIR) await page.getByTestId('ipod-lcd').screenshot({ path: `${process.env.SQUAD_SHOT_DIR}/x-${model}-clock.png` });
   await key(page, 'Escape'); await toRow(page, 'Sleep Timer'); await key(page, 'Enter'); await expect(title(page)).toHaveText('Sleep Timer'); await expect(ticked(page)).toHaveText(['Off']);
   await toRow(page, '30 Minutes'); await key(page, 'Enter'); await expect(ticked(page)).toHaveText(['30 Minutes']); await toRow(page, 'Off'); await key(page, 'Enter'); await expect(ticked(page)).toHaveText(['Off']);

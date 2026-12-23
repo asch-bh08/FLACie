@@ -1000,7 +1000,7 @@ else
     {
         if (tool != "") { tool = ""; StopRender(); return; }
         if (showNow) { showNow = false; return; }
-        if (nav.Back()) { TrimStacks(); if (nav.Depth == 1) RefreshRoot(); }
+        if (nav.Back()) { TrimStacks(); if (nav.Depth == 1) RefreshRoot(); else RefreshLevel(); }   // (what was changed one level deeper shows on the row it hangs under)
     }
 
     void TrimStacks() { if (tracks.Count > nav.Depth) { tracks.RemoveRange(nav.Depth, tracks.Count - nav.Depth); groups.RemoveRange(nav.Depth, groups.Count - nav.Depth); } if (levelIds.Count > nav.Depth) levelIds.RemoveRange(nav.Depth, levelIds.Count - nav.Depth); levelId = levelIds.Count > 0 ? levelIds[^1] : ""; }

@@ -14,6 +14,7 @@ const HEAD = 'The owner went through the before and after pictures on the Hub an
 const TAIL = 'For each one: put it on the board first as an ask of its own, short, in your own words and with nothing private (never copy the owner\'s words into the repo). Then do it on web and phone both, and send a new before (how it looks now) and after: it then shows on the Review page again by itself. If another chat has that page in hand, agree in the room who does it.';
 const SHOTS = 'The owner\'s own screenshots, look at every one:';
 
+const AWAY = 10 * 60_000; // a PC that has been quiet for longer is off
 /** "home-1440", "home-top-pc" and "home-computer" are one page at one size. Null when the name says no page. */
 export function samePage({ kind, name }) {
   const w = name.toLowerCase().split(/[-_ ]+/).filter((x) => x !== 'top'); let size = '';
@@ -41,7 +42,8 @@ export class Review {
   // A page that a later change drew again: only its newest picture is still true (4c5). A change with none left has nothing to look at.
   #fresh() {
     const all = this.#items(), last = new Map(); for (const x of all) for (const p of x.pics) { const k = samePage(p); if (k && !(last.get(k)?.at >= p.at)) last.set(k, p); }
-    return all.map((x) => ({ ...x, pics: x.pics.filter((p) => !samePage(p) || last.get(samePage(p)).at === p.at) })).filter((x) => x.pics.length);
+    const held = (p, id) => (this.d.hold ?? []).some((h) => h.at > p.at && h.but !== id && (!h.kind || h.kind === p.kind) && `${samePage(p)?.split('|')[1]}-`.startsWith(`${h.page}-`));
+    return all.map((x) => ({ ...x, pics: x.pics.filter((p) => !held(p, x.id) && (!samePage(p) || last.get(samePage(p)).at === p.at)) })).filter((x) => x.pics.length);
   }
   view() {
     const done = new Map(this.report.finished().map((x) => [x.item, x])), b = this.squad.d.board, names = new Map([...(b?.recent ?? []), ...(b?.groups ?? []).flatMap((g) => g.items)].map((i) => [i.id, i.name]));
@@ -49,6 +51,11 @@ export class Review {
       const m = this.d.mine[x.id], f = done.get(x.id);
       return { ...x, name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: !m || x.at > m.seen, answer: m ? { what: m.what, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
     });
+  }
+  /** The owner asked for a change to these pages (4d1): pictures from before that wait until newer ones come. "album", "phone:home", "web:home". */
+  hold(pages, at = this.now(), but = null) {
+    const l = [...new Set(pages)].slice(0, 20).map((p) => /^(?:(web|phone):)?([a-z][a-z-]{1,39})$/.exec(p)).filter(Boolean).map(([, kind = null, page]) => ({ kind, page, at: Math.min(at, this.now()), but })); if (!l.length) return;
+    this.d.hold = [...(this.d.hold ?? []).filter((h) => !l.some((n) => n.page === h.page && n.kind === h.kind && n.at >= h.at && (!n.but || n.but === h.but))), ...l].slice(-200); this.#changed();
   }
   // A screenshot of the owner's own. It waits here until the answer it belongs to is sent.
   add(img, type) {
@@ -71,6 +78,7 @@ export class Review {
     const who = to === undefined || to === null ? x?.by : to; if (to && !Object.hasOwn(this.squad.d.accounts, to)) no('That chat is not there any more.'); if (free && !who) no('Choose who it goes to.');
     const h = helper && this.squad.d.accounts[who]?.helpers?.find((y) => y.id === helper), p = x && x.pics.find((q) => q.name === pic?.name && q.kind === pic?.kind), now = this.now(), key = x ? id : randomUUID();
     if (x) {
+      if (what === 'change' && p) this.hold([`${p.kind}:${samePage(p)?.split('|')[1]}`], Math.min(typeof seen === 'number' && seen > 0 ? seen : now, now) + 1, id); // older pictures of that page in other changes go too
       this.d.mine[id] = { what, note: words, shots, at: now, seen: typeof seen === 'number' && seen > 0 ? Math.min(seen, x.at) : x.at };
       this.d.out = this.d.out.filter((o) => o.item !== id); // changed your mind before it went out
     }
@@ -78,10 +86,13 @@ export class Review {
     this.squad.say('you', x ? `You looked at ${id}${this.#name(id)}: ${{ good: 'good', change: 'change it', old: 'the old one back' }[what]}.` : 'You wrote from the Review page.'); this.#changed(); return {};
   }
   #name(id) { const n = this.view().find((x) => x.id === id)?.name; return n ? ` (${line(n, 100)})` : ''; }
-  // The chat that made it; if that one is gone, any that is there.
-  #to(id) { const has = this.squad.d.accounts; return Object.hasOwn(has, id ?? '') ? id : this.squad.list.find((a) => this.squad.online(a))?.id ?? null; }
+  // The chat that made it. If that one is gone, not chosen to work or its PC is off: who has that item now, the same account on another PC, or any that works.
+  #to(id, item) {
+    const s = this.squad, a = Object.hasOwn(s.d.accounts, id ?? '') ? s.d.accounts[id] : null, up = (x) => !x.benched && this.now() - (s.d.hosts[x.host]?.seen ?? 0) < AWAY; if (a && up(a)) return id;
+    const l = s.list.filter(up), login = (x) => /account \d+/i.exec(x.label ?? '')?.[0].toLowerCase(); return (l.find((x) => s.itemOf(x) === item) ?? (a && login(a) && l.find((x) => login(x) === login(a))) ?? l[0])?.id ?? a?.id ?? null;
+  }
   tick() {
-    const now = this.now(), by = new Map(); for (const o of this.d.out) { const to = this.#to(o.to); if (to) by.set(to, [...(by.get(to) ?? []), o]); }
+    const now = this.now(), by = new Map(); for (const o of this.d.out) { const to = this.#to(o.to, o.item); if (to) by.set(to, [...(by.get(to) ?? []), o]); }
     for (const [to, all] of by) {
       // Pictures need a PC whose runner can fetch them; until then only those answers wait.
       const l = all.filter((o) => !o.shots?.length || this.squad.d.hosts[this.squad.d.accounts[to].host]?.pics); if (!l.length) continue;

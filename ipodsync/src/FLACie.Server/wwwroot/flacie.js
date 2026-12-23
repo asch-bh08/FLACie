@@ -4389,12 +4389,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
     let all = every, over = layout(tiles, all, h);
     for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
-      const tallest = all.filter(x => !x.hasAttribute("data-over")).reduce((a, b) => b.offsetHeight > a.offsetHeight ? b : a);
+      // (the row after the last one shown counts too: a long name just there is what kept that row out, and taking a shown one away left the hole, 23 Dec)
+      const near = all.slice(0, shown.n + shown.c), tallest = near.reduce((a, b) => shown.tall.get(b) > shown.tall.get(a) ? b : a);
       all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
       for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
     }
     return extra = over;
   };
+  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
@@ -4402,17 +4404,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     let best = null; const gap = 14;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
-      const tall = all.map(x => x.offsetHeight);
+      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
         const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
         const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
-        if (!best || cost < best.cost - 2) best = { c, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
         if (spare < 0) break;
       }
     }
-    tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
+    shown = best; tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
     tiles.style.setProperty("--tile", best.side + "px");
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)

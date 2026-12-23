@@ -10,6 +10,9 @@
 @keyframes si-drift { to { transform: translateY(-50%); } }
 .si-sheet { box-sizing: border-box; width: 100%; max-width: 480px; display: grid; gap: 12px; padding: 26px 24px calc(28px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: #15191b; animation: si-rise var(--m-page) var(--m-ease); }
 @keyframes si-rise { from { transform: translateY(40%); opacity: 0; } }
+/* the name in Home's lettering (design-i.css .wordmark; 4d5) */
+.si .si-name { box-sizing: border-box; width: 100%; max-width: 480px; padding: 16px 24px 14px; font: 400 36px/1 var(--serif, 'Instrument Serif', serif); letter-spacing: -.01em; color: #f4f2f6; text-shadow: 0 1px 12px #0009; }
+.si-name i { font-style: italic; color: #ffa07c; }
 .si form { display: grid; gap: 12px; margin: 0; }
 .si h1 { margin: 0 0 8px; font: 400 34px/1.08 var(--serif, 'Instrument Serif', serif); letter-spacing: 0; color: inherit; }
 .si h1 i { font-style: italic; }
@@ -49,13 +52,18 @@
   .si-sheet { transition: border-radius .28s; }
   .si:is(:not([data-step=start]), :has(details[open])) .si-sheet { /* fit: ok, no player bar here */ min-height: 100dvh; align-content: start; padding-top: calc(18px + env(safe-area-inset-top, 0px)); border-radius: 0; background: linear-gradient(#1c4046, #111416 60%); }
   .si:is(:not([data-step=start]), :has(details[open])) h1 { font-size: 40px; }
+  /* in Back's row, at the other end */
+  .si:is(:not([data-step=start]), :has(details[open])) .si-name { position: absolute; z-index: 1; top: calc(12px + env(safe-area-inset-top, 0px)); right: 0; width: auto; padding: 0 24px; font-size: 28px; line-height: 48px; }
 }
 @media (min-width: 600px) {
   .si { justify-content: center; padding: 24px; }
+  .si .si-name { padding: 0 0 16px; text-align: center; }
   .si-sheet { padding: 32px 32px 28px; border-radius: 28px; box-shadow: 0 0 0 1px #ffffff1a, 0 30px 80px #000a; }
   .si-wall > div > div { grid-template-columns: repeat(6, 1fr); gap: 14px; padding: 14px 14px 0; }
   .si-wall::after { background: #11141666; }
 }
+/* a phone on its side: the name small, the space round the card less, so the ways in still show whole */
+@media (min-width: 600px) and (max-height: 480px) { .si { padding: 10px 24px; } .si .si-name { font-size: 24px; padding-bottom: 8px; } }
 @media (min-width: 1000px) { .si-wall > div > div { grid-template-columns: repeat(8, 1fr); } }
 :root.pref-calm :is(.si-wall > div, .si-sheet) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .si-wall > div, .si-sheet, .si-wait::before { animation: none; } .si :is(.si-main, .si-row) { transition: none; } }

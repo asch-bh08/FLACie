@@ -379,6 +379,7 @@ export class Squad {
       }
       if (!this.online(a)) notes.push(`${a.label}'s PC is offline. It starts if the PC is back within an hour.`);
     }
+    for (const a of list) a.benched = false;
     for (const a of go) {
       if (resumes.has(a)) {
         this.dropUnsent(a, 'stop');
@@ -442,6 +443,7 @@ export class Squad {
   #follow() {
     const now = this.now();
     for (const a of this.list) {
+      if (a.benched && a.state === 'working' && !a.moving && this.online(a) && !this.pending(a, 'stop')) { this.#halt(a); this.say('watchdog', 'woke up on a PC that was not chosen, so it was stopped again.', a.id); continue; }
       if (a.whenOn && this.online(a)) { a.whenOn = false; if (a.stopWanted || a.state === 'stopped') this.start([a.id]); continue; } // chosen while its PC was off
       if (a.moving || a.stopWanted) continue; const h = this.d.hosts[a.host];
       if (now - h.seen > 3 * MIN && ['working', 'idle', 'limit', 'error'].includes(a.state)) {
@@ -497,7 +499,7 @@ export class Squad {
     for (const h of all) this.d.hosts[h].rest = !pcs.includes(h);
     this.say('you', `chose where the accounts work: ${pcs.map((h) => this.sizes?.(h)?.name ?? h).join(', ')}, ${chosen.length} account${chosen.length === 1 ? '' : 's'}.`);
     for (const a of this.list) {
-      const to = runs.get(a.id); a.away = null; a.whenOn = false;
+      const to = runs.get(a.id); a.away = null; a.whenOn = false; a.benched = !to;
       if (!to) { if (a.state !== 'signed-out' && !(a.state === 'stopped' && !this.pending(a, 'start', 'takeover', 'prompt'))) this.#halt(a); } else if (to !== a.host) { this.move(a.id, to, 'pc'); a.moving.go = true; } else if (!this.online(a)) a.whenOn = true; else if (a.stopWanted || a.state === 'stopped') this.start([a.id]);
     }
     for (const h of pcs) if (!on(h)) notes.push(`${this.sizes?.(h)?.name ?? h} is off: it starts by itself when it is on.`);

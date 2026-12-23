@@ -1,7 +1,6 @@
 # Who is working right now (see TEAM.md "Pickup"). One line per account: who | queue item | files/area | since
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
-a3 | 3z5 | Lyrics timing: LyricsLineUp.cs, LyricsSyncService, LyricsRetimeService, lyrics part of NowPlaying.razor and LivingSleeve.kt | since 22 Dec 21:55
-a1 | 3f5 | Animations 3f5 3f3 3e8 3f7. a4/a5: please smoke beta b149.111 (its commit) on the quiet gaming PC before 00:40, all 29; 0 failed = release it from there | since 22 Dec 23:14
-a2 | 4b1 | Phone Home as picked with the cover fade (3z7): Infinity.kt, HomeTopUi.kt, HomeCover.kt, HomeScreen in PlayerUi.kt. From origin/squad/a4 (its PC is off tonight) | since 23 Dec 00:40
-a3 | 4a1 | after 3z5: web Home layout (Home.razor, orbit.css), then 4a6, 4a5, 4a4. From origin/squad/a5 (its PC is off tonight) | since 23 Dec 00:40
+a1 | 4d7 | SongMenu.razor, song menu css, phone openTrackSheet; also 4a1 web Home, 4d6 4d8 4a6 | since 23 Dec 10:43
+a2 | 4b1 | phone Home, 3z7; Liked songs page web+phone 4e0 4e1 (Favorites.razor, .page-favourites, phone Favourites header); Devices page 4e2; helpers: phone sweep, 3u8 3t3, 3z3, speed, radio | since 23 Dec 10:54
+a3 | 4e2 | Devices page BUILT web+phone on squad/a3-devices (Devices.razor, devices.css, DevicesUi.kt); also 4d4 phone Now Playing, 3z5, 3h3a, 3t3, 3t9, 4a5 4a4, 4d1 | since 23 Dec 10:57

@@ -582,15 +582,29 @@
   const grow = (el) => {
     if (!tap || performance.now() - tap.at > 1500 || el.dataset.grown) return;
     el.dataset.grown = '1';
-    const r = el.getBoundingClientRect(); if (!r.width) return;
+    // (measured where it will rest: at the first moment of its own opening a panel is still off the screen, and the point came out beside the button)
+    el.style.setProperty('animation', 'none', 'important');
+    const r = el.getBoundingClientRect(); el.style.removeProperty('animation'); if (!r.width) return;
     const m = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
     // transform-origin is in the menu's own box, before its placement transform (the centred menus' translate(-50%, -50%))
     el.style.transformOrigin = `${tap.x - (r.left - m.e)}px ${tap.y - (r.top - m.f)}px`;
     el.classList.add('grow-from-tap');
   };
+  // a page's More stays whole inside the window (3f7: a small phone with big text, a button far down the page): as tall as the room under its button and
+  // its rows scroll, or above the button when there is hardly any room under it and more above
+  const fit = (el) => {
+    el.style.setProperty('animation', 'none', 'important');
+    const r = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect(), under = innerHeight - 8 - r.top, over = b.top - 14;
+    if (r.height > under) {
+      if (under < 200 && over > under) { el.style.top = 'auto'; el.style.bottom = 'calc(100% + 6px)'; el.style.maxHeight = `min(420px, 60vh, ${Math.floor(over)}px)`; }
+      else el.style.maxHeight = `${Math.max(120, Math.floor(under))}px`;
+    }
+    el.style.removeProperty('animation');
+  };
   new MutationObserver((list) => {
     for (const rec of list) for (const n of rec.addedNodes) {
       if (!(n instanceof Element)) continue;
+      if (n.matches('.pb-menu')) fit(n);
       if (n.matches(MENUS)) grow(n); else n.querySelectorAll?.(MENUS).forEach(grow);
     }
   }).observe(document.documentElement, { childList: true, subtree: true });

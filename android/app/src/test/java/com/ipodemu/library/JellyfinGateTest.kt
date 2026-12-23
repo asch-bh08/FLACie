@@ -322,6 +322,20 @@ class JellyfinGateTest {
         assertEquals(listOf("first", "shared", "mid"), order)
     }
 
+    // 22 Dec, found on the web: each new try joined the same request that hung, so the answer stayed away long after the server was well
+    @Test fun whatIsPlayingDoesNotJoinARequestThatHangs() = runTest {
+        var calls = 0; var well = false
+        val r = rig { calls++; if (!well) delay(80_000); resp() }
+        val hung = async { r.gate.execute(req("http://x/song"), Priority.BACKGROUND) }
+        delay(2000)
+        val early = async { r.gate.execute(req("http://x/song"), Priority.PLAYING) }
+        delay(100); assertEquals("still young: shared as ever", 1, calls); early.cancelAndJoin()
+        delay(20_000); well = true
+        val anew = async { r.gate.execute(req("http://x/song"), Priority.PLAYING) }
+        delay(100); assertTrue(anew.isCompleted); assertEquals(2, calls); assertFalse("who still waits for the old one keeps it", hung.isCompleted)
+        hung.cancelAndJoin(); assertEquals(0, r.gate.stats().inFlight)
+    }
+
     @Test fun withPermitCountsAndReleases() = runTest {
         val r = rig(one) { resp() }
         val x = r.gate.withPermit(Priority.PLAYING, "stream") { 42 }

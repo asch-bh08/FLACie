@@ -20,7 +20,9 @@ for (const [name, w, h, side] of [['PC 1440x900', 1440, 900, 'right'], ['phone 3
     await page.locator('.avatar-btn').click();
     const menu = page.locator('.account-menu.am-more');
     await expect(menu).toBeVisible();
-    await page.waitForTimeout(400);
+    // measured once it stands: on a slow machine it was still growing after a fixed 400 ms (895.65 of 900 high)
+    await page.waitForTimeout(100); await menu.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => {}))));
+    await expect.poll(async () => { const a = JSON.stringify(await menu.boundingBox()); await page.waitForTimeout(120); return a === JSON.stringify(await menu.boundingBox()); }).toBe(true);
     const b = (await menu.boundingBox())!;
     if (side === 'right') { expect(Math.round(b.x + b.width)).toBeGreaterThanOrEqual(w - 1); expect(b.height).toBeGreaterThan(h - 4); expect(b.width).toBeLessThan(420); }
     else { expect(b.y).toBeLessThanOrEqual(1); expect(b.width).toBeGreaterThan(w - 2); expect(b.height).toBeLessThan(h); }

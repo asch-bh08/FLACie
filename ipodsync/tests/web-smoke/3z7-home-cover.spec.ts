@@ -57,8 +57,10 @@ test('it is the song playing, and the next song takes over', async ({ page }) =>
   const bar = () => page.locator('.player .cover img').first().getAttribute('src').then((s) => new URL(s!, 'http://x').pathname);
   await play(page, 0); await page.locator('a[href="/"]').first().click();
   const first = await shown(); expect(first).toBe(await bar());
-  // another album's song
-  await page.locator('.htri-tile', { hasText: /album/i }).first().click();
+  // another song, one that is shown (Home deals more picks than fit and hides the rest; a click on a hidden one waits for ever) and has another cover
+  const tiles = page.locator('.htri-tile[data-warm]:visible'); await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
+  const other = await tiles.evaluateAll((l, f) => l.findIndex((e) => { const s = e.querySelector('img')?.getAttribute('src'); return !!s && new URL(s, 'http://x').pathname !== f; }), first); expect(other).toBeGreaterThanOrEqual(0);
+  await tiles.nth(other).click();
   await page.locator('.htri-acts button', { hasText: 'Play' }).first().click();
   await expect.poll(async () => (await now(page)) === (await bar()), { timeout: 15_000 }).toBe(true);
   // never more than the new one and the one it takes over from

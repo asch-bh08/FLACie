@@ -26,6 +26,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     // (the one on screen: with playlists too, a wide screen's two dials and the one dial are both on the page, the room shows one)
     const dial = page.locator('.odial:visible').first();
     await expect(dial).toBeVisible({ timeout: 30_000 });
+    // Quick picks, always with songs: the playlists an earlier test brought in may be empty (1c-api's imports), and an empty one has nothing to play
+    const picks = page.getByRole('tab', { name: 'Quick picks' }); await expect(picks).toBeEnabled({ timeout: 20_000 }); await picks.click(); await expect(picks).toHaveAttribute('aria-selected', 'true');
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await dial.locator('.odial-item').count();
     // five out at a time, all of them when there are fewer; every one whole and inside the page

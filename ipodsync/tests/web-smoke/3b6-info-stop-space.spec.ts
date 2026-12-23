@@ -77,6 +77,8 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     const nav = (to: string) => page.evaluate((u) => (window as any).Blazor.navigateTo(u), to);
     await nav(w >= 1200 ? '/' : '/songs');
     await page.waitForTimeout(1500);
+    // an account's first visit has the welcome card above the rows; whether an earlier test put it away is chance
+    if (w >= 1200) { const got = page.locator('.welcome').getByRole('button', { name: 'Got it' }); if (await got.count()) { await got.click(); await expect(page.locator('.welcome')).toHaveCount(0); } }
     await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
     const barH = (await page.locator('.player .bar').boundingBox())!.height;
     // how far below the page's last thing the scroll can go, measured with the bar up and with it away; on a PC also Home's rows and the

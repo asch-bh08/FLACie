@@ -1,5 +1,5 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop --out file.jpg [--build] [--full] [--to <css>] [--click <css>]
+//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click <css>]
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.

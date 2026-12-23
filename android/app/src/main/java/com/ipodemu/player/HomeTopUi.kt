@@ -364,9 +364,10 @@ private fun HomePicksRow(onPicked: () -> Unit) {
     val grid by HomeTopState.grid; val arts by HomeTopState.arts
     var picked by HomeTopState.picked
     if (grid.isEmpty()) return
-    SideRow(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // a new deal starts at its first tile (it kept its place by a tile of the deal before, and so began half a tile in)
+    androidx.compose.runtime.key(grid) { SideRow(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(grid.size, key = { grid[it].key }) { i -> val p = grid[i]; PickTile(p, arts[p.key], picked?.key == p.key) { picked = p; onPicked() } }
-    }
+    } }
 }
 
 /** One of them: the cover and its name, whole, wrapped; what kind it is comes with it for a screen reader, and shows in the middle once picked. */

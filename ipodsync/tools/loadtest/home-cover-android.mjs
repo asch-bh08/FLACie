@@ -29,13 +29,14 @@ function pixels() {
 const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 /**
  * The left edge, where nothing is drawn but the page and the cover. [grain]: how much one pixel differs from the next near the top (a picture has grain, a plain
- * wash of colour has none). [jump]: the biggest step from the picture's lower half down to well under its foot. [dp]: the screen's scale.
+ * wash of colour has none; a smooth portrait has none either, so only the first check, on a cover known to have grain, asks for it). [seen]: the picture is there: its colour is not the page's. [jump]: the biggest step from the picture's lower half down to well under its foot. [dp]: the screen's scale.
  */
 function edge(dp = 2.625) {
   const s = pixels(), w = s.w / dp, foot = Math.round((48 + (w >= 600 ? s.h / dp * .9 : Math.min(640, w * 1.22))) * dp), row = (y) => { const t = [0, 0, 0]; for (let x = 1; x < 9; x++) s.px(x, y).forEach((v, i) => { t[i] += v / 8; }); return t; };
   let grain = 0, k = 0; for (let y = 150; y < 420; y += 3) { grain += far(s.px(3, y), s.px(5, y + 1)); k++; }
   let jump = 0, where = 0; for (let y = Math.round(foot * .72); y < Math.min(s.h * .82, foot * 1.15); y += 4) { const d = far(row(y), row(y + 4)); if (d > jump) { jump = d; where = y; } }
-  return { grain: grain / k, jump: Math.round(jump), where, foot: row(Math.min(Math.round(s.h * .82), foot + 40)).map(Math.round), at: row(300).map(Math.round) };
+  const foot1 = row(Math.min(Math.round(s.h * .82), foot + 40)), top1 = row(300);
+  return { seen: far(top1, foot1) > 12, grain: grain / k, jump: Math.round(jump), where, foot: row(Math.min(Math.round(s.h * .82), foot + 40)).map(Math.round), at: row(300).map(Math.round) };
 }
 await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000);
 
@@ -47,11 +48,11 @@ check('under it is the plain page colour', plain(rest.foot), `${rest.foot}`);
 
 // another cover picked on the half circle: Home takes that one's picture
 const dial = (dump() || []).filter((x) => /Late night|Sunday|Road trip|Focus/.test(label(x)) && x.cy < 1100).sort((a, b) => b.cx - a.cx)[0];
-if (dial) { tapNode(dial); await sleep(3500); } const other = see('picked'); check('another cover picked: its picture takes over', !!dial && other.grain > 1 && far(other.at, rest.at) > 6, `${rest.at} then ${other.at}`);
+if (dial) { tapNode(dial); await sleep(3500); } const other = see('picked'); check('another cover picked: its picture takes over', !!dial && other.seen && far(other.at, rest.at) > 6, `${rest.at} then ${other.at}`);
 
 // a song playing: its cover takes over
 const play = (dump() || []).find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x.cy < 1300); if (play) tapNode(play); await sleep(5000);
-const on = see('playing'); check('with a song playing it is still one smooth fade', !!play && on.grain > 1 && on.jump <= 12, `grain ${on.grain.toFixed(1)}, step ${on.jump} at ${on.where}`);
+const on = see('playing'); check('with a song playing it is still one smooth fade', !!play && on.seen && on.jump <= 12, `grain ${on.grain.toFixed(1)}, step ${on.jump} at ${on.where}`);
 
 // it goes with the page: a little scrolled it is higher up, well down there is none
 sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
@@ -59,11 +60,11 @@ for (let i = 0; i < 6; i++) { sh('input swipe 1040 1600 1040 800 350'); await sl
 const gfx = String(sh(`dumpsys gfxinfo ${PKG}`)); console.log('scrolling:', ['Total frames rendered', 'Janky frames', '50th percentile', '90th percentile', '95th percentile'].map((k) => (gfx.match(new RegExp(`^\\s*${k}: .*`, 'm')) || [''])[0].trim()).join(', '));
 sh('input swipe 1040 1500 1040 1200 600'); await sleep(1500); see('scrolled');
 for (let i = 0; i < 4; i++) sh('input swipe 1040 1700 1040 500 250'); await sleep(1500); const down = see('down'); check('well down the page there is no picture', down.grain < 1, `grain ${down.grain.toFixed(1)}`);
-for (let i = 0; i < 9; i++) sh('input swipe 1040 600 1040 1800 200'); await sleep(2500); const back = edge(); check('back at the top it is back', back.grain > 1 && far(back.at, on.at) <= 12, `${on.at} then ${back.at}`);
+for (let i = 0; i < 9; i++) sh('input swipe 1040 600 1040 1800 200'); await sleep(2500); const back = see('back'); check('back at the top it is back', back.seen && far(back.at, on.at) <= 12, `${on.at} then ${back.at}`);
 
 // a small phone, and an unfolded one
 for (const [size, dens, name] of [['720x1280', 360, 'small'], ['1812x2176', 420, 'unfolded']]) {
-  sh(`wm size ${size}`); sh(`wm density ${dens}`); await sleep(5000); const e = see(name, dens / 160); check(`${name}: the cover, one smooth fade`, e.grain > 1 && e.jump <= 12, `grain ${e.grain.toFixed(1)}, page ${e.foot}, step ${e.jump} at ${e.where}`);
+  sh(`wm size ${size}`); sh(`wm density ${dens}`); await sleep(5000); const e = see(name, dens / 160); check(`${name}: the cover, one smooth fade`, e.seen && e.jump <= 12, `grain ${e.grain.toFixed(1)}, page ${e.foot}, step ${e.jump} at ${e.where}`);
 }
 sh('wm size reset'); sh('wm density reset'); sh(`am force-stop ${PKG}`);
 console.log(ok ? 'home-cover: all passed' : 'home-cover: FAILED'); process.exit(ok ? 0 : 1);

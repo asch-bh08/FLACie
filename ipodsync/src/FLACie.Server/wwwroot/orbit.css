@@ -1300,7 +1300,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .home-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
 /* (where the menu stands beside the page: under it too, and to the window's edges on a very wide one) */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-cover { --gap: max(0px, (100vw - var(--rail) - 2400px) / 2); left: calc(-1 * var(--rail) - var(--gap)); right: calc(-1 * var(--gap)); } }
-@media (min-width: 761px) { .home-cover { height: clamp(460px, 90vh, 900px); }
+@media (min-width: 761px) { .home-cover { height: clamp(460px, calc(100vh - var(--bar, 0px)), 900px); }
   .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 48%, transparent) 26%, color-mix(in srgb, var(--bg) 56%, transparent)); } }
 /* the quiet words stand on the picture now: a step nearer the page's ink, so they read on any cover */
 .home-cover ~ .home-hero { --dim: color-mix(in srgb, var(--ink) 80%, var(--bg)); }

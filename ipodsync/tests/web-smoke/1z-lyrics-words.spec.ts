@@ -21,7 +21,7 @@ async function open(page: Page, song: string) {
   await page.goto('/artist/Echo%20Harbour');
   await page.locator('main a[href*="/album/"]', { hasText: 'Echo Album 2' }).first().click();
   await page.locator('.tracks .track-main', { hasText: song }).first().click();
-  await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+  await page.locator('.player [aria-label="Open Now Playing"]').first().click();
   await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
   await expect(page.locator('#lyrics li').first()).toBeVisible();
   await page.evaluate(() => (window as any).heard.pause());

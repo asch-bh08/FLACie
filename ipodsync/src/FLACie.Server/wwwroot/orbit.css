@@ -78,17 +78,17 @@
     background: color-mix(in srgb, var(--surface-2) 97%, transparent) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     box-shadow: -24px 0 60px #0008 !important; overflow-y: auto; z-index: 70 !important; will-change: translate, scale; }
   /* (it slides in when no tap opened it; pressed, it grows out of the button like every menu, 3f7: this rule outweighed .grow-from-tap. :where: the calm rules below still win) */
-  body .topbar .top-account .account-menu.am-more:where(:not(.grow-from-tap)) { animation: am-in-side .32s cubic-bezier(.2, .9, .3, 1) both !important; }
+  body .topbar .top-account .account-menu.am-more:where(:not(.grow-from-tap)) { animation: am-in-side var(--m-page) var(--m-ease) both !important; }
   body .topbar .top-account .account-menu.am-more .am-close { right: calc(12px + env(safe-area-inset-right, 0px)); }   /* (beside a notch, 3q8) */
-  body .topbar .top-account .account-menu.am-more.m-ghost { animation: am-out-side .22s cubic-bezier(.4, 0, 1, 1) forwards !important; }
-  .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0006; border: 0; animation: am-fade .2s both; }
+  body .topbar .top-account .account-menu.am-more.m-ghost { animation: am-out-side var(--m-quick) var(--m-out) forwards !important; }
+  .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0006; border: 0; animation: am-fade var(--m-open) var(--m-ease) both; }
 }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   body .topbar .top-account .account-menu.am-more { transform: none !important; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; max-height: 86vh !important;
     margin: 0 !important; padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 18px !important; border-radius: 0 0 24px 24px !important; overflow-y: auto; z-index: 70 !important; }
-  body .topbar .top-account .account-menu.am-more:where(:not(.grow-from-tap)) { animation: am-in-top .28s cubic-bezier(.2, .9, .3, 1) both !important; }
-  body .topbar .top-account .account-menu.am-more.m-ghost { animation: am-out-top .2s cubic-bezier(.4, 0, 1, 1) forwards !important; }
-  .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0008; border: 0; animation: am-fade .2s both; }
+  body .topbar .top-account .account-menu.am-more:where(:not(.grow-from-tap)) { animation: am-in-top var(--m-page) var(--m-ease) both !important; }
+  body .topbar .top-account .account-menu.am-more.m-ghost { animation: am-out-top var(--m-quick) var(--m-out) forwards !important; }
+  .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0008; border: 0; animation: am-fade var(--m-open) var(--m-ease) both; }
 }
 @keyframes am-in-side { from { translate: 100% 0; } }
 @keyframes am-out-side { to { translate: 100% 0; } }
@@ -274,9 +274,9 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
 .opair-side.right .opair-ring { --out: 0deg; }
 .opair-slot { position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2); pointer-events: auto;
   --a: calc(var(--start) + var(--i) * var(--span) / max(var(--n) - 1, 1) + var(--turn, 0deg));
-  transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s; }
+  transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); transition: transform .35s var(--m-ease), opacity .25s; }
 .opair-item { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: var(--surface-2, #222); cursor: pointer;
-  box-shadow: 0 10px 24px #0008; transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s, outline-color .2s; outline: 2px solid transparent; outline-offset: 2px; }
+  box-shadow: 0 10px 24px #0008; transition: transform .2s var(--m-ease), box-shadow .2s, outline-color .2s; outline: 2px solid transparent; outline-offset: 2px; }
 .opair-item img, .opair-item .cover { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50% !important; }
 .opair-item:hover, .opair-item:focus-visible { transform: scale(1.18) translateY(-3px); box-shadow: 0 16px 34px #000a, 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent); z-index: 2; }
 .opair-item.chosen { outline-color: var(--accent); }
@@ -367,10 +367,10 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
    with a mouse, buttons and cards lift and brighten a little under the pointer; every press sinks a little. Only transform and filter move
    (no layout), and nothing moves for reduced motion. */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :is(.k-btn, .k-btn-sm, .btn, .icon-btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .mood, .shelf-play):not(:disabled) { transition: transform .14s cubic-bezier(.2, .8, .2, 1), filter .14s; }   /* (no colour fade: a chosen state shows at once) */
+  :is(.k-btn, .k-btn-sm, .btn, .icon-btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .mood, .shelf-play):not(:disabled) { transition: transform .14s var(--m-ease), filter .14s; }   /* (no colour fade: a chosen state shows at once) */
   :is(.k-btn, .k-btn-sm, .btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .shelf-play):not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.08); }
   .icon-btn:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.15); }
-  :is(.card, .mood-card, .jam-group, .sr-hero) { transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
+  :is(.card, .mood-card, .jam-group, .sr-hero) { transition: transform .18s var(--m-ease), box-shadow .18s; }
   :is(.card, .mood-card):hover { transform: translateY(-3px); box-shadow: 0 14px 30px #0007; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -413,7 +413,7 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .opair:not(.inf) .opair-slot { --a: calc(var(--start) + var(--i) * var(--step) + var(--turn, 0deg)); transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); }
   /* covers turned off the arc are hidden for real, not just faded: off the screen's edge, they were still buttons (keyboard, screen readers) */
-  .opair:not(.inf) .opair-slot.off { visibility: hidden; transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s, visibility 0s .25s; }
+  .opair:not(.inf) .opair-slot.off { visibility: hidden; transition: transform .35s var(--m-ease), opacity .25s, visibility 0s .25s; }
 }
 
 /* Import music (owner, 2 Dec: "…"): one
@@ -511,7 +511,7 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .sbox.open > .top-search { position: relative; z-index: 89; }
 .sbox-drop { position: absolute; z-index: 90; left: 0; right: 0; top: calc(100% + 8px); display: flex; flex-direction: column; padding: 8px;
   max-height: min(70dvh, 560px); overflow-y: auto; border-radius: 22px; background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff);
-  box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent); animation: ls-volpill-in .18s cubic-bezier(.3, 1.4, .5, 1); transform-origin: top center; }
+  box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent); animation: ls-volpill-in var(--m-open) var(--m-ease); transform-origin: top center; }
 .sbox-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 10px; border: 0; border-radius: 14px; background: none; color: inherit;
   font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .sbox-row:hover, .sbox-row:focus-visible { background: #ffffff12; outline: none; }
@@ -548,7 +548,7 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; color: var(--ink, #fff);
   border: 0 !important; border-radius: 22px !important;
   box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent) !important;
-  animation: ls-volpill-in .2s cubic-bezier(.3, 1.4, .5, 1); }
+  animation: ls-volpill-in var(--m-open) var(--m-ease); }
 :is(.ls-volpill-pop, .chip-pop, .devpop, .menu.nps, .song-sheet) :is(.menu-label, .nps-label, h3, .devpop-head) {
   font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
 :is(.ls-volpill-pop, .chip-pop, .devpop) .switch { background: color-mix(in srgb, var(--ink, #fff) 18%, transparent); }
@@ -1172,7 +1172,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (prefers-reduced-motion: reduce) { .htri-spin { animation: none; } .odial-play-mark { transition: none; } }
 
 /* under it: what the big cover is, its buttons, its songs as the usual rows */
-.htri-sel { display: flex; flex-direction: column; gap: 12px; min-width: 0; animation: htri-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.htri-sel { display: flex; flex-direction: column; gap: 12px; min-width: 0; animation: htri-in .45s var(--m-ease) backwards; }
 @keyframes htri-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
 :root.pref-calm .htri-sel { animation: none; }
 .htri-sel-text { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
@@ -1238,11 +1238,11 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .inv { position: relative; display: inline-flex; }
 .inv-pop { position: absolute; z-index: 400; top: calc(100% + 8px); right: 0; width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 14px;
   border-radius: 20px; background: #1c1a22; border: 1px solid rgba(255,255,255,.1); color: #f3efe8; box-shadow: 0 18px 40px rgba(0,0,0,.5);
-  transform-origin: top right; animation: m-pop .42s cubic-bezier(.2,1.3,.3,1) both; }
+  transform-origin: top right; animation: m-pop var(--m-open) var(--m-ease) both; }
 .inv-pop.up { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; transform-origin: bottom left; }
 .inv-h { margin: 0 0 2px; font: 600 17px/1.2 var(--k-serif, Georgia, serif); }
 .inv-hs { margin: 0 0 10px; font-size: 13px; opacity: .7; }
-.inv-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 4px; animation: m-rise .4s cubic-bezier(.2,1.4,.3,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.inv-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 4px; animation: m-rise var(--m-page) var(--m-ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
 .inv-row b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .inv-row .avatar, .inv-note .avatar { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--k-accent, #c58cff); color: #120c18; font-weight: 700; }
 .inv-go { height: 36px; padding: 0 14px; border-radius: 11px; border: 0; background: rgba(255,255,255,.08); color: inherit; font: 600 13px var(--k-sans); cursor: pointer;
@@ -1250,14 +1250,14 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .inv-go.sent, .inv-go.sent:disabled { background: #7fd6a4; color: #0b1a12; opacity: 1; transform: scale(1.06); cursor: default; }
 .inv-link { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 10px 6px; border: 0; border-top: 1px solid var(--k-line, #2a2830); background: none; color: inherit; opacity: .8; cursor: pointer; font: inherit; }
 .inv-note { position: fixed; z-index: 80; top: 64px; left: 50%; width: min(520px, calc(100vw - 20px)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 12px; border-radius: 20px; background: linear-gradient(90deg, #4a3420, #1f1b27); box-shadow: 0 14px 34px rgba(0,0,0,.55); animation: inv-drop .55s cubic-bezier(.2,1.35,.3,1) both; }
+  padding: 12px; border-radius: 20px; background: linear-gradient(90deg, #4a3420, #1f1b27); box-shadow: 0 14px 34px rgba(0,0,0,.55); animation: inv-drop var(--m-page) var(--m-ease) both; }
 .inv-tx { flex: 1; min-width: 150px; font-size: 13px; } .inv-tx b { display: block; font: 600 15px var(--k-serif, Georgia, serif); }
 @keyframes inv-drop { from { transform: translate(-50%, -140%) scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .inv-pop, .inv-row, .inv-note { animation: none; } }
 
 /* Share a playlist (2d1): the invite list's look, as a sheet in the middle of the page over a dimmed backdrop */
-.shr-back { position: fixed; inset: 0; z-index: 399; background: rgba(0,0,0,.45); animation: shr-fade .2s ease-out; }
-.inv-pop.shr { position: fixed; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow-y: auto; animation: shr-in .32s cubic-bezier(.2,.9,.25,1.15); }
+.shr-back { position: fixed; inset: 0; z-index: 399; background: rgba(0,0,0,.45); animation: shr-fade var(--m-open) var(--m-ease); }
+.inv-pop.shr { position: fixed; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow-y: auto; animation: shr-in var(--m-open) var(--m-ease); }
 .shr-pub { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; margin: 6px 0 4px; border-radius: 14px; background: rgba(255,255,255,.06); cursor: pointer; }
 .shr-pub span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .shr-pub small { opacity: .7; font-size: .82rem; }

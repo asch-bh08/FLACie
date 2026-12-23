@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**820 controls on the web, 867 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**813 controls on the web, 867 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 67 % on the web, 59 % on the phone.
 
@@ -88,8 +88,6 @@ Part of: Genres
 | Control | How | Test |
 |---|---|---|
 | All genres | open | - |
-| Play | tap | common word |
-| Shuffle | tap | 1c-api |
 
 ## Genres.razor
 
@@ -152,8 +150,6 @@ Part of: Made for you
 | Control | How | Test |
 |---|---|---|
 | Go home | open | - |
-| Play | tap | common word |
-| Shuffle | tap | 1z-made-playlists |
 | Fetch all … | tap | - |
 | Added | open | 1z-made-playlists |
 | Add to my playlists | tap | 1z-made-playlists |
@@ -624,7 +620,7 @@ Part of: The carousel
 
 ## PageButtons.razor
 
-Part of: many pages (a shared piece)
+Part of: Share as a link, many pages (a shared piece)
 
 | Control | How | Test |
 |---|---|---|
@@ -663,7 +659,6 @@ Part of: Play, pause, next, previous, Seek, Shuffle, Repeat all or one, Mini pla
 | Retro | tap | 1-pages |
 | Stop playing and close the player | tap | 1z-song-start |
 | Mini player (picture in picture) | tap | - |
-| Full screen player | tap | 1z-bar |
 | Stop | tap | 1-pages |
 | Tuck the bar away | tap | 1z-no-cut-text |
 
@@ -751,14 +746,6 @@ Part of: Search, Music you do not have yet, Recent searches
 | … Artist | tap | common word |
 | … Album · … | tap | common word |
 | All results for “…” Enter | tap | - |
-
-## ShareButton.razor
-
-Part of: Share as a link
-
-| Control | How | Test |
-|---|---|---|
-| Share (2 places) | tap | 1x-new-look |
 
 ## SharePlaylist.razor
 
@@ -1930,7 +1917,7 @@ Part of: Sign in
 
 | Control | How | Test |
 |---|---|---|
-| Sign in with a NAS | tap | - |
+| Sign in with a NAS | tap | signin-steps-android |
 | Music on this phone | tap | moves-android |
 | Its address / Or type its address | type | - |
 | Address (2 places) | type | JellyfinDiscoveryTest |
@@ -2601,7 +2588,7 @@ Part of: Home screen widget
 
 # Gestures and keys in the web's scripts
 
-61 places. "What" is the note the code has above it, cut short.
+62 places. "What" is the note the code has above it, cut short.
 
 ## flacie-pip.js
 
@@ -2657,6 +2644,7 @@ Part of: Home screen widget
 | tap | Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, in |
 | keys | Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, in |
 | tap | it follows the button if the page moves under it, and goes when the button is pressed |
+| tap | A page tapped while the signal is gone: the address changed and nothing else did, for up to half a minute, unt |
 
 ## headphones.js
 

@@ -37,7 +37,7 @@ for (const [name, w, h] of [['phone', 360, 800], ['PC', 1280, 900]] as const) {
     await expect(page.locator('.detail-head .kind-mark')).toHaveAttribute('aria-label', 'Mix');
     expect(await page.locator('.tracks .track').count()).toBeGreaterThan(0);
     await page.screenshot({ path: `test-results/3d3-mix-${w}.png` });
-    await page.locator('.detail-play').click();
+    await page.locator('.pb-play').click();
     await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   });
 }

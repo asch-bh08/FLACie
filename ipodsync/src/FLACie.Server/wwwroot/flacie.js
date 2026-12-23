@@ -266,7 +266,10 @@ window.flacie = (() => {
   // an EQ kept from last time is put back as the music starts (a page can only start its audio after a click or a key)
   audio.addEventListener("play", () => { if (eqF) { wake(toneCtx); } else if (!eqFlat() && toneGraph()) toneApply(); });
   let dotnet = null, lastSent = 0;
-  const send = (m, ...a) => dotnet && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
+  // while the line to the server is down (the reconnect notice is up) nothing is sent: the music plays on and its clock ticks twice a second, and each
+  // call then ended as a page error that .catch never saw, as Blazor itself drops the failed send (3t9)
+  const lineDown = () => !!document.getElementById("components-reconnect-modal")?.matches(".components-reconnect-show, .components-reconnect-failed, .components-reconnect-rejected");
+  const send = (m, ...a) => dotnet && !lineDown() && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
   audio.addEventListener("timeupdate", () => {
     const now = performance.now();
     if (now - lastSent > 500) {
@@ -2145,11 +2148,26 @@ window.flacie = (() => {
     // Settings' search box: keeps the groups (.set) whose text has every typed word, hides the rest, and says so when none does
     settingsFind(q) {
       const words = (q || "").toLowerCase().split(/\s+/).filter(Boolean);
+      const all = (els) => { const t = els.map((e) => e.textContent).join(" ").toLowerCase(); return words.every((w) => t.includes(w)); };
+      // each group's settings: a row is one; a small heading and what follows it, up to the next row or heading, is one
+      const secs = [...document.querySelectorAll("section.set")].map((sec) => {
+        const head = sec.querySelector(":scope > .set-head h2"), sets = []; let open = null;
+        for (const el of sec.children) {
+          if (el.classList.contains("set-head")) continue;
+          if (el.matches(".switch-row, .set-row, .form, .dj-level")) { sets.push([el]); open = null; }
+          else if (el.tagName === "H3") sets.push(open = [el]);
+          else if (open) open.push(el); else sets.push([el]);
+        }
+        return { sec, sets, whole: !!head && all([head]) };
+      });
+      const one = words.length > 0 && secs.some((s) => s.whole || s.sets.some(all));   // words that only meet across a group: that group stays whole, as before
       let shown = 0;
-      for (const sec of document.querySelectorAll("section.set")) {
-        const hit = words.every((w) => sec.textContent.toLowerCase().includes(w));
+      for (const { sec, sets, whole } of secs) {
+        const hits = one && !whole ? sets.filter(all) : sets, hit = one ? whole || hits.length > 0 : all([sec]);
         sec.hidden = !hit; if (hit) shown++;
+        for (const set of sets) for (const el of set) el.classList.toggle("find-off", one && !hits.includes(set));
       }
+      document.querySelector(".set-find")?.previousElementSibling?.classList.toggle("find-off", words.length > 0);   // the list of groups: what was found comes first
       const none = document.querySelector(".set-none"); if (none) none.hidden = shown > 0;
     },
     // Share on a detail page: the device's share sheet ("shared"), else the link copied ("copied"); "" when neither worked, "cancelled" when the person closed the sheet
@@ -4271,3 +4289,23 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const mouse = matchMedia("(hover: hover) and (pointer: fine)");
   document.addEventListener("scroll", e => { if (mouse.matches && e.target.classList?.contains("row-scroll")) at(e); }, { capture: true, passive: true });
 }
+
+// A page tapped while the signal is gone: the address changed and nothing else did, for up to half a minute, until the browser found out that the line
+// was dead (22 Dec, 3r3). After 2.5 s without an answer the connection's own notice says so; it goes with the first thing the server draws.
+(() => {
+  let timer = 0, watch = null;
+  const box = () => document.getElementById("components-reconnect-modal");
+  const done = () => { clearTimeout(timer); timer = 0; watch?.disconnect(); watch = null; box()?.classList.remove("rc-wait"); };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target || a.hasAttribute("download") || !document.getElementById("components-reconnect-modal")) return;
+    const to = new URL(a.href, location.href);
+    if (to.origin !== location.origin || (to.pathname === location.pathname && to.search === location.search)) return;
+    done();
+    const main = document.querySelector("main.content"); if (!main) return;
+    watch = new MutationObserver(done); watch.observe(main, { childList: true, subtree: true });
+    const title = document.querySelector("head title"); if (title) watch.observe(title, { childList: true, characterData: true, subtree: true });
+    timer = setTimeout(() => { if (location.pathname === to.pathname) box()?.classList.add("rc-wait"); else done(); }, 2500);
+  }, true);
+  addEventListener("pagehide", done);
+})();

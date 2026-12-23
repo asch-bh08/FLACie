@@ -18,6 +18,7 @@
   --k-type-display: 64px; --k-type-display-family: 'Instrument Serif'; --k-type-title: 34px; --k-type-title-family: 'Instrument Serif'; --k-type-section: 26px; --k-type-section-family: 'Instrument Serif'; --k-type-item: 15px; --k-type-item-family: 'Archivo'; --k-type-item-weight: 700; --k-type-body: 15px; --k-type-body-family: 'Archivo'; --k-type-meta: 13px; --k-type-meta-family: 'Archivo'; --k-type-label: 11px; --k-type-label-family: 'DM Mono'; --k-type-lyrics: 30px; --k-type-lyrics-family: 'Archivo'; --k-type-lyrics-weight: 800;
   --k-space-page: 32px; --k-space-section: 40px; --k-space-card: 16px; --k-gap-1: 4px; --k-gap-2: 8px; --k-gap-3: 12px; --k-gap-4: 16px; --k-gap-5: 24px;
   --k-touch: 48px; --k-press: 0.94; --k-press-icon: 0.9; --k-disabled: 0.45; --k-title-size: 34px; --k-section-size: 26px; --k-body: 15px; --k-small: 13px; --k-label-size: 11px; --k-label-track: 0.12em;
+  --m-quick: 160ms; --m-open: 240ms; --m-page: 300ms; --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1); --m-out: cubic-bezier(0.4, 0, 1, 1);
   --k-chip-px: 16px; --k-chip-gap: 8px; --k-chip-text: 15px; --k-chip-icon: 18px; --k-row-gap: 12px; --k-r-row: 16px; --k-row-px: 8px; --k-glass: #ffffff0f; --k-rim: #ffffff24;
   --k-fmt-hires: #ffc857; --k-fmt-lossless: #4ee0a1; --k-fmt-lossy: #5aa9ff;
   --t-r-toggle: 18px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
@@ -168,7 +169,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 /* 3f7, 23 Dec: the sheet rises only where motion is wanted, and weakly (:where): its :not()s used to win over the calm rule below, and over growing out
    of the pressed button, which a song's menu and a page's then never did here */
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference), (max-width: 1100px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  :where(:root:not(.pref-calm)) :where(.account-menu, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu), .dd-menu, .dl-menu) { animation: k-sheet-in .24s cubic-bezier(.2, .8, .2, 1) backwards !important; }
+  :where(:root:not(.pref-calm)) :where(.account-menu, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu), .dd-menu, .dl-menu) { animation: k-sheet-in var(--m-page) var(--m-ease) backwards !important; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce), (max-width: 1100px) and (orientation: portrait) and (prefers-reduced-motion: reduce) { .account-menu, .menu, .dd-menu, .dl-menu { animation: none !important; } }
 
@@ -408,6 +409,6 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 
 /* menus grow out of the button that opened them (3m1; motion.js sets the transform-origin at the tap) */
 @keyframes k-from-tap { from { scale: .08; opacity: 0; } }
-.grow-from-tap.grow-from-tap { animation: k-from-tap .4s cubic-bezier(.2, .85, .25, 1) backwards !important; }
+.grow-from-tap.grow-from-tap { animation: k-from-tap var(--m-open) var(--m-ease) backwards !important; }
 @media (prefers-reduced-motion: reduce) { .grow-from-tap.grow-from-tap { animation: none !important; } }
 :root.pref-calm .grow-from-tap.grow-from-tap { animation: none !important; }

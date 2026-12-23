@@ -77,7 +77,6 @@
                     }
                 </div>
                 <VolumeControl />
-                <button class="icon-btn" data-np @onclick="Open" aria-label="Full screen player" title="Full screen player"><Icon Name="expand" /></button>
                 @* Stop back on the bar, at its end where the old ✕ that stopped was (owner, 19 Dec, 3b7: "…"): it
                    ends the music and the bar goes. A phone-width bar has no room for it: there it stays in the bar's hold menu *@
                 <button class="icon-btn bar-stop" @onclick="Player.StopAsync" aria-label="Stop" title="Stop playing"><Icon Name="stop" /></button>

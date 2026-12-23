@@ -42,6 +42,15 @@ public abstract class UserComponent : ComponentBase, IDisposable
     }
 
     void Refresh() => InvokeAsync(StateHasChanged);
+
+    /// <summary>A device's Play key: plays or pauses; with nothing in it, goes on with what was played last, else your songs shuffled (3t9: the key did nothing).</summary>
+    protected async Task PlayKey()
+    {
+        if (Player.Current is not null) { await Player.Toggle(); return; }
+        if (Session is null) return;   // (a press before the session is known)
+        if (Session.Resolve(RecentPlays.Entries(Session.History).Take(100)) is { Count: > 0 } last) await Player.Play(last, 0, "Recently played");
+        else if (Lib.Songs.Count > 0) await Player.ShuffleAll(Lib.Songs, "All songs");
+    }
     // the player's clock moves on twice a second while music plays: only views that show the time (or a countdown) are drawn again for that;
     // everything else (song lists, Home, Search) is drawn again when the song, the queue or the play/pause state changes
     void PlayerChanged() { if (!Player.Ticking || FollowsTime) Refresh(); }

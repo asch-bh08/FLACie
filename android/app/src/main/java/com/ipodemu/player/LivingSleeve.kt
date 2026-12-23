@@ -668,7 +668,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
             }, size = 15.5f, weight = FontWeight.Bold)
-            // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it). On a
+            // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
             if (chips && said != null) SaysChip(said.text, said.glyph, if (said.warn) Kit.amber else p.main.value, if (said.warn) Kit.onAmber else onMain)
@@ -686,6 +686,8 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                         val fg = if (ai.hiRes) Color(DesignColour.readableOn(p.main.value.toArgb())) else p.toneFg.value
                         QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, if (ai.hiRes) p.main.value else p.tone.value, fg)
                     }
+                    // where it plays from: Jellyfin's own mark, no word (4d2)
+                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip()
                 }
             }
             if (station != null) StationStrip(Ink)

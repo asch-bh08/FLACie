@@ -357,12 +357,7 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             }
             drawPath(p, c)
         }
-        Glyph.JELLYFIN -> {
-            drawCircle(c, s * .16f, Offset(x(.28f), y(.56f)))
-            drawCircle(c, s * .22f, Offset(x(.5f), y(.42f)))
-            drawCircle(c, s * .17f, Offset(x(.72f), y(.56f)))
-            drawRoundRect(c, Offset(x(.16f), y(.56f)), Size(s * .68f, s * .22f), androidx.compose.ui.geometry.CornerRadius(s * .11f))
-        }
+        Glyph.JELLYFIN -> JellyfinMark.draw(this, c)
         Glyph.PLEX -> {
             // Plex's own mark: an arc wrapped around a play triangle.
             drawArc(c, -50f, 280f, false, Offset(x(.14f), y(.14f)), Size(s * .72f, s * .72f), style = line)

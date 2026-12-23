@@ -17,7 +17,7 @@
   },
   {
    "name": "In-between sizes (12, 14, 16, 17 px): the owner picks how",
-   "web": null,
+   "web": "pick A built: names, buttons and values 15, notes 13, small labels 11; OneTypeSystemTests refuses anything in between",
    "phone": null
   },
   {
@@ -27,7 +27,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "fit.mjs on the branch, 23 Dec: 30 pages at 11 sizes from 320 to 2560 with bar, chip and Now Playing: nothing new outside, cut or under the bar (the one line is Home's known Search box)",
    "phone": null
   },
   {

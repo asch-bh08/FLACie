@@ -1013,6 +1013,7 @@ body.np-open .dj-bar { display: none; }
 .menu.nps .menu-val + .chev { margin-left: 8px; }
 .menu.nps > .has-sub:not(:has(.menu-val)) .chev { margin-left: auto; }
 .menu.nps .sub { padding-left: 46px !important; }
+.menu.nps > button.sub[role=menuitem] { width: calc(100% - 12px); }   /* it stands 12 px in: as wide as the rest it ran out of the menu (23 Dec) */
 .menu.nps .stars.sub { display: flex; gap: 2px; padding: 4px 12px 8px 46px; }
 .menu.nps > .has-sub { justify-content: flex-start; }
 .menu.nps > .has-sub .chev { margin-left: auto; }

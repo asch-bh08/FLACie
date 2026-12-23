@@ -24,6 +24,7 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     // the pointer off the rows first: the one under a mouse grows a few pixels (moves.js), and a phone has no mouse
     const still = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(700); };
     await still(); expect(await beside()).toEqual([]); expect(await inside(page)).toEqual([]);
+    if (narrow) expect(await m.getByRole('menuitem', { name: 'More for this song' }).evaluate((e) => Math.round(innerHeight - e.getBoundingClientRect().bottom))).toBeGreaterThanOrEqual(0);   // all of it in sight, on the smallest phone too
     const at = await root.boundingBox();
     await page.screenshot({ path: `test-results/shots/4d7-${w}-1.png` });
     await m.getByRole('menuitem', { name: 'More for this song' }).click();

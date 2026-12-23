@@ -4272,9 +4272,10 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
     fitted = key; tiles.setAttribute("data-fit", "");
     // a pick with a very long name made the whole block taller and pushed the rows below off a small laptop (23 Dec): it waits for the next deal
-    // while enough others were dealt
+    // while enough others were dealt. The same when such a name leaves one row only, with a hole under it
+    const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
     let all = every, over = layout(tiles, all, h);
-    for (let i = 0; i < 4 && over > 16 && all.length > 6; i++) {
+    for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
       const tallest = all.filter(x => !x.hasAttribute("data-over")).reduce((a, b) => b.offsetHeight > a.offsetHeight ? b : a);
       all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
       for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");

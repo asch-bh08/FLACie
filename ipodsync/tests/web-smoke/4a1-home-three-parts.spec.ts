@@ -88,7 +88,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   expect(Number(await page.locator('.htri-sel li.track:visible button[aria-label^="More for"]').first().evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(.5);
   // a narrow window, as the phone's Home: Play only on the cover, the songs and Shuffle either side of the name, two songs, the picks one row
   for (const w of [390, 360, 320]) {
-    await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(700);
+    await page.setViewportSize({ width: w, height: 800 }); await page.mouse.move(1, 1); await page.waitForTimeout(700);   // (a button under the mouse stands a few pixels bigger)
     const a = await look(page); console.log(w, JSON.stringify(a));
     expect([w, a.actRows, a.actsOver, a.page, a.spread <= 1, a.boxes.length, a.cards === a.dial]).toEqual([w, 1, false, true, true, 0, true]); expect(a.n).toBeLessThanOrEqual(12); expect(a.rows).toBe(2);
     const top = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(), t = b('.htri-title'), q = b('.htri-queue-btn'), s = b('.htri-shuf');

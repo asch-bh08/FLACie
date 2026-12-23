@@ -68,21 +68,23 @@
   // a wide row or card moves a little, a small button more: the edge moves about the same few pixels
   // (its laid out width: on the screen a row of a menu that is still growing out of its button is a tenth as wide, so it was swollen by 9 % and ran out of the menu, 23 Dec)
   const amount = (b, px) => Math.min(.12, px * 2 / Math.max(b.offsetWidth || b.getBoundingClientRect().width, 24));
-  const set = (b, scale, lift, duration, easing) => {
+  const set = (b, scale, lift, duration, easing, dip = 0) => {
     const now = getComputedStyle(b), was = { scale: now.scale, translate: now.translate }; if (b.__mv) b.__mv.cancel();
     const rest = scale === 1 && !lift;
-    const a = b.__mv = b.animate([was, { scale: String(scale), translate: `0 ${-lift}px` }], { duration, easing, fill: rest ? "none" : "forwards" }); a.id = "mv-btn";
+    const to = { scale: String(scale), translate: `0 ${-lift}px` };
+    // (dip: a press shorter than its own way down is still seen to give, on the way back: a quick click did not move the button at all, 23 Dec)
+    const a = b.__mv = b.animate(dip ? [{ ...was, easing: "ease-out" }, { scale: String(dip), translate: "0 0", offset: .16, easing }, to] : [was, to], { duration, easing: dip ? "linear" : easing, fill: rest ? "none" : "forwards" }); a.id = "mv-btn";
     if (rest) { const done = () => { if (b.__mv === a) b.__mv = null; }; a.finished.then(done, done); }
   };
-  let over = null, down = null;
+  let over = null, down = null, downAt = 0;
   const fine = e => e.pointerType === "mouse";
   document.addEventListener("pointerover", e => {
     if (!fine(e) || !on()) return; const b = btnOf(e.target); if (b === over) return;
     if (over && over !== down && over.isConnected) set(over, 1, 0, 420, SP);
     over = b; if (b && b !== down) set(b, 1 + amount(b, 2.5), b.offsetWidth > 240 ? 0 : 2, 380, SP);
   }, { passive: true });
-  document.addEventListener("pointerdown", e => { if (!on() || e.button) return; const b = btnOf(e.target); if (!b) return; down = b; set(b, 1 - amount(b, 4), 0, 110, "ease-out"); }, { passive: true, capture: true });
-  const release = () => { const b = down; down = null; if (!b || !b.isConnected) return; if (b === over) set(b, 1 + amount(b, 2.5), b.offsetWidth > 240 ? 0 : 2, 520, SP); else set(b, 1, 0, 520, SP); };
+  document.addEventListener("pointerdown", e => { if (!on() || e.button) return; const b = btnOf(e.target); if (!b) return; down = b; downAt = performance.now(); set(b, 1 - amount(b, 4), 0, 110, "ease-out"); }, { passive: true, capture: true });
+  const release = () => { const b = down; down = null; if (!b || !b.isConnected) return; const dip = performance.now() - downAt < 110 ? 1 - amount(b, 4) : 0; if (b === over) set(b, 1 + amount(b, 2.5), b.offsetWidth > 240 ? 0 : 2, 520, SP, dip); else set(b, 1, 0, 520, SP, dip); };
   addEventListener("pointerup", release, { passive: true, capture: true }); addEventListener("pointercancel", release, { passive: true, capture: true });
   document.addEventListener("click", e => {
     if (!on()) return; const b = e.target instanceof Element ? e.target.closest(BURST) : null;

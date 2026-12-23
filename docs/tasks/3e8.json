@@ -22,12 +22,12 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "3f7-motion-check opens every pop-up at a phone's and a PC's size; the earlier opening changes no size or place",
    "phone": null
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "press to open, 100 ms press, median of 7: a song's menu 74 ms (was 346), the account 48 ms (was 226)",
    "phone": null
   },
   {
@@ -37,7 +37,7 @@
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "opens as the mouse goes down; a song's More and Invite now tell a screen reader they open something: 3e8-press-opens",
    "phone": null
   },
   {

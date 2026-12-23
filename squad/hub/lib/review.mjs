@@ -41,7 +41,8 @@ export class Review {
   // A page that a later change drew again: only its newest picture is still true (4c5). A change with none left has nothing to look at.
   #fresh() {
     const all = this.#items(), last = new Map(); for (const x of all) for (const p of x.pics) { const k = samePage(p); if (k && !(last.get(k)?.at >= p.at)) last.set(k, p); }
-    return all.map((x) => ({ ...x, pics: x.pics.filter((p) => !samePage(p) || last.get(samePage(p)).at === p.at) })).filter((x) => x.pics.length);
+    const held = (p, id) => (this.d.hold ?? []).some((h) => h.at > p.at && h.but !== id && (!h.kind || h.kind === p.kind) && `${samePage(p)?.split('|')[1]}-`.startsWith(`${h.page}-`));
+    return all.map((x) => ({ ...x, pics: x.pics.filter((p) => !held(p, x.id) && (!samePage(p) || last.get(samePage(p)).at === p.at)) })).filter((x) => x.pics.length);
   }
   view() {
     const done = new Map(this.report.finished().map((x) => [x.item, x])), b = this.squad.d.board, names = new Map([...(b?.recent ?? []), ...(b?.groups ?? []).flatMap((g) => g.items)].map((i) => [i.id, i.name]));
@@ -49,6 +50,11 @@ export class Review {
       const m = this.d.mine[x.id], f = done.get(x.id);
       return { ...x, name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: !m || x.at > m.seen, answer: m ? { what: m.what, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
     });
+  }
+  /** The owner asked for a change to these pages (4d1): pictures from before that wait until newer ones come. "album", "phone:home", "web:home". */
+  hold(pages, at = this.now(), but = null) {
+    const l = [...new Set(pages)].slice(0, 20).map((p) => /^(?:(web|phone):)?([a-z][a-z-]{1,39})$/.exec(p)).filter(Boolean).map(([, kind = null, page]) => ({ kind, page, at: Math.min(at, this.now()), but })); if (!l.length) return;
+    this.d.hold = [...(this.d.hold ?? []).filter((h) => !l.some((n) => n.page === h.page && n.kind === h.kind && n.at >= h.at && (!n.but || n.but === h.but))), ...l].slice(-200); this.#changed();
   }
   // A screenshot of the owner's own. It waits here until the answer it belongs to is sent.
   add(img, type) {
@@ -71,6 +77,7 @@ export class Review {
     const who = to === undefined || to === null ? x?.by : to; if (to && !Object.hasOwn(this.squad.d.accounts, to)) no('That chat is not there any more.'); if (free && !who) no('Choose who it goes to.');
     const h = helper && this.squad.d.accounts[who]?.helpers?.find((y) => y.id === helper), p = x && x.pics.find((q) => q.name === pic?.name && q.kind === pic?.kind), now = this.now(), key = x ? id : randomUUID();
     if (x) {
+      if (what === 'change' && p) this.hold([`${p.kind}:${samePage(p)?.split('|')[1]}`], Math.min(typeof seen === 'number' && seen > 0 ? seen : now, now) + 1, id); // older pictures of that page in other changes go too
       this.d.mine[id] = { what, note: words, shots, at: now, seen: typeof seen === 'number' && seen > 0 ? Math.min(seen, x.at) : x.at };
       this.d.out = this.d.out.filter((o) => o.item !== id); // changed your mind before it went out
     }

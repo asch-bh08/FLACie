@@ -10,6 +10,7 @@ import { Jarvis } from './lib/jarvis.mjs';
 import { Picks } from './lib/picks.mjs';
 import { Chats } from './lib/chats.mjs';
 import { Machines } from './lib/machines.mjs';
+import { pcName } from './public/people.js';
 import { Report } from './lib/report.mjs';
 import { Review } from './lib/review.mjs';
 import { Said } from './lib/said.mjs';
@@ -52,10 +53,12 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now }), review = new Review({ squad, report, dataDir: cfg.dataDir, now }), flow = new Flow({ squad, dataDir: cfg.dataDir, now });
   jarvis.away = () => report.words(); jarvis.finished = () => report.finished(); jarvis.outs = (from) => report.outs(from); jarvis.picks = () => picks.view();
   jarvis.newest = (id) => chats.open.get(id)?.items.findLast((x) => x.who === 'claude' && !x.sub)?.text;
-  squad.sizes = (h) => { const v = machines.all.get(h)?.v; return v && { name: v.name, cores: v.cpu.cores, gb: v.mem && Math.round(v.mem.totalMb / 1024) }; };
+  squad.sizes = (h) => { const v = machines.all.get(h)?.v; return { name: pcName(h), cores: v?.cpu.cores, gb: v?.mem && Math.round(v.mem.totalMb / 1024) }; };
+  // every PC the accounts can work on, also one that is off
+  const places = () => Object.entries(squad.d.hosts).filter(([, h]) => h.can.includes('claude')).map(([host, h]) => ({ host, off: now() - h.seen >= 60_000, rest: !!h.rest })).sort((a, b) => (a.host < b.host ? -1 : 1));
   jarvis.busy = () => machines.view().filter((m) => !m.off).flatMap((m) => m.warn.map((w) => `${m.name}: ${w}`));
   const sharers = () => Object.entries(squad.d.hosts).filter(([, h]) => h.can.includes('screens') && now() - h.seen < 60_000).map(([k]) => k);
-  const pcs = () => Object.entries(squad.d.hosts).map(([host, h]) => ({ host, name: machines.all.get(host)?.v.name ?? host, on: now() - h.seen < 60_000, share: h.can.includes('screens'), phone: h.can.includes('phone') }));
+  const pcs = () => Object.entries(squad.d.hosts).map(([host, h]) => ({ host, name: pcName(host), on: now() - h.seen < 60_000, share: h.can.includes('screens'), phone: h.can.includes('phone') }));
   const shots = path.join(cfg.dataDir, 'shots');
   fs.mkdirSync(shots, { recursive: true, mode: 0o700 });
   const has = (f) => fs.existsSync(path.join(HERE, 'public', f)), extra = ['brain3d.js', 'brain3d.css', ...(has('vendor') ? fs.readdirSync(path.join(HERE, 'public', 'vendor')).filter((f) => /^[\w.-]+\.(js|bin)$/.test(f)).map((f) => `vendor/${f}`) : [])].filter(has); // the 3D brain and its library: the page does without when they are missing
@@ -71,7 +74,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.stamp }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -159,6 +162,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     }
     if (p === '/agent/said' && req.method === 'POST') { // the owner said it in a chat on that PC
       const b = await json(req, 64 * KB), a = Object.hasOwn(squad.d.accounts, b.account ?? '') && squad.d.accounts[b.account].host === host ? b.account : null;
+      if (Array.isArray(b.pages)) review.hold(b.pages.map(String));
       return send(res, 200, said.add({ where: a ? `chat ${a}` : 'the managing chat', to: a, item: b.item, text: b.text, means: b.means }));
     }
     if (p === '/agent/board' && req.method === 'POST') {

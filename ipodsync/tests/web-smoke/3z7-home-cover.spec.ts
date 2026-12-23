@@ -58,8 +58,11 @@ test('it is the song playing, and the next song takes over', async ({ page }) =>
   await play(page, 0); await page.locator('a[href="/"]').first().click();
   const first = await shown(); expect(first).toBe(await bar());
   // another song, one that is shown (Home deals more picks than fit and hides the rest; a click on a hidden one waits for ever) and has another cover
-  const tiles = page.locator('.htri-tile[data-warm]:visible'); await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
-  const other = await tiles.evaluateAll((l, f) => l.findIndex((e) => { const s = e.querySelector('img')?.getAttribute('src'); return !!s && new URL(s, 'http://x').pathname !== f; }), first); expect(other).toBeGreaterThanOrEqual(0);
+  // (the picks are random: four were dealt without a single song among them, 23 Dec; New picks deals again)
+  await expect(page.locator('.htri-tile:visible').first()).toBeVisible({ timeout: 20_000 });
+  const tiles = page.locator('.htri-tile[data-warm]:visible'), another = () => tiles.evaluateAll((l, f) => l.findIndex((e) => { const s = e.querySelector('img')?.getAttribute('src'); return !!s && new URL(s, 'http://x').pathname !== f; }), first);
+  let other = await another(); for (let i = 0; i < 12 && other < 0; i++) { await page.getByRole('button', { name: 'New picks' }).click(); await page.waitForTimeout(400); other = await another(); }
+  expect(other).toBeGreaterThanOrEqual(0);
   await tiles.nth(other).click();
   await page.locator('.htri-acts > .primary:visible').click();
   await expect.poll(async () => (await now(page)) === (await bar()), { timeout: 15_000 }).toBe(true);

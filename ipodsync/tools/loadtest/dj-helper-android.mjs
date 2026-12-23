@@ -134,6 +134,8 @@ async function main() {
     key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | '));
     key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back again returns to the short menu', m.has(/^More for this song$/) && m.has(/^Play next$/), m.w.slice(0, 12).join(' | '));
     await tapWord(/^More for this song$/); await sleep(1500);
+    // Fix the match looks something up first: Back while it does, or after, is still one step (23 Dec)
+    if (m && await tapWord(/^Fix the match$/)) { await sleep(2500); step('4-song-menu-match'); key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back from Fix the match returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | ')); }
     let mk = null;
     for (let i = 0; i < 5 && !mk; i++) { v = dump() ?? []; mk = v.find((x) => /^Make a version/.test(label(x))); if (!mk) { sh('input swipe 540 1900 540 900 400'); await sleep(900); } }
     check('1o9: a song\'s menu has Make a version', !!mk);

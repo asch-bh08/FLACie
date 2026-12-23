@@ -1,5 +1,5 @@
 // The Hub page. Everything from accounts, notes or the list is put in as text, never as HTML.
-import { $, EASE, ago, btn, calm, clock, el, icon, iconBtn, left, ring, svg, text, title } from './ui.js';
+import { $, EASE, ago, btn, calm, clock, el, icon, iconBtn, left, resets, ring, svg, text, title } from './ui.js';
 import { brain } from './brain.js';
 import { jarvis } from './jarvis.js';
 import { mockups, screens, shoot } from './views.js';
@@ -218,7 +218,7 @@ function drawHome() {
     c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
     const busy = (a.helpers ?? []).filter((h) => !h.done); c.help.hidden = !busy.length; text(c.help, busy.map((h) => h.code).join(', ')); c.help.title = busy.map((h) => `${h.code}: ${h.name}`).join('\n');
     drawFar(c.far, a); meter(c.five, a.usage.fiveHour); meter(c.week, a.usage.weekly);
-    text(c.reset, a.usage.resetsAt ? (a.state === 'limit' ? `Back in ${left(a.usage.resetsAt)}` : `The 5 hours start again in ${left(a.usage.resetsAt)}`) : ''); c.reset.hidden = !a.usage.resetsAt; c.reset.title = a.usage.resetsAt ? clock(a.usage.resetsAt) : '';
+    text(c.reset, resets(a.state, a.usage.resetsAt)); c.reset.hidden = !c.reset.textContent; c.reset.title = a.usage.resetsAt ? clock(a.usage.resetsAt) : '';
     const w = a.waiting.map((x) => WAIT[x]).filter(Boolean); text(c.wait, w.join('. ')); c.wait.hidden = !w.length;
     if (me.control) {
       const up = ['working', 'idle', 'error'].includes(a.state), rests = s.mode !== 'together' && s.active !== a.id;

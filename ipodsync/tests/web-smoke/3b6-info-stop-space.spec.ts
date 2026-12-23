@@ -79,7 +79,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await page.waitForTimeout(1500);
     await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
     const barH = (await page.locator('.player .bar').boundingBox())!.height;
-    // how far below the page's last thing the scroll can go, measured with the bar up and with it away; on a PC also Home's three columns and the
+    // how far below the page's last thing the scroll can go, measured with the bar up and with it away; on a PC also Home's rows and the
     // side menu's foot
     const room = () => page.evaluate(() => {
       const c = document.querySelector('.content') as HTMLElement;
@@ -100,7 +100,10 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     if (w >= 1200) {
       expect(up.railPad - away.railPad).toBeGreaterThanOrEqual(barH - 8);
       expect(up.tri).toBeGreaterThan(0);
-      expect(away.tri - up.tri).toBeGreaterThanOrEqual(barH - 8);
+      // (4a1, 22 Dec: Home's top has a height of its own, so that rows show under it; what the bar leaves goes to those rows: they are drawn where it stood)
+      expect(away.tri).toBeGreaterThanOrEqual(up.tri);
+      const rows = await page.evaluate((h) => [.2, .5, .8].map((k) => { const r = document.querySelector('.home-hero ~ .shelf .row-scroll')!.getBoundingClientRect(); return r.top < innerHeight - h * k && !!document.elementFromPoint(r.left + 60, innerHeight - h * k)?.closest('.home-hero ~ .shelf'); }), barH);
+      expect(rows, 'Home\'s rows are where the bar was').toEqual([true, true, true]);
     }
     // the bar itself keeps its height while folded (the fold looks as before)
     expect((await page.locator('.player .bar').evaluate((e) => (e as HTMLElement).offsetHeight))).toBeGreaterThan(barH - 2);

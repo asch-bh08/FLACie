@@ -45,7 +45,9 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
       expect(a.sharp, `${at}: the sharp cover`).toBe(covers === 1 ? 192 : 0);
       expect([a.under, a.page, a.line], at).toEqual([true, true, 1]); expect(a.h1, at).toBeGreaterThanOrEqual(url.endsWith('b4') ? 50 : 76);
       expect([a.play, a.drawn], at).toEqual([[80, 80], '0px']); expect(a.clear, at).toBeGreaterThanOrEqual(16);
+      expect(await page.evaluate(() => { const r = document.querySelector('.rail')!, h = document.querySelector('.page-c h1') as HTMLElement, c = getComputedStyle(h); return [Number(getComputedStyle(r).zIndex) >= 1, c.overflowY !== 'hidden' || parseFloat(c.paddingBottom) >= 5]; }), `${at}: the menu over the covers, the name's last line whole`).toEqual([true, true]);
     }
+    await page.mouse.move(700, 700); await page.waitForTimeout(400);
     await page.screenshot({ path: `test-results/shots/4a5-${covers}.png` });
     for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); const a = await look(page), at = `${url} ${w}`;

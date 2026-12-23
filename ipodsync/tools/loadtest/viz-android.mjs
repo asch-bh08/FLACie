@@ -182,6 +182,10 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
   let m = await wall(); if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); }
   check('the breathing cover switches off', !!m && /off$/.test(label(m)));
   const r = tile(await dumpSure(), 'Ribbons'); if (r) { tapNode(r); await sleep(2500); } check('Ribbons opens without the cover behind it', !!at(await dumpSure(), 'Ribbons')); snapAt('10-ribbons-no-cover');
+  // every other one opens without it too (with it: the swipes above)
+  for (const name of ['Round bars', 'Landscape', 'Drops', 'Spectrum', 'Visualizer', 'Spectrogram', 'Loudness', 'Circle', 'Waveform', 'Orbit', 'Skyline', 'Dust', 'Bars', 'Aura', 'Stereo', 'Bit rate']) {
+    sh('input swipe 850 800 250 800 160'); await sleep(2200); check(`without the cover, ${name} opens`, !!at(await dumpSure(), name)); }
+  key('KEYCODE_BACK'); await sleep(1500);
   await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
   if (!hideBtn(await dumpSure())) await playSong(0);

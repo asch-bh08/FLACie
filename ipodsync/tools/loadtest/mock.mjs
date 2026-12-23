@@ -23,6 +23,7 @@
 //   GET /__reset   zero the counters           GET /__touch?n=5   change n songs (DateLastSaved = now) and tell sockets LibraryChanged
 //   GET /__delete?n=3   remove n songs and tell sockets LibraryChanged   GET /__event?type=UserDataChanged   push any socket message
 // Listens on 0.0.0.0 by default so phones on the LAN can use it: point them at http://<this-pc-ip>:8196
+import { coverPng } from './covers.mjs';
 import zlib from 'node:zlib';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -106,6 +107,7 @@ const wavAll = arg('audio', '') && !audioFor ? fs.readFileSync(arg('audio', ''))
 })();
 // a picture Android's decoder accepts (a 1x1 PNG, sent for every size and format: clients only sniff it); the earlier hand-made 1x1 JPEG did not decode, which a cover test would show as "no cover"
 // --cover FILE sends that picture instead, for screenshots that need a real cover
+// --covers: every item a made-up album cover that looks like a real one (covers.mjs).
 // --colours: every item a picture of its own (a disc on a plain ground, the hue from its id), for pictures of pages that wear their cover's colour.
 // (the 1x1 picture below is half see-through, which the apps rightly read as no colour at all)
 let remixAt = 0;
@@ -375,7 +377,7 @@ http.createServer(async (req, res) => {
     if (seen === 1) stats.imageUrls++; else stats.imageRepeats++;
     if (req.headers['if-none-match'] === etag) { stats.notModified++; res.writeHead(304); return res.end(); }
     res.writeHead(200, { 'content-type': 'image/png', etag, 'cache-control': 'public, max-age=31536000' });
-    return res.end(coverV > 1 ? green : process.argv.includes('--colours') ? colourCover(mm[1]) : jpeg);
+    return res.end(coverV > 1 ? green : process.argv.includes('--covers') ? coverPng(mm[1]) : process.argv.includes('--colours') ? colourCover(mm[1]) : jpeg);
   }
   if (m === 'GET') return json(res, 200, { Items: [], TotalRecordCount: 0 });
   await readBody(req);

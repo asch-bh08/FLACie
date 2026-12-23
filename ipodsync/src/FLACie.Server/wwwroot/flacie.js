@@ -1126,17 +1126,19 @@ window.flacie = (() => {
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     vizStep(vizF); views[vizStyle]?.(vizF);
-    // the breathing cover behind it (4d6), on its own canvas with its own memory; soft and dimmed there, so it needs no more than 1.25 pixels a point
+    // the breathing cover over or beside it (4d6), on its own canvas with its own memory and size: the graph is never drawn across it
     const back = document.getElementById("viz-behind");
     if (back && views.breathe) {
-      const s = Math.min(dpr, 1.25), bw = Math.round(vizBox[0] * s), bh = Math.round(vizBox[1] * s), mine = vs;
+      if (backCv !== back || nowMs - backAt > 100) { backBox = [back.clientWidth, back.clientHeight]; backAt = nowMs; }
+      const s = Math.min(window.devicePixelRatio || 1, 2), bw = Math.round(backBox[0] * s), bh = Math.round(backBox[1] * s), mine = vs;
+      if (!bw || !bh) return;
       if (back.width !== bw || back.height !== bh) { back.width = bw; back.height = bh; backMem = {}; }
       if (backCv !== back) { backCv = back; backF.g = back.getContext("2d"); }
       backF.w = bw; backF.h = bh; backF.dpr = s; backF.ts = ts; backF.playing = vizF.playing; backF.c = vizCol;
       vs = backMem; vizStep(backF); views.breathe(backF); vs = mine;
     }
   };
-  let backCv = null, backMem = {};
+  let backCv = null, backMem = {}, backBox = [0, 0], backAt = 0;
   const backF = {};
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
@@ -1653,7 +1655,9 @@ window.flacie = (() => {
     // Called every frame: the same buffer each time, and the silent twin is put back in step twice a second (play, pause and seek do it at once anyway).
     vizFrame() {
       // (opened at the file's own rate when it is known, so the spectrum reaches half of it: 48 kHz for a 96 kHz file)
-      if (!buildGraph(toneRateHint) || !an) return null;
+      // ... unless the music itself goes through Web Audio (the EQ): then always that, whatever the file's rate (4d8, 23 Dec: a hi-res song coming
+      // after the EQ was turned on opened a second copy for the meters). Only the Info tab's own graphs, while they are open, keep their full-rate copy
+      if (!buildGraph(eqF && !vizOn && !wallOn ? 0 : toneRateHint) || !an) return null;
       // a context opened before any click (a reload in the Desk look) stays suspended: ask again once the song plays, which a click started
       if (!audio.paused) wake(actx);
       const now = performance.now(); if (now - deskSync > 500) { deskSync = now; syncTwin(); }
@@ -3191,8 +3195,15 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
     const o = !!open(); if (ignore || o && !withMenu) return false;
     pushed = o; passed = Date.now(); return true;   // (one still open is closed as its entry goes, below)
   };
+  // the song menu's steps on a phone (4d7): Back goes one step back in it, as its ‹ does, and only the first one closes it (not one opened straight
+  // on a step by the row's +: that one closes)
+  const stepBack = () => {
+    const b = [...document.querySelectorAll(".song-sheet:not(.m-ghost):not([data-direct]) .sm-back")].filter((x) => x.offsetParent).pop(); if (!b) return false;
+    b.click(); history.pushState({ sheet: 1 }, "", location.href); return pushed = true;
+  };
   addEventListener("popstate", () => {
     if (ignore) { ignore = false; return; }
+    if (pushed && stepBack()) return;
     if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } return; }
   });
 })();
@@ -3594,12 +3605,15 @@ addEventListener("dragstart", (e) => {
     stage.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") d.over = true; });
     stage.addEventListener("pointerleave", () => { d.over = false; d.idle = performance.now(); clearTimeout(d.hoverT); if (d.hovered != null && !d.drag) { goTo(d, d.hovered); } d.hovered = null; });
     // a mouse resting on a cover makes it the big one (the ring holds still under the pointer; it turns that cover to the top on leaving)
-    stage.addEventListener("pointerover", (e) => {
+    // (not the cover a click's own turn slides under a mouse that stays where it was: that one took the place of the cover clicked, 23 Dec)
+    const rest = (e) => {
       if (e.pointerType !== "mouse" || d.drag || st) return;
+      if (d.clicked) { if (Math.hypot(e.clientX - d.clicked[0], e.clientY - d.clicked[1]) < 8) return; d.clicked = null; }
       const it = e.target.closest && e.target.closest(".odial-item"); clearTimeout(d.hoverT);
       if (!it) return;
       d.hoverT = setTimeout(() => { d.hovered = +it.dataset.i; net.invokeMethodAsync("Hovered", d.hovered).catch(() => { }); }, 120);
-    });
+    };
+    stage.addEventListener("pointerover", rest); stage.addEventListener("pointermove", (e) => { if (d.clicked) rest(e); });
     stage.addEventListener("pointerdown", (e) => {
       if (e.button > 0 || !d.n) return;
       clearTimeout(d.hoverT); d.hovered = null;
@@ -3642,7 +3656,7 @@ addEventListener("dragstart", (e) => {
     stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
     // a drag is not a click: the cover under the pointer at its end is not picked
     stage.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; }
-      const it = e.target.closest(".odial-item"); if (it) goTo(d, +it.dataset.i); }, true);
+      const it = e.target.closest(".odial-item"); if (it) { if (e.detail) d.clicked = [e.clientX, e.clientY]; goTo(d, +it.dataset.i); } }, true);
     stage.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight" || e.key === "ArrowDown") { goTo(d, idx(d) + 1); d.tell = true; e.preventDefault(); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { goTo(d, idx(d) - 1); d.tell = true; e.preventDefault(); }
@@ -4051,33 +4065,59 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const host = m.parentElement; if (!host || m.closest(".np, .ls") || innerWidth <= 760) return;   // Now Playing places its own; a phone width gets a sheet
     const btn = [...host.querySelectorAll(':scope > [aria-expanded="true"], :scope > .k-plus')].pop() || host.querySelector('[aria-expanded="true"]');
     if (!btn) return;
-    const b = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 8;
+    // (the button by its own size: under the mouse it is drawn a few pixels bigger and higher (moves.js), and the menu jumped by those when it was placed again)
+    const g = btn.getBoundingClientRect(), lift = getComputedStyle(btn).translate.split(" ").map(parseFloat), bx = g.left + g.width / 2 - (lift[0] || 0), by = g.top + g.height / 2 - (lift[1] || 0), bw = btn.offsetWidth || g.width, bh = btn.offsetHeight || g.height;
+    const b = { left: bx - bw / 2, right: bx + bw / 2, top: by - bh / 2, bottom: by + bh / 2, width: bw }, vw = innerWidth, vh = innerHeight, pad = 8;
     m.style.position = "fixed"; m.style.right = "auto"; m.style.bottom = "auto"; m.style.zIndex = "300";
     // its full height first; then as tall as the room on the side it opens to, and its rows scroll (it neither covers its button nor runs off the screen).
     // (its own size, not the size on screen: it is still growing out of the button)
     m.style.maxHeight = (vh - 2 * pad) + "px";
-    const w = m.offsetWidth, full = m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
-    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = below >= full || below >= above;
-    const h = Math.min(full, vh - 2 * pad, Math.max(down ? below : above, 320));
+    // (the song menu, 4d7: its own rows are always all in sight, over its button where the window is too low; a longer panel beside it moves up or down by itself)
+    const panels = m.classList.contains("song-sheet"), root = panels && m.querySelector(".sm-root"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
+    const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = m._at;
+    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
+    if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
+    const h = Math.min(full, vh - 2 * pad, root ? full : Math.max(down ? below : above, 320));
     m.style.maxHeight = h + "px";
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
+    if (panels) for (const p of m.querySelectorAll(".sm-p:not(.sm-root)")) {
+      const off = down ? vh - pad - top - p.offsetHeight : top + h - pad - p.offsetHeight, by = Math.min(0, off) + "px";
+      p.style.marginTop = down ? by : ""; p.style.marginBottom = down ? "" : by;
+      if (!sized.has(p)) { sized.add(p); grew.observe(p); }
+    }
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
     m.style.left = left + "px"; m.style.top = top + "px";
     // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference
     // (where its corner would be without the growing: that scales it round its origin)
     const c = getComputedStyle(m), k = c.scale === "none" ? 1 : parseFloat(c.scale), t = new DOMMatrix(c.transform === "none" ? undefined : c.transform), [ox, oy] = c.transformOrigin.split(" ").map(parseFloat);
     const box = m.getBoundingClientRect(), got = { left: box.left - ox - k * (t.e - ox * t.a), top: box.top - oy - k * (t.f - oy * t.d) };
-    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) { m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px"; }
+    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) {
+      m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px";
+      // (a list still sliding in, a slow moment: when that row stands still "fixed" counts from the window again, and the menu flew off the top of the screen, 23 Dec;
+      // one that is over but keeps its last state is still listed and says so at once: waited for, it placed the menu for ever and the page froze)
+      for (let e = host; e && e !== document.body; e = e.parentElement) for (const a of e.getAnimations()) if (a.playState !== "finished" && !waits.has(a)) { waits.add(a); a.finished.catch(() => { }).then(() => { waits.delete(a); if (m.isConnected) place(m); }); }
+    }
+    m._at = [left, top];
     // it grows out of the tap (motion.js): moved while it does, that point stays where it was on the screen
-    const o = m.dataset.grown && was.every(Number.isFinite) && m.style.transformOrigin.split(" ").map(parseFloat);
-    m.style.transformOrigin = o ? `${o[0] + was[0] - parseFloat(m.style.left)}px ${o[1] + was[1] - parseFloat(m.style.top)}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
+    const o = m.dataset.grown && was && m.style.transformOrigin.split(" ").map(parseFloat);
+    m.style.transformOrigin = o ? `${o[0] + was[0] - left}px ${o[1] + was[1] - top}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
     if (!sized.has(m)) { sized.add(m); grew.observe(m); }
+    if (root && !sized.has(root)) { sized.add(root); grew.observe(root); }   // (the menu round it keeps its size when its own rows grow)
   };
   // some of its rows come a moment after it opens: placed again when it gets longer, or its last rows were under the screen's edge
-  const sized = new WeakSet(), size = new WeakMap();
-  const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m); } });
-  const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
-  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
+  const sized = new WeakSet(), size = new WeakMap(), waits = new WeakSet();
+  const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m.closest(".menu.nps") || m); } });
+  // the keyboard goes along into a panel that opens (4d7), and back to the row that opened it when that one goes again. No on-screen keyboard: a finger's focus never lands in a field
+  const from = new WeakMap(), shown = (e) => e.isConnected && e.offsetParent;
+  const into = (p) => {
+    const m = p.closest(".song-sheet:not(.m-ghost)"); if (!m) return; if (innerWidth > 760) place(m);
+    from.set(p, [...m.querySelectorAll('.sm-r[aria-expanded="true"]')].filter((r) => !p.contains(r)).pop());
+    const to = [...p.querySelectorAll("button:not(:disabled), a[href], input")].find((e) => shown(e) && !(e.matches("input") && matchMedia("(pointer: coarse)").matches));
+    if (!to) p.tabIndex = -1; (to || p).focus({ preventScroll: true });
+  };
+  const outOf = (p, m) => { const r = from.get(p); if (r && shown(r) && m.isConnected && !m.contains(document.activeElement)) r.focus({ preventScroll: true }); };
+  const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".sm-p")) into(root); if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
+  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.removedNodes) if (from.has(n)) outOf(n, m.target); for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
   addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));
 })();
 
@@ -4151,27 +4191,42 @@ addEventListener("input", (e) => {
 // weak signal) did nothing, so the profile button "sometimes doesn't work" (3t8). The last such press is kept and done as soon as the page is live
 // (MainLayout says so), on the same button, once, and only on the page it was pressed on. Links and forms work without the connection and are left alone.
 (() => {
-  let live = false, early = null;
+  let live = false, early = null, down = null, wait = 0;
   const name = (b) => (b.getAttribute("aria-label") || b.textContent || "").replace(/\s+/g, " ").trim();
   const same = (n) => [...document.querySelectorAll("button")].filter((b) => name(b) === n);
-  addEventListener("click", (e) => {
-    if (live || !e.isTrusted) return;
-    const b = e.target.closest?.("button"); early = null;
-    if (!b || b.disabled || b.hasAttribute("onclick") || b.type === "submit" && b.form || !name(b)) return;
-    early = { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href };
-  }, true);
-  window.flacie.live = () => {
-    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
-    const p = early, until = performance.now() + 3000; early = null;
+  const kept = (e) => {
+    const b = e.target.closest?.("button");
+    if (!b || b.disabled || b.hasAttribute("onclick") || b.type === "submit" && b.form || !name(b)) return null;
+    return { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href, el: b };
+  };
+  const again = (p) => {
     if (!p || performance.now() - p.when > 15000) return;
     // (the page's own part can come a moment after the frame round it)
-    let done = false; addEventListener("pointerdown", () => { done = true; }, { capture: true, once: true });
+    const until = performance.now() + 3000; let done = false; addEventListener("pointerdown", () => { done = true; }, { capture: true, once: true });
     const press = () => {
       if (done || location.href !== p.page) return;
       const b = same(p.name)[p.at];
       if (b && !b.disabled) b.click(); else if (performance.now() < until) setTimeout(press, 100);
     };
     press();
+  };
+  addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    if (e.target.closest?.("button")) clearTimeout(wait);
+    if (!live) early = kept(e);
+  }, true);
+  // Pressed before, let go after: the live page has put another button in its place meanwhile, and a mouse makes no click of that (23 Dec). A finger mostly
+  // does, on the new one, so a click that still comes is the press.
+  addEventListener("pointerdown", (e) => { clearTimeout(wait); down = live || !e.isTrusted || e.button ? null : kept(e); }, true);
+  addEventListener("pointercancel", () => { down = null; }, true);
+  addEventListener("pointerup", (e) => {
+    const p = down; down = null;
+    if (!p || p.el.isConnected || !same(p.name)[p.at]?.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+    wait = setTimeout(() => { if (live) again(p); else early = p; }, 80);
+  }, true);
+  window.flacie.live = () => {
+    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
+    const p = early; early = null; again(p);
   };
 })();
 
@@ -4288,10 +4343,80 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
+    if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
+    level(t);
+  };
+  // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
+  // number of columns that fills the height best with whole rows
+  let watched = null, fitted = "", extra = 0;
+  const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
+  const level = t => {
+    const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
+    const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
+    t.style.removeProperty("--grow");
+    let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
+    if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
+    if (tiles?.children.length) {
+      if (three) grow += cover(tiles, tiles.clientHeight + grow);
+      else {
+        fitted = ""; const c = wide ? Math.min(tiles.children.length, Math.max(4, Math.floor((tiles.clientWidth + 12) / 146))) : 3;
+        tiles.setAttribute("data-fit", ""); tiles.style.setProperty("--cols", c);
+        [...tiles.children].forEach((x, i) => x.toggleAttribute("data-over", i >= (wide ? c : 12)));
+      }
+    }
+    if (grow > 0) t.style.setProperty("--grow", Math.ceil(grow) + "px");
+    if (!ol) { t.removeAttribute("data-cut"); return; }
+    if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); if (songs >= rows) row = Math.min(68, Math.floor(high / rows * 100) / 100); }
+    ol.style.setProperty("--row", row + "px");
+    [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
+    t.toggleAttribute("data-cut", songs > rows);
+  };
+  // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
+  const cover = (tiles, h) => {
+    const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
+    if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
+    fitted = key; tiles.setAttribute("data-fit", "");
+    // a pick with a very long name made the whole block taller and pushed the rows below off a small laptop (23 Dec): it waits for the next deal
+    // while enough others were dealt. The same when such a name leaves one row only, with a hole under it
+    const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
+    let all = every, over = layout(tiles, all, h);
+    for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
+      const tallest = all.filter(x => !x.hasAttribute("data-over")).reduce((a, b) => b.offsetHeight > a.offsetHeight ? b : a);
+      all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
+      for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
+    }
+    return extra = over;
+  };
+  const layout = (tiles, all, h) => {
+    const w = tiles.clientWidth;
+    for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
+    tiles.style.removeProperty("--tile");
+    let best = null; const gap = 14;
+    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
+      tiles.style.setProperty("--cols", c);
+      const tall = all.map(x => x.offsetHeight);
+      for (let r = 1, used = 0; r * c <= all.length; r++) {
+        used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
+        // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
+        const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
+        const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        if (!best || cost < best.cost - 2) best = { c, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        if (spare < 0) break;
+      }
+    }
+    tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
+    tiles.style.setProperty("--tile", best.side + "px");
+    tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
+    // (a smaller cover can wrap its name onto one more line)
+    // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
+    const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
+    return Math.max(0, end - first - h);
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
+  window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);
+  document.fonts?.ready.then(() => { fitted = ""; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 

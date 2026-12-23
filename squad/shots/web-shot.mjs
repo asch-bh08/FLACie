@@ -1,9 +1,10 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop --out file.jpg [--build] [--full] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--css "<rules>"] [--rects "<css>;;<css>"]
+//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
 // --css: more rules on the page (a mockup's "gone"). --rects: prints where these are, for a mockup's labels.
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
+import { coverPng } from '../../ipodsync/tools/loadtest/covers.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -62,7 +63,9 @@ const up = async (url, child, what, check = (r) => r.ok) => {
 
 await cli(async () => {
   const page = pagePath(arg('page')), size = arg('size', 'phone'), out = path.resolve(arg('out') || '');
-  if (!SIZES[size]) throw new Refused('--size is phone or desktop');
+  const wh = /^(\d{3,4})x(\d{3,4})$/.exec(size);   // a window of its own: 1366x768, 1920x1080
+  if (wh) SIZES[size] = { viewport: { width: +wh[1], height: +wh[2] }, deviceScaleFactor: 1 };
+  if (!SIZES[size]) throw new Refused('--size is phone, desktop or a window like 1366x768');
   if (!arg('out') || !/\.jpe?g$/i.test(out)) throw new Refused('--out must be a .jpg file');
   if (spawnSync('dotnet', ['--version'], { windowsHide: true }).status !== 0) throw new Refused('No .NET here (dotnet is missing): ask the hub for this picture with a "shot" command, kind web', 3);
   const { chromium } = playwright();
@@ -91,10 +94,22 @@ await cli(async () => {
         FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${closed}`,
         FLACIE_DOWNLOADS: 'on', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50' }, 'web.log'), 'the web app');
 
+      // the Library of somebody who uses it (4a3): hearts and playlists; an empty account shows nothing of the page
+      if (page === '/library' && !flag('empty')) {
+        const H = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' }, all = (await (await fetch(`${mock}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: H })).json()).Items;
+        const song = (i) => { const x = all[i % all.length]; return { p: `${mock}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist, w: Date.now() - i * 60000 }; }; let m = Date.now();
+        const lists = ['Late Night Drive', 'Gym Mix', 'Sunday', 'Throwbacks', 'Long Way Home', 'Kitchen', 'Focus', 'Rain', 'Road Trip', 'Slow', 'Party', 'Classics', 'New Finds'].map((n, k) => ({ id: `shot${k}`, n, m: m -= 1000, jf: null, tracks: Array.from({ length: 9 + k * 3 }, (_, i) => song(k * 11 + i * (k % 3 ? 7 : 1))) }));
+        await fetch(`${mock}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: H, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify({ v: 2, updated: Date.now(), services: {}, favorites: Array.from({ length: 24 }, (_, i) => song(i * 7)), playlists: lists, adminGuided: true, welcomed: true }) }, Client: 'ipodplayer' }) });
+      }
       browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
         .catch((e) => { throw new Refused(/Executable doesn't exist/.test(e.message) ? 'No Chromium here: run "npx playwright install chromium" in ipodsync/tests/web-smoke' : `the browser did not start: ${e.message.split('\n')[0]}`, 3); });
       const ctx = await browser.newContext({ ...SIZES[size], baseURL: base });
       await ctx.route((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
+      // --covers: every cover a made-up album cover that looks like a real one (the mock's are one see-through dot), for pages that show or wear their cover
+      if (flag('covers')) await ctx.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng(new URL(r.request().url()).pathname) }));
+      // --colours: every cover a picture of its own (the mock's are one see-through dot), for pages that show or wear their cover
+      if (flag('colours')) await ctx.route('**/art/**', (r) => { let h = 7; for (const c of new URL(r.request().url()).pathname) h = (h * 31 + c.charCodeAt(0)) >>> 0; const u = h % 360, v = (u + 150) % 360;
+        return r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="hsl(${u},60%,42%)"/><circle cx="${250 + h % 300}" cy="300" r="190" fill="hsl(${v},75%,62%)"/><path d="M0 560 220 330 420 590 590 430 800 640V800H0Z" fill="hsl(${u},55%,20%)"/><path d="M60 60H330M60 100H240" stroke="#fff" stroke-width="16"/></svg>` }); });
       const p = await ctx.newPage();
       if (!/^\/(login|signin)\b/.test(page)) {
         await p.goto('/login'); await p.locator('#jf-form summary').click();
@@ -110,6 +125,11 @@ await cli(async () => {
         await live('/albums'); const albums = await p.locator('main a[href^="/album/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))].slice(0, 4));
         for (const a of albums) { await live(a); await p.getByRole('button', { name: /^More for / }).first().click(); await p.getByRole('menuitem', { name: 'Add to playlist' }).first().click(); await p.getByRole('menuitem', { name: 'Add to Late Night Drive' }).click(); await p.waitForTimeout(400); }
       }
+      if (page === '/favorites') {   // nobody has liked anything here: six songs of different albums, or the page shows none of what it is about (4e1)
+        const ws = p.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 15000 }).catch(() => null); await p.goto('/songs'); await ws; await p.waitForTimeout(1200);
+        const heart = p.locator('.track button[aria-label="Add to liked songs"]'); await heart.first().waitFor({ timeout: 20000 });
+        for (let i = 0; i < 6; i++) { await heart.nth(i).click(); await p.waitForTimeout(350); } await p.waitForTimeout(1500);
+      }
       if (page === '/devices') {   // other devices of the account (4e2): a phone that plays, a tablet that is off, and where they were in the last hours
         await fetch(`${mock}/__sessions?on=1`);
         for (const [deviceId, device, kind, title, itemId, positionMs, paused, context] of [['tablet-9', 'Galaxy Tab', 'Phone', 'Paper 5', 's5', 30_000, true, null], ['phone-1', 'Pixel 8', 'Phone', 'Lantern 4', 's4', 65_000, false, 'Road trip'], ['phone-1', 'Pixel 8', 'Phone', 'Harbour 3', 's3', 48_000, false, 'Road trip'], ['pc-2', 'FLACie for Windows', 'Computer', 'Signal 2', 's2', 122_000, true, 'Late Night Drive']])
@@ -119,7 +139,8 @@ await cli(async () => {
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
       await sleep(page === '/devices' ? 6000 : 1500);   // (the page's own opening motion; Devices asks for the others every 4 s)
-      if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size === 'desktop') { await t.hover(); await p.waitForTimeout(500); } }
+      if (arg('hide')) await p.addStyleTag({ content: `${arg('hide')} { visibility: hidden !important; }` });   // what is behind it, alone
+      if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size !== 'phone') { await t.hover(); await p.waitForTimeout(500); } }
       if (arg('hold')) { await p.locator('html[data-live]').waitFor({ state: 'attached', timeout: 20000 }); const b = await p.locator(arg('hold')).first().boundingBox(); if (!b) throw new Refused('--hold: not on the page'); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); await p.waitForTimeout(800); }
       if (arg('click')) { for (const c of arg('click').split(';;')) { await p.locator(c.trim()).first().click(); await p.waitForTimeout(1200); }
         await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });   // the page it opened: its covers and its opening motion too
@@ -131,6 +152,17 @@ await cli(async () => {
       }
       if (arg('css')) { await p.addStyleTag({ content: arg('css') }); await p.waitForTimeout(500); }
       if (arg('rects')) for (const c of arg('rects').split(';;')) console.log(`rect ${c.trim()}: ${JSON.stringify(await p.locator(c.trim()).first().boundingBox({ timeout: 3000 }).catch(() => null))}`);
+      // every cover in sight is there: a picture full of empty covers shows a page nobody has (23 Dec)
+      await p.waitForFunction(() => [...document.images].every((i) => { const r = i.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width || i.complete; }), null, { timeout: 15000 }).catch(() => console.log('note: some covers in sight had not come'));
+      // a ring round one thing and its words on the picture, for a change that is hard to see (23 Dec, 3v2)
+      if (arg('mark')) { const [css, words] = arg('mark').split('|'), t = p.locator(css).first(); await t.waitFor({ state: 'attached', timeout: 20000 }); await t.evaluate((e, words) => {
+        const r = e.getBoundingClientRect(), g = 7, low = r.top > innerHeight / 2, add = (style, text = '') => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;${style}`; document.documentElement.append(d); return d; };
+        add(`left:${r.left - g}px;top:${r.top - g}px;width:${r.width + 2 * g}px;height:${r.height + 2 * g}px;border:3px solid #ffd60a;border-radius:16px;box-shadow:0 0 0 2px #000a`);
+        const x = r.left + r.width / 2, y = low ? r.top - g - 34 : r.bottom + g;
+        add(`left:${x - 1.5}px;top:${y}px;width:3px;height:34px;background:#ffd60a;box-shadow:0 0 0 1px #0008`);
+        const l = add(`left:0;top:0;max-width:min(320px,90vw);padding:9px 14px;border-radius:12px;background:#ffd60a;color:#111;font:700 17px/1.25 system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px #0009`, words), w = l.offsetWidth, h = l.offsetHeight;
+        l.style.left = `${Math.max(10, Math.min(innerWidth - w - 10, x - w / 2))}px`; l.style.top = `${low ? y - h : y + 34}px`;
+      }, words ?? ''); }
       let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }
       if (buf.length >= 1_000_000) throw new Refused('the picture is over 1 MB: leave out --full');
       fs.writeFileSync(out, buf);

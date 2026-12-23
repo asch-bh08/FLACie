@@ -37,8 +37,20 @@ for (const [name, w, h, vol] of [['PC', 1920, 1080, 1], ['phone', 390, 844, 1], 
         const h = hue(d[i], d[i + 1], d[i + 2]); if (d[i] > 150 && d[i + 2] < d[i] * .7) gold++; if (want < 0 || (h >= 0 && Math.min(Math.abs(h - want), 360 - Math.abs(h - want)) < 30)) like++; }
       const ys = [...rows].sort((a, b) => a - b); return { acc, pal: [R, G, B].join(), like, lit, gold, tall: ys.length ? (ys[ys.length - 1] - ys[0]) / c.height : 0, w: c.width, h: c.height };
     });
+    // how tall: the tallest over one whole round of the made-up song (6 s). In a single frame it was chance (0.77 to 0.89 for the same code, 23 Dec): only a
+    // few specks lie far out, they show when a loud beat happens to carry them, and the faint old ones are under the 60 this counts from
+    const tall = await page.locator('canvas#viz, #viz canvas').first().evaluate(async (el) => {
+      const c = el as HTMLCanvasElement; let most = 0;
+      for (let n = 0; n < 12; n++) {
+        const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let top = -1, foot = -1;
+        for (let i = 3; i < d.length; i += 4) if (d[i] >= 60) { foot = Math.floor(i / 4 / c.width); if (top < 0) top = foot; }
+        if (top >= 0) most = Math.max(most, (foot - top) / c.height);
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      return most;
+    });
     await page.screenshot({ path: `test-results/dust-${name}.png` });
-    console.log(name, Math.round(fps), 'fps', JSON.stringify(seen));
-    expect(seen.pal.replace(/,/g, ' ')).toBe(seen.acc.replace(/[^\d ]/g, '').trim().split(/\s+/).join(' ')); expect(seen.gold).toBeLessThan(seen.lit * .05); expect(seen.like).toBeGreaterThan(300); expect(seen.like / seen.lit).toBeGreaterThan(.5); expect(seen.tall).toBeGreaterThan(.8);
+    console.log(name, Math.round(fps), 'fps', JSON.stringify(seen), 'tallest', tall.toFixed(3));
+    expect(seen.pal.replace(/,/g, ' ')).toBe(seen.acc.replace(/[^\d ]/g, '').trim().split(/\s+/).join(' ')); expect(seen.gold).toBeLessThan(seen.lit * .05); expect(seen.like).toBeGreaterThan(300); expect(seen.like / seen.lit).toBeGreaterThan(.5); expect(tall).toBeGreaterThan(.8);
   });
 }

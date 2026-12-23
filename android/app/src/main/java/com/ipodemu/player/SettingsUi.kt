@@ -693,7 +693,7 @@ private fun SettingsFind(query: String, onChange: (String) -> Unit) {
         Box(Modifier.weight(1f).padding(start = 12.dp)) {
             if (query.isEmpty()) Body("Find a setting", color = sc.onBgDim)
             androidx.compose.foundation.text.BasicTextField(query, onChange, Modifier.fillMaxWidth().semantics { contentDescription = "Find a setting" }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)), cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.accent))
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = DesignFonts.sans, color = sc.onBg, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)), cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.accent))
         }
         if (query.isNotEmpty()) IconAction(Glyph.CLOSE, "Clear", { onChange("") }, size = 32.dp)
     }

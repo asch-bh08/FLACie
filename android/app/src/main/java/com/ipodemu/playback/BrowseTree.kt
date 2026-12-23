@@ -52,6 +52,12 @@ interface BrowseSource {
     fun findStations(query: String): List<LiveRadio.Station> = emptyList()
     /** The library has songs of this genre ("jazz"), so the car's search can offer a mix of it. */
     fun hasGenre(query: String): Boolean = false
+    /** The song at this path, whatever list it is in now (one the car still shows may have left the list it was picked from). */
+    fun song(path: String): Track? = allSongs().firstOrNull { it.path == path }
+    /** A station the car was given earlier, also when its list has changed since. */
+    fun station(id: String): LiveRadio.Station? = null
+    /** A search is coming: what must be asked of the web is asked now, all at once. */
+    fun searchComing(query: String) {}
     /** FLACie Web's address when stations play through it (it then says the song on air), "" when they play from their own address. */
     fun radioServer(): String = ""
 }
@@ -330,8 +336,44 @@ object BrowseTree {
             parent == ARTISTS -> sorted(mergedArtists(src)).map { g -> BrowseNode(artistId(g.name), g.name, songs(g.tracks.size), browsable = true, playable = true, artKey = g.artKey, grid = true, icon = "ic_car_artists") }
             parent.startsWith("pl:") || parent.startsWith("al:") || parent.startsWith("ar:") ->
                 songsOf(parent, src).let { t -> if (t.isEmpty()) emptyList() else buttons(parent) + t.map { songNode(src, parent, it) } }
+            parent.startsWith("search:") -> searchAll(parent.removePrefix("search:"), src)
+            parent.startsWith(AZ) -> parent.removePrefix(AZ).let { b -> all(b.substringBefore(':'), src).filter { letter(it.title) == b.substringAfter(':') } }
+            parent.startsWith(MORE) -> moreOf(parent)?.let { (from, list) -> all(list, src).drop(from) } ?: emptyList()
             else -> emptyList()
         }
+
+    // Android Auto has no pages (developer.android.com, "Android Auto and AAOS don't support pagination"): it asks once, for everything, and what did not
+    // fit in the answer was gone. A library of 2,000 albums stopped after the first hundred, somewhere in B, and a playlist of 356 songs after 98 (3r9).
+    private const val AZ = "az:"; private const val MORE = "more:"
+    /** What one call of the car is answered with: a page when it asks for pages, else all of it, a long list by letter or with the rest one tap away. */
+    fun answer(parent: String, all: List<BrowseNode>, page: Int, pageSize: Int): List<BrowseNode> =
+        if (pageSize <= MAX_PAGE) page(all, page, pageSize) else if (page > 0) emptyList() else fit(parent, all)
+
+    private fun fit(parent: String, all: List<BrowseNode>): List<BrowseNode> {
+        if (all.size <= MAX_PAGE) return all
+        if (parent == ALBUMS || parent == ARTISTS) return all.groupBy { letter(it.title) }.toSortedMap(compareBy({ it == OTHER }, { it })).map { (l, of) ->
+            BrowseNode("$AZ$parent:$l", l, count(of.size, if (parent == ALBUMS) "album" else "artist"), browsable = true, playable = false, artKey = of.firstNotNullOfOrNull { it.artKey },
+                grid = true, icon = if (parent == ALBUMS) "ic_car_albums" else "ic_car_artists") }
+        val (from, list) = moreOf(parent) ?: (0 to parent)
+        val shown = MAX_PAGE - 1
+        return all.take(shown) + BrowseNode("$MORE${from + shown}:$list", "Show more", "${all.size - shown} more", browsable = true, playable = false, artKey = null,
+            grid = all.first().grid, icon = "ic_car_library")
+    }
+    private fun moreOf(id: String): Pair<Int, String>? =
+        if (!id.startsWith(MORE)) null else id.removePrefix(MORE).let { b -> b.substringBefore(':').toIntOrNull()?.let { it to b.substringAfter(':') } }
+    private const val OTHER = "Other"
+    /** The letter a name is filed under, by the same rule the lists are sorted by: "0-9" for a digit, É under E, anything that isn't A to Z under Other. */
+    internal fun letter(name: String): String {
+        val c = name.firstOrNull { it.isLetterOrDigit() } ?: return OTHER
+        if (c.isDigit()) return "0-9"
+        val plain = java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD).first().uppercaseChar()
+        return if (plain in 'A'..'Z') plain.toString() else OTHER
+    }
+    private fun count(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+
+    /** The song of a row, for what can be done with it without playing it now (Play next, Add to queue); null for anything but a song. */
+    fun songOf(mediaId: String, src: BrowseSource): Track? =
+        if (!mediaId.startsWith("s:")) null else mediaId.substringAfter(SEP, "").takeIf { it.isNotEmpty() }?.let { src.song(it) }
 
     fun page(all: List<BrowseNode>, page: Int, pageSize: Int): List<BrowseNode> {
         val size = pageSize.coerceIn(1, MAX_PAGE)
@@ -354,8 +396,9 @@ object BrowseTree {
             if (cut <= 0) return null
             val list = stationsOf(body.substring(0, cut), src); val id = body.substring(cut + 1)
             val i = list.indexOfFirst { it.id == id }
-            if (i < 0) return null
             val server = src.radioServer()
+            // (the list is another by now: the station itself)
+            if (i < 0) return src.station(id)?.let { Resolved(listOf(LiveRadio.asTrack(it, server)), 0) }
             return Resolved(list.map { LiveRadio.asTrack(it, server) }, i)
         }
         if (mediaId.startsWith("s:")) {
@@ -364,7 +407,8 @@ object BrowseTree {
             val parent = body.substring(0, cut); val path = body.substring(cut + 1)
             val list = listOf(parent).flatMap { songsOf(it, src) }
             val i = list.indexOfFirst { it.path == path }
-            if (i < 0) return null
+            // the car still shows the list as it was: the song tapped plays, then the list as it is now (it said "Nothing to play there yet")
+            if (i < 0) return src.song(path)?.let { window(listOf(it) + list, 0) }
             return window(list, i)
         }
         if (mediaId.startsWith("all:")) return songsOf(mediaId.removePrefix("all:"), src).takeIf { it.isNotEmpty() }?.let { window(it, 0) }
@@ -397,7 +441,11 @@ object BrowseTree {
 
     /** A voice or text search: songs, capped; a play request for them queues the results. */
     /** The car's search: the playlists, artists and albums whose names hold the words (as covers), then the songs. */
-    fun searchNodes(query: String, page: Int, pageSize: Int, src: BrowseSource): List<BrowseNode> {
+    fun searchNodes(query: String, page: Int, pageSize: Int, src: BrowseSource): List<BrowseNode> = page(searchAll(query, src), page, pageSize)
+
+    /** All that a search found, made once for "how many are there" and the pages after it. */
+    fun searchAll(query: String, src: BrowseSource): List<BrowseNode> {
+        src.searchComing(query.trim())
         val q = query.trim().lowercase()
         val lists = if (q.isEmpty()) emptyList() else
             playlistNodes(src).filter { it.title.lowercase().contains(q) }.map { BrowseNode(it.id, it.title, it.subtitle, true, true, it.artKey, icon = it.icon, cover = true, offline = it.offline, group = "Playlists") } +
@@ -410,13 +458,11 @@ object BrowseTree {
             src.findStations(query.trim()).take(8).map { stationNode("find:" + query.trim(), it, "Radio") } +
                 (if (lists.any { it.id.startsWith("ar:") } || songs.any { it.genre.lowercase().contains(q) } || src.hasGenre(query.trim())) listOf(mixNode(query.trim(), CarText.mixName(query), "A mix of “${query.trim()}”, every song once", songs.firstOrNull()?.artKey, "Radio")) else emptyList())
         // under headings, as the phone's Search groups them (owner, 26 Nov)
-        val all = lists + radio + songs.map { songNode(src, "search:" + query, it, "Songs") } +
+        return lists + radio + songs.map { songNode(src, "search:" + query, it, "Songs") } +
             // songs the library lacks, from the online catalog: picked, they download and then play (as the phone's More music)
             (if (q.isEmpty()) emptyList() else src.catalog(query).filter { !src.owns(it.title, it.artist) }.take(CATALOG_IN_SEARCH).map { c ->
                 BrowseNode(downloadId(c), c.title, "${c.artist} · Download and play", browsable = false, playable = true, artKey = null, icon = "ic_car_download", group = "More music")
             })
-        val size = pageSize.coerceIn(1, MAX_PAGE); val from = (page.coerceAtLeast(0).toLong() * size).coerceAtMost(all.size.toLong()).toInt()
-        return all.subList(from, minOf(all.size, from + size))
     }
 
     /**

@@ -24,13 +24,13 @@ html body main.content > .detail-head.page-c .detail-artist { grid-row: 3; }
 html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.content > .detail-head.page-c .detail-facts) { grid-row: 4; display: block !important; margin-top: 4px !important;
   font: 400 var(--k-type-meta)/1.35 var(--sans) !important; letter-spacing: 0; text-transform: none; color: var(--ink-2, var(--dim)); }
 
-/* its one row of buttons: Shuffle, Share and More each in a small faint box (40 drawn, 48 to press) on the left, Play a little bigger at the right end
-   where the thumb is, with clear room between (4a6) */
+/* its one row of buttons: Shuffle, Share and More each in a small faint box (40 drawn, 48 to press) on the left, a long Play in the rest of the row,
+   where the thumb is (4a6, 23 Dec) */
 .page-c .page-buttons { grid-row: 6; grid-column: 1 / -1 !important; width: auto; max-width: none; padding: 6px 0; gap: 2px; align-items: center; }
 .page-c .page-buttons .pb-sq { width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 8%, transparent) content-box; }
 .page-c .page-buttons > .pb-play + .pb-sq { margin-left: -4px; }
 .page-c .page-buttons .pb-sq.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 30%, transparent) content-box; }
-.page-c .page-buttons .pb-play { order: 9; flex: none; width: 64px; height: 64px; min-width: 0; margin-left: auto; border-radius: 20px; box-shadow: none; }
+.page-c .page-buttons .pb-play { order: 9; flex: 1 1 0; width: auto; max-width: none; height: 56px; min-width: 0; margin-left: 10px; border-radius: 18px; box-shadow: none; font-size: var(--k-type-body) !important; }
 .page-c .page-buttons .pb-more { position: static; }
 .page-c .page-buttons .pb-menu { left: 0; right: auto; top: calc(100% - 2px); }
 @media (hover: hover) { .page-c .page-buttons .pb-sq:hover { background: color-mix(in srgb, var(--ink) 18%, transparent) content-box; } }
@@ -48,18 +48,18 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero :is(.pl-cover, .pl-mosaic), main.content > .detail-head.page-c .cover.detail-cover) { grid-row: 1 / span 6; }
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: 52px !important; line-height: 1 !important; }
   .page-c .page-buttons { grid-row: 5; grid-column: 2 !important; padding: 10px 0 0; gap: 4px; }
-  .page-c .page-buttons .pb-play { order: 0; margin: 0 20px 0 0; }
-  .page-c .page-buttons .pb-menu { left: 80px; top: calc(100% + 6px); }
+  .page-c .page-buttons .pb-play { order: 0; flex: 0 1 220px; margin: 0 14px 0 0; }
+  .page-c .page-buttons .pb-more { position: relative; }
+  .page-c .page-buttons .pb-menu { left: auto; right: 0; top: calc(100% + 6px); }
 }
 /* a wide PC window has the room: everything in the row is bigger, still inside the height of the cover (4d3) */
 @media (min-width: 1100px) and (min-height: 600px) {
   html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) { --hd: 192px; }
   .page-c .page-buttons { gap: 8px; padding-top: 6px; }
-  .page-c .page-buttons .pb-play { width: 80px; height: 80px; border-radius: 24px; margin-right: 16px; }
-  .page-c .page-buttons .pb-play svg { width: 34px !important; height: 34px !important; }
+  .page-c .page-buttons .pb-play { flex-basis: 260px; height: 60px; border-radius: 19px; margin-right: 12px; font-size: 18px !important; }
+  .page-c .page-buttons .pb-play svg { width: 28px !important; height: 28px !important; }
   .page-c .page-buttons .pb-sq { width: 56px; height: 56px; padding: 0; border-radius: 17px; }
   .page-c .page-buttons > .pb-play + .pb-sq { margin-left: 0; }
-  .page-c .page-buttons .pb-menu { left: 104px; }
   .page-c .page-buttons .pb-sq svg { width: 27px !important; height: 27px !important; }
 }
 
@@ -72,8 +72,9 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
     height: calc(var(--top, 64px) + 300px); overflow: hidden; pointer-events: none;
     -webkit-mask-image: linear-gradient(to bottom, #000 50%, #0009 74%, #0003 90%, transparent); mask-image: linear-gradient(to bottom, #000 50%, #0009 74%, #0003 90%, transparent); }
   main.content:has(> .pg-band) { position: relative; isolation: isolate; }   /* the band is laid out from the page's own corner (it hung on the page's opening motion, and sat 64 px too high once that was over) */
-  .app:has(main.content > .pg-band) > .rail { z-index: 1; }   /* the menu's words stand on the covers, as on Home (they lay under them and could not be read) */
-  .app:has(main.content > .pg-band) > .rail :is(a:not(.active), .rail-label) { color: color-mix(in srgb, var(--ink) 82%, transparent); text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 67%, transparent); }
+  /* the menu's words stand on the covers, as on Home (they lay under them and could not be read). The colour goes down as a variable: with the links named behind :has(), every link of the page was styled again at each song that started */
+  .rail:has(~ main.content > .pg-band) { z-index: 1; --rail-ink: color-mix(in srgb, var(--ink) 82%, transparent); --rail-glow: 0 1px 8px color-mix(in srgb, var(--bg) 67%, transparent); }
+  .rail a:not(.active):not(:hover), .rail .rail-label { color: var(--rail-ink, var(--dim)); text-shadow: var(--rail-glow, none); }
   .pg-band .cover { isolation: isolate; /* (a cover's picture has a layer of its own, and lay over the shade: the name could not be read on a light cover, 23 Dec) */ flex: 1 1 0; width: auto !important; height: 100% !important; min-width: 0; max-width: none; border-radius: 0 !important; box-shadow: none !important; background: none; }
   .pg-band .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 35%; border-radius: 0 !important; }
   .pg-band .cover-ph svg { display: none; }
@@ -123,3 +124,18 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
   html body .content:has(.az-rail) { padding-right: clamp(16px, 4vw, 44px) !important; }
   html body main.content:has(.az-rail) .tracks { padding-right: 0 !important; }
 }
+
+/* Liked songs and Devices (4e2): a cover behind the top, as Home's (.home-cover), and its colour running on down the page under the songs (4e0, 4e1) */
+.page-cover.page-cover { height: clamp(380px, 112vw, 560px); }
+/* (one even shade: words and buttons stand anywhere on it, and read on a white cover too) */
+.page-cover.page-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 60%, transparent)); }
+:is(.page-favourites, .page-tint)::before { content: ""; position: absolute; z-index: -2; pointer-events: none; top: calc(-1 * var(--top, 64px)); left: 0; right: 0; height: 130vh;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--np-accent, transparent) 30%, transparent), color-mix(in srgb, var(--np-accent, transparent) 14%, transparent) 60%, transparent); }
+.page-favourites .page-cover ~ .liked-hero { --dim: color-mix(in srgb, var(--ink) 98%, var(--bg)); --ink-2: var(--dim); }
+.page-favourites .page-cover ~ .liked-hero.liked-hero.liked-hero :is(h1, h1 i) { color: var(--ink); }
+@media (min-width: 761px) { .page-cover.page-cover { height: clamp(420px, 78vh, 760px); } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { :is(.page-favourites, .page-tint)::before { left: calc(-1 * var(--rail)); } }
+/* its small buttons stand on the picture: the page's ground with the cover's colour in it, so they belong to the Play beside them and read on any cover */
+.page-favourites.page-c .page-buttons .pb-sq { background: color-mix(in srgb, var(--np-accent, var(--accent)) 24%, color-mix(in srgb, var(--bg) 78%, transparent)) content-box; }
+.page-favourites.page-c .page-buttons .pb-sq.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 46%, var(--bg)) content-box; }
+@media (hover: hover) { .page-favourites.page-c .page-buttons .pb-sq:hover { background: color-mix(in srgb, var(--np-accent, var(--accent)) 38%, var(--bg)) content-box; } }

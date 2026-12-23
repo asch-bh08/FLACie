@@ -65,7 +65,10 @@ test.describe.serial('server load', () => {
     await request.get(`${MOCK}/__reset`);
     const next = page.getByRole('button', { name: 'Next' }).first();
     const t0 = Date.now();
-    for (let i = 0; i < 20; i++) { await next.click({ noWaitAfter: true }); await page.waitForTimeout(60); }
+    // pressed as a finger does, one after the other: Playwright's own click first waits until the button stands still, and since a press gives and springs back
+    // (4c4, 23 Dec) that wait was 11.8 of the 11.8 s measured; the last song played 47 ms after the last press
+    const b = (await next.boundingBox())!;
+    for (let i = 0; i < 20; i++) { await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(60); }
     const title = (await page.locator('.bar-text b').innerText()).trim();
     // the last song is playing: buffered and its clock moving
     await expect.poll(() => page.evaluate(() => (window as any).flacie.ready()), { timeout: 6000 }).toBe(true);

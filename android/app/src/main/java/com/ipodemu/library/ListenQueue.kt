@@ -56,6 +56,20 @@ class PlayMeter {
 }
 
 /**
+ * The play now being metered: told once, with the seconds heard, when it is over. A play is over when another song starts, when the queue runs out
+ * (the last song has no next one to end it) or when the app is swiped away; a song that ran out and is played again is a new play (3w8).
+ */
+class PlayLog<T : Any>(private val meter: PlayMeter, private val done: (T, Double) -> Unit) {
+    private var on: T? = null
+    private var ranOut: T? = null
+    fun begin(t: T, now: Long, playing: Boolean, rate: Float) { end(now); ranOut = null; on = t; meter.start(now, playing, rate) }
+    fun end(now: Long) { val t = on ?: return; on = null; done(t, meter.end(now)) }
+    fun ranOut(now: Long) { val t = on ?: return; end(now); ranOut = t }
+    /** The player is ready again, holding [current]: the song that ran out, if that is it, is being heard once more. */
+    fun ready(current: T?, now: Long, playing: Boolean, rate: Float) { val t = ranOut ?: return; ranOut = null; if (on == null && current == t) begin(t, now, playing, rate) }
+}
+
+/**
  * Events waiting to reach the server, kept in `listen-queue-<account>.json` so a phone offline for days loses none. Each account has its own file,
  * so what one person did is never sent under another's sign-in. They leave the file only once the server has taken them; the server ignores an
  * id it already has, so sending a batch twice after a lost reply does no harm.

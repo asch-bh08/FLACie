@@ -34,10 +34,12 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     // (the one on screen: with playlists too, a wide screen's two dials and the one dial are both on the page, the room shows one)
     const dial = page.locator('.odial:visible').first();
     await expect(dial).toBeVisible({ timeout: 30_000 });
+    // Quick picks, always with songs: the playlists an earlier test brought in may be empty (1c-api's imports), and an empty one has nothing to play
+    const picks = page.getByRole('tab', { name: 'Quick picks' }); await expect(picks).toBeEnabled({ timeout: 20_000 }); await picks.click(); await expect(picks).toHaveAttribute('aria-selected', 'true');
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await dial.locator('.odial-item').count();
     // five out at a time, all of them when there are fewer; every one whole and inside the page
-    expect(total).toBeGreaterThan(5); expect(await shown(page)).toBe(5);
+    expect(total).toBeGreaterThan(1); expect(await shown(page)).toBe(Math.min(5, total));   // (Quick picks: as many as this library has, five on a fresh one)
     // (the name in the middle column since 12 Dec)
     const title = page.locator('.htri-mid .htri-title');
     const first = await title.textContent();
@@ -54,7 +56,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     }
     await next.click();
     await expect(title).toHaveText(name1, { timeout: 5000 });
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1200);
+    await expect(title).toHaveText(name1);   // still the one clicked: the ring turned and slid the next cover under the resting mouse, which took its place (23 Dec)
     expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);
     // nothing that shows is cut at the window's sides or hidden behind the big cover
     const bad = await page.evaluate(() => {

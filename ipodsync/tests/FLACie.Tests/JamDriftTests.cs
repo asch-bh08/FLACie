@@ -31,6 +31,27 @@ public class JamDriftTests
     }
 
     [Fact]
+    public void A_stall_right_after_a_seek_is_not_taken_for_the_seeks_miss()
+    {
+        var line = new JamAim(100);
+        Assert.Equal(100, line.Seek(300));     // a little behind: seek
+        Assert.Equal(100, line.Seek(1_600));   // it stalled: not aimed 1.6 s further
+        Assert.Equal(300, line.Seek(200));     // what that seek missed by is learned as before
+    }
+
+    [Fact]
+    public void A_player_left_alone_is_still_put_right_after_a_stall()
+    {
+        var line = new JamAim(100);
+        for (var i = 0; i < 3; i++) Assert.NotNull(line.Seek(150));
+        Assert.Null(line.Seek(150));
+        Assert.NotNull(line.Seek(1_600));
+    }
+
+    [Fact]
+    public void A_player_that_lands_far_off_every_time_is_left_alone() { var line = new JamAim(0); Assert.Equal(3, Enumerable.Range(0, 20).Count(_ => line.Seek(2_000) is not null)); }
+
+    [Fact]
     public async Task A_page_opened_after_the_last_one_lost_its_line_is_the_one_a_Jam_plays_through()
     {
         using var c = new Connect(new JellyfinClient(new HttpClient(), "dev"), new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "tester", "tok"), null) { Id = "u1" });

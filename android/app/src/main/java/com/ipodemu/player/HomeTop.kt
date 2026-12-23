@@ -82,10 +82,11 @@ object HomeTop {
         else -> null
     }
 
-    /** The grid's columns: two on a phone, three from 560 dp (a Fold open, a tablet). */
-    /** The random picks across, as the web's .htri-tiles (owner, 19 Dec, 2i7): three on a phone; from 761 wide (the Fold open, a tablet) as many
-     *  as fit at 130 wide with 12 between them. */
-    fun columns(widthDp: Float): Int = if (widthDp < 761f) 3 else ((widthDp + 12f) / 142f).toInt().coerceAtLeast(3)
+    /** How wide one of the random picks is, in dp: more fit on the screen this small; bigger letters get a little more room for the name. */
+    fun pickWidth(fontScale: Float): Float = 84f * fontScale.coerceIn(1f, 1.4f)
+
+    /** The two songs under the big cover: the one a tap starts ([from]) and the one after it. */
+    fun firstTwo(count: Int, from: Int): List<Int> = (from until minOf(count, from + 2)).toList()
 
     /** Where a song tile's songs start: its own song in its album. */
     fun startIndex(tile: Tile, songs: List<Track>): Int = tile.start?.let { p -> songs.indexOfFirst { it.path == p } }?.coerceAtLeast(0) ?: 0

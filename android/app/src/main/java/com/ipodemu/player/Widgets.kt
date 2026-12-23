@@ -854,7 +854,16 @@ fun SeekBar(fraction: Float, onSeek: (Float) -> Unit, onNudge: (Float) -> Unit, 
 class SheetItem(
     val label: String, val glyph: Glyph, val selected: Boolean = false, val group: String? = null,
     val tile: Boolean = false, val art: String? = null, val detail: String? = null, val onClick: () -> Unit,
-)
+) {
+    /** It opens a next step: a › at the row's end (4d7). */
+    var opens: Boolean = false
+    /** Not possible just now: drawn dim and not tappable, so the buttons beside it keep their places (a playlist's first song has no Up, 4d7). */
+    var enabled: Boolean = true
+    /** Only to read: [label] and beside it [detail], not a button (Song info, 4d7). */
+    var fact: Boolean = false
+    /** The row is the song's stars, tapped where they are; how many now, -1: an ordinary row (4d7). */
+    var stars: Int = -1; var onStars: (Int) -> Unit = {}
+}
 
 @Composable
 fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: SheetSpec? = null, onDismiss: () -> Unit) {
@@ -933,7 +942,7 @@ fun Color.mix(other: Color, t: Float) = Color(
 @Composable
 fun SetupTextField(
     value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = true,
-    cursorBrush: Brush = SolidColor(Color.White), textStyle: TextStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+    cursorBrush: Brush = SolidColor(Color.White), textStyle: TextStyle = TextStyle(fontFamily = LocalStyle.current.font, color = Color.White, fontSize = 16.sp),
     secret: Boolean = false, last: Boolean = false,
 ) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current

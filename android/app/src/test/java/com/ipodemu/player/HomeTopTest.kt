@@ -95,10 +95,13 @@ class HomeTopTest {
         assertNull(HomeTop.middle(null, null, null, null))
     }
 
-    // as the web's .htri-tiles (owner, 19 Dec, 2i7: "…", the web's grid on their phone): three across on a phone, and on a
-    // wider screen (the Fold open, a tablet) as many as fit at 130 wide
-    @Test fun threeColumnsOnAPhoneAsTheWeb() {
-        assertEquals(3, HomeTop.columns(320f)); assertEquals(3, HomeTop.columns(360f)); assertEquals(3, HomeTop.columns(411f)); assertEquals(3, HomeTop.columns(600f))
-        assertEquals(5, HomeTop.columns(761f)); assertEquals(6, HomeTop.columns(900f))
+    /** Two short lines under the cover: the song a tap starts, then the next (4b1). */
+    @Test fun twoSongsFromTheOneThatStarts() {
+        assertEquals(listOf(0, 1), HomeTop.firstTwo(12, 0)); assertEquals(listOf(5, 6), HomeTop.firstTwo(12, 5))
+        assertEquals(listOf(11), HomeTop.firstTwo(12, 11)); assertEquals(listOf(0), HomeTop.firstTwo(1, 0)); assertEquals(emptyList<Int>(), HomeTop.firstTwo(0, 0))
+    }
+
+    @Test fun thePicksGetRoomForBigLettersButStayARow() {
+        assertEquals(84f, HomeTop.pickWidth(1f), .01f); assertEquals(84f, HomeTop.pickWidth(.85f), .01f); assertEquals(117.6f, HomeTop.pickWidth(2f), .01f)
     }
 }

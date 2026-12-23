@@ -51,6 +51,14 @@ object BrowseProbe {
                 val home = kids("home", 100)
                 Log.i(TAG, "home sections: " + groups(home).joinToString(" | "))
                 Log.i(TAG, "home first: '${home.firstOrNull()?.mediaMetadata?.title}' / '${home.firstOrNull()?.mediaMetadata?.subtitle}' id=${home.firstOrNull()?.mediaId}")
+                // 3r9: as Android Auto asks, with no pages: every album and artist must still be there, by letter when there are many
+                fun asCar(id: String): List<MediaItem> = kids(id, Int.MAX_VALUE)
+                fun rows(id: String): Int = asCar(id).sumOf { if (it.mediaId.startsWith("az:") || it.mediaId.startsWith("more:")) rows(it.mediaId) else 1 }
+                fun paged(id: String): Int { var n = 0; var p = 0; while (true) { val l = call { b.getChildren(id, p++, 100, null) }.value ?: break; n += l.size; if (l.size < 100) break }; return n }
+                for (id in listOf("albums", "artists")) { val t0 = android.os.SystemClock.elapsedRealtime(); val l = asCar(id); val ms = android.os.SystemClock.elapsedRealtime() - t0
+                    Log.i(TAG, "as the car asks, $id: ${l.size} rows in $ms ms, first='${l.firstOrNull()?.mediaMetadata?.title}', reached ${rows(id)} of ${paged(id)}") }
+                val r0 = call { b.getLibraryRoot(null) }.params?.extras
+                Log.i(TAG, "row actions: " + (@Suppress("DEPRECATION") r0?.getParcelableArrayList<android.os.Bundle>("androidx.media.utils.extras.CUSTOM_BROWSER_ACTION_ROOT_LIST"))?.joinToString { it.getString("androidx.media.utils.extras.KEY_CUSTOM_BROWSER_ACTION_LABEL").orEmpty() })
                 call { b.search("song", null) }
                 val found = call { b.getSearchResult("song", 0, 100, null) }.value?.toList() ?: emptyList()
                 Log.i(TAG, "search 'song': ${found.size} in sections " + groups(found).joinToString(" | "))
@@ -77,6 +85,11 @@ object BrowseProbe {
                     Thread.sleep(300)
                     Log.i(TAG, "buttons after shuffle: ${buttons()}")
                     call { b.sendCustomCommand(androidx.media3.session.SessionCommand(PlaybackService.CMD_SHUFFLE, android.os.Bundle.EMPTY), android.os.Bundle.EMPTY) }
+                    // Play next on a song's row: it is the one after this one, and the car says so
+                    val row = songs.last { it.mediaId.startsWith("s:") }; val key = "androidx.media.utils.extras.KEY_CUSTOM_BROWSER_ACTION_"
+                    val said = call { b.sendCustomCommand(androidx.media3.session.SessionCommand(CarActions.PLAY_NEXT, android.os.Bundle.EMPTY), android.os.Bundle().apply { putString(key + "MEDIA_ITEM_ID", row.mediaId) }) }
+                    val next = SettableFuture.create<String>(); Handler(android.os.Looper.getMainLooper()).post { next.set(app.player.upNext(1).firstOrNull()?.second?.title.orEmpty()) }
+                    Log.i(TAG, "play next: '${row.mediaMetadata.title}' said='${said.extras.getString(key + "RESULT_MESSAGE")}' next='${next.get()}'")
                     if (call { SettableFuture.create<Int>().also { it.set(b.currentTimeline.windowCount) } } > 2) { Handler(ht.looper).post { b.seekToDefaultPosition(2) }; Thread.sleep(1500)
                         Handler(android.os.Looper.getMainLooper()).post { Log.i(TAG, "after tapping queue item 2: '${app.player.current?.title}'") }; Thread.sleep(300) }
                     // the queue saved before the next start reads it for Continue (a skip's burst holds the save back; the app was force-stopped in between)

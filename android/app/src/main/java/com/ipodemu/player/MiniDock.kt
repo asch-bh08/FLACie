@@ -96,9 +96,7 @@ private fun DockCoverFace(snap: PlayerSnap, t: com.ipodemu.library.Track, nav: P
     val scope = rememberCoroutineScope()
     val cols = ThemeColour.bar(nav.pageLook, rememberCoverColours(t.artKey))
     val main = Color(cols.main)
-    val pos by rememberPosition(app.player, snap.playing)
-    val dur = app.player.durationMs
-    val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val pos = rememberPosition(app.player, snap.playing)
     val dx = remember { Animatable(0f) }
     val dy = remember { Animatable(0f) }
     // a small bounce each time the song changes, so a skip is seen
@@ -122,6 +120,7 @@ private fun DockCoverFace(snap: PlayerSnap, t: com.ipodemu.library.Track, nav: P
                     drawContent()
                     val ring = MiniRing.path(size.width, size.height, 1.5.dp.toPx(), 16.dp.toPx() - 1.5.dp.toPx())
                     drawPath(ring, Color.White.copy(alpha = .18f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                    val dur = app.player.durationMs; val frac = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f
                     if (frac > 0f) {
                         val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(ring, false) }
                         val played = androidx.compose.ui.graphics.Path().also { m.getSegment(0f, m.length * frac, it, true) }
@@ -229,9 +228,8 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val cols = ThemeColour.bar(nav?.pageLook, rememberCoverColours(t.artKey))
     val main = Color(cols.main); val tone = Color(cols.tone)
-    val pos by rememberPosition(app.player, snap.playing)
-    val dur = app.player.durationMs
-    val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    // (read only where the ring is drawn, so the chip is not composed again four times a second)
+    val pos = rememberPosition(app.player, snap.playing)
     // Now Playing grows out of the chip too (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
     var chipHeld by remember { mutableStateOf(false) }
@@ -264,6 +262,7 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
             Box(Modifier.size(32.dp).drawWithContent {
                 drawContent()
                 drawArc(Color.White.copy(alpha = .18f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                val dur = app.player.durationMs; val frac = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f
                 if (frac > 0f) drawArc(main, -90f, 360f * frac, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }, contentAlignment = Alignment.Center) {
                 ArtImage(t.artKey, Modifier.size(26.dp).then(if (nav != null) Modifier.sharedCoverFrom("chip", nav) else Modifier), thumb = true, circle = true)
@@ -272,7 +271,7 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
             if (words) {
                 // a name too long for the chip rolls round slowly (Modifier.basicMarquee moves only text wider than its box)
                 androidx.compose.foundation.text.BasicText("${t.title} · ${t.artist}", Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp),
-                    style = androidx.compose.ui.text.TextStyle(color = Palette.ink, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = DesignFonts.sans, color = Palette.ink, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, softWrap = false)
                 PlayingBars(snap.playing, main, Modifier.size(width = 12.dp, height = 12.dp))
             }
         }

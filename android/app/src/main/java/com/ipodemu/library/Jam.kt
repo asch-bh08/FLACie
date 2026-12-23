@@ -284,6 +284,7 @@ class JamLine(private val groupPosMs: Long, private val whenMs: Long) {
     private var round = 0
     private var tries = 0
     private var aim = 0L
+    private var far = false
     fun waitMs(): Long = JamDrift.checkAfterMs(round, tries)
 
     /** How long to hold the music when the phone is ahead of the group by more than a little, else null (22 Dec, 3h2: a seek aimed ahead for a slow load that
@@ -300,12 +301,17 @@ class JamLine(private val groupPosMs: Long, private val whenMs: Long) {
         if (actualMs == null) { round = 0; return null }   // still loading: looked at again soon
         round++
         val group = JamDrift.expected(groupPosMs, whenMs, nowMs)
-        if (JamDrift.fix(group, actualMs, JamDrift.PHONE_TOLERANCE_MS) == null) { tries = 0; return null }
+        if (JamDrift.fix(group, actualMs, JamDrift.PHONE_TOLERANCE_MS) == null) { tries = 0; far = false; return null }
+        // a big jump that comes by itself is a stall, not a seek's miss (the web's JamAim: 3h2, 23 Dec)
+        val jumped = kotlin.math.abs(group - actualMs) > STALL_MS
+        val stall = jumped && !far
+        far = jumped
+        if (stall) tries = 0
         if (tries >= 3) return null
-        if (tries++ > 0) aim = (aim + group - actualMs).coerceIn(0, 1500)   // still off after a seek: that seek's aim was off by this much
+        if (tries++ > 0 && !stall) aim = (aim + group - actualMs).coerceIn(0, 1500)   // still off after a seek: that seek's aim was off by this much
         val to = group + aim
         return if (durationMs > 0 && to > durationMs - 1500) null else to   // the song is all but over
     }
 
-    private companion object { const val MAX_HOLD_MS = 4_000L }
+    private companion object { const val MAX_HOLD_MS = 4_000L; const val STALL_MS = 800L }
 }

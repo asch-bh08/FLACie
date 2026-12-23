@@ -49,22 +49,22 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await expect(page.locator('.carry-on')).toHaveCount(0);
   const cols = tri.locator(':scope > .htri-col');
   await expect(cols).toHaveCount(3);
-  await expect(tri.locator('.htri-tile').first()).toBeVisible({ timeout: 20_000 });
+  await expect(tri.locator('.htri-tile:visible').first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1000);
   const boxes = await cols.evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
   const triBox = (await tri.boundingBox())!;
   console.log('COLS', JSON.stringify(boxes), 'TRI', JSON.stringify(triBox));
-  // the pick under the half circle, the grid beside both and wider (3s7, 22 Dec)
-  expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].y + boxes[0].h - 1); expect(Math.abs(boxes[1].x - boxes[0].x)).toBeLessThan(2);
-  expect(boxes[2].x).toBeGreaterThan(boxes[0].x + boxes[0].w); expect(boxes[2].w).toBeGreaterThan(boxes[0].w);
-  // and most of the first screen's height
-  expect(Math.max(...boxes.map((b) => b.h))).toBeGreaterThan(900 * 0.55);
+  // the random picks on the left, the half circle in the middle, the pick with its buttons and songs on the right, all from the same height (4a1, 22 Dec)
+  expect(boxes[2].x + boxes[2].w).toBeLessThanOrEqual(boxes[0].x + 1); expect(boxes[0].x + boxes[0].w).toBeLessThanOrEqual(boxes[1].x + 1);
+  expect(Math.max(...boxes.map((b) => b.y)) - Math.min(...boxes.map((b) => b.y))).toBeLessThan(24);
+  // low enough that the rows of Home show under it
+  expect(triBox.y + triBox.height).toBeLessThan(900 * 0.8);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: 'test-results/home-three-1600.png' });
 
   // the grid: every tile says what it is, under its cover, never over the art; more than one kind
-  const tiles = tri.locator('.htri-tile');
-  expect(await tiles.count()).toBeGreaterThanOrEqual(9);
+  const tiles = tri.locator('.htri-tile:visible');   // Home deals more than fit and hides the rest
+  expect(await tri.locator('.htri-tile').count()).toBeGreaterThanOrEqual(9);
   const tileInfo = await tiles.evaluateAll((ts) => ts.map((t) => {
     const c = t.querySelector('.cover')!.getBoundingClientRect(), k = t.querySelector('.htri-tile-kind') as HTMLElement, n = t.querySelector('.htri-tile-title') as HTMLElement;
     return { kind: k?.textContent?.trim() ?? '', title: n?.textContent?.trim() ?? '', coverBottom: c.bottom, kindTop: k?.getBoundingClientRect().top ?? -1, titleTop: n?.getBoundingClientRect().top ?? -1 };
@@ -75,7 +75,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
     expect(t.kindTop, `${t.title}: its label is under its cover`).toBeGreaterThanOrEqual(t.coverBottom - 1);
     expect(t.titleTop, `${t.title}: its name is under its cover`).toBeGreaterThanOrEqual(t.coverBottom - 1);
   }
-  expect(new Set(tileInfo.map((t) => t.kind)).size).toBeGreaterThanOrEqual(3);
+  expect(new Set(await tri.locator('.htri-tile .htri-tile-kind').allTextContents()).size).toBeGreaterThanOrEqual(3);
 
   // the dial: Playlists first (the account has playlists), Quick picks on the other tab; switching spins the dial in
   const tabs = tri.locator('.htri-tabs [role=tab]');
@@ -112,7 +112,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await expect(midTitle).toHaveText(tileInfo[at].title, { timeout: 5000 });
   await expect(mid.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].kind, 'i'));
   await expect(tiles.nth(at)).toHaveAttribute('aria-pressed', 'true');
-  for (const word of ['Play', 'Shuffle']) await expect(mid.locator('.htri-acts button', { hasText: word })).toBeVisible();
+  for (const word of [/^Play$/, 'Shuffle']) await expect(tri.locator('.htri-acts button:visible', { hasText: word })).toBeVisible();
   // an album, a playlist or a mix lists its songs (TrackList's rows)
   const listed = tileInfo.findIndex((t) => /album|playlist|mix|mood/i.test(t.kind));
   if (listed >= 0) { await tiles.nth(listed).click(); await expect(mid.locator('ol.tracks li.track').first()).toBeVisible({ timeout: 5000 }); }
@@ -120,7 +120,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await page.screenshot({ path: 'test-results/home-three-1600-picked.png' });
 
   // Play from the middle starts it
-  await mid.locator('.htri-acts button', { hasText: 'Play' }).first().click();
+  await tri.locator('.htri-acts > .primary:visible').click();
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
 });
 
@@ -129,17 +129,17 @@ test('what is playing fills the middle until something is picked', async ({ page
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page);
   const tri = page.locator('.home-tri');
-  await expect(tri.locator('.htri-tile').first()).toBeVisible({ timeout: 30_000 });
-  const tiles = tri.locator('.htri-tile');
+  await expect(tri.locator('.htri-tile:visible').first()).toBeVisible({ timeout: 30_000 });
+  const tiles = tri.locator('.htri-tile:visible');   // Home deals more than fit and hides the rest
   const kinds = await tiles.locator('.htri-tile-kind').allTextContents();
   const song = kinds.findIndex((k) => /album|playlist|mix|mood/i.test(k));
   await tiles.nth(song >= 0 ? song : 0).click();
-  await tri.locator('.htri-mid .htri-acts button', { hasText: 'Play' }).first().click();
+  await tri.locator('.htri-acts > .primary:visible').click();
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
   const close = page.getByRole('button', { name: 'Close Now Playing' });
   if (await close.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) { await close.click(); await page.waitForTimeout(1000); }
   // back to what's playing: the song, who sings it, and the queue under it
-  await tri.locator('.htri-mid .htri-back-now').click();
+  await tri.locator('.htri-back-now:visible').click();
   await expect(tri.locator('.htri-mid .htri-kind')).toHaveText(/playing now|paused/i, { timeout: 5000 });
   await expect(tri.locator('.htri-mid .htri-queue li.track').first()).toBeVisible({ timeout: 5000 });
   await page.screenshot({ path: 'test-results/home-three-now.png' });
@@ -152,7 +152,7 @@ for (const w of [360, 390]) {
     await page.setViewportSize({ width: w, height: 844 });
     await signIn(page);
     const tri = page.locator('.home-tri');
-    await expect(tri.locator('.htri-tile').first()).toBeVisible({ timeout: 30_000 });
+    await expect(tri.locator('.htri-tile:visible').first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1000);
     const ys = await tri.locator(':scope > .htri-col').evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
     console.log('STACK', w, JSON.stringify(ys));

@@ -1,6 +1,7 @@
 package com.ipodemu.player
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
@@ -331,6 +332,35 @@ fun rememberPopMove(onClosed: () -> Unit): PopMove {
     return remember {
         var closing = false
         PopMove(u.asState()) { if (!closing) { closing = true; scope.launch { if (Tweaks.motion) u.animateTo(0f, unfoldClose()); done.value() } } }
+    }
+}
+
+/**
+ * A whole page over the app (car mode, the remote, a server's settings, "What's this song?"): in as every deeper page comes in ([PageMove.PUSH] and its
+ * spring), and quickly faded away (3f7, 23 Dec: these ten were simply there, and simply gone). [content] stays until it has faded; a page opened again
+ * in that moment starts afresh. The move is in its layer only: nothing is composed or laid out again on the way.
+ */
+@Composable
+fun PageOver(shown: Boolean, content: @Composable () -> Unit) {
+    val times = remember { intArrayOf(0) }; val was = remember { booleanArrayOf(false) }
+    if (shown && !was[0]) times[0]++
+    was[0] = shown
+    androidx.compose.runtime.key(times[0]) {
+        val state = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+        state.targetState = shown
+        androidx.compose.animation.AnimatedVisibility(state, enter = androidx.compose.animation.EnterTransition.None, exit = androidx.compose.animation.ExitTransition.None) {
+            val p = transition.animateFloat({
+                if (!Tweaks.motion) androidx.compose.animation.core.snap()
+                else if (targetState == androidx.compose.animation.EnterExitState.Visible) pageSpring() else tween(Moves.EXIT_MS, easing = MoveEase)
+            }, label = "page") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+            // leaving, it takes no more taps: a second one on its button would press it again
+            val leaving = !shown
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val v = p.value; val left = 1f - v; val from = PageMove.PUSH.start
+                if (state.targetState) { translationX = left * from.slide0 * size.width; translationY = left * from.rise0 * density; alpha = (from.alpha0 + (1f - from.alpha0) * v).coerceIn(0f, 1f) }
+                else alpha = v.coerceIn(0f, 1f)
+            }.then(if (leaving) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } } else Modifier)) { content() }
+        }
     }
 }
 

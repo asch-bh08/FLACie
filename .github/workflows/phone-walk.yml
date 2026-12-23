@@ -46,6 +46,18 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: apk, path: /tmp/apk }
+      # a walk that runs FLACie Web beside the mock (the radio, the DJ, shares) needs it built, and ffmpeg for the station's sound
+      - id: web
+        run: if grep -q "[.]pub-dj" "ipodsync/tools/loadtest/${WALK%% *}"; then echo "need=1" >> $GITHUB_OUTPUT; fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.web.outputs.need
+        with: { dotnet-version: 9.0.x }
+      - name: Build FLACie Web
+        if: steps.web.outputs.need
+        timeout-minutes: 12
+        run: |
+          command -v ffmpeg > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; }
+          dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tools/loadtest/.pub-dj -v q
       - name: Start the emulator
         timeout-minutes: 15
         run: |

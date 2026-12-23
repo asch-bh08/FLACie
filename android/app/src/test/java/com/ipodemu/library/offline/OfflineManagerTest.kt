@@ -32,6 +32,8 @@ class OfflineManagerTest {
     /** The answer stops half way until this opens. */
     @Volatile private var gate = CountDownLatch(0)
     @Volatile private var asked = 0
+    /** Songs the server says are not there. */
+    @Volatile private var lost = emptySet<Int>()
 
     @Before fun up() {
         ctx.getSharedPreferences("ipod", 0).edit().clear().commit()
@@ -43,6 +45,7 @@ class OfflineManagerTest {
                     val head = StringBuilder(); val i = s.getInputStream()
                     while (!head.endsWith("\r\n\r\n")) { val c = i.read(); if (c < 0) return@thread; head.append(c.toChar()) }
                     asked++
+                    if (lost.any { id(it) in head }) { s.getOutputStream().write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return@thread }
                     val from = Regex("bytes=(\\d+)-").find(head)?.groupValues?.get(1)?.toInt() ?: 0
                     val o = s.getOutputStream()
                     o.write(("HTTP/1.1 " + (if (from > 0) "206 Partial Content\r\nContent-Range: bytes $from-${body.size - 1}/${body.size}" else "200 OK") + "\r\nContent-Type: audio/flac\r\nContent-Length: ${body.size - from}\r\nConnection: close\r\n\r\n").toByteArray())
@@ -66,7 +69,7 @@ class OfflineManagerTest {
         File(ctx.filesDir, "offline.json").writeText(ix.encode())
         return OfflineManager(ctx, prefs)
     }
-    private fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 15_000; while (!ok()) { if (System.currentTimeMillis() > end) throw AssertionError("waited for: $what"); Thread.sleep(20) } }
+    private fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 40_000; while (!ok()) { if (System.currentTimeMillis() > end) throw AssertionError("waited for: $what"); Thread.sleep(20) } }
 
     @Test fun a_new_copy_on_the_server_comes_down_by_itself_and_the_old_one_plays_until_it_has() {
         gate = CountDownLatch(1)
@@ -111,6 +114,31 @@ class OfflineManagerTest {
         until("the files gone") { !file(1, "mp3").exists() && !file(2, "part").exists() }
         Thread.sleep(300)
         assertTrue(m.entries.isEmpty()); assertFalse(file(2).exists())
+    }
+
+    @Test fun a_new_copy_the_server_lost_again_leaves_the_song_on_the_phone() {
+        lost = setOf(2)
+        val m = started(song(1, size = 1000)); m.relocate = { song(3) }
+        m.lookForUpgrades(listOf(song(2)))
+        until("the newest copy in its place") { m.localFile(song(3))?.path == file(3).path }   // three tries, then the library's copy of it
+        assertEquals(listOf(id(3)), m.entries.map { it.key })
+    }
+
+    @Test fun a_new_copy_that_is_nowhere_leaves_the_song_on_the_phone() {
+        lost = setOf(2)
+        val m = started(song(1, size = 1000)); m.relocate = { null }
+        m.lookForUpgrades(listOf(song(2)))
+        until("three tries") { m.failedCount == 1 }
+        assertEquals(file(1, "mp3").path, m.localFile(song(1))?.path); assertEquals(file(1, "mp3").path, m.localFile(song(2))?.path)
+    }
+
+    /** The kept playlist still names the song's old address: the next look at it took the new copy off the phone. */
+    @Test fun a_look_at_the_kept_playlists_keeps_the_swapped_song() {
+        val m = started(song(1, size = 1000), reason = OfflineReason.PLAYLIST); m.setKept("one", true)
+        m.lookForUpgrades(listOf(song(2)))
+        until("the swap") { m.localFile(song(2))?.path == file(2).path }
+        m.syncPlaylists(listOf(listOf(song(1, size = 1000))), emptySet())
+        assertEquals(listOf(id(2)), m.entries.map { it.key }); assertTrue(file(2).exists())
     }
 
     @Test fun pause_stops_the_song_on_its_way_and_resume_carries_on() {

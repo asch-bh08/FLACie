@@ -291,6 +291,9 @@ private fun NpArt(key: String?, modifier: Modifier) {
     )
 }
 
+/** What is said while your song covers a station's adverts. */
+internal fun breakSays(station: com.ipodemu.library.Track, ending: Boolean) = (if (ending) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(station)
+
 @Composable
 private fun NpInfo(snap: PlayerSnap, center: Boolean, titleSp: Float = 24f, album: Boolean = true, tag: Boolean = true) {
     val sc = LocalScheme.current
@@ -303,6 +306,8 @@ private fun NpInfo(snap: PlayerSnap, center: Boolean, titleSp: Float = 24f, albu
         if (live) LiveRadioLine(t, Modifier.padding(bottom = 4.dp))
         Txt(t.title, Modifier.fillMaxWidth(), size = titleSp, weight = FontWeight.Bold, align = a)
         Txt(t.artist.ifEmpty { "Unknown Artist" }, Modifier.fillMaxWidth().padding(top = 2.dp), size = 17f, color = sc.accentLight, align = a)
+        // your song over a station's adverts says so here too, as the bar does (1y0)
+        snap.breakOn?.let { SaysLine(breakSays(it, snap.breakEnding), Glyph.RADIO, sc.accentLight, Modifier.padding(top = 4.dp)) }
         if (tag && !live) DownloadTagLine(t, Modifier.padding(top = 2.dp), size = 12.5f, align = a, showNew = false)
         SignalLine(snap, Modifier.padding(top = 2.dp), size = 12.5f, align = a)
         if (album && t.album.isNotEmpty()) Txt(t.album, Modifier.fillMaxWidth(), size = 14f, color = sc.onBgDim, align = a)
@@ -564,7 +569,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     val away = snap.breakOn
                     if (said != null) SaysLine(said.text, said.glyph, if (said.warn) Kit.amber else main, Modifier.weight(1f))
                     else DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) {
-                        if (away != null) SaysLine((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(away), Glyph.RADIO, main)
+                        if (away != null) SaysLine(breakSays(away, snap.breakEnding), Glyph.RADIO, main)
                         else Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim)
                     }
                     // a weak line's chip takes the format's place: on a line of its own it hung over the bar's edge (22 Dec)

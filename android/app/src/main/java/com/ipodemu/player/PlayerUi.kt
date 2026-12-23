@@ -4174,6 +4174,9 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Up Next", nav, showBack = true) { if (q.isNotEmpty()) GlossPill("Clear", { clearQueueWithUndo(app); nav.pop() }, height = 30.dp) }
         if (q.isEmpty()) { EmptyState("The queue is empty"); return@Column }
+        // live radio, and your song over its adverts: the pane made for stations, which says what is on and what it goes back to (1y0). Here they were
+        // counted as songs, with nothing saying it was an ad break
+        if (snap.track?.let { QueueSave.asStations(it, snap.breakOn != null) } == true) { QueuePanel(snap, Modifier.fillMaxSize().padding(horizontal = 12.dp).padding(bottom = 12.dp)); return@Column }
         // opens on the song playing now (what already played stays above it)
         val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = snap.index.coerceIn(0, q.size - 1))
         // the songs Autoplay added, and the suggestions it is still fetching (display only, after the queue's own rows)

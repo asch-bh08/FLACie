@@ -14,6 +14,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Number(process.env.FLACIE_PORT_SHIFT || 0))), VOICE = Number(arg('voice', 8093 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
 // how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
+// --quiet: only 2a9, a station that never names what it plays: FLACie Web knows the song by its sound and the phone shows it. A walk of its own, so nothing the
+// other station does (its adverts, a song over them) is in the way
+const QUIET = process.argv.includes('--quiet');
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', ''));
 const PKG = 'app.flacie';
@@ -51,7 +54,9 @@ async function main() {
   // the station directory and one station: "icy" names in the sound, as Bauer's send them. 8 s of sound at once (real stations send a burst), then live
   const STN = Number(arg('station', 5397 + Number(process.env.FLACIE_PORT_SHIFT || 0))), tunes = [];
   const list = [{ stationuuid: 'lab-ads', name: 'LAB DANCE UK: The biggest anthems 24/7 - London', url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America',
-    countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 }];
+    countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 },
+    { stationuuid: 'lab-quiet', name: 'ZQXV QUIET UK', url_resolved: `http://127.0.0.1:${STN}/quiet`, favicon: '', tags: 'dance', country: 'The United States Of America',
+    countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 800, lastcheckok: 1 }].filter((x) => QUIET === (x.stationuuid === 'lab-quiet'));
   const songs = await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=30`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
   const named = (i) => { const x = songs.Items[i]; return { title: x.Name, artist: (x.Artists ?? [x.AlbumArtist])[0] }; };
   const A = named(3), B = named(7); log('on air:', JSON.stringify(A), 'then adverts, then', JSON.stringify(B));
@@ -65,13 +70,14 @@ async function main() {
       if (inA(sec)) { const at = ((10 + sec - 1) * 16000) % TUNE.length; TUNE.copy(pcm, o, at, Math.min(at + 16000, TUNE.length)); }
       else for (let i = 0; i < 4000; i++) pcm.writeInt16LE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 330 / 8000)), o + i * 2); }
     return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); };
-  const M1 = mp3Of(410, (sec) => sec <= 25), M2 = mp3Of(410, () => false);
+  const M1 = mp3Of(410, (sec) => sec <= (QUIET ? 35 : 25)), M2 = mp3Of(410, () => false);
   log('station sound:', M1.length, 'bytes of MP3 for', 410, 's');
   const station = new Worker(`const http = require('node:http'); const { parentPort, workerData } = require('node:worker_threads');
     const { STN, RATE, A, B, list } = workerData; let firstAt = 0; const M1 = Buffer.from(workerData.M1), M2 = Buffer.from(workerData.M2); let turns = 0;
     http.createServer((req, res) => {
-    if (!req.url.startsWith('/live')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
-    const turn = ++turns; parentPort.postMessage({ at: Date.now(), turn, by: req.headers['user-agent'] ?? '?', range: req.headers['range'] ?? '' });
+    const quiet = req.url.startsWith('/quiet');
+    if (!req.url.startsWith('/live') && !quiet) { parentPort.postMessage({ asked: req.url }); res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
+    const turn = quiet ? 1 : ++turns; parentPort.postMessage({ at: Date.now(), turn, by: req.headers['user-agent'] ?? '?', range: req.headers['range'] ?? '' });
     res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-metaint': String(RATE), 'icy-br': '128' });
     const h = Buffer.alloc(0), unusedWav = Buffer.alloc(44); unusedWav.write('RIFF', 0); unusedWav.writeUInt32LE(0x7ffffff0, 4); unusedWav.write('WAVEfmt ', 8); unusedWav.writeUInt32LE(16, 16); unusedWav.writeUInt16LE(1, 20); unusedWav.writeUInt16LE(1, 22); unusedWav.writeUInt32LE(8000, 24); unusedWav.writeUInt32LE(RATE, 28);
     unusedWav.writeUInt16LE(2, 32); unusedWav.writeUInt16LE(16, 34); unusedWav.write('data', 36); unusedWav.writeUInt32LE(0x7fffffd0, 40);
@@ -79,7 +85,7 @@ async function main() {
     if (turn === 1) firstAt = Date.now();
     // where the station is by the clock (a listener who comes back mid-break joins the break, as on a real station): the first one's seconds
     const at = () => turn === 1 ? sec : 8 + Math.floor((Date.now() - firstAt) / 1000);
-    const said = () => at() <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : at() <= 60 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
+    const said = () => quiet ? "StreamTitle='';" : at() <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : at() <= 60 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
     const one = () => { sec++; const src = turn === 1 ? M1 : M2, tone = Buffer.alloc(RATE); src.copy(tone, 0, Math.min((sec - 1) * RATE, src.length), Math.min(sec * RATE, src.length));
       pending = Buffer.concat([pending, tone]);
       while (pending.length >= RATE) { res.write(pending.subarray(0, RATE)); const t = Buffer.from(said()), n = Math.ceil(t.length / 16), m = Buffer.alloc(1 + n * 16); m[0] = n; t.copy(m, 1); res.write(m); pending = pending.subarray(RATE); } };
@@ -87,7 +93,7 @@ async function main() {
     const from = Date.now();   // by the clock: this process stands still while it reads the phone's screen
     const t = setInterval(() => { if (res.destroyed || sec > 400) { clearInterval(t); return res.end(); } while (sec < 8 + (Date.now() - from) / 1000) one(); }, 250); req.on('close', () => clearInterval(t));
     }).listen(STN, '127.0.0.1', () => parentPort.postMessage({ ready: true }));`, { eval: true, workerData: { STN, RATE, A, B, list, M1, M2 } });
-  await new Promise((ok, no) => { station.on('message', (m) => { if (m.ready) return ok(); tunes.push(m.at); log('tuned in, time', m.turn, 'by', m.by, m.range); }); station.on('error', no); });
+  await new Promise((ok, no) => { station.on('message', (m) => { if (m.ready) return ok(); if (m.asked) return log('station list asked:', m.asked); tunes.push(m.at); log('tuned in, time', m.turn, 'by', m.by, m.range); }); station.on('error', no); });
   kids.push({ kill: () => station.terminate() });
 
   // 3. FLACie Web with the DJ: Kokoro's voice (no Cloudflare), its own data folder
@@ -130,6 +136,7 @@ async function main() {
   const nav = (dump() ?? []).find((x) => label(x).toLowerCase() === 'search' && x.cy >= 1900); if (nav) tapNode(nav); await sleep(2000);
   const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
   const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); await sleep(800);
+  if (QUIET) return quietStation(A, webLog);
   typeText('lab dance'); await sleep(1000); key('KEYCODE_BACK');
   const st = await waitUi((n) => n.some((x) => /LAB DANCE UK/.test(label(x)) && !/EditText/.test(x.cls)), 30000, 1500);
   step('search');
@@ -213,6 +220,28 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
   for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |Recognise: |Fingerprinting|\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));
   const failed = checks.filter((c) => !c).length; console.log(`radio: ${checks.length - failed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
+
+/** 2a9: a song the station doesn't name. From Search with its box open: the station is found, played, and named by its sound within 75 s. */
+async function quietStation(A, webLog) {
+  const checks = []; const check = (name, pass, detail = '') => { checks.push(!!pass); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
+  const is = (x) => /ZQXV QUIET/.test(label(x)) && !/EditText/.test(x.cls);
+  typeText('zqxv'); await sleep(1000); key('KEYCODE_BACK');
+  const ui = await waitUi((n) => n.some(is), 30000, 1500);
+  try { shot(path.join(arg('shots', here), 'radio-shot-quiet-search.png')); } catch { }
+  check('2a9: the station is found', !!ui?.some(is), (dump() ?? []).map(label).filter(Boolean).slice(0, 20).join(' | '));
+  if (ui?.some(is)) {
+    tapNode(ui.find(is)); const t0 = Date.now(); let took = -1, bar = false, d = '', last = '';
+    while (Date.now() - t0 < 75000) { d = mediaSession().description ?? ''; if (d !== last) { last = d; log(((Date.now() - t0) / 1000).toFixed(1), d); }
+      if (d.startsWith(A.title + ',')) { took = (Date.now() - t0) / 1000; break; } await sleep(1000); }
+    if (took > 0) { await sleep(1500); bar = (dump() ?? []).some((n) => label(n) === A.title && n.cy > 1800); }
+    try { shot(path.join(arg('shots', here), 'radio-shot-quiet-station.png')); } catch { }
+    check('2a9: a song the station does not name is known by its sound', took > 0, took > 0 ? `${d.slice(0, 80)}, ${took.toFixed(1)} s after the tap` : `still: ${d.slice(0, 80)}`);
+    check('2a9: the bar shows its name', bar);
+  }
+  for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |Recognise: |Fingerprinting/i.test(l)) log('web:', l.trim().slice(0, 260));
+  stopAll(); const failed = checks.filter((c) => !c).length; console.log(`radio --quiet: ${checks.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }
 

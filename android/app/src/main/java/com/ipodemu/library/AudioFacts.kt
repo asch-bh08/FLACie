@@ -3,7 +3,6 @@ package com.ipodemu.library
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import org.json.JSONObject
 import java.io.File
 
 /**
@@ -72,24 +71,36 @@ object AudioFacts {
     val size: Int get() = map.size
 
     fun load(file: File) {
-        try { if (file.exists()) parse(file.readText()) } catch (_: Exception) { }
+        try { if (file.exists()) read(file.bufferedReader(Charsets.UTF_8, 1 shl 16)) } catch (_: Exception) { }
     }
 
-    /** Asks the server for the table and keeps it; quietly does nothing when there is no server or it is unreachable. */
+    /** Asks the server for the table and keeps it; quietly does nothing when there is no server, it is unreachable or it still has the same table. */
     fun refresh(web: FlacieWebClient, file: File) {
-        try {
-            if (!web.available) return
-            val raw = web.audioFactsRaw()
-            parse(raw)
-            file.writeText(raw)
-        } catch (_: Exception) { }
+        try { if (web.available) KeptTable(file).refresh(size > 0, web::audioFacts) { read(it.reader()) } } catch (_: Exception) { }
     }
 
-    private fun parse(raw: String) {
-        val o = JSONObject(raw); val f = o.getJSONObject("facts")
-        val out = HashMap<String, Fact>(f.length() * 2)
-        for (k in f.keys()) { val a = f.getJSONArray(k); out[k] = Fact(a.optString(0), a.optInt(1), a.optInt(2), a.optInt(3)) }
-        pending = o.optInt("pending")
-        map = out; version++
+    /** Read as it comes, without the whole table standing in memory as text and as JSON first. */
+    internal fun read(from: java.io.Reader) {
+        val out = HashMap<String, Fact>(map.size * 2 + 16); var left = 0
+        val names = HashMap<String, String>()   // (one "flac" for all of them)
+        android.util.JsonReader(from).use { r ->
+            r.beginObject()
+            while (r.hasNext()) when (r.nextName()) {
+                "pending" -> left = r.nextInt()
+                "facts" -> {
+                    r.beginObject()
+                    while (r.hasNext()) {
+                        val k = r.nextName(); r.beginArray()
+                        val codec = r.nextString().let { names.getOrPut(it) { it } }; val rate = r.nextInt(); val depth = r.nextInt(); val kbps = r.nextInt()
+                        while (r.hasNext()) r.skipValue()
+                        r.endArray(); out[k] = Fact(codec, rate, depth, kbps)
+                    }
+                    r.endObject()
+                }
+                else -> r.skipValue()
+            }
+            r.endObject()
+        }
+        pending = left; map = out; version++
     }
 }

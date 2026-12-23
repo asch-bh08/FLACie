@@ -430,7 +430,7 @@ public static class ApiEndpoints
             var facts = new Dictionary<string, object[]>();
             foreach (var t in s.Library.Songs)
                 if (index.Get(t) is { } f && Matching.FileKey(t) is { } k) facts[k] = [f.Codec, f.Rate, f.Depth, f.Kbps];
-            return Results.Json(new { pending = probe.Pending, facts });
+            return PhoneTable.Answer(ctx, new { pending = probe.Pending, facts });
         });
 
         // the Downloads page on the phone: what is running now and the log of everything the server fetched for this account (newest first)

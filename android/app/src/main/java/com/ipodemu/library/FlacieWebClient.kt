@@ -135,12 +135,17 @@ class FlacieWebClient(private val prefs: Prefs) {
         val c = open(path, method)
         try {
             if (body != null) { val b = body.toByteArray(); c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size); c.outputStream.use { it.write(b) } }
-            val code = c.responseCode
-            if (code == 401) throw WebRetry.Refused("FLACie Web doesn't know this account. Open FLACie Web in a browser once, signed in to the same Jellyfin.")
-            // "HTTP 429" and the like: FriendlyError turns it into words ("The server is busy just now ..."), WebRetry decides whether to ask again
-            if (code !in 200..299) throw WebRetry.HttpStatus(code, c.getHeaderField("Retry-After")?.trim()?.toLongOrNull())
-            return c.inputStream.bufferedReader().use { it.readText() }
+            return answer(c)
         } finally { c.disconnect() }
+    }
+
+    /** What the server said, or why it did not. */
+    private fun answer(c: HttpURLConnection): String {
+        val code = c.responseCode
+        if (code == 401) throw WebRetry.Refused("FLACie Web doesn't know this account. Open FLACie Web in a browser once, signed in to the same Jellyfin.")
+        // "HTTP 429" and the like: FriendlyError turns it into words ("The server is busy just now ..."), WebRetry decides whether to ask again
+        if (code !in 200..299) throw WebRetry.HttpStatus(code, c.getHeaderField("Retry-After")?.trim()?.toLongOrNull())
+        return c.inputStream.bufferedReader().use { it.readText() }
     }
 
     /** How a download job stands on the server (`GET /api/download/{id}`). [path] and [format] are set once it is done. */
@@ -246,8 +251,16 @@ class FlacieWebClient(private val prefs: Prefs) {
         return parseSettings(send("/api/settings", "POST", o.toString()))
     }
     /** The real format of every song the server has read, as the JSON the server sends (see [AudioFacts]). */
-    fun audioFactsRaw(): String = send("/api/audiofacts", "GET")
-    fun libraryFixesRaw(): String = send("/api/library/fixes", "GET")
+    fun audioFacts(known: String?): KeptTable.Answer? = table("/api/audiofacts", known)
+    fun libraryFixes(known: String?): KeptTable.Answer? = table("/api/library/fixes", known)
+    /** A whole table with the server's mark of it; null when it is still the [known] one (304). (Android asks for it packed, and unpacks it, by itself.) */
+    private fun table(path: String, known: String?): KeptTable.Answer? = WebRetry.run {
+        val c = open(path, "GET")
+        try {
+            if (known != null) c.setRequestProperty("If-None-Match", known)
+            if (known != null && c.responseCode == HttpURLConnection.HTTP_NOT_MODIFIED) null else KeptTable.Answer(answer(c), c.getHeaderField("ETag"))
+        } finally { c.disconnect() }
+    }
     fun runCharts() { send("/api/charts/run", "POST", "{}") }
 
     /** Hands a batch of listening events to the account's log (see [ListenQueue]); throws when they were not taken. */

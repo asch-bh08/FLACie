@@ -15,7 +15,7 @@ public static class RecommendEndpoints
             RecommendApi.Next(RecommendApi.InputsOf(await ApiEndpoints.CallerAsync(ctx, store, jf), log, vibes, related), session ?? "", n ?? 10, DateTime.UtcNow, Environment.TickCount64));
 
         app.MapGet("/api/recommend/home", async (HttpContext ctx, SessionStore store, JellyfinClient jf, ListenLogStore log, VibeIndex vibes, RelatedCache related) =>
-            RecommendApi.Home(RecommendApi.InputsOf(await ApiEndpoints.CallerAsync(ctx, store, jf), log, vibes, related), DateTime.UtcNow));
+            RecommendApi.Home(RecommendApi.InputsOf(await ApiEndpoints.CallerAsync(ctx, store, jf), log, vibes, related), DateTime.UtcNow, ctx));
 
         app.MapGet("/api/recommend/playlist", async (HttpContext ctx, string? id, int? n, int? skip, SessionStore store, JellyfinClient jf, VibeIndex vibes) =>
             PlaylistRecsApi.Get(await ApiEndpoints.CallerAsync(ctx, store, jf), id, n, skip, vibes.Of));
@@ -54,11 +54,12 @@ public static class RecommendApi
     /// </summary>
     public const double AutoplayNewShare = 0.2;
 
-    public static IResult Home(Inputs? i, DateTime utcNow)
+    /// <summary>[ctx]: who asked, so it is sent packed (60 KB, each time the phone's Home is made).</summary>
+    public static IResult Home(Inputs? i, DateTime utcNow, HttpContext? ctx = null)
     {
         if (i is null) return Results.Unauthorized();
         var shelves = HomeBuilder.Build(i.Lib, i.History, i.Favourites, i.Playlists, utcNow, i.Jellyfin, null, i.Events, i.Vibe, t => i.Related.Peek(t.Artist, t.Title));
-        return Results.Ok(new
+        var answer = new
         {
             shelves = shelves.Select(s => new
             {
@@ -66,7 +67,8 @@ public static class RecommendApi
                 tracks = s.Tracks.Select(t => Song(t, false, null)).Concat(s.New.Select(n => Song(n, null))),
                 albums = s.Albums.Select(a => new { name = a.Name, artist = a.Tracks.Count > 0 ? a.Tracks[0].AlbumArtist : "", songs = a.Tracks.Select(t => t.Path) }),
             }),
-        });
+        };
+        return ctx is null ? Results.Ok(answer) : PhoneTable.Answer(ctx, answer);
     }
 
     static object Song(Track t, bool isNew, string? why) => new { path = (string?)t.Path, title = t.Title, artist = t.Artist, album = t.Album, durationMs = t.DurationMs, isNew, why };

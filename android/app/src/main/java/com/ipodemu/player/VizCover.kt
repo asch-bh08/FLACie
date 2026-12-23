@@ -69,7 +69,7 @@ internal fun VizCoverRow(analysis: LiveAnalysis, playing: Boolean, accent: Color
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).alpha(if (on) 1f else .45f)) { LiveGraph("breathe", analysis, playing && on, 44.dp, accent, tone, ground, small = true) }
             Column(Modifier.weight(1f).clearAndSetSemantics { }) {
                 KitTxt("Breathing cover", KitStyle.SMALL, ipod = 14f, color = ink, weight = FontWeight.SemiBold, maxLines = 2)
-                KitTxt("Behind the one you open", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
+                KitTxt("Behind the open one", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
             }
             Switch(on, accent = accent)
         }

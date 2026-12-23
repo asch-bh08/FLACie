@@ -18,6 +18,7 @@ for (const [w, h, text] of [[320, 568, 1.3], [390, 844, 1], [390, 420, 1.3], [82
         const n = words(document.querySelector('.si-name')!), out: string[] = [], y = scrollY;
         if (n.left < 0 || n.right > innerWidth || n.top + y < 0) out.push(`the name is cut: ${n.left}, ${n.top}, ${n.right}`);
         for (const e of document.querySelectorAll('.si :is(h1, button, a, summary, label, .si-code, p:not(.si-name))')) {
+          if (!e.checkVisibility({ visibilityProperty: true })) continue;   // (the password's fields while they are folded away)
           const r = e.matches('h1, p') ? words(e) : e.getBoundingClientRect(); if (!r.width || !r.height) continue;
           if (r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top) out.push('over ' + e.textContent!.trim().slice(0, 30));
           if (r.left < 0 || r.right > innerWidth || r.top + y < 0 || r.bottom + y > document.documentElement.scrollHeight + 1) out.push('off the page: ' + e.textContent!.trim().slice(0, 30));

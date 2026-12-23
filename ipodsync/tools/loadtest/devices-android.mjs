@@ -88,6 +88,9 @@ async function main() {
   await sleep(4000);
   check('Devices opens with the new design', has(dump(), 'Your devices') || labels().some((l) => /Your/.test(l) && /devices/.test(l)), labels().slice(0, 20).join(' | '));
   shot(S('android-devices-top'));
+  // one big device on top (4d0): this phone plays, the tablet is in the list; a tap puts it on top with where it left off, and back
+  check('this phone stands on top and is in the list', labels().filter((l) => /^This phone/.test(l)).length >= 1, labels().slice(0, 30).join(' | '));
+  if (await tapLabel(/^Galaxy Tab/, 900)) { check('a tap puts the tablet on top: Carry on here', has(dump(), 'Carry on here')); shot(S('android-devices-tablet')); await tapLabel(/^This phone/, 900); }
   sh('input swipe 540 1700 540 500 500'); await sleep(1500);
   shot(S('android-devices-middle'));
   sh('input swipe 540 1700 540 500 500'); await sleep(1500);
@@ -97,7 +100,7 @@ async function main() {
   check('a moment says how long ago and where in the song', seen.some((l) => /at 1:05 in Road trip/.test(l)));
 
   // 6. carry on from the tablet's moment: the phone plays that song
-  const btns = (dump() ?? []).filter((n) => n.desc === `Carry on from ${item?.Name}`);
+  const btns = (dump() ?? []).filter((n) => (n.desc ?? '').startsWith(`Carry on from ${item?.Name}, Galaxy Tab`));
   if (btns[0]) tapNode(btns[0]);
   for (let i = 0; i < 30; i++) { if ((mediaSession().description ?? '').includes(item?.Name ?? '@@')) break; await sleep(500); }
   check('Carry on plays the tablet\'s song here', (mediaSession().description ?? '').includes(item?.Name ?? '@@'), mediaSession().description);

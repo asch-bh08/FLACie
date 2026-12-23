@@ -3978,7 +3978,7 @@ window.flacie.recogniseLive = async (net, tab) => {
 // and cards wrap instead (the CSS). Only the box's own scroll moves, so Blazor's text is never touched; with less motion asked for, they wrap.
 (() => {
   const ROLL = [".bar-text b", ".bar-text small", ".rn-text b", ".dd-val", ".graph-song b", ".graph-song small", ".dl-activity span", ".home-hero-actions .carry-title",
-    ".home-now-text b", ".home-now-text > span", ".car-artist", ".dv-name", ".dv-song b", ".dv-song span", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
+    ".home-now-text b", ".home-now-text > span", ".car-artist", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
     ".ls-peek b", ".ls-side-song b", ".ls-side-song small", ".nps-head b", ".nps-head small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
     ".vdial-stats dd", ".pl-stats dd", ".odial-label-text b", ".odial-label-text small", ".ocap-text small"].join(",");
   const SPEED = 28, WAIT = 1600;   // px a second; ms still at each end

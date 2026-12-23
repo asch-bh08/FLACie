@@ -73,7 +73,7 @@
   // over within ~350 ms of waiting. Each is one Web Animation filling 'backwards' only, so nothing keeps a transform afterwards. The older CSS
   // entrances of the same things (page-in, j-in, rise, flow-in, m-rise...) are stopped on those elements so the two do not play on top of each other.
   // Home has its own (design-j-motion.css); Retro moves its own parts.
-  const COLL = ".grid, .tracks, .row-scroll, .lib-tiles, .dv-grid, .pl-grid, .mood-chips, .subnav, .home-plgrid, .imp-dl-list, .pe-list";
+  const COLL = ".grid, .tracks, .row-scroll, .lib-tiles, .dv-list, .pl-grid, .mood-chips, .subnav, .home-plgrid, .imp-dl-list, .pe-list";
   const ENTER = /^(page-in|j-in|j-row|rise|flow-in|m-rise|m-fade|a-rise|a-slide|fade-in|home-pick-in|m-row-in)$/;
   const quiet = el => { for (const a of el.getAnimations()) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); };
   // the parts: a spring that rises a touch past its place (never grows past its size: a full-width part a touch wider would widen a phone's page)

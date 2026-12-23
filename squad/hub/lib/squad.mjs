@@ -442,6 +442,7 @@ export class Squad {
   #follow() {
     const now = this.now();
     for (const a of this.list) {
+      if (a.whenOn && this.online(a)) { a.whenOn = false; if (a.stopWanted || a.state === 'stopped') this.start([a.id]); continue; } // chosen while its PC was off
       if (a.moving || a.stopWanted) continue; const h = this.d.hosts[a.host];
       if (now - h.seen > 3 * MIN && ['working', 'idle', 'limit', 'error'].includes(a.state)) {
         const to = this.homes(a).slice(1).find((x) => x.on && x.state !== 'signed-out' && !this.d.hosts[x.pc].rest); if (!to) continue;
@@ -478,6 +479,30 @@ export class Squad {
       this.say('pc', 'runs on another PC now.', a.id);
       if (m.go) this.prompt(a, `You carry on here from another PC; your work is on ${a.branch}. First: git fetch, git status (save anything of yours that is here), then bring your branch to origin/${a.branch}. ${m.item ? `Your item is ${m.item}: read its queue line, docs/tasks/${m.item}.json and your last commits, and finish it. ` : ''}A new file that was never committed stayed on the other PC: if one is missing, write it again. Then carry on with the board.`);
     }
+  }
+  /** Which PCs work and with how many accounts, in one go (4c7). The accounts with most of their week left come first; each runs once per PC. A PC left out rests until it is chosen again. */
+  workOn({ pcs, count }) {
+    const all = Object.keys(this.d.hosts).filter((h) => this.d.hosts[h].can.includes('claude')), login = (a) => /account \d+/i.exec(a.label)?.[0].toLowerCase() ?? a.id, on = (h) => this.now() - this.d.hosts[h].seen < OFFLINE;
+    if (!Array.isArray(pcs) || !pcs.length || new Set(pcs).size !== pcs.length || pcs.some((h) => !all.includes(h))) no('Choose at least one PC.');
+    const by = new Map(); for (const a of this.list) by.set(login(a), [...(by.get(login(a)) ?? []), a]); if (!Number.isInteger(count) || count < 1 || count > by.size) no(`Choose 1 to ${by.size} accounts.`);
+    if (this.list.some((a) => a.moving)) no('An account is moving right now. Try again in a minute.');
+    // where each account can run: a chat that lives on a chosen PC, else one that can move there
+    const plan = new Map(); for (const [k, chats] of by) {
+      const run = chats.filter((a) => pcs.includes(a.host) && a.state !== 'signed-out').map((a) => ({ a, to: a.host })), used = new Set(run.map((r) => r.to));
+      for (const a of chats) if (!pcs.includes(a.host)) { const h = this.homes(a).slice(1).find((x) => x.on && x.state !== 'signed-out' && pcs.includes(x.pc) && !used.has(x.pc)); if (h) { used.add(h.pc); run.push({ a, to: h.pc }); } }
+      plan.set(k, { run, week: Math.max(...chats.map((a) => a.usage?.weekly ?? 0)), awake: run.some((r) => on(r.to)) });
+    }
+    const chosen = [...plan].filter(([, p]) => p.run.length).sort(([, x], [, y]) => y.awake - x.awake || x.week - y.week).slice(0, count), runs = new Map(chosen.flatMap(([, p]) => p.run).map((r) => [r.a.id, r.to])), notes = [];
+    if (!runs.size) no('No account is signed in on those PCs.');
+    for (const h of all) this.d.hosts[h].rest = !pcs.includes(h);
+    this.say('you', `chose where the accounts work: ${pcs.map((h) => this.sizes?.(h)?.name ?? h).join(', ')}, ${chosen.length} account${chosen.length === 1 ? '' : 's'}.`);
+    for (const a of this.list) {
+      const to = runs.get(a.id); a.away = null; a.whenOn = false;
+      if (!to) { if (a.state !== 'signed-out' && !(a.state === 'stopped' && !this.pending(a, 'start', 'takeover', 'prompt'))) this.#halt(a); } else if (to !== a.host) { this.move(a.id, to, 'pc'); a.moving.go = true; } else if (!this.online(a)) a.whenOn = true; else if (a.stopWanted || a.state === 'stopped') this.start([a.id]);
+    }
+    for (const h of pcs) if (!on(h)) notes.push(`${this.sizes?.(h)?.name ?? h} is off: it starts by itself when it is on.`);
+    if (chosen.length < count) notes.push(`Only ${chosen.length} of ${count} accounts are signed in there.`);
+    this.settle(); return { notes };
   }
   /** The owner wants a PC for themself: its accounts move to another PC they are signed in on, or stop. Off again: they come back. */
   rest(host, on) {

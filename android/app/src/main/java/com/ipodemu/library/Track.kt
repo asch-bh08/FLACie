@@ -8,6 +8,8 @@ package com.ipodemu.library
  * waiting on a library scan). */
 enum class TrackSource { LOCAL, IPOD, JELLYFIN, PLEX, NAS, CLOUD }
 
+/** One song. Immutable is said by hand: its worked-out-once names below hide that from Compose, and every song row was built again with its list. */
+@androidx.compose.runtime.Immutable
 data class Track(
     val path: String,
     val title: String,

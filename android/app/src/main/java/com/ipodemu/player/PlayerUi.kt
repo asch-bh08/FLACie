@@ -258,7 +258,6 @@ object PageMenuFor {
     }
 }
 
-@androidx.compose.runtime.Stable
 /** Which song a menu is for (owner, 20 Dec, 3k5: "…"): its row stays lit while the
  *  menu is open, and the menu opens with a card naming it. */
 object HeldSong {
@@ -266,6 +265,9 @@ object HeldSong {
     fun lit(sheetOpen: Boolean, heldPath: String?, path: String): Boolean = sheetOpen && heldPath == path
 }
 
+/** Where the person is and what is open. Stable is said by hand: a few of its fields are plain ones nothing is drawn from, and without the word every page, row and
+ *  card that is given it was built again each time anything above it was (20 to 23 Dec: another class had come between the word and this one, 3g0). */
+@androidx.compose.runtime.Stable
 class PlayerNav {
     val stack = mutableStateListOf<Screen>(Screen.Home)
     /** The song whose menu was opened last (its row is lit while a menu is open: [HeldSong]). */

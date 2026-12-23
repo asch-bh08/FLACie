@@ -15,6 +15,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/** Never changed once made, so a card showing it is built again only for another one. */
+@androidx.compose.runtime.Immutable
 class Group(val name: String, val tracks: List<Track>, val artKey: String?)
 
 class Library(ctx: Context, val art: ArtCache) {

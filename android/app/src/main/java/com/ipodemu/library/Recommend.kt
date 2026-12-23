@@ -1,6 +1,7 @@
 package com.ipodemu.library
 
 /** A generated playlist shown in the modern Player's "For You" shelves. */
+@androidx.compose.runtime.Immutable
 class Mix(val id: String, val title: String, val subtitle: String, val tracks: List<Track>) {
     val artKey: String? get() = tracks.firstNotNullOfOrNull { it.artKey }
 }
@@ -70,6 +71,7 @@ object Recommender {
 }
 
 /** One row on Home: songs or albums. */
+@androidx.compose.runtime.Immutable
 class HomeShelf(val id: String, val title: String, val subtitle: String, val tracks: List<Track> = emptyList(), val albums: List<Group> = emptyList())
 
 /**

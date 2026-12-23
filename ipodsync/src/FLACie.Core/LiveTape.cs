@@ -118,6 +118,13 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
             return new(this, at, lead, onMeta, again: true);
         }
     }
+    readonly List<(string Line, double Began)> lines = [];
+    /// <summary>[line], one of the player's connections, was given this recording from second [began] on.</summary>
+    public void Given(string line, double began) { lock (gate) { lines.RemoveAll(x => x.Line == line); lines.Add((line, began)); if (lines.Count > 60) lines.RemoveAt(0); } }
+    /// <summary>The second of this recording that was heard: [at] seconds into [line], the connection that last gave the listener sound. That is not always the newest
+    /// one: while a line is held several tries wait in it and all arrive at once, and counted from the newest, the place was too far on and nothing was left in hand
+    /// (23 Dec, 5 s of silence at the next drop). Null when that connection had none of this recording.</summary>
+    public double? HeardAt(string line, double at) { lock (gate) { var i = lines.FindLastIndex(x => x.Line == line); return i < 0 ? null : lines[i].Began + Math.Max(0, at); } }
     byte[] Slice(long at, int n)
     {
         var o = new MemoryStream();

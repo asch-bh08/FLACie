@@ -27,8 +27,10 @@ class LiveReconnectTest {
 
     @Test fun the_server_is_told_how_far_the_station_was_heard() {
         val u = "http://h/api/radio/live/ab-1?p=k"
-        assertEquals("$u&at=12.35", com.ipodemu.library.LiveRadio.streamFrom(u, 12_350)); assertEquals(u, com.ipodemu.library.LiveRadio.streamFrom(u, 0))
-        assertEquals("http://station/live", com.ipodemu.library.LiveRadio.streamFrom("http://station/live", 12_350))
+        assertEquals("$u&r=c&at=12.35&of=a", com.ipodemu.library.LiveRadio.streamFrom(u, 12_350, "c", "a")); assertEquals("$u&r=c", com.ipodemu.library.LiveRadio.streamFrom(u, 0, "c", "a"))
+        assertEquals("http://station/live", com.ipodemu.library.LiveRadio.streamFrom("http://station/live", 12_350, "c", "a"))
+        // every connection has a name of its own, also two in the same millisecond: tries made while the line is held arrive together (23 Dec)
+        assertEquals(50, List(50) { StreamSupport.nextLine() }.toSet().size)
     }
 
     @Test fun a_live_station_always_reconnects_and_a_song_never_does() {

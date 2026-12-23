@@ -46,6 +46,15 @@ public class LiveTapeTests
         Assert.Equal("B - Two", on.Heard(0)!.Raw); Assert.Equal(70 - r.Began, on.Heard(0)!.Start!.Value, 1);
     }
     [Fact]
+    public void The_place_is_counted_in_the_connection_that_was_heard_not_in_the_newest()
+    {
+        // heard 40 s of the first; the second and third were tried while the line was held and arrive together
+        var t = Station(60, (0, "A - One")); t.Given("a", 12);
+        Assert.Equal(52, t.HeardAt("a", 40)); using var second = t.Rejoin((_, _) => { }, t.HeardAt("a", 40)!.Value)!; t.Given("b", second.Began);
+        using var third = t.Rejoin((_, _) => { }, t.HeardAt("a", 40)!.Value)!;
+        Assert.InRange(third.Began, 50, 52); Assert.Null(t.HeardAt("another recording's", 40));
+    }
+    [Fact]
     public void A_recording_that_has_ended_is_not_come_back_to() { var t = Station(20, (0, "A - One")); t.Finish(); Assert.Null(t.Rejoin((_, _) => { }, 15)); }
 
     [Fact]

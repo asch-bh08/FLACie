@@ -308,7 +308,7 @@ private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title:
     val p by animateFloatAsState(if (shown) 1f else 0f, if (motion) tween(Moves.EASE_MS, easing = MoveEase) else snap(), label = "bar")
     Box(Modifier.fillMaxWidth().height(FullPage.BAR_H.dp)) {
         // the solid ground slides down from the top edge as it comes in
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -(1f - p) * size.height; alpha = p }.background(sc.bottom.copy(alpha = .96f)))
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -(1f - p) * size.height; alpha = p }.background(sc.bottom))
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (nav.stack.size > 1) IconAction(Glyph.BACK, "Back", { nav.pop() }, size = FullPage.ROUND.dp)
             HeaderWithChip(Modifier.weight(1f), title = true) {

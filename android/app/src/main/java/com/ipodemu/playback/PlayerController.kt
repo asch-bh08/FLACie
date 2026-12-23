@@ -83,7 +83,7 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
             ServerUrl.under(uriStr, plexUrl) -> http.setRequestProperty("X-Plex-Token", prefs.plexToken)
             ServerUrl.under(uriStr, moverUrl) -> http.setRequestProperty("X-Api-Key", prefs.fileMoverApiKey)
         }
-        if (!jellyfin) return http.open(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs).let { if (it == uriStr) dataSpec else dataSpec.buildUpon().setUri(it).build() })
+        if (!jellyfin) return http.open(if (LiveRadio.idOf(uriStr) == null) dataSpec else dataSpec.buildUpon().setUri(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs, StreamSupport.nextLine(), StreamSupport.liveOf)).build())
         return com.ipodemu.library.JellyfinNet.gate.withPermitBlocking(priority, "stream", { e ->
             (e as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         }) { http.open(dataSpec) }
@@ -1968,7 +1968,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (exo.playbackState != Player.STATE_READY && exo.playbackState != Player.STATE_BUFFERING) return
             val now = android.os.SystemClock.elapsedRealtime(); val pos = exo.currentPosition; val came = exo.bufferedPosition
             if (livePosOf != current?.path) { livePosOf = current?.path; livePosMs = 0L; liveHeard = false; liveCame = 0L; liveCameAt = now }
-            if (pos > 500 && exo.playbackState == Player.STATE_READY) { livePosMs = pos; liveHeard = true }
+            if (pos > 500 && exo.playbackState == Player.STATE_READY) { livePosMs = pos; liveHeard = true; StreamSupport.liveOf = StreamSupport.liveLine }
             if (came != liveCame) { liveCame = came; liveCameAt = now }
             if (liveRejoin == null && LiveReconnect.dead(liveHeard, liveCame > 0, now - liveCameAt, came - pos)) liveReconnect("nothing more comes")
         }

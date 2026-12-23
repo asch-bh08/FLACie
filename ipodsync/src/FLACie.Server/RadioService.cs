@@ -158,11 +158,11 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         tapes.TryRemove((user, id, player), out _);
         return null;
     }
-    /// <summary>[player]'s line dropped at second [at] of what it was sent (2c9): on from there in the recording that went on meanwhile; null when there is none.</summary>
-    (LiveTape, LiveTape.Reader)? Rejoin(string user, string id, string player, double at, Action<string, double> say)
+    /// <summary>[player]'s line dropped at second [at] of what its connection [of] was sent (2c9; an older app doesn't say which, then the newest): on from there in the recording that went on meanwhile; null when there is none.</summary>
+    (LiveTape, LiveTape.Reader)? Rejoin(string user, string id, string player, double at, string? of, Action<string, double> say)
     {
         if (player.Length == 0 || !double.IsFinite(at) || !tapes.TryGetValue((user, id, player), out var t) || t.Tape.LeftAt is not null) return null;
-        return t.Tape.Rejoin(say, t.Began + Math.Max(0, at)) is { } r ? (t.Tape, r) : null;
+        return t.Tape.Rejoin(say, of is null ? t.Began + Math.Max(0, at) : t.Tape.HeardAt(of, at) ?? 0) is { } r ? (t.Tape, r) : null;
     }
     /// <summary>[player] leaves the station at [pos] seconds for a song of its own; false when the station can't be kept for it.</summary>
     public bool Leave(UserSession s, string id, string player, double pos)
@@ -557,7 +557,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                     released = f.Tags.Released, composers = f.Tags.Composers, lyricists = f.Tags.Lyricists, producers = f.Tags.Producers, labels = f.Tags.Labels, artists = f.Tags.Artists }) : Results.NoContent());
         app.MapGet("/api/radio/live/{id}/waiting", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : radio.BreakNow(who, id, p ?? "") is { } b ? Results.Json(new { over = b.Over, length = b.Length, waiting = b.Waiting }) : Results.NoContent());
-        app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, double? at, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
+        app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, double? at, string? r, string? of, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) { ctx.Response.StatusCode = 401; return; }
             // only an address the directory gave: this is never a way to fetch any page through the server
@@ -581,7 +581,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 LiveTape? tape = null; LiveTape.Reader? body = null;
                 if (radio.Resume(who.Id, id, player, Say) is { } had) (tape, body) = had;
                 var back = tape is not null; var again = false;
-                if (tape is null && at is { } stopped && radio.Rejoin(who.Id, id, player, stopped, Say) is { } on) { (tape, body) = on; back = again = true; }
+                if (tape is null && at is { } stopped && radio.Rejoin(who.Id, id, player, stopped, of, Say) is { } on) { (tape, body) = on; back = again = true; }
                 if (tape is null)
                 {
                     // a station that takes the call and says nothing is not waited for: the player says so, or tries again
@@ -604,7 +604,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                     // near the live moment, not at the start of the old sound the station hands over (owner, 17 Dec, 1w7)
                     var join = back ? new LiveEdge.Start([], 0, null!, buf) : await LiveEdge.JoinAsync(body!, perSec, ctx.RequestAborted);
                     lock (conn) { dropped = join.Dropped; foreach (var (m, when) in early!) radio.Said(who.Id, id, player, conn, m, when - dropped / perSec); early = null; }
-                    radio.Listening(who.Id, id, player, body!.Began + dropped / perSec);
+                    radio.Listening(who.Id, id, player, body!.Began + dropped / perSec); tape.Given(r is { Length: <= 40 } ? r : "", body!.Began + dropped / perSec);
                     if (join.Sound.Length > 0)
                     {
                         try { await ctx.Response.Body.WriteAsync(join.Sound, ctx.RequestAborted); } catch { endedBy = "the listener"; throw; }

@@ -286,13 +286,13 @@ window.flacie = (() => {
   // was 1 s, then up to 8, all of it silence), telling the server how far the sound had come, which goes on from there; playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
   // [livePos]: the second the last connection that gave sound had reached; [liveCame], [liveCameAt]: how much sound has come, and when more last did
-  let livePos = 0, liveCame = 0, liveCameAt = 0, liveJoined = false;
+  let livePos = 0, liveOf = "", liveCame = 0, liveCameAt = 0, liveJoined = false;
   const LIVE_DEAD = 3000;
   const liveComing = () => {
     if (!isLive(audio.src)) return;
     const b = audio.buffered, end = b.length ? b.end(b.length - 1) : 0;
     if (end !== liveCame) { liveCame = end; liveCameAt = performance.now(); }
-    if (audio.currentTime > 0.5) livePos = audio.currentTime;
+    if (audio.currentTime > 0.5) { livePos = audio.currentTime; liveOf = new URL(audio.src, location.href).searchParams.get("r") ?? ""; }
     if (!liveHolding && livePlayed && audio.currentTime > 3) liveTries = 0;   // it plays: the next drop is taken up at once again
   };
   for (const e of ["progress", "timeupdate", "waiting"]) audio.addEventListener(e, liveComing);
@@ -343,7 +343,7 @@ window.flacie = (() => {
   };
   // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
   audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });
-  const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); return u; };
+  const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
     if (!isLive(src) || liveTimer) return;
@@ -355,7 +355,8 @@ window.flacie = (() => {
       liveComing(); livePlayed = false; liveHoldOff(); liveCame = 0;
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
       // Play after a pause joins it live; a dropped line goes on from where the sound stopped
-      if (why !== "resume" && livePos > 0) u.searchParams.set("at", livePos.toFixed(2));
+      // (at: the second it was heard to; of: the connection that second is counted in, which is not always the last one tried)
+      if (why !== "resume" && livePos > 0) { u.searchParams.set("at", livePos.toFixed(2)); u.searchParams.set("of", liveOf); }
       audio.src = u.toString(); liveConnectAt = performance.now(); liveHold();
     };
     // (not through a timer when it is to happen now: a silent tab in the background gets its timers late)

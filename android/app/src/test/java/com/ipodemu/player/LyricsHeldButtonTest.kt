@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 /** 3z5 (23 Dec): "Lyrics late" held down goes on until it is let go, also when the button gets or loses the focus as the finger comes down (after a key, a headset's button). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w412dp-h915dp")
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)   // asking for keys instead of touch is still marked experimental
 class LyricsHeldButtonTest {
     @get:Rule(order = 0) val screen = BareScreen()
     @get:Rule(order = 1) val rule = createComposeRule()

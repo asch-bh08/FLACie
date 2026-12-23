@@ -65,6 +65,11 @@ object StreamSupport {
     }
     /** How far into its last connection a live station whose line dropped was heard, in ms; 0 to join it as it is now ([PlayerController] sets it). */
     @Volatile var liveAtMs = 0L
+    /** The connection [liveAtMs] is counted in: the last one that gave sound. Tries made while the line is held all arrive at once afterwards, so the newest isn't it. */
+    @Volatile var liveOf = ""
+    /** The newest connection to a live station, and the name of the next one. */
+    @Volatile var liveLine = ""; private set
+    fun nextLine(): String = java.lang.Long.toString(maxOf(System.currentTimeMillis(), (liveLine.toLongOrNull(36) ?: 0L) + 1), 36).also { liveLine = it }
     const val LIVE_AGAIN_US = 4_000_000L
 
     /** A song that is cached when it is a streamed file (not a local file, and not a transcoded HLS stream, whose pieces are one-offs: a song played

@@ -75,6 +75,10 @@ for (const [secs, most] of [[5, 0], [10, 1.5], [20, 11.5]] as const)
 test('the line dies without a word, a new one works (another network)', async () => { test.setTimeout(150_000); within(await listen('line dead', 30, () => line.die()), 1.5); });
 for (const [secs, most] of [[1, 1], [5, 1], [20, 13]] as const)
   test(`the line is cut for ${secs} s and comes back as another`, async () => { test.setTimeout(150_000); within(await listen(`line cut ${secs} s`, secs + 30, () => line.lose(secs)), most); });
+// several tries wait in a held line and arrive together: the place was counted from the newest of them, so nothing was left in hand for the next drop (23 Dec, found on the phone)
+test('the line is held for 20 s, and cut for 5 s a little later', async () => {
+  test.setTimeout(200_000); await listen('line held 20 s', 40, () => line.hold(20)); within(await listen('then cut 5 s', 30, () => line.lose(5)), 1);
+});
 test('FLACie is restarted while listening', async () => {
   test.setTimeout(200_000); let away = 0;
   const r = await listen('FLACie restarted', 60, async () => { const t = Date.now(); await stopWeb(); await sl(4000); await startWeb(); away = (Date.now() - t) / 1000; });

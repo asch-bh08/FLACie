@@ -145,11 +145,11 @@ if (does('narrow')) {
   // (narrower by its density, the screen's own size untouched)
   for (const dp of [360, 320]) {
     const W = 1080, px = W / dp;
-    // out of Now Playing first, with its own Close (Back past the first page left FLACie for the launcher): the emulator died each of the three times the
-    // screen changed under seventeen graphs being drawn (23 Dec); then FLACie brought back if it isn't in front
-    for (let i = 0; i < 3; i++) { const u0 = await dumpSure(); if (!isNp(u0)) break; const c = u0.find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else key('KEYCODE_BACK'); await sleep(1500); }
-    sh(`wm density ${Math.round(px * 160)}`, { quiet: true }); await sleep(4000);
-    if (!(await dumpSure()).some((x) => label(x) === 'Library')) { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(3000); }
+    // FLACie closed whole before the screen changes: GitHub's emulator itself stopped each time the visualisers opened again in a FLACie that had lived through a
+    // new screen size, also on an emulator that had done nothing else (part narrow, 51386312526); after a fresh start they open (part off, the same run)
+    sh(`am force-stop ${PKG}`); await sleep(500); sh(`wm density ${Math.round(px * 160)}`, { quiet: true }); await sleep(4000);
+    sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
+    if (!hideBtn(await dumpSure())) await playSong(0);
     tapNav('Home'); await sleep(2500); snapAt(`w${dp}-home`);
     let u = await dumpSure(); const b = hideBtn(u); check(`${dp}: the bar shows on Home`, !!b);
     if (!b) continue;
@@ -178,7 +178,8 @@ if (does('narrow')) {
     for (let i = 0; i < 4 && !tile(await dumpSure(), 'Loudness'); i++) { sh(`input swipe ${Math.round(W / 2)} 450 ${Math.round(W / 2)} 1250 500`); await sleep(1200); }
     u = await dumpSure(); const loud = tile(u, 'Loudness');
     if (loud) { tapNode(loud); await sleep(2500); snapAt(`w${dp}-loudness`); }
-    check(`${dp}: Loudness opens`, !!loud);
+    else snapAt(`w${dp}-no-loudness`);
+    check(`${dp}: Loudness opens`, !!loud, loud ? '' : u.map(label).filter(Boolean).slice(0, 30).join(' | '));
     if (loud) { key('KEYCODE_BACK'); await sleep(1200); }
   }
   for (let i = 0; i < 3; i++) { const c = (await dumpSure()).find((x) => /Close Now Playing/.test(label(x))); if (!c) break; tapNode(c); await sleep(1500); }

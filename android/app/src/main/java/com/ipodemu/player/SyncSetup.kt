@@ -63,7 +63,7 @@ fun SyncSetupScreen() {
             KitTxt("PC address (e.g. my-pc:5070)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 host, { host = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             GlossPill("Find iPods", {

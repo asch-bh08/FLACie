@@ -1012,7 +1012,7 @@ private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: (
             Txt(if (renaming != null) "Rename playlist" else "New playlist", size = if (shortScreen) 18f else 20f, weight = FontWeight.Bold)
             BasicTextField(
                 text, { text = it }, singleLine = true, cursorBrush = SolidColor(sc.accent),
-                textStyle = TextStyle(color = sc.onBg, fontSize = 18.sp),
+                textStyle = TextStyle(fontFamily = DesignFonts.sans, color = sc.onBg, fontSize = 18.sp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (text.isNotBlank()) { onDone(text.trim()); onDismiss() } }),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(if (shortScreen) 10.dp else 14.dp),
@@ -1061,6 +1061,12 @@ fun CoverColouredIf(on: Boolean, art: String?, content: @Composable () -> Unit) 
  *  and never lower than six tenths of the page, so its foot round the player bar is always the plain dark (3c5). Pure, unit-tested. */
 object HomeBackdrop {
     fun darkAt(widthPx: Float, heightPx: Float, density: Float): Float = minOf(128f * density + widthPx / 2f, heightPx * .6f)
+}
+
+/** Whether Home has its top (the half circle or the big cover) and, under it, the random picks. One rule for both: a new account's big cover is
+ *  the first of those picks, so with the top and no picks it had nothing to show (3r4). Pure, unit-tested. */
+object HomeTopShown {
+    fun on(quickPicks: Boolean, playlists: Boolean, shelves: Boolean): Boolean = quickPicks || playlists || shelves
 }
 
 @Composable
@@ -1232,7 +1238,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
             val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
-            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
+            if (modern && mood == null && HomeTopShown.on(qp != null, lists.isNotEmpty(), shelves.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
                 KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
                 val songsOf = remember(libRev) { lib.songs() }
@@ -1256,7 +1262,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 Box(Modifier.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
-            if (modern && mood == null && (qp != null || lists.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
+            if (modern && mood == null && HomeTopShown.on(qp != null, lists.isNotEmpty(), shelves.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
                 val seen = homeList.layoutInfo.visibleItemsInfo
                 val at = seen.firstOrNull { it.key == "infinity" }?.index ?: seen.firstNotNullOfOrNull { HomePicks.dialIndex(it.key, it.index) }
                 if (at != null) homeScope.launch { homeList.animateScrollToItem(at) }

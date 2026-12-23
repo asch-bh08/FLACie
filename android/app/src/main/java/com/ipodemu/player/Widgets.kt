@@ -934,7 +934,7 @@ fun Color.mix(other: Color, t: Float) = Color(
 @Composable
 fun SetupTextField(
     value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = true,
-    cursorBrush: Brush = SolidColor(Color.White), textStyle: TextStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+    cursorBrush: Brush = SolidColor(Color.White), textStyle: TextStyle = TextStyle(fontFamily = LocalStyle.current.font, color = Color.White, fontSize = 16.sp),
     secret: Boolean = false, last: Boolean = false,
 ) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current

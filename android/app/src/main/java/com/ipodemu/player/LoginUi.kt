@@ -314,7 +314,7 @@ private fun SiField(label: String, value: String, onChange: (String) -> Unit, hi
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         KitTxt(label, KitStyle.SMALL, ipod = 15f, color = SiDim, maxLines = 2)
-        BasicTextField(value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label }, singleLine = true, cursorBrush = SolidColor(SiAccent), textStyle = TextStyle(color = SiInk, fontSize = 17.sp),
+        BasicTextField(value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label }, singleLine = true, cursorBrush = SolidColor(SiAccent), textStyle = TextStyle(fontFamily = DesignFonts.sans, color = SiInk, fontSize = 17.sp),
             keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrect = false, imeAction = if (last) ImeAction.Go else ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }, onGo = { focus.clearFocus(); onDone() }),
             visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,

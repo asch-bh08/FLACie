@@ -228,7 +228,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     Box(Modifier.weight(1f)) {
                         if (find.isEmpty()) RText("Find a station or make a mix", color = sc.onBgDim, size = 15f, maxLines = 2)
                         BasicTextField(find, { find = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Find a station or make one" }, singleLine = true,
-                            textStyle = TextStyle(color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent),
+                            textStyle = TextStyle(fontFamily = LocalStyle.current.font, color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = {
                                 val l = live
                                 if (l != null && l.isNotEmpty()) playStation(l, l[0]) else if (find.isNotBlank()) nav.push(Screen.RadioStation(find.trim()))
@@ -467,4 +467,4 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
 
 @Composable
 private fun RText(text: String, modifier: Modifier = Modifier, color: Color, size: Float, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1) =
-    androidx.compose.foundation.text.BasicText(text, modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight), maxLines = maxLines)
+    androidx.compose.foundation.text.BasicText(text, modifier, style = TextStyle(fontFamily = LocalStyle.current.font, color = color, fontSize = size.sp, fontWeight = weight), maxLines = maxLines)

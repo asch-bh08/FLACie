@@ -172,7 +172,7 @@ internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float 
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = "DAB radio, ${LiveRadio.stationName(t)}" }, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size((size * .62f).dp).alpha(dot.value).clip(CircleShape).background(LiveRed))
-        androidx.compose.foundation.text.BasicText("DAB RADIO · " + LiveRadio.stationName(t), style = TextStyle(color = LiveRed, fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = .06.sp),
+        androidx.compose.foundation.text.BasicText("DAB RADIO · " + LiveRadio.stationName(t), style = TextStyle(fontFamily = LocalStyle.current.font, color = LiveRed, fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = .06.sp),
             maxLines = 2)
     }
 }
@@ -181,7 +181,7 @@ internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float 
 @Composable
 internal fun LiveTag(modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(6.dp)).background(LiveRed).padding(horizontal = 8.dp, vertical = 3.dp)) {
-        androidx.compose.foundation.text.BasicText("LIVE", style = TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
+        androidx.compose.foundation.text.BasicText("LIVE", style = TextStyle(fontFamily = LocalStyle.current.font, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
     }
 }
 
@@ -190,8 +190,8 @@ internal fun LiveTag(modifier: Modifier = Modifier) {
 @Composable
 internal fun LiveTimeNote(color: Color, modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = "DAB radio, on air now" }, verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.foundation.text.BasicText("● LIVE", style = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
+        androidx.compose.foundation.text.BasicText("● LIVE", style = TextStyle(fontFamily = LocalStyle.current.font, color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
         Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color.copy(alpha = .55f)))
-        androidx.compose.foundation.text.BasicText("on air", style = TextStyle(color = color.copy(alpha = .8f), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+        androidx.compose.foundation.text.BasicText("on air", style = TextStyle(fontFamily = LocalStyle.current.font, color = color.copy(alpha = .8f), fontSize = 13.sp, fontWeight = FontWeight.Medium))
     }
 }

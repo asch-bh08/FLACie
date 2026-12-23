@@ -101,6 +101,19 @@ class HomeTopTest {
         assertEquals(listOf(11), HomeTop.firstTwo(12, 11)); assertEquals(listOf(0), HomeTop.firstTwo(1, 0)); assertEquals(emptyList<Int>(), HomeTop.firstTwo(0, 0))
     }
 
+    /** Beside the half circle on a wide screen (4e8): as many as fit from the one a tap starts, and from earlier where the list ends sooner. */
+    @Test fun moreSongsBesideTheHalfCircle() {
+        assertEquals((0..5).toList(), HomeTop.firstOf(12, 0, 6)); assertEquals((3..8).toList(), HomeTop.firstOf(12, 3, 6))
+        assertEquals((6..11).toList(), HomeTop.firstOf(12, 10, 6)); assertEquals(listOf(0, 1, 2), HomeTop.firstOf(3, 2, 6)); assertEquals(emptyList<Int>(), HomeTop.firstOf(0, 0, 6))
+    }
+
+    @Test fun playNextAddsTheSongOrTheWholeList() {
+        val l = (1..3).map { t(it) }
+        fun tile(key: String, start: String? = null) = HomeTop.Tile(key, "k", "t", "", null, { l }, start = start)
+        assertEquals(listOf(l[1]), HomeTop.playsNext(tile("song:" + l[1].path, l[1].path), l)); assertEquals(listOf(l[2]), HomeTop.playsNext(tile(l[2].path), l))
+        assertEquals(l, HomeTop.playsNext(tile("pl:7"), l)); assertEquals(emptyList<Any>(), HomeTop.playsNext(tile("pl:7"), emptyList()))
+    }
+
     @Test fun thePicksGetRoomForBigLettersButStayARow() {
         assertEquals(84f, HomeTop.pickWidth(1f), .01f); assertEquals(84f, HomeTop.pickWidth(.85f), .01f); assertEquals(117.6f, HomeTop.pickWidth(2f), .01f)
     }

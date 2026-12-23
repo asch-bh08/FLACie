@@ -15,6 +15,8 @@ const MOCK = `http://127.0.0.1:${PORT}`, mock = spawn('node', [path.join(here, '
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1`);
+/** Three parts, each on an emulator of its own at the same time: --only app (what is set on an iPod is the app's), hands (words, wheel, touch), fits (looks, offline, sizes). Without it all of them. */
+const ONLY = arg('only', ''), part = (n) => !ONLY || ONLY.split(',').includes(n); if (ONLY.split(',').some((x) => !['', 'app', 'hands', 'fits'].includes(x))) { console.log('FAIL --only takes app, hands or fits'); process.exit(1); }
 const results = [], check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? `  (${String(info).slice(0, 260)})` : ''}`); };
 const PUT = ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0', 'svc wifi enable', 'svc data enable']; process.on('exit', () => { for (const c of PUT) sh(c, { quiet: true }); });
 const done = () => { const f = results.filter((r) => !r).length; console.log(`retro: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
@@ -77,12 +79,15 @@ if (!await attach()) { check('the Retro page can be asked', false, 'no debugging
 await cmd('Performance.enable'); check('an iPod is there', await until(`${q('ipod')}`, 90_000), `${((Date.now() - t0) / 1000).toFixed(1)} s after the tap`); S('opened');
 
 try {
+  if (part('fits')) {
   for (const [m, has] of [['ipod4', /^Settings/], ['video5', /^Extras/], ['classic6', /^Music/], ['nano4', /^Music/]]) {
     check(`${m} opens on its own menu`, await model(m) && (await rows()).some((x) => has.test(x)), (await rows()).join(' | ')); check(`${m}: whole on the screen`, await outside() === '', await outside()); S(m);
   }
   // the menus of 2005 run across the whole screen, those of 2007 across half of it with a cover beside them
   { const w = async (m) => { await model(m); await home(); const l = await js(`return ${q('ipod-list')}.getBoundingClientRect().width / ${q('ipod-lcd')}.getBoundingClientRect().width`); return [+l.toFixed(2), !!await box('ipod-pane')]; };
     const a = await w('video5'), b = await w('classic6'); check('2005: menus as wide as the screen; 2007: half of it, a cover beside them', a[0] > .9 && !a[1] && Math.abs(b[0] - .5) < .06 && b[1], `${a} and ${b}`); }
+  }
+  if (part('app')) {
   await model('classic6');
   await home(); await open('Settings', 'EQ', 'Rock'); await sleep(500); check("the EQ picked on the iPod is the app's", await app('eq') === '5,2,-2,2,5' && await ticked() === 'Rock', `${await app('eq')} ${await ticked()}`);
   await app('eq', '8,3,0,0,0'); await sleep(400); await home(); await open('Settings'); check('an EQ set in the app shows on the iPod', (await js(`return ${ALL}.map((r) => r.textContent).join('|')`)).includes('Bass boost')); await app('eq', '0,0,0,0,0');
@@ -92,6 +97,9 @@ try {
   for (let i = 0; i < 6 && !await js(`return !!${q('ipod-rating')}`); i++) await press('Enter', 600);
   for (let i = 0; i < 5; i++) await press('ArrowUp', 120); for (let i = 0; i < 4; i++) await press('ArrowDown', 200);
   await sleep(700); st = JSON.parse(await app('state')); const stars = JSON.parse(await app('lists')).stars ?? []; check("stars given on the iPod are the app's", stars.some((x) => x.p === st.p && x.r === 4), `${st.p?.slice(-40)} in ${JSON.stringify(stars).slice(0, 200)}`); S('stars');
+  }
+  if (part('hands')) {
+  await model('classic6'); await home(); await open('Music', 'Songs'); await toSong(); await press('Enter', 2500); check('a song picked with the middle button plays', await until(`JSON.parse(window.flacieAndroid.call('state', '')).pl`, 15_000));
   // the words of the song that plays, by the middle button; a name too long for the screen scrolls inside it
   { let w = ''; for (let i = 0; i < 14 && !w; i++) { await press('Enter', 900); w = await js(`return ${q('ipod-lyrics')}?.textContent.trim() ?? ''`); } check('the lyrics are on the iPod', w.length > 10, w.slice(0, 60)); S('lyrics'); await press('Escape', 600); }
   { await home(); const m = await js(`const e = document.querySelector('[data-testid=ipod-row].sel .lcd-label'); e.textContent = 'A Remarkably Long Song Title That Never Fits On An iPod Screen'; await new Promise((r) => setTimeout(r, 1500));
@@ -102,12 +110,16 @@ try {
     const b = await box('ipod-wheel'); await finger(turn(b, 0, 2160, 60)); await sleep(500); const fast = await js('const r = [seen.length, big.join("")]; window.seen = []; return r'); S('spun');
     check('a fast spin runs by letters', fast[0] > 5 && /^[A-Z#]+$/.test(fast[1]), fast); await sleep(1500);
     await js('window.seen = []'); await finger(turn(b, 180, 90, 24), 60); await sleep(500); const slow = await js('return seen'); check('a slow turn goes row by row', slow.length >= 2 && slow.length <= 12, slow.slice(0, 5).join(' | ')); }
-  await home(); await open('Music', 'Songs'); await toSong(); const c = await js(`const r = ${q('ipod-center')}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
+  }
+  if (part('app')) {
+  await model('classic6'); await home(); await open('Music', 'Songs'); await toSong(); const c = await js(`const r = ${q('ipod-center')}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
   await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c[0], y: c[1] }] }); await sleep(1300); await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700);
   if ((await rows()).some((x) => /^Add to On-The-Go/.test(x))) await open('Add to On-The-Go'); await sleep(800); check("a song held on the iPod is on the app's On-The-Go playlist", (JSON.parse(await app('lists')).pl ?? []).some((p) => p.n === 'On-The-Go' && p.p.length === 1), JSON.stringify(JSON.parse(await app('lists')).pl).slice(0, 160));
   await model('classic6'); await home(); await open('Music', 'Playlists', 'Recently played'); check("the last played songs are the app's", (await rows()).length > 0 && !/^(No|Empty)/i.test((await rows())[0]), (await rows()).slice(0, 3).join(' | ')); S('played');
 
-  await home(); await open('Music', 'Songs'); const w0 = await work(); for (let i = 0; i < 40; i++) await press('ArrowDown', 20); await sleep(500); const each = (await work() - w0) / 40; check('a step of the wheel is light', each < 50, `${each.toFixed(1)} ms of work a step on this emulator`);
+  }
+  if (part('hands')) {
+  await model('classic6'); await home(); await open('Music', 'Songs'); const w0 = await work(); for (let i = 0; i < 40; i++) await press('ArrowDown', 20); await sleep(500); const each = (await work() - w0) / 40; check('a step of the wheel is light', each < 50, `${each.toFixed(1)} ms of work a step on this emulator`);
 
   // the touch iPods: the letters go where they are pressed
   check('touch1 opens on its home screen', await model('touch1', true)); S('touch1'); check('touch1: whole on the screen', await outside() === '', await outside());
@@ -119,6 +131,8 @@ try {
     await pressIn('ios-vol', .5, .5); await sleep(900); const v = await js(`return parseFloat(${q('ios-vol')}.querySelector('u').style.left)`); check('touch1: the volume pressed in the middle is half', Math.abs(v - 50) < 4, `${v}, the app ${await app('volume')}`);
     if (!await box('ios-scrub')) { await pressIn('ios-np-art', .4, .5); await sleep(1200); } await pressIn('ios-scrub', .5, .5); await sleep(1500); const p = JSON.parse(await app('state')), far = p.pos / p.dur; check('touch1: the song bar pressed in the middle is halfway', far > .45 && far < .58, far.toFixed(2)); S('touch1-now'); }
 
+  }
+  if (part('fits')) {
   // offline: the library, the words and the settings are the phone's own
   sh('svc wifi disable', { quiet: true }); sh('svc data disable', { quiet: true }); await sleep(2500);
   check('offline: the iPod still opens', await model('classic6')); await home(); await open('Music', 'Songs'); check('offline: the songs are there', (await rows()).length > 3, (await rows()).length); S('offline'); sh('svc wifi enable', { quiet: true }); sh('svc data enable', { quiet: true }); await sleep(3000);
@@ -127,6 +141,7 @@ try {
     sh(`wm size ${size}`); sh(`wm density ${density}`); sh(`settings put system font_scale ${font}`); await sleep(6000);
     if (!await until(`${q('ipod')}`, 5000).catch(() => false)) await attach();
     for (const m of ['classic6', 'ipod4']) { check(`${name}, ${m}: opens`, await model(m)); check(`${name}, ${m}: whole on the screen`, await outside() === '', await outside()); S(`${name.split(',')[0]}-${m}`); }
+  }
   }
 } catch (e) { check('the walk came to its end', false, e.message); S('stopped'); }
 done();

@@ -1,0 +1,41 @@
+package com.ipodemu.player
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** 4d7 (23 Dec): the song menu's last row, the way to everything else, is in sight as the menu opens: also at big text on the smallest phone, and on its side. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SheetMoreInSightTest {
+    @get:Rule(order = 0) val screen = BareScreen()
+    @get:Rule(order = 1) val rule = createComposeRule()
+
+    private val names = listOf("Play next", "Add to queue", "Like", "Add to playlist", "Go to artist", "Go to album", "Share")
+    private fun open(text: Float) {
+        val spec = SheetSpec("A song with a rather long name (Live at the Theatre)", "Somebody", names.map { SheetItem(it, Glyph.NOTE) { } }, art = "")
+        spec.more = SheetItem("More for this song", Glyph.MORE, detail = "Save, radio, rate, the DJ, info") { }
+        rule.setContent { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, text)) { Sheet(spec, {}, plainSheetColours()) } }
+        rule.waitForIdle()
+        val foot = rule.onRoot().getUnclippedBoundsInRoot().bottom
+        val more = rule.onNodeWithText("More for this song").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("ends at ${more.bottom}, the screen at $foot", more.bottom <= foot)
+        for (n in names) assertTrue("$n is over More", rule.onNodeWithText(n).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot().bottom <= more.top)
+    }
+
+    @Config(qualifiers = "w412dp-h915dp") @Test fun aUsualPhone() = open(1f)
+    @Config(qualifiers = "w320dp-h640dp") @Test fun theSmallestPhoneWithBigText() = open(1.3f)
+    @Config(qualifiers = "w915dp-h412dp-land") @Test fun onItsSide() = open(1f)
+}

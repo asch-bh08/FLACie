@@ -84,6 +84,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
@@ -560,12 +561,13 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     // through the middle of one (owner, 1 Dec: "…"); once the person moves the sheet it is theirs
     private val headPx = with(density) { 28.dp.toPx() }
     // (and the phone's own bar at the foot: the last row stood half behind it, 23 Dec)
-    private val gapPx = with(density) { 6.dp.toPx() } + footPx
+    private val airPx = with(density) { 6.dp.toPx() }
+    private var restPx = footPx
     private var moved = false
     private val ends = HashMap<Int, Float>()
     private fun fit() {
         if (moved) return
-        cap = openingCap(ends.values, headPx, gapPx, halfPx) ?: return
+        cap = openingCap(ends.values, headPx, airPx + restPx, halfPx) ?: return
     }
     companion object {
         /** How tall a menu opens: down to the foot of the last row that fits whole in [halfPx] (so no row is cut in half), plus a small gap.
@@ -582,6 +584,8 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
         val end = c.positionInParent().y + c.size.height
         if (ends[key] != end) { ends[key] = end; fit() }
     }
+    /** On what stands still under the scrolling rows (with the phone's own bar in it): the rows get what it leaves. */
+    val foot: Modifier = Modifier.onSizeChanged { if (restPx != it.height.toFloat()) { restPx = it.height.toFloat(); fit() } }
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
             val dy = available.y
@@ -702,7 +706,8 @@ fun Sheet(
                 }
                 // the title and the subtitle scroll with the rows (a long subtitle was cut, and on a phone on its side at big text a fixed header
                 // left the rows no room)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
+                val rows = rememberScrollState()
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rows).then(if (s.more != null) Modifier.padding(bottom = 6.dp) else Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp))) {
                     if (s.bare) Box(Modifier.height(8.dp))
                     else if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
@@ -776,7 +781,12 @@ fun Sheet(
                         }
                     }
                     if (s.bar.isNotEmpty()) SheetBar(s.bar, colours, rise.row(s.items.size).cascadeIn(s.items.size + 2, s), onPick)
-                    s.more?.let { m -> SheetMore(m, colours, rise.row(s.items.size + 1).cascadeIn(s.items.size + 3, s)) { onPick(m) } }
+                }
+                // the way to the rest stands still under the rows: at big text on a small phone it was below the edge, with nothing to say so (4d7). A line where rows go on under it
+                s.more?.let { m ->
+                    Column(rise.foot.fillMaxWidth().drawBehind { if (rows.canScrollForward) drawRect(colours.line, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 6.dp)) {
+                        SheetMore(m, colours, Modifier.cascadeIn(s.items.size + 3, s)) { onPick(m) }
+                    }
                 }
             }
         }

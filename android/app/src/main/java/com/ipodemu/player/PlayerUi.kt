@@ -2550,7 +2550,7 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // on its side the cover leaves Download on the first screen (DetailFit); the whole title, up to three lines
                     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-                    RemoteArtImage(s.artUrl, Modifier.fillMaxWidth(.8f).widthIn(max = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), 340f).dp).aspectRatio(1f), corner = 18.dp)
+                    RemoteArtImage(s.artUrl, Modifier.cappedWidth(.8f, DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), 340f).dp).aspectRatio(1f), corner = 18.dp)
                     KitTxt(s.title, KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(top = 12.dp), color = sc.onBg, weight = FontWeight.Bold, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
                     KitTxt(s.artist, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
                     val facts = listOfNotNull(s.album.ifBlank { null }, year.ifBlank { null }, if (s.durationMs > 0) "%d:%02d".format(s.durationMs / 60000, s.durationMs / 1000 % 60) else null)
@@ -2602,7 +2602,7 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
             item(key = "head") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-                    RemoteArtImage(a.artUrl, Modifier.fillMaxWidth(.8f).widthIn(max = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), 340f).dp).aspectRatio(1f), corner = 18.dp)
+                    RemoteArtImage(a.artUrl, Modifier.cappedWidth(.8f, DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), 340f).dp).aspectRatio(1f), corner = 18.dp)
                     KitTxt(a.cleanTitle, KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(top = 12.dp), color = sc.onBg, weight = FontWeight.Bold, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
                     KitTxt(a.artist, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
                     val n = tracks?.size?.takeIf { it > 0 } ?: a.trackCount
@@ -2714,13 +2714,13 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
-        if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.62f).widthIn(max = (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
+        if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.62f, (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
         // Liked songs has the heart for a cover, never other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0; the web's .liked-cover)
-        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp)).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
+        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp)).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
             GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f), Color(DesignColour.readableOn(LocalScheme.current.accent.toArgb())))
         }
         // the cover tapped on a card flies onto this one (pick 2B)
-        else ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
+        else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 3)
             // an album's artist opens the artist page, as the web's link under the title (parity list 1j)

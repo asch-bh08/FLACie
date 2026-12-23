@@ -212,6 +212,8 @@ export class Account {
     if (this.saving) return; this.saving = true; this.queue = [];
     this.st.usage.resetsAt ??= iso(this.now() + 3600000);   // unknown: look again in an hour
     if (Date.parse(this.st.usage.resetsAt) <= this.now()) this.st.usage.resetsAt = iso(this.now() + 3600000);
+    // the week's limit: the owner can reset it any time, so look again every hour, not only on the day it says (4c3)
+    if (Date.parse(this.st.usage.resetsAt) > this.now() + 6 * 3600000) this.st.usage.resetsAt = iso(this.now() + 3600000);
     await this.kill(); this.say(`hit its limit, resets ${this.st.usage.resetsAt.slice(11, 16)} UTC`);
     await this.saveWork('at its limit').catch(e => this.say(e.message));
     this.saving = false; this.st.state = 'limit'; this.save();   // reported only now, so the next account finds the work pushed
@@ -278,6 +280,7 @@ export class Runner {
     if (c.type === 'start') return { ok: await a.start() };
     if (c.type === 'stop') { await a.stop(c.standby === true); return { ok: true }; }
     if (c.type === 'nudge' && !a.busy && a.st.wanted && a.ahead()) { a.short = 0; return { ok: true, out: 'pacing its week: carries on by itself' }; }
+    if (c.type === 'reset') { if (a.st.state === 'limit') { a.st.usage.resetsAt = iso(0); a.st.wanted = true; a.save(); await a.tick(); } return { ok: true }; }   // the owner reset the limit: go on now
     if (c.type === 'prompt' || c.type === 'nudge') { if (!c.text) return { ok: false, out: 'empty' }; return { ok: await a.start(await this.ownerPics(String(c.text), a)) }; }
     if (c.type === 'takeover') {
       if (!/^[\w-]{1,20}$/.test(c.from) || !/^[\w-]{0,12}$/.test(c.item ?? '') || !/^squad\/[\w-]{1,30}$/.test(c.branch)) return { ok: false, out: 'bad takeover' };

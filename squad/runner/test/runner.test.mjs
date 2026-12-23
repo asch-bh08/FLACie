@@ -155,3 +155,9 @@ test('the daily time check is asked for once a day, only where the config says s
   cfg.accounts[0].daily = true; const a = mk(cfg, { now: () => now }); assert.match(a.timeCheck(), /save-time\/SKILL\.md/); assert.equal(a.timeCheck(), ''); now += 21 * 36e5; assert.equal(a.timeCheck(), ''); now += 2 * 36e5; assert.match(a.timeCheck(), /due/);
   assert.equal(a.behind(), ''); a.work = { behind: 3 }; assert.equal(a.behind(), ''); a.work = { behind: 40 }; assert.match(a.behind(), /40 commits behind/);
 });
+test('a limit the owner resets early is noticed: the week is looked at again every hour, and "reset" goes on at once', async () => {
+  const { cfg } = setup(); const a = mk(cfg, { now: () => 1e12 }); a.kill = async () => { a.child = null; }; a.saveWork = async () => true;
+  a.st.usage = { fiveHour: 50, weekly: 100, resetsAt: new Date(1e12 + 4 * 86400000).toISOString() }; await a.hitLimit(); assert.equal(Date.parse(a.st.usage.resetsAt), 1e12 + 3600000);
+  const r = new Runner(cfg), b = r.accounts.get('a1'), said = []; b.checkLogin = async () => true; b.prompt = t => said.push(t); Object.assign(b.st, { state: 'limit', wanted: true, item: null, later: ['the new Home'] }); b.st.usage.resetsAt = new Date(Date.now() + 7200000).toISOString();
+  await b.tick(); assert.equal(said.length, 0); assert.equal((await r.command({ type: 'reset', account: 'a1' })).ok, true); assert.match(said[0], /the new Home/); assert.notEqual(b.st.state, 'limit');
+});

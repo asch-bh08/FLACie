@@ -53,11 +53,16 @@ try {
   Set-Location $Dir
   [Environment]::CurrentDirectory = (Resolve-Path $Dir).Path  # cmd.exe starts in the process's folder, which Set-Location doesn't move
   Write-Host "$tag start: $Cmd  (in $Dir) at $(Get-Date -Format s)"
+  # a build takes what the others leave (23 Dec 2026): at the chats' own priority every small command stood in line behind the compiler, 0.7 to 1.1 s
+  # and at worst 6.7 s each instead of 0.2. Never for an emulator or browser tests: their timing counts.
+  $build = $Cmd -match 'gradle|dotnet (build|publish)' -and $Cmd -notmatch 'run-android|emulator|-android\.mjs|playwright|ship-'
+  if ($build) { $me = [Diagnostics.Process]::GetCurrentProcess(); $was = $me.PriorityClass; $me.PriorityClass = 'Idle' }
   & cmd.exe /c $Cmd
   $code = $LASTEXITCODE
   Write-Host "$tag end: exit $code at $(Get-Date -Format s)"
   exit $code
 } finally {
+  if ($build) { $me.PriorityClass = $was }
   foreach ($m in $held) { try { $m.ReleaseMutex() } catch {} }
   foreach ($m in $all) { $m.Dispose() }
 }

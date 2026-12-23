@@ -554,7 +554,7 @@ else
     static Track? SongOf(Sel m, IReadOnlyList<Track> l) => l.FirstOrDefault(t => m.Key == t.Path || m.Key.EndsWith(":" + t.Path, StringComparison.Ordinal));
     RenderFragment NowUnder(Track t) => @<div class="htri-acts under" role="group" aria-label="Buttons for the song that is on">
         @{ var inPlayer = Player.Current is not null; }
-        <button type="button" class="ocap-act htri-shuf @(Player.Shuffle ? "on" : "")" aria-pressed="@(Player.Shuffle ? "true" : "false")" @onclick="() => { Player.PressShuffle(); }" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+        @if (!LiveRadio.IsLive(t)) { <button type="button" class="ocap-act htri-shuf @(Player.Shuffle ? "on" : "")" aria-pressed="@(Player.Shuffle ? "true" : "false")" @onclick="() => { Player.PressShuffle(); }" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button> }
         @if (inPlayer) { <button type="button" class="ocap-act" @onclick="() => Player.Prev()" title="Previous song"><Icon Name="prev" Size="18" /><span>Previous</span></button> }
         <button type="button" class="ocap-act primary" @onclick="() => CarryOn(t)" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="24" /><span>@(Player.Playing ? "Pause" : "Play")</span></button>
         @if (inPlayer)

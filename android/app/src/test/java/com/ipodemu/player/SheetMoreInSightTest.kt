@@ -9,11 +9,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import com.ipodemu.App
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** 4d7 (23 Dec): the song menu's last row, the way to everything else, is in sight as the menu opens: also at big text on the smallest phone, and on its side. */
@@ -27,7 +29,8 @@ class SheetMoreInSightTest {
     private fun open(text: Float, all: Boolean = false) {
         val spec = SheetSpec("A song with a rather long name (Live at the Theatre)", "Somebody", names.map { SheetItem(it, Glyph.NOTE) { } }, art = "")
         spec.more = SheetItem("More for this song", Glyph.MORE, detail = "Save, radio, rate, the DJ, info") { }
-        rule.setContent { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, text)) { Sheet(spec, {}, plainSheetColours()) } }
+        // (the song's cover asks for the app, which the real screen always has; without it all three stopped before they measured anything, 23 Dec)
+        rule.setContent { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, text), LocalApp provides RuntimeEnvironment.getApplication() as App) { Sheet(spec, {}, plainSheetColours()) } }
         rule.waitForIdle()
         val foot = rule.onRoot().getUnclippedBoundsInRoot().bottom
         val more = rule.onNodeWithText("More for this song").assertIsDisplayed().getUnclippedBoundsInRoot()

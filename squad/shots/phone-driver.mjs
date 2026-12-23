@@ -95,7 +95,8 @@ await sleep(6000);
 // (the page's foot reached: the thing can stand lower than [maxY] there, down to the playing bar or the tabs. On a 390 dp screen Songs did, 23 Dec)
 const roomAbove = () => { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), low = u.filter((x) => x.cy > h * .75 && /^(Library|Explore|Home|Hide player|Pause|Play)$/.test(label(x))).map((x) => x.y1); return Math.min(h, ...low) - 40; };
 const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
-  for (let i = 0; i < 6; i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh('input swipe 540 1600 540 900 400'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
+  // (down the page and then back up: a page that filled in late was swiped past what was looked for, and it stood just above the line, 23 Dec)
+  for (let i = 0; i < (scroll ? 14 : 6); i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh(i < 6 ? 'input swipe 540 1600 540 900 400' : 'input swipe 540 900 540 1400 500'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); fail(String(re));
 };
 // The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.

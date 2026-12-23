@@ -2394,6 +2394,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (!fullPage && LocalStyle.current.modern && DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat()) && FullPage.roomy(cfgD.screenWidthDp.toFloat()))
             CoverBand(bandCovers(d.kind, art, tracks, listLook), FullPage.bandHeight(cfgD.screenHeightDp.toFloat()).dp) { 0 }
+        // Liked songs: the big cover behind both columns (4e0), and behind the bar: drawn under it, it began with an edge and cut the account's circle in half (23 Dec)
+        if (!fullPage && d.kind == DetailKind.FAVORITES && look != null && tracks.isNotEmpty() && DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat())) PageCover(art, Color(look.colours.main)) { 0 }
         Column(Modifier.fillMaxSize()) {
         if (!fullPage) TopBar(if (heroPage) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) {
@@ -2420,7 +2422,6 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             if (fullPage) {
                 DetailFullPage(d.kind, art, title, subtitle, info, tracks, nav, snap, userId, kindLabel, djKey, entrance, listLook, missing, missingBefore, recs, rows, userSongs.second.size)
             } else if (wide) {
-                if (d.kind == DetailKind.FAVORITES && look != null) PageCover(art, Color(look.colours.main)) { 0 }   // the room is there: the big cover behind both columns (4e0)
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(DetailFit.sideWidth(this@BoxWithConstraints.maxWidth.value, FullPage.big(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat())).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)

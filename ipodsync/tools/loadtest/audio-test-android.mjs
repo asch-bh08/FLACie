@@ -25,10 +25,11 @@ const tap = async (re, ms = 15000) => tapNode(at(await until(`tap ${re}`, re, ms
 
 // (the shared sign-in, which copes with a slow machine)
 try { await signIn(`http://10.0.2.2:${PORT}`); } catch (e) { fail(e.message); }
-await tap(/^Settings$/, 60000); await tap(/^About/);
-await sleep(1200);
-for (let i = 0; i < 12 && !at(dump() || [], /^Audio test/); i++) sh('input swipe 540 900 540 1500 250');   // up from the end of Settings
-await tap(/^Audio test/);
+await tap(/^Settings$/, 60000);
+// its own row in the list of sections at the top of Settings, under About (3r8). It was sought from About, at the page's end: more settings than twelve swipes now
+const testRow = (u) => u.find((x) => /^Audio test/.test(label(x)) && x.cy > 300 && x.cy < 2000);   // whole on the screen, not behind the tabs
+let row; for (let i = 0; i < 6 && !row; i++) { const u = await waitUi(testRow, i ? 2000 : 10000, 400); if (u) row = testRow(u); else { sh('input swipe 540 1500 540 1100 400'); await sleep(800); } }
+if (!row) fail('Audio test in Settings'); tapNode(row); console.log('ok: Audio test in Settings');
 
 await until('the empty report', /Nothing tested yet/); shot(path.join(SHOTS, 'audio-report.png'));
 const LEFT = /^Left$/, sheet = /Which ear is it in\?/;

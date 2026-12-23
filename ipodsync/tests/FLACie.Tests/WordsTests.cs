@@ -34,6 +34,8 @@ public class WordsTests
 
     static readonly (string Name, Regex Re)[] Rules =
     [
+        // DAB radio: real stations. Live stations: FLACie's own, from the library. Mixes: endless, one person's (3w4)
+        ("real radio is DAB radio, an endless one is a mix", new("No live stations called|Live stations you saved|Making the station|^No station for")),
         ("three dots (use the one … character)", new(@"\.\.\.")),
         ("straight double quotes (use curly “ ”)", new("\\\\\"|&quot;|\"")),
         ("Favorite (user text says Favourites)", new(@"(?<![\w./@#-])[Ff]avorites?\b|\b[Uu]nfavorite")),

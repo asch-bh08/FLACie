@@ -4050,8 +4050,9 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const box = m.getBoundingClientRect(), got = { left: box.left - ox - k * (t.e - ox * t.a), top: box.top - oy - k * (t.f - oy * t.d) };
     if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) {
       m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px";
-      // (a list still sliding in, a slow moment: when that row stands still "fixed" counts from the window again, and the menu flew off the top of the screen, 23 Dec)
-      for (let e = host; e && e !== document.body; e = e.parentElement) for (const a of e.getAnimations()) if (!waits.has(a)) { waits.add(a); a.finished.catch(() => { }).then(() => { waits.delete(a); if (m.isConnected) place(m); }); }
+      // (a list still sliding in, a slow moment: when that row stands still "fixed" counts from the window again, and the menu flew off the top of the screen, 23 Dec;
+      // one that is over but keeps its last state is still listed and says so at once: waited for, it placed the menu for ever and the page froze)
+      for (let e = host; e && e !== document.body; e = e.parentElement) for (const a of e.getAnimations()) if (a.playState !== "finished" && !waits.has(a)) { waits.add(a); a.finished.catch(() => { }).then(() => { waits.delete(a); if (m.isConnected) place(m); }); }
     }
     m._at = [left, top];
     // it grows out of the tap (motion.js): moved while it does, that point stays where it was on the screen

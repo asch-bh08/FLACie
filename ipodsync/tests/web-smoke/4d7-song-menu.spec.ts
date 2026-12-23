@@ -49,6 +49,7 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
       const boxes = await m.locator('.sm-p:visible').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]).sort((a, b) => a[0] - b[0]));
       for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1]);   // side by side, never over one another
     }
+    if (!narrow) expect(await m.locator('.sm-sub .sm-name').evaluate((e) => getComputedStyle(e).textTransform)).toBe('none');
     // a playlist from the short menu: one step, and it is in it
     await m.getByRole('menuitem', { name: 'Add to playlist' }).click(); await expect(m.getByLabel('New playlist name')).toBeVisible();
     await page.keyboard.press('Escape'); await expect(m).toHaveCount(0);
@@ -62,6 +63,7 @@ test('Add to playlist ticks a playlist that has the song already, as the phone d
   const name = `Ticked ${Date.now() % 100000}`, row = () => menu(page).getByRole('menuitem', { name: `Add to ${name}`, exact: true });
   await pick(1); await menu(page).getByLabel('New playlist name').fill(name); await menu(page).getByRole('button', { name: 'Create' }).click(); await expect(menu(page)).toHaveCount(0);
   await pick(1); await expect(row()).toHaveAttribute('title', 'The song is in this one'); await expect(row().locator('> svg')).toBeVisible();
+  expect(await row().evaluate((e) => { const r = e.getBoundingClientRect(), p = e.closest('.sm-p')!.getBoundingClientRect(); return [getComputedStyle(e).borderLeftWidth, Math.round(r.right - p.right) <= 0]; })).toEqual(['0px', true]);   // no line beside it, nothing past the panel's edge
   await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/4d7-ticked.png' });
   await page.keyboard.press('Escape'); await expect(menu(page)).toHaveCount(0);
   await pick(2); await expect(row()).toBeVisible(); await expect(row().locator('> svg')).toHaveCount(0);

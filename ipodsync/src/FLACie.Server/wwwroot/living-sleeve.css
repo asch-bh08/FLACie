@@ -1634,7 +1634,7 @@ body.np-open .dj-bar { display: none; }
    phone's width it is one sheet that shows the last one opened, with a way back */
 .menu.nps.song-sheet { width: auto; max-width: none; padding: 0; gap: 8px; flex-direction: row-reverse; align-items: flex-start; overflow: visible; background: none !important; box-shadow: none !important; }
 .menu.nps.song-sheet.m-up { align-items: flex-end; }
-.sm-p { box-sizing: border-box; flex: none; display: flex; flex-direction: column; width: 310px; max-height: var(--sm-h, 82vh); padding: 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 22px;
+.sm-p { box-sizing: border-box; flex: none; display: flex; flex-direction: column; width: min(310px, 100vw - 24px); max-height: var(--sm-h, 82vh); padding: 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 22px;
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent); }
 .sm-p:not(.sm-root) { animation: sm-in .18s cubic-bezier(.2, .8, .2, 1); }
 @keyframes sm-in { from { opacity: 0; transform: translateX(14px); } }
@@ -1651,18 +1651,18 @@ body.np-open .dj-bar { display: none; }
 .sm-r:focus-visible, .sm-bar button:focus-visible, .sm-back:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
 .sm-p:focus { outline: none; }
-.sm-rate { padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
+.sm-r.sm-rate { padding-block: 0; padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
 .sm-bar { display: flex; gap: 6px; margin: 8px 0 0; }
 .sm-bar button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: inherit; font: 600 13px/1.15 var(--k-sans); text-align: center; }
 .sm-bar .danger { color: #ff9aa6; }
 .sm-back { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px; margin-bottom: 4px; border: 0; border-radius: 12px; background: none; color: inherit; font: 400 23px/1.1 var(--k-serif, Georgia, serif); text-align: left; }
-.sm-sub { width: 330px; } .sm-sub .menu-new { padding: 6px 4px 8px; } .sm-sub .pl-pick { width: 100%; min-height: 48px; margin: 0; padding: 5px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: 500 15px/1.2 var(--k-sans); text-align: left; }
+.sm-sub { width: min(330px, 100vw - 24px); } .sm-sub .menu-new { padding: 6px 4px 8px; } .menu.nps .sm-sub button.pl-pick { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 5px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: 500 15px/1.2 var(--k-sans); text-align: left; }
 .menu.nps .sm-sub :is(.sub, .song-facts) { padding-left: 10px !important; } .sm-sub :is(.mb, .menu-ask) { padding: 4px 10px 10px; }
-@media (hover: hover) { .sm-sub .pl-pick:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
+@media (hover: hover) { .menu.nps .sm-sub button.pl-pick:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 /* a PC: the menu itself says what is open, so a way back is only needed where a panel hides the one before it */
-.sm-name { display: none; margin: 0 0 4px; padding: 12px 10px 11px; font: 400 23px/1.1 var(--k-serif, Georgia, serif); }
-@media (min-width: 761px) { .sm-back { display: none; } .sm-name { display: block; } }
-@media (min-width: 761px) and (max-width: 1040px) { .song-sheet.d3 .sm-more { display: none; } .song-sheet.d3 .sm-more ~ .sm-sub .sm-back { display: flex; } .song-sheet.d3 .sm-more ~ .sm-sub .sm-name { display: none; } }
+.song-sheet h3.sm-name:not(#nps-none) { display: none; margin: 0 0 4px; padding: 12px 10px 11px; font: 400 23px/1.1 var(--k-serif, Georgia, serif); letter-spacing: normal; text-transform: none; color: inherit; opacity: 1; }
+@media (min-width: 761px) { .sm-back { display: none; } .song-sheet h3.sm-name:not(#nps-none) { display: block; } }
+@media (min-width: 761px) and (max-width: 1040px) { .song-sheet.d3 .sm-more { display: none; } .song-sheet.d3 .sm-more ~ .sm-sub .sm-back { display: flex; } .song-sheet.d3 .sm-more ~ .sm-sub h3.sm-name:not(#nps-none) { display: none; } }
 @media (max-width: 760px) {
   .menu.nps.song-sheet { display: block; overflow: hidden auto; padding: 22px 12px calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; box-shadow: 0 18px 50px #0008 !important; }
   .sm-p { width: auto; max-height: none; padding: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
@@ -1672,7 +1672,7 @@ body.np-open .dj-bar { display: none; }
 @media (max-width: 360px) { .sm-rate { gap: 10px; } .sm-rate .star { width: 36px; } }
 /* the smallest phones: the whole short menu in sight, More for this song too */
 @media (max-width: 760px) and (max-height: 640px) {
-  .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; } .sm-r { min-height: 45px; } .song-sheet .sm-root .nps-head { margin-bottom: 4px; padding: 5px 8px; } .song-sheet .sm-root .nps-head .cover:not(#nps-none) { width: 46px !important; height: 46px !important; } .sm-last { margin-top: 4px; padding-block: 5px; }
+  .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; /* fit: ok, a sheet lies over the bar */ } .sm-r { min-height: 45px; } .song-sheet .sm-root .nps-head { margin-bottom: 4px; padding: 5px 8px; } .song-sheet .sm-root .nps-head .cover:not(#nps-none) { width: 46px !important; height: 46px !important; } .sm-last { margin-top: 4px; padding-block: 5px; }
 }
 .song-sheet .nps-head { margin: 0 0 8px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
 .song-sheet .nps-head .cover:not(#nps-none) { width: 52px !important; height: 52px !important; border-radius: 9px; }

@@ -171,19 +171,21 @@ public static class Engine
     {
         var left = cands.OrderByDescending(c => c.Score).ToList();
         var wantNew = (int)Math.Round(o.Take * o.NewShare);
-        var res = new List<Cand>(); var per = new Dictionary<string, int>();
+        var res = new List<Cand>(); var per = new Dictionary<string, int>(); var freshLeft = left.Count(c => c.Fresh);
         while (res.Count < o.Take && left.Count > 0)
         {
             var before = res.Count > 0 ? res[^1].Artist : prevArtist;
             // the known / new split (NewShare) is kept while both kinds have songs left: it is about familiar and new, not about artists
             var newSoFar = res.Count(c => c.Fresh);
-            var newFull = newSoFar >= wantNew && left.Any(c => !c.Fresh);
-            var knownFull = res.Count - newSoFar >= o.Take - wantNew && left.Any(c => c.Fresh);
+            var newFull = newSoFar >= wantNew && freshLeft < left.Count;
+            var knownFull = res.Count - newSoFar >= o.Take - wantNew && freshLeft > 0;
             var newBehind = newSoFar * o.Take < wantNew * Math.Max(1, res.Count);
             var best = -1; var bestScore = double.MinValue;
             for (var i = 0; i < left.Count; i++)
             {
                 var c = left[i];
+                // best first, and nothing lifts a song by more than this: none further on can win (60 picks went through all 30,000 songs 60 times; 3y8, 23 Dec)
+                if (best >= 0 && c.Score + ShareLift <= bestScore) break;
                 if ((c.Fresh && newFull) || (!c.Fresh && knownFull)) continue;
                 var knownBehind = !newBehind;
                 var earned = IsEarned(c.Why);
@@ -194,7 +196,7 @@ public static class Engine
                     + ((c.Fresh && newBehind) || (!c.Fresh && knownBehind && res.Count > 0) ? ShareLift : 0);
                 if (adj > bestScore) { bestScore = adj; best = i; }
             }
-            var pick = left[best]; left.RemoveAt(best); res.Add(pick);
+            var pick = left[best]; left.RemoveAt(best); res.Add(pick); if (pick.Fresh) freshLeft--;
             if (pick.Artist.Length > 0) per[pick.Artist] = per.GetValueOrDefault(pick.Artist) + 1;
         }
         return res.Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();

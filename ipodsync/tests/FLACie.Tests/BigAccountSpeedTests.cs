@@ -52,6 +52,33 @@ public class BigAccountSpeedTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Hearts_and_stars_follow_every_change_by_path_and_by_name()
+    {
+        var s = Used(); var t = Lib.Songs[7]; var copy = t with { Path = "/elsewhere/a copy.mp3" };
+        Assert.False(s.IsFavorite(t)); Assert.Equal(0, s.Rating(t));
+        s.ToggleFavorite(t); s.SetRating(t, 4);
+        Assert.True(s.IsFavorite(t)); Assert.True(s.IsFavorite(copy)); Assert.Equal(4, s.Rating(copy)); Assert.Equal(40, s.SearchBoost()(copy));
+        s.SetRating(copy, 2); Assert.Equal(2, s.Rating(t));   // the same number of ratings as before
+        s.SetRating(t, 0); Assert.Equal(0, s.Rating(copy));
+        var was = s.ClearFavorites(); Assert.False(s.IsFavorite(t));
+        s.RestoreFavorites(was); Assert.True(s.IsFavorite(copy));
+        s.ToggleFavorite(copy); Assert.False(s.IsFavorite(t));
+        // two entries for one song (two devices): the first in the list is the one meant, whether it is found by its path or by its name
+        s.Profile["ratings"] = new JsonArray(new JsonObject { ["p"] = "/x", ["t"] = t.Title, ["a"] = t.Artist, ["r"] = 5 }, new JsonObject { ["p"] = t.Path, ["t"] = "Another", ["a"] = "One", ["r"] = 1 });
+        Assert.Equal(5, s.Rating(t));
+    }
+
+    [Fact]
+    public async Task A_page_can_read_the_hearts_while_another_changes_them()
+    {
+        var s = Used(); var songs = Lib.Songs.Take(400).ToList();
+        var change = Task.Run(() => { foreach (var t in songs) { s.ToggleFavorite(t); s.SetRating(t, 5); } });
+        while (!change.IsCompleted) { _ = s.Favorites.Count; _ = s.Rated.Count; s.IsFavorite(songs[0]); }
+        await change;
+        Assert.All(songs, t => Assert.Equal(5, s.Rating(t)));
+    }
+
+    [Fact]
     public void Picks_from_a_big_library_come_quickly()
     {
         var s = Used(); var now = DateTime.UtcNow;

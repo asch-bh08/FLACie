@@ -65,7 +65,8 @@ async function hardCases(web, item, q, pick) {
       sh(`input swipe ${W / 2} ${H * .7 | 0} ${W / 2} ${H * .4 | 0} 400`); await sleep(1200);
     }
     const said = [...all].join(' | ');
-    check(`${name}: every part of the page is there with very long names`, /This phone/.test(said) && said.includes(long) && said.includes(song) && /Where you were/i.test(said) && /Car mode/.test(said), said.slice(0, 600));
+    const gone = [['This phone', /This phone/.test(said)], ['the long device name', said.includes(long)], ['the long song name', said.includes(song)], ['Where you were', /Where you were/i.test(said)], ['Car mode', /Car mode/.test(said)]].filter((x) => !x[1]).map((x) => x[0]);
+    check(`${name}: every part of the page is there with very long names`, !gone.length, gone.length ? `missing: ${gone.join(', ')}; seen: ${said.slice(0, 500)}` : '');
     check(`${name}: no button is squeezed`, bad.size === 0, [...bad].slice(0, 6).join(', '));
   }
   normal(); await sleep(4000);

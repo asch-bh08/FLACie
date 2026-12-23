@@ -50,7 +50,7 @@ for (const width of [1280, 360]) {
 
 // 23 Dec (3z5): where the lyrics' timing went. It says it, opens Now Playing if a song plays, and lights More; the row is in there
 test('the DJ helper knows where the lyrics timing is', async ({ page }) => {
-  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });   // (the mock's songs last 3 s)
+  await page.addInitScript(() => { localStorage.setItem('flacie.playerTips', '3'); const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });   // (the mock's songs last 3 s)
   await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
   await page.goto('/artist/Aurora%20Vale'); await page.locator('main a[href*="/album/"]', { hasText: 'Aurora Album 2' }).first().click(); await page.locator('.tracks .track-main', { hasText: 'Static 6' }).first().click();
   await expect(page.locator('.player')).toBeVisible(); await ask(page, 'where is the lyrics timing');

@@ -352,6 +352,11 @@
                         <span class="sr-only" role="status">@(nudge != 0 ? "Lyrics shown " + LyricsTiming.Describe(nudge) : "")</span>
                     </div>
                 }
+                else if (tab == "lyrics" && timingFor == t.Path && lyrics is { Synced: false } && !lyricsLoading)
+                {
+                    <div class="ls-sync" data-testid="lyrics-no-times" role="status"><span class="ls-sync-now">These words have no times to move</span>
+                        <button type="button" class="ls-sync-b ls-sync-x" @onclick="() => timingFor = null" aria-label="Close lyrics timing" title="Close lyrics timing"><Icon Name="x" Size="18" /></button></div>
+                }
                 @* ONE APP 1g-2, layout B on a phone: with Lyrics or Info open the playing song stays in reach at the sheet's foot: its line, a full-width
                    seek line with the times at its ends, previous / play / next, and Shuffle / Repeat as slots (the room under short lyrics was empty) *@
                 @if (panelOpen && tab != "queue")
@@ -687,7 +692,8 @@
                 }
                 <small class="nps-label">Song</small>
                 @if (at == "p" && Player.UpNext(1).Any()) { <button role="menuitem" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
-                @if (lyrics is { Synced: true } && !lyricsLoading && lyricsFor == LiveRadio.LyricsKey(t, onAir)) { <button role="menuitem" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (nudge != 0) { <small class="menu-val">@LyricsTiming.Describe(nudge)</small> }</button> }
+                @* there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row (3z5, 23 Dec) *@
+                @if (lyricsLoading || lyricsFor != LiveRadio.LyricsKey(t, onAir) || lyrics is { Synced: true }) { var moved = LyricsSvc.Nudge(t); <button role="menuitem" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (moved != 0) { <small class="menu-val">@LyricsTiming.Describe(moved)</small> }</button> }
                 <a role="menuitem" href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)</small></a>
                 @if (t.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@t.Album</small></a> }
                 <button role="menuitem" @onclick='async () => { CloseMore(); await Sharing.ShareAsync(Session, "song", t.Title, [t]); }'><Icon Name="share" Size="20" />Share</button>

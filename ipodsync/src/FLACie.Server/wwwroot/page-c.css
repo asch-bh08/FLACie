@@ -58,6 +58,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   .page-c .page-buttons .pb-play svg { width: 34px !important; height: 34px !important; }
   .page-c .page-buttons .pb-sq { width: 56px; height: 56px; padding: 0; border-radius: 17px; }
   .page-c .page-buttons > .pb-play + .pb-sq { margin-left: 0; }
+  .page-c .page-buttons .pb-menu { left: 104px; }
   .page-c .page-buttons .pb-sq svg { width: 27px !important; height: 27px !important; }
 }
 

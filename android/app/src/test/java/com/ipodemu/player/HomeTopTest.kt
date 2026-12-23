@@ -107,6 +107,31 @@ class HomeTopTest {
         assertEquals((6..11).toList(), HomeTop.firstOf(12, 10, 6)); assertEquals(listOf(0, 1, 2), HomeTop.firstOf(3, 2, 6)); assertEquals(emptyList<Int>(), HomeTop.firstOf(0, 0, 6))
     }
 
+    /** What a short pick's column runs on with (4f0): its artist first, five at most, then its genre, then anything; none twice, the same each time. */
+    @Test fun aShortPickIsFollowedBySongsThatGoWithIt() {
+        val lib = (1..60).map { t(it, artist = if (it <= 9) "Ann" else "B$it", genre = if (it in 1..30) "Rock" else "Jazz") }; val own = lib.take(2)
+        val r = HomeTop.rest("a", own[0], own, lib)
+        assertEquals("More like this", r.head); assertEquals(HomeTop.REST, r.songs.size); assertEquals(r.songs.size, r.songs.map { it.path }.distinct().size)
+        assertTrue(r.songs.none { it in own }); assertTrue(r.songs.take(5).all { it.artist == "Ann" }); assertTrue(r.songs.all { it.genre == "Rock" })
+        assertEquals(r.songs, HomeTop.rest("a", own[0], own, lib).songs); assertTrue(r.songs != HomeTop.rest("b", own[0], own, lib).songs)
+    }
+    @Test fun tooFewThatMatchAreFollowedByTheLibrary() {
+        val lib = (1..40).map { t(it, artist = if (it <= 4) "ann" else "B$it") }
+        val r = HomeTop.rest("a", t(1, artist = "Ann"), lib.take(1), lib)
+        assertEquals("More from your library", r.head); assertEquals(setOf("p2", "p3", "p4"), r.songs.take(3).map { it.path }.toSet()); assertEquals(HomeTop.REST, r.songs.size)
+        // an empty playlist has nothing to go by; a library that is all in the pick has nothing more
+        assertEquals(HomeTop.REST, HomeTop.rest("e", null, emptyList(), lib).songs.size); assertTrue(HomeTop.rest("e", lib[0], lib, lib).songs.isEmpty())
+    }
+    /** Beside the half circle (4f0): whole rows, ending level with its buttons. */
+    @Test fun theRowsEndLevelWithTheButtons() {
+        fun end(f: HomeTop.Fit, row: Int, head: Int) = f.own * row + (if (f.more > 0) head + f.more * row else 0) + f.gap * (f.own + f.more + (if (f.more > 0) 1 else 0) - 1)
+        val row = List(12) { 48 }
+        for (high in 230..420) for (own in 0..12) { val f = HomeTop.fit(row.take(own), 0, 32, row, high, 24); assertTrue("$own in $high: $f", end(f, 48, 32) in high - 8..high) }
+        assertEquals(HomeTop.Fit(0, 2, 2, 1), HomeTop.fit(row.take(2), 0, 32, row, 230, 24)); assertEquals(HomeTop.Fit(0, 4, 0, 12), HomeTop.fit(row, 0, 32, emptyList(), 230, 24))
+        // the one a tap starts is one of them; big letters still get two rows; nothing more in the library: its own rows, not pulled apart
+        assertEquals(8, HomeTop.fit(row, 11, 32, emptyList(), 230, 24).first); assertEquals(2, HomeTop.fit(row, 0, 32, row, 40, 24).own); assertEquals(24, HomeTop.fit(row.take(2), 0, 0, emptyList(), 400, 24).gap)
+    }
+
     @Test fun playNextAddsTheSongOrTheWholeList() {
         val l = (1..3).map { t(it) }
         fun tile(key: String, start: String? = null) = HomeTop.Tile(key, "k", "t", "", null, { l }, start = start)

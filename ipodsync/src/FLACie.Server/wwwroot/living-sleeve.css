@@ -1565,10 +1565,15 @@ body.np-open .dj-bar { display: none; }
 
 /* the chips go onto a second line rather than under the heart on the narrowest phones */
 .ls-chips { flex-wrap: wrap; max-width: 100%; }
-/* the quality and the mark of where it plays from are one line at every size (4d2; the mark fell onto a second line on a small phone, 23 Dec): the quality's own words give way first */
+/* the quality and the mark of where it plays from are one line at every size (4d2; the mark fell onto a second line on a small phone, 23 Dec): in the smallest windows the air between them gives way, never the words */
 .ls-chips:has(> .ls-from) { flex-wrap: nowrap; }
 .ls-chips > .ls-from { flex: none; }
 .ls-chips:has(> .ls-from) > .fmt { min-width: 0; flex: 0 1 auto; }
+@media (max-width: 360px), (max-height: 430px) {
+  .ls-chips:has(> .ls-from) { gap: 4px; }
+  .ls-chips:has(> .ls-from) > .fmt { gap: 4px; }
+  .ls-chips > .ls-from { padding-inline: 3px; }
+}
 /* your own song over a station's adverts (owner, 17 Dec, 1y0, 1y2): said in the cover, a fade up from its bottom edge with the station's logo; amber in lists,
    where live is red */
 .bar-live.ad-break { background: #ffc247; color: #221500; }

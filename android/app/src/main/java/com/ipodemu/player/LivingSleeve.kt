@@ -553,10 +553,10 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
 
 /** A dark-glass icon button for the top bar over the cover: the kit's one button shape (owner, 26 Nov: no circles). */
 @Composable
-private fun GlassButton(label: String, onClick: () -> Unit, size: Dp = 44.dp, content: @Composable () -> Unit) {
+private fun GlassButton(label: String, onClick: () -> Unit, size: Dp = 44.dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
-        Modifier.lively().size(size).clip(shape).background(Glass).focusRing(shape)
+        modifier.lively().size(size).clip(shape).background(Glass).focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -712,7 +712,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (fav) p.main.value else p.toneFg.value) }
         // the shortest screens have no row of slots: More sits here, beside the heart, at no extra height
-        if (onMore != null) GlassButton("More options", onMore, Kit.sizes(false).icon) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Color.White) }
+        if (onMore != null) GlassButton("More options", onMore, Kit.sizes(false).icon, Modifier.helpSpot("more")) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Color.White) }
     }
 }
 

@@ -62,6 +62,8 @@ class JellyfinConnect(private val app: App) {
     /** The queue Jellyfin was told last: it keeps it, so it is sent again only when it changed (3y8). */
     @Volatile private var toldQueue: List<String>? = null
     private var queueWentLast = false
+    /** Reports in a row that never arrived. */
+    @Volatile private var lost = 0
 
     val available: Boolean get() = prefs.hasJellyfinAccount
 
@@ -93,22 +95,28 @@ class JellyfinConnect(private val app: App) {
         val paused = !p.wantsToPlay
         val pos = p.positionMs
         val now = System.currentTimeMillis(); val since = now - lastProgressAt
+        // looked at every ten seconds, said only when something is not as Jellyfin counts it on: a queue that changed, a song that stood still (a call, a weak signal)
+        val q = if (id == null) emptyList() else if (tick && !paused || id != reportedItem) window() else null
         when {
             id == null -> if (reportedItem != null) { val old = reportedItem!!; reportedItem = null; post("/Sessions/Playing/Stopped", JSONObject().put("ItemId", old)) }
-            id != reportedItem -> { reportedItem = id; lastPaused = paused; lastProgressAt = now; lastPosMs = pos; toldQueue = null; tell("/Sessions/Playing", id, pos, paused, null) }
-            paused != lastPaused || (tick && !paused && ReportPace.due(since, appOnScreen(), queueWentLast)) || (!tick && ReportPace.jumped(pos, lastPosMs, since, lastPaused == true)) -> {
+            id != reportedItem -> { reportedItem = id; lastPaused = paused; lastProgressAt = now; lastPosMs = pos; toldQueue = null; tell("/Sessions/Playing", id, pos, paused, null, q ?: window()) }
+            paused != lastPaused || (tick && !paused && (q != toldQueue && lost < 2 || ReportPace.due(since, appOnScreen(), queueWentLast, lost))) ||
+                ReportPace.jumped(pos, lastPosMs, since, lastPaused == true) -> {
                 val event = if (paused != lastPaused) (if (paused) "Pause" else "Unpause") else "TimeUpdate"
                 lastPaused = paused; lastProgressAt = now; lastPosMs = pos
-                tell("/Sessions/Playing/Progress", id, pos, paused, event)
+                tell("/Sessions/Playing/Progress", id, pos, paused, event, q ?: window())
             }
         }
     }
 
-    private fun tell(path: String, itemId: String, posMs: Long, paused: Boolean, event: String?) {
+    /** The songs around the one playing, as Jellyfin's ids. */
+    private fun window(): List<String> =
         // the queue travels as Jellyfin ids, so another device can take over the whole thing
         // a window around the song playing: a 5,000-song shuffle must not be cut at its first 200 songs and lose the current one
         // only those songs are read: with 10,000 queued, reading them all here on every skip stopped the app for six seconds (22 Dec, 40 quick skips)
-        val q = app.player.queueWindow((app.player.queueIndex - 20).coerceAtLeast(0), 200).mapNotNull { app.library.jellyfinIdOf(it) }
+        app.player.queueWindow((app.player.queueIndex - 20).coerceAtLeast(0), 200).mapNotNull { app.library.jellyfinIdOf(it) }
+
+    private fun tell(path: String, itemId: String, posMs: Long, paused: Boolean, event: String?, q: List<String>) {
         val body = JSONObject().put("ItemId", itemId).put("PositionTicks", posMs * 10_000).put("IsPaused", paused).put("CanSeek", true)
             .put("PlayMethod", "DirectPlay").put("RepeatMode", when (prefs.repeat) { 1 -> "RepeatAll"; 2 -> "RepeatOne"; else -> "RepeatNone" })
             .put("PlaylistItemId", "q${q.indexOf(itemId).coerceAtLeast(0)}")
@@ -118,7 +126,7 @@ class JellyfinConnect(private val app: App) {
         if (queueWentLast) body.put("NowPlayingQueue", JSONArray().also { a -> q.forEachIndexed { i, x -> a.put(JSONObject().put("Id", x).put("PlaylistItemId", "q$i")) } })
         toldQueue = q
         val withQueue = queueWentLast
-        scope.launch { if (!postNow(path, body) && withQueue) toldQueue = null }   // it never got there: the next one brings it
+        scope.launch { if (postNow(path, body)) lost = 0 else { lost++; if (withQueue) toldQueue = null } }   // it never got there: the next one brings it
     }
 
     private fun postCapabilities() {

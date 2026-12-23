@@ -13,8 +13,9 @@ object ReportPace {
     /**
      * Whether it is time for one. [queueWentLast]: the last report carried the queue. Jellyfin repeats the last report to itself every second, and looks all its
      * songs up again each time, so one without the queue follows soon.
+     * [lost]: how many in a row never arrived. After the first it is tried again soon, then at the usual pace.
      */
-    fun due(sinceMs: Long, onScreen: Boolean, queueWentLast: Boolean): Boolean = sinceMs >= if (queueWentLast) 9_000 else everyMs(onScreen)
+    fun due(sinceMs: Long, onScreen: Boolean, queueWentLast: Boolean, lost: Int = 0): Boolean = sinceMs >= if (queueWentLast || lost == 1) 9_000 else everyMs(onScreen)
 
     /** Whether the song is somewhere else than it would be by just playing on: someone moved in it. */
     fun jumped(posMs: Long, lastPosMs: Long, sinceMs: Long, paused: Boolean): Boolean = abs(posMs - (lastPosMs + if (paused) 0 else sinceMs)) > 3_000

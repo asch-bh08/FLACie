@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
+import { readPng } from '../parity/buttons.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -56,11 +57,17 @@ const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
 const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
-  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  // the Library's Songs tile can be below the screen (3m4)
+  { let u = dump(), chip = u && find(u, /^Songs$/); for (let i = 0; i < 6 && !chip; i++) { sh('input swipe 500 1600 500 900 300'); await sleep(700); u = dump(); chip = u && find(u, /^Songs$/); } if (chip) { tapNode(chip); await sleep(2500); } }
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);
 }
+
+/** The picture's brightness, one number a pixel. */
+function pixels(file) { const { w, h, ch, px } = readPng(file), lum = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) lum[i] = (px[i * ch] * 54 + px[i * ch + 1] * 183 + px[i * ch + 2] * 19) >> 8; return { w, h, lum }; }
+/** How far a line's words stand out from the ground: its brightest pixels against the middle one. */
+function contrast(im, n) { const v = []; for (let y = Math.max(0, n.y1); y < Math.min(im.h, n.y2); y++) for (let x = Math.max(0, n.x1); x < Math.min(im.w, n.x2); x += 2) v.push(im.lum[y * im.w + x]); v.sort((a, b) => a - b); return v.length ? v[Math.floor(v.length * .97)] - v[v.length >> 2] : 0; }
 
 await playSong(0);
 let u = await dumpSure();
@@ -79,6 +86,26 @@ const sung = (n) => n.some((x) => /city lights|heartbeat|almost home|night begin
 u = await waitUi(sung, 20000, 300);
 shot(path.join(SHOTS, '1-lyrics.png'));
 check('lyrics show', !!u && sung(u), (u ?? []).map(label).filter(Boolean).slice(0, 8).join(' | '));
+// --top (1u4): no half line at the top of the lyrics. Paused, the lines are drawn up a little at a time, the sung line too; whenever one is cut by the top edge its
+// words must have faded: what is left of them stands out from the ground no more than a third as much as the same line did when it was whole
+if (process.argv.includes('--top')) {
+  await sleep(9000); { const p = (dump() || []).find((x) => label(x) === 'Pause'); if (p) tapNode(p); await sleep(1200); }
+  const LINES = /city lights|heartbeat|almost home|night begin|good as this|never let it go|burning bright|in my head|neon sky|starts again/i;
+  const whole = new Map(); let cut = 0, worst = { share: -1 };
+  for (let i = 0; i < 22; i++) {
+    const u = await dumpSure(), f = path.join(SHOTS, `top-${i}.png`); shot(f); const im = pixels(f);
+    const ls = u.filter((x) => LINES.test(label(x)) && x.h > 4).sort((a, b) => a.y1 - b.y1);
+    ls.forEach((n, k) => { const c = contrast(im, n), t = label(n), w = whole.get(t);
+      if (!w || n.h > w.h) whole.set(t, { h: n.h, c });
+      else if (n.h === w.h) w.c = Math.max(w.c, c);
+      if (k === 0 && w && n.h < w.h * .8) { cut++; const share = c / Math.max(w.c, 1); if (share > worst.share) worst = { share, line: t, h: n.h, of: w.h, shot: i }; } });
+    sh('input swipe 540 1150 540 1085 500'); await sleep(900);
+  }
+  console.log('  lines when whole: ' + JSON.stringify([...whole]));
+  check('1u4: lines were seen cut by the top edge', cut >= 2, `${cut} times`);
+  check('1u4: a line cut by the top edge has faded away', cut >= 2 && worst.share <= 1 / 3, JSON.stringify(worst));
+  done();
+}
 // --words (3t1): the account's FLACie Web says when each word is sung; a line half sung is shot while the song plays (a tap on the line starts it again)
 if (process.argv.includes('--words')) {
   await sleep(5000);

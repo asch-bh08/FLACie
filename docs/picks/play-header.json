@@ -1,0 +1,81 @@
+{
+ "id": "play-header",
+ "item": "4e9",
+ "title": "The top of a playlist, album and artist",
+ "question": "Which top and which buttons? Twelve different ones, each on the phone and on a PC. Tap Playlist, Album or Artist to see it on all three. A mix is fine too: say which parts.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Play on the cover",
+   "what": "The cover is the play button; the rest is three quiet icons beside the name.",
+   "mockup": "docs/mockups/play-header/a.html"
+  },
+  {
+   "key": "B",
+   "name": "One joined bar",
+   "what": "All four are one bar: Play fills the left half, the others are parts of the same shape.",
+   "mockup": "docs/mockups/play-header/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Big cover fading out",
+   "what": "The cover is the whole top and melts into the page; one round Play on its edge.",
+   "mockup": "docs/mockups/play-header/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Play and Shuffle, equal",
+   "what": "Two wide buttons side by side; Share and More move up to the top corner.",
+   "mockup": "docs/mockups/play-header/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Words under every button",
+   "what": "Four the same size with their word under them, like the row under the half circle on Home.",
+   "mockup": "docs/mockups/play-header/e.html"
+  },
+  {
+   "key": "F",
+   "name": "Play by your thumb",
+   "what": "The top is only the cover and the name. The buttons float at the bottom and stay while you scroll.",
+   "mockup": "docs/mockups/play-header/f.html"
+  },
+  {
+   "key": "G",
+   "name": "Buttons beside the cover",
+   "what": "A big cover with the four buttons in a column along its side; the name is under it.",
+   "mockup": "docs/mockups/play-header/g.html"
+  },
+  {
+   "key": "H",
+   "name": "The record is Play",
+   "what": "A record looks out of its sleeve. Tap it and it slides out and turns.",
+   "mockup": "docs/mockups/play-header/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Shuffle inside Play",
+   "what": "One long button in two parts: the big end plays in order, the small end plays mixed.",
+   "mockup": "docs/mockups/play-header/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Big name, words as buttons",
+   "what": "No boxes at all: a large name in the cover’s colour, and Play, Shuffle, Share, More as words.",
+   "mockup": "docs/mockups/play-header/j.html"
+  },
+  {
+   "key": "K",
+   "name": "A card in its own colour",
+   "what": "The top is one card in the cover’s colour with everything on it; Play is a white button.",
+   "mockup": "docs/mockups/play-header/k.html"
+  },
+  {
+   "key": "L",
+   "name": "One line and quick words",
+   "what": "A low top: small cover, name and Play in one line, then a row of chips with words, so songs start higher.",
+   "mockup": "docs/mockups/play-header/l.html"
+  }
+ ],
+ "recommend": "E"
+}

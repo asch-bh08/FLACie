@@ -222,7 +222,7 @@ section.set[hidden] { display: none !important; }
 .artist-bubble:hover .cover { transform: scale(1.05); }
 .artist-bubble span { font-size: 13px; font-weight: 600; width: 100%; white-space: normal; overflow-wrap: break-word; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  .mood-tile { font-size: 16px; border-radius: 18px; }
+  .mood-tile { font-size: var(--k-type-body); border-radius: 18px; }
   .mood-tile:first-child { font-size: 18px; }
   .artist-bubble { width: 84px; } .artist-bubble .cover { width: 76px; height: 76px; }
 }

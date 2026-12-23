@@ -193,7 +193,7 @@ fun DevicesScreen() {
                     }
                 }
             }
-            status?.let { MonoLabel(it, color = sc.accent, upper = false, maxLines = 3, size = 12f) }
+            status?.let { MonoLabel(it, color = sc.accent, upper = false, maxLines = 3, size = 13f) }
             // Jam and Car mode live here (3r8)
             SectionTitle("Listen together")
             Glass {

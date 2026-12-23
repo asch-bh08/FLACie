@@ -30,8 +30,21 @@ jobs:
           read -ra X <<< "$(printf '%s\n' "$MSG" | sed -nE 's/^web ([A-Za-z0-9 ,=.%\/_-]+)$/\1/p' | head -1)"; W="node ipodsync/tools/perf/scroll-walk.mjs --pub /tmp/pub"
           for r in 1 2 3; do for z in phone desktop; do $W --size $z "${X[@]}"; done; done
           for z in phone desktop; do $W --size $z --open "${X[@]}"; $W --size $z --rules "${X[@]}"; done
+  # what is built again on each page for nothing, and while it is scrolled: counted by RedrawTest, no emulator ("only redraw")
+  redraw:
+    if: contains(github.event.head_commit.message, 'only redraw')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: cd android && chmod +x gradlew && ./gradlew :app:testDebugUnitTest --tests com.ipodemu.fit.RedrawTest -PskipRetro -i > /tmp/redraw.log 2>&1; code=$?; grep -E '^ *(redraw |[0-9]+ (player|ui)\.|e: |.*(FAILED|AssertionError))' /tmp/redraw.log | cut -c1-240; [ $code = 0 ] || tail -40 /tmp/redraw.log; exit $code
+        shell: bash {0}
   build:
-    if: ${{ !contains(github.event.head_commit.message, 'only web') }}
+    if: ${{ !contains(github.event.head_commit.message, 'only web') && !contains(github.event.head_commit.message, 'only redraw') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs: { args: "${{ steps.pick.outputs.args }}", two: "${{ steps.pick.outputs.two }}" }

@@ -32,7 +32,7 @@ const measure = (page: Page) => page.evaluate(() => {
   const x = (s: string) => Math.round(box(q(s)).left), end = (e: HTMLElement) => e.offsetTop + e.offsetHeight;
   const bar = document.querySelector('.player') ? box(q('.player')).top : innerHeight, shelf = document.querySelector('.home-hero ~ .shelf');
   return { songs: Math.round(box(ol).top + end(rows.at(-1)!) - (rows[0].offsetParent === ol ? 0 : ol.offsetTop)), tiles: Math.round(box(g0).top + Math.max(...tiles.map((t) => end(t) - up))), tri: Math.round(box(q('.home-tri')).bottom),
-    rows: rows.length, spread: Math.max(...rows.map((r) => r.offsetHeight)) - Math.min(...rows.map((r) => r.offsetHeight)), high: rows[0].offsetHeight, actRows: new Set(acts.map((a) => Math.round(box(a).bottom))).size, under: innerWidth <= 760 || acts.every((a) => box(a).top >= box(q('.htri-dial .odial-stage')).bottom - 2 && a.closest('.htri-dial')), actsOver: acts.some((a) => a.scrollWidth > a.clientWidth + 1),
+    rows: rows.length, spread: Math.max(...rows.map((r) => r.offsetHeight)) - Math.min(...rows.map((r) => r.offsetHeight)), high: rows[0].offsetHeight, actRows: new Set(acts.map((a) => Math.round(box(a).bottom))).size, under: innerWidth <= 760 || acts.every((a) => box(a).top >= box(q('.htri-dial .odial-stage')).bottom - 2 && a.closest('.htri-dial')), uneven: innerWidth <= 760 ? 0 : (() => { const t = acts.filter((x) => !x.classList.contains('primary')).map((x) => box(x.querySelector('svg')!).top); return Math.max(...t) - Math.min(...t); })(), actsOver: acts.some((a) => a.scrollWidth > a.clientWidth + 1),
     boxes: [...document.querySelectorAll('.home-tri, .home-tri *')].filter((e) => !(innerWidth <= 760 && e.className === 'htri-tiles') && /auto|scroll/.test(getComputedStyle(e).overflowY) && seen(e)).map((e) => e.className),
     n: tiles.length, cols: new Set(tiles.map((t) => t.offsetLeft)).size, cards: x('.htri-grid'), dial: x('.htri-dial'), mid: x('.htri-mid'), below: shelf ? Math.round(bar - box(shelf).top) : -1, page: document.documentElement.scrollWidth <= innerWidth + 1 };
 });
@@ -60,7 +60,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     if (w >= 1280 && (Math.abs(a.songs - a.tri) > 14 || Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
     if (w >= 1280 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
     if (a.spread > 1 || a.high < 53 || a.high > 70 || a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);
-    if (a.actRows !== 1 || a.actsOver || !a.under) bad.push(`${w}: buttons`);
+    if (a.actRows !== 1 || a.actsOver || !a.under || a.uneven > 1) bad.push(`${w}: buttons`);
     if (a.boxes.length || !a.page) bad.push(`${w}: scroll boxes ${a.boxes}`);
     if (a.n % a.cols) bad.push(`${w}: ${a.n} cards in ${a.cols} columns`);
   }
@@ -110,6 +110,7 @@ test('4e8: the buttons under the half circle do what they say, for a pick and fo
   test.setTimeout(120_000);
   await seed(); await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
   await page.goto('/playlist/tw1'); await page.locator('.tracks .track-main').first().click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
+  await page.waitForTimeout(2500);   // (the place in the queue is kept a moment later; left sooner, Home has no song that is on)
   await page.goto('/'); await setupDone(page);
   const under = page.locator('.htri-dial .htri-acts'), title = page.locator('.htri-title');
   await under.locator('.htri-back-now').click({ timeout: 8000 }).catch(() => { });   // (the half circle may have taken the middle by itself, a moment after the page opens)

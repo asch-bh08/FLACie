@@ -15,8 +15,11 @@ test.describe.serial('Shared with you', () => {
     const shelf = page.locator('.lib-shared');
     await expect(shelf.getByRole('heading', { name: 'Shared with you' })).toBeVisible({ timeout: 20_000 });
     await expect(shelf.locator('.card', { hasText: "Dad's mix" })).toBeVisible();
-    const yours = (await page.getByRole('heading', { name: 'Your playlists' }).boundingBox())!, sh = (await shelf.boundingBox())!;
-    expect(sh.y).toBeGreaterThan(yours.y);
+    // (measured until both are there: the page's ready-drawn copy makes way for the live one at about 0.3 s, and a heading of the copy has no place any more, 23 Dec)
+    await expect(async () => {
+      const yours = await page.getByRole('heading', { name: 'Your playlists' }).boundingBox(), sh = await shelf.boundingBox();
+      expect(yours && sh).toBeTruthy(); expect(sh!.y).toBeGreaterThan(yours!.y);
+    }).toPass({ timeout: 10_000 });
   });
 
   for (const width of [1280, 360]) {

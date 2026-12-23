@@ -12,6 +12,7 @@
 //   -Extra "--apks before=<a.apk>,after=<b.apk>,before=<a.apk>,after=<b.apk> --pages home"
 // On GitHub's machines, two commits against each other: .github/workflows/scroll-bench.yml.
 //   --compile speed-profile|speed|none     how the app is compiled first: as after a night on the charger, whole, or not at all (as right after an install)
+//   --covers                               covers with the detail of real ones (slower to make: for a page or two)
 //   --stacks                               what the main thread is doing, sampled while it scrolls
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,7 +32,7 @@ setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
 
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(ITEMS), '--streamms', '300', '--colours', '--played', '60', '--wavsec', '600'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(ITEMS), '--streamms', '300', process.argv.includes('--covers') ? '--covers' : '--colours', '--played', '60', '--wavsec', '600'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);

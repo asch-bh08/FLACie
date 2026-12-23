@@ -184,14 +184,15 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
 
     /// <summary>
     /// The library in pages of <see cref="ListingPage"/> songs, each song with its streams (codec, bit depth, sample rate, bit rate) so nobody has to ask for them one by one:
-    /// <paramref name="facts"/> gets every song's real facts, <paramref name="progress"/> the songs so far after each page (so a first sync can show songs while it runs).
+    /// <paramref name="facts"/> gets every song's real facts, <paramref name="progress"/> the songs so far (so a first sync can show songs while it runs): after the first
+    /// page, then each time there are half as many again. A library is built from them each time, and after every page of 30,000 songs that was most of the sync (3y8, 23 Dec).
     /// With <paramref name="since"/> (a DateLastSaved from an earlier listing) only songs saved since then come back: a delta. A song saved exactly at that moment that
     /// <paramref name="alreadyKnown"/> (by normalised id) says the library has is the one the cursor came from, not a change: a Jellyfin that answers "since" inclusively
     /// would hand it back with every delta.
     /// </summary>
     public async Task<AudioListing> ListAudioAsync(JellyfinAccount a, string? since, CancellationToken ct = default, Action<List<Track>>? progress = null, Action<Track, MediaInfo>? facts = null, Func<string, bool>? alreadyKnown = null)
     {
-        var sync = new object(); var all = new List<Track>(); string? maxSaved = null; long maxTicks = long.MinValue;
+        var sync = new object(); var all = new List<Track>(); string? maxSaved = null; long maxTicks = long.MinValue; var showAt = 1; var showing = false;
         var after = since is null ? "" : "&MinDateLastSaved=" + Uri.EscapeDataString(AfterCursor(since));
         async Task<int> Page(int start)
         {
@@ -210,9 +211,9 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
                     all.Add(t);
                     if (info is { Known: true }) facts?.Invoke(t, info);
                 }
-                if (progress is not null) snapshot = [.. all];
+                if (progress is not null && !showing && all.Count >= showAt) { snapshot = [.. all]; showAt = all.Count + all.Count / 2; showing = true; }
             }
-            if (snapshot is not null) progress!(TrackTitles.CleanAll(snapshot));
+            if (snapshot is not null) try { progress!(TrackTitles.CleanAll(snapshot)); } finally { lock (sync) showing = false; }
             return page?["TotalRecordCount"]?.GetValue<int>() ?? 0;
         }
         var total = await Page(0);

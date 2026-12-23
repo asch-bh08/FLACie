@@ -356,6 +356,7 @@ test.describe.serial('ipod mode', () => {
       await expect(page.getByTestId('ios-np-title')).not.toHaveText('');
       await page.getByTestId('ios-play').click();                            // pause, then play again
       await page.getByTestId('ios-play').click();
+      if (!(await page.getByTestId('ios-scrub').count())) await page.getByTestId('ios-np-art').click({ position: { x: 100, y: 200 } });   // (as on the real ones, a tap on the cover brings the place in the song up)
       await page.getByTestId('ios-scrub').click({ position: { x: 40, y: 4 } });
       await page.getByTestId('ios-back').click();
       await expect.poll(app).toBe('music');

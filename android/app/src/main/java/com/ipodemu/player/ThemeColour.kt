@@ -81,12 +81,13 @@ val LocalPageGlow = staticCompositionLocalOf<State<Color>> { mutableStateOf(Colo
 
 /** The colours read from the cover [key], null until they are (or with no cover, or nothing usable). Read off the main thread, once per cover. */
 @Composable
-internal fun coverColoursOrNull(key: String?): SleeveColours? {
+internal fun coverColoursOrNull(key: String?, place: String? = null): SleeveColours? {
     val app = LocalApp.current
     var cols by remember(key) { mutableStateOf(key?.let { CoverColourMemo.shared[it]?.first }) }
     LaunchedEffect(key) {
         if (cols == null && key != null) app.art.load(key, thumb = true)?.let { b -> cols = withContext(Dispatchers.Default) { coverReading(key, b) }.first }
     }
+    if (place != null) ColourSignal.Of(place, key, cols != null, if (Tweaks.motion) 400 else 0)
     return cols?.takeIf { it.fromCover }
 }
 

@@ -9,6 +9,7 @@
 //   --streamms ms  an audio answer takes this long to send (so a stream the client abandons is seen as aborted, not as complete)
 //   --first ms     an audio answer waits this long before its first byte (a real Jellyfin opening a big FLAC from disk; song-starts-web.mjs)
 //   --wavsec 3     length of every song's audio in seconds (3; use 180 to test seeking)  --nopic 1  three songs the server has no picture for at all
+//   --loud 1       every song is a tone that swells and falls, so Now Playing's loudness frame has a shape to show (the same in the app and on the web)
 //   --album-art 1  tracks also carry their album's cover (AlbumId + AlbumPrimaryImageTag), as a Jellyfin with embedded art does (default 1)
 //   --played n     the account has played the first n songs (Filters=IsPlayed answers them with play counts, last played 3 days ago), so the
 //                  app's Quick picks have a history to work from and Home shows its dial (dial-android.mjs); default 0, none played
@@ -96,6 +97,9 @@ const wavAll = arg('audio', '') && !audioFor ? fs.readFileSync(arg('audio', ''))
   const rate = 8000, n = rate * Number(arg('wavsec', 3)), b = Buffer.alloc(44 + n * 2);
   b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  // --loud: a tone whose loudness moves like a song's: verses, louder choruses, a quiet middle
+  if (Number(arg('loud', 0))) for (let i = 0; i < n; i++) { const t = i / n, part = t < .06 ? .25 : t > .94 ? .3 : t > .55 && t < .66 ? .35 : Math.floor(t * 9) % 2 ? .95 : .62, wave = .72 + .28 * Math.sin(t * 210) * Math.sin(t * 67 + 1);
+    b.writeInt16LE(Math.round(24000 * part * wave * Math.sin(i * 2 * Math.PI * 220 / rate)), 44 + i * 2); }
   // with --audiofor the other songs get a tune too (other notes from the one given), so the server's fingerprints have something in every song
   if (audioFor) { let seed = 99, f = 300; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
     for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 250 + Math.floor(rnd() * 24) * 37; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / rate)), 44 + i * 2); } }
@@ -161,6 +165,7 @@ function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shi
 const sockets = new Set();
 let lyricsOn = false, qcHold = false;
 const remix = { on: false, asked: [], at: 0 };
+let djOn = null;   // null: no FLACie Web, so no DJ; else whether the DJ talks
 const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
   'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
   'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again'];
@@ -258,6 +263,10 @@ http.createServer(async (req, res) => {
     return json(res, 200, { lyrics: lyricsOn }); }
   // GET /__remix?web=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, with a remix studio that makes a version in about 6 s (3r1); ?asked=1 says what was asked
   if (p === '/__remix') { if (q.get('web')) { remix.on = true; prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, remix); }
+  // GET /__dj?web=http://10.0.2.2:PORT[&on=1]: this server is also the account's FLACie Web there, with a DJ (off unless on=1), so the player's bars show its
+  // DJ and microphone buttons as at home (4d4); nothing is ever said
+  if (p === '/__dj') { if (q.get('web')) { djOn = q.get('on') === '1'; const had = JSON.parse(prefs.CustomPrefs?.['ipodplayer.profile'] ?? '{"v":1}'); prefs.CustomPrefs = { ...prefs.CustomPrefs, 'ipodplayer.profile': JSON.stringify({ ...had, updated: Date.now(), services: { ...had.services, flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, { on: djOn }); }
+  if (djOn !== null && p === '/api/dj/settings') { if (m === 'POST') { try { const b = JSON.parse(await readBody(req)); if (typeof b.enabled === 'boolean') djOn = b.enabled; } catch { } } return json(res, 200, { enabled: djOn, phone: true, auto: true, web: true, windows: true, voiceReady: true }); }
   if (remix.on && p === '/api/remix/styles') return json(res, 200, { ready: true, styles: ['bass', 'slowed', 'deeper', 'sped'].map((id) => ({ id, name: id, about: id })) });
   if (remix.on && m === 'POST' && p === '/api/remix') { let b = ''; for await (const c of req) b += c; remix.asked.push(JSON.parse(b)); remix.at = Date.now(); return json(res, 200, { id: 'job1' }); }
   if (remix.on && p === '/api/remix/job1') { const n = Math.min(100, Math.round((Date.now() - remix.at) / 60)); return json(res, 200, { words: n < 100 ? `Making it ${n}%` : 'Ready', done: n >= 100, failed: false }); }

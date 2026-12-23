@@ -136,12 +136,13 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
 // 2h3 + 2h5 (owner, 18 Dec) at 360 and 320 dp wide: Home with a song playing (no dark band round the player bar), the wall's Bit rate a line across
 // the row, its page's names clear of their bars, and Loudness with room at its sides. Shots for the eye; the checks are what a dump can prove.
 {
-  // (narrower by its density, the screen's own size untouched: GitHub's emulator, drawing in software, died twice after `wm size` with the wall open, 23 Dec)
+  // (narrower by its density, the screen's own size untouched)
   for (const dp of [360, 320]) {
     const W = 1080, px = W / dp;
-    sh(`wm density ${Math.round(px * 160)}`, { quiet: true }); await sleep(4000);
-    // out of Now Playing with its own Close (Back past the first page left FLACie for the launcher), and FLACie brought back if it isn't in front
+    // out of Now Playing first, with its own Close (Back past the first page left FLACie for the launcher): the emulator died each of the three times the
+    // screen changed under seventeen graphs being drawn (23 Dec); then FLACie brought back if it isn't in front
     for (let i = 0; i < 3; i++) { const u0 = await dumpSure(); if (!isNp(u0)) break; const c = u0.find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else key('KEYCODE_BACK'); await sleep(1500); }
+    sh(`wm density ${Math.round(px * 160)}`, { quiet: true }); await sleep(4000);
     if (!(await dumpSure()).some((x) => label(x) === 'Library')) { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(3000); }
     tapNav('Home'); await sleep(2500); snapAt(`w${dp}-home`);
     let u = await dumpSure(); const b = hideBtn(u); check(`${dp}: the bar shows on Home`, !!b);
@@ -174,6 +175,7 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     check(`${dp}: Loudness opens`, !!loud);
     if (loud) { key('KEYCODE_BACK'); await sleep(1200); }
   }
+  for (let i = 0; i < 3; i++) { const c = (await dumpSure()).find((x) => /Close Now Playing/.test(label(x))); if (!c) break; tapNode(c); await sleep(1500); }
   sh('wm density reset', { quiet: true }); await sleep(3000);
 }
 // 4d6: switched off, the open one has no cover behind it, and it is still off after FLACie was closed (a kept choice), then on again

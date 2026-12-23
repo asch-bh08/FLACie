@@ -33,7 +33,7 @@ test('Carry on plays what was playing last', async ({ page }) => {
   await expect(mid.locator('.htri-title')).toContainText('Lab', { timeout: 20_000 });
   await expect(mid.locator('.htri-kind')).toHaveText(/paused|played last/i);
   await mid.screenshot({ path: 'test-results/shots/web-carry-on.png' });
-  await mid.locator('.htri-acts button', { hasText: 'Play' }).first().click();
+  await page.locator('.htri-acts > .primary:visible').click();
   await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
   // while it plays it is the one in the middle of the half circle, and a tap there pauses it
   await expect(mid.locator('.htri-kind')).toHaveText(/playing now/i, { timeout: 10_000 });

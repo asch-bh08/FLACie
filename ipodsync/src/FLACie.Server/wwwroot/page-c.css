@@ -30,7 +30,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
 .page-c .page-buttons .pb-sq { width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 8%, transparent) content-box; }
 .page-c .page-buttons > .pb-play + .pb-sq { margin-left: -4px; }
 .page-c .page-buttons .pb-sq.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 30%, transparent) content-box; }
-.page-c .page-buttons .pb-play { order: 9; flex: 1 1 0; width: auto; max-width: none; height: 56px; min-width: 0; margin-left: 10px; border-radius: 18px; box-shadow: none; font-size: 17px !important; }
+.page-c .page-buttons .pb-play { order: 9; flex: 1 1 0; width: auto; max-width: none; height: 56px; min-width: 0; margin-left: 10px; border-radius: 18px; box-shadow: none; font-size: var(--k-type-body) !important; }
 .page-c .page-buttons .pb-more { position: static; }
 .page-c .page-buttons .pb-menu { left: 0; right: auto; top: calc(100% - 2px); }
 @media (hover: hover) { .page-c .page-buttons .pb-sq:hover { background: color-mix(in srgb, var(--ink) 18%, transparent) content-box; } }

@@ -112,7 +112,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await expect(midTitle).toHaveText(tileInfo[at].title, { timeout: 5000 });
   await expect(mid.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].kind, 'i'));
   await expect(tiles.nth(at)).toHaveAttribute('aria-pressed', 'true');
-  for (const word of ['Play', 'Shuffle']) await expect(mid.locator('.htri-acts button', { hasText: word })).toBeVisible();
+  for (const word of [/^Play$/, 'Shuffle']) await expect(tri.locator('.htri-acts button:visible', { hasText: word })).toBeVisible();
   // an album, a playlist or a mix lists its songs (TrackList's rows)
   const listed = tileInfo.findIndex((t) => /album|playlist|mix|mood/i.test(t.kind));
   if (listed >= 0) { await tiles.nth(listed).click(); await expect(mid.locator('ol.tracks li.track').first()).toBeVisible({ timeout: 5000 }); }
@@ -120,7 +120,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await page.screenshot({ path: 'test-results/home-three-1600-picked.png' });
 
   // Play from the middle starts it
-  await mid.locator('.htri-acts button', { hasText: 'Play' }).first().click();
+  await tri.locator('.htri-acts > .primary:visible').click();
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
 });
 
@@ -134,12 +134,12 @@ test('what is playing fills the middle until something is picked', async ({ page
   const kinds = await tiles.locator('.htri-tile-kind').allTextContents();
   const song = kinds.findIndex((k) => /album|playlist|mix|mood/i.test(k));
   await tiles.nth(song >= 0 ? song : 0).click();
-  await tri.locator('.htri-mid .htri-acts button', { hasText: 'Play' }).first().click();
+  await tri.locator('.htri-acts > .primary:visible').click();
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
   const close = page.getByRole('button', { name: 'Close Now Playing' });
   if (await close.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) { await close.click(); await page.waitForTimeout(1000); }
   // back to what's playing: the song, who sings it, and the queue under it
-  await tri.locator('.htri-mid .htri-back-now').click();
+  await tri.locator('.htri-back-now:visible').click();
   await expect(tri.locator('.htri-mid .htri-kind')).toHaveText(/playing now|paused/i, { timeout: 5000 });
   await expect(tri.locator('.htri-mid .htri-queue li.track').first()).toBeVisible({ timeout: 5000 });
   await page.screenshot({ path: 'test-results/home-three-now.png' });

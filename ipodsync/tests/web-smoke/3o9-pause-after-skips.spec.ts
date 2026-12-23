@@ -34,3 +34,45 @@ for (const how of ['button', 'space'])
     await expect(T(page).getByRole('button', { name: 'Pause' })).toBeVisible();
     await expect.poll(async () => page.locator('.ls-names h2').textContent(), { timeout: 12_000 }).not.toBe(song);   // it plays through, on to the next
   });
+
+// Pause pressed in the very moment a song ends (23 Dec, behind a red 1z-viz-no-info): the player stands still until the server sends the next song, so
+// Pause was taken for Play and the next song played on. Pressed from the song's own end, so it falls in that gap every time.
+async function songEnds(page: Page, song: number, by: string) {
+  await page.addInitScript(() => {
+    const w = window as any, play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (!w.heard && /\/stream\?p=/.test(this.src) && !this.muted) { w.heard = this; this.addEventListener('ended', () => w.atEnd?.(), { once: true }); }
+      return play.call(this);
+    };
+  });
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.evaluate((how) => {
+    const w = window as any; w.atEnd = () => { w.ended = true;
+      if (how === 'space') { (document.activeElement as HTMLElement | null)?.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })); }
+      if (how === 'button') (document.querySelector('.ls-transport button[aria-label="Pause"]') as HTMLElement).click(); };
+  }, by);
+  await page.locator('.tracks .track-main').nth(song).click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  await page.waitForFunction(() => (window as any).ended, null, { timeout: 20_000 });
+}
+for (const how of ['button', 'space'])
+  test(`pause by ${how} just as a song ends: the next one waits, paused`, async ({ page }) => {
+    await songEnds(page, 1, how);
+    await expect(page.locator('.ls-names h2')).toHaveText('Lab 3', { timeout: 10_000 });
+    await expect(T(page).getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 5_000 });
+    await page.waitForTimeout(4000);   // longer than a test song: had it played, the next one would be on
+    await expect(page.locator('.ls-names h2')).toHaveText('Lab 3');
+    await T(page).getByRole('button', { name: 'Play' }).click();
+    await expect(T(page).getByRole('button', { name: 'Pause' })).toBeVisible();
+  });
+test('nothing pressed: the next song plays as always', async ({ page }) => {
+  await songEnds(page, 1, 'nothing');
+  await expect(page.locator('.ls-names h2')).toHaveText('Lab 4', { timeout: 15_000 });   // on through Lab 3 by itself
+});

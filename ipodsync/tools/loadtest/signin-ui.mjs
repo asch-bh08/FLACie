@@ -1,6 +1,6 @@
 // Signs the app on the emulator in to the mock Jellyfin with Quick Connect, from a freshly cleared app. The address is typed, read back, and typed
 // again until it is right: a busy emulator drops letters (22 Dec: "ht" was all that arrived, and the run waited at the sign-in for ever).
-import { sh, sleep, has, find, tapNode, tapAt, typeText, key, waitUi, dump, requireEmulator } from './adbui.mjs';
+import { sh, sleep, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, requireEmulator } from './adbui.mjs';
 
 const PKG = 'app.flacie';
 
@@ -34,11 +34,26 @@ export async function signIn(server) {
     if (has(ui, "Gboard isn't responding")) { console.log('the keyboard froze: waiting for it'); tapNode(find(ui, 'Wait')); await sleep(10000); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; }
     if (i >= 8) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
     console.log(`typed "${field(ui)?.text}", again`);
-  } } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
+  }
+  // pressed while the keyboard is still off: switched on first, it was only just rising when Back was meant to close it, and Back left the page instead (23 Dec)
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
+  tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800);
+  } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
   const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);
   if (!inside) throw new Error('not signed in after three minutes');
   await sleep(3000);
+}
+
+/** The first visit's cards on Home (the welcome, an admin's setup guide) put away with their own buttons, then back to the top: they push Home's rows
+ *  off the screen (4c0; the pictures do the same in squad/shots/phone-driver.mjs). Call it on Home. */
+export async function welcomeAway() {
+  let down = 0;
+  for (let i = 0; i < 10; i++) {
+    const u = dump() || [], b = u.find((x) => /^(Got it|Done)$/.test(label(x)) && x.cy > 150 && x.cy < 1950);
+    if (b) { tapNode(b); await sleep(900); continue; }
+    if (!u.some((x) => /^(Welcome to FLACie|Setting up FLACie|Your music|Getting new songs|Who can do what|The DJ and Alexa|Devices and Jams)$/.test(label(x)))) break;
+    sh('input swipe 540 1500 540 900 400'); down++; await sleep(900);
+  }
+  for (let i = 0; i < down + 1; i++) { sh('input swipe 540 700 540 1700 250'); await sleep(500); }
 }

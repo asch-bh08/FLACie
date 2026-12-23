@@ -453,13 +453,14 @@ http
       }
       return json(res, 200, { Items: [], TotalRecordCount: 0 });
     }
-    if (p === '/Audio/s1/stream') {
+    if (p === '/Audio/s1/stream') {   // (a 2 s ALAC file; with /__tunes?on=1 45 s as every other song: 1z-viz-no-info paused it too late, 23 Dec)
+      const file = tunes ? tuneOf('s1') : alacFile;
       // byte ranges, like Jellyfin's static stream
       const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      const total = alacFile.length;
+      const total = file.length;
       const from = m && m[1] !== '' ? +m[1] : 0, to = m && m[2] !== '' ? Math.min(+m[2], total - 1) : total - 1;
-      res.writeHead(m ? 206 : 200, { 'content-type': 'audio/mp4', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(m ? { 'content-range': `bytes ${from}-${to}/${total}` } : {}) });
-      return res.end(alacFile.subarray(from, to + 1));
+      res.writeHead(m ? 206 : 200, { 'content-type': tunes ? 'audio/wav' : 'audio/mp4', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(m ? { 'content-range': `bytes ${from}-${to}/${total}` } : {}) });
+      return res.end(file.subarray(from, to + 1));
     }
     if (/^\/Items\/[^/]+\/Images\//.test(p)) {
       // an item with no picture at all (1c-api.spec.ts: the made cover, as SVG and as PNG)
@@ -469,7 +470,7 @@ http
       images.set(key, (images.get(key) || 0) + 1);
       if (q.get('maxWidth')) counts.imageRow++; else counts.imageFull++;
       // --shots (squad/shots/web-shot.mjs, or MOCK_COVERS=1): the drawn covers of fixtures/covers, one per album, so a picture shows what a real library looks like
-      if (realCovers.length) { const id = p.split('/')[2], s = songs.find((x) => x.Id === id), of = s ? s.AlbumArtist + s.Album : id; let h = 7; for (const c of of) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      if (realCovers.length) { const id = p.split('/')[2], s = songs.find((x) => x.Id === id), of = (s && `${s.AlbumArtist || ''}${s.Album || ''}`) || id; let h = 7; for (const c of of) h = (h * 31 + c.charCodeAt(0)) >>> 0;
         res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(realCovers[(Math.imul(h ^ h >>> 15, 0x9E3779B1) >>> 12) % realCovers.length]); }
       res.writeHead(200, { 'content-type': 'image/png' });
       return res.end(png);

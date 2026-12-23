@@ -35,7 +35,8 @@ const shut = async () => { for (let k = 0; k < 3 && menuOpen(); k++) { key('KEYC
 // --density 540 --font 1.3: a 320 dp phone with big text (only ever on an emulator: signIn insists on one)
 const flag = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : null; };
 try {
-  requireEmulator(); if (flag('density')) sh(`wm density ${Number(flag('density'))}`); if (flag('font')) sh(`settings put system font_scale ${Number(flag('font'))}`);
+  requireEmulator(); sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true });   // a run before this one may have left its own (23 Dec)
+  if (flag('density')) sh(`wm density ${Number(flag('density'))}`); if (flag('font')) sh(`settings put system font_scale ${Number(flag('font'))}`);
   await signIn(`http://10.0.2.2:${PORT}`);
   await tab('Home'); const got = find(dump(), 'Got it'); if (got) { tapNode(got); await sleep(700); }
 

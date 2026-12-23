@@ -4017,10 +4017,12 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     // its full height first; then as tall as the room on the side it opens to, and its rows scroll (it neither covers its button nor runs off the screen).
     // (its own size, not the size on screen: it is still growing out of the button)
     m.style.maxHeight = (vh - 2 * pad) + "px";
+    const panels = m.classList.contains("song-sheet"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
     const w = m.offsetWidth, full = m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
-    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = below >= full || below >= above;
+    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
+    if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
     const h = Math.min(full, vh - 2 * pad, Math.max(down ? below : above, 320));
-    m.style.maxHeight = h + "px";
+    m.style.maxHeight = h + "px"; if (panels) m.style.setProperty("--sm-h", h + "px");
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
     m.style.left = left + "px"; m.style.top = top + "px";

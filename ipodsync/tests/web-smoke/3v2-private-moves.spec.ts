@@ -70,6 +70,7 @@ test("a playlist's Move up and Move down, and Save the file", async ({ page }) =
   await expect.poll(titles).toEqual(['Lab 3', 'Lab 1', 'Lab 2']);
   await page.getByRole('button', { name: 'More for Lab 3' }).click();
   await expect(page.getByRole('menuitem', { name: 'Move up', exact: true })).toBeDisabled();   // the first row
+  await page.getByRole('menuitem', { name: 'More for this song' }).click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Save the file' }).click()]);
   expect(file.suggestedFilename()).toMatch(/Lab 3.*\.\w+$/);
   await page.reload();

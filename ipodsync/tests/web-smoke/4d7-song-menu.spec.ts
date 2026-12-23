@@ -1,0 +1,48 @@
+import { test, expect, Page } from '@playwright/test';
+import { signIn } from './sharp-helpers';
+
+// The song menu (4d7, picked 23 Dec: C): seven everyday rows, then More for this song with the rest. On a PC the rest opens beside the menu, which stays
+// where it is; on a phone's width each step is a page with a way back. No action of the long menu before it is gone. The phone's: SongMenuRowsTest.
+const SHORT = ['Play next', 'Add to queue', 'Add to liked songs', 'Add to playlist', 'Go to artist', 'Go to album', 'Share'];
+const REST = ['Start a radio from this', 'Save the file', 'Not for me', 'Song info', 'Fix the match', 'Select songs'];
+const menu = (page: Page) => page.locator('.song-sheet:not(.m-ghost)');
+const inside = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.song-sheet:not(.m-ghost), .song-sheet:not(.m-ghost) .sm-p')].filter((e) => (e as HTMLElement).offsetParent || getComputedStyle(e).position === 'fixed')
+  .map((e) => { const r = e.getBoundingClientRect(); return { c: String(e.className), l: Math.round(r.left), t: Math.round(r.top), r: Math.round(innerWidth - r.right), b: Math.round(innerHeight - r.bottom), wide: e.scrollWidth - e.clientWidth }; }).filter((x) => (x.t < 0 && !x.c.includes('sm-p')) || x.l < 0 || x.r < 0 || (x.b < 0 && innerWidth > 760) || x.wide > 1));
+
+for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
+  test(`the song menu is short, and everything else is one step further (${w}x${h})`, async ({ page }) => {
+    test.setTimeout(90_000); const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width: w, height: h }); await signIn(page);
+    await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
+    await page.locator('.tracks li.track').nth(1).getByRole('button', { name: /^More for/ }).click();
+    const m = menu(page), root = m.locator('.sm-root'), narrow = w <= 760; await expect(root).toBeVisible(); await page.waitForTimeout(500);
+    for (const name of SHORT) await expect(m.getByRole('menuitem', { name, exact: name === 'Share' })).toBeVisible();
+    expect(await root.locator('> [role=menuitem]').count()).toBe(8);   // the seven, and More
+    for (const name of REST) await expect(m.getByRole('menuitem', { name })).toHaveCount(0);
+    expect(await inside(page)).toEqual([]);
+    const at = await root.boundingBox();
+    await page.screenshot({ path: `test-results/shots/4d7-${w}-1.png` });
+    await m.getByRole('menuitem', { name: 'More for this song' }).click();
+    for (const name of REST) await expect(m.getByRole('menuitem', { name })).toBeVisible();
+    await page.waitForTimeout(400); expect(await inside(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/shots/4d7-${w}-2.png` });
+    // the stars are in the row itself
+    await m.getByRole('button', { name: '4 stars', exact: true }).click(); await expect(m.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await m.getByRole('button', { name: '4 stars', exact: true }).click(); await expect(m.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await m.getByRole('menuitem', { name: 'Song info' }).click(); await expect(m.locator('.song-facts')).toBeVisible();
+    await page.waitForTimeout(400); expect(await inside(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/shots/4d7-${w}-3.png` });
+    if (narrow) {
+      await expect(root).toBeHidden(); await expect(m.locator('.sm-more')).toBeHidden();
+      await m.locator('.sm-sub .sm-back').click(); await expect(m.locator('.sm-more')).toBeVisible();
+      await m.locator('.sm-more .sm-back').click(); await expect(root).toBeVisible();
+    } else {
+      const now = (await root.boundingBox())!; expect(Math.abs(now.x - at!.x) + Math.abs(now.y - at!.y)).toBeLessThan(3);   // the menu itself did not move
+      const boxes = await m.locator('.sm-p:visible').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]).sort((a, b) => a[0] - b[0]));
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1]);   // side by side, never over one another
+    }
+    // a playlist from the short menu: one step, and it is in it
+    await m.getByRole('menuitem', { name: 'Add to playlist' }).click(); await expect(m.getByLabel('New playlist name')).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(m).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });

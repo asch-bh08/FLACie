@@ -380,7 +380,7 @@ test.describe.serial('download tags', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await openAlbum();
     await page.getByRole('button', { name: 'More for Lantern 12' }).click();
-    // (the song menu lists Rate…, the DJ, Hi-Res and Fix the match flat since 28 Nov: no More… step)
+    await page.getByRole('menuitem', { name: 'More for this song' }).click();
     await page.getByRole('menuitem', { name: /Hi-Res version/ }).click();
     await page.getByRole('button', { name: 'Get Hi-Res' }).click();
     const listTag = row('Lantern 12').locator('.dl-tag');

@@ -147,17 +147,20 @@ try {
       return l.slice(1).map((r) => Number(r.split(',')[at]) / 1e6).filter((x) => x > 0 && x < 1e15); }).sort((x, y) => x - y);
     const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').filter((l) => /input_interaction/.test(l))[0] ?? '')?.[1] ?? NaN) * 1000;
     const timed = async (name, btn, open) => {
-      const first = [], still = []; let missed = 0;
+      const first = [], still = []; let missed = 0, unclocked = 0;
+      // Android notes a touch in its events log only when it lands in another window than the last one did: open and close it once first, so that the
+      // last touch was the menu's own each time (23 Dec: the first of the seven had no clock and was counted as a menu that did not open)
+      { const b = btn(); if (b) { tapAt(b.cx, b.cy); await sleep(1300); if (!open(dump() ?? [])) missed++; key('KEYCODE_BACK'); await sleep(900); } }
       for (let i = 0; i < 7; i++) {
         const b = btn(); if (!b) { missed++; await sleep(800); continue; }
         await sleep(600); sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapAt(b.cx, b.cy); await sleep(1300);
-        const t = touched(), f = frames().filter((x) => x > t && x < t + 1200); if (f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } else missed++;
+        const t = touched(), f = frames().filter((x) => x > t && x < t + 1200); if (f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } else unclocked++;
         if (!open(dump() ?? [])) missed++;
         if (i === 6) S(`opens-${name.replace(/\W+/g, '-')}`);
         key('KEYCODE_BACK'); await sleep(900);
       }
       console.log(`  ${name}: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
-      check(`3e8 ${name} opens each time`, missed === 0, `${missed} missed`); return [med(first), med(still)];
+      check(`3e8 ${name} opens each time`, missed === 0, `${missed} missed`); check(`3e8 ${name} is timed`, first.length >= 5, `${unclocked} without a clock`); return [med(first), med(still)];
     };
     const rowMore = () => dump()?.find((n) => /^More (options )?for /.test(label(n)) && n.cy > 500 && n.cy < 1700), inSong = (u) => has(u, 'Play next') || has(u, 'Add to playlist');
     const toSongs = async () => { await tab('Library'); let n = null; for (let i = 0; i < 7 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1000); } } if (!n) throw new Error('no Songs tile'); tapNode(n); await waitUi(() => rowMore(), 15000, 1000); };

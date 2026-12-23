@@ -43,27 +43,27 @@ class CoverTapsTest {
         rule.mainClock.advanceTimeBy(100)
     }
     private fun tap() = rule.onNodeWithTag("cover").performTouchInput { down(center); advanceEventTime(40); up() }
-    private fun wait(ms: Long) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
+    private fun after(ms: Long) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
     private fun saw(what: String, first: Int, play: Int, spin: Int) = assertEquals(what, listOf(first, play, spin), listOf(firsts, plays, spins))
 
     @Test fun oneTapReadiesTheSongAtOnceAndPlaysOnceNoSecondCame() {
-        cover(); tap(); wait(60); saw("right after the tap", 1, 0, 0); wait(500); saw("after the double tap time", 1, 1, 0)
+        cover(); tap(); after(60); saw("right after the tap", 1, 0, 0); after(500); saw("after the double tap time", 1, 1, 0)
     }
 
     @Test fun twoTapsSpinAndNeverPlay() {
-        cover(); tap(); wait(120); tap(); wait(800); assertEquals(1, spins); assertEquals(0, plays)
+        cover(); tap(); after(120); tap(); after(800); assertEquals(1, spins); assertEquals(0, plays)
     }
 
     @Test fun aSlowSecondTapIsTwoSingleOnes() {
-        cover(); tap(); wait(600); tap(); wait(600); assertEquals(2, plays); assertEquals(0, spins)
+        cover(); tap(); after(600); tap(); after(600); assertEquals(2, plays); assertEquals(0, spins)
     }
 
     @Test fun aTurnThatStartsOnTheCoverIsNoTap() {
-        cover(); rule.onNodeWithTag("cover").performTouchInput { down(center); repeat(6) { moveBy(Offset(-20f, 0f)) }; up() }; wait(800)
+        cover(); rule.onNodeWithTag("cover").performTouchInput { down(center); repeat(6) { moveBy(Offset(-20f, 0f)) }; up() }; after(800)
         assertEquals(1, turns); saw("a slide", 0, 0, 0)
     }
 
-    @Test fun withNothingToSpinATapPlaysAtOnce() { cover(spin = false); tap(); wait(60); saw("one cover only", 1, 1, 0) }
+    @Test fun withNothingToSpinATapPlaysAtOnce() { cover(spin = false); tap(); after(60); saw("one cover only", 1, 1, 0) }
 
     @Test fun bothAreNamedForAScreenReader() {
         cover(); val c = rule.onNodeWithTag("cover").fetchSemanticsNode().config

@@ -8,7 +8,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -89,37 +90,14 @@ async function main() {
   await startMock();
   const ver = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1];
   check('installed build', !!ver, ver);
-  requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-  sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-  sh('logcat -c', { quiet: true });
-  launch();
+  await requireMock(MOCK); sh('logcat -c', { quiet: true });
 
-  // 1. sign in
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  check('first-launch screen shows Sign in with Jellyfin', !!ui);
-  if (!ui) { fs.writeFileSync('C:/wt/android-shots/no-login-logcat.txt', sh('logcat -d', { quiet: true }) || ''); throw new Error('no login screen (the phone\'s log: C:/wt/android-shots/no-login-logcat.txt)'); }   // 17 Dec: it once sat at Android's home page, with nothing kept to say why
-  // a tap can get lost while the emulator is still busy starting (22 Dec): again, as a person would, and it says so
-  for (let i = 0; i < 3; i++) {
-    tapNode(find(ui, 'Sign in with Jellyfin'));
-    const next = await waitUi((n) => has(n, 'Sign in with Quick Connect') && n.some((x) => /EditText/.test(x.cls)), 15000, 1000);
-    if (next) { ui = next; break; }
-    console.log(`  the tap on Sign in with Jellyfin did nothing (${i + 1})`);
-  }
-  const field = ui?.find((n) => /EditText/.test(n.cls));
-  if (!field) throw new Error('the server address box never came after three taps');
-  // typed again until the box holds the whole address (the emulator sometimes drops keys: "http://1" once, 12 Nov), as v1-shots does
-  for (let i = 0; i < 4; i++) {
-    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-    typeText(DEVICE_MOCK); await sleep(1000);
-    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-  }
-  key('KEYCODE_BACK'); await sleep(800);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
-  const gone = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
-  check('Quick Connect sign-in completes', !!gone);
+  // 1. sign in (signin-ui.mjs: the address is read back, and a half typed one never goes on)
+  let ui, why = '';
+  try { await signIn(DEVICE_MOCK); } catch (e) { why = String(e.message); fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, 'no-login-logcat.txt'), sh('logcat -d', { quiet: true }) || ''); }
+  check('first-launch screen shows Sign in with Jellyfin', !/sign-in screen never came/.test(why));
+  check('Quick Connect sign-in completes', !why, why);
+  if (why) throw new Error(`not signed in: ${why} (the phone's log: no-login-logcat.txt, beside the pictures)`);
   shot(S('01-after-signin'));
 
   // 2. library loads
@@ -326,7 +304,12 @@ async function main() {
     resources = { pssMb: Math.round(pssKb / 1024), cpuWhilePlaying: cpu, frames, jankyPercent: janky ? Number(janky[2]) : null };
     const cpuMed = cpu.length ? [...cpu].sort((a, b) => a - b)[Math.floor(cpu.length / 2)] : 0;
     check('memory under 450 MB', pssKb > 0 && pssKb < 450 * 1024, `${resources.pssMb} MB`);
-    check('CPU while playing with Now Playing open under 60 % of a core (median)', cpuMed < 60, cpu.join(', ') + ' %');
+    // an emulator that draws in software spends the processor on every frame, whatever the app does (74.1 % now, 74.2 % for the released b149.110, side by side
+    // on one machine, 23 Dec): there the number is kept for the record only, and np-cpu-android.mjs --against <beta> is the comparison that counts
+    const gl = /^\s*GLES:.*$/m.exec(sh('dumpsys SurfaceFlinger', { quiet: true }))?.[0].trim() ?? 'no GLES line', software = /SwiftShader|llvmpipe|softpipe/i.test(gl);
+    resources.drawnBy = gl;
+    if (software) check('CPU while playing with Now Playing open (for the record: drawn in software; np-cpu-android.mjs --against <beta> compares)', true, `${cpu.join(', ')} %; ${gl}`);
+    else check('CPU while playing with Now Playing open under 60 % of a core (median)', cpuMed < 60, `${cpu.join(', ')} %; ${gl}`);
     check('threads while playing with Now Playing open (for the record)', true, threads.join(' // '));
     // the readings above start 2 s after Play, while a big queue is still going in; steady playing is what a battery feels: 20 s in, for the record
     await sleep(15000);

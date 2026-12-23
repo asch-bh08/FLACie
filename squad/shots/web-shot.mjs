@@ -1,5 +1,5 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums --size phone|desktop --out file.jpg [--build] [--full] [--covers] [--hide <css selector>] [--to <css>] [--click <css>]
+//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click <css>]
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
@@ -105,13 +105,22 @@ await cli(async () => {
         // the first visit's guide and welcome would cover Home (4c0)
         for (const [where, name, ms] of [['.admin-guide', 'Done', 4000], ['section.welcome', 'Got it', 2000]]) { const b = p.locator(where).getByRole('button', { name }); if (await b.waitFor({ timeout: ms }).then(() => true, () => false)) { await b.click(); await b.waitFor({ state: 'detached', timeout: 5000 }).catch(() => { }); } }
       }
-      const r = await p.goto(page, { waitUntil: 'load' });
+      let at = page;
+      if (page === '/playlist') {   // the test library has no playlists: make one with a song from each of four albums, so its cover is the four
+        const live = async (u) => { const ws = p.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 15000 }).catch(() => null); await p.goto(u); await ws; await p.waitForTimeout(700); };
+        await live('/playlists'); await p.getByLabel('New playlist name').fill('Late Night Drive'); await p.getByRole('button', { name: 'Create' }).click(); await p.waitForURL(/\/playlist\//); at = new URL(p.url()).pathname;
+        await live('/albums'); const albums = await p.locator('main a[href^="/album/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))].slice(0, 4));
+        for (const a of albums) { await live(a); await p.getByRole('button', { name: /^More for / }).first().click(); await p.getByRole('menuitem', { name: 'Add to playlist' }).first().click(); await p.getByRole('menuitem', { name: 'Add to Late Night Drive' }).click(); await p.waitForTimeout(400); }
+      }
+      const r = await p.goto(at, { waitUntil: 'load' });
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
-      await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => i.loading !== 'lazy' && !i.complete).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
+      await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
       await sleep(1500);   // (the page's own opening motion)
       if (arg('hide')) await p.addStyleTag({ content: `${arg('hide')} { visibility: hidden !important; }` });   // what is behind it, alone
       if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size === 'desktop') { await t.hover(); await p.waitForTimeout(500); } }
-      if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200); }
+      if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200);
+        await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });   // the page it opened: its covers and its opening motion too
+        await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { }); await p.mouse.move(2, 2); await sleep(1500); }
       // never a picture with the first visit's guide, welcome or tip in it (4c0): a tip goes by itself, the rest is an error
       if (!/^\/(login|signin)\b/.test(page)) {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
@@ -120,7 +129,7 @@ await cli(async () => {
       let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }
       if (buf.length >= 1_000_000) throw new Refused('the picture is over 1 MB: leave out --full');
       fs.writeFileSync(out, buf);
-      const landed = new URL(p.url()).pathname, asked = new URL(page, base).pathname;
+      const landed = new URL(p.url()).pathname, asked = new URL(at, base).pathname;
       if (r && !r.ok()) console.log(`note: the page answered HTTP ${r.status()}`);
       if (landed !== asked) console.log(`note: ${asked} went on to ${landed}`);
       console.log(`${out} (${Math.round(buf.length / 1024)} KB)`);

@@ -155,4 +155,17 @@ public class DownloadRaceTests
         Assert.Equal(2_000_000, e.BytesPerSecond, 0);
         Assert.Equal(24_000_000, e.Remaining);
     }
+
+    /// <summary>23 Dec: a copy that landed between the race's two looks at a source counted as "had nothing", so a song that was in the library said it failed.</summary>
+    [Fact]
+    public async Task A_copy_that_lands_while_the_race_looks_is_never_missed()
+    {
+        var lost = 0;
+        await Parallel.ForEachAsync(Enumerable.Range(0, 60_000), new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (i, _) =>
+        {
+            var e = new RaceEntrant("ytdl", false, async (_, _) => { await Task.Yield(); Thread.SpinWait(i % 200); return Song("a.m4a"); });
+            if (await DownloadRace.RunAsync([e], null, default, graceMs: 0) is null) Interlocked.Increment(ref lost);
+        });
+        Assert.Equal(0, lost);
+    }
 }

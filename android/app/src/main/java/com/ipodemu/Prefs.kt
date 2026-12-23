@@ -432,6 +432,10 @@ class Prefs(ctx: Context) {
     var carVisual: String
         get() = sp.getString("carVisual", "") ?: ""
         set(v) = sp.edit().putString("carVisual", v).apply()
+    /** The breathing cover behind the open visualiser (4d6): on unless switched off; the web keeps its own the same way ("flacie.vizCover"). */
+    var vizCover: Boolean
+        get() = sp.getBoolean("vizCover", true)
+        set(v) = sp.edit().putBoolean("vizCover", v).apply()
     /** Streaming quality: 0 = automatic (full quality, a lower bitrate only when the connection can't keep up), 1 = always full, 2 = always data saver. */
     var streamQuality: Int
         get() = sp.getInt("streamQuality", 0)

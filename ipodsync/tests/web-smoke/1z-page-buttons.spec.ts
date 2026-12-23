@@ -66,7 +66,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
         await expect(buttons.nth(i), `${name} ${words[i]} on pointing at it`).toHaveAttribute('title', words[i]);   // icons only since 3j9
       }
       // one line, nothing cut off: once the buttons have arrived (they come in one after another)
-      const boxes = () => buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.right]; }));
+      const boxes = () => buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top + r.height / 2, r.right]; }));   // the middles: Play is taller than the others (4d3)
       await expect.poll(async () => { const t = (await boxes()).map((b) => b[0]); return Math.max(...t) - Math.min(...t); }, { message: `${name} one line`, timeout: 5_000 }).toBeLessThan(12);
       expect(Math.max(...(await boxes()).map((b) => b[1])), `${name} fits`).toBeLessThanOrEqual(w);
       // Share is in the row once, and no longer in More

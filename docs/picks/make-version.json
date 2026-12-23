@@ -35,5 +35,9 @@
    "mockup": "docs/mockups/make-version/e.html"
   }
  ],
- "recommend": "A"
+ "recommend": "A",
+ "built": {
+  "at": "2026-12-23T02:25:16.468Z",
+  "commit": "a4c6c48c9"
+ }
 }

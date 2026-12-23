@@ -30,6 +30,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { cache-read-only: false }
       - run: cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -q && ls -l app/build/outputs/apk/release/
+      # the playlists walk also plays a car, with a test app that only a debug build can carry
+      - if: contains(steps.pick.outputs.walks, 'playlists-android')
+        run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -q
+      - if: contains(steps.pick.outputs.walks, 'playlists-android')
+        uses: actions/upload-artifact@v4
+        with: { name: apk-debug, path: "android/app/build/outputs/apk/**/*debug*.apk", retention-days: 2 }
+      # walks that sign in to a FLACie Web of their own (share, invites, the DJ, stations): they start it from .pub-dj, and an emulator machine had neither it nor .NET (23 Dec)
+      - id: web
+        run: for w in $(echo '${{ steps.pick.outputs.walks }}' | grep -oE '[a-z0-9-]+-android[.]mjs'); do if grep -q "spawn('dotnet'" "ipodsync/tools/loadtest/$w"; then echo "needs=1" >> "$GITHUB_OUTPUT"; break; fi; done
+      - if: steps.web.outputs.needs
+        uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - if: steps.web.outputs.needs
+        run: dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tools/loadtest/.pub-dj --nologo -v q
+      - if: steps.web.outputs.needs
+        uses: actions/upload-artifact@v4
+        with: { name: pub-dj, path: ipodsync/tools/loadtest/.pub-dj, include-hidden-files: true, retention-days: 2 }
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: "android/app/build/outputs/apk/release/*.apk", retention-days: 2 }
 
@@ -46,18 +63,22 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: apk, path: /tmp/apk }
-      # a walk that runs FLACie Web beside the mock (the radio, the DJ, shares) needs it built, and ffmpeg for the station's sound
+      - if: startsWith(matrix.walk, 'playlists-android')
+        uses: actions/download-artifact@v4
+        with: { name: apk-debug, path: /tmp/apk-debug }
       - id: web
-        run: if grep -q "[.]pub-dj" "ipodsync/tools/loadtest/${WALK%% *}"; then echo "need=1" >> $GITHUB_OUTPUT; fi
-      - uses: actions/setup-dotnet@v4
-        if: steps.web.outputs.need
+        run: if grep -q "spawn('dotnet'" "ipodsync/tools/loadtest/${WALK%% *}"; then echo "needs=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.web.outputs.needs
+        uses: actions/setup-dotnet@v4
         with: { dotnet-version: 9.0.x }
-      - name: Build FLACie Web
-        if: steps.web.outputs.need
-        timeout-minutes: 12
+      - if: steps.web.outputs.needs
+        uses: actions/download-artifact@v4
+        with: { name: pub-dj, path: ipodsync/tools/loadtest/.pub-dj }
+      - name: Tools the walk needs
         run: |
-          command -v ffmpeg > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; }
-          dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tools/loadtest/.pub-dj -v q
+          read -ra W <<< "$WALK"; if grep -q "'ffmpeg'" "ipodsync/tools/loadtest/${W[0]}"; then sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; ffmpeg -version | head -1; fi
+          # the debug build in the place of the release, its test app where the walk looks for it
+          if [ -d /tmp/apk-debug ]; then rm /tmp/apk/*.apk; mv "$(find /tmp/apk-debug -name app-debug.apk)" /tmp/apk/; D=android/app/build/outputs/apk/androidTest/debug; mkdir -p $D; mv "$(find /tmp/apk-debug -name app-debug-androidTest.apk)" $D/; fi
       - name: Start the emulator
         timeout-minutes: 15
         run: |
@@ -78,7 +99,7 @@ jobs:
         run: |
           A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0   # (this shell stops at the first error: a failed walk said nothing)
           timeout 2100 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1 || code=$?
-          $A logcat -b crash -d | grep -A25 'Process: app\.flacie' | head -60 > /tmp/shots/crash.txt || true
+          $A logcat -b crash -d | node ipodsync/tools/loadtest/crash-lines.mjs > /tmp/shots/crash.txt
           cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
           grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-260 | sed 's/^/::error title=phone walk::/' || true

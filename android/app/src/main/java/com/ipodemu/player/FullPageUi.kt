@@ -57,7 +57,9 @@ object FullPage {
      *  (owner, 18 Dec, 2e4: "…") */
     val ROW_ACTIONS = setOf("Shuffle", "Radio", "Share")
     /** Play: a rounded square at the row's right end, where the thumb is (3j9, mockup A). */
-    const val PLAY = 56f; const val PLAY_CORNER = 18f
+    const val PLAY = 64f; const val PLAY_CORNER = 20f
+    /** Shuffle, Share and More in that row: a small faint box, drawn 40 in a 48 dp tap (4a6). */
+    const val BOX = 40f; const val BOX_CORNER = 12f; const val BOX_FILL = .08f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
     const val ROUND = 48f
     /** The header buttons are FLACie's rounded square, not circles (owner, 13 Dec, 1c0: "…"). */
@@ -139,6 +141,17 @@ fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier:
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(FullPage.ROW_ICON.dp), ink ?: sc.onBg) }
 }
 
+/** The header row's small buttons: a faint 40 dp box with no outline, the whole 48 dp takes the tap (4a6). */
+@Composable
+fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
+    val sc = LocalScheme.current
+    val shape = RoundedCornerShape(FullPage.BOX_CORNER.dp)
+    Box(modifier.lively().size(FullPage.ROUND.dp).semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }
+        .clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).clickable(onClick = onClick).padding(((FullPage.ROUND - FullPage.BOX) / 2).dp)
+        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = FullPage.BOX_FILL)).focusRing(shape),
+        contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
+}
+
 /** The set's chip: 32 dp high, as wide as its word (it wraps rather than cut), in a 48 dp tap. */
 @Composable
 fun PageChip(text: String, on: Boolean, onClick: () -> Unit, icon: Glyph? = null, modifier: Modifier = Modifier) {
@@ -201,19 +214,19 @@ internal fun FullPageScaffold(
                         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
                     }
                 }
-                // one row: Shuffle, Share and More as plain icons on the left, Play in the cover's colour at the right end (3j9, as the web's PageButtons)
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = FullPage.SIDE.dp, top = 6.dp, bottom = 6.dp),
+                // one row: Shuffle, Share and More each in a small faint box on the left, Play in the cover's colour at the right end (3j9, 4a6, as the web's PageButtons)
+                Row(Modifier.fillMaxWidth().padding(start = (FullPage.SIDE - (FullPage.ROUND - FullPage.BOX) / 2).dp, end = FullPage.SIDE.dp, top = 6.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     val sq = FullPage.ROUND
                     val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
                     row.forEachIndexed { i, a ->
                         Box(Modifier.landsButton(since, i)) {
                             if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
-                            else RoundButton(a.glyph, a.label, a.onClick, Modifier.size(sq.dp), on = a.on, fill = if (a.on) null else Color.Transparent)
+                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on)
                         }
                     }
                     Box(Modifier.landsButton(since, row.size)) {
-                        RoundButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, Modifier.size(sq.dp), fill = Color.Transparent)
+                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     PlaySquare(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1))

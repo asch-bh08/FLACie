@@ -83,8 +83,20 @@ object WaveAnalyzer {
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { }
         }
-        launch { shapeFor(app, t)?.let { s -> bytes?.cancel(); lock.withLock { exactDone = true; send(s) } } }
+        launch {
+            settled({ withContext(Dispatchers.IO) { fromServer(app.prefs, t.path, known = true)?.let { (s, rough) -> if (!rough) WaveCache.write(dir, t.path, s); s } } }) { shapeFor(app, t) }
+                ?.let { s -> bytes?.cancel(); lock.withLock { exactDone = true; send(s) } }
+        }
     }
+
+    /** How long a song stands before a shape nobody has yet is asked for. */
+    internal const val SETTLE_MS = 600L
+
+    /**
+     * What is [known] already at once; else, when the song still stands after a moment, the [costly] way: the server reads the whole file for a shape it does
+     * not have, so a run of skips had every song it passed read whole (23 Dec; the web's npWaveGet does the same). The song's own coroutine ends with it.
+     */
+    internal suspend fun <T : Any> settled(known: suspend () -> T?, costly: suspend () -> T?): T? = known() ?: run { kotlinx.coroutines.delay(SETTLE_MS); costly() }
 
 
     /**
@@ -219,7 +231,7 @@ object WaveAnalyzer {
 
     private fun serverOn(prefs: Prefs) = prefs.flacieWebUrl.isNotBlank() && prefs.hasJellyfinAccount
 
-    private fun waveUrl(prefs: Prefs, path: String) = URL(prefs.flacieWebUrl.trimEnd('/') + "/api/wave?p=" + java.net.URLEncoder.encode(path, "UTF-8"))
+    private fun waveUrl(prefs: Prefs, path: String, known: Boolean = false) = URL(prefs.flacieWebUrl.trimEnd('/') + "/api/wave?p=" + java.net.URLEncoder.encode(path, "UTF-8") + if (known) "&known=1" else "")
 
     private fun HttpURLConnection.signIn(prefs: Prefs) {
         connectTimeout = 5_000; readTimeout = 8_000
@@ -227,11 +239,11 @@ object WaveAnalyzer {
         setRequestProperty("X-Jellyfin-Server", prefs.accountServer.trimEnd('/'))
     }
 
-    /** The server's shape for this song and whether it is only a rough one, or null (not signed in, not known there yet, or no answer). */
-    private fun fromServer(prefs: Prefs, path: String): Pair<IntArray, Boolean>? {
+    /** The server's shape for this song and whether it is only a rough one, or null (not signed in, not known there yet, or no answer). [known]: only one it has already, so it never reads a file for it. */
+    private fun fromServer(prefs: Prefs, path: String, known: Boolean = false): Pair<IntArray, Boolean>? {
         if (!serverOn(prefs)) return null
         return try {
-            val c = waveUrl(prefs, path).openConnection() as HttpURLConnection
+            val c = waveUrl(prefs, path, known).openConnection() as HttpURLConnection
             c.signIn(prefs)
             try {
                 if (c.responseCode != 200) null

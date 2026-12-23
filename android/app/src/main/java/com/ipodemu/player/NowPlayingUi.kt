@@ -490,13 +490,13 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 // so a brush or a scroll never catches it; from then on it goes anywhere
                 val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 val zero = androidx.compose.ui.geometry.Offset.Zero
-                var total = zero; var live = false; var where = zero
+                var total = zero; var live = false; var where = zero; var far = false
                 fun home() { flight[0] = scope.launch {
                     if (Tweaks.motion) androidx.compose.animation.core.animate(androidx.compose.ui.geometry.Offset.VectorConverter, at.value, zero, animationSpec = androidx.compose.animation.core.spring(.72f, 420f)) { v, _ -> at.value = v }
                     at.value = zero; carried = false
                 } }
                 detectDragGestures(
-                    onDragStart = { flight[0]?.cancel(); vt.resetTracking(); total = zero; where = zero; live = false; if (!carried) grab.floatValue = it.x },
+                    onDragStart = { flight[0]?.cancel(); vt.resetTracking(); total = zero; where = zero; live = false; far = false; if (!carried) grab.floatValue = it.x },
                     onDragEnd = {
                         val v = vt.calculateVelocity(); val o = at.value
                         if (live && BarDrag.away(o.x, o.y, v.x, v.y, barW, density)) {
@@ -524,6 +524,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     // (its own place moves with the finger, so the speed is measured from how far it has come, not from where the finger is on it)
                     ch.consume(); where += d; vt.addPosition(ch.uptimeMillis, where)
                     at.value += d
+                    // a light tick where letting go starts to put it away, and where it stops to: felt, so the eyes can stay on the page
+                    if (BarDrag.away(at.value.x, at.value.y, 0f, 0f, barW, density) != far) { far = !far; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
                 }
             }
             // one layer for its shadow and its shape: the bar, or what it is on the way to the chip
@@ -600,7 +602,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
         // the chip it is turning into, in the middle of the shape, coming up as the bar's own words go
         if (carried) Box(Modifier.align(Alignment.Center).size(ChipFit.MAX.dp, 40.dp).graphicsLayer {
             translationX = shapeNow(full[0], full[1]).center.x - full[0] / 2
-            alpha = ((BarDrag.morph(at.value.x, at.value.y, density) - .35f) / .45f).coerceIn(0f, 1f)
+            alpha = ((BarDrag.morph(at.value.x, at.value.y, density) - .15f) / .35f).coerceIn(0f, 1f)
         }) { NowChip(snap, null, Modifier.fillMaxSize()) }
         HoldBarPanel(held, snap, main, tone) { held = false }
     }

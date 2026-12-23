@@ -57,6 +57,8 @@ class GateConfig(
     val backgroundMaxWaitMs: Long = 20_000,
     /** Background work holds back while the average answer of ordinary requests is slower than this. */
     val slowServerMs: Long = 1200,
+    /** A shared request without an answer for this long hangs: what the song playing needs is asked anew instead of joining it. */
+    val hangingMs: Long = 10_000,
 )
 
 class GateStats(
@@ -94,7 +96,7 @@ class JellyfinGate(
     }
 
     /** The priority of one piece of work, raised when a more urgent caller joins it. */
-    private class PrioBox(@Volatile var priority: Priority) { var waiter: Waiter? = null }
+    private class PrioBox(@Volatile var priority: Priority) { var waiter: Waiter? = null; @Volatile var sentAt = -1L }
 
     private class Shared(val job: Deferred<GateResponse>, val box: PrioBox) { var refs = 0 }
 
@@ -177,6 +179,7 @@ class JellyfinGate(
             val t0 = now()
             var cancelled = false
             try {
+                box.sentAt = t0
                 resp = transport(req)
             } catch (e: CancellationException) { cancelled = true; throw e }
             catch (e: IOException) { err = e }
@@ -205,7 +208,7 @@ class JellyfinGate(
         val key = req.url + "\n" + (req.headers["Authorization"] ?: "")
         val sh: Shared
         synchronized(lock) {
-            val e = shared[key]?.takeIf { !it.job.isCompleted }
+            val e = shared[key]?.takeIf { !it.job.isCompleted && !(priority == Priority.PLAYING && it.box.sentAt >= 0 && now() - it.box.sentAt >= cfg.hangingMs) }
             if (e != null) {
                 e.refs++; coalescedN.incrementAndGet(); promoteLocked(e.box, priority); sh = e
             } else {

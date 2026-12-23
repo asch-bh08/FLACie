@@ -8,7 +8,7 @@ class CarModeTest {
     // owner, 12 Nov: every graph in car mode, the Visualizer first; a tap or a swipe goes through them and round
     @Test fun carModeHasEveryLiveGraphTheBreathingCoverFirst() {
         assertEquals("breathe", CarVisuals.first().first)
-        assertEquals(infoGraphs(320, 2).map { it.first }.filter { it != "rate" }.toSet(), CarVisuals.map { it.first }.toSet())
+        assertEquals(infoGraphs(320, 2).map { it.first }.filter { it != "rate" }.toSet() + "breathe", CarVisuals.map { it.first }.toSet())
         assertTrue(CarVisuals.size >= 11)
     }
 

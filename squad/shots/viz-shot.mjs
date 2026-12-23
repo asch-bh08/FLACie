@@ -1,5 +1,5 @@
 // Pictures of the web's visualisers with a made-up beat (the mock library's songs are silent), from a build already made. Never a real server.
-//   node squad/shots/viz-shot.mjs --pub <published web app> --out <folder> [--size phone|desktop] [--only wall,breathe,hills] [--ms]
+//   node squad/shots/viz-shot.mjs --pub <published web app> --out <folder> [--size phone|desktop] [--only wall,ribbons,hills] [--ms]
 // --ms also prints how long each one's drawing takes (the middle and the slowest twentieth), so a slow one shows before a person feels it.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';

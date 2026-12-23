@@ -1,4 +1,4 @@
-// The five visualisers picked on 22 Dec (3t1): Breathing cover (the main one), Ribbons, Round bars, Landscape and Drops. flacie.js fetches this file the
+// The five visualisers picked on 22 Dec (3t1): Breathing cover (since 4d6 a switch: behind the others), Ribbons, Round bars, Landscape and Drops. flacie.js fetches this file the
 // first time the graphs are opened and hands over how it reads the sound. The phone's are the same (VizMore.kt); keep the two alike.
 // In a drawing, f: g (the canvas), w, h, dpr, k (sixtieths of a second since the last one), m (what this graph remembers), c (the cover's colours), playing.
 window.flacieViews = ({ freq, nyq, bandOf, rgba, hueSteps, still, art }) => {

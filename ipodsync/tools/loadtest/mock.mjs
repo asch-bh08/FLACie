@@ -163,12 +163,13 @@ const takeSlot = (cap) => new Promise((resolve) => { if (working < cap) { workin
 function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shift(); if (next) next(); else working = Math.max(0, working - 1); }
 
 const sockets = new Set();
-let noWords = false, lyricsMoved = 0, lyricsOn = false, qcHold = false;
+let lyr = { asked: 0 }, noWords = false, lyricsMoved = 0, lyricsOn = false, qcHold = false;
 const remix = { on: false, asked: [], at: 0 };
 let djOn = null;   // null: no FLACie Web, so no DJ; else whether the DJ talks
 const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
   'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
   'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again'];
+const LONG_LYRICS = ['Under the city lights we run and we run and we never look behind us until the morning finds us somewhere by the sea with all of our friends', 'Supercalifragilisticexpialidociousandeverythingafterit', ...LYRICS.slice(2)];
 const frame = (text) => { const p = Buffer.from(text); const h = p.length < 126 ? Buffer.from([0x81, p.length]) : Buffer.from([0x81, 126, p.length >> 8, p.length & 255]); return Buffer.concat([h, p]); };
 const push = (type, data = {}) => { for (const s of sockets) try { s.write(frame(JSON.stringify({ MessageType: type, Data: data }))); } catch { } };
 
@@ -260,7 +261,11 @@ http.createServer(async (req, res) => {
   // GET /__lyrics?on=1: songs answer Jellyfin's lyrics call with timed lines, one every 2.5 s (lyrics-look-android.mjs); off by default
   // &words=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, and says when each word is sung (a word every 0.4 s; 3t1), but every third line lights up whole
   // &web=<the same>: the account's FLACie Web without word times; &moved=<ms>: it has put the lines right by ear then, 1.2 s later (3z5)
-  if (p === '/__lyrics') { lyricsOn = q.get('on') === '1'; lyricsMoved = Number(q.get('moved') || 0); noWords = !q.get('words'); if (q.get('web')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
+  // and one of (3z5, lyrics-timing-android.mjs): &again=1 judged by an older rule and being heard again; &fit=1 put right stretch by stretch (the first five lines 0.7 s
+  // later, the rest 2.6 s); &wrong=1 the song follows none of the lines; &plain=1 words without times; &none=1 no words; &long=1 very long lines; &many=1 seventy lines; &down=1 an error.
+  // ?stats=1 only says how often the timing was asked for
+  if (p === '/__lyrics' && q.has('stats')) return json(res, 200, { asked: lyr.asked });
+  if (p === '/__lyrics') { lyr = { ...Object.fromEntries(['again', 'fit', 'wrong', 'plain', 'none', 'long', 'many', 'down'].map((k) => [k, q.get(k) === '1'])), asked: 0 }; lyricsOn = q.get('on') === '1'; lyricsMoved = Number(q.get('moved') || 0); noWords = !q.get('words'); if (q.get('web')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
     return json(res, 200, { lyrics: lyricsOn }); }
   // GET /__remix?web=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, with a remix studio that makes a version in about 6 s (3r1); ?asked=1 says what was asked
   if (p === '/__remix') { if (q.get('web')) { remix.on = true; prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, remix); }
@@ -271,9 +276,17 @@ http.createServer(async (req, res) => {
   if (remix.on && p === '/api/remix/styles') return json(res, 200, { ready: true, styles: ['bass', 'slowed', 'deeper', 'sped'].map((id) => ({ id, name: id, about: id })) });
   if (remix.on && m === 'POST' && p === '/api/remix') { let b = ''; for await (const c of req) b += c; remix.asked.push(JSON.parse(b)); remix.at = Date.now(); return json(res, 200, { id: 'job1' }); }
   if (remix.on && p === '/api/remix/job1') { const n = Math.min(100, Math.round((Date.now() - remix.at) / 60)); return json(res, 200, { words: n < 100 ? `Making it ${n}%` : 'Ready', done: n >= 100, failed: false }); }
-  if (lyricsOn && p === '/api/lyrics-sync') return json(res, 200, { checked: true, offset: lyricsMoved ? 1200 : 0, wrong: false, again: false, moved: lyricsMoved, lines: LYRICS.map((text, i) => ({ t: i * 2500 + 500, text })),
+  const words = lyr.long ? LONG_LYRICS : lyr.many ? Array.from({ length: 70 }, (_, i) => `${LYRICS[i % LYRICS.length]} ${i + 1}`) : LYRICS;
+  if (lyricsOn && lyr.down && (p === '/api/lyrics-sync' || /^\/Audio\/[^/]+\/Lyrics$/.test(p))) { lyr.asked++; return json(res, 500, {}); }
+  if (lyricsOn && p === '/api/lyrics-sync') lyr.asked++;
+  if (lyricsOn && p === '/api/lyrics-sync' && (lyr.none || lyr.plain)) return json(res, 200, { checked: false, offset: 0, lines: [] });
+  if (lyricsOn && p === '/api/lyrics-sync' && (lyr.again || lyr.fit || lyr.wrong)) return json(res, 200, { checked: true, offset: 0, wrong: lyr.wrong, made: lyr.fit, again: lyr.again, moved: lyr.fit ? lyricsMoved : 0, words: null,
+    lines: words.map((text, i) => ({ t: i * 2500 + 500 + (lyr.fit ? (i < 5 ? 700 : 2600) : 0), text })) });
+  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p) && lyr.none) return json(res, 404, {});
+  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p) && lyr.plain) return json(res, 200, { Metadata: {}, Lyrics: words.map((t) => ({ Text: t })) });
+  if (lyricsOn && p === '/api/lyrics-sync') return json(res, 200, { checked: true, offset: lyricsMoved ? 1200 : 0, wrong: false, again: false, moved: lyricsMoved, lines: words.map((text, i) => ({ t: i * 2500 + 500, text })),
     words: noWords ? null : LYRICS.map((text, i) => ({ t: i * 2500 + 500, text, w: i % 3 === 2 ? null : text.split(' ').flatMap((_, j) => [i * 2500 + 500 + j * 280, i * 2500 + 760 + j * 280]) })) });
-  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) return json(res, 200, { Metadata: {}, Lyrics: LYRICS.map((t, i) => ({ Start: (i * 2.5 + 0.5) * 10_000_000, Text: t })) });
+  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) return json(res, 200, { Metadata: {}, Lyrics: words.map((t, i) => ({ Start: (i * 2.5 + 0.5) * 10_000_000, Text: t })) });
   if (p === '/__event') { push(q.get('type') || 'UserDataChanged'); return json(res, 200, { sockets: sockets.size }); }
 
   const kind = kindOf(p);

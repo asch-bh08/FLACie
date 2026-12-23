@@ -339,7 +339,7 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
     ) {
         // F: no tabs; Up next has no button at the foot, so its page keeps a way back to the cover at the top
         Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.CenterEnd) { IconAction(Glyph.DOWN, "Back to the cover", onBack, tint = Ink, size = 48.dp, iconScale = .55f) }
-        Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = timingFade(id, t, 40.dp))) {
             TabSwap(id) { id -> when (id) {
                 "lyrics" -> { SleeveLyrics(t, snap.playing, big = true) }
                 "info", "viz" -> {
@@ -410,6 +410,11 @@ private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = 
             blendMode = BlendMode.DstIn,
         )
     }
+
+/** The fade at the foot of a page, or none while the lyrics' timing buttons are there: they stood in it, half gone on a phone and nearly all on a tablet
+ *  (23 Dec, 3z5). The words above them have a fade of their own. */
+@Composable
+private fun timingFade(page: String, t: Track, usual: Dp): Dp = if (page == "lyrics" && LocalApp.current.lyrics.timingFor == t.path) 0.dp else usual
 
 // ---- the stage: hero cover, top bar, title, controls, actions ------------------------------------------------------------
 
@@ -1158,7 +1163,7 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
         // F (owner, 15 Dec, queue 1l6): no tabs at the top, the foot buttons switch the pages ("…") and the
         // lit one goes back to the cover; the Up next line stays under the controls as on the cover
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = timingFade(id, t, 28.dp))) {
             if (id == "lyrics") SleeveLyrics(t, snap.playing, big = true)
             else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
                 part = if (id == "viz") "viz" else "details")
@@ -1361,7 +1366,7 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             if (onClose != null) IconAction(Glyph.DOWN, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .55f)
         }
         // the panel is a column beside the cover: its song rows go by its width, not the screen's (2e0)
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().fadeEdges(bottom = timingFade(tab, t, 64.dp))) {
             val w = maxWidth.value.toInt()
             androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
             TabSwap(tab) { tab -> when (tab) {
@@ -1542,16 +1547,18 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
                 }) else if (linedUp) ({ KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim) }) else null
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    // a phone on its side has no room for the line about another version (as on the web)
+                    val lying = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp && it.screenHeightDp <= 520 }
                     val beside = maxWidth >= 460.dp * LocalDensity.current.fontScale
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (auto == 0L && fitted == null) s.lyrics.alts.firstOrNull { it != nudge }?.let { alt -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (auto == 0L && fitted == null && !lying) s.lyrics.alts.firstOrNull { it != nudge }?.let { alt -> Row(verticalAlignment = Alignment.CenterVertically) {
                             KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
                             LyricsSyncButton("Use it", "Show the lyrics ${com.ipodemu.library.LyricsTiming.describe(alt)}") { set(alt) }
                         } }
                         if (!beside && said != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { said() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later", held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
-                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner", held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
+                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later", Modifier.weight(1f, fill = false), held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
+                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner", Modifier.weight(1f, fill = false), held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
                             LyricsSyncButton("", "Close lyrics timing", glyph = Glyph.CLOSE) { app.lyrics.timingFor = null }
                             if (beside && said != null) said()
                         }
@@ -1702,9 +1709,9 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
     }
 }
 
-/** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b). */
+/** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b), on two lines where a row is too narrow for it. */
 @Composable
-private fun LyricsSyncButton(word: String, description: String, held: Boolean = false, glyph: Glyph? = null, onClick: () -> Unit) {
+private fun LyricsSyncButton(word: String, description: String, modifier: Modifier = Modifier, held: Boolean = false, glyph: Glyph? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val press by androidx.compose.runtime.rememberUpdatedState(onClick)
     val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1718,10 +1725,10 @@ private fun LyricsSyncButton(word: String, description: String, held: Boolean = 
             } else if (i is androidx.compose.foundation.interaction.PressInteraction.Cancel) many = false   // no click comes after this one
         }
     }
-    Box(Modifier.lively().heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
+    Box(modifier.lively().heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
         .semantics { contentDescription = if (glyph != null) description else "$word. $description"; role = Role.Button }
         .clickable(touch, androidx.compose.foundation.LocalIndication.current) { if (!many) press(); many = false }.padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center) { if (glyph != null) GlyphIcon(glyph, Modifier.size(16.dp), Ink) else KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink) }
+        contentAlignment = Alignment.Center) { if (glyph != null) GlyphIcon(glyph, Modifier.size(16.dp), Ink) else KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink, maxLines = 2) }
 }
 
 // ---- the More sheet ----------------------------------------------------------------------------------------------------------
@@ -1759,7 +1766,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 // moving the words by hand, only when wanted (23 Dec, 3z5; as in the web's menu)
                 val lt = if (com.ipodemu.library.LiveRadio.isLive(t)) t.copy(path = "radio-on-air:" + t.artist + "|" + t.title) else t
                 // there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row
-                if (!app.lyrics.timeless(lt)) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
+                val unplaced = lt !== t && app.player.onAir?.songAt == null && app.lyrics.cached(lt) != null   // on air, and nobody knows since when
+                if (!unplaced && !app.lyrics.timeless(lt)) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
                     app.lyrics.nudge(t).takeIf { it != 0L }?.let { com.ipodemu.library.LyricsTiming.describe(it) }, true, close { app.lyrics.timingFor = t.path; onOpen("lyrics") }))
                 // (Info and Lyrics are their own buttons under the cover, so they are not repeated here: owner, 7 Nov, "…";
                 // only on a screen too short for that row, where More is all that is left of it, are they listed here, first)

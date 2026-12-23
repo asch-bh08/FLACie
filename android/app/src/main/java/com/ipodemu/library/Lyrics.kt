@@ -41,6 +41,8 @@ class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: String
 class LyricsProvider(private val app: App) {
     private val dir = File(app.filesDir, "lyrics").apply { mkdirs() }
     private val mem = HashMap<String, Lyrics?>()
+    /** Songs whose last look found no words, also those looked at again soon (not in [mem] then). */
+    private val missing = HashSet<String>()
 
     /** The song (its path) whose timing buttons were asked for in the player's More menu: they show on its lyrics until closed (3z5, 23 Dec). */
     var timingFor by androidx.compose.runtime.mutableStateOf<String?>(null)
@@ -49,20 +51,24 @@ class LyricsProvider(private val app: App) {
     fun cached(t: Track): Lyrics? = synchronized(mem) { mem[cacheKey(t)] }
 
     /** The song's words were looked for and have no times (or there are none): nothing to move (3z5). */
-    fun timeless(t: Track): Boolean = synchronized(mem) { val k = cacheKey(t); mem.containsKey(k) && mem[k]?.synced != true }
+    fun timeless(t: Track): Boolean = synchronized(mem) { val k = cacheKey(t); k in missing || mem.containsKey(k) && !LyricsTiming.movable(mem[k], timing(t)) }
 
     suspend fun get(t: Track): Lyrics? = withContext(Dispatchers.IO) {
         val key = cacheKey(t)
         synchronized(mem) { if (mem.containsKey(key)) return@withContext mem[key] }
         val f = File(dir, "$key.lrc")
         val cached = if (f.exists()) f.readText() else null
+        val ask = Ask()
+        // "none" is only believed, and kept, when every place gave a real answer: without a connection it meant no lyrics for the song for a week (23 Dec,
+        // 3z5; the web's Ask.Unanswered)
+        suspend fun look() = fetch(t, ask).also { if (believed(it != null, ask.unanswered)) save(f, it) }
         val result = when {
-            cached == null -> fetch(t).also { save(f, it) }
+            cached == null -> look()
             // FLACie Web is making this song's lyrics by ear: looked at again after a few minutes, not a week
-            cached.startsWith(MISS_SOON) -> if (System.currentTimeMillis() - f.lastModified() > SOON) fetch(t).also { save(f, it) } else null
-            cached.startsWith(MISS) -> if (System.currentTimeMillis() - f.lastModified() > WEEK) fetch(t).also { save(f, it) } else null
+            cached.startsWith(MISS_SOON) -> if (System.currentTimeMillis() - f.lastModified() > SOON) look() else null
+            cached.startsWith(MISS) -> if (System.currentTimeMillis() - f.lastModified() > WEEK) look() else null
             // saved from Jellyfin before LRCLIB's exact match came first: asked again once
-            stale(cached.substringBefore('\n')) -> fetch(t).also { save(f, it) }
+            stale(cached.substringBefore('\n')) -> look() ?: if (ask.unanswered) parse(cached.substringAfter('\n'), sourceOf(cached.substringBefore('\n'))) else null
             else -> {
                 val head = cached.substringBefore('\n')
                 val l = parse(cached.substringAfter('\n'), sourceOf(head))
@@ -77,8 +83,9 @@ class LyricsProvider(private val app: App) {
             }
         }
         if (result != null && result.synced) loadTiming(key, result)
+        synchronized(mem) { if (result == null) missing += key else missing -= key }
         // a miss while lyrics are being made by ear isn't kept in memory either, so the song shows them once they are ready
-        if (result != null || !f.readTextOrNull().orEmpty().startsWith(MISS_SOON)) synchronized(mem) { mem[key] = result }
+        if (believed(result != null, ask.unanswered) && (result != null || !f.readTextOrNull().orEmpty().startsWith(MISS_SOON))) synchronized(mem) { mem[key] = result }
         result
     }
 
@@ -93,9 +100,12 @@ class LyricsProvider(private val app: App) {
         } catch (_: Exception) {}
     }
 
-    private suspend fun fetch(t: Track): Lyrics? {
+    /** One look for a song's words: whether LRCLIB or Jellyfin gave no real answer to some question (no connection, down, busy). */
+    private class Ask { @Volatile var unanswered = false }
+
+    private suspend fun fetch(t: Track, ask: Ask): Lyrics? {
         madePending = false
-        return (lrclibExact(t) ?: lrclibNear(t) ?: fromJellyfin(t) ?: fromSidecar(t) ?: lrclibSearch(t))?.let { if (it.synced) withAlts(t, it) else it }
+        return (lrclibExact(t, ask) ?: lrclibNear(t, ask) ?: fromJellyfin(t, ask) ?: fromSidecar(t) ?: lrclibSearch(t, ask))?.let { if (it.synced) withAlts(t, it) else it }
             ?: madeByEar(t)
     }
 
@@ -239,7 +249,7 @@ class LyricsProvider(private val app: App) {
 
     private val jfId = Regex("/Audio/([0-9a-fA-F]{32})/stream")
 
-    private suspend fun fromJellyfin(t: Track): Lyrics? {
+    private suspend fun fromJellyfin(t: Track, ask: Ask): Lyrics? {
         val p = app.prefs
         val id = jfId.find(t.path)?.groupValues?.get(1)
             ?: app.library.jellyfinByKey()[t.matchKey]?.let { jfId.find(it.path)?.groupValues?.get(1) } ?: return null
@@ -247,8 +257,9 @@ class LyricsProvider(private val app: App) {
         // the Jellyfin request goes through the gate (the song on screen: Visible priority); LRCLIB below is a different server
         val body = try {
             val r = JellyfinNet.get("${p.jellyfinUrl.trimEnd('/')}/Audio/$id/Lyrics", p.jellyfinApiKey, Priority.VISIBLE, "lyrics")
+            if (!answered(r.code)) ask.unanswered = true
             if (r.ok) r.text else null
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } ?: return null
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { ask.unanswered = true; null } ?: return null
         return try {
             val arr = JSONObject(body).optJSONArray("Lyrics") ?: return null
             val lines = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(if (it.has("Start")) it.optLong("Start") / 10_000 else -1, it.optString("Text")) } }
@@ -264,7 +275,7 @@ class LyricsProvider(private val app: App) {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    private fun lrclibExact(t: Track): Lyrics? {
+    private fun lrclibExact(t: Track, ask: Ask): Lyrics? {
         val title = t.title.trim(); val artist = t.artist.trim()
         if (title.isEmpty() || !t.isMusic) return null
         val lead = primaryArtistDisplay(artist)
@@ -273,29 +284,29 @@ class LyricsProvider(private val app: App) {
             if (t.album.isNotBlank()) append("&album_name=${enc(t.album)}")
             if (t.durationMs > 0) append("&duration=${t.durationMs / 1000}")
         }
-        return http(exact, UA)?.let { b -> try { fromLrclibJson(JSONObject(b)) } catch (_: Exception) { null } }
+        return http(exact, UA, ask)?.let { b -> try { fromLrclibJson(JSONObject(b)) } catch (_: Exception) { null } }
     }
 
     /** No exact match only because the album's name differs: the same artist and title within 3 s of this song's length, timed for this
      *  recording. Before Jellyfin's own lyrics, which can be timed for another edition (owner, 1 Dec: "Here" by Alessia Cara 7 s late; Lovegame, 5 Nov). */
-    private fun lrclibNear(t: Track): Lyrics? {
+    private fun lrclibNear(t: Track, ask: Ask): Lyrics? {
         val title = t.title.trim(); val artist = t.artist.trim()
         if (title.isEmpty() || !t.isMusic || t.durationMs <= 0) return null
         val lead = primaryArtistDisplay(artist)
-        return http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead.ifEmpty { artist })}", UA)?.let { closest(it, t, 3.0) }?.let { fromLrclibJson(it) }
+        return http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead.ifEmpty { artist })}", UA, ask)?.let { closest(it, t, 3.0) }?.let { fromLrclibJson(it) }
     }
 
     /** No exact match (different album/edition, or length off): search, and take the closest-length hit with lyrics. */
-    private fun lrclibSearch(t: Track): Lyrics? {
+    private fun lrclibSearch(t: Track, ask: Ask): Lyrics? {
         val title = t.title.trim(); val artist = t.artist.trim()
         if (title.isEmpty() || !t.isMusic) return null
         val lead = primaryArtistDisplay(artist)
-        http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead.ifEmpty { artist })}", UA)?.let { closest(it, t, 20.0) }
+        http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead.ifEmpty { artist })}", UA, ask)?.let { closest(it, t, 20.0) }
             ?.let { return fromLrclibJson(it) }   // (more than 20 s off: a different recording)
         // nothing under this artist: the file may carry the wrong one (owner, 30 Nov: MARINA's "Bubblegum Bitch" tagged with its uploader). The title
         // alone, taken only within 2 s of this song's length (LRCLIB has five other songs of that name), as the server does (FLACie.Core Lyrics)
         if (t.durationMs <= 0) return null
-        val q = http("$LRCLIB/search?track_name=${enc(stripFeat(title))}", UA) ?: return null
+        val q = http("$LRCLIB/search?track_name=${enc(stripFeat(title))}", UA, ask) ?: return null
         return closest(q, t, 2.0)?.let { fromLrclibJson(it) }
     }
 
@@ -321,12 +332,12 @@ class LyricsProvider(private val app: App) {
         return synced?.let { parse(it, "LRCLIB") } ?: plain?.let { parse(it, "LRCLIB") }
     }
 
-    private fun http(url: String, headers: Map<String, String>): String? = try {
+    private fun http(url: String, headers: Map<String, String>, ask: Ask? = null): String? = try {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 6000; c.readTimeout = 10000
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-        try { if (c.responseCode in 200..299) c.inputStream.bufferedReader().use { it.readText() } else null } finally { c.disconnect() }
-    } catch (_: Exception) { null }
+        try { if (!answered(c.responseCode)) ask?.unanswered = true; if (c.responseCode in 200..299) c.inputStream.bufferedReader().use { it.readText() } else null } finally { c.disconnect() }
+    } catch (_: Exception) { ask?.unanswered = true; null }
 
     companion object {
         private const val LRCLIB = "https://lrclib.net/api"
@@ -337,6 +348,10 @@ class LyricsProvider(private val app: App) {
         /** Longer songs (mixes, sets) are never made by ear on the server (LyricsSyncService.MadeLongest). */
         private const val MADE_LONGEST_MS = 10L * 60 * 1000
         const val MADE_SOURCE = "Made by ear"
+        /** A real answer ("not found" is one), not a server that is down or too busy. */
+        fun answered(code: Int) = code in 200..499 && code != 408 && code != 429
+        /** Whether what a look brought is kept: words always, "none" only when every question was answered. */
+        fun believed(found: Boolean, unanswered: Boolean) = found || !unanswered
         /** Where lyrics are looked for, in order (see [fetch]). */
         val ORDER = listOf("lrclib-exact", "lrclib-near", "jellyfin", "sidecar", "lrclib-search")
         /** A saved copy's first line: its source, and "\t3" for the order above. */

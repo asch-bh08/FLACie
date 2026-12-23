@@ -55,18 +55,22 @@ async function hardCases(web, item, q, pick) {
     const nav = (dump() ?? []).filter((n) => /^Devices$/.test(label(n))).sort((a, b) => b.cy - a.cy)[0]; if (nav) { tapNode(nav); await sleep(3000); }
     for (let i = 0; i < 9; i++) sh(`input swipe ${W / 2} ${H * .35 | 0} ${W / 2} ${H * .75 | 0} 120`);
     await sleep(1500); shot(S(`android-devices-${name}`));
-    for (let i = 0; i < 8; i++) {
+    // from above the playing bar: on the small phone the bar begins where the swipe did, so it was the bar that moved and the page stayed at its top (23 Dec)
+    const barTop = Math.min(H, ...(dump() ?? []).filter((n) => /Open Now Playing/.test(label(n))).map((n) => n.y1)), low = Math.min(H * .7, barTop - 24) | 0, high = Math.max(H * .2, low - H * .3) | 0;
+    let blind = 0;   // looks at the page that came back empty
+    for (let i = 0; i < 9; i++) {
       const u = dump() ?? [], lists = u.filter((n) => n.scrollable);
+      if (!u.length) blind++;
       for (const n of u) {
         const what = label(n).slice(0, 40); if (what) all.add(label(n)); if (!what || !n.clickable || n.w <= 0 || n.h <= 0) continue;
         const cut = lists.some((l) => l !== n && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2 || Math.abs(n.x1 - l.x1) <= 2 || Math.abs(n.x2 - l.x2) <= 2)) || n.x2 >= W - 1 || n.y2 >= H * .8;   // half scrolled out: as small as the cut
         if (!cut && (dp(n.w) < 39.5 || dp(n.h) < 35.5)) bad.add(`"${what}" ${Math.round(dp(n.w))}x${Math.round(dp(n.h))} dp`);
       }
-      sh(`input swipe ${W / 2} ${H * .7 | 0} ${W / 2} ${H * .4 | 0} 400`); await sleep(1200);
+      sh(`input swipe ${W / 2} ${low} ${W / 2} ${high} 400`); await sleep(1200);
     }
     const said = [...all].join(' | ');
     const gone = [['This phone', /This phone/.test(said)], ['the long device name', said.includes(long)], ['the long song name', said.includes(song)], ['Where you were', /Where you were/i.test(said)], ['Car mode', /Car mode/.test(said)]].filter((x) => !x[1]).map((x) => x[0]);
-    check(`${name}: every part of the page is there with very long names`, !gone.length, gone.length ? `missing: ${gone.join(', ')}; seen: ${said.slice(0, 500)}` : '');
+    check(`${name}: every part of the page is there with very long names`, !gone.length, gone.length ? `missing: ${gone.join(', ')}; swiped ${low} to ${high} of ${H}, ${blind} of 9 looks empty; seen: ${said.slice(0, 700)}` : '');
     check(`${name}: no button is squeezed`, bad.size === 0, [...bad].slice(0, 6).join(', '));
   }
   normal(); await sleep(4000);

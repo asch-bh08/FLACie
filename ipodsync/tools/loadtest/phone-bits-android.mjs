@@ -149,14 +149,16 @@ try {
     const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').filter((l) => /input_interaction/.test(l))[0] ?? '')?.[1] ?? NaN) * 1000;
     const timed = async (name, btn, open) => {
       const first = [], still = []; let missed = 0, unclocked = 0;
+      // (the screen sometimes can't be read while it still moves: read again. One of eight openings counted as missed that way, though all seven had their frames, 23 Dec)
+      const look = async (which) => { let u = []; for (let k = 0; k < 3; k++) { u = dump() ?? []; if (open(u)) return; await sleep(700); } missed++; console.log(`  ${name}, ${which}: not open; on screen: ${u.map(label).filter(Boolean).slice(0, 10).join(' | ') || 'nothing readable'}`); };
       // Android notes a touch in its events log only when it lands in another window than the last one did: open and close it once first, so that the
       // last touch was the menu's own each time (23 Dec: the first of the seven had no clock and was counted as a menu that did not open)
-      { const b = btn(); if (b) { tapAt(b.cx, b.cy); await sleep(1300); if (!open(dump() ?? [])) missed++; key('KEYCODE_BACK'); await sleep(900); } }
+      { const b = btn(); if (b) { tapAt(b.cx, b.cy); await sleep(1300); await look('the first, not timed'); key('KEYCODE_BACK'); await sleep(900); } }
       for (let i = 0; i < 7; i++) {
         const b = btn(); if (!b) { missed++; await sleep(800); continue; }
         await sleep(600); sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapAt(b.cx, b.cy); await sleep(1300);
         const t = touched(), f = frames().filter((x) => x > t && x < t + 1200); if (f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } else unclocked++;
-        if (!open(dump() ?? [])) missed++;
+        await look(`time ${i + 1}`);
         if (i === 6) S(`opens-${name.replace(/\W+/g, '-')}`);
         key('KEYCODE_BACK'); await sleep(900);
       }

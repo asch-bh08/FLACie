@@ -96,7 +96,8 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       await page.getByRole('button', { name: 'Create' }).click();
       await page.waitForURL(/\/playlist\//); await page.waitForTimeout(2500);
       const hero = await box(page, '.pl-hero');
-      const out = await page.locator('.pl-hero .page-buttons button').evaluateAll((els, hb) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > hb.right + 1 || r.left < hb.left - 1 || r.bottom > hb.bottom + 1); }).map((e) => (e as HTMLElement).innerText.trim()), hero);
+      const out = await page.locator('.pl-hero .page-buttons button').evaluateAll((els, hb) => els.filter((e) => { const r = e.getBoundingClientRect(), pad = e.classList.contains('pb-sq') ? parseFloat(getComputedStyle(e).paddingLeft) : 0;   // a small button's box is drawn inside its tap area
+        return r.width > 0 && (r.right - pad > hb.right + 1 || r.left + pad < hb.left - 1 || r.bottom > hb.bottom + 1); }).map((e) => (e as HTMLElement).innerText.trim()), hero);
       expect(out).toEqual([]);
       const empty = page.locator('.empty-state');
       await expect(empty.getByRole('link', { name: 'Find songs to add' })).toBeVisible();

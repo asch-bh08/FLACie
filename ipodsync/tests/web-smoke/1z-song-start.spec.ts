@@ -19,11 +19,12 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);   // the circle selector waits for the setup guide's Done
 }
 
-test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__stream?first=0`); });
+test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__stream?first=0`); await request.get(`${MOCK}/__tunes?on=0`); });
 
 test('Next starts the next song without waiting for its first byte again', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
+  await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s: the usual 3 s one ended by itself about when Next was pressed (23 Dec)
   await request.get(`${MOCK}/__stream?first=1500`);
   await page.goto('/artist/Brass%20Monkeys');
   await page.getByRole('link', { name: /Brass Album/ }).first().click();
@@ -39,6 +40,7 @@ test('Next starts the next song without waiting for its first byte again', async
     return 99999;
   });
   console.log(`next song started after ${Math.round(ms)} ms`);
+  if (ms > 5000) console.log('no sound: ' + await page.evaluate(() => JSON.stringify({ clock: (window as any).flacie.clock(), ready: (window as any).flacie.ready(), title: document.title, bar: document.querySelector('.player')?.textContent?.replace(/\s+/g, ' ').slice(0, 160) })));
   expect(ms).toBeLessThan(900);
 });
 

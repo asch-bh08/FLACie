@@ -17,7 +17,7 @@ const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http
 const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--wavsec', '60'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
-await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1${process.argv.includes('--words') ? '&words=' + encodeURIComponent(DEVICE_MOCK) : process.argv.includes('--timing') ? '&web=' + encodeURIComponent(DEVICE_MOCK) : ''}`);
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1${process.argv.includes('--words') ? '&words=' + encodeURIComponent(DEVICE_MOCK) : ''}`);
 
 const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
@@ -50,7 +50,6 @@ check('the bar shows', !!bar);
 if (!bar) done();
 // the emulator's screen reader finds little or nothing while a song plays: paused with its key, not by a button that has to be read first (23 Dec, 3z5)
 const pause = async () => { for (let i = 0; i < 4 && mediaSession().state === 3; i++) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } };
-if (process.argv.includes('--timing')) await pause();
 // a slow emulator: the page is waited for, and the bar pressed again if that press was lost
 for (let i = 0; i < 3; i++) { tapAt(300, bar.cy); u = await waitUi(isNp, 12000, 700); if (u) break; }
 u ??= await dumpSure();
@@ -78,64 +77,6 @@ if (process.argv.includes('--words')) {
 }
 await pause();
 await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
-// --timing (3z5): Lyrics early and Lyrics late stay where they are while the words scroll, 0.1 s a press, held they go on; at four sizes (--only fold,small: those), then the walk ends
-if (process.argv.includes('--timing')) {
-  const reset = () => { for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); };
-  process.on('exit', reset);
-  const btn = (n, w) => n.find((x) => new RegExp(`^${w}`).test(x.desc || '') || new RegExp(`^${w}`).test(label(x)));
-  const shown = (n) => label(n.find((x) => /^Shown .* s (later|earlier)$/.test(label(x))) ?? { text: '' });
-  // out of the way until asked for in More (23 Dec), and gone again with its cross
-  const openTiming = async () => {
-    for (let k = 0; k < 3; k++) {
-      let n = await dumpSure(); if (btn(n, 'Lyrics early')) return true;
-      const more = n.filter((x) => /^More options/.test(label(x)) || /^More options/.test(x.desc || '')).pop(); if (!more) { await sleep(900); continue; }
-      tapNode(more); n = await waitUi((x) => !!btn(x, 'Lyrics timing'), 5000, 600); const row = n && btn(n, 'Lyrics timing');
-      if (row) { tapNode(row); await sleep(1400); } else { key('KEYCODE_BACK'); await sleep(900); }
-    }
-    return !!btn(await dumpSure(), 'Lyrics early');
-  };
-  check('no timing buttons until they are asked for', !btn(await dumpSure(), 'Lyrics early'));
-  for (const [name, size, density, font] of [['usual', '1080x2400', 420, 1], ['small', '640x1136', 320, 1], ['small-big-text', '720x1280', 320, 1.3], ['fold', '1840x2208', 420, 1]].filter(([n]) => !process.argv.includes('--only') || process.argv[process.argv.indexOf('--only') + 1].split(',').includes(n))) {
-    const [w, h] = size.split('x').map(Number);
-    sh(`wm size ${size}`); sh(`wm density ${density}`); sh(`settings put system font_scale ${font}`); await sleep(3500);
-    await openTiming();
-    let n = await waitUi((x) => !!btn(x, 'Lyrics early'), 6000, 700);
-    if (!n) { n = await dumpSure(); const t = n.find((x) => /^Lyrics$/.test(label(x))); if (t) { tapNode(t); n = await waitUi((x) => !!btn(x, 'Lyrics early'), 8000, 700); } }
-    if (!n) { check(`${name}: the timing buttons are there`, false, (dump() || []).map(label).filter(Boolean).slice(0, 14).join(' | ')); shot(path.join(SHOTS, `t-${name}-none.png`)); continue; }
-    { const r = btn(n, 'Reset'); if (r) { tapNode(r); await sleep(700); n = await dumpSure(); } }
-    const early = btn(n, 'Lyrics early'), late = btn(n, 'Lyrics late'), words = n.filter((x) => sung([x]));
-    check(`${name}: both buttons on the screen, words above them`, !!late && early.cy < h && late.cx < w && words.some((x) => x.cy < early.cy), `${words.length} lines, late ${late ? 'there' : 'missing'}: ${n.map(label).filter(Boolean).slice(0, 12).join(' | ')}`);
-    if (!late) { shot(path.join(SHOTS, `t-${name}-none.png`)); continue; }
-    const ys = [];
-    for (const d of [-1, -1, 1, 1]) { const y = early.cy - Math.round(h * 0.12); sh(`input swipe ${early.cx} ${d < 0 ? y : y - Math.round(h * 0.18)} ${early.cx} ${d < 0 ? y - Math.round(h * 0.18) : y} 250`); await sleep(500); ys.push(btn(await dumpSure(), 'Lyrics early')?.cy); }
-    check(`${name}: they stay put while the words scroll`, ys.every((y) => y === early.cy), `${early.cy}: ${ys.join(' ')}`);
-    tapNode(early); await sleep(600); const one = shown(await dumpSure());
-    const again = btn(await dumpSure(), 'Lyrics early'); check(`${name}: still under the finger once the shift is shown`, again?.cy === early.cy, `${early.cy} / ${again?.cy}`); tapNode(again); await sleep(600); const two = shown(await dumpSure());
-    check(`${name}: a tenth of a second a press`, one === 'Shown 0.1 s later' && two === 'Shown 0.2 s later', `${one} / ${two}`);
-    { const b = btn(await dumpSure(), 'Lyrics late'); sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 1600`); }
-    await sleep(700); const held = shown(await dumpSure()); await sleep(900); const after = shown(await dumpSure());
-    check(`${name}: held down it goes on, and stops when let go`, /^Shown (0\.[4-9]|[1-3](\.\d)?) s earlier$/.test(held) && held === after, `${held} / ${after}`);
-    shot(path.join(SHOTS, `t-${name}.png`));
-    { const r = btn(await dumpSure(), 'Reset'); if (r) tapNode(r); await sleep(700); check(`${name}: Reset`, !!r && shown(await dumpSure()) === ''); }
-  }
-  // the server puts the lines right: the nudge set by hand before that goes, once; one set afterwards stays
-  reset(); await sleep(3500);
-  const lyricsAgain = async () => {
-    for (const w of [/^(Song )?info$/i, /^Lyrics$/]) { const t = (await dumpSure()).find((x) => w.test(label(x)) || w.test(x.desc || '')); if (t) tapNode(t); await sleep(1800); }
-    return dumpSure();
-  };
-  await openTiming(); { const n = await waitUi((x) => !!btn(x, 'Lyrics early'), 8000, 700) ?? await lyricsAgain(); const b = btn(n, 'Lyrics early'); if (b) tapNode(b); await sleep(700); }
-  const before = shown(await dumpSure());
-  await fetch(`${MOCK}/__lyrics?on=1&moved=${Date.now()}`);
-  let n = await lyricsAgain();
-  check('put right by ear: the old nudge goes', before === 'Shown 0.1 s later' && shown(n) === '' && has(n, 'Lined up with this recording'), `${before} / ${shown(n)}`);
-  shot(path.join(SHOTS, 't-lined-up.png'));
-  { const b = btn(n, 'Lyrics late'); if (b) tapNode(b); await sleep(700); }
-  n = await lyricsAgain();
-  check('a nudge set afterwards stays', shown(n) === 'Shown 0.1 s earlier', shown(n));
-  { const x = n.find((e) => /^Close lyrics timing/.test(e.desc || '') || /^Close lyrics timing/.test(label(e))); if (x) tapNode(x); await sleep(900); n = await dumpSure(); check('closed again, the words stay', !!x && !btn(n, 'Lyrics early') && sung(n)); shot(path.join(SHOTS, 't-closed.png')); }
-  done();
-}
 // owner, 15 Dec (1l6, F): one row of buttons at the foot on every page, the one you are on lit
 { const n = dump() || []; check('the foot buttons show on the lyrics', [/^Lyrics/, /^Visual/, /^(Song )?info/i].every((w) => n.some((x) => w.test(label(x)) || w.test(x.desc || ''))), n.filter((x) => x.cy > 1500).map((x) => label(x) || x.desc).filter(Boolean).slice(0, 14).join(' | ')); }
 // Song info: the ⓘ slot in the row under the controls

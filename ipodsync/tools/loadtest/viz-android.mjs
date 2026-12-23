@@ -138,10 +138,10 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
 // 2h3 + 2h5 (owner, 18 Dec) at 360 and 320 dp wide: Home with a song playing (no dark band round the player bar), the wall's Bit rate a line across
 // the row, its page's names clear of their bars, and Loudness with room at its sides. Shots for the eye; the checks are what a dump can prove.
 {
-  const dens = Number((/(\d+)/.exec(sh('wm density', { quiet: true }) || '') || [0, 420])[1]);
+  // (narrower by its density, the screen's own size untouched: GitHub's emulator, drawing in software, died twice after `wm size` with the wall open, 23 Dec)
   for (const dp of [360, 320]) {
-    const W = Math.round(dp * dens / 160);
-    sh(`wm size ${W}x2400`, { quiet: true }); await sleep(3000);
+    const W = 1080, px = W / dp;
+    sh(`wm density ${Math.round(px * 160)}`, { quiet: true }); await sleep(4000);
     // out of Now Playing with its own Close (Back past the first page left FLACie for the launcher), and FLACie brought back if it isn't in front
     for (let i = 0; i < 3; i++) { const u0 = await dumpSure(); if (!isNp(u0)) break; const c = u0.find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else key('KEYCODE_BACK'); await sleep(1500); }
     if (!(await dumpSure()).some((x) => label(x) === 'Library')) { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(3000); }
@@ -154,14 +154,14 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     for (const f of dp === 320 ? ['1.0', '1.3'] : ['1.0']) {
       if (f !== '1.0') { sh(`settings put system font_scale ${f}`, { quiet: true }); await sleep(3500); }
       const m = breathing(await dumpSure()); snapAt(`w${dp}-switch-${f}`);
-      check(`${dp}, text ${f}: the breathing cover's switch is whole`, !!m && m.x1 >= 0 && m.x2 <= W && m.h >= 100, m ? `${m.x1}-${m.x2} of ${W}, ${m.h} high` : 'not there');
+      check(`${dp}, text ${f}: the breathing cover's switch is whole`, !!m && m.x1 >= 0 && m.x2 <= W && m.h >= 40 * px, m ? `${m.x1}-${m.x2} of ${W}, ${m.h} high` : 'not there');
       if (f !== '1.0') { sh('settings put system font_scale 1.0', { quiet: true }); await sleep(3500); }
     }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
     for (let i = 0; i < 9; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
     u = await dumpSure(); snapAt(`w${dp}-wall`);
     const rate = u.find((x) => /^Bit rate, /.test(label(x)));
-    check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 200 && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');
+    check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 76 * px && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');
     if (rate) { tapNode(rate); await sleep(2000); u = await dumpSure(); snapAt(`w${dp}-bitrate`);
       const names = u.filter((x) => /^(MP3, low|MP3, high|CD, uncompressed|This file)$/.test(label(x)));
       const kb = u.filter((x) => /kbps$/.test(label(x)));
@@ -176,7 +176,7 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
     check(`${dp}: Loudness opens`, !!loud);
     if (loud) { key('KEYCODE_BACK'); await sleep(1200); }
   }
-  sh('wm size reset', { quiet: true }); await sleep(1500);
+  sh('wm density reset', { quiet: true }); await sleep(3000);
 }
 // 4d6: switched off, the open one has no cover behind it, and it is still off after FLACie was closed (a kept choice), then on again
 {

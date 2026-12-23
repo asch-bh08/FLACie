@@ -26,9 +26,9 @@ async function playThenHome(page: Page, play: () => Promise<void>) {
   if (await back.count()) await back.first().click().catch(() => {});
 }
 
-// Home's Up next is the exception (4a1, 22 Dec; it scrolled in a box of its own before): the songs that fit, every one behind Show all, nothing scrolls inside the page
+// Home's Up next is the exception (4a1, 22 Dec; it scrolled in a box of its own before): the songs that fit, every one behind Show all (on a phone's width behind the songs button), nothing scrolls inside the page
 for (const [w, h] of [[1440, 900], [390, 844]] as const) {
-  test(`Home's Up next shows what fits, every song behind Show all (${w}x${h})`, async ({ page }) => {
+  test(`Home's Up next shows what fits, every song behind one button (${w}x${h})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -47,7 +47,8 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
         const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 20) return true; }
       return false; });
     expect(scrolls).toBe(false);
-    await page.locator('.htri-all').click();
+    // a phone's width has the songs' own button left of the name instead of the words Show all (4a1, 23 Dec)
+    await page.locator(w > 760 ? '.htri-all' : '.htri-queue-btn').click();
     await expect(seen).toHaveCount(total);
   });
 }

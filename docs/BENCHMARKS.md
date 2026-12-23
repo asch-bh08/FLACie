@@ -56,6 +56,20 @@ it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server 
 - The last two were sent whole at every start of the phone app. Now they carry a mark of what is in them: the phone is told "still the same" and is sent, reads and
   draws nothing; a new one is sent packed.
 
+## "Still playing", 23 Dec (3y8)
+Counted from what is sent, a queue of 200 songs and 17 songs an hour; not measured on a real phone's battery.
+
+| While music plays, an hour | Before | Now |
+|---|---|---|
+| Messages to Jellyfin, phone in the pocket | about 380 | **about 90** |
+| Sent to Jellyfin, phone in the pocket | 4.8 MB | **0.2 MB** |
+| Songs Jellyfin looks up again each second for the queue it was told | 200, all the time | 200 in a song's first 10 seconds, then **none** |
+
+- Jellyfin keeps the queue it was told and counts the seconds on by itself, but repeats the last message to itself every second, queue and all. So the queue goes along
+  once a song, and again when it changed or did not arrive. The web says the same, still every 10 seconds.
+- A pause, another song and a jump in the song are told at once, as before; the phone did not tell a jump until the next message, up to 10 seconds later.
+- No server in reach, in the pocket: tried again after 5 seconds, then less and less, at most every 2 minutes (it was every 5 seconds, all the time).
+
 ## Web, what you do on a phone, 23 Dec (3y8)
 `every-page.mjs --sizes phone --part actions` on the NUC (no graphics card), 13,000 songs, from the press to what it is for. The middle of 3 to 5 presses in one round.
 

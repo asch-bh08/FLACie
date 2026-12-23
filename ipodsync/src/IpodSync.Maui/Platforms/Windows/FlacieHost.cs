@@ -50,7 +50,7 @@ public static class FlacieHost
 			{
 				if (process.HasExited) throw new InvalidOperationException("The FLACie player stopped while starting.");
 				try { if ((await http.GetAsync($"http://127.0.0.1:{port}/healthz", ct)).IsSuccessStatusCode) return url = new Uri($"http://127.0.0.1:{port}/"); } catch (HttpRequestException) { } catch (TaskCanceledException) { }
-				await Task.Delay(300, ct);
+				await Task.Delay(40, ct);   // (it asked every 300 ms: the window stood still for up to that long after the player was ready, 3y8)
 			}
 			throw new TimeoutException("The FLACie player didn't start in time.");
 		}

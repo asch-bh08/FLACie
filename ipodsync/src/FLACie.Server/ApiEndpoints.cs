@@ -427,10 +427,15 @@ public static class ApiEndpoints
         app.MapGet("/api/audiofacts", async (HttpContext ctx, SessionStore store, JellyfinClient jf, FormatIndex index, FormatProbeService probe) =>
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
-            var facts = new Dictionary<string, object[]>();
-            foreach (var t in s.Library.Songs)
-                if (index.Get(t) is { } f && Matching.FileKey(t) is { } k) facts[k] = [f.Codec, f.Rate, f.Depth, f.Kbps];
-            return PhoneTable.Answer(ctx, new { pending = probe.Pending, facts });
+            // (what it is made of is read first: a fact that comes in meanwhile makes the next answer a new one)
+            var lib = s.Library; var pending = probe.Pending;
+            return PhoneTable.Answer(ctx, lib, (index.Version, pending), () =>
+            {
+                var facts = new Dictionary<string, object[]>(lib.Songs.Count);
+                foreach (var t in lib.Songs)
+                    if (index.Get(t) is { } f && Matching.FileKey(t) is { } k) facts[k] = [f.Codec, f.Rate, f.Depth, f.Kbps];
+                return new { pending, facts };
+            });
         });
 
         // the Downloads page on the phone: what is running now and the log of everything the server fetched for this account (newest first)

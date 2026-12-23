@@ -14,14 +14,35 @@ public static class PhoneTable
     /// <summary>Smaller than this is sent as it is.</summary>
     public const int PackFrom = 1400;
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Made> made = new();
+    sealed record Made(object State, string Tag);
+
+    /// <summary>The same, for a table that follows from [of] (a library: a change makes a new one) and [state]: the one the caller has is known without making it again.</summary>
+    public static IResult Answer(HttpContext ctx, object of, object state, Func<object> table)
+    {
+        if (made.TryGetValue(of, out var m) && m.State.Equals(state) && Same(ctx.Request.Headers.IfNoneMatch.ToString(), m.Tag))
+        {
+            Mark(ctx, m.Tag);
+            return Results.StatusCode(StatusCodes.Status304NotModified);
+        }
+        var answer = Answer(ctx, table());
+        made.AddOrUpdate(of, new(state, ctx.Response.Headers.ETag.ToString()));
+        return answer;
+    }
+
+    static void Mark(HttpContext ctx, string tag)
+    {
+        ctx.Response.Headers.ETag = tag;
+        ctx.Response.Headers.CacheControl = "private, no-cache";
+        ctx.Response.Headers.Vary = "Accept-Encoding";
+    }
+
     public static IResult Answer(HttpContext ctx, object table)
     {
         var json = JsonSerializer.SerializeToUtf8Bytes(table, JsonSerializerOptions.Web);
         // (weak: the same mark whether it is sent packed or not; what is in the way, a proxy that packs, may write it so as well)
         var tag = $"W/\"{Convert.ToHexString(SHA256.HashData(json), 0, 12)}\"";
-        ctx.Response.Headers.ETag = tag;
-        ctx.Response.Headers.CacheControl = "private, no-cache";
-        ctx.Response.Headers.Vary = "Accept-Encoding";
+        Mark(ctx, tag);
         if (Same(ctx.Request.Headers.IfNoneMatch.ToString(), tag)) return Results.StatusCode(StatusCodes.Status304NotModified);
         if (json.Length < PackFrom || !ctx.Request.Headers.AcceptEncoding.ToString().Contains("gzip", StringComparison.OrdinalIgnoreCase)) return Results.Bytes(json, "application/json; charset=utf-8");
         using var packed = new MemoryStream(json.Length / 6);

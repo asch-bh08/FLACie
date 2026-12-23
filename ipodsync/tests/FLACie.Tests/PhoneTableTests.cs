@@ -41,4 +41,20 @@ public class PhoneTableTests
         Assert.Equal(plain.Body, open.ToArray());
         Assert.False((await Ask(Table(3), null, "gzip")).Headers.ContainsKey("Content-Encoding"));
     }
+
+    [Fact]
+    public void A_table_already_known_is_not_made_again()
+    {
+        var library = new object(); var made = 0; string tag = "";
+        int Ask(object state, string? known)
+        {
+            var ctx = new DefaultHttpContext(); if (known is not null) ctx.Request.Headers.IfNoneMatch = known;
+            var r = PhoneTable.Answer(ctx, library, state, () => { made++; return new { state = state.ToString() }; }); tag = ctx.Response.Headers.ETag.ToString();
+            return (r as IStatusCodeHttpResult)?.StatusCode ?? 200;
+        }
+        Assert.Equal(200, Ask((1, 0), null)); var first = tag;
+        Assert.Equal(304, Ask((1, 0), first)); Assert.Equal(first, tag); Assert.Equal(1, made);
+        Assert.Equal(200, Ask((2, 0), first)); Assert.NotEqual(first, tag); Assert.Equal(2, made);   // a fact came in
+        Assert.Equal(200, Ask((2, 0), first)); Assert.Equal(3, made);   // a phone that still has the old one is sent the new one
+    }
 }

@@ -51,6 +51,8 @@ it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server 
 | What every song's file is (phone, each start) | 84 ms, 1.8 MB | 151 ms, 1.8 MB: slower |
 | The library's fixes (phone, each start) | 36 ms | 76 ms: slower |
 
+- Why the last three are slower (both versions up together, asked in turns: 95 to 120 ms, 82 to 145, 36 to 72): since 16 Dec the server cleans up its memory in small
+  steps instead of holding on to it. A first bucket of 32 MB gives the old speed back (fixes 33 ms) for 80 MB more memory, 64 MB for 120 more: not taken, nobody waits for these.
 - The last two were sent whole at every start of the phone app. Now they carry a mark of what is in them: the phone is told "still the same" and is sent, reads and
   draws nothing; a new one is sent packed.
 

@@ -660,10 +660,10 @@ else
             var mm = md; var l = HomeBuilder.MoodTracks(Lib, mm, DateTime.UtcNow, events: AppHost.ListenLog(Session));
             if (l.Count > 0) picks.Add(Many("mood:" + mm, "Mood", mm, $"{l.Count} songs", l));
         }
-        // twelve with every kind there is, then up to twelve more for a wide window (flacie.js shows as many whole rows as fit, 3z8)
+        // one tile per song (Warm is its address: a quick pick could be dealt again as a random song, 23 Dec); twelve with every kind there is, then up to twelve more for a wide window (flacie.js shows as many whole rows as fit, 3z8)
         var byKind = picks.GroupBy(p => p.Kind).Select(g => g.First()).ToList();
         grid = [.. byKind, .. picks.Except(byKind).OrderBy(_ => rnd.Next())];
-        var dealt = grid.DistinctBy(p => p.Key).Take(24).ToList();
+        var dealt = grid.DistinctBy(p => p.Warm ?? p.Key).Take(24).ToList();
         grid = [.. dealt.Take(12).OrderBy(_ => rnd.Next()), .. dealt.Skip(12)];
     }
 

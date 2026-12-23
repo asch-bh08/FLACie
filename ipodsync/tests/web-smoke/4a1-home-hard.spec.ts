@@ -93,3 +93,14 @@ for (const how of ['fail', 'late'] as const)
     await page.screenshot({ path: `test-results/shots/4a1-covers-${how}.png` });
     if (how === 'late') { await page.waitForTimeout(7000); expect(Math.abs(await page.locator('.home-tri').evaluate((e) => e.getBoundingClientRect().height) - h)).toBeLessThan(3); }
   });
+
+test('a song is dealt once, never as a quick pick and a random song at the same time; the half circle stands in the middle of its column', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 950 }); await open(page); await expect(page.locator('.htri-tile').first()).toBeVisible();
+  for (let i = 0; i < 12; i++) {
+    const songs = await page.locator('.htri-tile[data-warm]').evaluateAll((l) => l.map((e) => e.getAttribute('data-warm')).filter(Boolean));
+    expect(songs.length).toBeGreaterThan(1); expect(new Set(songs).size, songs.join(' ')).toBe(songs.length);
+    const was = await page.locator('.htri-tiles').innerText(); await page.getByRole('button', { name: 'New picks' }).click(); await expect.poll(() => page.locator('.htri-tiles').innerText()).not.toBe(was);
+  }
+  const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-dial').bottom - b('.odial-stage').bottom }; });
+  expect(room.over).toBeGreaterThanOrEqual(0); expect(room.under).toBeGreaterThanOrEqual(-1); expect(Math.abs(room.over - room.under), JSON.stringify(room)).toBeLessThan(24);
+});

@@ -47,7 +47,9 @@ test('on mobile data the Info tab\'s live graphs wait for "Show anyway"', async 
   await openOne(page);
   await expect(page.locator('canvas#viz')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as any).copies.length)).toBeGreaterThan(0);
-  await page.waitForTimeout(2500);
+  // the song's sample rate is often known a moment later, and the next song can have another one: the graphs opened again for it, and fetched the song a second time (23 Dec)
+  for (const rate of [44100, 96000, 48000]) { await page.evaluate((r) => (window as any).flacie.viz('viz', 'curve', r, 0, ''), rate); await page.waitForTimeout(150); }
+  await page.waitForTimeout(2000);
   const copies: string[] = await page.evaluate(() => (window as any).copies);
   expect(copies.filter((c, i) => copies.indexOf(c) !== i), 'no song is fetched twice for the graph').toEqual([]);
   expect(copies.length, 'and none ahead of its time').toBeLessThanOrEqual(3);

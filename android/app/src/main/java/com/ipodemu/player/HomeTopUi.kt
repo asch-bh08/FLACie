@@ -238,7 +238,7 @@ private enum class Part { START, OWN, HEAD, MORE, WAIT }
 
 /**
  * The column beside the half circle (4f0, 23 Dec): the name, then as many whole rows as end level with the half circle's buttons. Every row is measured once
- * and the ones that do not fit are not placed, so nothing is measured twice and the half circle, which gives the height, never waits for this.
+ * and the ones that do not fit are not placed ([leftOut]), so nothing is measured twice and the half circle, which gives the height, never waits for this.
  */
 @Composable
 private fun LevelColumn(content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content) { ms, c ->
@@ -252,7 +252,9 @@ private fun LevelColumn(content: @Composable () -> Unit) = androidx.compose.ui.l
     val fit = HomeTop.fit(rows.map { it.height }, from, head?.height ?: 0, more.map { it.height }, HomeTopState.leftHigh.intValue - (WIDE_TOP + WIDE_FOOT).dp.roundToPx() - start,
         if (by.containsKey(Part.WAIT)) 0 else WIDE_GAP.dp.roundToPx())
     val shown = rows.subList(fit.first, fit.first + fit.own) + (if (fit.more > 0) listOfNotNull(head) + more.take(fit.more) else emptyList())
+    val left = leftOut(rows + listOfNotNull(head) + more, shown)
     layout(c.maxWidth, start + shown.sumOf { it.height } + fit.gap * (shown.size - 1).coerceAtLeast(0)) {
+        left.forEach { it.place(0, 0) }
         var y = 0; top.forEach { it.place(0, y); y += it.height }
         y = start; shown.forEach { it.place(0, y); y += it.height + fit.gap }
     }

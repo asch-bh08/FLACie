@@ -671,6 +671,7 @@ window.flacie = (() => {
     if (ios || !AC) return false;
     const key = String(rate || 0);
     if (actx && ctxKey === key) return true;
+    if (twin && flacie.metered()) return true;   // on mobile data they stay as they were opened: another rate is a new copy, the same song downloaded again (1p, 23 Dec)
     closeGraph();
     try {
       try { actx = rate >= 8000 && rate <= 192000 ? new AC({ sampleRate: rate, latencyHint: "interactive" }) : new AC(); } catch { actx = new AC(); }

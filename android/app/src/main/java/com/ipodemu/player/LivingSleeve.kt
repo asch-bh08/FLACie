@@ -735,7 +735,9 @@ private fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.uni
         val shown = ps.take(n)
         val w = shown.sumOf { it.width } + g * (shown.size - 1).coerceAtLeast(0)
         val h = shown.maxOfOrNull { it.height } ?: 0
+        val left = leftOut(ps, shown)
         layout(w.coerceIn(c.minWidth, c.maxWidth), h.coerceIn(c.minHeight, c.maxHeight)) {
+            left.forEach { it.place(0, 0) }
             var x = 0
             shown.forEach { pl -> pl.placeRelative(x, (h - pl.height) / 2); x += pl.width + g }
         }

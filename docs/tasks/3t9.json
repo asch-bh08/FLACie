@@ -7,12 +7,12 @@
   },
   {
    "name": "The 2005 and 2007 colour iPods: half menu with a drifting cover, full-width lists, albums in two lines, words",
-   "web": null,
+   "web": "3t9-ipod-system.spec: full-width lists in 2005; in 2007 a half menu of 160 px beside the cover, two-line albums; letters sharp beside the moving cover (1t-ipod-sharp-anim.spec)",
    "phone": null
   },
   {
    "name": "The wheel: letter by letter on a fast spin, hold the middle for Browse and On-The-Go",
-   "web": null,
+   "web": "3t9-ipod-hold.spec: a real fast spin goes L to Z one letter a step and row by row when slow; hold menu; On-The-Go holds both songs",
    "phone": null
   },
   {
@@ -22,7 +22,7 @@
   },
   {
    "name": "Liked, newest and last played songs, lyrics, and long names that scroll",
-   "web": null,
+   "web": "3t9-ipod-more.spec: the lists FLACie keeps, the lyrics page, the big letter, scrolling names; run here 23 Dec",
    "phone": null
   },
   {

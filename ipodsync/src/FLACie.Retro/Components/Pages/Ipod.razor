@@ -333,8 +333,14 @@ else
     RenderFragment ToolScreen() => @<text>
         @Header(tool == "clock" ? "Clock" : "Stopwatch")
         <div class="tool" data-testid="ipod-tool">
+            @if (tool == "clock" && !Mono && IpodClock.Read(clock) is { } hands)
+            {
+                <svg class="tool-face @(hands.Night ? "night" : "")" viewBox="-50 -50 100 100" aria-hidden="true" data-testid="ipod-clock-face"><circle r="48" />@for (var k = 0; k < 12; k++) { <path d="@(k % 3 == 0 ? "M0-45v8" : "M0-45v4")" transform="rotate(@(k * 30))" /> }
+                    <path class="hand" d="M0 6v-30" transform="rotate(@Pc(hands.Hour / 100))" /><path class="hand long" d="M0 8v-46" transform="rotate(@hands.Minute)" /><circle class="pin" r="3" /></svg>
+            }
             <div class="tool-time" data-testid="ipod-tool-time">@(tool == "clock" ? (clock.Length > 0 ? clock : DateTime.Now.ToString("t")) : Watch())</div>
-            <div class="tool-sub">@(tool == "clock" ? dateText : (running ? "Select: stop" : "Select: start") + "  ·  ⏮ reset")</div>
+            <div class="tool-sub">@(tool == "clock" ? dateText : (running ? "Select: stop  ·  ⏭ lap" : "Select: start  ·  ⏮ reset"))</div>
+            @if (tool == "stopwatch" && laps.Count > 0) { <div class="tool-laps" data-testid="ipod-laps">@for (var k = laps.Count - 1; k >= Math.Max(0, laps.Count - 3); k--) { <div><span>Lap @(k + 1)</span><span>@WatchText(laps[k])</span></div> }</div> }
         </div>
     </text>;
 
@@ -790,7 +796,7 @@ else
 
     IReadOnlyList<Group> PlaylistGroups() => IpodContent.PlaylistGroups(Session);
 
-    IpodPlayback PlaybackInfo => IpodActions.Info(Player, prefs, Lib, Session.Playlists.Count);
+    IpodPlayback PlaybackInfo => IpodActions.Info(Player, prefs, Lib, Session.Playlists.Count) with { Eq = eqName };
 
     /// <summary>The rows of the level on top when they depend on a setting (so a change shows at once, the highlight kept).</summary>
     void RefreshLevel(string? id = null)
@@ -801,6 +807,8 @@ else
             case "m:settings": nav.Replace(IpodMenus.Settings(PlaybackInfo, prefs)); break;
             case "m:playback": nav.Replace(IpodMenus.PlaybackPage(PlaybackInfo, prefs)); break;
             case "m:controls": nav.Replace(IpodMenus.Controls(prefs)); break;
+            case "m:sleep": nav.Replace(IpodMenus.Sleep(PlaybackInfo.SleepMinutes)); break;
+            case "m:eq": nav.Replace(IpodMenus.Eq(eqName)); break;
             case "m:mainmenu": nav.Replace(IpodMenus.MainMenu(model, Hidden)); break;
             case "m:models": break;
         }
@@ -875,7 +883,7 @@ else
         {
             case "center": await Press(); break;
             case "menu": Menu(); break;
-            case "next": await Player.Next(); if (showNow) Hud(); break;
+            case "next": if (tool == "stopwatch") WatchLap(); else { await Player.Next(); if (showNow) Hud(); } break;
             case "prev": if (tool == "stopwatch") WatchReset(); else { await Player.Prev(); if (showNow) Hud(); } break;
             case "play": await PlayKey(); break;
         }
@@ -980,7 +988,7 @@ else
             case "Escape" or "Backspace" when held is not null: held = null; break;
             case "Enter": Feedback("press"); await Press(); break;
             case "Escape": case "Backspace": Menu(); break;
-            case "ArrowRight": await Player.Next(); if (showNow) Hud(); break;
+            case "ArrowRight": if (tool == "stopwatch") WatchLap(); else { await Player.Next(); if (showNow) Hud(); } break;
             case "ArrowLeft": if (tool == "stopwatch") WatchReset(); else { await Player.Prev(); if (showNow) Hud(); } break;
             case " ": await PlayKey(); break;
         }
@@ -1016,6 +1024,8 @@ else
         if (id.StartsWith("tgl:menu:")) { var name = id[9..]; if (!prefs.HiddenMenu.Remove(name)) prefs.HiddenMenu.Add(name); Save(); RefreshLevel(); RefreshRoot(); return; }
         if (id.StartsWith("set:model:")) { ChooseModel(id[10..]); return; }
         if (id.StartsWith("set:color:")) { prefs.Color = int.Parse(id.AsSpan(10)); Save(); RefreshColorLevel(); return; }
+        if (id.StartsWith("set:sleep:")) { await IpodActions.SleepAsync(int.Parse(id.AsSpan(10)), prefs, Player); RefreshLevel(); return; }
+        if (id.StartsWith("set:eq:")) { await SetEq(SceneEq.Presets[int.Parse(id.AsSpan(7))].Bands); return; }
         if (id.StartsWith("m:group:")) { var g = id[8..]; Open(IpodMenus.GroupTitle(g), IpodMenus.Models(g, prefs.Model), IpodKind.Settings, "m:models"); return; }
         if (IpodContent.Level(id, Lib, PlaylistGroups) is { } lv) { Open(lv.Title, lv.Rows, lv.Kind, id, lv.Tracks, lv.Groups); return; }
         switch (id)
@@ -1034,7 +1044,9 @@ else
             case "m:memos": Open("Voice Memos", [new IpodRow("No Memos", "m:none", false)], IpodKind.Memos, id); break;
             case "m:shuffle": if (Lib.Songs.Count > 0) { await Player.ShuffleAll(Lib.Songs, "iPod"); showNow = Player.Current is not null; npMode = 0; } break;
             case "m:np": if (Player.Current is not null) { showNow = true; npMode = 0; Hud(); } break;
-            case "m:settings": Open("Settings", IpodMenus.Settings(PlaybackInfo, prefs), IpodKind.Settings, id); break;
+            case "m:settings": Open("Settings", IpodMenus.Settings(PlaybackInfo, prefs), IpodKind.Settings, id); _ = LoadEq(); break;
+            case "m:eq": Open("EQ", IpodMenus.Eq(eqName), IpodKind.Settings, id); break;
+            case "m:sleep": Open("Sleep Timer", IpodMenus.Sleep(PlaybackInfo.SleepMinutes), IpodKind.Settings, id); break;
             case "m:appearance": Open("Appearance", IpodMenus.Appearance(prefs), IpodKind.Settings, id); break;
             case "m:models": Open("Model", IpodMenus.ModelGroups(), IpodKind.Settings, "m:modelgroups"); break;
             case "m:colors": Open("Colour", IpodMenus.Colors(model, prefs.Color), IpodKind.Settings, id); break;
@@ -1106,9 +1118,18 @@ else
 
     async Task LoadDate() { try { dateText = await Js.InvokeAsync<string>("flacie.ipodDate"); await InvokeAsync(StateHasChanged); } catch (Exception) { } }
     TimeSpan Elapsed => running ? watchBase + (DateTime.UtcNow - watchStart) : watchBase;
-    string Watch() { var t = Elapsed; return $"{(int)t.TotalMinutes:00}:{t.Seconds:00}.{t.Milliseconds / 10:00}"; }
+    string Watch() => WatchText(Elapsed);
+    static string WatchText(TimeSpan t) => $"{(int)t.TotalMinutes:00}:{t.Seconds:00}.{t.Milliseconds / 10:00}";
+    /// <summary>The lap buttons' times, each from the one before it; the last three show under the clock, newest on top.</summary>
+    readonly List<TimeSpan> laps = [];
+    void WatchLap() { if (running) laps.Add(Elapsed - laps.Aggregate(TimeSpan.Zero, (a, b) => a + b)); }
+
+    // the EQ of the player itself (Settings > EQ): what is set here is what every other page's Equaliser shows
+    string eqName = SceneEq.NameOf(null);
+    async Task LoadEq() { try { eqName = SceneEq.NameOf(await Js.InvokeAsync<int[]>("flacie.eqGet")); RefreshLevel(); await InvokeAsync(StateHasChanged); } catch (Exception) { } }
+    async Task SetEq(int[] bands) { try { eqName = SceneEq.NameOf(await Js.InvokeAsync<int[]>("flacie.eq", bands)); } catch (Exception) { } RefreshLevel(); }
     void WatchToggle() { if (running) { watchBase = Elapsed; running = false; StopRender(); } else { watchStart = DateTime.UtcNow; running = true; StartRender(); } }
-    void WatchReset() { watchBase = TimeSpan.Zero; if (running) watchStart = DateTime.UtcNow; }
+    void WatchReset() { laps.Clear(); watchBase = TimeSpan.Zero; if (running) watchStart = DateTime.UtcNow; }
     void StartRender() { watchTimer ??= new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 100, 100); }
     void StopRender() { watchTimer?.Dispose(); watchTimer = null; }
 

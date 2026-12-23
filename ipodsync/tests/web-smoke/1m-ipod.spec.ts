@@ -402,12 +402,12 @@ test.describe.serial('ipod mode', () => {
       await page.getByTestId('ipod-keys').focus();
       await openRow(page, 'Extras');
       await expect(title(page)).toHaveText('Extras');
-      await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Clock', 'Stopwatch', 'Voice Memos']);
+      await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Clock', 'Sleep Timer', 'Stopwatch', 'Voice Memos']);
       await page.keyboard.press('Enter');
       await expect(title(page)).toHaveText('Clock');
       await expect(page.getByTestId('ipod-tool-time')).toHaveText(/\d{1,2}:\d{2}/);
       await page.keyboard.press('Escape'); await expect(title(page)).toHaveText('Extras');
-      await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
       await expect(title(page)).toHaveText('Stopwatch');
       await expect(page.getByTestId('ipod-tool-time')).toHaveText('00:00.00');
       await page.keyboard.press('Enter'); await page.waitForTimeout(800); await page.keyboard.press('Enter');     // start, stop

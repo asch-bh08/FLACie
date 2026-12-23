@@ -195,11 +195,25 @@ public class IpodMenusTests
         Assert.Equal(["Covers", "Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("classic6"))));   // (at the top there, as in 2007)
     }
 
+    [Fact] public void TheSleepTimerAndTheEqAreListsWithATick()
+    {
+        var sleep = IpodMenus.Sleep(30); Assert.Equal(["Off", "15 Minutes", "30 Minutes", "60 Minutes", "90 Minutes", "120 Minutes"], L(sleep)); Assert.Equal("30 Minutes", Assert.Single(sleep, r => r.Checked == true).Label);
+        var eq = IpodMenus.Eq("BASS"); Assert.Equal(["Off", "Rock", "Pop", "Jazz", "Classical", "Vocal", "Bass boost"], L(eq)); Assert.Equal("Bass boost", Assert.Single(eq, r => r.Checked == true).Label);
+        // a setting made by hand on another page is seen, and pressing it changes nothing
+        var own = IpodMenus.Eq(SceneEq.Custom)[^1]; Assert.Equal(("Custom", "m:none", true), (own.Label, own.Id, own.Checked == true));
+        Assert.Equal("Custom", IpodMenus.Settings(new IpodPlayback(false, 0, 1, 0, 0, false, 0, 0, "", Eq: SceneEq.Custom), new IpodPrefs()).Single(r => r.Id == "m:eq").Value);
+    }
+
+    [Theory]
+    [InlineData("17:30", 165, 180, false)] [InlineData("5:30 PM", 165, 180, false)] [InlineData("6.00 p.m.", 180, 0, true)] [InlineData("12:15 AM", 7.5, 90, true)] [InlineData("12:15 PM", 7.5, 90, false)] [InlineData("06:00", 180, 0, false)]
+    public void TheClocksHands(string time, double hour, int minute, bool night) => Assert.Equal(new IpodClock.Hands(hour, minute, night), IpodClock.Read(time));
+    [Theory] [InlineData("")] [InlineData(null)] [InlineData("٥:٣٠ م")] [InlineData("25:00")] [InlineData("soon")] public void NoFaceForATimeItCannotRead(string? time) => Assert.Null(IpodClock.Read(time));
+
     [Fact] public void SettingsPagesShowTheirValues()
     {
         var p = new IpodPrefs(); var set = IpodMenus.Settings(new IpodPlayback(true, 1, 1, 0, 0, true, 0, 0, ""), p);
-        Assert.Equal(["About", "Main Menu", "Shuffle", "Repeat", "Volume Limit", "Even Volume", "Clicker", "Playback", "Controls", "Appearance", "Account", "FLACie Settings", "Reset Settings"], L(set));
-        Assert.Equal(["Songs", "All", "Off", "On", "Off"], set.Where(r => r.Value is not null).Select(r => r.Value!).ToArray());
+        Assert.Equal(["About", "Main Menu", "Shuffle", "Repeat", "Volume Limit", "EQ", "Even Volume", "Clicker", "Playback", "Controls", "Appearance", "Account", "FLACie Settings", "Reset Settings"], L(set));
+        Assert.Equal(["Songs", "All", "Off", "Off", "On", "Off"], set.Where(r => r.Value is not null).Select(r => r.Value!).ToArray());
         p.ChooseModel("nano2"); p.Color = 1;
         var ap = IpodMenus.Appearance(p); Assert.Equal(["Nano (2nd gen)", "Blue", "Device", "Title"], ap.Select(r => r.Value!).ToArray());
         Assert.Equal(["Medium", "Low", "Off", "Medium"], IpodMenus.Controls(p).Select(r => r.Value!).ToArray());

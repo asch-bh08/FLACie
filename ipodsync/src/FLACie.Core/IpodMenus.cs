@@ -1,7 +1,7 @@
 namespace FLACie.Core;
 
 /// <summary>What the Playback and About pages show (the page reads these from the player and the library). [Dj]: the DJ for this queue, on or off; null where there is no DJ (no row).</summary>
-public sealed record IpodPlayback(bool Shuffle, int Repeat, double Speed, int SleepMinutes, int FadeSeconds, bool EvenVolume, int Songs, int Playlists, string Version, bool? Dj = null);
+public sealed record IpodPlayback(bool Shuffle, int Repeat, double Speed, int SleepMinutes, int FadeSeconds, bool EvenVolume, int Songs, int Playlists, string Version, bool? Dj = null, string Eq = "FLAT");
 
 /// <summary>
 /// The menu trees of the iPod mode, as the Android emulator builds them per model family, as plain rows (see <see cref="IpodRow"/>): ids starting with "m:" open a menu or act,
@@ -52,8 +52,15 @@ public static class IpodMenus
         : [new("Add to On-The-Go", "h:otg", false), new("Cancel", "h:cancel", false)];
     public const string OnTheGo = "On-The-Go";
 
-    /// <summary>Extras: the clock and the stopwatch of the iPod OS, and the voice memos (there are none on the web).</summary>
-    public static IReadOnlyList<IpodRow> Extras() => [new("Clock", "m:clock", false), new("Stopwatch", "m:stopwatch", false), new("Voice Memos", "m:memos")];
+    /// <summary>Extras: the clock, the sleep timer and the stopwatch of the iPod OS, and the voice memos (there are none on the web).</summary>
+    public static IReadOnlyList<IpodRow> Extras() => [new("Clock", "m:clock", false), new("Sleep Timer", "m:sleep"), new("Stopwatch", "m:stopwatch", false), new("Voice Memos", "m:memos")];
+
+    /// <summary>The sleep timer's list, a tick at the one that runs (minutes; 0 = Off).</summary>
+    public static IReadOnlyList<IpodRow> Sleep(int minutes) => IpodPrefs.SleepMinutes.Select((m, i) => new IpodRow(m == 0 ? "Off" : m + " Minutes", "set:sleep:" + i, false, null, m == minutes)).ToList();
+
+    /// <summary>Settings &gt; EQ: the player's own presets (<see cref="SceneEq"/>), Off first, a tick at the one the music goes through. A setting made by hand is a row of its own, so it is seen.</summary>
+    public static IReadOnlyList<IpodRow> Eq(string now) => [.. SceneEq.Presets.Select((p, i) => new IpodRow(EqWord(p.Name), "set:eq:" + i, false, null, p.Name == now)), .. now == SceneEq.Custom ? new IpodRow[] { new("Custom", "m:none", false, null, true) } : []];
+    static string EqWord(string name) => name == "FLAT" ? "Off" : SceneEq.Word(name);
 
     /// <summary>Settings as the wheel iPods list them: About and Main Menu first, then the switches changed right in the list (each press goes to the next choice),
     /// Reset Settings last. What only FLACie has (the model, the wheel's feel, the rest of the playback settings, the account) sits before Reset.</summary>
@@ -61,7 +68,7 @@ public static class IpodMenus
     [
         new("About", "m:about"), new("Main Menu", "m:mainmenu"),
         new("Shuffle", "cyc:shuffle", false, s.Shuffle ? "Songs" : "Off"), new("Repeat", "cyc:repeat", false, RepeatNames[Math.Clamp(s.Repeat, 0, 2)]),
-        new("Volume Limit", "cyc:volumeLimit", false, LimitName(p)), new("Even Volume", "cyc:level", false, s.EvenVolume ? "On" : "Off"), new("Clicker", "cyc:clicker", false, IpodPrefs.ClickerNames[p.Clicker]),
+        new("Volume Limit", "cyc:volumeLimit", false, LimitName(p)), new("EQ", "m:eq", Value: EqWord(s.Eq)), new("Even Volume", "cyc:level", false, s.EvenVolume ? "On" : "Off"), new("Clicker", "cyc:clicker", false, IpodPrefs.ClickerNames[p.Clicker]),
         new("Playback", "m:playback"), new("Controls", "m:controls"), new("Appearance", "m:appearance"), new("Account", "m:account", false), new("FLACie Settings", "m:flacie", false), new("Reset Settings", "m:reset"),
     ];
     static string LimitName(IpodPrefs p) => p.VolumeLimit == 100 ? "Off" : p.VolumeLimit + "%";

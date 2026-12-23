@@ -38,6 +38,7 @@ check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m),
 check('the row of picks is on the first screen', !!by(u, 'Random picks') && by(u, 'Random picks').cy < 1750, `at ${by(u, 'Random picks')?.cy}`);
 
 // two taps: another list, and nothing plays
+check('nothing plays before they are given', !playing());
 const was = m.desc; twice(m); await sleep(4500); u = await look(); m = big(u); pic('spun'); check('two taps spin it to another one', !!m && m.desc !== was, `${was} -> ${m?.desc}`); check('...and nothing plays from it', !playing());
 // one tap: what is on the cover plays
 if (m) { tapNode(m); const t0 = Date.now(); while (!playing() && Date.now() - t0 < 9000) await sleep(150); check('one tap plays what is on it', playing(), `${Date.now() - t0} ms, with adb`); }

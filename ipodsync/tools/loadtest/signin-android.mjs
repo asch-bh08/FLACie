@@ -35,6 +35,7 @@ export async function dismissGuide() {
     if (d) { tapNode(d); await sleep(1500); break; }
     sh('input swipe 540 1600 540 900 300'); await sleep(900); h = await dumpSure();
   }
-  for (let i = 0; i < 5; i++) { sh('input swipe 540 700 540 1700 200'); await sleep(400); }
+  // (from beside the covers of Home: at 540,700 lies the big one since 4b1, and a slow emulator made a tap of a swipe, so a song played before the walk began; 51377362207)
+  for (let i = 0; i < 5; i++) { sh('input swipe 270 800 270 1700 200'); await sleep(400); }
   await sleep(1000);
 }

@@ -6,11 +6,12 @@ const src = (id) => `/hub/api/change/${id}`, plain = (n) => { const t = n.replac
 const hours = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim()), many = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
 // Before and after on top of each other, with a line you drag. The big one can also show them next to each other.
+const at = new Map(); // where each line was left, so a redraw does not move it
 export function compare(p, big) {
   const img = (id, alt) => el('img', { src: src(id), alt, loading: big ? 'eager' : 'lazy', decoding: 'async', draggable: false });
   if (!p.before || !p.after) { const b = el(big ? 'div' : 'button', { className: `cmp one ${p.kind}`, ...(!big && { type: 'button', 'aria-label': `See ${plain(p.name)} in full size`, onclick: (e) => full(p, e.currentTarget) }) }, img(p.after ?? p.before, `${plain(p.name)}, ${p.after ? 'after' : 'before'}`), el('span', { className: 'lab r' }, p.after ? 'Now' : 'Before')); return b; }
   const root = el('div', { className: `cmp ${p.kind}` }, img(p.before, `${plain(p.name)}, before`), el('div', { className: 'aft' }, img(p.after, `${plain(p.name)}, after`)), el('i', { className: 'cut' }), el('span', { className: 'lab l' }, 'Before'), el('span', { className: 'lab r' }, 'After'));
-  const s = el('input', { type: 'range', min: 0, max: 100, value: 50, step: 0.5, 'aria-label': 'Slide between before and after' }), set = () => root.style.setProperty('--x', `${s.value}%`); s.addEventListener('input', set); set(); root.append(s);
+  const s = el('input', { type: 'range', min: 0, max: 100, value: 50, step: 0.5, 'aria-label': 'Slide between before and after' }), set = () => { root.style.setProperty('--x', `${s.value}%`); root.classList.toggle('new', s.value < 12); root.classList.toggle('was', s.value > 88); at.set(p.after, s.value); }; if (at.has(p.after)) s.value = at.get(p.after); s.addEventListener('input', set); set(); root.append(s);
   if (!big) root.append(iconBtn('expand', 'See it in full size', (e) => full(p, e.currentTarget.parentElement)));
   return root;
 }
@@ -23,19 +24,20 @@ function full(p, from) {
 }
 
 export function report({ api, toast, name, colour, picksLeft, goList, drawn }) {
-  const root = $('#away'); let n = null, back = 0, on = false, open = new Set(), busy = false, key = '', shows = false;
+  const root = $('#away'); let n = null, back = 0, on = false, open = new Set(), busy = false, key = '', shows = false, used = 0, wait = null;
+  for (const e of ['pointerdown', 'input', 'wheel', 'touchmove']) root.addEventListener(e, () => { used = Date.now(); }, { passive: true }); // you are looking at it: it waits with new things
   async function load() {
-    if (!on || busy) return; busy = true; const r = await api(`report${back ? `?back=${back}` : ''}`); busy = false;
+    clearTimeout(wait); if (!on || busy) return; if (key && Date.now() - used < 60_000) { wait = setTimeout(load, 20_000); return; } busy = true; const r = await api(`report${back ? `?back=${back}` : ''}`); busy = false;
     if (r.error) { if (back) { back = 0; return load(); } root.hidden = true; return; } draw(r);
   }
   const line = (x) => el('li', {}, x.by && el('b', {}, `${name(x.by)} `), x.text, el('time', { dateTime: new Date(x.at).toISOString() }, clock(x.at)));
   function item(x) {
     const li = el('li', {}, el('span', { className: 'tk' }, el('i'), el('i')), el('div', {}, el('b', {}, short(x.name, 140)), el('p', { className: 'soft' }, x.where && el('span', {}, x.where), el('time', { dateTime: new Date(x.at).toISOString() }, clock(x.at)))));
-    if (x.pics.length) li.append(el('div', { className: 'cmps' }, ...x.pics.map((p) => el('figure', {}, compare(p), el('figcaption', {}, `${plain(p.name)}, ${p.kind}`))))); return li;
+    if (x.pics.some((p) => p.after)) li.lastChild.append(btn('eye', 'Before and after', () => { location.hash = `review/${x.id}`; }, 'quiet seeit')); return li;
   }
   function fold(id, head, body) { const d = el('details', { open: open.has(id) }, el('summary', {}, el('span', {}, head), icon('chevron-down')), body); d.addEventListener('toggle', () => (d.open ? open.add(id) : open.delete(id))); return d; }
   function draw(r) {
-    const some = r.done.length + r.more.length + r.betas.length + r.deploys.length + r.dropped.length + r.problems.length, k = JSON.stringify([r, picksLeft(), Math.floor(Date.now() / 3e5)].map((x) => (x?.to && x.now ? { ...x, to: 0, use: x.use.map((u) => [u.id, u.week, Math.floor(u.minutes / 5)]) } : x)));
+    const some = r.done.length + r.betas.length + r.deploys.length + r.dropped.length + r.problems.length, k = JSON.stringify([r, picksLeft(), Math.floor(Date.now() / 3e5)].map((x) => (x?.to && x.now ? { ...x, to: 0, use: x.use.map((u) => [u.id, u.week, Math.floor(u.minutes / 5)]) } : x)));
     root.hidden = !some && r.now && !r.older; const had = some > 0 && r.now; if (shows !== had) { shows = had; drawn(); } if (root.hidden || k === key) return; key = k;
     const by = new Map(r.use.map((u) => [u.id, []])); for (const x of r.done) { const w = by.has(x.by) ? x.by : null; by.set(w, [...(by.get(w) ?? []), x]); }
     const h = el('h2', { className: 'display' }), wait = picksLeft(); title(h, r.now ? 'While you were away' : 'An earlier report');
@@ -48,7 +50,6 @@ export function report({ api, toast, name, colour, picksLeft, goList, drawn }) {
         const u = r.use.find((x) => x.id === id), e = el('section', { className: 'aacc' }, el('div', { className: 'ahd' }, el('h3', {}, id ? name(id) : 'Others'), u && el('p', { className: 'soft' }, [u.minutes && `Worked ${hours(u.minutes)}`, u.week && `used ${u.week}% of its week`].filter(Boolean).join(', '))),
           l.length ? el('ul', { className: 'adone' }, ...l.sort((a, b) => b.at - a.at).map(item)) : el('p', { className: 'soft' }, 'Nothing finished yet.')); if (id) e.style.setProperty('--c', colour(id)); return e;
       }),
-      ...(r.more.length ? [el('section', { className: 'aacc' }, el('div', { className: 'ahd' }, el('h3', {}, 'Still being worked on')), el('div', { className: 'cmps' }, ...r.more.map((p) => el('figure', {}, compare(p), el('figcaption', {}, `${p.item}: ${plain(p.name)}, ${p.kind}`)))))] : []),
       ...(r.dropped.length ? [fold('d', `${many(r.dropped.length, 'item', 'items')} dropped`, el('ul', { className: 'alog' }, ...r.dropped.map((t) => el('li', {}, t))))] : []),
       ...(r.problems.length ? [fold('p', many(r.problems.length, 'problem', 'problems'), el('ul', { className: 'alog' }, ...r.problems.map(line)))] : []),
       ...(r.limits.length ? [fold('l', 'Limits', el('ul', { className: 'alog' }, ...r.limits.map(line)))] : []),

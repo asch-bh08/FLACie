@@ -433,8 +433,10 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
 /** One live graph on the whole screen, any phone and either way round: its name and Live at the top, the other graphs as tabs (or swipe), ✕ or Back to close. */
 @Composable
 private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: (String) -> Unit, onClose: () -> Unit, analysis: LiveAnalysis, playing: Boolean, accent: Color, tone: Color, ground: Color, sampleRate: Int, t: Track, nav: PlayerNav?) {
+    val pop = rememberPopMove(onClose)
+    @Suppress("NAME_SHADOWING") val onClose = pop.close
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().unfold("graph", pop.u).background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
                 Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = KitTokens.TYPE_LABEL, color = accent) }

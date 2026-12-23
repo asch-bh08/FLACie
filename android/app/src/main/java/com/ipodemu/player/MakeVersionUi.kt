@@ -145,7 +145,10 @@ private fun MakeVersionBody(app: App, t: Track, item: String, c: SheetColours, c
             // it goes on in Downloads whatever happens here; while the sheet is open it says how it is getting on
             while (true) {
                 val s = ask { web.remixStatus(job) }
-                if (s?.done == true) { kept[id] = null; app.ui.say("${SongVersionSound.of(id)!!.name} is in your library"); break }
+                if (s?.done == true) { kept[id] = null
+                    // (Keep says it when this style is the one picked: a pop-up would only cover the buttons)
+                    if (style != id) app.ui.say("${SongVersionSound.of(id)!!.name} is in your library")
+                    break }
                 if (s?.failed == true) { kept.remove(id); note = "Couldn't make this version. Try again."; break }
                 if (!s?.words.isNullOrBlank()) kept[id] = s!!.words
                 delay(1500)

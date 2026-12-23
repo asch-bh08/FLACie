@@ -19,7 +19,7 @@ else
         <section class="jam-now @(now is null ? "empty" : "")" aria-label="Playing in the Jam">
             @if (now is not null) { <Cover ArtKey="@now.ArtKey" Full="true" Class="jam-now-art" /> }
             <div class="jam-now-text">
-                @if (now is not null) { <h2 class="jam-title">@now.Title</h2><p class="jam-by">@now.Artist@(jam.InJam ? " · playing for everyone" : "")</p> }
+                @if (now is not null) { <h2 class="jam-title">@now.Title</h2><p class="jam-by">@now.Artist@(jam.InJam ? (Player.Playing ? " · playing for everyone" : " · paused for everyone") : "")</p> }
                 else { <h2 class="jam-title">Nothing playing yet</h2><p class="jam-by">Play a song and it plays for the whole Jam.</p> }
             </div>
         </section>

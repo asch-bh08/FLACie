@@ -20,8 +20,22 @@ export function machines({ accounts, colour, act = () => {}, control = () => fal
     let g = c.gauges.get(k); if (!g) { g = { r: ring('big'), note: el('small') }; g.pct = el('b'); g.r.mid.append(g.pct, el('small', {}, k)); g.root = el('div', {}, g.r.root, g.note); c.gauges.set(k, g); c.rings.append(g.root); }
     g.root.hidden = v === null; text(g.pct, `${v ?? 0}%`); g.r.root.className = `ring big ${tone(v)}`; g.r.set((v ?? 0) / 100); text(g.note, note ?? '');
   }
+  // Where they work: All, Servers, or any PCs one by one, and how many accounts. Nothing changes until Switch.
+  let pick = null, drawnOn = '';
+  function where() {
+    const box = $('#workon'), acc = accounts(), names = [...new Set(acc.map((a) => who(a.label)[0].split(' (')[0]))]; box.hidden = !control() || !list.length; if (box.hidden) return;
+    const now = { pcs: list.filter((m) => !m.rest).map((m) => m.host), count: Math.max(1, new Set(acc.filter((a) => a.state !== 'stopped' && a.state !== 'signed-out').map((a) => who(a.label)[0].split(' (')[0])).size) };
+    const p = pick ?? now, servers = list.filter((m) => !/pc$/i.test(m.host)).map((m) => m.host), all = list.map((m) => m.host), same = (x, y) => x.length === y.length && x.every((h) => y.includes(h)), key = JSON.stringify([p, now, list.map((m) => [m.host, m.name, m.off]), names]);
+    if (key === drawnOn) return; drawnOn = key; const set = (o) => { pick = { ...p, ...o }; where(); };
+    const chip = (t, on, go, ic) => { const b = btn(ic, t, go); b.classList.add('wchip'); b.setAttribute('aria-pressed', String(on)); return b; };
+    const go = btn('swap', 'Switch', async () => { go.disabled = true; try { await act('work-on', { pcs: p.pcs, count: p.count }); } finally { pick = null; drawnOn = ''; where(); } }); go.classList.add('primary'); go.disabled = !p.pcs.length || (same(p.pcs, now.pcs) && p.count === now.count);
+    box.replaceChildren(el('h2', {}, 'Where they work'),
+      el('div', { className: 'wrow', role: 'group', 'aria-label': 'PCs' }, chip('All', same(p.pcs, all), () => set({ pcs: all }), 'pc'), chip('Servers', same(p.pcs, servers), () => set({ pcs: servers }), 'pc'), el('i', { className: 'wsep' }),
+        ...list.map((m) => chip(m.off ? `${m.name} (off)` : m.name, p.pcs.includes(m.host), () => set({ pcs: p.pcs.includes(m.host) ? p.pcs.filter((h) => h !== m.host) : [...p.pcs, m.host] }), 'pc'))),
+      el('div', { className: 'wrow', role: 'group', 'aria-label': 'How many accounts' }, ...names.map((_, i) => chip(i ? `${i + 1} accounts` : '1 account', p.count === i + 1, () => set({ count: i + 1 }), 'artists'))), go);
+  }
   function show() {
-    const warn = list.flatMap((m) => (m.off ? [] : m.warn.map((w) => `${m.name}: ${w}`))); $('#mwarn').hidden = !warn.length; text($('#mwarn span'), warn.join(' ')); if (!on) return;
+    const warn = list.flatMap((m) => (m.off ? [] : m.warn.map((w) => `${m.name}: ${w}`))); $('#mwarn').hidden = !warn.length; text($('#mwarn span'), warn.join(' ')); if (!on) return; where();
     $('#nomach').hidden = list.length > 0; for (const [k, c] of cards) if (!list.some((m) => m.host === k)) { c.root.remove(); cards.delete(k); }
     for (const m of list) {
       let c = cards.get(m.host); if (!c) { c = make(); cards.set(m.host, c); $('#machs').append(c.root); } const mem = m.mem && Math.round((100 * m.mem.usedMb) / m.mem.totalMb);

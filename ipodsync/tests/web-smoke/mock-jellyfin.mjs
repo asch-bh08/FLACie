@@ -135,6 +135,7 @@ const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.allo
   return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); })();
 let flakyFailed = false;
 const radioAsks = [], radioPlays = [];
+let longSession = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
 let noLyrics = new Set();
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
 const wordless = 's40';
@@ -189,7 +190,7 @@ const jamLeave = (token) => { for (const g of jamGroups.values()) if (g.people.s
   if (!g.people.length) jamGroups.delete(g.id); } };
 // a Jam's queue and commands (3h2, 1z-jam-in-line): Unpause is for a moment ahead, the same one for everyone, as Jellyfin does it. ?lag=ms on /__jam: the listener
 // hears of each command this much later
-let jamLag = 0;
+let jamLag = 0; const jamShut = new Map();
 const jamAt = (g) => g.pos + (g.on ? Math.max(0, Date.now() - g.from) : 0);
 const jamQueue = (g, token, reason) => jamTell(token, { GroupId: g.id, Type: 'PlayQueue', Data: { Reason: reason, Playlist: g.queue, PlayingItemIndex: g.index, StartPositionTicks: Math.round(jamAt(g)) * 10000, IsPlaying: g.on, ShuffleMode: 'Sorted', RepeatMode: 'RepeatNone' } });
 const jamCommand = (g, what, when) => { for (const o of g.people) setTimeout(() => { for (const s of jamSocks.get(o.token) ?? []) try { s.write(wsFrame(JSON.stringify({ MessageType: 'SyncPlayCommand', Data: { GroupId: g.id, Command: what, When: new Date(when).toISOString(), PositionTicks: Math.round(g.pos) * 10000, PlaylistItemId: g.queue?.[g.index]?.PlaylistItemId } }))); } catch { } }, o.token === 'mock-token-listener' ? jamLag : 0); };
@@ -200,7 +201,10 @@ const jamJoined = (g, token) => jamTell(token, { GroupId: g.id, Type: 'GroupJoin
 http
   .createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/__jam') { if (u.searchParams.has('on')) { jamOn = u.searchParams.get('on') === '1'; jamLag = 0; } if (u.searchParams.has('lag')) jamLag = Number(u.searchParams.get('lag')) || 0; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ name: g.name, people: g.people.map((x) => x.name), at: Math.round(jamAt(g)), on: !!g.on })) }); }
+    if (u.pathname === '/__jam') {
+      // ?drop=listener&hold=ms: that person's line breaks, and a new one is refused for so long (3h2)
+      if (u.searchParams.has('drop')) { const t = 'mock-token' + (u.searchParams.get('drop') === 'listener' ? '-listener' : ''); jamShut.set(t, Date.now() + Number(u.searchParams.get('hold') || 0)); for (const s of jamSocks.get(t) ?? []) s.destroy(); }
+      if (u.searchParams.has('on')) { jamOn = u.searchParams.get('on') === '1'; jamLag = 0; } if (u.searchParams.has('lag')) jamLag = Number(u.searchParams.get('lag')) || 0; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ name: g.name, people: g.people.map((x) => x.name), at: Math.round(jamAt(g)), on: !!g.on })) }); }
     if (jamOn && u.pathname === '/GetUtcTime') { const at = new Date().toISOString(); return json(res, 200, { RequestReceptionTime: at, ResponseTransmissionTime: at }); }
     if (jamOn && u.pathname.startsWith('/SyncPlay/')) {
       const token = jamToken(req), what = u.pathname.slice(10);
@@ -211,12 +215,12 @@ http
       else if (what === 'Join') { const g = jamGroups.get(b.GroupId); if (g?.people.some((x) => x.token === token)) { jamJoined(g, token); if (g.queue) jamQueue(g, token, 'NewPlaylist'); } else if (g) { jamLeave(token); for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserJoined', Data: jamName(token) }); g.people.push({ token, name: jamName(token) }); setTimeout(() => { jamJoined(g, token); if (g.queue) jamQueue(g, token, 'NewPlaylist'); }, 700); } }
       else if (what === 'Leave') jamLeave(token);
       else { const g = [...jamGroups.values()].find((x) => x.people.some((y) => y.token === token));
-        if (g && what === 'SetNewQueue') { g.queue = (b.PlayingQueue ?? []).map((id, i) => ({ ItemId: id, PlaylistItemId: `${g.id}-${i}` })); g.index = b.PlayingItemPosition ?? 0; g.pos = (b.StartPositionTicks ?? 0) / 10000; g.on = false; for (const o of g.people) jamQueue(g, o.token, 'NewPlaylist'); }
-        else if (g && what === 'Unpause') jamPlay(g);
-        else if (g && what === 'Pause') { if (g.on) jamPause(g); }
+        if (g && what === 'SetNewQueue') { g.queue = (b.PlayingQueue ?? []).map((id, i) => ({ ItemId: id, PlaylistItemId: `${g.id}-${i}` })); g.held = false; g.index = b.PlayingItemPosition ?? 0; g.pos = (b.StartPositionTicks ?? 0) / 10000; g.on = false; for (const o of g.people) jamQueue(g, o.token, 'NewPlaylist'); }
+        else if (g && what === 'Unpause') { g.held = false; jamPlay(g); }
+        else if (g && what === 'Pause') { g.held = true; if (g.on) jamPause(g); }
         else if (g && what === 'Seek') { g.pos = (b.PositionTicks ?? 0) / 10000; g.on = false; jamCommand(g, 'Seek', Date.now()); }
         // everyone waits for a player that has just loaded the song, as Jellyfin's groups do, then they start together
-        else if (g && what === 'Ready') { if (g.on) jamPause(g); clearTimeout(g.soon); g.soon = setTimeout(() => jamPlay(g), 400); } }
+        else if (g && what === 'Ready' && !g.held) { if (g.on) jamPause(g); clearTimeout(g.soon); g.soon = setTimeout(() => jamPlay(g), 400); } }
       res.writeHead(204); return res.end();
     }
     const asListener = (req.headers.authorization || '').includes('Token="mock-token-listener"');
@@ -339,8 +343,8 @@ http
       let r = null; try { r = JSON.parse(body || '{}').Rating ?? null; } catch { }
       (globalThis.__ratings ??= {})[id] = r; return json(res, 204, {});
     }
-    // Devices (1z-devices.spec.ts): GET /__sessions?on=1 makes /Sessions list a phone of this account playing "Static 6"; ?on=0 (the default) lists none
-    if (p === '/__sessions') { phoneSession = q.get('on') === '1' || q.get('on') === 'film'; filmSession = q.get('on') === 'film'; return json(res, 200, { on: phoneSession }); }
+    // Devices (1z-devices.spec.ts): GET /__sessions?on=1 makes /Sessions list a phone of this account playing "Static 6"; ?on=0 (the default) lists none, &long=1: with a very long title and device name
+    if (p === '/__sessions') { phoneSession = q.get('on') === '1' || q.get('on') === 'film'; filmSession = q.get('on') === 'film'; longSession = q.get('long') === '1'; return json(res, 200, { on: phoneSession }); }
     // GET /__session-asks: what that phone was told to do (Pause, Stop, ...) since the last look
     if (p === '/__session-asks') return json(res, 200, sessionAsks.splice(0));
     if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { sessionAsks.push(p.split('/').pop()); return json(res, 204, null); }
@@ -349,8 +353,8 @@ http
     if (p === '/Sessions' && m === 'GET') { counts.sessions++;
       if (!phoneSession) return json(res, 200, []);
       // ?on=film: the phone plays a film in Jellyfin's own player, which is not music (3m5)
-      const np = filmSession ? { Id: 'f1', Name: 'Test Film', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 90_000_000_000 } : songs.find((x) => x.Id === 's6');
-      return json(res, 200, [{ Id: 'sess-phone', UserId: 'u1', UserName: 'tester', DeviceName: 'Pixel 8', DeviceId: 'phone-1', Client: 'FLACie', SupportsRemoteControl: true,
+      const np = filmSession ? { Id: 'f1', Name: 'Test Film', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 90_000_000_000 } : { ...songs.find((x) => x.Id === 's6'), ...(longSession ? { Name: LONG } : {}) };
+      return json(res, 200, [{ Id: 'sess-phone', UserId: 'u1', UserName: 'tester', DeviceName: longSession ? LONG : 'Pixel 8', DeviceId: 'phone-1', Client: 'FLACie', SupportsRemoteControl: true,
         LastActivityDate: new Date(Date.now() - 30_000).toISOString(), NowPlayingItem: np, PlayState: { PositionTicks: 61 * 10_000_000, IsPaused: false },
         NowPlayingQueue: ['s6', 's7', 's8'].map((Id) => ({ Id })) }]);
     }
@@ -391,7 +395,8 @@ http
     if (lyricsM && (lyricsM[1] === wordless || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
     // Meridian 7's lyrics have no times, as many files' do (3l4)
     if (lyricsM && lyricsM[1] === 's7') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
-    if (lyricsM && tunes && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `sync line ${i + 1}` })) });   // 1s7: a line every 3 s
+    // Lab 1: a line every 3 s, the same words as 1z-radio-breaks puts on disk. The server keeps a song's words in memory, so whichever test asks first must get the same ones.
+    if (lyricsM && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `mock lyric ${i + 1} for h1` })) });
     if (lyricsM) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Start: i * 6_000_000, Text: `mock lyric ${i + 1} for ${lyricsM[1]}` })) });
     // one lab song's own item (its streams): the 6th fails once with HTTP 500, like a Jellyfin that hiccups during a burst of skips
     const itemM = /^\/Users\/u1\/Items\/(h[1-8])$/.exec(p);
@@ -471,6 +476,7 @@ http
   .on('upgrade', (req, sock) => {
     if (!jamOn || !/^\/socket/i.test(req.url)) return sock.destroy();
     const token = new URL(req.url, 'http://x').searchParams.get('ApiKey') || new URL(req.url, 'http://x').searchParams.get('api_key') || 'mock-token';
+    if ((jamShut.get(token) ?? 0) > Date.now()) return sock.destroy();
     const accept = crypto.createHash('sha1').update((req.headers['sec-websocket-key'] || '') + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     if (!jamSocks.has(token)) jamSocks.set(token, new Set()); jamSocks.get(token).add(sock);

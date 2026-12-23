@@ -425,7 +425,8 @@ test.describe.serial('ipod mode', () => {
       await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('ipod-rating')).toContainText('★★★☆☆');
       await page.keyboard.press('ArrowUp'); await expect(page.getByTestId('ipod-rating')).toContainText('★★☆☆☆');
-      await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-lyrics')).toContainText('mock lyric');
+      // (the shuffle may land on the stand-in's one song without lyrics of its own, One Love: its words come from elsewhere)
+      await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-lyrics')).toContainText(/mock lyric|One Love/);
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-volume')).toBeVisible();
     }
   });

@@ -53,6 +53,8 @@ public sealed class Connect : IDisposable
 
     /// <summary>Another page answers for this account now (a reload, the playing tab closed).</summary>
     public event Action<IPlayerHost>? HostTaken;
+    /// <summary>The live line to Jellyfin is open, the first time and after every break.</summary>
+    public event Action? Linked;
     readonly List<IPlayerHost> pages = [];   // every page open on the account, in the order they came
 
     /// <summary>A page is open: it answers for this account when no other does, or the one that did has lost its line.</summary>
@@ -120,7 +122,7 @@ public sealed class Connect : IDisposable
                     ["SupportsMediaControl"] = true, ["SupportsPersistentIdentifier"] = true,
                 });
                 Interlocked.Increment(ref open);
-                reportedItem = null; SetConnected(true); wasConnected = true; Report(false); _ = LoadSessionsAsync();
+                reportedItem = null; SetConnected(true); wasConnected = true; Report(false); _ = LoadSessionsAsync(); Linked?.Invoke();
                 var buf = new byte[16 * 1024];
                 while (sock.State == WebSocketState.Open && !ct.IsCancellationRequested)
                 {
@@ -340,19 +342,21 @@ public sealed class Connect : IDisposable
     public Task SeekAsync(ConnectSession s, long ms) => PostSafe($"/Sessions/{s.Id}/Playing/Seek?SeekPositionTicks={ms * 10_000}", null);
 
     /// <summary>Continues <paramref name="s"/>'s queue here from the same second, and stops it there.</summary>
-    public async Task TakeOverAsync(ConnectSession s)
+    /// <returns>False when none of its songs can be found here.</returns>
+    public async Task<bool> TakeOverAsync(ConnectSession s)
     {
-        if (host is not { } p) return;
+        if (host is not { } p) return false;
         var ids = s.Queue.Count > 0 ? s.Queue.ToList() : s.ItemId is { } one ? [one] : [];
         if (s.ItemId is { } now && !ids.Contains(now)) ids.Insert(0, now);
         var resolved = await ResolveManyAsync(ids); var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
-        if (tracks.Count == 0) return;
-        var idx = Math.Clamp(kept.IndexOf(s.ItemId ?? ""), 0, tracks.Count - 1);
+        if (tracks.Count == 0) return false;
+        var idx = Handover.Place(ids, kept, s.ItemId ?? "");
         // where the other device is now, not where it was at its last report, nor before finding the songs took its time (3k1: "10s behind")
         var at = Handover.StartAt(s.PositionMs, s.Paused, new DateTimeOffset(SessionsAsOf).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
-        await p.PlayFromAsync(tracks, idx, idx == Math.Max(0, kept.IndexOf(s.ItemId ?? "")) ? at : 0, false);
+        await p.PlayFromAsync(tracks, idx, kept[idx] == s.ItemId ? at : 0, false);
         await PostSafe($"/Sessions/{s.Id}/Playing/Stop", null);
         await Task.Delay(800); await LoadSessionsAsync();
+        return true;
     }
 
     /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here. False when it could not be sent: it plays on here.</summary>
@@ -382,6 +386,15 @@ public static class ConnectCover
 /// Handover has the same rules.</summary>
 public static class Handover
 {
+    /// <summary>Where the song <paramref name="item"/> of a queue is among those found here; when it isn't, the one that came after it (else the last). -1: none found.</summary>
+    public static int Place(IReadOnlyList<string> ids, IReadOnlyList<string> found, string item)
+    {
+        if (found.Count == 0) return -1;
+        for (var i = 0; i < found.Count; i++) if (found[i] == item) return i;
+        var here = found.ToHashSet();
+        return Math.Min(ids.TakeWhile(x => x != item).Count(here.Contains), found.Count - 1);
+    }
+
     /// <summary>Where the other device is now: its last reported second plus the time since, unless paused; never past the song's end.</summary>
     public static long StartAt(long posMs, bool paused, long asOfMs, long nowMs, long durationMs)
     {

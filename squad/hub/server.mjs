@@ -11,12 +11,15 @@ import { Picks } from './lib/picks.mjs';
 import { Chats } from './lib/chats.mjs';
 import { Machines } from './lib/machines.mjs';
 import { Report } from './lib/report.mjs';
+import { Review } from './lib/review.mjs';
+import { Said } from './lib/said.mjs';
+import { Flow } from './lib/flow.mjs';
 import { KINDS, Screens } from './lib/screens.mjs';
 import { Mockups, SANDBOX } from './lib/mockups.mjs';
 import { writeAtomic } from './lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'machines.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
+const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', woff2: 'font/woff2', bin: 'application/octet-stream' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -43,8 +46,10 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const jarvis = new Jarvis({ squad, dataDir: cfg.dataDir, whisperUrl: cfg.whisperUrl, kokoroUrl: cfg.kokoroUrl, voice: cfg.jarvisVoice, now, log });
   const screens = new Screens(now), mockups = new Mockups(cfg.dataDir, now);
   const picks = new Picks({ squad, dataDir: cfg.dataDir, mockups, now });
-  const chats = new Chats(squad, now);
-  const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now });
+  const chats = new Chats(squad, now), said = new Said({ squad, dataDir: cfg.dataDir, now });
+  // Whatever the owner writes in one of the Hub's boxes is for every account to know, not only the one it went to.
+  const heard = (where, to, text, does, item) => { const r = does(); if (typeof text === 'string' && text.trim()) said.add({ where, to, text, item }); return r; };
+  const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now }), review = new Review({ squad, report, dataDir: cfg.dataDir, now }), flow = new Flow({ squad, dataDir: cfg.dataDir, now });
   jarvis.away = () => report.words(); jarvis.finished = () => report.finished(); jarvis.outs = (from) => report.outs(from); jarvis.picks = () => picks.view();
   jarvis.newest = (id) => chats.open.get(id)?.items.findLast((x) => x.who === 'claude' && !x.sub)?.text;
   squad.sizes = (h) => { const v = machines.all.get(h)?.v; return v && { name: v.name, cores: v.cpu.cores, gb: v.mem && Math.round(v.mem.totalMb / 1024) }; };
@@ -66,7 +71,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.stamp }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -110,8 +115,9 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/stop': (b) => squad.stop(which(b)),
     '/api/handover': (b) => squad.handOver(b.account),
     '/api/move': (b) => squad.move(b.account, b.pc),
+    '/api/work-on': (b) => squad.workOn({ pcs: b.pcs, count: b.count }),
     '/api/rest': (b) => squad.rest(b.pc, b.on === true),
-    '/api/prompt': (b) => squad.ask(which(b), b.text),
+    '/api/prompt': (b) => heard('the Hub', b.all === true ? 'everyone' : [b.accounts].flat().join(', '), b.text, () => squad.ask(which(b), b.text)),
     '/api/mode': (b) => squad.setMode(b.mode),
     '/api/board': (b) => squad.edit(b),
     '/api/shot': (b) => squad.shot(b.account, b.kind, b.page),
@@ -119,9 +125,11 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/note-forget': (b) => notes.forget(b.path),
     '/api/seen': (b) => report.seen(b),
     '/api/chat': (b, sid) => chats.look(sid, b),
+    '/api/review': (b) => heard('the Review page', b.to ?? review.view().find((x) => x.id === b.id)?.by ?? null, b.note, () => review.answer(b), b.id),
+    '/api/review-pic': (b) => { const img = Buffer.from(typeof b.data === 'string' ? b.data : '', 'base64'), type = picture(img); if (!type) throw new Http(415, 'JPEG or PNG only.'); if (img.length > 1400 * KB) throw new Http(413, 'That picture is too big.'); return review.add(img, type); },
     '/api/pick': (b) => picks.answer(b),
     '/api/pick-draft': (b) => picks.draft(b),
-    '/api/tell': (b) => squad.tell(b.account, b.text),
+    '/api/tell': (b) => heard('a chat on the Hub', b.account, b.text, () => squad.tell(b.account, b.text)),
     '/api/untell': (b) => squad.untell(b.id),
     '/api/tap': (b) => jarvis.tap(b),
     '/api/unwatch': (b) => jarvis.unwatch(b),
@@ -133,7 +141,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/say': async (b) => ({ raw: await jarvis.say(b.id, b.part === 0 || b.part === 1 ? b.part : undefined), type: 'audio/mpeg' }),
     '/api/hear': (b) => jarvis.hear(b.audio, b.type),
   };
-  const BODY = { '/api/note-save': 1300 * KB, '/api/pick': 64 * KB, '/api/pick-draft': 64 * KB }; // 200 KB of text can be longer once it is written as JSON
+  const BODY = { '/api/review': 64 * KB, '/api/review-pic': 2048 * KB, '/api/note-save': 1300 * KB, '/api/pick': 64 * KB, '/api/pick-draft': 64 * KB }; // 200 KB of text can be longer once it is written as JSON
   const AUDIO = /^audio\/(webm|ogg|mp4|mpeg|wav|aac|x-m4a)\b/;
 
   async function agent(req, res, url, p) {
@@ -143,11 +151,15 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       const b = await json(req, 512 * KB);
       if (b.host !== undefined && b.host !== host) throw new Http(403, 'That token belongs to another PC.');
       const out = squad.sync(host, b);
-      machines.put(host, b.machine);
+      machines.put(host, b.machine); flow.work(host, b.accounts); if (b.runs !== undefined && squad.d.hosts[host]?.can.includes('board')) flow.setRuns(b.runs);
       squad.file.flush(); // saved before the PC hears about it, so a crash cannot offer the same item again
       const watch = screens.asks(host, sharers()), talks = chats.asks(host), chosen = picks.answers();
       if (chosen.length) squad.onChange(); // "on its way" can turn into "sent" now
-      return send(res, 200, { ...out, picks: chosen, ...(watch.length && { watch }), ...(talks.length && { chats: talks }) });
+      return send(res, 200, { ...out, picks: chosen, said: said.out(), ...(watch.length && { watch }), ...(talks.length && { chats: talks }) });
+    }
+    if (p === '/agent/said' && req.method === 'POST') { // the owner said it in a chat on that PC
+      const b = await json(req, 64 * KB), a = Object.hasOwn(squad.d.accounts, b.account ?? '') && squad.d.accounts[b.account].host === host ? b.account : null;
+      return send(res, 200, said.add({ where: a ? `chat ${a}` : 'the managing chat', to: a, item: b.item, text: b.text, means: b.means }));
     }
     if (p === '/agent/board' && req.method === 'POST') {
       let b; try { b = JSON.parse((await read(req, 1024 * KB)).toString('utf8')); } catch (e) { throw e instanceof Http ? e : new Http(400, 'Not JSON.'); }
@@ -193,6 +205,10 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       if (!type) throw new Http(415, 'JPEG or PNG only.');
       report.put({ ...q, type, img }); report.file.flush();
       return send(res, 200, { ok: true });
+    }
+    if (p === '/agent/owner-pic' && req.method === 'GET') { // a screenshot of the owner's, for the chat it was sent to
+      const x = review.picFor(host, url.searchParams.get('id')); if (!x) throw new Http(404, 'Not for this PC.');
+      return send(res, 200, x.img, { 'Content-Type': x.type });
     }
     if (p === '/agent/shot' && req.method === 'GET') { // a picture another PC took for this one's account
       const id = url.searchParams.get('account'), kind = url.searchParams.get('kind'), a = squad.d.accounts[id];
@@ -261,9 +277,9 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
         return res.end(body);
       }
       if (p === '/api/changes') { if (!tailnet) throw new Http(403, 'This shows with Tailscale on.'); return send(res, 200, report.pairs(url.searchParams.get('account'), url.searchParams.get('item')), renew); }
-      if (p === '/api/report' || p.startsWith('/api/change/')) {
+      if (p === '/api/report' || p.startsWith('/api/change/') || p.startsWith('/api/review-pic/')) {
         if (!tailnet) throw new Http(403, 'This shows with Tailscale on.');
-        const out = p === '/api/report' ? report.view(Number(url.searchParams.get('back')) || 0) : report.pic(p.slice(12));
+        const out = p === '/api/report' ? report.view(Number(url.searchParams.get('back')) || 0) : p.startsWith('/api/review-pic/') ? review.pic(p.slice(16)) : report.pic(p.slice(12));
         if (!out) throw new Http(404, 'Nothing here any more.');
         return out.img ? send(res, 200, out.img, { 'Content-Type': out.type }) : send(res, 200, out, renew);
       }
@@ -309,7 +325,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       b = { type, audio: await read(req, 2048 * KB) };
     } else b = await json(req, BODY[p] ?? 16 * KB);
     const out = await CONTROLS[p](b, jar[SID]);
-    squad.file.flush(); jarvis.file.flush(); picks.file.flush(); report.file.flush();
+    squad.file.flush(); jarvis.file.flush(); picks.file.flush(); report.file.flush(); review.file.flush();
     if (out?.raw) return send(res, 200, out.raw, { 'Content-Type': out.type, ...renew });
     return send(res, 200, { ok: true, ...out }, renew);
   }
@@ -323,12 +339,12 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     });
   });
   server.maxConnections = 300;
-  const tick = () => { try { auth.tick(); squad.tick(); jarvis.tick(); picks.tick(); chats.tick(); machines.tick(); report.tick(); screens.tick(); } catch (e) { log(`tick: ${e.stack}`); } };
+  const tick = () => { try { auth.tick(); squad.tick(); jarvis.tick(); picks.tick(); chats.tick(); machines.tick(); report.tick(); review.tick(); said.tick(); flow.tick(); screens.tick(); } catch (e) { log(`tick: ${e.stack}`); } };
   const beat = [setInterval(tick, 5000), setInterval(() => { for (const c of live) { c.res.write(': hi\n\n'); push(c); } }, 25_000)];
   return {
-    server, auth, squad, notes, jarvis, screens, picks, chats, machines, report, tick,
+    server, auth, squad, notes, jarvis, screens, picks, chats, machines, report, flow, tick,
     listen: () => new Promise((ok, bad) => server.once('error', bad).listen(cfg.port, '127.0.0.1', () => ok(server.address().port))),
-    close: () => new Promise((ok) => { beat.forEach(clearInterval); clearTimeout(timer); auth.file.flush(); squad.file.flush(); jarvis.file.flush(); picks.file.flush(); report.file.flush(); server.close(ok); server.closeAllConnections(); }),
+    close: () => new Promise((ok) => { beat.forEach(clearInterval); clearTimeout(timer); auth.file.flush(); squad.file.flush(); jarvis.file.flush(); picks.file.flush(); report.file.flush(); review.file.flush(); flow.file.flush(); server.close(ok); server.closeAllConnections(); }),
   };
 }
 

@@ -1,0 +1,54 @@
+{
+ "parts": [
+  {
+   "name": "In line again after pause and play",
+   "web": "1z-jam-in-line, two browsers, 22 Dec: 29 and 85 ms, then 6 and 54 ms after pause and play",
+   "phone": "jam-line-android (GitHub walk 51166858406, 22 Dec): 30 and 11 ms off after pause and play"
+  },
+  {
+   "name": "In line when a device joins or reloads",
+   "web": "1z-jam-in-line, two browsers, 22 Dec: 86 and 127 ms at the start, 53 ms after a reload",
+   "phone": "jam-line-android (GitHub walk 51166858406, 22 Dec): 181 ms after joining (57 ms doubt), then in line"
+  },
+  {
+   "name": "In line after one device stalls",
+   "web": "1z-jam-in-line, two browsers, 22 Dec: 15 ms after a 1.5 s stall",
+   "phone": "jam-line-android (GitHub walk 51166858406, 22 Dec): 1.5 s off, back to 38 ms by itself within 27 s"
+  },
+  {
+   "name": "Measured by a test that pauses, plays and checks the offset",
+   "web": "1z-jam-in-line, two browsers, 22 Dec measures the sound itself, limit 150 ms",
+   "phone": "jam-line-android (GitHub walk 51166858406, 22 Dec) measures the media session against the group's clock"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "1z-jam-in-line, two browsers, 22 Dec: the listener's line is 120 ms slow each way; it breaks, a pause is missed and caught up with; a Jam that ended says so",
+   "phone": "jam-line-android (GitHub walk 51166858406, 22 Dec): the line breaks, a missed pause is caught up with, 0 ms after Play"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "none: nothing on screen changed",
+   "phone": "none: nothing on screen changed"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "none: one question when the line opens again, nothing on opening or scrolling",
+   "phone": "none: one question when the line opens again"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "Back in the Jam by itself after the line broke, 16 and 38 ms off after Play (1z-jam-in-line, two browsers, 22 Dec)",
+   "phone": "Ahead of the group it waits instead of seeking, so it can't stay 1.5 s ahead (JamDriftTest, and the walk)"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

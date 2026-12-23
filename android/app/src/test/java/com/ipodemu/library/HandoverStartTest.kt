@@ -16,6 +16,11 @@ class HandoverStartTest {
     @Test fun carries_on_from_where_the_device_is_now() = assertEquals(72_000L, Handover.carryOnAt(60_000, "a", true, on("a"), 3_000))
     @Test fun an_older_moment_keeps_its_second() = assertEquals(60_000L, Handover.carryOnAt(60_000, "a", false, on("a"), 3_000))
     @Test fun another_song_keeps_the_moments_second() = assertEquals(60_000L, Handover.carryOnAt(60_000, "a", true, on("b"), 3_000))
+    @Test fun the_song_playing_there_is_the_one_that_plays_here() {
+        assertEquals(1, Handover.place(listOf("x", "a", "b"), listOf("a", "b"), "b"))   // "x" isn't here: "b" is second now, not third
+        assertEquals(1, Handover.place(listOf("a", "x", "b"), listOf("a", "b"), "x"))   // not here itself: the one after it
+        assertEquals(0, Handover.place(listOf("a", "x"), listOf("a"), "x")); assertEquals(-1, Handover.place(listOf("x"), emptyList(), "x"))
+    }
     @Test fun only_that_device_while_it_plays() {
         org.junit.Assert.assertNotNull(Handover.stillPlaying(listOf(on("a")), "pc-1"))
         org.junit.Assert.assertNull(Handover.stillPlaying(listOf(on("a")), "tablet"))

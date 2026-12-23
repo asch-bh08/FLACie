@@ -64,8 +64,8 @@ jobs:
           $A install -r /tmp/apk/*.apk | tail -1; sleep 15
       - name: Walk
         run: |
-          A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"
-          timeout 2100 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1; code=$?
+          A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0   # (this shell stops at the first error: a failed walk said nothing)
+          timeout 2100 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1 || code=$?
           $A logcat -b crash -d | grep -A25 'Process: app\.flacie' | head -60 > /tmp/shots/crash.txt || true
           cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"

@@ -1,0 +1,49 @@
+{
+ "parts": [
+  {
+   "name": "The device that plays shows in a strip above the bar",
+   "web": "1z-devices 'the strip above the bar shows the phone that plays', 22 Dec",
+   "phone": "page-android hand-over (GitHub walk 51166858406, 22 Dec): Listening on Chrome above the bar"
+  },
+  {
+   "name": "Play here goes on from the second it is at now",
+   "web": "1z-devices: Play here starts at the phone's 1:01, and Carry on from where it is now, not its saved 0:51, 22 Dec",
+   "phone": "page-android hand-over (GitHub walk 51166858406, 22 Dec): 0.56 s off after Play here, 0.17 s after Carry on"
+  },
+  {
+   "name": "The other device stops or pauses when the music is taken over",
+   "web": "1z-devices: Play here sends Stop, Carry on sends Pause, 22 Dec",
+   "phone": "page-android hand-over (GitHub walk 51166858406, 22 Dec): Stop, then Pause arrived at the other device"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "1z-devices 22 Dec: very long names stay in the strip, and it goes within 12 s when the other device does",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "1z-devices 22 Dec: every button on the screen at 320, 390, 820 and 1920 px",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "none: one line of CSS, no new question to the server",
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "The strip stays one line high with a long device name; it was 133 px at 390 px wide (1z-devices, 22 Dec)",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

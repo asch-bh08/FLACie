@@ -1,5 +1,5 @@
 // A picture of one page of the phone app, on the Android emulator of the Windows PC, against the mock library.
-//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|devices|settings|menu|playing|albumplaying|audiotest|says-chip|says-bar|says-done|make-version|signin --out file.jpg [--apk app.apk]
+//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|devices|settings|menu|playing|albumplaying|audiotest|says-chip|says-bar|says-done|make-version|hand-over|one-cover|signin --out file.jpg [--apk app.apk]
 // Without --apk: the newest one built in this worktree (cd android && ./gradlew.bat :app:assembleRelease -q). Waits its turn in heavy.ps1's phone lane.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
 import { spawnSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { Refused, cli, sleep } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), tools = path.join(root, 'ipodsync', 'tools', 'loadtest');
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
-const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'devices', 'settings', 'menu', 'playing', 'albumplaying', 'audiotest', 'says-chip', 'says-bar', 'says-done', 'make-version', 'signin'];
+const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'devices', 'settings', 'menu', 'playing', 'albumplaying', 'audiotest', 'says-chip', 'says-bar', 'says-done', 'make-version', 'hand-over', 'one-cover', 'signin'];
 
 /** No emulator here: the runner asks the PC that has one, through the hub, and puts the picture in the shot folder. */
 async function ask(page, out) {
@@ -37,8 +37,9 @@ await cli(async () => {
     console.log(`using ${path.relative(root, apk)} from ${fs.statSync(apk).mtime.toLocaleString('en-GB')}`);
   }
   if (!fs.existsSync(apk)) throw new Refused('that APK does not exist');
-  const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'me', dir = path.join(here, '.run', account, 'phone');
+  const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'me', runs = path.join(here, '.run', account), dir = path.join(runs, `phone-${process.pid}`);   // its own folder: two pictures can be made at once
   for (const f of [apk, dir]) if (!/^[\w:\\.~-]+$/.test(f)) throw new Refused(`the queue can't take this path (spaces or symbols): ${f}`);
+  try { for (const f of fs.readdirSync(runs)) if (/^phone(-\d+)?$/.test(f) && Date.now() - fs.statSync(path.join(runs, f)).mtimeMs > 864e5) fs.rmSync(path.join(runs, f), { recursive: true, force: true }); } catch { }
   fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.dirname(out), { recursive: true });
   const png = path.join(dir, 'phone.png'); fs.rmSync(png, { force: true });
 

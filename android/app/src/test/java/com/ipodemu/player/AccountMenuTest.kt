@@ -3,10 +3,10 @@ package com.ipodemu.player
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The picture at the top opens only your account (3r8, 22 Dec; the web's TopBar.razor); every feature lives in Library, Devices or Settings. */
+/** The picture at the top opens your account (3r8, 22 Dec; the web's TopBar.razor) and one row of shortcuts (4a2); every feature also lives in Library, Devices or Settings. */
 class AccountMenuTest {
-    @Test fun signedInItIsTheAccountAndSignOut() = assertEquals(listOf(AccountPick.ACCOUNT, AccountPick.SIGN_OUT), accountPicks(signedIn = true))
-    @Test fun signedOutThereIsNothingToSignOutOf() = assertEquals(listOf(AccountPick.ACCOUNT), accountPicks(signedIn = false))
+    @Test fun signedInItIsTheShortcutsTheAccountAndSignOut() = assertEquals(listOf(AccountPick.RADIO, AccountPick.JAM, AccountPick.CAR, AccountPick.ACCOUNT, AccountPick.SIGN_OUT), accountPicks(signedIn = true))
+    @Test fun signedOutThereIsNoJamAndNothingToSignOutOf() = assertEquals(listOf(AccountPick.RADIO, AccountPick.CAR, AccountPick.ACCOUNT), accountPicks(signedIn = false))
 
     // each feature the menu used to hold has its new place
     @Test fun everyFeatureHasAPlace() {

@@ -343,7 +343,7 @@
                     <div class="ls-sync" data-testid="lyrics-sync">
                         <button type="button" class="ls-sync-b" @onpointerdown="e => HoldNudge(e, true)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
                         <button type="button" class="ls-sync-b" @onpointerdown="e => HoldNudge(e, false)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
-                        @if (nudge != 0) { <span class="ls-sync-said"><span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button></span> }
+                        @if (nudge != 0) { <span class="ls-sync-said"><span class="ls-sync-now">Shown <span class="ls-sync-by">@LyricsTiming.Describe(nudge)</span></span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button></span> }
                         else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
                         <button type="button" class="ls-sync-b ls-sync-x" @onclick="() => { StopNudge(); timingFor = null; }" aria-label="Close lyrics timing" title="Close lyrics timing"><Icon Name="x" Size="18" /></button>
                         @if (auto == 0 && (lyrics.Alts ?? []).FirstOrDefault(x => x != nudge) is var alt and not 0)

@@ -60,7 +60,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .search { flex: 1 1 320px; max-width: 560px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 12px 20px; }
 .search:focus { outline: none; border-color: var(--accent); }
 /* the page's kind as its icon, first in the facts under the title (3n5) */
-.kind-mark { display: inline-block; vertical-align: -3px; margin-right: 8px; color: var(--np-accent, var(--accent)); }
+.kind-mark { display: inline-block; vertical-align: calc(.35em - 8px); margin-right: 8px; color: var(--np-accent, var(--accent)); }
 .kind-mark svg { display: block; }
 .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: var(--k-type-meta); color: var(--dim); font-weight: 700; margin: 0 0 6px; }
 .sub { color: var(--dim); }

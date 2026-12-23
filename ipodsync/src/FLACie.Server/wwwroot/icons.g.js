@@ -16,6 +16,7 @@ window.flacieIcons = {
     "chevron-left": "<path d=\"M15 18l-6-6 6-6\"/>",
     "chevron-right": "<path d=\"M9 18l6-6-6-6\"/>",
     "chevron-up": "<path d=\"M18 15l-6-6-6 6\"/>",
+    "clock": "<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M12 6.5V12l3.6 2.2\"/>",
     "close": "<path d=\"M6 6l12 12M18 6 6 18\"/>",
     "device": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"3\"/><rect x=\"8.5\" y=\"4.5\" width=\"7\" height=\"6\" rx=\"1\"/><circle cx=\"12\" cy=\"16.5\" r=\"3\"/>",
     "devices": "<rect x=\"5\" y=\"2.5\" width=\"14\" height=\"19\" rx=\"2.5\"/><circle cx=\"12\" cy=\"15\" r=\"3\"/><path d=\"M12 7h.01\"/>",

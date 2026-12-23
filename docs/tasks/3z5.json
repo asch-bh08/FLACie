@@ -47,7 +47,7 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "Sonnet, 23 Dec, eight findings: missing clock icon, the DJ's box over the menu and a split number fixed; the rest is as the owner reviewed it",
    "phone": null
   },
   {
@@ -57,7 +57,7 @@
   },
   {
    "name": "Asked where the lyrics timing is, the DJ says it and lights the button (More, Lyrics timing)",
-   "web": null,
+   "web": "2g5-dj-helper.spec: asked, the DJ says More: Lyrics timing, More is lit, pressed the box goes and the row with its clock is there; also before the words were ever opened (3z5-timing-hard)",
    "phone": null
   }
  ]

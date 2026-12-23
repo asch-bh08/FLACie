@@ -1,21 +1,16 @@
 @inherits UserComponent
 @implements IDisposable
 @*
-    The full-screen player, "Living Sleeve". The cover sets the colours of the whole screen (flacie.npAccent); two soft fields in those colours drift behind
-    everything while a song plays. One column: the cover, the title, one format chip, the song's own loudness as the seek bar (flacie.npWave, from
+    The full-screen player, "Living Sleeve". The cover sets the colours of the whole screen (flacie.npAccent); it stands still on
+    them, soft and dim, and only the Lyrics page has glows that move with the song. One column: the cover, the title, one format chip, the song's own loudness as the seek bar (flacie.npWave, from
     /api/wave), prev / a big play / next, and a dock for shuffle, the lyrics, the queue, more and repeat. The lyrics, the queue and the song's facts are one
     panel: beside the cover on a wide screen, a sheet that slides up over it on a phone. On a phone the player covers the whole screen and the dock stays
     clear of the system's home gesture at the bottom.
 *@
 @{ var t = Player.Current; }
 <div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(tab == "lyrics" ? "lyrics-tab" : "") @(tab == "viz" ? "viz-tab" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
-    @* the background: a subtle visualiser in the cover's colours (owner, 9 Dec; flacie.aura); the two drifting fields stay underneath as before it starts *@
-    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i>@if (t is not null) { <span class="ls-wash"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-    @if (t is not null)
-    {
-        @* phone: the cover full-bleed across the top, fading into the ground colour (on a PC the same picture is a card, .ls-cover) *@
-        <div class="ls-hero" aria-hidden="true"><Cover @key="@(Art.KeyFor(t) is { } hk ? CoverOverrides.Map(hk) : null)" ArtKey="@(Art.KeyFor(t))" Class="ls-hero-img" Full="true" /><i class="ls-fade"></i><i class="ls-scrim"></i></div>
-    }
+    @* the background: the cover's own colour, still (living-sleeve.css); these glows are the Lyrics page's (moving, flacie.aura) and the Visualisers' (still) only (3h3a, 23 Dec) *@
+    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl">@if (t is not null) { <span class="ls-wash"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
     <header class="ls-top">
         <button class="ls-icon ls-glass" @onclick="Back" aria-label="Close Now Playing" title="Close Now Playing"><Icon Name="chevron-down" Size="24" /></button>
         <span class="ls-where">@(t is null ? "" : WhereLine(t))</span>

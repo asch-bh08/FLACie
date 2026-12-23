@@ -163,7 +163,10 @@ if (does('narrow')) {
       if (f !== '1.0') { sh('settings put system font_scale 1.0', { quiet: true }); await sleep(3500); }
     }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
-    for (let i = 0; i < 9; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
+    // further down first, then back up: after a FLACie started again the wall is at its top, else where it was left (23 Dec). Down first, as a pull down at
+    // the wall's top closes Now Playing
+    const seek = async (there) => { for (const [from, to] of [[1200, 650], [650, 1200]]) for (let i = 0; i < 9; i++) { if (there(await dumpSure())) return; sh(`input swipe ${Math.round(W / 2)} ${from} ${Math.round(W / 2)} ${to} 600`); await sleep(1200); } };
+    await seek((uu) => uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350));
     u = await dumpSure(); snapAt(`w${dp}-wall`);
     const rate = u.find((x) => /^Bit rate, /.test(label(x)));
     check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 76 * px && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');
@@ -175,7 +178,7 @@ if (does('narrow')) {
       sh(`input swipe ${Math.round(W * .8)} 800 ${Math.round(W * .2)} 800 160`); await sleep(1800); }
     // the wall again, then Loudness
     key('KEYCODE_BACK'); await sleep(1500);
-    for (let i = 0; i < 4 && !tile(await dumpSure(), 'Loudness'); i++) { sh(`input swipe ${Math.round(W / 2)} 450 ${Math.round(W / 2)} 1250 500`); await sleep(1200); }
+    await seek((uu) => !!tile(uu, 'Loudness'));
     u = await dumpSure(); const loud = tile(u, 'Loudness');
     if (loud) { tapNode(loud); await sleep(2500); snapAt(`w${dp}-loudness`); }
     else snapAt(`w${dp}-no-loudness`);

@@ -137,19 +137,29 @@ const go = {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
     const at = (u, re) => u.find((x) => re.test(label(x)) && x.w > 40), LEAD = /^Late night drive, \d+ songs$/;
     await library(); await sleep(2500); pic('phone'); const old = !at(dump() || [], LEAD);
+    // (slow swipes only: a 200 ms one reached GitHub's busy emulator as a press and a lift with no move between, which Compose takes for a tap; it opened
+    // "Your playlists" on the way back up, and every screen after the first was measured on the Playlists page, 23 Dec, 4a3)
+    const drag = (x, from, to, ms) => sh(`input swipe ${x} ${Math.round(from)} ${x} ${Math.round(to)} ${ms}`), top = /^Your library$/;
+    const toTop = async (w, h) => { for (let i = 0; i < 14 && !at(dump() || [], top); i++) { drag(w >> 1, h * .3, h * .8, 700); await sleep(500); } await sleep(800); return !!at(dump() || [], top); };
+    // the first playlist, whole: inside the list at both ends, moved by as much as it is cut (a box cut by an edge reads as a low one)
+    const whole = async () => { for (let i = 0; i < 12; i++) { const u = dump() || [], list = u.filter((x) => x.scrollable).sort((a, b) => b.w * b.h - a.w * a.h)[0], l = at(u, LEAD); if (!list) { await sleep(800); continue; }
+      const cutBelow = l && l.y2 >= list.y2 - 2, cutAbove = l && l.y1 <= list.y1 + 2; if (l && !cutBelow && !cutAbove) return;
+      const by = !l ? list.h * .3 : cutBelow ? Math.max(l.y1 - list.y1 - 40, 60) : -Math.max(list.y2 - l.y2 - 40, 60), mid = (list.y1 + list.y2) / 2;
+      drag(list.cx, mid + by / 2, mid - by / 2, 1000); await sleep(1200); } };
     for (const [what, d, f, size] of [['412 dp', 420, '1.0'], ['320 dp', 540, '1.0'], ['320 dp, text 1.3', 540, '1.3'], ['a tablet, 720 dp', 240, '1.0'], ['on its side', 420, '1.0', '2400x1080']]) {
       if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
       const px = d / 160, n = what.replace(/\W+/g, '-'), u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), left = what === 'on its side' ? 80 * px : 0; pic(`top-${n}`);
+      check(`${what}: the Library's first page is what is measured`, !!at(u, top), u.map(label).filter(Boolean).slice(0, 8).join(' | '));
       if (!old) {
         const band = at(u, /^Liked songs$/); check(`${what}: Liked songs is a wide box, not a tall one`, !!band && band.w >= (w - left) * .8 && band.h <= 145 * px, band ? `${Math.round(band.w / px)}x${Math.round(band.h / px)} dp` : 'not there');
         const boxes = u.filter((x) => /^(Recent|Mixes|New songs|Import music|Offline|Offline music)$/.test(label(x)) && x.h > 50 * px), rows = {}; for (const b of boxes) rows[b.y1] = Math.max(rows[b.y1] ?? 0, b.x2);
         check(`${what}: every row of boxes ends at the edge`, boxes.length >= 2 && Object.values(rows).every((x) => Math.abs(w - 16 * px - x) < 6 * px), Object.values(rows).map((x) => Math.round((w - x) / px)).join(', ') + ' dp left');
-        for (let i = 0; i < 4 && !(at(dump() || [], LEAD)?.y2 < h * .86); i++) { sh(`input swipe ${w >> 1} ${Math.round(h * .7)} ${w >> 1} ${Math.round(h * .45)} 500`); await sleep(1200); }
+        await whole();
         const v = dump() || [], big = at(v, LEAD), k = v.filter((x) => /^(Kitchen|Long runs), \d+ songs$/.test(label(x))); pic(`lists-${n}`);
         check(`${what}: the first playlist is as high as the two beside it`, !!big && k.length === 2 && Math.abs(Math.max(...k.map((x) => x.y2)) - big.y2) < 4 * px && Math.abs(Math.min(...k.map((x) => x.y1)) - big.y1) < 4 * px, big ? `${Math.round(big.w / px)}x${Math.round(big.h / px)} dp, ${k.length} beside it` : 'not there');
       }
-      for (let i = 0; i < 6; i++) { sh(`input swipe ${w >> 1} ${Math.round(h * .75)} ${w >> 1} ${Math.round(h * .25)} 300`); await sleep(500); } await sleep(1000); pic(`end-${n}`);
-      for (let i = 0; i < 8; i++) { sh(`input swipe ${w >> 1} ${Math.round(h * .3)} ${w >> 1} ${Math.round(h * .8)} 200`); await sleep(400); } await sleep(800);
+      for (let i = 0; i < 8; i++) { drag(w >> 1, h * .75, h * .25, 600); await sleep(500); } await sleep(1000); pic(`end-${n}`);
+      check(`${what}: and back up to the top of the Library`, await toTop(w, h));
       if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
     }
     if (!old) { await tap(/^Liked songs$/, 200); check('Liked songs opens', (dump() || []).some((x) => /^Shuffle$/.test(label(x)))); key('KEYCODE_BACK'); await sleep(1500);
@@ -175,7 +185,9 @@ const go = {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
     const SHORT = [/^Play next$/, /^Add to queue$/, /^Liked?$/, /^Add to playlist$/, /^Go to artist$/, /^Go to album$/, /^Share$/, /^More for this song$/], REST = [/^Start a radio/, /^Rate$/, /^Not for me$/, /^Song info$/];
     const LONG = /^(Smack That|The Boy Is Mine|Everything Now|Stop Making)/, mores = () => (dump() || []).filter((x) => /^More (options )?for /.test(label(x)) && x.w > 20).sort((a, b) => a.cy - b.cy);
-    const open = async (long) => { for (let i = 0; i < 8; i++) { const h = Math.max(...(dump() || []).map((x) => x.y2), 1), all = mores().filter((x) => x.cy > h * 0.2 && x.cy < h * 0.8), m = long ? all.find((x) => LONG.test(label(x).replace(/^More (options )?for /, ''))) : all[0]; if (m) { tapNode(m); await sleep(1800); return label(m); } if (long) sh('input swipe 540 1500 540 900 400'); await sleep(1000); } fail('a song with More'); };
+    const open = async (long) => { for (let i = 0; i < 10; i++) { const h = Math.max(...(dump() || []).map((x) => x.y2), 1), all = mores().filter((x) => x.cy > h * 0.2 && x.cy < h * 0.8), m = long ? all.find((x) => LONG.test(label(x).replace(/^More (options )?for /, ''))) : all[0]; if (m) { tapNode(m); await sleep(1800); return label(m); }
+      // (on its side the songs' header fills the screen: scrolled until a row is in the middle part, by the screen's own size, 23 Dec)
+      const u = dump() || [], w = Math.max(...u.map((x) => x.x2), 1); if (u.length) sh(`input swipe ${w >> 1} ${Math.round(h * .7)} ${w >> 1} ${Math.round(h * .45)} 600`); await sleep(1000); } fail('a song with More'); };
     // every row of [res] is there, whole, inside the screen and clear of the phone's own bar, after a scroll where the sheet is longer than the screen
     const whole = async (name, res) => { const seen = new Set(), bad = []; for (let k = 0; k < 4; k++) { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), w = Math.max(...u.map((x) => x.x2)); for (const re of res) for (const x of u.filter((y) => re.test(label(y)))) { if (x.x1 < 0 || x.x2 > w) bad.push(`${label(x)} ${x.x1}-${x.x2} of ${w}`); if (x.y2 <= h - 30 && x.h > 20) seen.add(String(re)); } if (seen.size === res.length) break; sh(`input swipe ${w >> 1} ${Math.round(h * 0.8)} ${w >> 1} ${Math.round(h * 0.5)} 400`); await sleep(1000); }
       check(`${name}: every row whole`, seen.size === res.length && !bad.length, [...res.filter((r) => !seen.has(String(r))).map((r) => `missing ${r}`), ...bad].join(', ')); };

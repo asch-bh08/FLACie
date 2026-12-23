@@ -91,7 +91,9 @@ jobs:
           $B/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
           echo no | $B/avdmanager create avd -n walk -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
           # (how it ended is written down: it stopped by itself seven times on 23 Dec without a word, also in walks without a single graph; 139 = it crashed, 137 = it was killed)
-          G=swiftshader_indirect; [[ "$WALK" == *"-gpu-swangle"* ]] && G=swangle_indirect
+          # swangle: with swiftshader_indirect the emulator crashed by itself (139, a segmentation fault), the walks run with swangle lived (23 Dec, 51431256556).
+          # --gpu-swiftshader on a walk's line asks for the old one
+          G=swangle_indirect; [[ "$WALK" == *"-gpu-swiftshader"* ]] && G=swiftshader_indirect
           nohup bash -c "$ANDROID_HOME/emulator/emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot -gpu $G -memory 4096 -cores 4; echo \"the emulator ended with code \$?\"" > /tmp/emu.log 2>&1 < /dev/null &
           A=$ANDROID_HOME/platform-tools/adb
           for i in $(seq 1 150); do [ "$(timeout 10 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done

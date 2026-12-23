@@ -70,7 +70,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   expect(total).toBeGreaterThan(20);
   await all.click(); await expect(rows).toHaveCount(total); await expect(all).toHaveText('Show less');
   await all.click(); await expect(rows).toHaveCount(few);
-  await all.click(); await page.locator('.htri-tile').first().click(); await expect(all).not.toHaveText('Show less');
+  await all.click(); await page.locator('.htri-tile:visible').first().click(); await expect(all).not.toHaveText('Show less');
   // a playlist without songs: nothing to play, and Play and Shuffle say so (they opened the player on the song before, and left shuffle on)
   const empty = page.locator('.htri-dial .odial-item[aria-label*="Nothing Yet"], .htri-dial .odial-item[title*="Nothing Yet"]').first();
   await empty.click(); await expect(page.locator('.htri-none')).toBeVisible({ timeout: 10_000 });

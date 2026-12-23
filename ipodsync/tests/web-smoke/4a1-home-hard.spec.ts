@@ -89,13 +89,13 @@ for (const how of ['fail', 'late'] as const)
     await expect(page.locator('.htri-mid li.track:visible').first()).toBeVisible();
     const h = await page.locator('.home-tri').evaluate((e) => e.getBoundingClientRect().height);
     if (how === 'fail') { await page.waitForTimeout(1500); expect(await page.locator('.home-cover img').evaluateAll((l) => l.filter((i) => (i as HTMLImageElement).complete && !(i as HTMLImageElement).naturalWidth && getComputedStyle(i).visibility !== 'hidden' && getComputedStyle(i).display !== 'none' && +getComputedStyle(i).opacity > 0).length)).toBe(0); }
-    await page.locator('.htri-tile').nth(1).click(); await expect(page.locator('.htri-tile').nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.htri-tile:visible').nth(1).click(); await expect(page.locator('.htri-tile:visible').nth(1)).toHaveAttribute('aria-pressed', 'true');
     await page.screenshot({ path: `test-results/shots/4a1-covers-${how}.png` });
     if (how === 'late') { await page.waitForTimeout(7000); expect(Math.abs(await page.locator('.home-tri').evaluate((e) => e.getBoundingClientRect().height) - h)).toBeLessThan(3); }
   });
 
 test('a song is dealt once, never as a quick pick and a random song at the same time; the half circle stands in the middle of its column', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 950 }); await open(page); await expect(page.locator('.htri-tile').first()).toBeVisible();
+  await page.setViewportSize({ width: 1920, height: 950 }); await open(page); await expect(page.locator('.htri-tile:visible').first()).toBeVisible();
   for (let i = 0; i < 12; i++) {
     const songs = await page.locator('.htri-tile[data-warm]').evaluateAll((l) => l.map((e) => e.getAttribute('data-warm')).filter(Boolean));
     expect(songs.length).toBeGreaterThan(1); expect(new Set(songs).size, songs.join(' ')).toBe(songs.length);

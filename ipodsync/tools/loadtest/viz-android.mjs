@@ -161,7 +161,7 @@ if (does('narrow')) {
       if (f !== '1.0') { await restart('settings put system font_scale 1.0'); await openWall(W); }
     }
     // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
-    for (let i = 0; i < 9; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1200)) break; sh(`input swipe ${Math.round(W / 2)} 1130 ${Math.round(W / 2)} 480 500`); await sleep(1200); }   // (from inside the wall: at 320 dp it ends at 1230 px, a finger put down at 1250 was on the song's name and moved nothing, 51441626163)
+    for (let i = 0; i < 20; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1200)) break; sh(`input swipe ${Math.round(W / 2)} 1130 ${Math.round(W / 2)} 480 500`); await sleep(1200); }   // (from inside the wall: at 320 dp it ends at 1230 px, a finger put down at 1250 was on the song's name and moved nothing, 51441626163)
     u = await dumpSure(); snapAt(`w${dp}-wall`);
     const rate = u.find((x) => /^Bit rate, /.test(label(x)));
     check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 76 * px && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');

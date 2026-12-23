@@ -51,4 +51,10 @@ class SongMenuRowsTest {
         val src = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText().substringAfter("internal fun songInfoSheet").substringBefore("\n}")
         assertTrue("it.fact = true" in src); assertTrue("item.fact" in java.io.File("src/main/java/com/ipodemu/player/Kit.kt").readText())
     }
+
+    /** The words under More for this song name the DJ only when it is behind it (23 Dec). */
+    @Test fun moreNamesOnlyWhatIsThere() {
+        assertEquals("Save, radio, rate, info", SongMenuShort.what(listOf(row("Rate"), row("Song info"))))
+        assertEquals("Save, radio, rate, the DJ, info", SongMenuShort.what(listOf(row("Rate"), row("The DJ and this song"))))
+    }
 }

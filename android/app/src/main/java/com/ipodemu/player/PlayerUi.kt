@@ -934,7 +934,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
     nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", classic = classic).also { s ->
         s.bar = SongMenuShort.bar(extra)
-        s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.WHAT) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
+        s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.what(rest)) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
     }
 }
 
@@ -951,7 +951,7 @@ private fun trackMoreSheet(app: App, nav: PlayerNav, t: Track): SheetSpec {
     if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ, group = SongMenuGroups.FOR_YOU) { nav.sheet = djSongSheet(app, t) }
     if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD, group = SongMenuGroups.MORE) { nav.sheet = hiResAsk(app, t) }
     if (RemixUi.available(app, t)) items += SheetItem("Make a version", Glyph.EQ, group = SongMenuGroups.MORE) { RemixUi.open(app, nav, t) }
-    if (t.isMusic) items += SheetItem("Fix the match…", Glyph.INFO, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
+    if (t.isMusic) items += SheetItem("Fix the match…", Glyph.SEARCH, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
     return SheetSpec(t.title, "More", items)
 }
 

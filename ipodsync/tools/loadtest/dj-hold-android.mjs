@@ -29,7 +29,7 @@ check('signed in', await signIn(DEVICE_MOCK));
 process.on('exit', () => { for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); });
 await dismissGuide();
 const is = (re) => (x) => re.test(x.desc || '') || re.test(label(x));
-const box = is(/^Ask the DJ how to do something/), shut = is(/^Close the DJ helper/), button = is(/^Ask the DJ how$/);
+const box = is(/^Ask the DJ how to do something/), shut = is(/^Close the DJ helper/), button = is(/^Ask the DJ how$/), search = is(/^Search your music$/);   // (the Search page's own title)
 const tab = (n, w) => n.filter((x) => label(x) === w).sort((a, b) => b.cy - a.cy)[0];
 const hold = async (at, ms = 1000) => { sh(`input swipe ${at.cx} ${at.cy} ${at.cx} ${at.cy} ${ms}`); return waitUi((n) => n.some(box), 9000, 700); };
 // (Back only when a keyboard is up: this emulator may have none, and then it means the page)
@@ -57,8 +57,8 @@ for (const c of ['wm size reset', 'wm density reset', 'settings put system font_
   n = await dumpSure(); check('the button is off', !!b && !n.some(button));
   const s = tab(n, 'Search'); n = s && await hold(s); shot(S('hold-off')); check('off: Search held still asks', !!n);
   // Back closes the box and stays on the page
-  await keysAway(); key('KEYCODE_BACK'); n = await waitUi((v) => !v.some(box), 6000, 700); check('Back closes the box, the page stays', !!n && !!tab(n, 'Search'));
+  await keysAway(); key('KEYCODE_BACK'); n = await waitUi((v) => !v.some(box), 6000, 700); check('Back closes the box, the page stays', !!n && !!tab(n, 'Search') && !n.some(search));
   n = await dumpSure(); check('off: closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));
-  if (s) tapNode(s); n = await waitUi((v) => v.some(is(/^Search songs|^Browse/)) || v.some((x) => /EditText/.test(x.cls || x.class || '')), 9000, 700); check('a short press goes to Search', !!n && !n.some(box), (n ?? await dumpSure()).map(label).filter(Boolean).slice(0, 8).join(' | '));
+  if (s) tapNode(s); n = await waitUi((v) => v.some(search), 9000, 700); check('a short press goes to Search', !!n && !n.some(box), (n ?? await dumpSure()).map(label).filter(Boolean).slice(0, 8).join(' | '));
 }
 done();

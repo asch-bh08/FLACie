@@ -3,4 +3,4 @@
 
 a1 | 3t9 | handed over from a3 | since 23 Dec 21:09
 a3 | 3y8 | FLACie.Server speed and memory, tools/perf, docs/BENCHMARKS.md | since 23 Dec 21:11
-a2 | 4a6 | phone: 4a6 4a5 4a4, page header and buttons, long-play walk | since 23 Dec 21:14
+a2 | 3z5 | phone: lyrics timing | since 23 Dec 21:14

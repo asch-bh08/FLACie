@@ -164,6 +164,9 @@ const go = {
       for (const [what, d, f, size] of SCREENS) {
         if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); pic(`${page}-${what.replace(/\W+/g, '-')}`); }
         const u = dump() || [], w = Math.max(...u.map((x) => x.x2)), px = d / 160, at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.filter((x) => /^Play$/.test(label(x)) && more && Math.abs(x.cy - more.cy) < 30 * px).sort((a, b) => b.w - a.w)[0], small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
+        // on its side the header is a column beside the songs with buttons of its own: there Play is whole on the first screen (under a cover of nearly the full height it was below it, 23 Dec)
+        if (what === 'on its side') { const h = Math.max(...u.map((x) => x.y2)), p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}` : 'no Play on the screen');
+          sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); continue; }
         const room = more ? w - more.x2 : 0, says = play ? `Play ${Math.round(play.w / px)}x${Math.round(play.h / px)} dp at ${play.x1}-${play.x2} of ${w}, small ${small.map((x) => Math.round(x.w / px)).join(',')}` : 'no Play in the row of More';
         check(`${page}, ${what}: a long Play in one row with the small ones`, !!play && play.w >= Math.min(room * 0.7, 350 * px) && play.x2 <= w && play.x1 >= more.x2, says);
         check(`${page}, ${what}: the small ones stay small and whole`, small.length >= 2 && small.every((x) => x.x1 >= 0 && x.w <= 64 * px && x.x2 <= (play?.x1 ?? w) + 2), says);

@@ -104,3 +104,12 @@ test('a song is dealt once, never as a quick pick and a random song at the same 
   const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-dial').bottom - b('.odial-stage').bottom }; });
   expect(room.over).toBeGreaterThanOrEqual(0); expect(room.under).toBeGreaterThanOrEqual(-1); expect(Math.abs(room.over - room.under), JSON.stringify(room)).toBeLessThan(24);
 });
+
+test('a random pick: one click shows it and plays nothing, a double click plays it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
+  const tile = page.locator('.htri-tile[data-warm]:visible').first(), name = (await tile.locator('.htri-tile-title').innerText()).trim();
+  await tile.click(); await expect(page.locator('.htri-title')).toHaveText(name); await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => !a.paused))).toBe(false);
+  await tile.dblclick(); await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => !a.paused && a.currentTime > 0)), { timeout: 20_000 }).toBe(true);
+  expect(await page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe(name);
+});

@@ -67,7 +67,7 @@ else
                     @foreach (var g in grid)
                     {
                         var p = g;
-                        <button type="button" class="htri-tile @(sel?.Key == p.Key ? "on" : "")" @key="p.Key" aria-pressed="@(sel?.Key == p.Key ? "true" : "false")" @onclick="() => Select(p)"
+                        <button type="button" class="htri-tile @(sel?.Key == p.Key ? "on" : "")" @key="p.Key" aria-pressed="@(sel?.Key == p.Key ? "true" : "false")" title="Click to see it, double-click to play" @onclick="() => Select(p)" @ondblclick="p.Play"
                                 data-warm="@p.Warm" aria-label="@(p.Kind + ": " + p.Title + (p.Sub.Length > 0 ? ", " + p.Sub : ""))">
                             <Cover ArtKey="@p.ArtKey" Class="square" />
                             <span class="htri-tile-title">@p.Title</span>

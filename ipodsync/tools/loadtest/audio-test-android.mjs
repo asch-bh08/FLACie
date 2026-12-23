@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
+import { signIn } from './signin-ui.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8397)), SHOTS = arg('shots', '.'), PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`;
@@ -22,20 +23,8 @@ const until = async (what, re, ms = 15000) => { const n = await waitUi((u) => !!
 const gone = async (what, re) => { if (!await waitUi((u) => !at(u, re), 10000, 400)) fail(`${what} (still there)`); console.log(`ok: ${what}`); };
 const tap = async (re, ms = 15000) => tapNode(at(await until(`tap ${re}`, re, ms), re));
 
-sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-if (!await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1000)) fail('the sign-in screen');
-const box = (n) => n.find((x) => /EditText/.test(x.cls)); let field;
-for (let i = 0; i < 4 && !field; i++) { const b = find(dump() || [], 'Sign in with Jellyfin'); if (b) tapNode(b); field = box((await waitUi((n) => !!box(n), 8000, 500)) || []); }
-if (!field) fail('the server box');
-const url = `http://10.0.2.2:${PORT}`; let typed = false;   // (letters are lost while the keyboard is still opening: looked at, and typed again)
-for (let i = 0; i < 4 && !typed; i++) {
-  tapAt(field.cx, field.cy); await sleep(900); key('KEYCODE_MOVE_END'); if (i) for (let k = 0; k < url.length; k += 10) sh('input keyevent ' + 'KEYCODE_DEL '.repeat(10).trim());
-  typeText(url); typed = !!await waitUi((n) => n.some((x) => label(x) === url || x.text === url), 4000, 500);
-}
-if (!typed) fail('the server address in its box');
-key('KEYCODE_BACK'); await sleep(500);
-await tap(/^(Continue: )?Sign in with Quick Connect$/, 20000);
+// (the shared sign-in, which copes with a slow machine)
+try { await signIn(`http://10.0.2.2:${PORT}`); } catch (e) { fail(e.message); }
 await tap(/^Settings$/, 60000); await tap(/^About/);
 await sleep(1200);
 for (let i = 0; i < 12 && !at(dump() || [], /^Audio test/); i++) sh('input swipe 540 900 540 1500 250');   // up from the end of Settings

@@ -34,7 +34,7 @@ jobs:
   two-emulators:
     needs: apk
     runs-on: windows-2025
-    timeout-minutes: 80
+    timeout-minutes: 90
     env: { ANDROID_AVD_HOME: 'D:\avd' }
     steps:
       - uses: actions/checkout@v4
@@ -61,11 +61,13 @@ jobs:
         shell: pwsh
         run: |
           $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
-          $jobs = 1..2 | ForEach-Object { Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "D:\first$_.txt" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\FLACie-handoff\heavy.ps1', '-Lane', 'phone', '-Dir', "$env:GITHUB_WORKSPACE\ipodsync\tools\loadtest", '-Cmd', "`"powershell -NoProfile -ExecutionPolicy Bypass -File run-android.ps1 -Label first$_ -Gpu swiftshader_indirect -Memory 3072 -BootTimeoutSec 900 -HoldOnly -HoldMinutes 8`"" }
+          $jobs = 1..2 | ForEach-Object { Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "D:\first$_.txt" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\FLACie-handoff\heavy.ps1', '-Lane', 'phone', '-Dir', "$env:GITHUB_WORKSPACE\ipodsync\tools\loadtest", '-Cmd', "`"powershell -NoProfile -ExecutionPolicy Bypass -File run-android.ps1 -Label first$_ -Gpu swiftshader_indirect -Memory 3072 -BootTimeoutSec 900 -HoldOnly -HoldMinutes 12`"" }
           $jobs | ForEach-Object { $null = $_.Handle }; $t = [Diagnostics.Stopwatch]::StartNew()
           while (($jobs | Where-Object { -not $_.HasExited }) -and $t.Elapsed.TotalMinutes -lt 25) { Start-Sleep 60
-            foreach ($s in 'emulator-5554', 'emulator-5556') { & $adb -s $s shell settings put global hide_error_dialogs 1 2>$null; "$([int]$t.Elapsed.TotalSeconds) s $s load $(& $adb -s $s shell cat /proc/loadavg 2>$null)" } }
+            foreach ($s in 'emulator-5554', 'emulator-5556') { & $adb -s $s shell settings put global hide_error_dialogs 1 2>$null; "$([int]$t.Elapsed.TotalSeconds) s $s load $(& $adb -s $s shell cat /proc/loadavg 2>$null)"
+              if ($t.Elapsed.TotalMinutes -gt 9) { & $adb -s $s shell 'top -b -n 1 -m 5 -q -o %CPU,ARGS' 2>$null } } }
           Get-Content D:\first1.txt, D:\first2.txt; if ($jobs | Where-Object { $_.ExitCode -ne 0 }) { exit 1 }
+          exit 0   # (or the last adb, to a phone that had just closed, decides: run 51214692725)
       - name: Two walks at once
         shell: pwsh
         run: |
@@ -75,11 +77,13 @@ jobs:
           $jobs | ForEach-Object { $null = $_.Handle }   # or the exit code is lost
           $both = 0; $t = [Diagnostics.Stopwatch]::StartNew()
           while (($jobs | Where-Object { -not $_.HasExited }) -and $t.Elapsed.TotalMinutes -lt 45) {
-            $on = @((& $adb devices) -match '^emulator-\d+\s+device'); if ($on.Count -ge 2) { $both++; if ($both -eq 1) { "both on after $([int]$t.Elapsed.TotalSeconds) s:"; $on } }; Start-Sleep 5 }
+            $on = @((& $adb devices) -match '^emulator-\d+\s+device'); if ($on.Count -ge 2) { $both++; if ($both -eq 1) { "both on after $([int]$t.Elapsed.TotalSeconds) s:"; $on }
+              if ($both % 12 -eq 0) { "$([int]$t.Elapsed.TotalSeconds) s, PC $((Get-CimInstance Win32_Processor).LoadPercentage) %, load $(& $adb -s emulator-5554 shell cat /proc/loadavg 2>$null) | $(& $adb -s emulator-5556 shell cat /proc/loadavg 2>$null)" } }; Start-Sleep 5 }
           foreach ($n in 1, 2) { "===== walk $n, exit $($jobs[$n - 1].ExitCode)"; Get-Content "D:\out\walk$n.txt", "D:\out\walk$n.err.txt" }
           $left = @(Get-Process qemu-system* -ErrorAction SilentlyContinue).Count; "both on for about $($both * 5) s; emulators left at the end: $left"
           "::notice title=two emulators::exit $($jobs[0].ExitCode) and $($jobs[1].ExitCode), both on for about $($both * 5) s, $left left"
           if ($jobs[0].ExitCode -ne 0 -or $jobs[1].ExitCode -ne 0 -or $both -lt 3 -or $left) { exit 1 }
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: walks, path: 'D:\out', retention-days: 3 }

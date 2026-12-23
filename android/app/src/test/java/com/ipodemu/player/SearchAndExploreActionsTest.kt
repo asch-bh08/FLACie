@@ -27,7 +27,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SearchAndExploreActionsTest {
-    @get:Rule val rule = createEmptyComposeRule()
+    @get:Rule(order = 0) val news = StateNews()
+    @get:Rule(order = 1) val rule = createEmptyComposeRule()
     private val app get() = RuntimeEnvironment.getApplication() as App
     private val nav get() = FitHooks.nav!!
     private val songs = (0 until 30).map { i ->

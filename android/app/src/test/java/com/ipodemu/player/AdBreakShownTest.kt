@@ -24,7 +24,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AdBreakShownTest {
-    @get:Rule val rule = createEmptyComposeRule()
+    @get:Rule(order = 0) val news = StateNews()
+    @get:Rule(order = 1) val rule = createEmptyComposeRule()
     private val app get() = RuntimeEnvironment.getApplication() as App
     private val nav get() = FitHooks.nav!!
     private val song = Track(path = "jellyfin:item/s1", title = "Harbour Song", artist = "Band", album = "Album", albumArtist = "Band", genre = "Rock", trackNo = 1, discNo = 1,
@@ -54,7 +55,7 @@ class AdBreakShownTest {
 
     @Test fun now_playing_says_it_is_an_ad_break() = inBreak {
         rule.runOnUiThread { nav.nowPlaying = true }; settle()
-        assertTrue(seen("Harbour Song")); assertTrue(seen("Ad break · "))
+        assertTrue(seen("Harbour Song")); assertTrue(seen("Ad break Â· "))
     }
 
     @Test fun the_queue_page_says_what_it_goes_back_to() = inBreak {

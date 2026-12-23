@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.net.InetAddress
@@ -38,6 +39,9 @@ class OfflineManagerTest {
     @Before fun up() {
         ctx.getSharedPreferences("ipod", 0).edit().clear().commit()
         prefs = Prefs(ctx); prefs.offlineWifiOnly = false; dir.mkdirs()
+        // the made-up phone starts with a network that can do nothing, so every download waited for a connection
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java); val can = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        shadowOf(can).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET); shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, can)
         server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
         thread(isDaemon = true) {
             while (true) { val s = try { server.accept() } catch (_: Exception) { break }

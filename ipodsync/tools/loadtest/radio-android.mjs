@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
+import { readPng } from '../parity/buttons.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -207,12 +208,9 @@ async function main() {
   // 1h3 (owner, 14 Dec: "…"): the song on air wears its own cover (the mock's songs have red covers; a station with no song shows its
   // dark teal tile with the radio mark), read from the middle of the cover in the Now Playing shot
   let coverRgb = null;
-  try { const { execFileSync } = await import('node:child_process');
-    coverRgb = JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
-from PIL import Image
-im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
-px = [im.getpixel((x, y)) for x in range(int(w*.35), int(w*.65), 8) for y in range(int(h*.28), int(h*.42), 8)]
-print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, path.join(here, 'radio-shot-np-song.png')])).trim()); } catch (e) { log('cover read failed', String(e).slice(0, 120)); }
+  try { const { w, h, ch, px } = readPng(path.join(here, 'radio-shot-np-song.png')), sum = [0, 0, 0]; let n = 0;
+    for (let x = Math.floor(w * .35); x < w * .65; x += 8) for (let y = Math.floor(h * .28); y < h * .42; y += 8) { n++; for (let i = 0; i < 3; i++) sum[i] += px[(y * w + x) * ch + i]; }
+    coverRgb = sum.map((v) => Math.round(v / n)); } catch (e) { log('cover read failed', String(e).slice(0, 120)); }
   check('the song on air shows its own cover', !!coverRgb && coverRgb[0] > 100 && coverRgb[0] > coverRgb[1] * 2, JSON.stringify(coverRgb));
   { const ad = spoken.find((b) => /advert|ad break|break/i.test(b)) ?? spoken.join(' / ');
     log('voice asked:', spoken.map((b) => b.slice(0, 160)).join(' || '));
@@ -233,9 +231,9 @@ async function upNext(A, B) {
   const pic = (n) => { try { shot(path.join(arg('shots', here), `radio-shot-upnext-${n}.png`)); } catch { } }, d = () => mediaSession().description ?? '';
   const until = async (f, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) if (f()) return true; return false; };
   const words = async (re) => { const ui = await waitUi((n) => n.some((x) => re.test(label(x))), 12000, 700); return (ui ?? dump() ?? []).map(label).filter(Boolean); };
-  const tab = async () => { const t = (dump() ?? []).filter((n) => label(n) === 'Up next').pop(); if (t) { tapNode(t); await sleep(1500); } return !!t; };
+  const tab = async () => { const t = (dump() ?? []).filter((n) => /^up next$/i.test(label(n)) && n.cy > 1200).pop(); if (t) { tapNode(t); await sleep(1500); } return !!t; };
   check('the first song is on air', await until(() => d().startsWith(A.title + ','), 40000), d());
-  const mini = (dump() ?? []).filter((n) => label(n) === A.title && n.cy > 1800).pop(); if (mini) { tapNode(mini); await sleep(1500); }
+  const bar = (n) => label(n) === A.title && n.cy > 1800, mini = (await waitUi((n) => n.some(bar), 20000, 700))?.filter(bar).pop(); if (mini) { tapNode(mini); await sleep(1500); }
   check('Now Playing has Up next', await tab());
   const air = await words(/^On air now$/); pic('on-air'); const air0 = air.filter((t) => /^0:00$/.test(t)).length;
   check('1y0: on air, Up next lists stations', air.includes('On air now') && air.some((t) => /^Radio stations · 1$/.test(t)) && air.some((t) => /LAB JAZZ UK/.test(t)), air.slice(0, 30).join(' | '));

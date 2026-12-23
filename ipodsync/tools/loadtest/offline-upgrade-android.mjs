@@ -89,7 +89,9 @@ check('a smaller new file is left alone', !wrong, JSON.stringify(wrong ?? files(
 
 // no server: the song plays from the phone
 mock.kill('SIGKILL'); await sleep(1500);
-tapNav('Library'); await sleep(1500); tapNav('Library'); await sleep(1500);   // (the first tap may only go back to the page left open there)
+tapNav('Library'); await sleep(1500); tapNav('Library'); await sleep(1500);
+for (let i = 0; i < 6; i++) { sh('input swipe 540 700 540 1700 200'); await sleep(400); } await sleep(800);   // it opens where it was left, at the Songs tile: Offline music is above that
+   // (the first tap may only go back to the page left open there)
 { const o = await scrollTo(/^Offline music/); if (o) tapNode(o); await sleep(2500);
   const r = await scrollTo(new RegExp('^' + name + '$')); check('it is in Offline music', !!r); snapAt('2-offline-music');
   if (r) { tapAt(400, r.cy); for (let i = 0; i < 40 && mediaSession().state !== 3; i++) await sleep(250); } check('it plays with the server gone', mediaSession().state === 3); snapAt('3-playing'); }

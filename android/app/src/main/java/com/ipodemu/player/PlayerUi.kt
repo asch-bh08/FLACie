@@ -3105,7 +3105,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 com.ipodemu.library.SearchRank.rank(lib.albums(), { docs.album(it) }, q, 30),
             )
         }
-        answered = q; SearchLast.keep(q).results = results
+        answered = q; SearchLast.on(q).results = results
         // the covers of the first results are asked for at once, as rows on screen are, before the rows are drawn
         val art = app.library.art
         (results.songs.take(10).map { it.artKey } + results.albums.take(6).map { it.artKey }).filterNotNull().distinct()
@@ -3137,7 +3137,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         RemoteArt.prefetch(app, albums.take(8).mapNotNull { it.artUrl })
         web = WebResults(songs, albums, versions)
         webLoading = false
-        if (songs.isNotEmpty() || albums.isNotEmpty()) SearchLast.keep(q).web = web   // (nothing: perhaps no signal, so it is asked again)
+        if (songs.isNotEmpty() || albums.isNotEmpty()) SearchLast.on(q).web = web   // (nothing: perhaps no signal, so it is asked again)
     }
     LaunchedEffect(query) {
         val q = query.trim()
@@ -3150,7 +3150,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         if (saved.isNotEmpty()) { made = saved; RemoteArt.prefetch(app, saved.mapNotNull { it.picture }) }
         delay(350)
         val full = withContext(Dispatchers.IO) { try { web.madeSearch(q) } catch (e: Exception) { android.util.Log.w("FLACie", "made search failed: ${e.message}"); null } }
-        if (full != null) { made = full; SearchLast.keep(q).made = full }
+        if (full != null) { made = full; SearchLast.on(q).made = full }
         RemoteArt.prefetch(app, made.mapNotNull { it.picture })
     }
     // SoundCloud's remixes, flips and edits (owner, 6 Dec): under the song for a normal search, leading when the search names a version
@@ -3165,7 +3165,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         if (!web.available) return@LaunchedEffect
         delay(550)
         val got = withContext(Dispatchers.IO) { try { web.remixes(q) } catch (e: Exception) { null } }
-        if (got != null) { remixes = got; SearchLast.keep(q).remixes = got; RemoteArt.prefetch(app, got.list.take(8).mapNotNull { it.artUrl }) }
+        if (got != null) { remixes = got; SearchLast.on(q).remixes = got; RemoteArt.prefetch(app, got.list.take(8).mapNotNull { it.artUrl }) }
     }
     // the next page of SoundCloud's matches when the list nears its end (a real music service's endless results; owner, 10 Dec)
     // (which list's next page is on its way: a page still coming for the search before held back this one's, and its list ended there)
@@ -3182,7 +3182,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 val seen = cur.list.map { it.url }.toHashSet()
                 remixes = if (page == null) com.ipodemu.library.FlacieWebClient.Remixes(cur.asked, cur.list, false, cur.next)
                     else com.ipodemu.library.FlacieWebClient.Remixes(cur.asked, cur.list + page.list.filter { seen.add(it.url) }, page.list.isNotEmpty(), cur.next + 30)
-                SearchLast.keep(q).remixes = remixes
+                SearchLast.on(q).remixes = remixes
             }
             if (remixAsking === cur) remixAsking = null
         }
@@ -3892,7 +3892,7 @@ private object SearchLast {
     }
     private var now: Answers? = null
     fun of(query: String): Answers? = now?.takeIf { it.q.isNotEmpty() && it.q == query.trim() }
-    fun keep(q: String): Answers = of(q) ?: Answers(q).also { now = it }
+    fun on(q: String): Answers = of(q) ?: Answers(q).also { now = it }
 }
 
 /** "Espresso", "Espresso EP", "Espresso - Single" and "Espresso (Deluxe)" are one release when checking what's owned. */

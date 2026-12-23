@@ -66,7 +66,8 @@ const way = {
   songs: async () => inLibrary(/^Songs$/),
   albums: async () => inLibrary(/^Albums$/),
   album: async () => { tapNode(await inLibrary(/^Albums$/)); await sleep(2500); const n = await look(/Album \d/, 350, 1800); if (!n) throw new Error('no album'); return n; },
-  playlist: async () => { tapNode(await inLibrary(/^Playlists$/)); await sleep(2500); const n = await tile(/^(Late night|Sunday|Road trip|Focus|Morning run)/); if (!n) throw new Error('no playlist'); return n; },
+  playlist: async () => { tapNode(await inLibrary(/^All \d+$/));   // (the button beside Playlists: how many there are)
+    await sleep(2500); const n = await tile(/^(Late night|Sunday|Road trip|Focus|Morning run)/); if (!n) throw new Error('no playlist'); return n; },
   search: async () => { await goTab('home'); return nav(TAB.search); },
 };
 
@@ -120,9 +121,20 @@ async function compile(how) {
   say(`compiled ${how}: ${sh(`cmd package compile -m ${how} -f ${PKG}`, { quiet: true, timeout: 300000 }).trim()}`);
 }
 
+// the emulator itself fell over (23 Dec, four times in six machines): nothing more can come of this run, and every further step waited its full minute and a half
+const gone = (e) => /no devices\/emulators found|device offline/.test(e.message) || !/device\b/.test(adb(['devices'], { quiet: true }).split('\n').slice(1).join(''));
 const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }) : [[arg('label', 'run'), '']];
 const turns = builds.flatMap(([n, a]) => MODES.map((m) => [MODES.length > 1 ? `${n}/${m}` : n, a, m]));
 let last = '', missed = 0;
+const medians = () => {
+  say('\nmedians');
+  for (const first of [false, true]) for (const p of PAGES) for (const n of [...new Set(rows.map((r) => r.name))]) {
+    const mine = rows.filter((r) => r.name === n && r.page === p && (r.pass === 0) === first); if (!mine.length) continue;
+    const m = {}; for (const k of Object.keys(mine[0])) if (typeof mine[0][k] === 'number') m[k] = median(mine.map((r) => r[k]));
+    say(`${first ? 'FIRST ' : 'MEDIAN'} ${p.padEnd(8)} ${n.padEnd(7)} (${mine.length}): ${line(m)}`);
+  }
+  fs.writeFileSync(arg('out', path.join(SHOTS, 'scroll-jank.json')), JSON.stringify({ compile: MODES, rows }, null, 1));
+};
 try {
   for (const [name, apk, how] of turns) {
     if (apk && (apk !== last || MODES.length > 1)) { adb(['uninstall', PKG], { quiet: true }); const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
@@ -138,16 +150,9 @@ try {
         const r = { ...await open(name, p, k), ...await scroll(name, p, k) };
         // (the first time a page is opened and scrolled is told apart: covers come in, and an app that is not compiled is at its slowest)
         rows.push({ name, page: p, pass: k, ...r }); say(`${name} ${p} ${k ? `pass ${k}` : 'FIRST'}: ${line(r)}`);
-      } catch (e) { missed++; if (missed > 6) throw new Error('too many pages missed: ' + e.message); say(`FAIL ${name} ${p} pass ${k}: ${e.message}`); shot(path.join(SHOTS, `${name}-${p}-${k}-missed.png`)); }
+      } catch (e) { if (gone(e)) throw e; missed++; if (missed > 6) throw new Error('too many pages missed: ' + e.message); say(`FAIL ${name} ${p} pass ${k}: ${e.message}`); shot(path.join(SHOTS, `${name}-${p}-${k}-missed.png`)); }
     }
   }
-  say('\nmedians');
-  for (const first of [false, true]) for (const p of PAGES) for (const n of [...new Set(rows.map((r) => r.name))]) {
-    const mine = rows.filter((r) => r.name === n && r.page === p && (r.pass === 0) === first); if (!mine.length) continue;
-    const m = {}; for (const k of Object.keys(mine[0])) if (typeof mine[0][k] === 'number') m[k] = median(mine.map((r) => r[k]));
-    say(`${first ? 'FIRST ' : 'MEDIAN'} ${p.padEnd(8)} ${n.padEnd(7)} (${mine.length}): ${line(m)}`);
-  }
-  fs.writeFileSync(arg('out', path.join(SHOTS, 'scroll-jank.json')), JSON.stringify({ compile: MODES, rows }, null, 1));
-  console.log('done');
+  medians(); console.log('done');
   process.exit(missed ? 1 : 0);
-} catch (e) { console.log('FAILED: ' + e.message); try { shot(path.join(SHOTS, 'failed.png')); } catch { } process.exit(1); }
+} catch (e) { if (gone(e)) { say(`THE EMULATOR FELL OVER: ${rows.length} pages measured before it did`); if (rows.length) medians(); process.exit(4); } console.log('FAILED: ' + e.message); try { shot(path.join(SHOTS, 'failed.png')); } catch { } process.exit(1); }

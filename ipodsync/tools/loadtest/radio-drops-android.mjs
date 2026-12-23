@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { Station, Line, freePort } from './radio-lab.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { signIn, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const ADB = arg('adb', process.env.ADB || 'adb'), only = arg('only', ''), SHOTS = arg('shots', here), PKG = 'app.flacie'; setAdb(ADB);
@@ -37,24 +38,19 @@ async function stopWeb() { const w = web, gone = new Promise((r) => w.once('exit
 await startWeb();
 
 // the phone: signed in with Quick Connect (the account names FLACie Web), then the station from Search
-requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true }); sh('logcat -c', { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000); tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-const field = ui.find((n) => /EditText/.test(n.cls)), addr = `http://10.0.2.2:${PORT}`;
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(addr); await sleep(1000); if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === addr)) break;
+sh('logcat -c', { quiet: true });
+const stop = (what) => { shot(path.join(SHOTS, 'drops-stopped.png')); log(`FAIL ${what}:`, (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | '), said.join(' / ')); process.exit(1); };
+if (!await signIn(`http://10.0.2.2:${PORT}`)) stop('signed in');
+await dismissGuide(); await sleep(12000);   // the account names FLACie Web, which Search asks for the stations
+const isStation = (x) => /Lab Drops FM/.test(label(x)) && !/EditText/.test(x.cls);
+let row = null;
+for (let i = 0; i < 3 && !row; i++) {
+  tapNav('Search'); await sleep(2500);
+  const u = await dumpSure(), box = u.find((x) => /EditText/.test(x.cls)) ?? u.find((x) => /^Songs, albums/.test(label(x))); if (!box) continue;
+  tapAt(box.cx, box.cy); await sleep(1000); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12)); typeText('lab drops'); await sleep(1500); key('KEYCODE_BACK');
+  row = (await waitUi((n) => n.some(isStation), 30000, 1500))?.find(isStation);
 }
-key('KEYCODE_BACK'); await sleep(800); ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000); tapNode(find(ui, 'Sign in with Quick Connect'));
-await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500); await sleep(15000);
-const nav = (dump() ?? []).find((x) => label(x).toLowerCase() === 'search' && x.cy >= 1900); if (nav) tapNode(nav); await sleep(2000);
-const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
-const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); await sleep(800);
-typeText('lab drops'); await sleep(1000); key('KEYCODE_BACK');
-const st = await waitUi((n) => n.some((x) => /Lab Drops FM/.test(label(x)) && !/EditText/.test(x.cls)), 30000, 1500);
-tapNode(st.filter((x) => /Lab Drops FM/.test(label(x)) && !/EditText/.test(x.cls))[0]);
+if (!row) stop('Search finds the station'); tapNode(row);
 
 // the player's state as the phone itself sees it, all the time: 3 is playing
 let state = 0, reads = 0; const changes = [];

@@ -603,7 +603,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 {
                     // near the live moment, not at the start of the old sound the station hands over (owner, 17 Dec, 1w7)
                     var join = back ? new LiveEdge.Start([], 0, null!, buf) : await LiveEdge.JoinAsync(body!, perSec, ctx.RequestAborted);
-                    lock (conn) { dropped = join.Dropped; foreach (var (m, at) in early!) radio.Said(who.Id, id, player, conn, m, at - dropped / perSec); early = null; }
+                    lock (conn) { dropped = join.Dropped; foreach (var (m, when) in early!) radio.Said(who.Id, id, player, conn, m, when - dropped / perSec); early = null; }
                     radio.Listening(who.Id, id, player, body!.Began + dropped / perSec);
                     if (join.Sound.Length > 0)
                     {

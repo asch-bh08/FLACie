@@ -1404,6 +1404,7 @@ body.np-open .dj-bar { display: none; }
 .graph-box.gs .graph-hint { color: rgba(255,255,255,.55); font-size: 13px; line-height: 1.5; max-width: 62ch; margin: 0 auto; text-align: center; }
 /* on its own tab the graph takes the whole panel: no fixed strip height in a big empty page */
 .ls.viz-tab .ls-panel { display: flex; flex-direction: column; padding-bottom: 28px; }
+@media (min-width: 761px) and (orientation: landscape) and (max-height: 620px) { .ls.viz-tab .ls-panel { padding-top: 30px; } }   /* a short window: the graph starts under the panel's faded edge, not in it (23 Dec) */
 .ls.viz-tab .ls-viz, .ls.viz-tab .ls-viz > .info, .ls.viz-tab .ls-viz .viz-sec { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .ls.viz-tab .graph-box.gs { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 0; background: none; border: 0; }
 @media (max-height: 560px) { .ls.viz-tab .graph-box.gs { gap: 8px; } }   /* a short window: the graph stays clear of the panel's faded top when its words are scrolled to */
@@ -1529,6 +1530,15 @@ body.np-open .dj-bar { display: none; }
   .ls-side-foot .ls-actions { display: flex; gap: 8px; margin: 0; }
   .ls-side-foot .ls-actions .ls-slot.on { background: var(--ink); color: var(--ground, var(--bg)); }
   .ls .ls-side-foot .ls-peek { position: static; display: flex; }
+  /* on its side too the row looks as it does upright (there it had none of its styles, a bare grey button: 3z5) */
+  @media (orientation: landscape) {
+    .ls-side-foot .ls-peek { align-items: center; gap: 12px; padding: 4px 12px 4px 6px; border: 0; border-radius: 14px; background: #f4efe612; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+    .ls-side-foot .ls-peek .cover { flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; }
+    .ls-side-foot .ls-peek > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .ls-side-foot .ls-peek small { font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+    .ls-side-foot .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; }
+    .ls-side-foot .ls-peek > svg { flex: none; opacity: .7; }
+  }
   /* the foot takes room: the transport is one row, Shuffle and Repeat icon-only at its ends, as the phone app */
   .ls.panel-open .ls-side-tr { grid-template-columns: 1fr 1.2fr 1.5fr 1.2fr 1fr; grid-template-areas: "s p y n r"; gap: 6px; }
   .ls.panel-open .ls-side-tr .ls-slot { height: 52px; } .ls.panel-open .ls-side-tr .ls-slot > span { display: none; }

@@ -27,7 +27,7 @@ async function colours(name, ms = 30000) {
   let s = []; for (const end = Date.now() + ms; Date.now() < end; await sleep(300)) { s = said(); if (s.at(-1)?.from === 'cover') break; }
   const cover = s.filter((x) => x.from === 'cover').at(-1), fell = s.filter((x) => x.from === 'default');
   console.log(`${name}: ${s.map((x) => `${x.from} ${x.ms} ms`).join(', ') || 'nothing said'}`);
-  check(`${name}: the page gets its cover's colours`, !!cover, cover ? `read ${cover.ms} ms after it opened` : '');
+  check(`${name}: the page gets its cover's colours`, !!cover, cover ? `read ${cover.ms} ms after it opened` : `it said: ${s.map((x) => `${x.from} ${x.ms}`).join(', ') || 'nothing'}; the log's last: ${sh('logcat -d -v epoch -s FLACieColour:I', { quiet: true }).trim().split('\n').slice(-3).map((x) => x.replace(/\s+/g, ' ').slice(0, 90)).join(' / ')}; since ${mark}`);
   check(`${name}: never the fallback's`, !fell.length, fell.length ? `the fallback showed until ${cover?.ms ?? '?'} ms, then a fade` : '');
   return cover?.ms ?? null;
 }

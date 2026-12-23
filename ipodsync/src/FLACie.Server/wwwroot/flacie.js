@@ -2464,7 +2464,10 @@ window.flacie = (() => {
     },
     // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near (Safari does not hold the place by itself)
     iosTo(list, index) { const row = list && list.querySelectorAll(".ios-row")[index]; if (row) list.scrollTop = row.offsetTop - list.offsetTop; },
-    iosHeight: el => el ? el.offsetHeight : 0,
+    /** How far down [el] a press at [y] is, 0 to 1 (-1: not there). */
+    iosDown(el, y) { const r = el?.getBoundingClientRect(); return r?.height ? Math.min(1, Math.max(0, (y - r.top) / r.height)) : -1; },
+    /** How far along the bar [id] a press at [x] is, 0 to 1 (-1: not there). */
+    iosAcross(id, x) { const r = touchOs?.root.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return r?.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : -1; },
     iosUp(el, ref) {
       if (!touchOs || !el) return;
       if (touchOs.up1) touchOs.up1.disconnect();

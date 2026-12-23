@@ -134,9 +134,11 @@ test.describe('touch iPod systems', () => {
         await swipe(page, 'left'); await expect(scrub).toBeVisible();
         expect(await onTop(page, 'ios-scrub')).toBe(true);
         await swipe(page, 'right'); await expect(page.getByTestId('ios-play')).toBeVisible();
-        await page.getByTestId('ios-np-art').click();
+        const cover = () => page.mouse.click(...middleTop);   // (beside the buttons: the pause lies on the cover's middle)
+        const ab = (await page.getByTestId('ios-np-art').boundingBox())!, middleTop = [ab.x + ab.width / 2, ab.y + ab.height * .42] as const;
+        await cover();
         await expect(page.getByTestId('ios-play')).toHaveCount(0);
-        await page.getByTestId('ios-np-art').click();
+        await cover();
         await expect(page.getByTestId('ios-play')).toBeVisible();
       } else {
         // the nano 7 keeps the scrubber, repeat and shuffle over the cover: a tap brings them, another puts them away
@@ -217,7 +219,9 @@ test.describe('touch iPod systems', () => {
       for (const id of ['ios-play', 'ios-prev', 'ios-next']) { const b = await points(page, id); expect(Math.min(b.w, b.h), id).toBeGreaterThanOrEqual(44); }
       // pause and play; the scrubber and the volume bar take a tap
       await page.getByTestId('ios-play').click(); await page.getByTestId('ios-play').click();
-      await page.getByTestId('ios-vol').click({ position: { x: 30, y: 8 } });
+      // pressed in the middle, the volume is half, however large the player is drawn (23 Dec: it went by the size it is designed at)
+      { const v = (await page.getByTestId('ios-vol').boundingBox())!; await page.mouse.click(v.x + v.width / 2, v.y + v.height / 2); }
+      await expect.poll(() => page.getByTestId('ios-vol').locator('u').evaluate((e) => Math.abs(parseFloat((e as HTMLElement).style.left) - 50))).toBeLessThan(3);
       // a tap on the cover lays the place in the list, the scrubber, repeat and shuffle over it (the touch 5 has them in a bar of their own, always there)
       const five = model === 'touch5';
       await expect(page.getByTestId('ios-scrub')).toHaveCount(five ? 1 : 0);
@@ -262,7 +266,7 @@ test.describe('touch iPod systems', () => {
     const top = () => page.getByTestId('ios-list').evaluate((l) => { const y = l.getBoundingClientRect().top; const e = [...l.querySelectorAll('.ios-row')].find((x) => x.getBoundingClientRect().bottom > y + 6)!; return e.querySelector('b')!.textContent!.replace(/^The /, '')[0]; });
     const before = await top();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height * (18.5 / 27));                       // S
-    await expect.poll(top).not.toBe(before); expect((await top()) <= 'S').toBe(true); const far = await top();
+    await expect.poll(top).toBe('S'); expect(before).not.toBe('S'); const far = 'S';
     await page.mouse.click(b.x + b.width / 2, b.y + 2); await expect.poll(top).not.toBe(far);       // and back up
   });
 

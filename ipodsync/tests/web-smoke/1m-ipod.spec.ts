@@ -496,7 +496,8 @@ test.describe.serial('ipod mode', () => {
         expect(bad, model + ' at ' + w + 'x' + h).toEqual([]);
         if (w === 1366 || w === 390 || w === 320) {
           // the song screen, Now Playing and the settings page too
-          if (touch) { await page.locator('.ios-grid .ios-app[data-app="music"]').click(); await page.getByTestId('ios-row').nth(1).click(); await expect(page.getByTestId('ios-np')).toBeVisible({ timeout: 20_000 }); }
+          if (touch) { await page.locator('.ios-grid .ios-app[data-app="music"]').click(); if (model.startsWith('nano')) await page.getByTestId('ios-row').filter({ hasText: 'Songs' }).first().click();   // (the nanos' Music is a menu: Playlists, Artists, Albums, Songs)
+            await expect(page.locator('.ios-nav b')).toHaveText('Songs'); await page.getByTestId('ios-row').nth(1).click(); await expect(page.getByTestId('ios-np')).toBeVisible({ timeout: 20_000 }); }
           else {
             await page.getByTestId('ipod-keys').focus();
             await openRow(page, 'Shuffle Songs');

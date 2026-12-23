@@ -359,9 +359,10 @@
     async Task JumpTo(IpodLevel cur, MouseEventArgs e)
     {
         if (Letters(cur) is not { } map) return;
-        double h = 0; try { h = await Js.InvokeAsync<double>("flacie.iosHeight", strip); } catch (Exception) { }
-        if (h <= 0) return;
-        var at = Math.Clamp((int)(e.OffsetY / h * Alphabet.Length), 0, Alphabet.Length - 1);
+        // measured on the screen: the player is drawn larger or smaller to fit the window, and a press on S went to V (23 Dec, 3t9)
+        double down = -1; try { down = await Js.InvokeAsync<double>("flacie.iosDown", strip, e.ClientY); } catch (Exception) { }
+        if (down < 0) return;
+        var at = Math.Clamp((int)(down * Alphabet.Length), 0, Alphabet.Length - 1);
         // a letter without a name goes to the last one before it that has one
         var c = Alphabet[..(at + 1)].Reverse().Concat(Alphabet[at..]).First(map.ContainsKey);
         var i = map[c]; from = Math.Max(0, i - 40); limit = 120; jump = i - from;
@@ -394,8 +395,8 @@
     </div>;
 
     RenderFragment Volume(double w) => Os == "classic"
-        ? @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="volume-0" Size="15" />@Bar("ios-vol", Player.Volume, w, e => VolAt(e, w))<Icon Name="volume-2" Size="15" /></div>
-        : @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="stop" Size="9" />@Bar("ios-vol", Player.Volume, w, e => VolAt(e, w))<Icon Name="play" Size="9" /></div>;
+        ? @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="volume-0" Size="15" />@Bar("ios-vol", Player.Volume, w, VolAt)<Icon Name="volume-2" Size="15" /></div>
+        : @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="stop" Size="9" />@Bar("ios-vol", Player.Volume, w, VolAt)<Icon Name="play" Size="9" /></div>;
 
     RenderFragment Modes() => @<div class="ios-modes">
         <button type="button" tabindex="-1" class="@(Player.Repeat > 0 ? "on" : "")" aria-label="Repeat" data-testid="ios-repeat" @onclick="() => Player.CycleRepeat()"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="18" /></button>
@@ -412,7 +413,7 @@
     RenderFragment FlatNow(Track t) => @<div class="ios-np np-card @(Player.Playing ? "" : "paused")" data-testid="ios-np">
         <button type="button" class="ios-back np-grab" tabindex="-1" data-testid="ios-back" aria-label="Close" @onclick="() => Back()"><i></i></button>
         <div class="ios-np-art" data-testid="ios-np-art"><Cover ArtKey="@t.ArtKey" Full="true" Class="ios-art" /></div>
-        @Bar("ios-scrub", Frac, Model == "touch6" ? W : W - 48, e => SeekAt(e, Model == "touch6" ? W : W - 48))
+        @Bar("ios-scrub", Frac, Model == "touch6" ? W : W - 48, SeekAt)
         @Times()
         <div class="ios-np-meta"><b data-testid="ios-np-title">@t.Title</b><span>@(t.Album.Length > 0 ? t.Artist + " — " + t.Album : t.Artist)</span></div>
         @Controls(30)
@@ -459,7 +460,7 @@
     string Place => Player.Queue.Count > 1 ? $"{Player.Index + 1} of {Player.Queue.Count}" : "1 of 1";
     RenderFragment Rep(int size) => @<button type="button" tabindex="-1" class="np-mode @(Player.Repeat > 0 ? "on" : "")" aria-label="Repeat" data-testid="ios-repeat" @onclick="() => Player.CycleRepeat()"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="@size" /></button>;
     RenderFragment Shuf(int size) => @<button type="button" tabindex="-1" class="np-mode @(Player.Shuffle ? "on" : "")" aria-label="Shuffle" data-testid="ios-shuffle" @onclick="() => Player.PressShuffle()"><Icon Name="shuffle" Size="@size" /></button>;
-    RenderFragment ScrubRow(double w) => @<div class="ios-scrubrow"><span>@IpodContent.Time(Player.Position)</span>@Bar("ios-scrub", Frac, w, e => SeekAt(e, w))<span>-@IpodContent.Time(Math.Max(0, Player.Duration - Player.Position))</span></div>;
+    RenderFragment ScrubRow(double w) => @<div class="ios-scrubrow"><span>@IpodContent.Time(Player.Position)</span>@Bar("ios-scrub", Frac, w, SeekAt)<span>-@IpodContent.Time(Math.Max(0, Player.Duration - Player.Position))</span></div>;
 
     // the panel: up to iPhone OS 3 one row (repeat, the times around the scrubber, shuffle), from iOS 4 on the scrubber with repeat and shuffle under it
     RenderFragment ClassicPanel(bool two) => two
@@ -705,8 +706,10 @@
         if (t.JellyfinId is { Length: > 0 } id && Session.Jellyfin is { } a) _ = Task.Run(async () => { try { await Jf.SetRatingAsync(a, id, stars); } catch { } });
     }
 
-    async Task SeekAt(MouseEventArgs e, double w) { if (Player.Duration > 0) await Player.Seek(Math.Clamp(e.OffsetX / w, 0, 1) * Player.Duration); }
-    async Task VolAt(MouseEventArgs e, double w) => await Player.SetVolumeAsync(Math.Clamp(e.OffsetX / w, 0, 1) * Prefs.VolumeLimit / 100.0);
+    /// <summary>How far along the bar [id] was pressed, measured on the screen: the player is drawn larger or smaller to fit the window (3t9), -1 when it is gone.</summary>
+    async Task<double> Across(string id, MouseEventArgs e) { try { return await Js.InvokeAsync<double>("flacie.iosAcross", id, e.ClientX); } catch (Exception) { return -1; } }
+    async Task SeekAt(MouseEventArgs e) { if (Player.Duration > 0 && await Across("ios-scrub", e) is >= 0 and var at) await Player.Seek(at * Player.Duration); }
+    async Task VolAt(MouseEventArgs e) { if (await Across("ios-vol", e) is >= 0 and var at) await Player.SetVolumeAsync(at * Prefs.VolumeLimit / 100.0); }
 
     // ---------------------------------------------------------------- clock and stopwatch
 

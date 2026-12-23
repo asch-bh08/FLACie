@@ -35,7 +35,7 @@ for (let i = 0; i < 4 && !typed; i++) {
 }
 if (!typed) fail('the server address in its box');
 key('KEYCODE_BACK'); await sleep(500);
-await tap(/^Sign in with Quick Connect$/, 20000);
+await tap(/^(Continue: )?Sign in with Quick Connect$/, 20000);
 await tap(/^Settings$/, 60000); await tap(/^About/);
 await sleep(1200);
 for (let i = 0; i < 12 && !at(dump() || [], /^Audio test/); i++) sh('input swipe 540 900 540 1500 250');   // up from the end of Settings

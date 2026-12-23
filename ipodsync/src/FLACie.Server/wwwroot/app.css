@@ -352,8 +352,8 @@ button.q-row:hover { background: #ffffff12; }
 /* ---- "Listening on <device>" ---- */
 .remote-now { position: fixed; left: var(--rail); right: 0; bottom: calc(var(--bar) + var(--tabs)); z-index: 29; display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: linear-gradient(90deg, #3a1424f2, #1b1b24f2); backdrop-filter: blur(14px); border-top: 1px solid var(--line); overflow: hidden; }
 .remote-now.solo { bottom: var(--tabs); }
-.rn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.rn-text small { display: flex; align-items: center; gap: 6px; color: var(--accent-2); font-weight: 700; font-size: var(--k-type-meta); }
+.rn-text { text-decoration: none; flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.rn-text small { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; color: var(--accent-2); font-weight: 700; font-size: var(--k-type-meta); }
 .rn-text small:last-child { color: var(--dim); font-weight: 500; }
 .rn-text b { white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .rn-controls { display: flex; align-items: center; gap: 6px; }

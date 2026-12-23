@@ -63,6 +63,18 @@ test('two devices in a Jam stay on the same moment: at the start, after pause an
     expect(Math.abs((await off(b)) ?? 9999)).toBeGreaterThan(1000);
     said.push(`stall: listener ${await inLine(b, 'listener', 20_000)}`);
 
+    // the listener's line to Jellyfin breaks and the tester pauses meanwhile: nobody told the listener, yet once the line is back it is paused too, and in line after Play
+    await request.get(`${MOCK}/__jam?drop=listener&hold=2500`);
+    await a.waitForTimeout(500);
+    await a.locator('.player').getByRole('button', { name: 'Pause' }).first().click();
+    await a.waitForTimeout(1000);
+    expect(await b.evaluate(() => (window as any).__sound.paused), 'the pause was not heard').toBe(false);
+    await expect.poll(() => b.evaluate(() => (window as any).__sound.paused), { timeout: 25_000 }).toBe(true);
+    await a.waitForTimeout(1500);
+    await a.locator('.player').getByRole('button', { name: 'Play', exact: true }).first().click();
+    await a.waitForTimeout(3_000);
+    said.push(`line back: ${await inLine(a, 'tester', 10_000)} / ${await inLine(b, 'listener', 10_000)}`);
+
     // the listener reloads the page: still in the Jam, the same song in line again, and its Pause is the group's
     await b.reload(); await b.waitForLoadState('load');
     said.push(`reload: listener ${await inLine(b, 'listener', 30_000)}`);

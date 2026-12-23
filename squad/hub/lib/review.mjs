@@ -1,0 +1,99 @@
+// Review: the owner goes through the before and after pictures and answers each change: good, change it, or put the old one back.
+// An answer goes to the chat that made it, a few at a time, and lives only here, never in the repo.
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Refused, line, para } from './squad.mjs';
+import { JsonFile, dict, writeAtomic } from './store.mjs';
+
+const QID = /^[0-9][a-z][0-9][a-z]?$/, SAYS = { good: 'GOOD AS IT IS', change: 'CHANGE IT', old: 'PUT THE OLD ONE BACK', say: 'SAYS' };
+export const NOTE = 4000, QUIET = 45_000, LONGEST = 5 * 60_000, SIZE = 7000, PICS = 6;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, KEEP = 30 * 86400_000, ALL = 200;
+const no = (m) => { throw new Refused(m); };
+const HEAD = 'The owner went through the before and after pictures on the Hub and says:';
+const TAIL = 'For each one: put it on the board first as an ask of its own, short, in your own words and with nothing private (never copy the owner\'s words into the repo). Then do it on web and phone both, and send a new before (how it looks now) and after: it then shows on the Review page again by itself. If another chat has that page in hand, agree in the room who does it.';
+const SHOTS = 'The owner\'s own screenshots, look at every one:';
+
+/** "home-1440", "home-top-pc" and "home-computer" are one page at one size. Null when the name says no page. */
+export function samePage({ kind, name }) {
+  const w = name.toLowerCase().split(/[-_ ]+/).filter((x) => x !== 'top'); let size = '';
+  const at = w.findIndex((x) => /^(\d{3,4}(x\d{3,4})?|phone|mobile|narrow|pc|desktop|computer|wide|tablet)$/.test(x));
+  if (at >= 0) { const [s] = w.splice(at, 1), n = parseInt(s, 10); size = n ? (n < 600 ? 'phone' : n < 1000 ? 'tablet' : 'pc') : /phone|mobile|narrow/.test(s) ? 'phone' : s === 'tablet' ? 'tablet' : 'pc'; }
+  return w.length ? `${kind}|${w.join('-')}|${size}` : null;
+}
+export class Review {
+  constructor({ squad, report, dataDir, now = Date.now }) {
+    Object.assign(this, { squad, report, now });
+    this.file = new JsonFile(dataDir, 'review.json', () => ({ mine: {}, out: [], pics: [] })); this.d = this.file.data; this.d.mine = dict(this.d.mine); this.d.pics ??= [];
+    this.dir = path.join(dataDir, 'owner-pics'); fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+  }
+  #changed() { this.file.touch(); this.squad.onChange(); }
+  // Every change with a picture of how it is now, newest first.
+  #items() {
+    const m = new Map();
+    for (const p of this.report.d.pics) {
+      const x = m.get(p.item) ?? { id: p.item, at: 0, by: null, pics: new Map() }, k = `${p.kind}|${p.name}`, q = x.pics.get(k) ?? { kind: p.kind, name: p.name, at: 0 };
+      q[p.side] = p.id; q.at = Math.max(q.at, p.at); x.pics.set(k, q); if (p.at >= x.at) { x.at = p.at; x.by = p.account; } m.set(p.item, x);
+    }
+    const out = [...m.values()].map((x) => ({ ...x, pics: [...x.pics.values()].filter((p) => p.after).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || (a.kind < b.kind ? 1 : -1)) }));
+    return out.filter((x) => x.pics.length).sort((a, b) => b.at - a.at);
+  }
+  // A page that a later change drew again: only its newest picture is still true (4c5). A change with none left has nothing to look at.
+  #fresh() {
+    const all = this.#items(), last = new Map(); for (const x of all) for (const p of x.pics) { const k = samePage(p); if (k && !(last.get(k)?.at >= p.at)) last.set(k, p); }
+    return all.map((x) => ({ ...x, pics: x.pics.filter((p) => !samePage(p) || last.get(samePage(p)).at === p.at) })).filter((x) => x.pics.length);
+  }
+  view() {
+    const done = new Map(this.report.finished().map((x) => [x.item, x])), b = this.squad.d.board, names = new Map([...(b?.recent ?? []), ...(b?.groups ?? []).flatMap((g) => g.items)].map((i) => [i.id, i.name]));
+    return this.#fresh().map((x) => {
+      const m = this.d.mine[x.id], f = done.get(x.id);
+      return { ...x, name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: !m || x.at > m.seen, answer: m ? { what: m.what, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
+    });
+  }
+  // A screenshot of the owner's own. It waits here until the answer it belongs to is sent.
+  add(img, type) {
+    const id = randomUUID(); writeAtomic(path.join(this.dir, id), img); this.d.pics.push({ id, at: this.now(), type, for: null });
+    while (this.d.pics.length > ALL) this.#rm(this.d.pics.shift()); this.file.touch(); return { id };
+  }
+  #rm(p) { fs.rmSync(path.join(this.dir, p.id), { force: true }); }
+  pic(id) { const p = this.d.pics.find((x) => x.id === id); try { return p && { type: p.type, img: fs.readFileSync(path.join(this.dir, p.id)) }; } catch { return null; } }
+  // Only the PC of the chat it was sent to gets it.
+  picFor(host, id) { const p = this.d.pics.find((x) => x.id === id), a = p?.for && this.squad.d.accounts[p.for]; return a && (a.host === host || Object.hasOwn(a.homes ?? {}, host)) ? this.pic(id) : null; }
+
+  // seen: how new the pictures were that the owner had on screen. Newer ones bring the change back.
+  // id null: not about one of the changes, just something to say. to: the chat, helper: one of its helpers.
+  answer({ id, what, note, pic, seen, to, helper, shots = [] }) {
+    const free = id === null && what === 'say', x = !free && typeof id === 'string' && QID.test(id) && this.#items().find((i) => i.id === id); if (!x && !free) no('Those pictures are not there any more.');
+    if (!Object.hasOwn(SAYS, what ?? '') || (x && what === 'say')) no('Choose one of the buttons.');
+    if (note !== undefined && (typeof note !== 'string' || note.length > NOTE)) no(`Keep it under ${NOTE} characters.`);
+    if (!Array.isArray(shots) || shots.length > PICS || shots.some((s) => typeof s !== 'string' || !UUID.test(s) || !this.d.pics.some((p) => p.id === s))) no(`Up to ${PICS} screenshots. Add them again if one is gone.`);
+    const words = para(note ?? '', NOTE); if ((what === 'change' || free) && !words && !shots.length) no(free ? 'Write something first.' : 'Write what you would change first.');
+    const who = to === undefined || to === null ? x?.by : to; if (to && !Object.hasOwn(this.squad.d.accounts, to)) no('That chat is not there any more.'); if (free && !who) no('Choose who it goes to.');
+    const h = helper && this.squad.d.accounts[who]?.helpers?.find((y) => y.id === helper), p = x && x.pics.find((q) => q.name === pic?.name && q.kind === pic?.kind), now = this.now(), key = x ? id : randomUUID();
+    if (x) {
+      this.d.mine[id] = { what, note: words, shots, at: now, seen: typeof seen === 'number' && seen > 0 ? Math.min(seen, x.at) : x.at };
+      this.d.out = this.d.out.filter((o) => o.item !== id); // changed your mind before it went out
+    }
+    if (what !== 'good' || words || shots.length) this.d.out.push({ item: key, to: who, at: now, shots, text: `${x ? `${id}${this.#name(id)}${p ? `, looking at the ${p.kind} picture "${p.name}"` : ''}: ` : ''}${free ? '' : SAYS[what]}${words ? `${free ? '' : '. '}${words}` : ''}${h ? ` (meant for your helper "${line(h.name, 80)}": pass it on, or do it yourself if that one is finished)` : ''}` });
+    this.squad.say('you', x ? `You looked at ${id}${this.#name(id)}: ${{ good: 'good', change: 'change it', old: 'the old one back' }[what]}.` : 'You wrote from the Review page.'); this.#changed(); return {};
+  }
+  #name(id) { const n = this.view().find((x) => x.id === id)?.name; return n ? ` (${line(n, 100)})` : ''; }
+  // The chat that made it; if that one is gone, any that is there.
+  #to(id) { const has = this.squad.d.accounts; return Object.hasOwn(has, id ?? '') ? id : this.squad.list.find((a) => this.squad.online(a))?.id ?? null; }
+  tick() {
+    const now = this.now(), by = new Map(); for (const o of this.d.out) { const to = this.#to(o.to); if (to) by.set(to, [...(by.get(to) ?? []), o]); }
+    for (const [to, all] of by) {
+      // Pictures need a PC whose runner can fetch them; until then only those answers wait.
+      const l = all.filter((o) => !o.shots?.length || this.squad.d.hosts[this.squad.d.accounts[to].host]?.pics); if (!l.length) continue;
+      if (now - l.at(-1).at < QUIET && now - l[0].at < LONGEST) continue; // still going through them
+      const go = []; let n = 0; for (const o of l) { if (go.length && n + o.text.length > SIZE) break; go.push(o); n += o.text.length + 4; }
+      const shots = go.flatMap((o, i) => (o.shots ?? []).map((s) => `- for ${QID.test(o.item) ? o.item : `point ${i + 1}`}: {owner-pic:${s}}`));
+      try { this.squad.tell(to, `${HEAD}\n\n${go.map((o) => `- ${o.text}`).join('\n')}\n\n${TAIL}${shots.length ? `\n\n${SHOTS}\n${shots.join('\n')}` : ''}`, 'review', 16000); } catch (e) { if (e instanceof Refused) continue; throw e; } // full for now: tried again
+      for (const o of go) for (const s of o.shots ?? []) { const p = this.d.pics.find((q) => q.id === s); if (p) p.for = to; }
+      this.d.out = this.d.out.filter((o) => !go.includes(o)); this.#changed();
+    }
+    const old = this.d.pics.filter((p) => now - p.at > KEEP); if (old.length) { old.forEach((p) => this.#rm(p)); this.d.pics = this.d.pics.filter((p) => !old.includes(p)); this.file.touch(); }
+    const there = new Set(this.report.d.pics.map((p) => p.item)); for (const id of Object.keys(this.d.mine)) if (!there.has(id) && now - this.d.mine[id].at > 30 * 86400_000) { delete this.d.mine[id]; this.file.touch(); }
+    this.file.flush();
+  }
+}

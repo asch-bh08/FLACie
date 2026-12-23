@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { test, expect, Page } from '@playwright/test';
 
 // Presses every button on a page in turn (1zz-press-everything, 9z-press-more) and times each: what it must not do is written at the top of the first.
@@ -109,9 +110,17 @@ export async function pressEverything(page: Page, route: string, size: string) {
   return { pressed, problems };
 }
 
+/** The pages of 1zz-press-everything (three more of that name share them, so no file holds a lane for long): every other page is the first half. */
+export const PRESS_PAGES = ['/', '/explore', '/songs', '/albums', '/artists', '/genres', '/charts', '/favorites', '/library', '/playlists', '/search?q=harbour',
+  '/devices', '/settings', '/account', '/dashboard', '/downloads', '/jam', '/headphones', '/artist/Aurora%20Vale', '/genre/Rock', '/retro'];
+export function pressHalf(half: 'first' | 'second', size: 'phone' | 'PC', spec: string) {
+  const [w, h] = size === 'phone' ? [390, 844] : [1440, 900];
+  pressPages(PRESS_PAGES.filter((_, i) => i % 2 === (half === 'first' ? 0 : 1)), w, h, size, spec);
+}
+
 /** One test for each page at one size. PRESS_ONLY=/radio,/import presses only those (for a quick look at one page). */
-export function pressPages(pages: string[], w: number, h: number, size: string) {
-  test.describe(`press everything (${size})`, () => {
+export function pressPages(pages: string[], w: number, h: number, size: string, spec: string) {
+  test.describe(`press everything (${size}) ${path.basename(spec)}`, () => {   // (the spec's name: these tests are written here, so a list of times could not tell whose they are)
     const only = process.env.PRESS_ONLY?.split(',');
     for (const route of pages.filter((p) => !only || only.includes(p))) {
       test(`${route} at ${size}: every button can be pressed without an error`, async ({ page }) => {

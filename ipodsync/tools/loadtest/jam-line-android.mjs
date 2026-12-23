@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -36,7 +36,7 @@ for (let i = 0; i < 4 && !typed; i++) {
 }
 if (!typed) fail('the server address in its box');
 key('KEYCODE_BACK'); await sleep(500);
-await tap(/^Sign in with Quick Connect$/, 20000);
+await tap(/^(Continue: )?Sign in with Quick Connect$/, 20000);
 
 const DAD = { Authorization: 'MediaBrowser Client="test", Device="test", DeviceId="dad", Version="1", Token="mock-token-dad"', 'content-type': 'application/json' };
 const jam = async (q = '') => (await fetch(`${MOCK}/__jam${q}`)).json(), dad = (what, body = {}) => fetch(`${MOCK}/SyncPlay/${what}`, { method: 'POST', headers: DAD, body: JSON.stringify(body) });
@@ -63,4 +63,8 @@ await inLine('joined', 40000);
 for (let i = 1; i <= 2; i++) { await dad('Pause'); await sleep(2500); if (await off()) fail('the phone pauses with the group'); await dad('Unpause'); await sleep(2500); await inLine(`pause and play ${i}`, 8000); }
 await jam('?skew=1500'); const fell = await off(); if (!fell || Math.abs(fell.ms) < 1000) fail(`behind the group after the jump (${JSON.stringify(fell)})`); console.log(`ok: ${fell.ms} ms off, by itself`);
 await inLine('back in line by itself', 85000); shot(path.join(SHOTS, 'jam-line.png'));
+// the phone's line breaks and Dad pauses meanwhile: once the line is back the phone is paused too, and in line after Play
+await jam('?drop=tester&hold=3000'); await sleep(500); await dad('Pause'); await sleep(1000); if (mediaSession().state !== 3) fail('the pause was not heard'); let still = false;
+for (let i = 0; i < 50 && !still; i++) { await sleep(500); still = mediaSession().state !== 3; } if (!still) fail('paused once the line is back'); console.log('ok: a pause it missed is caught up with');
+await sleep(2500); await dad('Unpause'); await sleep(2500); await inLine('after the line was back', 12000);
 console.log('ALL OK: ' + said.join('; ')); process.exit(0);

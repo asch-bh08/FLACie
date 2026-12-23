@@ -147,7 +147,7 @@
         {
             var s = await studio.StatusAsync(Session, job);
             if (stop.IsCancellationRequested) break;
-            if (s is { Done: true }) { kept[id] = true; Toast.Show($"{name} is in your library"); break; }
+            if (s is { Done: true }) { kept[id] = true; if (style != id) Toast.Show($"{name} is in your library"); break; }   // (Keep says it for the one picked)
             if (s is { Failed: true }) { kept.Remove(id); note = "Couldn't make this version. Try again."; break; }
             if (style == id) how = s?.Words;
             StateHasChanged();

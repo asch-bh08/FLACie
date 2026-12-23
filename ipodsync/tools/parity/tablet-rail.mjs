@@ -17,7 +17,7 @@ const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, ACT = `${PKG}/com.i
 const log = (...a) => console.log(`[tablet ${new Date().toTimeString().slice(0, 8)}]`, ...a);
 
 requireEmulator();
-{ const s = adb(['get-serialno']).trim(); if (s !== 'emulator-5554') { console.error('REFUSING: the target is ' + s + ', not emulator-5554'); process.exit(3); } }
+{ const s = adb(['get-serialno']).trim(); const mine = process.env.ANDROID_SERIAL || 'emulator-5554'; if (s !== mine) { console.error('REFUSING: the target is ' + s + ', not ' + mine); process.exit(3); } }
 
 const mock = spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '400'], { stdio: 'ignore', windowsHide: true });
 const resetScreen = () => { try { sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); } catch { } };

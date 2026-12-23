@@ -17,7 +17,8 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
     await page.goto('/'); await page.waitForTimeout(2500);
-    const row = page.locator('section.shelf .row-scroll:has(> .song-card)').first();
+    // the first row with enough songs to compare: tests before this one can leave a row with a single song (22 Dec)
+    const row = page.locator('section.shelf .row-scroll:has(> .song-card ~ .song-card)').first();
     await row.scrollIntoViewIfNeeded(); await page.waitForTimeout(1200);
     const boxes = await row.locator(':scope > .song-card .cover').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.right > 0 && r.left < window.innerWidth).map((r) => ({ x: r.left, w: r.width, h: r.height })));
     expect(boxes.length).toBeGreaterThanOrEqual(2);

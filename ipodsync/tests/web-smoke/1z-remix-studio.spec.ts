@@ -83,7 +83,8 @@ test.describe('remix studio', () => {
     await sheet(page).getByRole('button', { name: 'Sped up' }).click();
     await expect.poll(async () => (await heard(page)).rate).toBe(1.25);
     await expect(sheet(page).getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 20_000 });
-    await page.evaluate(() => { const a = (window as any).__audio; a.currentTime = a.duration - 0.3; });
+    // to its last moment once the length is known (a busy computer is slower to read it); a 3 s song may be over by then
+    await page.waitForFunction(() => { const a = (window as any).__audio; if (!Number.isFinite(a.duration)) return false; a.currentTime = Math.max(a.currentTime, a.duration - 0.3); return true; });
     await expect(sheet(page)).toHaveCount(0, { timeout: 20_000 });
     await expect.poll(async () => (await heard(page)).rate).toBe(1);
   });
@@ -128,6 +129,8 @@ test.describe('remix studio', () => {
       await keep.click();
       await expect(keep).toHaveText('Making it 40%');
       await expect(keep).toHaveText('In your library', { timeout: 20_000 });
+      // Keep says it itself: no pop-up over the buttons (22 Dec, 3r1)
+      await page.waitForTimeout(600); await expect(page.locator('.toast', { hasText: 'is in your library' })).toHaveCount(0);
       await expect(keep).toBeDisabled();
       expect(style).toEqual(['bass']);
       // another one can still be kept

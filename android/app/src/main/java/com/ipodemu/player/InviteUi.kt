@@ -2,7 +2,6 @@ package com.ipodemu.player
 
 import androidx.compose.animation.AnimatedVisibility
 
-import androidx.compose.animation.core.Animatable
 
 import androidx.compose.animation.core.Spring
 
@@ -190,12 +189,12 @@ private fun InviteSheet(kind: String, what: String, name: String, link: (() -> U
         try { people = withContext(Dispatchers.IO) { FlacieWebClient(app.prefs).people() } }
         catch (e: Exception) { people = emptyList(); problem = "Couldn't reach FLACie Web for the list of people" }
     }
-    val u = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { if (Tweaks.motion) u.animateTo(1f, unfoldOpen()) else u.snapTo(1f) }
+    val pop = rememberPopMove(onClose); val u = pop.u
+    @Suppress("NAME_SHADOWING") val onClose = pop.close
     val sc = LocalScheme.current
     Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).unfold("invite", u.asState(), up = true)
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).unfold("invite", u, up = true)
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(sc.onBg.copy(alpha = .25f)))
@@ -258,12 +257,12 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
     var pub by remember { mutableStateOf(p.pub) }
     val with = remember { mutableStateListOf<String>().also { it.addAll(p.with) } }
     LaunchedEffect(Unit) { app.account.otherUsers { users, err -> people = users; problem = err } }
-    val u = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { if (Tweaks.motion) u.animateTo(1f, unfoldOpen()) else u.snapTo(1f) }
+    val pop = rememberPopMove(onClose); val u = pop.u
+    @Suppress("NAME_SHADOWING") val onClose = pop.close
     val sc = LocalScheme.current
     Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 600.dp).unfold("share", u.asState(), up = true)
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 600.dp).unfold("share", u, up = true)
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(sc.onBg.copy(alpha = .25f)))

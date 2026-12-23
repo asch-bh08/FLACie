@@ -601,7 +601,9 @@ fun PlayerHost(nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
         // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
-        if (modern && !AudioFoot.busy) Box(Modifier.padding(bottom = AudioFoot.lift)) { DjHelperLayer(nav, barUp = snap.track != null) }
+        // (above another device's strip too: with no song on this phone it lay on the strip's Next, 22 Dec 3k1)
+        val strip by remember { androidx.compose.runtime.derivedStateOf { app.connect.remoteNow() != null } }
+        if (modern && !AudioFoot.busy) Box(Modifier.padding(bottom = AudioFoot.lift)) { DjHelperLayer(nav, barUp = snap.track != null || strip) }
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
         if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.classic ?: (s.tiles + s.items), spec = s) { nav.sheet = null } }
         nav.nameDialog?.let { done -> NameDialog(done, nav.nameDialogRename) { nav.nameDialog = null; nav.nameDialogRename = null } }
@@ -1003,9 +1005,12 @@ private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: (
     LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     // a short screen with the keyboard up leaves about 180 dp: the dialog sits at the top, is tighter, and scrolls, so Cancel and Create are never hidden behind the keyboard
     val shortScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
-    Box(Modifier.fillMaxSize().background(Color(0xAA000000)).imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = if (shortScreen) Alignment.TopCenter else Alignment.Center) {
+    val pop = rememberPopMove(onDismiss)
+    @Suppress("NAME_SHADOWING") val onDismiss = pop.close
+    BackHandler { onDismiss() }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .67f * pop.u.value)) }.imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = if (shortScreen) Alignment.TopCenter else Alignment.Center) {
         Column(
-            Modifier.padding(if (shortScreen) 12.dp else 24.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(sc.top.mix(Color.Black, .4f))
+            Modifier.padding(if (shortScreen) 12.dp else 24.dp).fillMaxWidth().unfold("name", pop.u, up = false).clip(RoundedCornerShape(20.dp)).background(sc.top.mix(Color.Black, .4f))
                 .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(if (shortScreen) 14.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(if (shortScreen) 8.dp else 14.dp),
         ) {
@@ -1558,8 +1563,9 @@ private fun HomeSearchDrop(nav: PlayerNav) {
     fun all() { app.ui.homeSearching = false; if (q.isNotEmpty()) { app.prefs.recentSearches = RecentSearches.add(app.prefs.recentSearches, q); app.account.schedulePush() }; nav.push(Screen.Search) }
     // a pasted link goes straight to its answer (the song or the list), once the typing has paused
     if (isLink) LaunchedEffect(q) { delay(600); all() }
+    val pop = rememberPopMove { app.ui.homeSearching = false }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * pop.u.value)) }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
         // (above the keyboard, not on under it: its last rows could not be reached while typing, 3t5)
         Column(Modifier.fillMaxWidth().imePadding()) {
             Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
@@ -1568,7 +1574,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
                 AccountAction()
             }
             if (q.isNotEmpty()) Column(
-                Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(22.dp))
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().heightIn(max = 520.dp).unfold("home-search", pop.u, up = false).clip(RoundedCornerShape(22.dp))
                     .background(androidx.compose.ui.graphics.lerp(sc.bottom, Color.Black, .35f)).border(1.dp, sc.accent.copy(alpha = .22f), RoundedCornerShape(22.dp))
                     .verticalScroll(rememberScrollState()).padding(8.dp),
             ) {
@@ -4285,18 +4291,21 @@ internal fun AccountAction() {
             open = false
             when (pick) {
                 AccountPick.ACCOUNT -> app.ui.accountOpen = true
+                AccountPick.RADIO -> { nav.nowPlaying = false; nav.push(Screen.Radio) }
+                AccountPick.JAM -> { nav.nowPlaying = false; app.ui.jamOpen = true }
+                AccountPick.CAR -> app.ui.carOpen = true
                 AccountPick.SIGN_OUT -> { app.account.signOut(); app.ui.setLogin("") }
             }
         } }
     }
 }
 
-/** What the picture at the top offers (3r8, pick A, 22 Dec; the web's TopBar.razor): your account only. Radio and Import live in the Library, Jam and
- *  Car mode in Devices, the rest in Settings. */
-enum class AccountPick { ACCOUNT, SIGN_OUT }
+/** What the picture at the top offers (3r8, 22 Dec; the web's TopBar.razor): one row of shortcuts to what has no tab of its own (4a2) and your account.
+ *  They also stay in the Library and Devices; the rest is in Settings. */
+enum class AccountPick { RADIO, JAM, CAR, ACCOUNT, SIGN_OUT }
 
-/** Sign out only when signed in. Pure, unit-tested. */
-fun accountPicks(signedIn: Boolean): List<AccountPick> = if (signedIn) listOf(AccountPick.ACCOUNT, AccountPick.SIGN_OUT) else listOf(AccountPick.ACCOUNT)
+/** A Jam and Sign out only when signed in. Pure, unit-tested. */
+fun accountPicks(signedIn: Boolean): List<AccountPick> = AccountPick.entries.filter { signedIn || (it != AccountPick.JAM && it != AccountPick.SIGN_OUT) }
 
 /** The account menu: a small card under the button, as on the web; a tap outside or Back closes it. */
 @Composable
@@ -4336,6 +4345,21 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
             Box(Modifier.fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .1f)))
             val picks = accountPicks(app.prefs.accountKind.isNotEmpty())
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (pick in picks) {
+                        val (label, glyph) = when (pick) {
+                            AccountPick.RADIO -> "Radio" to Glyph.RADIO
+                            AccountPick.JAM -> (if (app.jam.inJam) "In a Jam" else "Jam") to Glyph.JAM
+                            AccountPick.CAR -> "Car mode" to Glyph.CAR
+                            else -> continue
+                        }
+                        Column(Modifier.weight(1f).lively().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f)).semantics(mergeDescendants = true) { contentDescription = label }
+                            .clickable { onPick(pick) }.padding(horizontal = 4.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)) {
+                            GlyphIcon(glyph, Modifier.size(24.dp), sc.onBg)
+                            KitTxt(label, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold)
+                        }
+                    }
+                }
                 Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f)).semantics(mergeDescendants = true) { contentDescription = "Account" }
                     .clickable { onPick(AccountPick.ACCOUNT) }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlyphIcon(Glyph.ARTIST, Modifier.size(20.dp), sc.onBg)

@@ -1,0 +1,33 @@
+# The fit check a web deploy needs (tools/fit/fit.mjs: every page at every width), on GitHub's machine instead of the owner's PC, where it took 50 minutes beside a build.
+#   git push origin <commit>:refs/heads/fit/<account>/<the commit that is live now>      then, when it is green for that commit: NOFIT=1 ship-web.sh <label>
+# The stand-in Jellyfin only: never a real server, no secrets.
+name: Fit check
+
+on:
+  push:
+    branches: ["fit/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      # the machines also have .NET 10, whose compiler refuses code that 9 (what FLACie ships with) accepts
+      - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: ipodsync/tests/web-smoke/package-lock.json }
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - name: Every page at every width
+        env: { REF: "${{ github.ref_name }}" }
+        run: |
+          BASE="${REF##*/}"; [[ "$BASE" =~ ^[0-9a-f]{7,40}$ ]] && git cat-file -e "$BASE^{commit}" || { echo "::error title=fit::name the branch fit/<account>/<live commit>"; exit 1; }
+          code=0; node ipodsync/tools/fit/fit.mjs --changed "$BASE" --every --gate --web-only > /tmp/fit.txt 2>&1 || code=$?
+          cat /tmp/fit.txt; grep -E '^(fit: NEW|FAILED)' /tmp/fit.txt | head -12 | cut -c1-260 | sed 's/^/::error title=fit::/' || true; echo "::notice title=fit::$(tail -1 /tmp/fit.txt | cut -c1-200)"
+          exit $code

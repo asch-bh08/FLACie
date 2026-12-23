@@ -230,7 +230,7 @@ internal fun Field(label: String, value: String, onChange: (String) -> Unit, hin
             if (value.isEmpty() && hint.isNotEmpty()) Body(hint, color = Color(0x66FFFFFF))
             BasicTextField(
                 value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White),
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 16.sp),
                 keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrect = false),
                 visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                 modifier = Modifier.fillMaxWidth(),

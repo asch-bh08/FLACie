@@ -70,6 +70,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Which question the helper still wants an answer to: only the newest one, and none once it has been shut. Pure, unit-tested. */
+class LatestAsk {
+    private var n = 0
+    fun ask(): Int = ++n
+    fun drop() { n++ }
+    fun wanted(mine: Int): Boolean = mine == n
+}
+
 /** Where each button the DJ helper can point at is on the screen right now (a [helpSpot] name, the same names as the web's data-help). */
 object HelpSpots { val rects = mutableStateMapOf<String, Rect>() }
 
@@ -169,6 +177,8 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     var target by remember { mutableStateOf<Rect?>(null) }
     var btnRect by remember { mutableStateOf<Rect?>(null) }
     var menu by remember { mutableStateOf(false) }
+    // which question is being waited for: an answer that comes after another question, or after the helper was shut, is dropped
+    val asked = remember { LatestAsk() }
     val shown = DjSpot.shown(app.prefs); val left = DjSpot.left(app.prefs)
     var tip by remember { mutableStateOf(false) }
     LaunchedEffect(shown) { if (!shown) DjSpot.top = Float.NaN else if (!app.prefs.djTipSeen) { app.prefs.djTipSeen = true; tip = true; delay(7000); tip = false } }
@@ -194,10 +204,14 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
 
     fun ask() {
         val words = q.trim(); if (words.isEmpty()) return
+        val mine = asked.ask()
+        // FLACie Web can take a while on a weak line: something shows at once
+        answer = GuideAnswer("Looking…", null, null, null, null); doIt = null
         scope.launch {
             val a = withContext(Dispatchers.IO) {
                 try { GuideAnswer.parse(com.ipodemu.library.FlacieWebClient(app.prefs).guide(words)) } catch (_: Exception) { null }
             } ?: GuideAnswer("I need FLACie Web to answer that: try again when you're online.", null, null, null, null)
+            if (!asked.wanted(mine)) return@launch
             answer = a; doIt = a.act?.takeIf { it != "open" }
             nav.goToHelp(a.page, playing = app.player.hasQueue) { app.ui.carOpen = true }
             label = a.label; target = null; shownAt = null; spot = a.spot
@@ -253,7 +267,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 SerifTitle("Your DJ", Modifier.padding(start = 10.dp, bottom = 6.dp), size = 24f, maxLines = 1, italicWords = 1)
                 DjOption("Hide it for now") { menu = false; DjSpot.hideToday(app.prefs); app.ui.say("DJ hidden until tomorrow", "Undo") { DjSpot.turn(app.prefs, true) } }
                 DjOption("Move it to the other side") { menu = false; DjSpot.otherSide(app.prefs) }
-                DjOption("What can it do?") { menu = false; open = true; answer = GuideAnswer("It finds any page or button, changes small settings, and talks between songs.", null, null, null, null) }
+                DjOption("What can it do?") { asked.drop(); menu = false; open = true; answer = GuideAnswer("It finds any page or button, changes small settings, and talks between songs.", null, null, null, null) }
                 DjOption("Turn it off") { menu = false; DjSpot.turn(app.prefs, false); app.ui.say("DJ off. It is in Settings", "Undo") { DjSpot.turn(app.prefs, true) } }
             }
             if (open) Column(
@@ -264,7 +278,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x66000000)).border(1.dp, Kit.glassRim, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                         if (q.isEmpty()) KitTxt("How do I…", KitStyle.SMALL, ipod = 15f, color = sc.onBgDim)
                         BasicTextField(q, { q = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Ask the DJ how to do something" }, singleLine = true,
-                            textStyle = TextStyle(color = sc.onBg, fontSize = 15.sp), cursorBrush = SolidColor(sc.accent),
+                            textStyle = TextStyle(fontFamily = DesignFonts.sans, color = sc.onBg, fontSize = 15.sp), cursorBrush = SolidColor(sc.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { ask() }))
                     }
                     SmallButton("Show me", { ask() })
@@ -284,9 +298,9 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 Modifier.size(48.dp).onGloballyPositioned { btnRect = it.boundsInWindow().translate(-origin.x, -origin.y); DjSpot.top = if (left) Float.NaN else it.boundsInWindow().top }
                     // (its touch area stays 48 dp while it is drawn small)
                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched++; tip = false } }
-                    .combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClickLabel = "Move or hide the DJ", onLongClick = { open = false; menu = true }) {
+                    .combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClickLabel = "Move or hide the DJ", onLongClick = { asked.drop(); open = false; menu = true }) {
                         if (menu) menu = false
-                        else { open = !open; if (!open) { answer = null; doIt = null; spot = null; target = null; label = null } }
+                        else { open = !open; if (!open) { asked.drop(); answer = null; doIt = null; spot = null; target = null; label = null } }
                     }
                     .semantics { contentDescription = if (open || menu) "Close the DJ helper" else "Ask the DJ how" }
                     .graphicsLayer { val s = .72f + .28f * awake; scaleX = s; scaleY = s; alpha = .38f + .62f * awake }.clip(RoundedCornerShape(16.dp))

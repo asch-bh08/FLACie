@@ -479,7 +479,7 @@ private fun SyncField(label: String?, value: String, onChange: (String) -> Unit,
         if (label != null) KitTxt(label, KitStyle.SMALL, ipod = 12f, color = Color(0x99FFFFFF))
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (value.isEmpty() && hint.isNotEmpty()) KitTxt(hint, KitStyle.BODY, ipod = 15f, color = Color(0x66FFFFFF))
-            BasicTextField(value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White), textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+            BasicTextField(value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White), textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 15.sp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrect = false, keyboardType = if (uri) androidx.compose.ui.text.input.KeyboardType.Uri else androidx.compose.ui.text.input.KeyboardType.Text), modifier = Modifier.fillMaxWidth())   // hosts, drive paths and song titles must not be "corrected"
         }
     }

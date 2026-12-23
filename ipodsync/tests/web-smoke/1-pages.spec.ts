@@ -211,6 +211,7 @@ for (const width of [375, 320]) {
     // the picture opens your account (3r8) and one row of shortcuts (4a2); Jam and Car mode are under Devices too
     await expect(menu.getByRole('menuitem', { name: /^Account/ })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /Import|Retro|Devices$|Settings/ })).toHaveCount(0);
+    await menu.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished.catch(() => { }))));   // it grows out of the picture (23 Dec): measured once it stands
     const quick = menu.locator('.am-quick').getByRole('menuitem');
     expect(await quick.evaluateAll((l) => l.map((e) => [e.textContent!.trim(), e.getAttribute('href')]))).toEqual([['Radio', '/radio'], ['Jam', '/jam'], ['Car mode', '/car']]);
     const tiles = await quick.evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(), t = e.querySelector('span')!; return { y: Math.round(r.y), w: Math.round(r.width), h: r.height, whole: t.scrollWidth <= t.clientWidth + 1 && t.getClientRects().length === 1 }; }));

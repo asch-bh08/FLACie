@@ -191,17 +191,16 @@ private var cutLabel = ""
 
 /** The graphs in the web's order (TrackInfoPanel.razor Picks), the same for every song. */
 internal fun infoGraphs(kbps: Int, channels: Int): List<Pair<String, String>> = buildList {
-    // the five picked on 22 Dec first (3t1), the breathing cover the main one
-    add("breathe" to "Breathing cover"); add("ribbons" to "Ribbons"); add("halo" to "Round bars"); add("hills" to "Landscape"); add("drops" to "Drops")
+    // the ones picked on 22 Dec first (3t1); the breathing cover is the switch over the wall (4d6, VizCover.kt)
+    add("ribbons" to "Ribbons"); add("halo" to "Round bars"); add("hills" to "Landscape"); add("drops" to "Drops")
     add("curve" to "Spectrum"); add("leds" to "Visualizer"); add("wall" to "Spectrogram"); add("loud" to "Loudness"); add("ring" to "Circle"); add("scope" to "Waveform"); add("orbit" to "Orbit"); add("skyline" to "Skyline"); add("dust" to "Dust"); add("bars" to "Bars"); add("aura" to "Aura")
     add("stereo" to if (channels == 1) "Mono" else "Stereo")
     add("rate" to "Bit rate")
 }
 
-private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curve" -> "Spectrum"; "leds" -> "Visualizer"; "wall" -> "Spectrogram"; "loud" -> "Loudness"; "ring" -> "Circle"; "scope" -> "Waveform"; "orbit" -> "Orbit"; "skyline" -> "Skyline"; "dust" -> "Dust"; "bars" -> "Bars"; "aura" -> "Aura"; "breathe" -> "Breathing cover"; "ribbons" -> "Ribbons"; "halo" -> "Round bars"; "hills" -> "Landscape"; "drops" -> "Drops"; else -> "Stereo" }
+private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curve" -> "Spectrum"; "leds" -> "Visualizer"; "wall" -> "Spectrogram"; "loud" -> "Loudness"; "ring" -> "Circle"; "scope" -> "Waveform"; "orbit" -> "Orbit"; "skyline" -> "Skyline"; "dust" -> "Dust"; "bars" -> "Bars"; "aura" -> "Aura"; "ribbons" -> "Ribbons"; "halo" -> "Round bars"; "hills" -> "Landscape"; "drops" -> "Drops"; else -> "Stereo" }
 
 private fun hint(mode: String, sampleRate: Int = 0) = when (mode) {
-    "breathe" -> "The cover itself, with light in its own colours spilling out behind it on every beat."
     "ribbons" -> "Three ribbons in the cover's colours: the bass, the middle and the highs. Each swells with its part of the song."
     "halo" -> "Fine bars in a ring round the cover, the bass at the bottom and the highs at the top, tall where the song is loud."
     "hills" -> "The last few seconds as hills rolling away from you: the newest sound is nearest, the bass in the middle."
@@ -243,7 +242,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     val accent = tint ?: sc.accent
     val toneC = tone ?: Color(0xFF24525A)
     val groundC = ground ?: Color(0xFF101416)
-    var mode by rememberSaveable { mutableStateOf("breathe") }
+    var mode by rememberSaveable { mutableStateOf("ribbons") }
     var full by rememberSaveable { mutableStateOf(false) }
     val info = rememberAudioInfo(app, t)
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -254,7 +253,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     cutHz = if (info.codec.equals("MP3", true) && info.kbps > 0) (if (info.kbps <= 96) 15000 else if (info.kbps <= 128) 16000 else if (info.kbps <= 160) 17500 else if (info.kbps <= 192) 19000 else if (info.kbps <= 256) 20000 else 20500) else 16000
     cutLabel = if (info.codec.equals("MP3", true) && info.kbps > 0) "${info.kbps} kbps MP3 usually ends here" else "MP3 usually ends here"
     val graphs = infoGraphs(info.kbps, info.channels)
-    if (graphs.none { it.first == mode }) mode = "breathe"
+    if (graphs.none { it.first == mode }) mode = "ribbons"
     if (part == "viz") {
         // the page of their own: the wall, then the chosen one (full screen opens on the same one, and the page follows where it is left)
         val own = remember { VizPick(null, false) }; val pick = LocalVizPick.current ?: own
@@ -340,7 +339,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
  * (an open fold's panel) it fills the panel.
  */
 internal class VizPick(graph: String?, val behind: Boolean) {
-    var graph by mutableStateOf(graph)
+    var graph by mutableStateOf(VizCover.opened(graph))
     /** The foot of the room the graph has, from the top of the window, in pixels (0 = not laid out yet). */
     var foot by androidx.compose.runtime.mutableFloatStateOf(0f)
 }
@@ -368,7 +367,7 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
         if (h > 80.dp) Box(Modifier.fillMaxWidth().height(h).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .72f) / .28f).coerceIn(0f, 1f) }
             // the graphs with numbers get room at both sides so none is cut by the screen's edge (owner, 18 Dec, 2h5: Loudness "…"); Dust and Aura are pictures and stay edge to edge
             .padding(top = if (mode == "dust" || mode == "aura") 0.dp else 120.dp)
-            .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { LiveGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
+            .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { CoveredGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
     }
 }
 
@@ -386,16 +385,16 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(across), Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = "cover", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { VizCoverRow(analysis, playing, accent, toneC, groundC, Modifier.vizIn(0)) }
                 // Bit rate is a line across the whole row, as on the web (owner, 18 Dec, 2h5: "…")
-                items(graphs.size, key = { graphs[it].first }, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(if (graphs[it].first == "rate") maxLineSpan else if (it == 0) 2 else 1) }) { i ->
+                items(graphs.size, key = { graphs[it].first }, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(if (graphs[it].first == "rate") maxLineSpan else 1) }) { i ->
                     val (id, label) = graphs[i]
-                    val high = if (i == 0) tileH * 1.5f else tileH   // the main one, bigger
                     val shape = RoundedCornerShape(18.dp)
                     if (id == "rate") { Box(Modifier.vizIn(i)) { RateLine(info.kbps, label, accent, groundC) { pick.graph = id } }; return@items }
                     // they rise onto the wall one after another, as the web's cards (VizIn)
-                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(high).clip(shape).background(groundC.copy(alpha = .55f))
+                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
-                        Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, high - 22.dp, accent, toneC, groundC, small = true) }
+                        Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
                         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
                     }
                 }
@@ -414,7 +413,7 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
         }) {
         if (mode == "rate") Box(Modifier.align(Alignment.Center).padding(horizontal = 16.dp)) { RateBars(info.kbps, accent) }
         // a little room each side, so the numbers at the edges (Loudness's -inf and its peak) aren't cut off (owner, 18 Dec, 2h5)
-        else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = GRAPH_SIDE.dp, end = GRAPH_SIDE.dp, top = 52.dp, bottom = 28.dp)) { LiveGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
+        else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = GRAPH_SIDE.dp, end = GRAPH_SIDE.dp, top = 52.dp, bottom = 28.dp)) { CoveredGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
             if (mode != "rate") Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
@@ -458,7 +457,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                     val i = graphs.indexOfFirst { it.first == mode }
                     if (dx < -60f && i < graphs.lastIndex) onMode(graphs[i + 1].first) else if (dx > 60f && i > 0) onMode(graphs[i - 1].first)
                 }) { c, d -> c.consume(); dx += d }
-            }) { LiveGraph(mode, analysis, playing, maxHeight, accent, tone, ground) }
+            }) { CoveredGraph(mode, analysis, playing, maxHeight, accent, tone, ground) }
             val app = LocalApp.current
             // one card along the bottom like the player bar (owner, 12 Nov: "…"): the song and previous / play / next,
             // then a full-width seek bar with the times; on its side all three in one line. The explanation stays in the Info card (it took the graph's room)
@@ -852,10 +851,10 @@ private fun DriveAnalysis(analysis: LiveAnalysis, playing: Boolean) {
 
 @OptIn(UnstableApi::class)
 @Composable
-internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, height: androidx.compose.ui.unit.Dp, accent: Color, tone: Color, ground: Color, small: Boolean = false) {
+internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, height: androidx.compose.ui.unit.Dp, accent: Color, tone: Color, ground: Color, small: Boolean = false, drive: Boolean = !small) {
     val state = remember(mode) { GraphState() }
     var frameNs by remember { mutableLongStateOf(0L) }
-    if (!small) DriveAnalysis(analysis, playing)
+    if (drive) DriveAnalysis(analysis, playing)   // (one reader of the sound a page: not the cover behind another graph, nor each tile)
     LaunchedEffect(mode, playing) {
         val from = android.os.SystemClock.elapsedRealtime()
         while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) androidx.compose.runtime.withFrameNanos { ns -> if (!small || ns - frameNs > 30_000_000L) frameNs = ns }   // (the wall's: 30 a second)

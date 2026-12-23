@@ -53,7 +53,8 @@ import androidx.media3.common.util.UnstableApi
 import com.ipodemu.playback.LiveAnalysis
 
 /** Every live graph, the Visualizer first (owner, 12 Nov: "…"): a tap or a swipe on the graph moves through them. */
-internal val CarVisuals: List<Pair<String, String>> = infoGraphs(0, 2).filter { it.first != "rate" }.sortedBy { if (it.first == "breathe") 0 else 1 }
+// (in the player the breathing cover is a switch since 4d6; here, where one is shown at a time, it stays the first of them)
+internal val CarVisuals: List<Pair<String, String>> = listOf("breathe" to "Breathing cover") + infoGraphs(0, 2).filter { it.first != "rate" }
 
 /** The next graph after [mode] (round to the first after the last; an unknown one starts at the first). */
 internal fun nextCarVisual(mode: String): String {

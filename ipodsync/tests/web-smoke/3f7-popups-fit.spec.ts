@@ -103,15 +103,17 @@ test('a menu that opens under the mouse, and each of its rows opened: nothing ru
   await page.locator(MENUS[0][1]).first().click(); const m = page.locator('.song-sheet:not(.m-ghost)'); await expect(m).toBeVisible();
   const grown = await m.evaluate(async (e) => {
     const a = e.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap') ?? e.animate([{ scale: '.08' }, {}], 200); a.pause(); a.currentTime = 0;
-    const row = [...e.querySelectorAll<HTMLElement>(':scope > [role=menuitem]')][1], small = row.getBoundingClientRect().width / row.offsetWidth;
+    const row = [...e.querySelectorAll<HTMLElement>('.sm-r')][1], small = row.getBoundingClientRect().width / row.offsetWidth;
     row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); a.finish(); await new Promise((r) => setTimeout(r, 600));
     return { small, scale: parseFloat(getComputedStyle(row).scale), over: e.scrollWidth - e.clientWidth };
   });
   expect(grown.small, 'the menu was still small when the mouse met the row').toBeLessThan(.2); expect(grown.scale).toBeGreaterThan(1); expect(grown.scale).toBeLessThan(1.02); expect(grown.over).toBeLessThanOrEqual(1);
-  const subs = m.locator('.has-sub'), n = await subs.count(); expect(n).toBeGreaterThan(3);
-  for (let i = 0; i < n; i++) {
-    const what = (await subs.nth(i).innerText()).trim(); await subs.nth(i).click(); await expect(subs.nth(i)).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(() => m.evaluate((e) => e.scrollWidth - e.clientWidth), { message: `${what} opened` }).toBeLessThanOrEqual(1);
-    await subs.nth(i).click(); await expect(subs.nth(i)).toHaveAttribute('aria-expanded', 'false');
+  // the song menu since 4d7: More for this song opens the rest, and what opens from there lies in the place of it or beside it
+  const wide = () => m.evaluate((e) => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll<HTMLElement>('.sm-p')].map((p) => p.scrollWidth - p.clientWidth)));
+  const more = m.locator('.sm-last'); await more.click(); await expect.poll(wide, { message: 'More opened' }).toBeLessThanOrEqual(1);
+  const names = await m.locator('.sm-more [aria-expanded]').allInnerTexts(); expect(names.length).toBeGreaterThan(2);
+  for (let i = 0; i < names.length; i++) {
+    const rows = m.locator('.sm-more [aria-expanded]'); if (!await rows.nth(i).isVisible()) await m.locator('button[aria-label^="Back"]:visible, .sm-back:visible').last().click();
+    await rows.nth(i).click(); await page.waitForTimeout(300); await expect.poll(wide, { message: `${names[i].trim()} opened` }).toBeLessThanOrEqual(1);
   }
 });

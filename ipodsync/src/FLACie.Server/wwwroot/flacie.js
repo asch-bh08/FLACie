@@ -3886,6 +3886,22 @@ window.flacie.recogniseLive = async (net, tab) => {
   addEventListener("dragstart", (e) => { if (e.target.closest?.(".player")) e.preventDefault(); }, true);
 })();
 
+// A menu opens as the mouse goes down, not when it comes up again (3e8, 22 Dec): a press lasts about a tenth of a second, and the trip to the server came on top
+// of it. Only what opens something, only a mouse (a finger may be about to scroll), and not in the player bar, which can be carried away by its buttons too.
+(() => {
+  let pressed = null;
+  document.addEventListener("pointerdown", (e) => {
+    pressed = null;
+    if (!e.isTrusted || e.pointerType !== "mouse" || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !("live" in document.documentElement.dataset)) return;
+    const b = e.target.closest?.("button[aria-haspopup][aria-expanded=false]");
+    if (!b || b.disabled || b.closest(".player")) return;
+    pressed = b;
+    b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail: 1, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY }));
+  });
+  // the click of the same press is that one: it would close it again
+  window.addEventListener("click", (e) => { if (!e.isTrusted || !pressed || !e.detail) return; const mine = pressed === e.target || pressed.contains(e.target); pressed = null; if (mine) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+})();
+
 // The rolling words (owner, 7 Dec: "…"): words that must stay on one line (the bar's song, a page's title in the
 // top bar, Now Playing's artist, a dial's label...) slide slowly to their end and back when they are wider than their box, never cut with "…". Rows
 // and cards wrap instead (the CSS). Only the box's own scroll moves, so Blazor's text is never touched; with less motion asked for, they wrap.

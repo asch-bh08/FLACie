@@ -24,6 +24,11 @@
    "name": "Asked 23 Dec: on wide windows the big search box at the top held opens the question box too, not only the menu's Search",
    "web": "4d1-dj-hold-search.spec at 1440: the box held (mouse on the field or its sign) opens the question box and typing goes there; a click still searches; with words in it nothing opens",
    "phone": "none: the phone app has no search box at the top of its pages; its Search tab held does it (dj-hold-android.mjs)"
+  },
+  {
+   "name": "Asked 23 Dec: Search in the menu on the left (the phone's side rail) held asks the DJ too, also by a hand that moves a little, and the box opens beside it",
+   "web": "4d1-dj-hold-search.spec: a hold that moves 6 px was red on the old code, passes now, beside the menu; seen at 1440x900",
+   "phone": null
   }
  ]
 }

@@ -49,6 +49,14 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
   await keysAway();
   check(`${name}: closed again`, await close());
 }
+// a wide screen (an open Fold): Search is in the rail at the side, and the box opens beside it (23 Dec)
+sh('wm size 2208x1840'); sh('wm density 420'); await sleep(5000);
+{
+  let n = await dumpSure(); const s = n.filter((x) => label(x) === 'Search').sort((a, b) => a.cx - b.cx)[0];
+  n = s && await hold(s); shot(S('hold-wide')); const b = n?.find(box);
+  check('wide: Search in the rail held opens the box beside it', !!b && s.cx < 260 && b.cx - b.w / 2 > s.cx && b.cx - b.w / 2 < 480 && Math.abs(b.cy - s.cy) < 260, b ? `Search ${s.cx},${s.cy} box ${b.cx},${b.cy} ${b.w}x${b.h}` : 'no box');
+  await keysAway(); check('wide: closed again', await close());
+}
 // the button off by its own menu: the hold still asks, and nothing stays on the page afterwards
 for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); await sleep(4000);
 {

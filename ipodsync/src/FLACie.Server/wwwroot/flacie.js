@@ -4286,15 +4286,23 @@ flacie.djBtn = (() => {
     // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
     let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
     const spot = (e) => e.target.closest?.("[data-dj-hold]");
+    // on a wide window the box opens by what was held: beside the menu's Search, under the search box (23 Dec: it came up in the far corner). Search in the bar at
+    // the foot of a phone keeps it above the DJ button
+    const beside = (s) => {
+      const r = s.getBoundingClientRect(), box = s.dataset.djHold === "box", x = box ? r.left : r.right + 16;
+      if (innerWidth < 761 || r.bottom > innerHeight / 2) { delete el.dataset.at; return; }
+      el.dataset.at = box ? "box" : "menu"; el.style.setProperty("--at-x", Math.max(12, Math.min(innerWidth - 352, x)) + "px"); el.style.setProperty("--at-y", (box ? r.bottom + 8 : r.top) + "px");
+    };
+    on(el, "click", (e) => { if (btn(e) && !el.classList.contains("open")) delete el.dataset.at; }, { capture: true });
     // the search box (23 Dec) only while it is empty, not on its own buttons; a finger held in the field itself stays the browser's (paste)
     const holds = (e) => { const s = spot(e); return s && (s.dataset.djHold !== "box" || !(s.querySelector("input")?.value || e.target.closest("button") || (e.pointerType === "touch" && e.target.closest("input")))); };
-    on(document, "pointerdown", (e) => { gone(); asked = false; if (!holds(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
+    on(document, "pointerdown", (e) => { gone(); asked = false; if (!holds(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; const s = spot(e); wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); beside(s); tell("Asked"); }, 450); }, { capture: true });
     on(document, "pointermove", (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) gone(); }, { capture: true, passive: true });
     for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
-    on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.querySelector(".djh-menu")) tell("Shut"); }, { capture: true });
+    on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
     on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
     on(document, "dj-done", () => { if (el.classList.contains("open") && !el.querySelector(".djh-menu")) tell("Closed"); });
     bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();

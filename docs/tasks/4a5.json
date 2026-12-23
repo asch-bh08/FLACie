@@ -24,6 +24,11 @@
    "name": "Asked 23 Dec: a playlist always has four covers side by side, and the pictures show four different ones",
    "web": "4a5-cover-band.spec: two, three and six albums give four covers side by side at 1920 to 1200, four in the square on narrow windows, and the shade lies over them (pixel read)",
    "phone": null
+  },
+  {
+   "name": "Asked 23 Dec: the four covers in a square beside the name, with the covers across the top behind it",
+   "web": "4e9-cover-is-play.spec and 4a5-cover-band.spec pass; seen at 1440x900: the square with Play beside the name, the band behind it",
+   "phone": null
   }
  ]
 }

@@ -51,3 +51,23 @@ test('The search box at the top held asks the DJ too', async ({ page }) => {
   await page.keyboard.type('harbour'); await expect(field).toHaveValue('harbour');
   await hold('.top-search input'); await expect(box).toHaveCount(0);
 });
+
+// 23 Dec: Search in the menu on the left. It is a link, and a hand that moved a few pixels while holding dragged the link instead, so nothing opened; and the question
+// box came up in the far corner. It opens beside what was held now, and a press elsewhere puts it away
+test('Search in the left menu held by a hand that is not quite still: the question box opens beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page); await page.goto('/songs');
+  const box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' }), search = page.locator('.rail-main a[data-dj-hold]');
+  await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('html')).toHaveAttribute('data-live', '');
+  const b = (await search.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const hold = async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 3, y + 2); await page.mouse.move(x + 6, y + 3); await page.waitForTimeout(650); await page.mouse.up(); };
+  await hold(); await expect(box).toBeFocused(); await expect(page).toHaveURL(/\/songs$/);
+  await page.waitForTimeout(400); const c = (await page.locator('.djh-card').boundingBox())!;
+  expect(c.x - (b.x + b.width), 'beside the menu').toBeGreaterThan(0); expect(c.x - (b.x + b.width)).toBeLessThan(40); expect(Math.abs(c.y - b.y), 'level with Search').toBeLessThan(16);
+  await page.mouse.click(1100, 20); await expect(box, 'a press elsewhere puts it away').toHaveCount(0);
+  const f = (await page.locator('.top-search').boundingBox())!; await page.mouse.move(f.x + 120, f.y + f.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up();
+  await expect(box).toBeFocused(); await page.waitForTimeout(400); const u = (await page.locator('.djh-card').boundingBox())!;
+  expect(u.y - (f.y + f.height), 'under the search box').toBeGreaterThan(0); expect(u.y - (f.y + f.height)).toBeLessThan(24);
+  await page.keyboard.press('Escape'); await page.locator('.djh-btn').click(); await expect(box).toBeFocused(); await page.waitForTimeout(400);
+  expect((await page.locator('.djh-card').boundingBox())!.x, 'the DJ button still opens it above itself').toBeGreaterThan(900);
+});

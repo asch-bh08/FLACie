@@ -200,6 +200,8 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     var target by remember { mutableStateOf<Rect?>(null) }
     var btnRect by remember { mutableStateOf<Rect?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var bySearch by remember { mutableStateOf(false) }   // opened by holding Search, not by its own button
+    LaunchedEffect(open) { if (!open) bySearch = false }
     // which question is being waited for: an answer that comes after another question, or after the helper was shut, is dropped
     val asked = remember { LatestAsk() }
     val shown = DjSpot.shown(app.prefs); val left = DjSpot.left(app.prefs)
@@ -219,7 +221,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     val field = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(DjSpot.asked) {
         if (!DjSpot.asked) return@LaunchedEffect
-        menu = false; tip = false; open = true
+        menu = false; tip = false; open = true; bySearch = true
         delay(120); try { field.requestFocus() } catch (_: Exception) { }
         DjSpot.asked = false
     }
@@ -296,7 +298,11 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
             }
         }
         if (menu) Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { menu = false })
-        if ((shown && !nav.nowPlaying) || open) Column(Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = if (barUp) 168.dp else 92.dp).offset { IntOffset(0, -lift.value.toInt()) }, horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Search held in the rail at the side: the question box opens beside it, not in the far corner (4d1, 23 Dec; the web's data-at)
+        val by = if (open && bySearch && NavRailRule.useRail(maxWidth.value, maxHeight.value)) HelpSpots.rects["search"]?.translate(-origin.x, -origin.y) else null
+        val place = if (by != null) with(density) { Modifier.align(Alignment.TopStart).padding(start = by.right.coerceAtLeast(0f).toDp() + 8.dp, end = 16.dp, top = by.top.coerceAtLeast(0f).toDp()) }
+            else Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = if (barUp) 168.dp else 92.dp).offset { IntOffset(0, -lift.value.toInt()) }
+        if ((shown && !nav.nowPlaying) || open) Column(place, horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tip && !open && !menu) Column(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 KitTxt("This is your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))
                 KitTxt("Ask it how to do anything in FLACie. Hold it to move or hide it. Holding Search opens it too.", KitStyle.SMALL, ipod = 14f, color = Color(0xFF17171E), maxLines = 5)

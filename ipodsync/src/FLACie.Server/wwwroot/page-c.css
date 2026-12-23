@@ -81,10 +81,10 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   html:not(.old-playlist) body .banded:is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) { margin-top: -12px !important; }   /* the bigger name's room, so the songs start where they did */
   html:not(.old-playlist) body .banded:is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: clamp(76px, 6.2vw, 96px) !important; line-height: .98 !important; }
   html:not(.old-playlist) body .banded.name-l:is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: clamp(50px, 4vw, 64px) !important; }
-  html:not(.old-playlist) body .banded.name-xl:is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: 50px !important; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  html:not(.old-playlist) body .banded.name-xl:is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) h1 { font-size: 50px !important; line-height: .94 !important; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   html:not(.old-playlist) body .banded:is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) :is(.pl-facts, .detail-facts, .detail-artist) { color: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
   /* an album has its artist as a line more: the name and the lines a little closer, so its songs start as high as a playlist's */
-  html:not(.old-playlist) body main.content > .detail-head.page-c.page-album.banded:not(.name-l, .name-xl) h1 { font-size: clamp(76px, 5.3vw, 84px) !important; line-height: .92 !important; }
+  html:not(.old-playlist) body main.content > .detail-head.page-c.page-album.banded:not(.name-l, .name-xl) h1 { font-size: clamp(76px, 5.3vw, 79px) !important; line-height: .92 !important; }
   .page-album.banded .page-buttons { padding-top: 2px; }
   /* two covers and more: they are the picture, the small square beside the name goes */
   html:not(.old-playlist) body .pl-page.page-c .pl-hero.band-many { grid-template-columns: minmax(0, 1fr); min-height: var(--hd) !important; }

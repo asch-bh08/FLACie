@@ -13,7 +13,7 @@
     /// <summary>The header's extra classes: that it has a band, whether the sharp cover stays beside the name (one cover), and how long the name is.</summary>
     public static string Of(int covers, string name)
     {
-        var alone = covers == 1; var room = alone ? 22 : 30;
-        return covers == 0 ? "" : $"banded {(alone ? "band-one" : "band-many")} {(name.Length > room * 3 ? "name-xl" : name.Length > room ? "name-l" : "")}".TrimEnd();
+        var alone = covers == 1; var (room, line) = alone ? (22, 34) : (30, 40);   // (line: longer than this takes two lines, so the size two lines have room for)
+        return covers == 0 ? "" : $"banded {(alone ? "band-one" : "band-many")} {(name.Length > line ? "name-xl" : name.Length > room ? "name-l" : "")}".TrimEnd();
     }
 }

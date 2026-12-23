@@ -2465,7 +2465,7 @@ private fun DetailFullPage(
         if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
         if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { nav.push(Screen.RadioStation(radioFrom)) } else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
-    val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
+    val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
         else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }) +

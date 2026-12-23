@@ -28,11 +28,16 @@ const look = (page: Page) => page.evaluate(() => {
     h1: Math.round(parseFloat(getComputedStyle(document.querySelector('.page-c h1')!).fontSize)), under: h1.bottom <= play.top + 1 && play.bottom <= first.top, page: document.documentElement.scrollWidth <= innerWidth + 1 };
 });
 
+/** The page has slid in: measured during its opening motion the header stood 16 px too low (23 Dec). Motions that follow the scroll or never end do not count. */
+const still = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.timeline === document.timeline && a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime as number)
+  && ((a.effect as KeyframeEffect).target as Element | null)?.closest('main')).length), { message: 'the page has slid in' }).toBe(0);
+
 test('4a5: the covers across the top on a wide window, the songs no lower, the compact header on a narrow one', async ({ page }) => {
   test.setTimeout(150_000); await seed(); await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
   await page.goto('/albums'); const album = await page.locator('main a[href^="/album/"]').first().getAttribute('href');
   for (const [url, covers] of [['/playlist/b1', 1], ['/playlist/b2', 2], ['/playlist/b3', 3], ['/playlist/b4', 4], [album!, 1]] as const) {
     await page.goto(url); await expect(page.locator('main .tracks .track').first()).toBeVisible({ timeout: 20_000 });
+    await still(page);
     for (const [w, h] of [[1920, 950], [1440, 900], [1366, 768], [1200, 800]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); const a = await look(page), at = `${url} ${w}`;
       expect(a.row, `${at}: the first song`).toBeLessThanOrEqual(304);

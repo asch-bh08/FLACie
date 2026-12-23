@@ -683,7 +683,8 @@ fun Sheet(
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare || s.more != null || s.back != null) .9f else .55f)   // (its own controls, and the short song menu with its steps, all in sight at once: at half the screen More was under the edge, 4d7)
             Column(
-                Modifier.fillMaxWidth().widthIn(max = 640.dp).then(rise.room)
+                // (its limit was ignored behind fillMaxWidth: on a tablet the stars and arrows stood a whole screen from their words, 23 Dec)
+                Modifier.cappedWidth(1f, 640.dp).then(rise.room)
                     .unfold(s, unfolded)
                     .graphicsLayer { translationY = drag.value + rise.pull }
                     .nestedScroll(rise.connection)

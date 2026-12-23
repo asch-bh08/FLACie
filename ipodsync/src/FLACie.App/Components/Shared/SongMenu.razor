@@ -27,7 +27,7 @@
             @if (OnRemove is not null) { <button role="menuitem" class="danger" aria-label="Remove from playlist" title="Remove from playlist" @onclick="() => { OnRemove(); Close(); }"><Icon Name="x" Size="20" /><span>Remove</span></button> }
         </div>
     }
-    <button role="menuitem" class="sm-r sm-last @(more ? "open" : "")" aria-expanded="@(more ? "true" : "false")" aria-label="More for this song" @onclick="ToggleMore"><Icon Name="more" Size="20" /><span>More for this song<small>Save, radio, rate, the DJ, info</small></span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button>
+    <button role="menuitem" class="sm-r sm-last @(more ? "open" : "")" aria-expanded="@(more ? "true" : "false")" aria-label="More for this song" @onclick="ToggleMore"><Icon Name="more" Size="20" /><span>More for this song<small>@(Player.Dj is null ? "Save, radio, rate, info" : "Save, radio, rate, the DJ, info")</small></span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button>
 </div>
 @if (more)
 {

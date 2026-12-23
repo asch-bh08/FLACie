@@ -14,8 +14,9 @@ class PageKindTest {
 /** Liked songs' cover is the heart, as the web's .liked-cover (3m0): both tops of the page draw LikedHeart, which has the heart on it (its own file since 4e0). */
 class LikedHeartCoverTest {
     @Test fun likedSongsHasTheHeartCover() {
-        val dir = "src/main/java/com/ipodemu/player"; val page = java.io.File("$dir/PlayerUi.kt").readText(); val heart = java.io.File("$dir/FullPageUi.kt").readText().substringAfter("fun LikedHeart(", "").take(700)
-        org.junit.Assert.assertTrue("the wide top", Regex("""else if \(kind == "Liked songs"\) Box\(.*LikedHeart\(""").containsMatchIn(page)); org.junit.Assert.assertTrue("the narrow top", "if (kind == \"Liked songs\") LikedHeart(" in page)
-        org.junit.Assert.assertTrue("the heart itself", "GlyphIcon(Glyph.HEART_FILLED" in heart)
+        val page = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText(); val cover = java.io.File("src/main/java/com/ipodemu/player/FullPageUi.kt").readText()
+        // the narrow page and the wide one both draw it, and it is the heart
+        org.junit.Assert.assertTrue("else if (kind == \"Liked songs\") Box(" in page && "if (kind == \"Liked songs\") LikedHeart(" in page && "{ LikedHeart(Modifier.fillMaxSize()) }" in page)
+        org.junit.Assert.assertTrue(cover.substringAfter("fun LikedHeart(").substringBefore("\n}").contains("GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f)"))
     }
 }

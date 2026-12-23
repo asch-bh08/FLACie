@@ -39,5 +39,11 @@ class SheetMoreInSightTest {
 
     @Config(qualifiers = "w412dp-h915dp") @Test fun aUsualPhone() = open(1f, all = true)
     @Config(qualifiers = "w320dp-h640dp") @Test fun theSmallestPhoneWithBigText() = open(1.3f)
+    /** 23 Dec: the sheet keeps to 640 dp in the middle of a tablet; its limit was ignored. */
+    @Config(qualifiers = "w800dp-h1280dp") @Test fun aTabletsMenuIsNotAsWideAsTheScreen() {
+        open(1f, all = true)
+        val row = rule.onNodeWithText("Play next").getUnclippedBoundsInRoot()
+        assertTrue("starts at ${row.left}", row.left.value >= 80f)
+    }
     @Config(qualifiers = "w915dp-h412dp-land") @Test fun onItsSide() = open(1f)
 }

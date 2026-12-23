@@ -2,6 +2,7 @@ package com.ipodemu.player
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
@@ -1183,6 +1184,15 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
             kotlinx.coroutines.delay(if (webDown) 15_000L else 60_000L)
         }
     }
+    val signedIn = app.prefs.jellyfinUrl.isNotBlank() && app.prefs.jellyfinApiKey.isNotBlank() && !app.account.refused
+    val waiting by androidx.compose.runtime.produceState<String?>(null, LocalLibRev.current, signedIn, online) {
+        val since = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            value = com.ipodemu.library.FirstSongs.words(lib.tracks.size, signedIn && online, lib.jellyfinAnswered, lib.firstLoadFailed, android.os.SystemClock.elapsedRealtime() - since)
+            if (value != com.ipodemu.library.FirstSongs.LOADING) break
+            delay(1_000)
+        }
+    }
     // the chips and the first shelves come in with a short rise as Home opens (as the web's page does), not again on scrolling
     val entrance = rememberEntrance()
     // Artists on repeat and the mood covers: worked out once per library or history change, not on every redraw of the list (it froze the app, 12 Nov)
@@ -1227,6 +1237,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                     GlossPill("Sign in again", { app.account.signOut(); app.ui.setLogin("") }, primary = true, height = 40.dp)
                 }
             }
+            // no song yet after signing in: what it waits for, and that it is still trying when the server is slow (3w6, as on the web)
+            waiting?.let { w -> item(key = "first-songs") { if (w == com.ipodemu.library.FirstSongs.LOADING) LoadingRows(w) else Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) { Body(w, maxLines = 6) } } }
             // the first visit: where things are, once (as on the web); Got it puts it away for good
             if (modern && !welcomed(app).value) item(key = "welcome") { WelcomeCard { welcomed(app).value = true; app.prefs.welcomed = true } }
             // the first run for a server's admin (item 39, the web's AdminGuide): the setup, step by step, until Done

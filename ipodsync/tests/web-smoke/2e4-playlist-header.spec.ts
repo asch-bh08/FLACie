@@ -51,7 +51,7 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
     const check = async (head: string, art: string, firstRow: string) => {
       const a = await box(`${head} ${art}`), t = await box(`${head} h1`), play = await box(`${head} .pb-play`), more = await box(`${head} .pb-more > button`), list = await box(firstRow);
-      const side = w > 760 ? 176 : w > 340 ? 112 : 96;
+      const side = w >= 1100 ? 192 : w > 760 ? 176 : w > 340 ? 112 : 96;
       expect(Math.abs(a.width - side)).toBeLessThanOrEqual(1); expect(Math.abs(a.height - side)).toBeLessThanOrEqual(1);
       expect(t.x).toBeGreaterThanOrEqual(a.x + a.width + 8);
       expect(t.y).toBeGreaterThanOrEqual(a.y - 1); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);

@@ -87,7 +87,7 @@ if (n) {
   tapNode(n); ui = await waitUi((u) => has(u, 'Downloads for Late Night Drive'), 15000, 1000) || []; await sleep(1500); ui = dump() || []; shot(path.join(SHOTS, '2-import-songs.png'));
   check('its page opens', has(ui, 'Downloads for Late Night Drive'));
   check('it says how many are in', has(ui, '2 of 4 in your library') && has(ui, '1 still coming') && has(ui, "1 couldn't be found"));
-  check('what is coming, missing and in', ['Still coming', "Couldn't find", 'In your library', 'No source had this song', 'Retry'].every((t) => has(ui, t)));
+  check('what is coming, missing and in', ['Still coming', "Couldn't find", 'In your library', 'No source had this song', 'Try again'].every((t) => has(ui, t)));
   key('KEYCODE_BACK'); await sleep(1500); check('Back goes to Import', !has(dump(), 'Downloads for Late Night Drive'));
 }
 // the app goes down while it is on the screen

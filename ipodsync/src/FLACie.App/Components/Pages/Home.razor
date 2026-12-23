@@ -530,7 +530,7 @@ else
         not.UnionWith(by.Select(t => t.Path));
         var kin = like is { Genre.Length: > 0 } ? by.Concat(Lib.Songs.Where(t => t.Genre.Equals(like.Genre, StringComparison.OrdinalIgnoreCase) && !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn)).Take(FullColumn).ToList() : by;
         not.UnionWith(kin.Select(t => t.Path));
-        restHead = kin.Count >= FullColumn - 2 ? "More like this" : "More from your library";
+        restHead = kin.Count >= Math.Max(1, 8 - has.Count) ? "More like this" : "More from your library";   // (eight rows are what most windows have room for)
         return restSongs = kin.Count >= FullColumn - 2 ? kin : [.. kin, .. Lib.Songs.Where(t => !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn - kin.Count)];
     }
     RenderFragment Rest(string key, Track? like, IReadOnlyList<Track> has) => @<text>

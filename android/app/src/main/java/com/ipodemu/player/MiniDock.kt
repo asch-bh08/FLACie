@@ -196,7 +196,7 @@ object ChipFit {
 @Composable
 fun HeaderWithChip(modifier: Modifier = Modifier, title: Boolean, chip: Boolean = true, main: @Composable () -> Unit) {
     val app = LocalApp.current
-    val snap = rememberSnap(app.player, app.prefs)
+    val snap = rememberSnapNews(app.player, app.prefs)
     val nav = LocalPlayerNav.current
     val on = MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly) && snap.track != null && LocalStyle.current.modern && !LocalHardware.current
     if (!on || !chip) { Box(modifier) { main() }; return }

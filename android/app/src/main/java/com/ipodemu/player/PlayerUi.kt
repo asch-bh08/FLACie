@@ -326,7 +326,10 @@ data class PlayerSnap(val track: Track?, val playing: Boolean, val shuffle: Bool
                       /** The line now: weak or none is shown on Now Playing and the mini bar ([SignalLine]). */
                       val signal: com.ipodemu.playback.SignalState = com.ipodemu.playback.SignalState.ONLINE,
                       /** The station whose adverts the playing song covers ([PlayerController.breakOn]), whether its music is back, and the station heard while still on adverts. */
-                      val breakOn: Track? = null, val breakEnding: Boolean = false, val advertsOn: Track? = null)
+                      val breakOn: Track? = null, val breakEnding: Boolean = false, val advertsOn: Track? = null,
+                      /** How long the song is, once that is known, and the list it plays from: read from the player where they are drawn, and here so that such a place is built
+                       *  again when they change ([rememberSnapNews]). */
+                      val lengthMs: Long = 0L, val context: String? = null)
 
 @Composable
 fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
@@ -334,12 +337,30 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     var tick by remember { mutableIntStateOf(0) }
     DisposableEffect(player) { val d = player.observe { tick++ }; onDispose { d() } }
     @Suppress("UNUSED_EXPRESSION") tick
+    return snapOf(player, prefs, lib)
+}
+
+/**
+ * [rememberSnap] for a place that draws from the snapshot alone: it is built again only when something in it changed. The player reports far more than that (a buffer
+ * filling, a word about the queue), and each time the whole page round the list was built again, also in the middle of a scroll (3g0). A place that reads the
+ * player itself as well (its volume, its context) keeps [rememberSnap].
+ */
+@Composable
+fun rememberSnapNews(player: PlayerController, prefs: Prefs): PlayerSnap {
+    val lib = LocalApp.current.library
+    val tick = remember(player) { mutableIntStateOf(0) }
+    DisposableEffect(player) { val d = player.observe { tick.intValue++ }; onDispose { d() } }
+    val news = remember(player, prefs, lib) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { tick.intValue; snapOf(player, prefs, lib) } }
+    return news.value
+}
+
+private fun snapOf(player: PlayerController, prefs: Prefs, lib: com.ipodemu.library.Library): PlayerSnap {
     // live radio: the song on air is the title, artist and cover everywhere the playing song shows (owner, 13 Dec); the station's name stays in origTitle
     val cur = player.current
     val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) }.let { com.ipodemu.library.LiveRadio.withStandIn(it, cur) }
         else cur?.let { com.ipodemu.library.LiveRadio.withStandIn(it) }
     return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
-        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn)
+        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn, player.durationMs, player.contextName)
 }
 
 @Composable
@@ -404,7 +425,7 @@ private class SearchOwned(
 @Composable
 fun PlayerHost(nav: PlayerNav) {
     val app = LocalApp.current
-    val snap = rememberSnap(app.player, app.prefs)
+    val snap = rememberSnapNews(app.player, app.prefs)
     val sc = LocalScheme.current
     val ui = app.ui
     ui.rev
@@ -4525,7 +4546,7 @@ private fun SearchIdle(nav: PlayerNav) {
         val newSongs = remember(LocalLibRev.current) { lib.songs().sortedByDescending { it.mtime }.take(5) }
         if (newSongs.isNotEmpty()) {
             SectionHeader("Recently added songs")
-            val snap = rememberSnap(app.player, app.prefs)
+            val snap = rememberSnapNews(app.player, app.prefs)
             newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { app.player.play(newSongs, i, null, "Recently added") }) }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { SmallButton("See all songs", { nav.push(Screen.Lib(LibKind.SONGS)) }) }
         }

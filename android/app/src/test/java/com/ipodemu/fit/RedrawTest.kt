@@ -18,6 +18,7 @@ import com.ipodemu.player.FitHooks
 import com.ipodemu.player.LibKind
 import com.ipodemu.player.Screen
 import com.ipodemu.ui.MainActivity
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,18 +71,24 @@ class RedrawTest {
             val pages = listOf("home" to Screen.Home, "library" to Screen.Library, "songs" to Screen.Lib(LibKind.SONGS), "albums" to Screen.Lib(LibKind.ALBUMS),
                 "album" to Screen.Detail(DetailKind.ALBUM, songs[0].albumKey), "playlist" to Screen.Detail(DetailKind.USER, lists[0].id), "search" to Screen.Search)
             val fire = app.player.javaClass.getDeclaredMethod("fire").apply { isAccessible = true }
+            val wrong = ArrayList<String>()
             for ((name, screen) in pages) {
                 rule.runOnUiThread { val nav = FitHooks.nav!!; nav.stack.clear(); nav.stack.add(Screen.Home); if (screen != Screen.Home) nav.stack.add(screen) }
                 rule.mainClock.advanceTimeBy(6000); rule.waitForIdle()
-                val still = count { }; println("redraw $name still: ${still.total()}")
+                val quiet = count { }.total(); println("redraw $name still: $quiet")
                 val told = count { rule.runOnUiThread { fire.invoke(app.player) } }
-                println("redraw $name, the player says nothing new: ${told.total()}\n${told.top(12)}")
+                val toldAll = told.total()
+                println("redraw $name, the player says nothing new: $toldAll\n${told.top(12)}")
+                // the player reports every step it takes (a buffer filling, a word about the queue), also in the middle of a scroll: the page has nothing new to show (was 190 to 338)
+                if (quiet > 0) wrong += "$name is built again while nothing happens: $quiet"
+                if (toldAll > 12) wrong += "$name is built again when the player says nothing new: $toldAll composables"
                 val other = count { rule.runOnUiThread { app.player.toggle() } }
                 println("redraw $name, play pressed: ${other.total()}\n${other.top(16)}")
                 rule.runOnUiThread { app.player.pause() }; rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
                 val scrolled = count { repeat(4) { rule.onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(width - 30f, height * .75f), Offset(width - 30f, height * .35f), 200) }; rule.mainClock.advanceTimeBy(800); rule.waitForIdle() } }
                 println("redraw $name, scrolled: ${scrolled.total()}\n${scrolled.top(30)}")
             }
+            assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
         }
     }
 

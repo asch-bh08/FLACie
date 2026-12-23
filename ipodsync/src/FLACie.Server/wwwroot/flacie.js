@@ -2053,7 +2053,7 @@ window.flacie = (() => {
         return [f(0), f(8), f(4)];
     },
     /**
-     * The player's background (owner, 9 Dec: "…"): five big soft glows in the cover's colours
+     * The Lyrics page's background (every other page of the player stands still, 3h3a, 23 Dec): five big soft glows in the cover's colours
      * (CSS: .ls-aura i, drifting on the GPU). This only makes them swell a little with the music's lows and highs, and only when the EQ's graph is
      * already running (never a second download): two CSS numbers on [el]'s .ls-aura, 12 times a second at most, nothing while paused, hidden,
      * on battery saver (data-calm) or with reduced motion. Without the graph no script runs at all. (A canvas here crashed Chrome's page after
@@ -2078,7 +2078,7 @@ window.flacie = (() => {
       let kicked = false;
       const quiet = () => { if (kicked) { root.style.setProperty("--np-kick", "0"); kicked = false; } };
       const tick = () => {
-        if (!box.isConnected) { clearInterval(timer); return; }
+        if (!box.isConnected) { stop(); return; }
         if (document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) { quiet(); return; }
         listen();
         // what is heard: the song's own analyser (the lyrics page, the EQ). The Visualisers' page is calm (owner, 10 Dec 21:10): nothing moves there
@@ -2094,8 +2094,14 @@ window.flacie = (() => {
         st.setProperty("--aura-lo", lo.toFixed(2)); st.setProperty("--aura-mid", mid.toFixed(2)); st.setProperty("--aura-hi", hi.toFixed(2)); st.setProperty("--aura-kick", peak.toFixed(2));
         if (breath) { root.style.setProperty("--np-kick", peak.toFixed(2)); kicked = true; }
       };
-      timer = setInterval(tick, 84);
-      return { stop() { clearInterval(timer); } };
+      // no timer behind a page that stands still: it runs only while Lyrics is up and playing (a phone's closed sheet, and the ground hidden there, count as not)
+      const sync = () => {
+        const on = root.classList.contains("lyrics-tab") && !root.classList.contains("still") && (breath ? box.clientWidth > 0 : root.classList.contains("panel-open"));
+        if (on && !timer) timer = setInterval(tick, 84); else if (!on && timer) { clearInterval(timer); timer = 0; quiet(); }
+      };
+      const seen = new MutationObserver(sync), stop = () => { clearInterval(timer); timer = 0; seen.disconnect(); removeEventListener("resize", sync); };
+      seen.observe(root, { attributes: true, attributeFilter: ["class"] }); addEventListener("resize", sync); sync();
+      return { stop };
     },
     npOpen(ref) {
       npRef = ref; document.body.classList.add("np-open");

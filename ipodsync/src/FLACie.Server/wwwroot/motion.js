@@ -169,7 +169,7 @@
   addEventListener("popstate", () => { if (location.pathname !== path) { const was = path; path = location.pathname; pageMove(was); } });
 
   // ---- Now Playing: the pressed cover flies into the big one. [data-np] marks what opens the player (the player bar's song, the current row, Home's picks) ----
-  const npCover = () => [...document.querySelectorAll(".np .np-cover")].find(visible) || [...document.querySelectorAll(".np .ls-cover .cover, .np .ls-hero .cover")].find(visible) || null;
+  const npCover = () => [...document.querySelectorAll(".np .np-cover")].find(visible) || [...document.querySelectorAll(".np .ls-cover .cover")].find(visible) || null;
   const barCover = () => document.querySelector(".player .bar-song .cover");
   const barTitle = () => { const t = document.querySelector(".player .bar-song .cover ~ * b, .player .bar-song .cover ~ * strong, .player .bar-song .cover ~ *"); return visible(t) ? t : null; };
   // owner, 16 Dec, pick C "morph": closing is the opening backwards. The player folds down into the bar (or its chip), cover, title and all, and

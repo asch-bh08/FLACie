@@ -41,7 +41,8 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { cache-read-only: false }
-      - run: cd android && chmod +x gradlew && ./gradlew :app:testDebugUnitTest --tests com.ipodemu.fit.RedrawTest -PskipRetro -i > /tmp/redraw.log 2>&1; code=$?; grep -E '^ *(redraw |[0-9]+ (player|ui)\.|e: |.*(FAILED|AssertionError))' /tmp/redraw.log | cut -c1-240; [ $code = 0 ] || tail -40 /tmp/redraw.log; exit $code
+      - run: |
+          cd android && chmod +x gradlew && ./gradlew :app:testDebugUnitTest --tests com.ipodemu.fit.RedrawTest -PskipRetro -i > /tmp/redraw.log 2>&1; code=$?; grep -E '^ *(redraw |[0-9]+ (player|ui)\.|e: |.*(FAILED|AssertionError))' /tmp/redraw.log | cut -c1-240; [ $code = 0 ] || tail -40 /tmp/redraw.log; exit $code
         shell: bash {0}
   build:
     if: ${{ !contains(github.event.head_commit.message, 'only web') && !contains(github.event.head_commit.message, 'only redraw') }}

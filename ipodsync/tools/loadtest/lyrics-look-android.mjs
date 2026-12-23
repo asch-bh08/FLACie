@@ -96,9 +96,21 @@ if (process.argv.includes('--timing')) {
   process.on('exit', reset);
   const btn = (n, w) => n.find((x) => new RegExp(`^${w}`).test(x.desc || '') || new RegExp(`^${w}`).test(label(x)));
   const shown = (n) => label(n.find((x) => /^Shown .* s (later|earlier)$/.test(label(x))) ?? { text: '' });
+  // out of the way until asked for in More (23 Dec), and gone again with its cross
+  const openTiming = async () => {
+    for (let k = 0; k < 3; k++) {
+      let n = await dumpSure(); if (btn(n, 'Lyrics early')) return true;
+      const more = n.filter((x) => /^More options/.test(label(x)) || /^More options/.test(x.desc || '')).pop(); if (!more) { await sleep(900); continue; }
+      tapNode(more); n = await waitUi((x) => !!btn(x, 'Lyrics timing'), 5000, 600); const row = n && btn(n, 'Lyrics timing');
+      if (row) { tapNode(row); await sleep(1400); } else { key('KEYCODE_BACK'); await sleep(900); }
+    }
+    return !!btn(await dumpSure(), 'Lyrics early');
+  };
+  check('no timing buttons until they are asked for', !btn(await dumpSure(), 'Lyrics early'));
   for (const [name, size, density, font] of [['usual', '1080x2400', 420, 1], ['small', '640x1136', 320, 1], ['small-big-text', '720x1280', 320, 1.3], ['fold', '1840x2208', 420, 1]].filter(([n]) => !process.argv.includes('--only') || process.argv[process.argv.indexOf('--only') + 1].split(',').includes(n))) {
     const [w, h] = size.split('x').map(Number);
     sh(`wm size ${size}`); sh(`wm density ${density}`); sh(`settings put system font_scale ${font}`); await sleep(3500);
+    await openTiming();
     let n = await waitUi((x) => !!btn(x, 'Lyrics early'), 6000, 700);
     if (!n) { n = await dumpSure(); const t = n.find((x) => /^Lyrics$/.test(label(x))); if (t) { tapNode(t); n = await waitUi((x) => !!btn(x, 'Lyrics early'), 8000, 700); } }
     if (!n) { check(`${name}: the timing buttons are there`, false, (dump() || []).map(label).filter(Boolean).slice(0, 14).join(' | ')); shot(path.join(SHOTS, `t-${name}-none.png`)); continue; }
@@ -124,7 +136,7 @@ if (process.argv.includes('--timing')) {
     for (const w of [/^(Song )?info$/i, /^Lyrics$/]) { const t = (await dumpSure()).find((x) => w.test(label(x)) || w.test(x.desc || '')); if (t) tapNode(t); await sleep(1800); }
     return dumpSure();
   };
-  { const n = await waitUi((x) => !!btn(x, 'Lyrics early'), 8000, 700) ?? await lyricsAgain(); const b = btn(n, 'Lyrics early'); if (b) tapNode(b); await sleep(700); }
+  await openTiming(); { const n = await waitUi((x) => !!btn(x, 'Lyrics early'), 8000, 700) ?? await lyricsAgain(); const b = btn(n, 'Lyrics early'); if (b) tapNode(b); await sleep(700); }
   const before = shown(await dumpSure());
   await fetch(`${MOCK}/__lyrics?on=1&moved=${Date.now()}`);
   let n = await lyricsAgain();
@@ -133,6 +145,7 @@ if (process.argv.includes('--timing')) {
   { const b = btn(n, 'Lyrics late'); if (b) tapNode(b); await sleep(700); }
   n = await lyricsAgain();
   check('a nudge set afterwards stays', shown(n) === 'Shown 0.1 s earlier', shown(n));
+  { const x = n.find((e) => /^Close lyrics timing/.test(e.desc || '') || /^Close lyrics timing/.test(label(e))); if (x) tapNode(x); await sleep(900); n = await dumpSure(); check('closed again, the words stay', !!x && !btn(n, 'Lyrics early') && sung(n)); shot(path.join(SHOTS, 't-closed.png')); }
   done();
 }
 // owner, 15 Dec (1l6, F): one row of buttons at the foot on every page, the one you are on lit

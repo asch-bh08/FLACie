@@ -212,12 +212,6 @@
                                     </li>
                                 }
                             </ol>
-                            @* another version's timing: once in a song at most, so at the end of the words, leaving them the room (3z5) *@
-                            @foreach (var alt in !lyrics.Synced || auto != 0 ? [] : lyrics.Alts ?? [])
-                            {
-                                if (alt == nudge) continue;
-                                <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
-                            }
                             <p class="ls-hint ls-src">Lyrics from @lyrics.Source</p>
                         }
                     }
@@ -346,15 +340,20 @@
                         </div>
                     }
                 </div>
-                @* the timing check, under the words and never scrolled away with them (22 Dec, 3z5; kept per song, as on the phone): a tenth of a second at
-                   a time, held down it keeps going *@
-                @if (tab == "lyrics" && lyrics is { Synced: true } && !lyricsLoading)
+                @* the timing check: only there once asked for in the More menu (23 Dec, 3z5), then under the words and never scrolled away with them until it is
+                   closed or the song ends (kept per song, as on the phone): a tenth of a second at a time, held down it keeps going *@
+                @if (tab == "lyrics" && timingFor == t.Path && lyrics is { Synced: true } && !lyricsLoading)
                 {
                     <div class="ls-sync" data-testid="lyrics-sync">
                         <button type="button" class="ls-sync-b" @onpointerdown="e => HoldNudge(e, true)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
                         <button type="button" class="ls-sync-b" @onpointerdown="e => HoldNudge(e, false)" @onpointerup="StopNudge" @onpointerleave="StopNudge" @onpointercancel="StopNudge" @onclick="e => KeyNudge(e, false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
                         @if (nudge != 0) { <span class="ls-sync-said"><span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button></span> }
                         else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
+                        <button type="button" class="ls-sync-b ls-sync-x" @onclick="() => { StopNudge(); timingFor = null; }" aria-label="Close lyrics timing" title="Close lyrics timing"><Icon Name="x" Size="18" /></button>
+                        @if (auto == 0 && (lyrics.Alts ?? []).FirstOrDefault(x => x != nudge) is var alt and not 0)
+                        {
+                            <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
+                        }
                         <span class="sr-only" role="status">@(nudge != 0 ? "Lyrics shown " + LyricsTiming.Describe(nudge) : "")</span>
                     </div>
                 }
@@ -693,6 +692,7 @@
                 }
                 <small class="nps-label">Song</small>
                 @if (at == "p" && Player.UpNext(1).Any()) { <button role="menuitem" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
+                @if (lyrics is { Synced: true } && !lyricsLoading && lyricsFor == LiveRadio.LyricsKey(t, onAir)) { <button role="menuitem" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (nudge != 0) { <small class="menu-val">@LyricsTiming.Describe(nudge)</small> }</button> }
                 <a role="menuitem" href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)</small></a>
                 @if (t.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@t.Album</small></a> }
                 <button role="menuitem" @onclick='async () => { CloseMore(); await Sharing.ShareAsync(Session, "song", t.Title, [t]); }'><Icon Name="share" Size="20" />Share</button>
@@ -1012,6 +1012,9 @@
     /// <summary>How much later this song's lyrics are shown (ms; negative: sooner), kept per song on the server.</summary>
     long nudge;
     void Nudge(bool lyricsEarly) => SetNudge(LyricsTiming.Step(nudge, lyricsEarly));
+    /// <summary>The song whose timing buttons were asked for (More, Lyrics timing): they go with it (3z5).</summary>
+    string? timingFor;
+    void OpenTiming(Track t) { CloseMore(); timingFor = t.Path; if (!panelOpen || tab != "lyrics") Open("lyrics"); }
     int holding;
     /// <summary>One step at once, then more while the button is held.</summary>
     async Task HoldNudge(PointerEventArgs e, bool lyricsEarly)
@@ -1021,7 +1024,7 @@
         Nudge(lyricsEarly); StateHasChanged();
         await Task.Delay(450);
         // the button can go from under the finger (the next song, another tab, the player closed): then no release comes, so it is looked at each time
-        while (mine == holding && lyrics is { Synced: true } && Player.Current?.Path == song && tab == "lyrics" && Math.Abs(nudge) < LyricsTiming.NudgeMaxMs) { Nudge(lyricsEarly); StateHasChanged(); await Task.Delay(110); }
+        while (mine == holding && lyrics is { Synced: true } && Player.Current?.Path == song && tab == "lyrics" && timingFor == song && Math.Abs(nudge) < LyricsTiming.NudgeMaxMs) { Nudge(lyricsEarly); StateHasChanged(); await Task.Delay(110); }
     }
     void StopNudge() => holding++;
     /// <summary>A press from the keyboard (a click with no pointer).</summary>

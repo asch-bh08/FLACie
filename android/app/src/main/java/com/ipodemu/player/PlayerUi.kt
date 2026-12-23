@@ -792,6 +792,9 @@ fun TrackRow(
                     .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
+                val timed = t.durationMs > 0 && showTime && timeRoom && showMenu
+                // (the tags and the time keep their gap on a full page too, whose taps bring their own room: on a tablet they stood against each other, 23 Dec)
+                if (!narrow || timed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
                     // search is one catalog (owner, 11 Dec): a row marked "…" has no "Jellyfin" chip
@@ -801,7 +804,8 @@ fun TrackRow(
                     if (!narrow && !owned) SourceBadge(t.source)
                 }
                 // times are DM Mono in design I, so the columns of digits line up
-                if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
+                if (timed) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
+                }
                 // no "+" on the row since 21 Dec (owner, 3l2: "mockup verison"): adding to a playlist is in the ⋯ sheet
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -818,9 +822,11 @@ fun TrackRow(
             KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
             // search rows say what they are first ("Song · …"), as on the web (owner, 7 Nov: "…")
             // too long for the row even a little smaller: the album goes whole and the artist stays (owner, 7 Dec: artist names were cut with "…")
-            var dropAlbum by remember(t.path, kind) { mutableStateOf(false) }
+            // (asked again when the row gets another width: a phone unfolded or turned kept the album away from the rows it had shown small, 23 Dec)
+            val rowWidth = RowRoom.width(room, cfg.screenWidthDp)
+            var dropAlbum by remember(t.path, kind, rowWidth, cfg.fontScale) { mutableStateOf(false) }
             val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
-            val tooLong = remember(t.path, kind) { { dropAlbum = true } }
+            val tooLong = remember(t.path, kind, rowWidth, cfg.fontScale) { { dropAlbum = true } }
             val lead = look != null && narrow && Tweaks.badges
             if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
             else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

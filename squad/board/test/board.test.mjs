@@ -181,5 +181,14 @@ test('claim: refusals, takeover, list', async () => {
 test('the percentage counts only the new goal, and only real work (22 Dec)', async () => {
   const { goalOf } = await import('../board-read.mjs');
   const closed = ['- [x] **3r8** [DONE: by a2, live] x', '- [x] **3o8** [DONE: live] older', '- [x] **3q3** [DONE: decision, carried out] x', '- [x] **3u5** [DONE: joined into 3y8] x', '- [x] **1z9** [DONE: live] old'];
-  assert.deepEqual(goalOf(['3y8', '3o9', '3o3', '3p0', '2c9'], closed), { open: 2, done: 1, app: { open: 2, done: 1 } });
+  assert.deepEqual(goalOf(['3y8', '3o9', '3o3', '3p0', '2c9'], closed), { open: 2, done: 1, far: 0, app: { open: 2, done: 1, far: 0 } });
+  assert.equal(goalOf(['3y8', '3o9'], closed, new Map([['3y8', 50]])).far, 50);
+});
+
+test('a part says how far it is: finished asks whole, a half done one for half, no checklist nothing (4e4)', async () => {
+  const { doneIn, farOf } = await import('../board-read.mjs');
+  assert.equal(farOf({ parts: { of: 4, web: 3, phone: 1 } }), 50); assert.equal(farOf({}), 0); assert.equal(farOf({ parts: { of: 0, web: 0, phone: 0 } }), 0);
+  const groups = [{ name: 'New, not sorted yet' }, { name: 'What you see: the look, page by page' }, { name: 'Hub and the three accounts' }];
+  const did = doneIn(groups, ['- [x] **3r8** [DONE: live] x', '- [x] **3y4** [DONE: live] x', '- [x] **4z9** [DONE: live] x', '- [x] **1z9** [DONE: live] old', '- [x] **3q3** [DONE: decision] x']);
+  assert.deepEqual([...did].sort(), [['Hub and the three accounts', 1], ['New, not sorted yet', 1], ['What you see: the look, page by page', 1]]);
 });

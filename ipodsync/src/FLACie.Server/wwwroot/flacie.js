@@ -4159,10 +4159,18 @@ flacie.djBtn = (() => {
     on(el, "contextmenu", (e) => { if (!btn(e)) return; e.preventDefault(); clearTimeout(hold); if (!held) tell("Held"); });
     // the lift after a hold is not a press
     on(el, "click", (e) => { if (held && btn(e)) { held = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
+    // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
+    let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
+    const spot = (e) => e.target.closest?.("[data-dj-hold]");
+    on(document, "pointerdown", (e) => { gone(); asked = false; if (!spot(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
+    on(document, "pointermove", (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) gone(); }, { capture: true, passive: true });
+    for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
+    on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
+    on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
     on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.querySelector(".djh-menu")) tell("Shut"); }, { capture: true });
-    on(document, "keydown", (e) => { if (e.key === "Escape" && el.querySelector(".djh-menu")) tell("Shut"); });
-    bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); }); wake();
+    on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
+    bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();
     const p = read(); if (p.tip || !shown(p)) return false;
     save({ ...p, tip: true }); setTimeout(() => tell("TipSeen"), 7000); return true;
   };

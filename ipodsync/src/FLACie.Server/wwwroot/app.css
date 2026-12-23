@@ -1466,7 +1466,8 @@ main.content { min-width: 0; }
 /* 3s6, 22 Dec: quiet while the page scrolls or it is left alone; its tap area stays 48 px */
 .djh[data-idle]:not(.open, :hover, :focus-within) .djh-btn { transform: scale(.72); opacity: .38; }
 .djh[data-idle]:not(.open, :hover, :focus-within) .djh-btn::after { content: ""; position: absolute; inset: -10px; }
-.djb-off .djh { display: none; }
+.djb-off .djh:not(.open) { display: none; }   /* (Search held opens it all the same: 4d1) */
+[data-dj-hold] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .djb-left .djh { right: auto; left: calc(16px + env(safe-area-inset-left, 0px)); align-items: flex-start; } .djb-left .djh-card { transform-origin: bottom left; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .djb-left .djh { left: calc(var(--rail, 0px) + 16px + env(safe-area-inset-left, 0px)); } }
 .djh-menu { width: min(280px, calc(100vw - 32px)); display: grid; }

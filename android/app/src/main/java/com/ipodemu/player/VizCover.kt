@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,7 +36,7 @@ import com.ipodemu.playback.LiveAnalysis
 
 /**
  * The breathing cover (4d6, 23 Dec): no visualiser of its own any more but a small switch over the wall of them, on unless switched off. On, the cover
- * and its light move softly behind whichever one is open. The web's is the same (TrackInfoPanel.razor's .viz-cover, flacie.js #viz-behind).
+ * and its light move with whichever one is open, in a place of its own: a graph is never drawn over the album art. The web's is the same (TrackInfoPanel.razor's .viz-cover, flacie.js #viz-behind).
  */
 internal object VizCover {
     private var state by mutableStateOf<Boolean?>(null)
@@ -44,17 +46,21 @@ internal object VizCover {
     fun behind(mode: String, on: Boolean): Boolean = on && mode != "halo" && mode != "rate" && mode != "breathe"
     /** The graph a page kept from before opens on: the breathing cover was one of them then, and is the wall's switch now. */
     fun opened(graph: String?): String? = graph?.takeIf { it != "breathe" }
-    /** How much of the cover shows behind a graph (the web's opacity): the graph stays the brighter one. */
-    const val BEHIND = .42f
+    /** Beside the graph where the room is wide, else over it (living-sleeve.css, the same numbers). */
+    fun beside(w: Float, h: Float): Boolean = w >= h * 1.5f
+    /** The cover's share of the room and the graph's; what is left is the gap between them. */
+    fun shares(beside: Boolean): Pair<Float, Float> = if (beside) .36f to .62f else .44f to .54f
 }
 
-/** [LiveGraph], with the breathing cover behind it while that is switched on. */
+/** [LiveGraph], with the breathing cover over or beside it while that is switched on. */
 @Composable
 internal fun CoveredGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, height: Dp, accent: Color, tone: Color, ground: Color) {
-    Box {
-        if (VizCover.behind(mode, VizCover.on(LocalApp.current.prefs)))
-            Box(Modifier.alpha(VizCover.BEHIND)) { LiveGraph("breathe", analysis, playing, height, accent, tone, ground, drive = false) }
-        LiveGraph(mode, analysis, playing, height, accent, tone, ground)
+    if (!VizCover.behind(mode, VizCover.on(LocalApp.current.prefs))) { LiveGraph(mode, analysis, playing, height, accent, tone, ground); return }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
+        val beside = VizCover.beside(maxWidth.value, height.value); val (c, g) = VizCover.shares(beside)
+        val ch = if (beside) height else height * c; val gh = if (beside) height else height * g
+        Box(Modifier.align(Alignment.TopStart).fillMaxWidth(if (beside) c else 1f).height(ch)) { LiveGraph("breathe", analysis, playing, ch, accent, tone, ground, drive = false) }
+        Box(Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (beside) g else 1f).height(gh)) { LiveGraph(mode, analysis, playing, gh, accent, tone, ground) }
     }
 }
 
@@ -70,7 +76,7 @@ internal fun VizCoverRow(analysis: LiveAnalysis, playing: Boolean, accent: Color
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).alpha(if (on) 1f else .45f)) { LiveGraph("breathe", analysis, playing && on, 44.dp, accent, tone, ground, small = true) }
             Column(Modifier.weight(1f).clearAndSetSemantics { }) {
                 KitTxt("Breathing cover", KitStyle.SMALL, ipod = 14f, color = ink, weight = FontWeight.SemiBold, maxLines = 2)
-                KitTxt("Behind the open one", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
+                KitTxt("With the open one", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
             }
             Switch(on, accent = accent)
         }

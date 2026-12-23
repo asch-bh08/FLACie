@@ -32,6 +32,11 @@ class VizCoverTest {
         assertTrue(all.none { VizCover.behind(it, false) })
     }
 
+    @Test fun theCoverAndTheGraphNeverShareRoom() {
+        for (beside in listOf(true, false)) { val (c, g) = VizCover.shares(beside); assertTrue(c + g < 1f); assertTrue(c > .3f && g > .5f) }
+        assertFalse(VizCover.beside(390f, 420f)); assertTrue(VizCover.beside(800f, 300f))
+    }
+
     @Test fun aPageSavedOnTheOldBreathingCoverOpensTheWall() {
         assertNull(VizCover.opened("breathe")); assertEquals("ribbons", VizCover.opened("ribbons"))
         assertFalse(infoGraphs(0, 2).any { it.first == "breathe" })

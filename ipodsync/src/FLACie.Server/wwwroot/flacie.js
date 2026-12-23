@@ -1123,17 +1123,19 @@ window.flacie = (() => {
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     vizStep(vizF); views[vizStyle]?.(vizF);
-    // the breathing cover behind it (4d6), on its own canvas with its own memory; soft and dimmed there, so it needs no more than 1.25 pixels a point
+    // the breathing cover over or beside it (4d6), on its own canvas with its own memory and size: the graph is never drawn across it
     const back = document.getElementById("viz-behind");
     if (back && views.breathe) {
-      const s = Math.min(dpr, 1.25), bw = Math.round(vizBox[0] * s), bh = Math.round(vizBox[1] * s), mine = vs;
+      if (backCv !== back || nowMs - backAt > 100) { backBox = [back.clientWidth, back.clientHeight]; backAt = nowMs; }
+      const s = Math.min(window.devicePixelRatio || 1, 2), bw = Math.round(backBox[0] * s), bh = Math.round(backBox[1] * s), mine = vs;
+      if (!bw || !bh) return;
       if (back.width !== bw || back.height !== bh) { back.width = bw; back.height = bh; backMem = {}; }
       if (backCv !== back) { backCv = back; backF.g = back.getContext("2d"); }
       backF.w = bw; backF.h = bh; backF.dpr = s; backF.ts = ts; backF.playing = vizF.playing; backF.c = vizCol;
       vs = backMem; vizStep(backF); views.breathe(backF); vs = mine;
     }
   };
-  let backCv = null, backMem = {};
+  let backCv = null, backMem = {}, backBox = [0, 0], backAt = 0;
   const backF = {};
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----

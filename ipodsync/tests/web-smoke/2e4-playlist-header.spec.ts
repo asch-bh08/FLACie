@@ -57,6 +57,8 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
       expect(t.y).toBeGreaterThanOrEqual(a.y - 1); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);
       if (w < 760) { expect(play.y).toBeGreaterThanOrEqual(a.y + a.height); expect(play.x).toBeGreaterThan(more.x + more.width); expect(play.x + play.width).toBeGreaterThan(w - 24); }
       else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + 1); }
+      expect(play.width).toBeGreaterThan(w <= 340 ? 100 : w < 760 ? 150 : 180);   // a long Play with its word, where the room was empty (4a6, 23 Dec)
+      expect(await page.locator(`${head} .pb-word`).evaluate((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline')).toBe(true);
       expect(Math.abs(play.y + play.height / 2 - more.y - more.height / 2)).toBeLessThanOrEqual(1);   // one row
       expect(list.y).toBeLessThan(w < 760 ? 300 : w >= 1100 ? 326 : 310);   // the first song on the top third of a phone; a wide PC window's cover is 16 px bigger (4d3)
       await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once

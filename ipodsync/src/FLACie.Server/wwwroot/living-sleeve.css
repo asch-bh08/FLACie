@@ -1601,7 +1601,15 @@ body.np-open .dj-bar { display: none; }
 .viz-wall .viz-cover .switch::after { box-shadow: 0 1px 3px #0006; }
 .viz-wall .viz-cover input:checked ~ .switch { background: var(--np-accent, var(--accent)); }
 #viz-behind { display: none; }
-:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: .42; pointer-events: none; }
+:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { display: block; position: absolute; inset: 0 0 auto; width: 100%; height: 44%; pointer-events: none; }
+/* the cover has a place of its own (23 Dec, 4d6: a graph is never drawn over the album art): over the graph, or beside it where the room is wide. The phone's
+   is the same (VizCover.kt place) */
+:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph:has(> #viz-behind) { container-type: size; }
+:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 46% 0 0; height: 54% !important; }
+@container (min-aspect-ratio: 3/2) {
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { inset: 0 auto 0 0; width: 36%; height: 100%; }
+  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 0 0 0 38%; width: 62%; height: 100% !important; }
+}
 .viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
 .viz-tile.rate .viz-name { padding: 0; }
 .viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }

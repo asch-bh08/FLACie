@@ -24,6 +24,11 @@
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at the wall and the open Ribbons, before and after; pictures sent",
    "phone": "looked at both phone pictures, usual size; web looked at earlier; both pairs sent"
+  },
+  {
+   "name": "The visualiser is never drawn over the album art (23 Dec), and the phone looks as good as the web",
+   "web": null,
+   "phone": null
   }
  ]
 }

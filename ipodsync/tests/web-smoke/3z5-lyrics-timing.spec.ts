@@ -93,7 +93,7 @@ test('lyrics put right by ear take the old nudge back, and an old answer is hear
   forget();
   try {
     page.setDefaultTimeout(15_000);
-    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard = this; return op.call(this); }; });
+    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard ??= this; return op.call(this); }; });
     await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
     const open = async () => {
       await page.goto('/artist/Echo%20Harbour');

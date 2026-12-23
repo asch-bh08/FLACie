@@ -48,28 +48,34 @@ let u = await dumpSure();
 const bar = hideBtn(u);
 check('the bar shows', !!bar);
 if (!bar) done();
-tapAt(300, bar.cy); await sleep(2500);
-u = await dumpSure();
+// the emulator's screen reader finds little or nothing while a song plays: paused with its key, not by a button that has to be read first (23 Dec, 3z5)
+const pause = async () => { for (let i = 0; i < 4 && mediaSession().state === 3; i++) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } };
+if (process.argv.includes('--timing')) await pause();
+// a slow emulator: the page is waited for, and the bar pressed again if that press was lost
+for (let i = 0; i < 3; i++) { tapAt(300, bar.cy); u = await waitUi(isNp, 12000, 700); if (u) break; }
+u ??= await dumpSure();
 check('Now Playing opens', isNp(u));
 // --fold: turn the screen into an open fold once Now Playing is up (signing in at fold size needs other taps)
 if (process.argv.includes('--fold')) { sh('wm size 1840x2208'); process.on('exit', () => { try { sh('wm size reset'); } catch { } }); await sleep(3000); }
 const tab = (name) => (dump() || []).find((x) => label(x) === name);
-let l = tab('Lyrics'); if (l) tapNode(l);
 // the test songs move on every few seconds: shoot as soon as the lines are there, then pause so Song info holds still
 const sung = (n) => n.some((x) => /city lights|heartbeat|almost home|night begin|good as this|never let it go/i.test(label(x)));
-u = await waitUi(sung, 20000, 300);
+for (let i = 0; i < 3; i++) { const l = tab('Lyrics'); if (l) tapNode(l); u = await waitUi(sung, 12000, 300); if (u) break; }
 shot(path.join(SHOTS, '1-lyrics.png'));
 check('lyrics show', !!u && sung(u), (u ?? []).map(label).filter(Boolean).slice(0, 8).join(' | '));
 // --words (3t1): the account's FLACie Web says when each word is sung; a line half sung is shot while the song plays (a tap on the line starts it again)
 if (process.argv.includes('--words')) {
-  await sleep(5000);
+  await sleep(5000); let shots = 0;
   for (const [n, re] of [['words', /^Nothing ever felt/], ['whole', /^Sing it loud/]]) {
-    const at = (await waitUi((x) => x.some((e) => re.test(label(e))), 25000, 400) ?? []).find((x) => re.test(label(x)));   // (the words move on while it plays: waited for, not looked for once) if (!at) { check(`the line to tap (${n})`, false); continue; }
-    tapNode(at); await sleep(700); shot(path.join(SHOTS, `1w-${n}.png`));
+    await pause(); let at = null;
+    for (let i = 0; i < 6 && !at; i++) { at = (await dumpSure()).find((x) => re.test(label(x))); if (!at) { sh('input swipe 540 1000 540 700 300'); await sleep(900); } }
+    if (!at) { check(`the line to tap (${n})`, false, ((dump()) || []).map(label).filter(Boolean).slice(0, 12).join(' | ')); continue; }
+    tapNode(at); if (mediaSession().state !== 3) key('KEYCODE_MEDIA_PLAY');
+    await sleep(700); shot(path.join(SHOTS, `1w-${n}.png`)); shots++;
   }
-  check('word times: shot', true);
+  check('word times: shot', shots === 2);
 }
-{ const p = (dump() || []).find((x) => label(x) === 'Pause'); if (p) tapNode(p); await sleep(800); }
+await pause();
 await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
 // --timing (3z5): Lyrics early and Lyrics late stay where they are while the words scroll, 0.1 s a press, held they go on; at four sizes (--only fold,small: those), then the walk ends
 if (process.argv.includes('--timing')) {
@@ -97,7 +103,7 @@ if (process.argv.includes('--timing')) {
     if (!n) { check(`${name}: the timing buttons are there`, false, (dump() || []).map(label).filter(Boolean).slice(0, 14).join(' | ')); shot(path.join(SHOTS, `t-${name}-none.png`)); continue; }
     { const r = btn(n, 'Reset'); if (r) { tapNode(r); await sleep(700); n = await dumpSure(); } }
     const early = btn(n, 'Lyrics early'), late = btn(n, 'Lyrics late'), words = n.filter((x) => sung([x]));
-    check(`${name}: both buttons on the screen, words above them`, !!late && early.cy < h && late.cx < w && words.some((x) => x.cy < early.cy), `${words.length} lines`);
+    check(`${name}: both buttons on the screen, words above them`, !!late && early.cy < h && late.cx < w && words.some((x) => x.cy < early.cy), `${words.length} lines, late ${late ? 'there' : 'missing'}: ${n.map(label).filter(Boolean).slice(0, 12).join(' | ')}`);
     if (!late) { shot(path.join(SHOTS, `t-${name}-none.png`)); continue; }
     const ys = [];
     for (const d of [-1, -1, 1, 1]) { const y = early.cy - Math.round(h * 0.12); sh(`input swipe ${early.cx} ${d < 0 ? y : y - Math.round(h * 0.18)} ${early.cx} ${d < 0 ? y - Math.round(h * 0.18) : y} 250`); await sleep(500); ys.push(btn(await dumpSure(), 'Lyrics early')?.cy); }

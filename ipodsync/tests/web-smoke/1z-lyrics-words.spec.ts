@@ -30,7 +30,7 @@ async function open(page: Page, song: string) {
 for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) test(`words fill as they are sung (${size.width} wide)`, async ({ page }) => {
   test.setTimeout(90_000);
   // a test song lasts 3 s: it goes round, so the lyrics stay this song's
-  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard = this; return op.call(this); }; });
+  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; (window as any).heard ??= this; return op.call(this); }; });
   page.setDefaultTimeout(15_000);
   await page.setViewportSize(size); await signIn(page);
   await open(page, 'Static 38');

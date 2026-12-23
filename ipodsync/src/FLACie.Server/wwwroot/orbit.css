@@ -1375,7 +1375,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (max-width: 760px) { .htri-acts.under { display: none; } }
 @media (min-width: 1340px) { .home-hero > .home-tri { column-gap: clamp(36px, 3.4vw, 72px); } }
 /* a small laptop: three even columns, and the name gets the room of the time */
-@media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; } }
+@media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; }
+  .htri-acts.under { gap: 2px; } .htri-acts.under .ocap-act > svg { padding: 13px; } .htri-acts.under .ocap-act.primary { flex-basis: 60px; } .htri-acts.under .ocap-act.primary > svg { padding: 16px; } }   /* (six of them in 300 px) */
 .htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }

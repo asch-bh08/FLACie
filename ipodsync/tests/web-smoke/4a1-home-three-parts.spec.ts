@@ -112,7 +112,7 @@ test('4e8: the buttons under the half circle do what they say, for a pick and fo
   await page.goto('/playlist/tw1'); await page.locator('.tracks .track-main').first().click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   await page.goto('/'); await setupDone(page);
   const under = page.locator('.htri-dial .htri-acts'), title = page.locator('.htri-title');
-  if (await under.locator('.htri-back-now').count()) await under.locator('.htri-back-now').click();
+  await under.locator('.htri-back-now').click({ timeout: 8000 }).catch(() => { });   // (the half circle may have taken the middle by itself, a moment after the page opens)
   await expect(under.locator(':scope > *')).toHaveText(['Shuffle', 'Previous', /^(Pause|Play)$/, 'Next', 'Open player']);
   const was = await title.innerText(); await under.getByRole('button', { name: 'Next' }).click(); await expect(title).not.toHaveText(was, { timeout: 10_000 });
   // a random pick plays next: the first of what comes after the song that is on

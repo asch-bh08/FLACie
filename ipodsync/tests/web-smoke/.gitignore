@@ -4,6 +4,7 @@ playwright-report/
 .data-smoke/
 .data-smoke-*/
 .pub-smoke/
+.pub-smoke-2/
 .pub-real/
 .data-real/
 .pub-shots/

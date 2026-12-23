@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "A long Play on album, playlist and artist pages, in the room that was empty",
-   "web": null,
+   "web": "1z-page-buttons and 2e4 header specs; full run 51393731937 green; the redesign of this top goes on as 4e9",
    "phone": null
   },
   {
    "name": "Shuffle, share and more keep their small faint boxes",
-   "web": null,
+   "web": "1z-page-buttons; full run 51393731937 green",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "2e4 header specs on phone and PC widths; full run 51393731937 green",
    "phone": null
   },
   {

@@ -11,12 +11,11 @@ class PageKindTest {
     @Test fun anArtistSaysSo() = assertEquals("Artist", PageKind.label(DetailKind.ARTIST, 0))
 }
 
-/** Liked songs' cover is the heart, as the web's .liked-cover (3m0). */
+/** Liked songs' cover is the heart, as the web's .liked-cover (3m0): both tops of the page draw LikedHeart, which has the heart on it (its own file since 4e0). */
 class LikedHeartCoverTest {
     @Test fun likedSongsHasTheHeartCover() {
-        fun src(f: String) = java.io.File("src/main/java/com/ipodemu/player/$f.kt").readText()
-        // both tops of the page (4e9): the one heart, drawn in one place
-        org.junit.Assert.assertTrue(Regex("kind == \"Liked songs\"\\).*LikedHeart\\(").findAll(src("PlayerUi")).count() >= 2)
-        org.junit.Assert.assertTrue("GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f)" in src("FullPageUi"))
+        val dir = "src/main/java/com/ipodemu/player"; val page = java.io.File("$dir/PlayerUi.kt").readText(); val heart = java.io.File("$dir/FullPageUi.kt").readText().substringAfter("fun LikedHeart(", "").take(700)
+        org.junit.Assert.assertTrue("the wide top", Regex("""else if \(kind == "Liked songs"\) Box\(.*LikedHeart\(""").containsMatchIn(page)); org.junit.Assert.assertTrue("the narrow top", "if (kind == \"Liked songs\") LikedHeart(" in page)
+        org.junit.Assert.assertTrue("the heart itself", "GlyphIcon(Glyph.HEART_FILLED" in heart)
     }
 }

@@ -217,6 +217,9 @@ public class IpodMenusTests
         p.ChooseModel("nano2"); p.Color = 1;
         var ap = IpodMenus.Appearance(p); Assert.Equal(["Nano (2nd gen)", "Blue", "Device", "Title"], ap.Select(r => r.Value!).ToArray());
         Assert.Equal(["Medium", "Low", "Off", "Medium"], IpodMenus.Controls(p).Select(r => r.Value!).ToArray());
+        // a timer set in the app shows on the step long enough for it; the end of a song or an album has a row of its own (3t9)
+        Assert.Equal([0, 1, 1, 2, 3, 5, 5], new[] { 0, 1, 15, 20, 45, 120, 500 }.Select(IpodPrefs.SleepStep).ToArray());
+        Assert.Equal("End of Song", IpodMenus.Sleep(IpodPrefs.SleepSong).Single(r => r.Checked == true).Label); Assert.Equal("30 Minutes", IpodMenus.Sleep(30).Single(r => r.Checked == true).Label);
         var pb = IpodMenus.PlaybackPage(new IpodPlayback(true, 2, 1.25, 30, 4, true, 10, 2, "1.0"), p);
         Assert.Equal(["Songs", "One", "1.25x", "On", "4 s", "Off", "30 min"], pb.Select(r => r.Value!).ToArray());
         Assert.Equal(["Off", "Off", "1x", "Off", "Off", "Off", "Off"], IpodMenus.PlaybackPage(new IpodPlayback(false, 0, 1, 0, 0, false, 0, 0, ""), p).Select(r => r.Value!).ToArray());

@@ -77,24 +77,24 @@ test('a menu that is still opening already takes a press', async ({ page }) => {
 test('a menu closed while it still opens turns back from where it is', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await album(page);
-  let before = 1, after: number[] = [];
-  // the copy that folds up lives a quarter of a second: on a busy PC a single late frame can swallow it whole, then the menu is opened once more
-  for (let go = 0; go < 4 && after.length < 2; go++) {
-  await expect(page.locator('.song-sheet')).toHaveCount(0);
-  // Escape about 90 ms after it came; its size is read each frame, as drawn, from the last one before it closed to the end
-  await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = []; w.__done = false;
+  // Escape as soon as it is seen growing (on a busy PC that starts late); its size is read each frame, as drawn, from the last one before it closed to the end
+  // (the way back takes less than a tenth of a second, which a busy PC draws no frame of: it is stopped the moment it is there and read at three points)
+  await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = [];
+    new MutationObserver((_, o) => { const g = document.querySelector('.song-sheet.m-ghost'); if (!g) return; o.disconnect();
+      const a = g.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap'); w.__rate = a?.playbackRate ?? 0; if (!a) return;
+      const at = Number(a.currentTime); a.pause(); for (const part of [1, .5, 0]) { a.currentTime = at * part; const s = getComputedStyle(g).scale; w.__after.push(s === 'none' ? 1 : parseFloat(s)); }
+      a.currentTime = at; a.play(); }).observe(document.body, { childList: true, subtree: true });
     new MutationObserver((_, o) => { const m = document.querySelector('.song-sheet:not(.m-ghost)'); if (!m) return; o.disconnect();
       let sent = false; const t0 = performance.now(), size = (e: Element) => { const s = getComputedStyle(e).scale; return s === 'none' ? 1 : parseFloat(s); };
-      const step = () => { const now = document.querySelector('.song-sheet:not(.m-ghost)'), ghost = document.querySelector('.song-sheet.m-ghost');
-        if (now) w.__before = size(now); else if (ghost) w.__after.push(size(ghost));
-        if (!sent && performance.now() - t0 > 90) { sent = true; w.__sentAt = now && size(now); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+      const step = () => { const now = document.querySelector('.song-sheet:not(.m-ghost)');
+        if (now) w.__before = size(now);
+        if (!sent && now && size(now) > .2) { sent = true; w.__sentAt = now && size(now); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
         if (performance.now() - t0 < 1500) requestAnimationFrame(step); else w.__done = true; };
       step(); }).observe(document.body, { childList: true, subtree: true }); });
   await page.locator('.tracks button[aria-label^="More for"]').first().click();
   await page.waitForFunction(() => (window as any).__done);
-  ({ before, after } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[] })));
-  }
-  expect(before, 'it was still growing').toBeLessThan(.999); expect(after.length).toBeGreaterThan(1);
+  const { before, after, rate } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[], rate: (window as any).__rate as number }));
+  expect(before, 'it was still growing').toBeLessThan(.999); expect(rate, 'it runs back').toBeLessThan(0); expect(after.length).toBe(3);
   expect(Math.max(...after), 'never bigger than it had got').toBeLessThan(before + .06);
   expect(after.at(-1)!, 'and small again at the end').toBeLessThan(after[0]);
   await expect(page.locator('.song-sheet')).toHaveCount(0);
@@ -113,7 +113,7 @@ test('a menu that opens under the mouse, and each of its rows opened: nothing ru
   });
   expect(grown.small, 'the menu was still small when the mouse met the row').toBeLessThan(.2); expect(grown.scale).toBeGreaterThan(1); expect(grown.scale).toBeLessThan(1.02); expect(grown.over).toBeLessThanOrEqual(1);
   // the song menu since 4d7: More for this song opens the rest, and what opens from there lies in the place of it or beside it
-  // (a panel that cuts nothing off is no edge: in a narrow window they are one sheet, and the row under the mouse swells 2.5 px into the sheet's own 12 px)
+  // (on a narrow screen the panels cut nothing: the sheet around them has the room a row under the mouse swells into, and is the one measured)
   const wide = () => m.evaluate((e) => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll<HTMLElement>('.sm-p')].filter((p) => getComputedStyle(p).overflowX !== 'visible').map((p) => p.scrollWidth - p.clientWidth)));
   const more = m.locator('.sm-last'); await more.click(); await expect.poll(wide, { message: 'More opened' }).toBeLessThanOrEqual(1);
   const names = await m.locator('.sm-more [aria-expanded]').allInnerTexts(); expect(names.length).toBeGreaterThan(2);

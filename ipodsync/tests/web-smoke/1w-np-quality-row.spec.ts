@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+// songs of 45 s: with the usual 3 s ones a busy PC measured while the next song had no quality yet (23 Dec)
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+test.beforeAll(async () => { await fetch(`${MOCK}/__tunes?on=1`); });
+test.afterAll(async () => { await fetch(`${MOCK}/__tunes?on=0`); });
+
 // 3t2 (21 Dec): on Now Playing the artist has a line of its own; the quality is one chip with the sound-wave mark under it, and no source word
 test('the artist has its own line, the quality its own chip under it', async ({ page }) => {
   test.setTimeout(120_000);
@@ -40,5 +45,7 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
     expect(chip.x + chip.width, `${at}: on the screen`).toBeLessThanOrEqual(width);
     if (heart && chip.y < heart.y + heart.height && heart.y < chip.y + chip.height) expect(chip.x + chip.width, `${at}: clear of the heart`).toBeLessThanOrEqual(heart.x + 1);
     expect(await chips.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${at}: whole`).toBe(true);
+    // and still whole where letters are drawn a little wider (this computer's are the narrowest): 3 % more
+    expect(await chips.evaluate((e) => { const f = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${f * 1.03}px`; const ok = e.scrollWidth <= e.clientWidth + 1; e.style.fontSize = ''; return ok; }), `${at}: whole with wider letters`).toBe(true);
   }
 });

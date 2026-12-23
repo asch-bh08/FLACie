@@ -57,7 +57,7 @@ try {
   check('the page wears FLACie\'s own letters', /Archivo/.test(await page.getByTestId('ipod-gear').evaluate((e) => getComputedStyle(e).fontFamily)));
   await page.getByTestId('ipod-keys').focus();
   if (!await page.getByTestId('ipod-np').count()) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200); await page.keyboard.press('Enter'); await page.waitForTimeout(800); }
-  const ly = page.getByTestId('ipod-lyrics'); for (let i = 0; i < 4 && !await ly.count(); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(700); }
+  const ly = page.getByTestId('ipod-lyrics'); for (let i = 0; i < 9 && !await ly.count(); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(700); }
   check('the lyrics are the app\'s own', await ly.count() > 0 && /the app's line/.test(await ly.textContent()), (await page.evaluate(() => window.__asked)).filter((x) => /lyrics|fetch/.test(x)).slice(0, 4).join('; '));
   await S('lyrics');
   // what is set on an iPod is the app's own, both ways (3t9): the stars, the EQ, the sleep timer, the last played songs, On-The-Go
@@ -77,7 +77,7 @@ try {
   await home(); await open('Extras', 'Sleep Timer', '30 Minutes'); await page.waitForTimeout(700); check('the sleep timer set on the iPod is the app\'s', (await asked(/^sleep /)).join() === 'sleep 30', (await asked(/^sleep /)).join());
   await page.evaluate(() => { window.__sleep = ['off', 0]; }); await page.waitForTimeout(900); check('switched off in the app it is off on the iPod', await ticked() === 'Off' && (await asked(/^sleep /)).length === 1, await ticked());
   await home(); const lists = page.getByTestId('ipod-row'); if (!await lists.filter({ hasText: /^Playlists/ }).count()) await open('Music'); await open('Playlists', 'Recently played');
-  check('the last played songs are the app\'s', /^Song 9/.test((await lists.first().textContent()).trim()), (await lists.allTextContents()).slice(0, 3).join(' | ')); await S('played');
+  check('the last played songs are the app\'s', /^Song 9/.test((await lists.filter({ hasNotText: /^\s*Shuffle/ }).first().textContent()).trim()), (await lists.allTextContents()).slice(0, 3).join(' | ')); await S('played'); await toRow('Song 9');
   { const b = await page.getByTestId('ipod-center').boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(1200); await page.mouse.up(); await page.waitForTimeout(500); }
   if (await lists.filter({ hasText: /^Add to On-The-Go/ }).count()) await open('Add to On-The-Go'); check('a song held on the iPod goes on the app\'s On-The-Go list', (await asked(/^onthego /)).join() === 'onthego /s/9', (await asked(/^onthego /)).join());
   await page.getByTestId('ipod-gear').click(); await page.waitForTimeout(1200); await S('panel');

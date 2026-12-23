@@ -1266,7 +1266,14 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-col .track .pills, .htri-col .track .k-plus { display: none; }
 .htri-col .track-main { gap: 10px; }
 /* the songs that fit; Show all beside the heading opens the rest in the page (flacie.js marks them, 4a1) */
-.htri-sel > ol.tracks > [data-over] { display: none; }
+.htri-sel ol.tracks > [data-over] { display: none; }
+/* songs that go with a short pick, down to the line the picks end on (4f0) */
+.htri-rest { display: none; }
+@media (min-width: 761px) {
+  .home-tri[data-rest]:not(.whole) .htri-rest { display: block; }
+  .home-tri[data-rest]:not(.whole) .htri-sel > ol.tracks { flex: none; }
+  .htri-rest .htri-list-head { display: flex; align-items: center; height: 44px; margin: 0; }
+}
 .htri-list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: -10px; }
 .htri-list-bar .htri-list-head { margin: 0; }
 .htri-none { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
@@ -1342,7 +1349,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .home-cover::before { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--hold); mix-blend-mode: darken; }
 :root[data-theme="light"] .home-cover { --hold: #a6a6a6; }
 :root[data-theme="light"] .home-cover::before { mix-blend-mode: lighten; }
-.home-cover ~ .home-hero :is(.htri-kind, .htri-all) { color: color-mix(in srgb, var(--accent-text, var(--accent)) 55%, var(--ink)); }
+.home-cover ~ .home-hero :is(.htri-kind, .htri-all) { color: color-mix(in srgb, var(--accent-text, var(--accent)) 38%, var(--ink)); }   /* (on a yellow cover the glow behind it drifts between 4.1 and 4.7 to 1 with more of the accent) */
 @keyframes home-cover-in { from { opacity: 0; } }
 @keyframes home-cover-out { to { opacity: 0; } }
 .home-cover::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }

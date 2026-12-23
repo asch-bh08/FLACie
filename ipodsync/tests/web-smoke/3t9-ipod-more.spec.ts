@@ -34,7 +34,7 @@ for (const model of ['ipod4', 'classic6', 'nano4']) {
     await expect(page.getByTestId('ipod-letter')).toHaveCount(0, { timeout: 5000 });
     // Now Playing: volume, place, stars, lyrics, and round again
     await press(page, 'Enter'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1200);
-    const ly = page.getByTestId('ipod-lyrics'); for (let i = 0; i < 5 && !(await ly.count()); i++) await press(page, 'Enter');
+    const ly = page.getByTestId('ipod-lyrics'); await expect(async () => { if (!(await ly.count())) await press(page, 'Enter'); expect(await ly.count()).toBe(1); }).toPass({ timeout: 40_000 });   // (round again until the words have come: on a busy computer five presses were over before that)
     await expect(ly).toContainText('mock lyric');
     const b = (await ly.boundingBox())!, l = (await page.getByTestId('ipod-lcd').boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(l.x - 1); expect(b.x + b.width).toBeLessThanOrEqual(l.x + l.width + 1); expect(b.y + b.height).toBeLessThanOrEqual(l.y + l.height + 1);

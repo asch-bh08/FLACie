@@ -41,7 +41,7 @@ test('computer: only Lyrics moves; the other pages have no glows at all, and the
   for (const name of ['Up next', 'Info']) { await tab(page, name); await expect(fields, name).toBeHidden(); expect(await moving(page), name).toBe(0); }
   await tab(page, 'Lyrics'); await expect(fields).toBeVisible(); await expect.poll(() => moving(page)).toBeGreaterThan(0);
   await tab(page, 'Visualisers'); await expect(fields).toBeVisible();
-  // (the glows are in sight already from Lyrics, so being visible does not say the page has changed: they were read a moment too early on a busy machine, 23 Dec)
+  // (they were in sight on Lyrics too, so seeing them does not say the tab has changed yet: asked until they stand still)
   await expect.poll(() => fields.locator('.ls-aura i').evaluateAll((l) => l.map((i) => getComputedStyle(i).animationPlayState))).toEqual(Array(6).fill('paused'));
   await tab(page, 'Up next'); await expect(fields).toBeHidden(); expect(await moving(page)).toBe(0);
 });

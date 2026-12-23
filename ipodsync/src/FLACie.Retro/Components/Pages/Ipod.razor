@@ -615,7 +615,7 @@ else
         if (!(desk || retro || showNow || model.Touch) || Player.Current is not { } t || t.Path == deskLyricsFor) return;
         deskLyricsFor = t.Path; deskLyrics = null;
         Lyrics? got = null;
-        try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception) { }
+        try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception e) { Console.WriteLine("FLACie retro lyrics: " + e.Message); }
         if (!timingHooked) { timingHooked = true; deskTiming = Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming; if (deskTiming is not null) deskTiming.Done += DeskTimed; }
         got = deskTiming.Shown(Session, t, got, LyricsSvc.Nudge(t));
         if (DeskLyrics.Accept(t.Path, Player.Current?.Path)) { deskLyrics = got; await InvokeAsync(StateHasChanged); }
@@ -1024,7 +1024,7 @@ else
         if (id.StartsWith("tgl:menu:")) { var name = id[9..]; if (!prefs.HiddenMenu.Remove(name)) prefs.HiddenMenu.Add(name); Save(); RefreshLevel(); RefreshRoot(); return; }
         if (id.StartsWith("set:model:")) { ChooseModel(id[10..]); return; }
         if (id.StartsWith("set:color:")) { prefs.Color = int.Parse(id.AsSpan(10)); Save(); RefreshColorLevel(); return; }
-        if (id.StartsWith("set:sleep:")) { await IpodActions.SleepAsync(int.Parse(id.AsSpan(10)), prefs, Player); RefreshLevel(); return; }
+        if (id.StartsWith("set:sleep:")) { await IpodActions.SleepAsync(int.Parse(id.AsSpan(10)), Player); RefreshLevel(); return; }
         if (id.StartsWith("set:eq:")) { await SetEq(SceneEq.Presets[int.Parse(id.AsSpan(7))].Bands); return; }
         if (id.StartsWith("m:group:")) { var g = id[8..]; Open(IpodMenus.GroupTitle(g), IpodMenus.Models(g, prefs.Model), IpodKind.Settings, "m:models"); return; }
         if (IpodContent.Level(id, Lib, PlaylistGroups) is { } lv) { Open(lv.Title, lv.Rows, lv.Kind, id, lv.Tracks, lv.Groups); return; }
@@ -1145,8 +1145,11 @@ else
     // in the Android app the song already playing arrives a moment after the page opens: the main menu gains "Now Playing" then, and an iPod
     // nobody has touched yet opens on it, once, as one picked up mid-song
     bool hadSong, touched, autoOpened;
+    (SleepMode, int) sleepShown;
     void SongArrived()
     {
+        // the sleep timer ran out, or was set in the app: the list on the screen shows it (its tick stayed where it was, 23 Dec, 3t9)
+        if (sleepShown != (Player.SleepMode, Player.SleepSetMinutes)) { sleepShown = (Player.SleepMode, Player.SleepSetMinutes); _ = InvokeAsync(() => { RefreshLevel(); StateHasChanged(); }); }
         var has = Player.Current is not null;
         if (has == hadSong) return;
         hadSong = has;

@@ -34,7 +34,7 @@ public sealed class Jam : IPlayInterceptor
     /// <summary>A short message for the user ("Sam joined the Jam").</summary>
     public event Action<string>? Notice;
 
-    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; connect.HostTaken += MoveTo; }
+    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; connect.HostTaken += MoveTo; connect.Linked += BackInJam; }
 
     JellyfinAccount Account => connect.User.Jellyfin!;
     long ServerNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Interlocked.Read(ref offsetMs);
@@ -88,6 +88,13 @@ public sealed class Jam : IPlayInterceptor
         command?.Cancel();
         lock (gate) playlist = [];   // (nothing is loaded on the new page yet)
         _ = Task.Run(async () => { if (!old.Away) try { await old.PauseAsync(); } catch (Exception) { } await JoinAsync(new JamGroup(id, GroupName, People)); });
+    }
+
+    /// <summary>The line to Jellyfin broke and is back: what the group did meanwhile (a pause, another song) was not heard. Joining the group one is already in
+    /// makes Jellyfin tell its queue and place again (22 Dec, 3h2); a Jam that ended meanwhile says so.</summary>
+    void BackInJam()
+    {
+        if (GroupId is { } id && joinedHost is not null) _ = JoinAsync(new JamGroup(id, GroupName, People));
     }
 
     void Left()

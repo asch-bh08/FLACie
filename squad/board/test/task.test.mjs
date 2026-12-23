@@ -29,3 +29,7 @@ test('empty words are no proof', () => {
   assert.equal(go('task.mjs', 'tick', '3x1', '1', 'phone', 'none: hovering needs a mouse').status, 0);
   fs.rmSync(d, { recursive: true, force: true });
 });
+test('the fast lane: two checks at the end, at most five parts, and still nothing done while a side is open', () => {
+  const { d, go } = world(); assert.match(go('task.mjs', 'start', '3x1', '--small', 'The row').stdout, /3x1: web 0 of 3/); assert.match(go('done.mjs', '3x1', 'live').stderr, /NOT DONE, 6 open/);
+  assert.equal(go('task.mjs', 'start', '3x2', '--small', 'a', 'b', 'c', 'd', 'e', 'f').status, 1); assert.equal(go('task.mjs', 'start', '3x3', '--small').status, 1); fs.rmSync(d, { recursive: true, force: true });
+});

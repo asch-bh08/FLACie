@@ -46,7 +46,8 @@ export function picks({ api, act, toast, covered }) {
       const more = btn('pencil', 'Add a note', () => { note.hidden = !note.hidden; if (!note.hidden) note.focus(); }, 'quiet');
       const pic = el('button', { type: 'button', className: 'shot', 'aria-label': `See ${o.key} in full size`, onclick: (e) => open(n, e.currentTarget) }, o.mock ? thumb({ id: o.mock, part: o.part, title: o.name }) : el('div', { className: 'thumb none' }, el('b', {}, o.key), el('small', {}, o.soon ? 'The picture is on its way' : 'No picture')));
       const tags = [p.recommend === o.key && el('span', { className: 'rec' }, 'Recommended'), on && el('span', { className: 'mine' }, icon('check'), 'Your pick')].filter(Boolean);
-      return el('div', { className: `opt ${on ? 'on' : ''}` }, pic, el('div', { className: 'owords' }, tags.length > 0 && el('div', { className: 'tags' }, ...tags), el('h3', {}, el('span', {}, o.key), o.name), o.what && el('p', {}, o.what)), el('div', { className: 'okeys' }, btn('check', on ? 'Picked' : 'Pick this', () => choose(p, o.key), on ? '' : 'main'), more), note);
+      return el('div', { className: `opt ${on ? 'on' : ''}` }, pic, el('div', { className: 'owords' }, tags.length > 0 && el('div', { className: 'tags' }, ...tags), el('h3', {}, el('span', {}, o.key), o.name), o.what && !o.mock && el('p', {}, o.what)), // the labels and arrows are on the picture
+        el('div', { className: 'okeys' }, btn('check', on ? 'Picked' : 'Pick this', () => choose(p, o.key), on ? '' : 'main'), more), note);
     }));
     const slide = (d) => row.scrollBy({ left: d * (row.firstChild.offsetWidth + 14), behavior: calm() ? 'auto' : 'smooth' });
     const again = btn('up', 'Send the new note', () => choose(p, p.answer.choice)); again.className = 'btn main again';
@@ -85,7 +86,7 @@ export function picks({ api, act, toast, covered }) {
   }
   const waiting = () => (list ?? []).filter((p) => p.state === 'waiting').length;
   function badge() {
-    const n = waiting(); for (const b of document.querySelectorAll('.badge')) { b.hidden = !n; text(b, String(n)); }
+    const n = waiting(); for (const b of document.querySelectorAll('.badge:not(.rvb)')) { b.hidden = !n; text(b, String(n)); }
     const c = $('#yours'); c.hidden = !n || !!covered?.(); if (n) { title($('h2', c), n === 1 ? 'One thing to pick' : `${n} things to pick`); text($('p', c), list.filter((p) => p.state === 'waiting').slice(0, 3).map((p) => p.title.replace(/[?.!]+$/, '')).join(' \u00b7 ')); }
   }
 
@@ -103,6 +104,6 @@ export function picks({ api, act, toast, covered }) {
   return {
     show(on) { shown = on; if (on) show(); }, change, waiting, badge() { if (list) badge(); },
     take(v) { list = v; for (const p of list) for (const o of p.options) o.part ??= ''; badge(); show(); },
-    clear() { list = null; typed.clear(); for (const c of cards.values()) c.root.remove(); cards.clear(); for (const b of document.querySelectorAll('.badge')) b.hidden = true; $('#yours').hidden = true; },
+    clear() { list = null; typed.clear(); for (const c of cards.values()) c.root.remove(); cards.clear(); for (const b of document.querySelectorAll('.badge:not(.rvb)')) b.hidden = true; $('#yours').hidden = true; },
   };
 }

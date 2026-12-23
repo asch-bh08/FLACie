@@ -98,6 +98,7 @@
   <nav aria-label="Pages">
     <button data-go="home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
     <button data-go="chat" class="ctl"><svg class="ic"><use href="#i-say"/></svg><span>Chat</span></button>
+    <button data-go="review" class="ctl"><svg class="ic"><use href="#i-eye"/></svg><span>Review</span><i class="badge rvb" hidden></i></button>
     <button data-go="picks" class="ctl"><svg class="ic"><use href="#i-check"/></svg><span>Picks</span><i class="badge" hidden></i></button>
     <button data-go="jarvis"><svg class="ic"><use href="#i-dj"/></svg><span>Jarvis</span></button>
     <button data-go="brain"><svg class="ic"><use href="#i-brain"/></svg><span>Brain</span></button>
@@ -114,6 +115,7 @@
     <section id="home" class="pane">
       <ul id="news" aria-label="News from Jarvis" hidden></ul>
       <div id="away" hidden></div>
+      <button id="looks" class="yours looks" type="button" data-go="review" hidden><span class="cap">Before and after</span><h2 class="display"></h2><p></p><svg class="ic"><use href="#i-back"/></svg></button>
       <button id="yours" class="yours" type="button" data-go="picks" hidden><span class="cap">Your picks</span><h2 class="display"></h2><p></p><svg class="ic"><use href="#i-back"/></svg></button>
       <div class="hero"><h2 id="sitrep" class="display"></h2><p id="sitmore" class="soft"></p></div>
       <div class="hkeys">
@@ -122,6 +124,7 @@
         <p id="modehelp" class="soft"></p>
       </div>
       <p id="noacc" class="empty" hidden>None yet. Each account shows up by itself when its PC is on.</p>
+      <div id="stuck" class="ctl" hidden><h2 class="section">Needs <i>attention</i></h2><ul></ul></div>
       <div id="cards"></div>
       <div id="grabs" hidden><h2 class="section">Up for <i>grabs</i></h2><ul></ul></div>
       <div id="asks" class="asks"><div id="heroring"></div><div><h2 class="section">Your <i>asks</i></h2><p id="askline"></p><button class="btn ctl" type="button" data-change><svg class="ic"><use href="#i-add"/></svg>Add or change something</button></div><div id="parts"></div></div>
@@ -134,8 +137,10 @@
         <div id="quick" class="quick"></div>
         <form class="say"></form>
       </div>
+      <div id="heard" class="ctl" hidden><h2 class="section">What you <i>said</i></h2><p class="soft">From here, a chat or a PC. Every account gets all of it.</p><ul></ul></div>
     </section>
 
+    <section id="review" class="pane"></section>
     <section id="picks" class="pane">
       <div class="ptop"><div><h2 id="pcount" class="display"></h2><p id="pmore" class="soft"></p></div><button class="btn" type="button" data-change><svg class="ic"><use href="#i-pencil"/></svg>Change something</button></div>
       <div data-of="waiting"></div>
@@ -223,7 +228,7 @@
       <div id="pics"></div>
     </section>
 
-    <section id="machines" class="pane"><p id="nomach" class="empty">Nothing yet. Each PC shows up here a few seconds after it is on.</p><div id="machs"></div></section>
+    <section id="machines" class="pane"><div id="workon" hidden></div><p id="nomach" class="empty">Nothing yet. Each PC shows up here a few seconds after it is on.</p><div id="machs"></div></section>
 
     <section id="mockups" class="pane"><div class="mhead"><p id="mcount" class="cap"></p><button class="btn" type="button" data-change><svg class="ic"><use href="#i-pencil"/></svg>Change something</button></div><div id="mocks"></div></section>
 

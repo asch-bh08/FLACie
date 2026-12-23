@@ -16,7 +16,7 @@ process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 requireEmulator(); await requireMock(MOCK);
 const anim = (v) => { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} ${v}`, { quiet: true }); };
-anim(1); process.on('exit', () => { try { anim(0); } catch { } });
+anim(1); process.on('exit', () => { try { anim(0); if (process.argv.join(' ').includes('menu')) sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); } catch { } });
 
 // --parts profile,search,device,cover: only these
 const PKG = 'app.flacie';
@@ -32,10 +32,31 @@ const menuOpen = () => has(dump(), 'Sign out');
 // Back only ever shuts an open menu: on Home it would leave the app, and every later try would fail with it
 const shut = async () => { for (let k = 0; k < 3 && menuOpen(); k++) { key('KEYCODE_BACK'); await sleep(900); } };
 
+// --density 540 --font 1.3: a 320 dp phone with big text (only ever on an emulator: signIn insists on one)
+const flag = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : null; };
 try {
+  requireEmulator(); if (flag('density')) sh(`wm density ${Number(flag('density'))}`); if (flag('font')) sh(`settings put system font_scale ${Number(flag('font'))}`);
   await signIn(`http://10.0.2.2:${PORT}`);
   await tab('Home'); const got = find(dump(), 'Got it'); if (got) { tapNode(got); await sleep(700); }
 
+  // 4a2: one row of shortcuts in the profile menu, whole on the smallest phone with big text too, and each opens its own page
+  if (PARTS.includes('menu')) {
+    const open = async () => { const b = accountAt(); tapAt(b.cx, b.cy); await sleep(1300); return dump() ?? []; }, WANT = ['Radio', 'Jam', 'Car mode'];
+    const row = (u) => WANT.map((w) => u.find((n) => label(n) === w));
+    for (const [size, dens, font, name] of [['', '', 1, 'usual'], ['1080x1920', 540, 1, 'small'], ['1080x1920', 540, 1.3, 'small-big-text']]) {
+      if (size) sh(`wm size ${size}; wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(3500);
+      const r = row(await open()); S(`menu-${name}`);
+      check(`4a2 ${name}: the three are there, in one row`, r.every(Boolean) && Math.max(...r.map((n) => n.cy)) - Math.min(...r.map((n) => n.cy)) <= 2, r.map((n) => n && `${n.cx},${n.cy}`).join(' '));
+      await shut();
+    }
+    sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); await sleep(3000);
+    for (const [w, seen] of [['Radio', /^(Radio|Find a station.*|Popular near you)$/], ['Jam', /Start a Jam|Jam code|Join/i], ['Car mode', /Leave car mode|Exit car mode|Close car mode|Car mode/i]]) {
+      const n = (await open()).find((x) => label(x) === w); if (!n) { check(`4a2 ${w} opens`, false, 'no tile'); continue; }
+      tapNode(n); await sleep(2500); const u = dump() ?? []; S(`menu-${w.replace(' ', '-').toLowerCase()}`);
+      check(`4a2 ${w} opens its page and the menu closes`, u.some((x) => seen.test(label(x))) && !has(u, 'Sign out'), u.map(label).filter(Boolean).slice(0, 6).join(' | '));
+      for (let k = 0; k < 3 && !accountAt(); k++) { key('KEYCODE_BACK'); await sleep(1300); }
+    }
+  }
   // 3t8: open and close, quicker and quicker; straight after a tab change; just after a flick
   if (PARTS.includes('profile')) {
   let b = accountAt(); let opened = 0;

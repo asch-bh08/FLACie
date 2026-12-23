@@ -72,7 +72,9 @@ test('3e8: the Sound pop-up and the DJ panel spring out of their buttons', async
   await signIn(page);
   await playLab(page);
   const origin = async (pop: string, btn: string) => {
-    const b = (await page.locator(btn).first().boundingBox())!;
+    // where the button is once it stands still (the bar may still be on its way after the pop-up before)
+    let b = (await page.locator(btn).first().boundingBox())!;
+    await expect.poll(async () => { const was = b; await page.waitForTimeout(200); b = (await page.locator(btn).first().boundingBox()) ?? was; return Math.abs(b.x - was.x) + Math.abs(b.y - was.y); }).toBeLessThan(1);
     // press to the pop-up in the page, measured in the page: from the press to the first frame drawn with the pop-up in it
     await page.evaluate((pop) => { const w = window as any; w.__open = 0; document.addEventListener('pointerdown', () => { w.__t0 = performance.now(); }, { capture: true, once: true });
       const mo = new MutationObserver(() => { if (document.querySelector(pop)) { mo.disconnect(); requestAnimationFrame(() => { w.__open = performance.now() - w.__t0; }); } }); mo.observe(document.body, { childList: true, subtree: true }); }, pop);
@@ -83,9 +85,10 @@ test('3e8: the Sound pop-up and the DJ panel spring out of their buttons', async
     const ms = Math.round(await page.evaluate(() => (window as any).__open));
     await page.waitForTimeout(500);   // (the DJ panel is moved over its button after it opens)
     const r = (await p.boundingBox())!;
-    const { name, o } = await p.evaluate((el) => ({ name: getComputedStyle(el).animationName, o: getComputedStyle(el).getPropertyValue('--m-o').trim() }));
+    const { name, o } = await p.evaluate((el) => ({ name: getComputedStyle(el).animationName, o: getComputedStyle(el).transformOrigin }));
     console.log(`3e8 ${pop}: opened in ${ms} ms, animation ${name}, from ${o}`);
     expect(name).toBe('m-pop');
+    expect(ms, `${pop} opens without a wait you can feel`).toBeLessThan(process.env.CI ? 1200 : 300);   // (GitHub draws without a graphics card: 548 and 328 ms on 22 Dec)
     const [ox, oy] = o.split(' ').map((v) => parseFloat(v));
     // the spring point is the button's middle (in the pop-up's own box, kept inside it)
     expect(Math.abs(r.x + ox - Math.max(r.x, Math.min(r.x + r.width, b.x + b.width / 2)))).toBeLessThan(6);

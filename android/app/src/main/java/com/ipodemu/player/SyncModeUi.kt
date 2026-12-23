@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -357,10 +358,11 @@ private fun PlaylistEditor(st: SyncStaging, p: SyncStaging.WorkPlaylist, onChang
 private fun AddSongsDialog(st: SyncStaging, p: SyncStaging.WorkPlaylist, onAdd: (Long) -> Unit, onDismiss: () -> Unit) {
     var q by remember { mutableStateOf("") }
     val list = remember(q) { st.tracks.values.filter { q.isBlank() || it.title.contains(q, true) || it.artist.contains(q, true) }.sortedBy { sortKey(it.title) }.take(300) }
-    DialogFrame("Add songs to ${p.name}", onDismiss) {
+    val pop = rememberPopMove(onDismiss)
+    DialogFrame("Add songs to ${p.name}", pop) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) { SyncField(null, q, { q = it }, "Search songs on the iPod") }
-            GlossPill("Done", onDismiss, height = 44.dp, primary = true)
+            GlossPill("Done", pop.close, height = 44.dp, primary = true)
         }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp)) {   // capped so Done stays on screen on short (square) screens
             items(list, key = { it.id }) { t ->
@@ -379,13 +381,14 @@ private fun TrackEditDialog(t: IpodTrack, onDone: (IpodTrack) -> Unit, onDismiss
     var artist by remember { mutableStateOf(t.artist) }
     var album by remember { mutableStateOf(t.album) }
     var stars by remember { mutableIntStateOf(t.stars) }
-    DialogFrame("Edit song", onDismiss) {
+    val pop = rememberPopMove(onDismiss)
+    DialogFrame("Edit song", pop) {
         SyncField("Title", title, { title = it }, "")
         SyncField("Artist", artist, { artist = it }, "")
         SyncField("Album", album, { album = it }, "")
         Stars(stars) { stars = it }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlossPill("Cancel", onDismiss)
+            GlossPill("Cancel", pop.close)
             GlossPill("Stage change", { onDone(t.copy(title = title.trim().ifEmpty { t.title }, artist = artist.trim(), album = album.trim(), stars = stars)) }, primary = true)
         }
     }
@@ -439,10 +442,10 @@ private fun ReviewScreen(link: com.ipodemu.library.IpodLink, device: SyncDevice,
                 }
             }
         }
-        if (confirm) DialogFrame("Write to ${device.volumeLabel ?: device.rootPath}?", { confirm = false }) {
+        if (confirm) { val pop = rememberPopMove { confirm = false }; DialogFrame("Write to ${device.volumeLabel ?: device.rootPath}?", pop) {
             KitTxt("${changeSet.getJSONArray("ops").length()} change(s) will be written to the iPod. Its database is backed up first, everything is checked after writing, and the backup is put back automatically if any check fails.", KitStyle.SMALL, ipod = 14f, maxLines = 6)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlossPill("Cancel", { confirm = false })
+                GlossPill("Cancel", pop.close)
                 GlossPill("Write", {
                     confirm = false; writing = true
                     scope.launch {
@@ -452,15 +455,15 @@ private fun ReviewScreen(link: com.ipodemu.library.IpodLink, device: SyncDevice,
                     }
                 }, primary = true)
             }
-        }
+        } }
     }
 }
 
 @Composable
-private fun DialogFrame(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xAA000000)).imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = Alignment.Center) {
+private fun DialogFrame(title: String, pop: PopMove, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .67f * pop.u.value)) }.imePadding().pointerInput(Unit) { detectTapGestures { pop.close() } }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22))
+            Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().unfold(title, pop.u).clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22))
                 .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

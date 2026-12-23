@@ -165,6 +165,7 @@ class ArtCache(private val dir: File) {
         val e = index.entry(ik)
         // the Now Playing size has no entry of its own until it was fetched once: it follows the listing's tag of the cover
         val want = e?.want ?: if (full) index.entry(key)?.want else null
+        val asking = index.asking(ik)
         val r = try { fx(jfId(key), full, want, if (exists) e?.etag else null, p) }
         catch (c: CancellationException) { throw c }
         catch (x: Exception) { android.util.Log.i("FLACieCover", "${key.take(10)} failed: ${x.javaClass.simpleName} ${x.message}"); throw TransientFailure() }
@@ -194,16 +195,26 @@ class ArtCache(private val dir: File) {
             index.saved(ik, want, r.headers["etag"]); saveIndexSoon()
             synchronized(this) { fetchFailed.remove(ik); mem.remove(ik); mem.remove("t$key") }
             // a new picture over a saved one: the other size goes too, so the row and Now Playing never show two albums' covers (3g4)
-            if (exists) {
+            if (exists && !asking) {
                 val other = CoverPlan.newPicture(index, ik)
                 withContext(Dispatchers.IO) { (if (other.startsWith("F")) fullFile(key) else file(key)).delete() }
                 synchronized(this) { mem.remove(key); mem.remove("t$key"); mem.remove("F$key") }
             }
+            // the big size came for the first time while a row size was saved earlier, maybe before the song got another album's copy: the row size is asked
+            // for again, so the two agree (22 Dec, 3g4: only a big size already saved was compared, and it seldom is)
+            if (full && !exists && file(key).exists()) {
+                index.askAgain(key)
+                ioScope.launch { try { ensureJfRetrying(key, false, Priority.BACKGROUND, BACKGROUND_ATTEMPTS) } catch (_: Exception) {} }
+            }
+            if (exists) main.post { newPictures[key] = (newPictures[key] ?: 0) + 1 }
             if (full) trimFull() else if (++savesSinceCheck >= 40) { savesSinceCheck = 0; withContext(Dispatchers.IO) { checkSpace() } }
             return f
         }
         throw TransientFailure()
     }
+
+    /** How often a cover got another picture since the start: what is on screen loads it again ([rememberArt]). Main thread. */
+    val newPictures = androidx.compose.runtime.mutableStateMapOf<String, Int>()
 
     /** The saved pictures already checked for being whole this run ([CoverFiles.complete]). */
     private val checkedWhole: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())

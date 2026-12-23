@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ADB = process.env.ADB || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk', 'platform-tools', 'adb.exe');
+let ADB = process.env.ADB || path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
 export const setAdb = (p) => { if (p) ADB = p; };
 
 /** Which device adb would talk to (ANDROID_SERIAL, or the only one attached). Refuses unless it is an emulator (emulator-NNNN): these drivers wipe the app
@@ -21,7 +21,7 @@ export function requireEmulator() {
   try { serial = execFileSync(ADB, ['get-serialno'], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { }
   if (!/^emulator-\d+$/.test(serial)) {
     console.error(`REFUSING TO RUN: the adb target is "${serial || 'none / ambiguous'}", not an emulator (emulator-NNNN). This tool clears the app's data; never run it on a phone. ` +
-      'Start the emulator and set ANDROID_SERIAL=emulator-5554.');
+      'Start the emulator and set ANDROID_SERIAL to it (emulator-5554 is the first).');
     process.exit(3);
   }
   emuOk = true;
@@ -80,7 +80,11 @@ export function find(nodes, s, opts = {}) {
 export const tapAt = (x, y) => sh(`input tap ${x} ${y}`);
 export function tapNode(n) { tapAt(n.cx, n.cy); }
 export function tapText(s, opts) { const n = find(dump(), s, opts); if (!n) return false; tapNode(n); return true; }
-export function typeText(s) { sh(`input text '${s.replace(/ /g, '%s')}'`); }
+export function typeText(s) {
+  sh(`input text '${s.replace(/ /g, '%s')}'`);
+  // a slow emulator still types when the command is back: an address cut short is another server (22 Dec), so it is waited for
+  if (/^https?:/.test(s)) for (let i = 0; i < 12; i++) { if ((dump() || []).some((n) => (n.text || label(n) || '').includes(s))) return; sh('sleep 0.4'); }
+}
 export const key = (k) => sh(`input keyevent ${k}`);
 export function shot(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

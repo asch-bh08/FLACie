@@ -29,14 +29,15 @@ test('a song Jellyfin never answers for says so, is tried once more, then skippe
     const u = new URL(r.url());
     if (u.pathname === '/stream' && !u.searchParams.has('pre') && !u.searchParams.has('wave')) asked.push(u.searchParams.get('p') || '');
   });
-  await page.goto('/artist/Brass%20Monkeys');
-  await page.getByRole('link', { name: /Brass Album/ }).first().click();
+  await page.goto('/artist/Delta%20Hum');
+  await page.getByRole('link', { name: /Delta Album/ }).first().click();
   await page.waitForURL(/\/album\//);
   await request.get(`${MOCK}/__stream?hang=next`);
   await page.locator('.tracks .track-main').first().click();
   await expect.poll(() => asked.length, { timeout: 5000 }).toBeGreaterThan(0);
   // after Jellyfin's 15 s, the player says why and tries the song again
   const toast = page.locator('.toast');
+  // (an album no other test plays: a song whose start is kept on the server plays that first, which is another case)
   await expect(toast).toContainText("Couldn't reach Jellyfin", { timeout: 25_000 });
   // the song that hung is the one asked for last: the first of the album plays without Jellyfin when an earlier test left its start on the server
   const hung = asked[asked.length - 1], since = await page.evaluate(() => performance.now());

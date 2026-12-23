@@ -225,8 +225,12 @@ test('8F waiting: the circle of covers spins, faster through each turn', async (
 test('9F scrolling sideways: the front cover hands its size on', async ({ page }) => {
   await ready(page, 1440);
   await page.goto('/'); await page.waitForTimeout(2500);
-  const row = page.locator('main.content .row-scroll:has(> .card .cover)').first();
-  await expect(row).toBeVisible({ timeout: 15_000 });
+  // the first row that is fuller than the screen: a short one has nothing to scroll (22 Dec)
+  const rows = page.locator('main.content .row-scroll:has(> .card .cover)');
+  await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+  const full = await rows.evaluateAll((all) => all.findIndex((r) => r.scrollWidth > r.clientWidth + 180));
+  expect(full, 'a row on Home that scrolls').toBeGreaterThanOrEqual(0);
+  const row = rows.nth(full);
   await row.scrollIntoViewIfNeeded();
   const read = () => row.evaluate((r) => [...r.querySelectorAll(':scope > .card .cover')].slice(0, 4).map((c) => getComputedStyle(c).scale).join(' '));
   const widths = await row.evaluate((r) => ({ client: r.clientWidth, scroll: r.scrollWidth }));

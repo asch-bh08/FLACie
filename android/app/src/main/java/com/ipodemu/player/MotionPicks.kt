@@ -2,6 +2,7 @@ package com.ipodemu.player
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -314,6 +315,23 @@ object GrowFrom {
     fun origin(x: Float, y: Float, w: Float, h: Float): Pair<Float, Float> = (x / w).coerceIn(0f, 1f) to (y / h).coerceIn(0f, 1f)
     fun scale(v: Float): Float = .08f + .92f * v.coerceIn(0f, 1f)
     fun alpha(v: Float): Float = (v * 2.5f).coerceIn(0f, 1f)
+}
+
+/** One pop-up's way in and out: [u] runs 0 -> 1 as it opens (for [unfold] and the dim behind it); [close] rolls it back up and only then lets it go. */
+class PopMove(val u: State<Float>, val close: () -> Unit)
+
+/** The one motion of every pop-up, sheet and dialog in a window or a box of its own (3f7, 22 Dec): opens as it appears, closes through [PopMove.close].
+ *  EveryPopUpMovesTest fails on one that opens without it. */
+@Composable
+fun rememberPopMove(onClosed: () -> Unit): PopMove {
+    val u = remember { Animatable(if (Tweaks.motion) 0f else 1f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val done = androidx.compose.runtime.rememberUpdatedState(onClosed)
+    LaunchedEffect(Unit) { u.animateTo(1f, unfoldOpen()) }
+    return remember {
+        var closing = false
+        PopMove(u.asState()) { if (!closing) { closing = true; scope.launch { if (Tweaks.motion) u.animateTo(0f, unfoldClose()); done.value() } } }
+    }
 }
 
 /** A menu opening or closing: quick and smooth out, quicker back. */

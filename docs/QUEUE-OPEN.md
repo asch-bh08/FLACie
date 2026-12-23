@@ -6,6 +6,26 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4c6** (owner, 23 Dec ~00:30): So: Look for things like outdated pictures on the Hub by ourselves and fix them
+- [ ] **4c4** (owner, 23 Dec ~00:28): So: Tonight: work without stopping, break nothing, forget nothing, no poor design; mockups and before and after pictures ready for the morning; the account whose week resets next uses all of its week and every 5-hour limit
+- [ ] **4c3** (owner, 23 Dec ~00:19): So: Tonight: account 1 works too, the owner is away, and only the home server, the main PC and the NUC are on
+- [ ] **4b9** (owner, 22 Dec ~22:54): So: Once a day each account looks at where time and usage went and builds the tool or automation that saves the most
+- [ ] **4b8** (owner, 22 Dec ~22:48): So: Phone emulators when the fast PCs are off: GitHub's machines first, and the home server, NUC and main PC between midnight and 7 when nobody uses them
+- [ ] **4b7** (owner, 22 Dec ~22:42): So: Every account builds and tests on the same version of the code and tools; old builds are cleared by themselves so every machine keeps space free
+- [ ] **4b6** (owner, 22 Dec ~22:42): So: Betas: never a broken one or one worse than the last; a broken piece is fixed properly or queued first to be fixed
+- [ ] **4b5** (owner, 22 Dec ~22:32): So: Workflow: small asks take a fast lane, big jobs start now and run side by side, tests never hold up the next piece, smaller releases more often
+- [ ] **4b4** (owner, 22 Dec ~22:04): So: Before a release: every failing test is looked into, then fixed or marked as a feature that needs a review
+- [ ] **4b3** (owner, 22 Dec ~22:04): So: Workflow: nothing stalls, fails or drags without the Hub saying so and acting on it; progress of each job is clear
+- [ ] **4b2** (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose
+- [ ] **4b1** (owner, 22 Dec ~21:47): So: Phone Home, picked: the version with two short song lines. Changes: no Play button, a tap on the big cover plays what is on it; Shuffle goes where Spin was; Spin is a double tap on the same cover; nothing crowds the cover
+- [ ] **4a7** (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)
+- [ ] **4a6** (owner, 22 Dec ~21:33): So: Album and playlist buttons: keep the new small look, but give shuffle, share and more a small faint box each, and make Play slightly bigger with space still left round it (phone and web)
+- [ ] **4a5** (owner, 22 Dec ~21:32): So: Playlist page on wide windows: the old look with four covers across the top comes back, as a short band with the title and buttons on it, so it takes no more height than the compact header does now (with 4a4)
+- [ ] **4a4** (owner, 22 Dec ~21:32): So: Where there is room, use it: the before and after pictures on the Hub are bigger on a PC, and the album and playlist header (cover, title) is bigger on wide PC windows while phones and small windows stay compact
+- [ ] **4a3** (owner, 22 Dec ~21:30): So: The Library page is ugly and repetitive (rows of identical boxes that repeat the side menu): new mockups for web and phone to pick from, with the playlists as big covers
+- [ ] **4a2** (owner, 22 Dec ~21:30): So: The profile menu gets its shortcuts back, but fewer and nicer, on web and phone: one row of Radio, Jam and Car mode; the ones with a tab or a place of their own stay out
+- [ ] **4a1** (owner, 22 Dec ~21:24): So: Home on the web: cards on the left (fewer, so it is less tall and rows fit under it), the circle selector in the middle, its title, buttons and songs on the right; the cover art fades into the background and the title gets room for that
+- [ ] **4a0** (owner, 22 Dec ~21:09): So: Extra chats on the same accounts: account 1 stays on HS-1, account 3 on the NUC, two chats with helpers on the gaming PC and one on the streaming PC, all at the same time
 - [ ] **3z9** (owner, 22 Dec ~20:58): So: The PC setup finds old phone emulators and Android tools, shows their sizes and removes them after one Y, so only the new tools are left
 - [ ] **3z8** (owner, 22 Dec ~20:49): So: Home on the web: the half-circle selector's list of songs sits awkwardly, uneven with the rest and wasting space (its own scroll bars, buttons on two rows, rows of different heights)
 - [ ] **3z7** (owner, 22 Dec ~20:49): So: Home, web and phone: the cover art itself fades out into the page's background colour (asked before, still not there)

@@ -1,0 +1,63 @@
+import { test, expect, Page } from '@playwright/test';
+import { signIn } from './sharp-helpers';
+
+// 3f5 (22 Dec), the hard cases of carrying the player bar: under the pointer in every frame that is drawn, on the smallest phone with big text, a tablet and a
+// wide window, with a name far too long, without a connection, and with the page's calm motion.
+const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
+
+async function playing(page: Page) {
+  await signIn(page);
+  await page.evaluate(() => { localStorage.removeItem('flacie.dock'); localStorage.setItem('flacie.barSwipeHint', '1'); });
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await expect(page.locator('.player .time-restart')).toHaveCount(1, { timeout: 20_000 });
+  await page.waitForTimeout(900);
+}
+/** Notes, in every frame, how far the carried bar is from the pointer, and how long the page needed for each move. */
+const watch = (page: Page) => page.evaluate(() => {
+  const w = window as any; w.carry = { off: [], cost: [], frames: 0, on: true }; let x = 0, y = 0;
+  addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY; w.t0 = performance.now(); }, { capture: true });
+  addEventListener('pointermove', () => { w.carry.cost.push(performance.now() - w.t0); });
+  const look = () => {
+    const g = document.querySelector('.bar-ghost') as HTMLElement | null;
+    if (g) { const r = g.getBoundingClientRect(); w.carry.frames++; w.carry.off.push(Math.max(0, r.left - x, x - r.right, r.top - y, y - r.bottom)); }
+    if (w.carry.on) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+
+for (const [name, w, h, big] of [['small phone, big text', 320, 568, true], ['tablet', 820, 1180, false], ['wide window', 1920, 1080, false]] as const)
+  test(`the carried bar stays under the pointer and inside the window (${name})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: w, height: h });
+    await playing(page);
+    if (big) await page.addStyleTag({ content: 'html { font-size: 130% !important; }' });
+    await page.locator('.player .bar-text b').first().evaluate((e, t) => { e.textContent = t; }, LONG);
+    await page.context().setOffline(true);   // the bar is the browser's own work: a lost connection changes nothing
+    const box = (await page.locator('.player .bar-text').boundingBox())!, x = box.x + Math.min(30, box.width / 2), y = box.y + box.height / 2;
+    await watch(page);
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 40, { steps: 4 });
+    // a round over the whole screen, quick and with sharp turns
+    for (const [px, py] of [[w * .8, h * .4], [w * .2, h * .3], [w * .6, h * .15], [w * .4, h * .6], [w * .5, h * .35]]) await page.mouse.move(px, py, { steps: 14 });
+    const ghost = page.locator('.bar-ghost'), g = (await ghost.boundingBox())!;
+    expect(g.width, 'the chip is narrower than the window, however long the name').toBeLessThanOrEqual(w);
+    expect(await ghost.locator('b').evaluate((e) => e.getBoundingClientRect().right <= e.parentElement!.getBoundingClientRect().right + 1)).toBe(true);
+    await page.screenshot({ path: `test-results/shots/3f5-hard-${w}.png` });
+    const seen = await page.evaluate(() => { const c = (window as any).carry; c.on = false; c.cost.sort((a: number, b: number) => a - b); return { frames: c.frames, off: Math.max(...c.off), mid: c.cost[c.cost.length >> 1], moves: c.cost.length }; });
+    console.log(`[3f5] ${name}: ${JSON.stringify(seen)}`);
+    expect(seen.frames).toBeGreaterThan(10);
+    expect(seen.off, 'pixels between the pointer and the carried bar, in the worst frame').toBeLessThanOrEqual(1);
+    expect(seen.mid, 'ms of work for a move').toBeLessThan(4);
+    await page.mouse.up(); await expect(ghost).toHaveCount(0);
+    await page.context().setOffline(false);
+  });
+
+test('with calm motion it is carried and put away the same', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await playing(page);
+  const box = (await page.locator('.player .bar-text').boundingBox())!, x = box.x + 30, y = box.y + box.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 40, { steps: 4 }); await page.mouse.move(x + 40, y - 300, { steps: 8 }); await page.mouse.up();
+  await expect(page.locator('.top-chip')).toBeVisible(); await expect(page.locator('.bar-ghost')).toHaveCount(0);
+});

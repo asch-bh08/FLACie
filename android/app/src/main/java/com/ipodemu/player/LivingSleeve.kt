@@ -941,6 +941,25 @@ private fun CoverFrame(
     fun seek(f: Float) { val d = dur.value; if (d > 0) seekNow((f.coerceIn(0f, 1f) * d).toLong()) }
     // how many bars are played: only a change in this whole number repaints the frame (not every 250 ms tick)
     val played by remember(n) { derivedStateOf { (0 until n).count { RingSeek.isPlayed(it, n, fraction()) } } }
+    // the bar being played fills little by little, as the web's does, instead of the frame moving a whole bar at a time (3e8): where the song is between
+    // two readings of its place, a quarter of a second apart, is worked out from the clock
+    val between = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val moving = playing && Tweaks.motion
+    SeenEffect(moving, n) {
+        var last = pos.value; var at = android.os.SystemClock.elapsedRealtime()
+        while (moving) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (pos.value != last) { last = pos.value; at = now }
+            between.longValue = (now - at).coerceAtMost(400)
+            kotlinx.coroutines.delay(RingSeek.lookEveryMs(n, dur.value))
+        }
+        between.longValue = 0L
+    }
+    // (which bar, and how full: read by the one small drawing over the frame, so nothing else is drawn again)
+    val filling by remember(n) { derivedStateOf {
+        val f = if (scrub.floatValue >= 0f || dur.value <= 0) fraction() else ((pos.value + between.longValue).toFloat() / dur.value).coerceIn(0f, 1f)
+        (f * n + .5f).toInt() to RingSeek.filling(n, f)
+    } }
     Box(
         Modifier.size(side)
             .semantics {
@@ -1038,6 +1057,17 @@ private fun CoverFrame(
                 val x = center.x + w[0]; val y = center.y + w[1]
                 drawLine(if (marked) ListenGold else if (i < upTo) on else rest, Offset(x + w[2] * inset, y + w[3] * inset), Offset(x + w[2] * (len - inset), y + w[3] * (len - inset)), bw, StrokeCap.Round)
             }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val (i, full) = filling
+            val gold = mark?.takeIf { dur.value > 0 }?.let { minOf(n - 1, (it.toFloat() / dur.value * n).toInt().coerceAtLeast(0)) } ?: -9
+            if (i !in 0 until n || kotlin.math.abs(i - gold) <= 1) return@Canvas
+            val inset = 1.5.dp.toPx()
+            fun bar(k: Int, a: Float) { val w = geo.walk((k + .5f) / n); val l = max(3.dp.toPx(), heights[k] * (frameW - gap - 4.dp).toPx()); val x = center.x + w[0]; val y = center.y + w[1]
+                drawLine(p.main.value.copy(alpha = a), Offset(x + w[2] * inset, y + w[3] * inset), Offset(x + w[2] * (l - inset), y + w[3] * (l - inset)), bw, StrokeCap.Round) }
+            // (the clock can be a bar ahead of the last reading: the ones in between are full already)
+            for (k in played.coerceAtLeast(i - 2) until i) if (kotlin.math.abs(k - gold) > 1) bar(k, 1f)
+            if (full > 0f) bar(i, full)
         }
         // the cover, rounded, with a soft shadow; a tap on it is play / pause (handled above, so a press on the frame never reaches it)
         ArtImage(

@@ -11,15 +11,15 @@ import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || 'home', PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`;
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', '--colours', ...(PAGE === 'make-version' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--colours']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
-if (PAGE === 'make-version') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
-if (PAGE === 'playlist') {
+if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
+if (PAGE === 'playlist' || PAGE === 'home') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
-  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [{ id: 'shot0', n: 'Late night drive', m: Date.now(), jf: null, tracks }] });
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: (PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })) });
 }
 requireEmulator(); await requireMock(MOCK);
 
@@ -77,12 +77,25 @@ const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   for (let i = 0; i < 6; i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) sh('input swipe 540 1600 540 900 400'); await sleep(1200); }
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); fail(String(re));
 };
+// The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.
+const PROMPTS = /^(Welcome to FLACie|Setting up FLACie|This is your DJ|Got it)$/, prompt = () => (dump() || []).map(label).find((x) => PROMPTS.test(x));
+const tidy = async () => {
+  let down = 0; const see = (re) => (dump() || []).find((x) => re.test(label(x)) && x.cy > 150 && x.cy < 1950);
+  for (let i = 0; i < 8; i++) {
+    const n = see(/^(Got it|Done)$/); if (n) { tapNode(n); await sleep(900); continue; }
+    if (!(dump() || []).some((x) => /^(Welcome to FLACie|Setting up FLACie|Your music|Getting new songs|Who can do what|The DJ and Alexa|Devices and Jams)$/.test(label(x)))) break;
+    sh('input swipe 540 1500 540 900 400'); down++; await sleep(900);
+  }
+  for (let i = 0; i < down + 1; i++) { sh('input swipe 540 700 540 1700 250'); await sleep(500); }
+  for (let i = 0; i < 12 && prompt(); i++) await sleep(1200);   // (the DJ's tip goes by itself)
+};
 const library = () => tap(/^(Library|Explore)$/, 1800);
 // the thing is found first, then pressed: reading the screen takes longer than the message lasts
 const saying = async (re, press) => { await sleep(1500); const n = (dump() || []).filter((x) => re.test(label(x))).pop(); if (!n) fail(String(re)); press(n); await sleep(500); shot(path.join(arg('shots', '.'), 'phone.png')); console.log('done'); process.exit(0); };
 const hold = (n) => sh(`input swipe ${n.cx} ${n.cy} ${n.cx} ${n.cy} 900`);
 const go = {
-  home: async () => { }, library,
+  // the top of Home, once the circle selector is there: Quick picks are worked out as the app starts, so it is started again
+  home: async () => { for (let i = 0; i < 24; i++) { if ((dump() || []).some((x) => /^(Quick picks|Playlists)$/.test(label(x)) && x.cy > 150 && x.cy < 900)) return; if (i === 5 || i === 14) { sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(8000); } sh('input swipe 540 700 540 1500 250'); await sleep(1500); } fail('the circle selector on Home'); }, library,
   // Home's rows under the picks: down until a shelf's own line is in the upper half
   shelves: async () => { for (let i = 0; i < 12; i++) { const n = dump()?.find((x) => /^(Mixes for you|Radio)$/.test(label(x)) && x.cy < 1100 && x.cy > 150); if (n) return; sh('input swipe 540 1500 540 1000 500'); await sleep(900); } fail('a shelf on Home'); },
   songs: async () => { await library(); await tap(/^Songs$/, 300, 2050, true); }, albums: async () => { await library(); await tap(/^Albums$/, 300, 2050, true); }, artists: async () => { await library(); await tap(/^Artists$/, 300, 2050, true); },
@@ -118,12 +131,42 @@ const go = {
     }
     if (!ok) { shot(path.join(arg('shots', '.'), 'phone.png')); process.exit(1); }
   },
+  // another device plays (3k1): it shows above the bar, "Play here" goes on from its second and stops it; "Carry on" from Where you were, while it still plays, too, and pauses it
+  'hand-over': async () => {
+    let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const until = async (f, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(300)) if (await f()) return true; return false; };
+    const other = async (q = '') => (await fetch(`${MOCK}/__session${q}`)).json(), pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`));
+    // where the phone is now, in seconds: the session's last word plus the time since, by the phone's own clock
+    const here = () => { const t = sh('dumpsys media_session; cat /proc/uptime', { quiet: true }), k = /package=app\.flacie[\s\S]{0,2500}/.exec(t)?.[0] ?? '', a = /state=(?:\w+\()?(\d+)[\s\S]{0,40}?position=(\d+)[\s\S]{0,200}?updated=(\d+)/.exec(k), up = Number(/([\d.]+) [\d.]+\s*$/.exec(t)?.[1]);
+      return a && a[1] === '3' ? Number(a[2]) / 1000 + up - Number(a[3]) / 1000 : NaN; };
+    const press = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 500); if (!n) { pic('phone'); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.filter((y) => re.test(label(y))).pop()); };
+    const inLine = async (from) => { let off = NaN; const t0 = Date.now(); await until(() => !Number.isNaN(here())); await sleep(2500); off = here() - (from.at + (Date.now() - from.when) / 1000); return { off, took: Date.now() - t0 }; };
+    // 1. it shows above the bar, and Play here
+    await other('?play=song&at=60'); const strip = await waitUi((x) => x.some((y) => /^Listening on Chrome$/.test(label(y))), 60000, 800); check('the other device shows above the bar', !!strip); pic('phone'); pic('strip');
+    { const all = dump() || [], dj = all.find((x) => /^Ask the DJ how$/.test(label(x))), nx = all.find((x) => /^Next on Chrome$/.test(label(x))); check('the DJ button is clear of its Next', !!nx && (!dj || nx.cy - dj.cy > 130), `${dj?.cx},${dj?.cy} and ${nx?.cx},${nx?.cy}`); }
+    await tap(/^Devices$/, 1800); const s1 = { ...(await other()), when: Date.now() }; await press(/^Play here$/); const a = await inLine(s1);
+    check('Play here goes on from its second', Math.abs(a.off) < 2, `${a.off.toFixed(2)} s from where it was`); check('and stops it', (await other()).sent.includes('Stop'), (await other()).sent.join());
+    // 2. Carry on from its moment while it plays: from now, not from the saved second (20 s back), and paused there
+    sh('input keyevent 127'); await sleep(1500); await other('?play=song&at=50'); await sleep(12000);
+    for (let i = 0; i < 6 && !(dump() || []).some((x) => /^Carry on from /.test(label(x)) && x.cy < 1650); i++) sh('input swipe 540 1600 540 900 400'); pic('where');
+    const s2 = { ...(await other()), when: Date.now() }; await press(/^Carry on from /); const b = await inLine(s2);
+    check('Carry on goes on from where it is now', Math.abs(b.off) < 2, `${b.off.toFixed(2)} s`); check('and it is paused there', await until(async () => (await other()).paused, 8000), (await other()).sent.join());
+    if (!ok) console.log(sh('logcat -d -s FLACieConnect:D', { quiet: true }).split('\n').slice(-25).join('\n')); console.log(ok ? 'hand-over: all passed' : 'hand-over: FAILED'); process.exit(ok ? 0 : 1);
+  },
+  // one song, one cover (3g4): the row picture is saved, the song gets another copy's, Now Playing is opened for the first time; the bar and the lists must follow
+  'one-cover': async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); await go.songs(); await sleep(4000); pic('phone'); pic('before');
+    await fetch(`${MOCK}/__cover?v=2`); await tap(/^Song \d+$/, 500, 1850); await sleep(4000); await tap(/^Song \d+$/, 1930, 2130); await sleep(6000); pic('now-playing');
+    await tap(/^More options$/); await sleep(1500); pic('menu'); key('KEYCODE_BACK'); await sleep(1500);
+    await tap(/^Lyrics$/); await sleep(5000); pic('lyrics');   // (its small cover is the place the report was about)
+    for (let i = 0; i < 3 && !await waitUi((x) => x.some((y) => /^Devices$/.test(label(y))), 6000, 700); i++) { key('KEYCODE_BACK'); await sleep(1500); } await sleep(1000); pic('bar'); console.log('one-cover: pictures taken'); process.exit(0);
+  },
   // "Make a version" (3r1): the song playing turns into Slowed at a tap, Keep has it made, and closing the sheet gives the song back
   'make-version': async () => {
     const speed = () => Number(/PlaybackState \{state=[\s\S]{0,120}? speed=([\d.]+)/.exec(/package=app\.flacie[\s\S]{0,2500}/.exec(sh('dumpsys media_session', { quiet: true }))?.[0] ?? '')?.[1] ?? NaN);
     const until = async (f, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) if (await f()) return true; return false; };
     let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
-    const read = (re) => waitUi((x) => x.some((y) => re.test(label(y))), 25000, 500), press = async (re) => { const n = await read(re); if (!n) { shot(path.join(arg('shots', '.'), 'phone.png')); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.find((y) => re.test(label(y)))); };
+    const read = (re, ms = 25000) => waitUi((x) => x.some((y) => re.test(label(y))), ms, 500), press = async (re) => { const n = await read(re); if (!n) { shot(path.join(arg('shots', '.'), 'phone.png')); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.find((y) => re.test(label(y)))); };
     await go.songs(); await tap(/^Song \d+$/, 500, 1850); check('the song plays as it is', await until(() => speed() === 1), String(speed()));
     await press(/^Pause$/); await sleep(1500);
     // the menu of the song that plays: Now Playing's own
@@ -134,14 +177,25 @@ const go = {
     await press(/^Sped up$/); check('another one takes its place', await until(() => speed() === 1.25), String(speed()));
     await press(/^Sped up$/); check('a second tap gives the song back', await until(() => speed() === 1), String(speed()));
     check('nothing is made before Keep', (await (await fetch(`${MOCK}/__remix`)).json()).asked.length === 0);
-    await press(/^Bass boosted$/); await press(/^Keep bass boosted$/); check('it is made and says so', !!await read(/^In your library$/));
-    const asked = (await (await fetch(`${MOCK}/__remix`)).json()).asked; check('the studio was asked once, for the whole song', asked.length === 1 && asked[0].style === 'bass' && asked[0].preview === false && !!asked[0].item, JSON.stringify(asked));
-    await press(/^Slowed \(deeper\)$/); await until(() => speed() === 0.85); await press(/^Close$/); check('closing it gives the song back', await until(() => speed() === 1), String(speed()));
+    // each of the four is kept once; when one isn't, what the sheet says and a picture of it
+    const styles = [['bass', 'Bass boosted'], ['sped', 'Sped up'], ['slowed', 'Slowed + reverb'], ['deeper', 'Slowed (deeper)']], asked = async (again = 3) => { try { return (await (await fetch(`${MOCK}/__remix`)).json()).asked; } catch (e) { if (!again) throw e; await sleep(400); return asked(again - 1); } }, exactly = (t) => new RegExp(`^${t.replace(/[()+]/g, '\\$&')}$`);
+    for (const [i, [id, name]] of styles.entries()) {
+      await press(exactly(name)); await press(exactly(`Keep ${name.toLowerCase()}`)); const there = async () => (await asked()).length === i + 1;
+      // (a busy emulator loses a tap now and then: said, and pressed once more)
+      if (!await until(there, 8000)) { console.log(`note: Keep pressed twice for ${id}`); await press(exactly(`Keep ${name.toLowerCase()}`)); }
+      // (reading the screen can take half a minute while music plays and the wheel turns)
+      const came = await until(there, 8000), said = !!await read(/^In your library$/, 90000), a = (await asked()).at(-1);
+      const good = came && said && a?.style === id && a.preview === false && !!a.item; check(`${name}: made once, for the whole song, and says so`, good, good ? '' : `asked ${JSON.stringify(await asked())}, on screen: ${(dump() || []).map(label).filter(Boolean).slice(-12).join(' | ')}`);
+      if (!good) { shot(path.join(arg('shots', '.'), `keep-${id}.png`)); break; }
+    }
+    await press(/^Sped up$/); await until(() => speed() === 1.25); await press(/^Close$/); check('closing it gives the song back', await until(() => speed() === 1), String(speed()));
     for (const [d, w] of [[480, 360], [540, 320]]) { sh(`wm density ${d}`); await sleep(3000); await tap(/^More options$/); await tap(/^Make a version/, 0, 2300, true); shot(path.join(arg('shots', '.'), `mv-${w}.png`)); check(`${w} dp: the four and Keep are on the screen`, (await read(/^Pick a version$/))?.filter((x) => /^(Slowed|Sped|Bass|Pick a)/.test(label(x)) && x.cy < 2215).length >= 5); await press(/^Close$/); await sleep(1200); }
     sh('wm density reset'); console.log(ok ? 'make-version: all passed' : 'make-version: FAILED'); process.exit(ok ? 0 : 1);
   },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);
-await go[PAGE](); await sleep(2000);
+await tidy(); await go[PAGE](); await sleep(2000);
+for (let i = 0; i < 10 && prompt(); i++) await sleep(1200);
+if (prompt()) fail(`a page without prompts: "${prompt()}" is still on it`);
 shot(path.join(arg('shots', '.'), 'phone.png'));
 console.log('done'); process.exit(0);

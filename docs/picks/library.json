@@ -1,0 +1,43 @@
+{
+ "id": "library",
+ "item": "4a3",
+ "title": "The Library page",
+ "question": "Which Library? In each one the music comes first and playlists are big covers. Radio and Import show on the phone, and on a PC only while the side menu is closed. Jam and Audio test leave this page. Try the menu button and Empty library.",
+ "options": [
+  {
+   "key": "A",
+   "name": "One wall of covers",
+   "what": "Playlists fill the page as big covers. The words on top swap the wall for albums, artists, songs or genres, so there is hardly any scrolling.",
+   "mockup": "docs/mockups/library/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Every part its own shape",
+   "what": "One page to scroll: playlists as big covers with one in front, liked songs as a red band, new albums as spines in a crate, artists as circles, radio as a tuning dial.",
+   "mockup": "docs/mockups/library/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The record stand",
+   "what": "One big cover at a time with its songs right under it. Swipe to the next one; on a PC the covers stand left and the songs right. You never leave the page.",
+   "mockup": "docs/mockups/library/c.html"
+  },
+  {
+   "key": "D",
+   "name": "The mosaic",
+   "what": "Everything you have on one wall, no headings. Big squares are playlists, small ones albums, circles artists. On the phone, Radio and Import are two bright tiles in it.",
+   "mockup": "docs/mockups/library/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Big words",
+   "what": "The calmest one: a short list of large words. Tap one and its covers open right under it; playlists are open when you arrive.",
+   "mockup": "docs/mockups/library/e.html"
+  }
+ ],
+ "recommend": "B",
+ "built": {
+  "at": "2026-12-22T21:44:03.441Z",
+  "commit": "answered with a second round: library-2"
+ }
+}

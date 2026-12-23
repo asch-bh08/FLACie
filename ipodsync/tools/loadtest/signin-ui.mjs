@@ -26,13 +26,15 @@ export async function signIn(server) {
     typeText(server); await sleep(900);
     ui = dump() ?? ui;
     if (field(ui)?.text === server) break;
-    if (i >= 5) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
+    // the emulator's own keyboard can freeze as it starts for the first time on a slow machine (22 Dec): its box is answered with Wait
+    if (has(ui, "Gboard isn't responding")) { console.log('the keyboard froze: waiting for it'); tapNode(find(ui, 'Wait')); await sleep(10000); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; }
+    if (i >= 8) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
     console.log(`typed "${field(ui)?.text}", again`);
   }
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
   tapNode(find(ui, 'Sign in with Quick Connect'));
-  const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 60000, 1500);
-  if (!inside) throw new Error('not signed in after a minute');
+  const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);
+  if (!inside) throw new Error('not signed in after three minutes');
   await sleep(3000);
 }

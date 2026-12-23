@@ -170,10 +170,10 @@ test('a page an error has ended puts itself back', async ({ page }) => {
 test('joining a station mid-song, its lyrics open where the song is, found by its sound', async ({ page, request }) => {
   test.setTimeout(420_000);
   // a station's song gets its words by name (LRCLIB), which the tests never reach: Lab 1's are put where FLACie Web keeps the words it found
-  // (the file is named from "Hires Lab" + "Lab 1"), a line every 3 s
+  // (the file is named from "Hires Lab" + "Lab 1"), a line every 3 s, the same words the mock's Jellyfin has for it: another test may have asked first
   const kept = path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'lyrics'); fs.mkdirSync(kept, { recursive: true });
   const stamp = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00`;
-  fs.writeFileSync(path.join(kept, '7F35C88038B3632FAB813BAFFFDEB4FF.lrc'), 'Jellyfin\t3\t\n' + Array.from({ length: 50 }, (_, i) => `[${stamp(i * 3)}]sync line ${i + 1}`).join('\n'));
+  fs.writeFileSync(path.join(kept, '7F35C88038B3632FAB813BAFFFDEB4FF.lrc'), 'Jellyfin\t3\t\n' + Array.from({ length: 50 }, (_, i) => `[${stamp(i * 3)}]mock lyric ${i + 1} for h1`).join('\n'));
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
@@ -185,7 +185,7 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
     const t0 = Date.now();
     await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
     await page.locator('button[aria-label="Lyrics"]:visible').first().click({ timeout: 15_000 });
-    await expect(page.locator('#lyrics li').first()).toContainText('sync line 1', { timeout: 45_000 }).catch(async (e) => {
+    await expect(page.locator('#lyrics li').first()).toContainText('mock lyric 1 for h1', { timeout: 45_000 }).catch(async (e) => {
       console.log('1s7 web panel: ' + (await page.locator('.ls-panel').first().innerText().catch(() => '?')).slice(0, 300)); throw e; });
     // the words follow the song once the station's sound has been placed in it (a few seconds of sound are needed first)
     await expect.poll(async () => page.locator('#lyrics li.cur').count(), { timeout: 60_000 }).toBeGreaterThan(0).catch(async (e) => {

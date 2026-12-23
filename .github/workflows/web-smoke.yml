@@ -48,7 +48,9 @@ jobs:
             *) P=yes ;;
           esac
           echo "specs=$SPECS" >> "$GITHUB_OUTPUT"; echo "shards=$ALL" >> "$GITHUB_OUTPUT"; echo "phone=$P" >> "$GITHUB_OUTPUT"; echo "::notice title=picked::$(echo $SPECS | wc -w) specs named, shards $ALL, phone $P"
+      - run: node --test ipodsync/tools/fit/test/split.test.mjs
       - name: Unit tests
+        if: ${{ !cancelled() }}
         run: |
           dotnet test ipodsync/tests/FLACie.Tests/FLACie.Tests.csproj --logger "console;verbosity=minimal" 2>&1 | tee /tmp/unit.txt; code=${PIPESTATUS[0]}; grep -E "^\s+Failed " /tmp/unit.txt | head -10 | sed 's/^ */::error title=unit::/' || true; grep -E "^(Passed|Failed)!" /tmp/unit.txt | sed 's/^/::notice title=unit::/' || true; exit $code
       - name: Publish the web app
@@ -81,7 +83,11 @@ jobs:
       - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg) > /dev/null
       - name: Browser tests
         env: { SMOKE_PREBUILT: "1", SPECS: "${{ needs.build.outputs.specs }}", SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" }
-        run: npx playwright test $SPECS --shard=$SHARD --retries=1
+        # each machine about the same minutes of tests (split-specs.mjs), not the same number: Playwright's own --shard left nine waiting for the tenth
+        run: |
+          MINE=$(node ../../tools/fit/split-specs.mjs $SHARD $SPECS); echo "$MINE"
+          [ -n "$MINE" ] || exit 0   # (no name at all would mean every spec)
+          npx playwright test $MINE --retries=1
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: "failures-${{ matrix.shard }}", path: ipodsync/tests/web-smoke/test-results, retention-days: 3 }

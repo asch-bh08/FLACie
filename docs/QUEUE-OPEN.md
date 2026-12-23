@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4e0** (owner, 23 Dec ~10:50): So: Liked songs on wide windows: the space at the top is used by a big cover that fades out into the page; phone the same where there is room (follows 3m0)
 - [ ] **4d9** (owner, 23 Dec ~09:55): So: Accounts 2 and 3 use every 5-hour block fully: never idle while there is work on the list
 - [ ] **4d8** (owner, 23 Dec ~09:51): So: iPod page, web: with the EQ on, the meters and earbuds must always read the song that is playing, never a second copy (sometimes red: 1o-ipod-desk-page 282). Find the cause and fix it; also find why Home's rows once took 1.0 s instead of 0.8 (1z-home-speed)
 - [ ] **4d7** (owner, 23 Dec ~01:19): So: The song menu gets a better design without losing any action: mockups to pick from by morning, web and phone, then build the picked one (follows 3m1)

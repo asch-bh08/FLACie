@@ -4232,10 +4232,63 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
+    if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
+    level(t);
+  };
+  // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
+  // number of columns that fills the height best with whole rows
+  let watched = null, fitted = "", extra = 0;
+  const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
+  const level = t => {
+    const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1340px)").matches;
+    const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
+    t.style.removeProperty("--grow");
+    let grow = 0, rows = 5, row = 62;
+    if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
+    if (tiles?.children.length) {
+      if (three) grow += cover(tiles, tiles.clientHeight + grow);
+      else {
+        fitted = ""; const c = wide ? Math.min(tiles.children.length, Math.max(4, Math.floor((tiles.clientWidth + 12) / 146))) : 3;
+        tiles.setAttribute("data-fit", ""); tiles.style.setProperty("--cols", c);
+        [...tiles.children].forEach((x, i) => x.toggleAttribute("data-over", i >= (wide ? c : 12)));
+      }
+    }
+    if (grow > 0) t.style.setProperty("--grow", Math.ceil(grow) + "px");
+    if (!ol) { t.removeAttribute("data-cut"); return; }
+    if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); if (songs >= rows) row = Math.min(68, Math.floor(high / rows * 100) / 100); }
+    ol.style.setProperty("--row", row + "px");
+    [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
+    t.toggleAttribute("data-cut", songs > rows);
+  };
+  // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
+  const cover = (tiles, h) => {
+    const all = [...tiles.children], w = tiles.clientWidth, key = [w, Math.round(h), all.length, all[0].textContent, all.at(-1).textContent].join("|");
+    if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
+    fitted = key; tiles.setAttribute("data-fit", ""); tiles.style.removeProperty("--tile"); for (const x of all) x.removeAttribute("data-over");
+    let best = null; const gap = 14;
+    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 108)); c++) {
+      tiles.style.setProperty("--cols", c);
+      const tall = all.map(x => x.offsetHeight);
+      for (let r = 1, used = 0; r * c <= all.length; r++) {
+        used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
+        // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
+        const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .2, -spare / r)), over = Math.max(0, -spare - less * r);
+        const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : spare / Math.max(1, r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        if (!best || cost < best.cost - 2) best = { c, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        if (spare < 0) break;
+      }
+    }
+    tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return extra = 0; }
+    tiles.style.setProperty("--tile", best.side + "px");
+    tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
+    // (a smaller cover can wrap its name onto one more line)
+    return extra = Math.max(0, tiles.scrollHeight - tiles.clientHeight, best.over);
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
+  window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);
+  document.fonts?.ready.then(() => { fitted = ""; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 

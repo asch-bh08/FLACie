@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
 // Every list inside a page opens a bit at a time (owner, 14 Dec: "…"),
-// except Home's Up next, which fills its block (15 Dec).
+// except Home's Up next, which shows what fits and opens whole (4a1, 22 Dec).
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -26,9 +26,9 @@ async function playThenHome(page: Page, play: () => Promise<void>) {
   if (await back.count()) await back.first().click().catch(() => {});
 }
 
-// Home's Up next is the exception (owner, 15 Dec: "…"): every song, the card scrolls, no Show more
+// Home's Up next is the exception (4a1, 22 Dec; it scrolled in a box of its own before): the songs that fit, every one behind Show all, nothing scrolls inside the page
 for (const [w, h] of [[1440, 900], [390, 844]] as const) {
-  test(`Home's Up next shows every song and scrolls, no Show more (${w}x${h})`, async ({ page }) => {
+  test(`Home's Up next shows what fits, every song behind Show all (${w}x${h})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -38,13 +38,17 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     const total = Number((await page.locator('.htri-list-head').first().innerText()).replace(/\D+/g, ''));
     expect(total).toBeGreaterThan(20);
     await expect(rows).toHaveCount(total);
+    const seen = page.locator('.htri-queue li.track:visible');
+    expect(await seen.count()).toBeLessThan(12);
     await expect(page.locator('.htri-more')).toHaveCount(0);
-    // it scrolls inside its block rather than making the page 40 songs long
+    // nothing scrolls inside the page
     const scrolls = await page.locator('.htri-queue').evaluate((ol) => {
       for (let e: HTMLElement | null = ol as HTMLElement; e && e !== document.body; e = e.parentElement) {
         const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 20) return true; }
       return false; });
-    expect(scrolls).toBe(true);
+    expect(scrolls).toBe(false);
+    await page.locator('.htri-all').click();
+    await expect(seen).toHaveCount(total);
   });
 }
 

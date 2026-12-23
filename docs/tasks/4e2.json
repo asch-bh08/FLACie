@@ -18,12 +18,12 @@
   {
    "name": "Jam and Car mode as two boxes",
    "web": "4e2-devices-hard.spec: two boxes, inside every window size",
-   "phone": null
+   "phone": "devices-android.mjs on GitHub's emulator, passed 23 Dec (walk/a3, 69206f099): Jam and Car mode are two boxes, both open"
   },
   {
    "name": "Only this device: a clear word instead of an empty page",
    "web": "4e2-devices-hard.spec, a new account: Only this browser so far, Nothing yet",
-   "phone": null
+   "phone": "same walk: with no other device the page says so in a clear word, and Jam and Car mode are still there"
   },
   {
    "name": "The old page leaves Review: new before and after pictures, web and phone",

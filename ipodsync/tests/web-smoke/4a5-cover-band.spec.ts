@@ -35,7 +35,7 @@ const still = (page: Page) => expect.poll(() => page.evaluate(() => document.get
 test('4a5: the covers across the top on a wide window, the songs no lower, the compact header on a narrow one', async ({ page }) => {
   test.setTimeout(150_000); await seed(); await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
   await page.goto('/albums'); const album = await page.locator('main a[href^="/album/"]').first().getAttribute('href');
-  for (const [url, covers] of [['/playlist/b1', 1], ['/playlist/b2', 2], ['/playlist/b3', 3], ['/playlist/b4', 4], [album!, 1]] as const) {
+  for (const [url, covers] of [['/playlist/b1', 1], ['/playlist/b2', 4], ['/playlist/b3', 4], ['/playlist/b4', 4], [album!, 1]] as const) {   // (two or three albums go round again: always four, 23 Dec)
     await page.goto(url); await expect(page.locator('main .tracks .track').first()).toBeVisible({ timeout: 20_000 });
     await still(page);
     for (const [w, h] of [[1920, 950], [1440, 900], [1366, 768], [1200, 800]]) {
@@ -48,10 +48,16 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
       expect(await page.evaluate(() => { const r = document.querySelector('.rail')!, h = document.querySelector('.page-c h1') as HTMLElement, c = getComputedStyle(h); return [Number(getComputedStyle(r).zIndex) >= 1, c.overflowY !== 'hidden' || parseFloat(c.paddingBottom) >= 5]; }), `${at}: the menu over the covers, the name's last line whole`).toEqual([true, true]);
     }
     await page.mouse.move(700, 700); await page.waitForTimeout(400);
-    await page.screenshot({ path: `test-results/shots/4a5-${covers}.png` });
+    if (url === '/playlist/b4') {   // the shade lies over the covers, so the name can be read on a light one too: the stand-in's covers are one flat blue, 205 bright
+      const shot = (await page.screenshot({ clip: { x: 236, y: 70, width: 30, height: 30 } })).toString('base64');
+      const blue = await page.evaluate(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas').getContext('2d')!; c.drawImage(i, 0, 0); return c.getImageData(15, 15, 1, 1).data[2]; }, shot);
+      expect(blue, 'the covers are shaded behind the name').toBeLessThan(120);
+    }
+    await page.screenshot({ path: `test-results/shots/4a5-${url.split('/').pop()!.slice(0, 2)}.png` });
     for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); const a = await look(page), at = `${url} ${w}`;
       expect([a.band, a.line, a.page], at).toEqual([null, 1, true]); expect(a.sq.every(([x, y]) => x === 48 && y === 48), at).toBe(true);
+      if (url.startsWith('/playlist')) await expect(page.locator('.pl-mosaic .cover'), at).toHaveCount(covers === 1 ? 0 : 4);
       expect(new Set(a.gaps).size, at).toBeLessThanOrEqual(1); expect(a.clear, at).toBeGreaterThanOrEqual(16);
     }
   }

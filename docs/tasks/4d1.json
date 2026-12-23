@@ -19,6 +19,11 @@
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at 390, 320 and 1280 wide 23 Dec: Search held opens the question box, nothing cut",
    "phone": null
+  },
+  {
+   "name": "Asked 23 Dec: on wide windows the big search box at the top held opens the question box too, not only the menu's Search",
+   "web": null,
+   "phone": null
   }
  ]
 }

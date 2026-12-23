@@ -39,10 +39,12 @@ async function ready(page: Page, w: number, h = 900) {
 type Samples = Record<string, [number, string | null][]>;
 // reads each probe every frame for ms. A probe is a CSS selector (its first match's transform, opacity, scale, rotate, translate and clip-path) or
 // "vt:<name>" (the running view-transition animations of that name and the new picture's transform) or "all:<selector>" (every match, joined)
-async function startSampling(page: Page, probes: Record<string, string>, ms = 1400) {
-  await page.evaluate(({ probes, ms }) => {
+// (press: the time counts from the press itself. On a slow machine the click can come later than the whole window, and then nothing was seen to move, 23 Dec)
+async function startSampling(page: Page, probes: Record<string, string>, ms = 1400, press = false) {
+  await page.evaluate(({ probes, ms, press }) => {
     const out: Record<string, [number, string | null][]> = {}; for (const k in probes) out[k] = [];
-    const t0 = performance.now();
+    let t0 = performance.now(), end = press ? t0 + 15_000 : t0 + ms;
+    if (press) document.addEventListener('pointerdown', () => { t0 = performance.now(); end = t0 + ms; }, { capture: true, once: true });
     const one = (el: Element) => { const cs = getComputedStyle(el); return [cs.transform, cs.opacity, cs.scale, cs.rotate, cs.translate, cs.clipPath].join(' ; '); };
     const read = (sel: string): string | null => {
       if (sel.startsWith('vt:')) {
@@ -56,10 +58,10 @@ async function startSampling(page: Page, probes: Record<string, string>, ms = 14
       const el = document.querySelector(sel); return el ? one(el) : null;
     };
     (window as any).__s = new Promise((res) => {
-      const f = () => { const t = Math.round(performance.now() - t0); for (const k in probes) out[k].push([t, read(probes[k])]); if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(out); };
+      const f = () => { const t = Math.round(performance.now() - t0); for (const k in probes) out[k].push([t, read(probes[k])]); if (performance.now() < end) requestAnimationFrame(f); else res(out); };
       requestAnimationFrame(f);
     });
-  }, { probes, ms });
+  }, { probes, ms, press });
 }
 const finish = (page: Page) => page.evaluate(() => (window as any).__s) as Promise<Samples>;
 // how many different values were seen, and when it first moved
@@ -139,7 +141,7 @@ test('5A buttons: the heart jumps, without sparks', async ({ page }) => {
   const heart = page.locator('.track button[aria-label="Add to liked songs"]').first();
   await heart.hover(); await page.waitForTimeout(500);
   await page.evaluate(() => { const b = document.querySelector('.track button[aria-label="Add to liked songs"]'); b?.setAttribute('data-3b1', ''); });
-  await startSampling(page, { spark: '.m-burst i', heart: '[data-3b1]' }, 900);
+  await startSampling(page, { spark: '.m-burst i', heart: '[data-3b1]' }, 900, true);
   await heart.click();
   await shots(page, '5-sparks', [60, 180, 350]);
   const s = await finish(page), r = { spark: sum(s.spark), heart: sum(s.heart) };

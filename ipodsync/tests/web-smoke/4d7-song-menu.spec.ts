@@ -98,3 +98,20 @@ test('opened while its row is still sliding in, the menu stands on the screen an
   await expect(menu(page).locator('.sm-root')).toBeVisible(); await page.waitForTimeout(2000);
   expect(await inside(page)).toEqual([]);
 });
+
+for (const [w, h] of [[320, 568], [1440, 900]] as const)
+  test(`very long names wrap inside the song menu and leave every row on the screen (${w}x${h})`, async ({ page }) => {
+    const LONG = 'The Extraordinarily Long Playlist Of Everything We Ever Danced To Between Midnight And Morning, Part Two (Remastered)';
+    await page.setViewportSize({ width: w, height: h }); await signIn(page);
+    await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
+    const m = menu(page), open = () => page.locator('.tracks li.track').nth(1).getByRole('button', { name: /^More for/ }).click();
+    await open(); await m.getByRole('menuitem', { name: 'Add to playlist' }).click(); await m.getByLabel('New playlist name').fill(LONG); await m.getByRole('button', { name: 'Create' }).click(); await expect(m).toHaveCount(0);
+    await open(); await m.evaluate((e, long) => { e.querySelector('.nps-head b')!.textContent = long; e.querySelector('.nps-head small')!.textContent = long; e.querySelectorAll('.menu-val').forEach((v) => (v.textContent = long)); }, LONG);
+    await page.waitForTimeout(500); expect((await inside(page)).filter((x) => w > 760 || x.wide > 0 || !x.c.includes('sm-p'))).toEqual([]);   // (a phone's sheet scrolls its rows)
+    expect(await m.locator('.sm-root').evaluate((e) => [...e.querySelectorAll<HTMLElement>('.nps-head, .nps-head b, .sm-r, .sm-r *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline' && x.clientWidth > 0).map((x) => x.className || x.tagName))).toEqual([]);
+    const more = m.getByRole('menuitem', { name: 'More for this song' }); await more.scrollIntoViewIfNeeded(); await expect(more).toBeInViewport();
+    await page.screenshot({ path: `test-results/shots/4d7-long-${w}-1.png` });
+    await m.getByRole('menuitem', { name: 'Add to playlist' }).click(); const row = m.getByRole('menuitem', { name: `Add to ${LONG}` }).first(); await expect(row).toBeVisible();
+    await page.waitForTimeout(500); expect(await inside(page)).toEqual([]); expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: `test-results/shots/4d7-long-${w}-2.png` });
+  });

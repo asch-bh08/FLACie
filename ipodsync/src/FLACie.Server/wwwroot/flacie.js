@@ -4058,6 +4058,7 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const o = m.dataset.grown && was && m.style.transformOrigin.split(" ").map(parseFloat);
     m.style.transformOrigin = o ? `${o[0] + was[0] - left}px ${o[1] + was[1] - top}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
     if (!sized.has(m)) { sized.add(m); grew.observe(m); }
+    if (root && !sized.has(root)) { sized.add(root); grew.observe(root); }   // (the menu round it keeps its size when its own rows grow)
   };
   // some of its rows come a moment after it opens: placed again when it gets longer, or its last rows were under the screen's edge
   const sized = new WeakSet(), size = new WeakMap(), waits = new WeakSet();

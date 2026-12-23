@@ -1643,6 +1643,7 @@ body.np-open .dj-bar { display: none; }
 .menu.nps a.sm-r[role=menuitem] { display: flex; padding: 5px 12px; border-radius: 12px; }   /* a link is a row like the others: app.css has its own .menu a */
 .sm-r > svg { flex: none; opacity: .85; }
 .sm-r > span:not(.stars) { min-width: 0; overflow-wrap: break-word; }
+.menu.nps .sm-r > .menu-val { min-width: 0; overflow-wrap: anywhere; }
 .sm-r.on > svg { color: var(--np-accent, var(--accent)); opacity: 1; }
 .sm-r:disabled, .sm-bar button:disabled { opacity: var(--k-disabled); }
 .sm-ch { flex: none; display: grid; margin-left: auto; opacity: .6; }

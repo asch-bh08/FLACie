@@ -53,5 +53,6 @@ test('4f0: the songs end level with the picks, however few there are', async ({ 
   // the last song of a list: nothing after it
   await page.goto('/playlist/ev1'); await page.locator('.tracks .track-main').first().click(); await page.waitForTimeout(1500);
   await page.goto('/'); await expect(page.locator('.htri-sel.now')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => ends(page).then((a) => a.rows), 'songs beside it').toBeGreaterThan(3);
   await check(page, 'playing', bad); expect(bad.join('\n')).toBe('');
 });

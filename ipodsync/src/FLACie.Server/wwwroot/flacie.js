@@ -4332,7 +4332,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const level = t => {
     const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
     const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
-    const more = t.querySelector(".htri-rest > ol.tracks"), empty = t.querySelector(".htri-none");
+    const more = t.querySelector(".htri-rest > ol.tracks");
     t.style.removeProperty("--grow"); t.removeAttribute("data-rest");
     let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
     if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
@@ -4352,7 +4352,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       more.style.setProperty("--row", r + "px"); [...more.children].forEach((x, i) => x.toggleAttribute("data-over", i >= n));
       t.setAttribute("data-rest", ""); return r;
     };
-    if (!ol) { t.removeAttribute("data-cut"); if (wide && empty) { const s = empty.parentElement.getBoundingClientRect(); fill(s.bottom - empty.getBoundingClientRect().bottom, 0); } return; }
+    if (!ol) { t.removeAttribute("data-cut"); if (wide && more) { const box = more.closest(".htri-sel"), above = more.parentElement.previousElementSibling; fill(box.clientHeight - (above ? above.offsetTop + above.offsetHeight - (above.offsetParent === box ? 0 : box.offsetTop) : 0), 0); } return; }   // (an empty list, or a song with nothing after it)
     if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); row = songs >= rows ? Math.min(68, Math.floor(high / rows * 100) / 100) : fill(high, songs) || Math.min(84, Math.floor(high / songs * 100) / 100); }
     ol.style.setProperty("--row", row + "px");
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));

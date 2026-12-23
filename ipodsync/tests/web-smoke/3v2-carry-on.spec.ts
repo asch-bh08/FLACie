@@ -12,7 +12,7 @@ test('Devices: the moment picked last is the one that plays', async ({ page, req
   await report({ ...base, deviceId: 'carry-quick', device: 'Quick phone', title: 'Lantern 4', positionMs: 62_000, itemId: 's4', queue: ['s4'], index: 0 });
   await signIn(page);
   await page.goto('/devices');
-  const slow = page.locator('.dv-where section[aria-label="Slow phone"] .dv-carry').first(), quick = page.locator('.dv-where section[aria-label="Quick phone"] .dv-carry').first();
+  const slow = page.locator('.dv-moment[data-device="Slow phone"]').first(), quick = page.locator('.dv-moment[data-device="Quick phone"]').first();
   const status = page.locator('.dv-status');
   await expect(slow).toBeVisible();
   await page.waitForTimeout(1_000);

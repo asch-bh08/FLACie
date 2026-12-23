@@ -354,7 +354,7 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 /* Corners inside cards (owner, 19 Dec, 3a3 "Corners b"): something rounded inside a rounded card follows its curve: the card's corner less its
    border and the space around, never below half of it. Buttons, chips and icon buttons inside a 22 px card are 11 px; covers inside list rows
    8 px. A button on its own keeps the full 16 px. */
-:is(.k-card, .x-bar, .sr-hero, .dv-card, .dv-group, .sp .panel, .sp .admin-block, .sp .stat, .ls-info .ls-why, .ls-info .info-head, .ls-info .graph-box, .ls-info .kv-sec)
+:is(.k-card, .x-bar, .sr-hero, .sp .panel, .sp .admin-block, .sp .stat, .ls-info .ls-why, .ls-info .info-head, .ls-info .graph-box, .ls-info .kv-sec)
   :is(.k-btn, .btn, .k-chip, .chip, .k-icon, .icon-btn, .k-seg, .seg button, .seg .chip) { border-radius: var(--k-r-in-card); }
 .k-row .k-row-cover { border-radius: var(--k-r-cover-in-row); }
 
@@ -367,11 +367,6 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .set-index b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .set-index small { color: var(--dim); font-size: var(--k-type-meta); text-align: right; overflow-wrap: anywhere; }
 .set-index a > svg:last-child { width: 18px; height: 18px; flex: none; color: var(--dim); }
-
-/* Devices: when nothing plays here, the device that is playing comes first (3l5, the mockup's Devices) */
-.dv.self-idle { display: flex; flex-direction: column; }
-.dv.self-idle > .dv-others { order: -1; }
-.dv.self-idle > .frame, .dv.self-idle > .page-lede, .dv.self-idle > header { order: -2; }
 
 /* the song menu's Song info (3l5): the file's facts as two columns, the name dim, the value whole */
 .song-sheet .song-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 8px 16px 12px 52px; font-size: var(--k-type-meta); }

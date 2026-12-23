@@ -57,3 +57,19 @@ test(`with calm motion (${calm}) a menu is simply there, and gone`, async ({ pag
     await page.keyboard.press('Escape'); await expect(page.locator(menu)).toHaveCount(0);
   }
 });
+
+// (what the best menus do: the motion never holds anyone up) a row is pressed while the menu still grows, and Escape turns it back halfway
+test('a menu that is still opening already takes a press', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await album(page);
+  const song = page.locator('.tracks button[aria-label^="More for"]').first(), sheet = page.locator('.song-sheet:not(.m-ghost)');
+  // pressed in the page itself, 90 ms after it came: a click from here waits until nothing moves any more
+  await page.evaluate(() => new MutationObserver((_, o) => { const m = document.querySelector('.song-sheet:not(.m-ghost)'); if (!m) return; o.disconnect(); setTimeout(() => {
+    const w = window as any, b = [...m.querySelectorAll('a, button')].find((e) => /go to artist/i.test(e.textContent ?? e.getAttribute('aria-label') ?? '')) as HTMLElement;
+    w.__moving = m.getAnimations().some((a) => a.playState === 'running'); const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    w.__hit = !!hit && (b === hit || b.contains(hit)); (hit as HTMLElement ?? b).click(); }, 90); }).observe(document.body, { childList: true, subtree: true }));
+  await song.click();
+  await page.waitForURL(/\/artist\//, { timeout: 10_000 });
+  expect(await page.evaluate(() => [(window as any).__moving, (window as any).__hit]), 'still growing, and the row is what was pressed').toEqual([true, true]);
+  await expect(sheet).toHaveCount(0);
+});

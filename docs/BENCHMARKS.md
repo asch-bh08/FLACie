@@ -69,6 +69,7 @@ it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server 
 | Go to Settings, its own top on the screen | 111 ms | 233 ms: slower |
 
 - "Go to" used to be timed to the new address, which comes while the old page is still on the screen. It now waits for the new page's own top; Library and Settings above are timed that way.
+- Settings, taken apart over 5 goes: the page is in after 40 to 144 ms, on the screen after 99 to 245. Most of the rest is the browser's picture of the old page for the slide (72 to 109 ms without a graphics card).
 
 ## Web, later on 22 Dec: what was slower (3g1, 3u5)
 The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Compare the columns, not the numbers above: another machine.

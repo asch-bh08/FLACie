@@ -109,7 +109,8 @@ test('a menu that opens under the mouse, and each of its rows opened: nothing ru
   });
   expect(grown.small, 'the menu was still small when the mouse met the row').toBeLessThan(.2); expect(grown.scale).toBeGreaterThan(1); expect(grown.scale).toBeLessThan(1.02); expect(grown.over).toBeLessThanOrEqual(1);
   // the song menu since 4d7: More for this song opens the rest, and what opens from there lies in the place of it or beside it
-  const wide = () => m.evaluate((e) => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll<HTMLElement>('.sm-p')].map((p) => p.scrollWidth - p.clientWidth)));
+  // (a panel that cuts nothing off is no edge: in a narrow window they are one sheet, and the row under the mouse swells 2.5 px into the sheet's own 12 px)
+  const wide = () => m.evaluate((e) => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll<HTMLElement>('.sm-p')].filter((p) => getComputedStyle(p).overflowX !== 'visible').map((p) => p.scrollWidth - p.clientWidth)));
   const more = m.locator('.sm-last'); await more.click(); await expect.poll(wide, { message: 'More opened' }).toBeLessThanOrEqual(1);
   const names = await m.locator('.sm-more [aria-expanded]').allInnerTexts(); expect(names.length).toBeGreaterThan(2);
   for (let i = 0; i < names.length; i++) {

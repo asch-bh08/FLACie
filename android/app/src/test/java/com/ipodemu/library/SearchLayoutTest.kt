@@ -193,6 +193,9 @@ class SearchLayoutTest {
         assertEquals(listOf("k1"), SearchLayout.listCovers(listOf(t(1, "One", "k1"), t(2, "One", "k2"), t(3, "One", "k3"), t(4, "One", "k4"))))
         assertEquals(listOf("a", "c", "d", "e"), SearchLayout.listCovers(listOf(t(1, "One", "a"), t(2, "One", "b"), t(3, "Two", "c"), t(4, "", "d"), t(5, "", "e"), t(6, "Three", "f"))))
         assertEquals(emptyList<String>(), SearchLayout.listCovers(listOf(t(1, "One", null))))
+        // two or three albums still fill the four places
+        assertEquals(listOf("a", "b", "b", "a"), SearchLayout.listCovers(listOf(t(1, "One", "a"), t(2, "Two", "b"))))
+        assertEquals(listOf("a", "b", "c", "a"), SearchLayout.listCovers(listOf(t(1, "One", "a"), t(2, "Two", "b"), t(3, "Three", "c"))))
     }
 
     // owner, 15 Dec: a past search said "…" while that very song was being fetched (the web's OnTheirWay)

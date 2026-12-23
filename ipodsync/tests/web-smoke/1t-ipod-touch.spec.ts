@@ -24,12 +24,18 @@ async function openIpod(page: Page, model: string) {
 const app = (page: Page) => page.getByTestId('ios').getAttribute('data-app');
 const homeApps = async (page: Page) => page.locator('.ios-home .ios-grid .ios-app').evaluateAll((es) => es.map((e) => e.getAttribute('data-app')));
 /** A quick sideways drag across the screen with the mouse (as a finger would swipe): "left" pages forward, "right" goes back. */
-async function swipe(page: Page, dir: 'left' | 'right') {
+async function swipe(page: Page, dir: 'left' | 'right', busy = 0) {
   const b = (await page.getByTestId('ipod-touch-screen').boundingBox())!;
   const y = b.y + b.height * 0.45, from = dir === 'left' ? b.x + b.width * 0.8 : b.x + b.width * 0.2, to = dir === 'left' ? b.x + b.width * 0.2 : b.x + b.width * 0.8;
-  await page.mouse.move(from, y); await page.mouse.down();
-  await page.mouse.move((from + to) / 2, y + 2, { steps: 3 }); await page.mouse.move(to, y + 4, { steps: 3 });
-  await page.mouse.up(); await page.waitForTimeout(300);
+  // each step carries its own time, 20 ms apart: awaited one by one they took 2 s on a busy PC, which is a slow drag and rightly no swipe (23 Dec).
+  // busy: the page is held up between the press and the lift, and it still counts as the quick swipe it was
+  await page.mouse.move(from, y);
+  const cdp = await page.context().newCDPSession(page), t0 = Date.now() / 1000;
+  const send = (type: string, i: number, buttons: number) => cdp.send('Input.dispatchMouseEvent', { type: type as any, x: from + (to - from) * i / 6, y: y + 4 * i / 6, button: 'left', buttons, clickCount: 1, timestamp: t0 + i * .02 });
+  await send('mousePressed', 0, 1);
+  if (busy) await page.evaluate((ms) => { const end = performance.now() + ms; while (performance.now() < end); }, busy);
+  for (let i = 1; i <= 6; i++) await send('mouseMoved', i, 1);
+  await send('mouseReleased', 6, 0); await cdp.detach(); await page.waitForTimeout(300);
 }
 /** Whether a tap at the middle of the element lands on it (nothing, a cover say, lies over it). */
 // (the covers' pictures let taps through, so for the check they are made to catch them: a picture drawn over a button is found)
@@ -45,8 +51,8 @@ const points = (page: Page, testid: string) => page.getByTestId(testid).first().
 async function playFromSongs(page: Page, model: string) {
   await page.locator('.ios-home .ios-app[data-app="music"]').first().click();
   await expect.poll(() => app(page)).toBe('music');
-  if (model === 'touch7') { await page.locator('.ios-row', { hasText: 'Songs' }).first().click(); }
-  else if (model !== 'nano6') { await page.locator('[data-tab="Songs"]').click(); }
+  if (model === 'touch7' || model.startsWith('nano')) { await page.locator('.ios-row:not(.nowrow)', { hasText: 'Songs' }).first().click(); }
+  else { await page.locator('[data-tab="Songs"]').click(); }
   await expect(page.locator('.ios-nav b')).toHaveText('Songs');
   await page.getByTestId('ios-row').nth(1).click();
   await expect.poll(() => app(page), { timeout: 20_000 }).toBe('now');
@@ -58,7 +64,7 @@ test.describe('touch iPod systems', () => {
     await signIn(page); await page.setViewportSize({ width: 1200, height: 900 });
     await openIpod(page, 'nano6');
     const first = await homeApps(page);
-    expect(first).toEqual(['music', 'radio', 'fitness', 'photos']);
+    expect(first).toEqual(['music', 'radio', 'fitness', 'clock']);
     const dots = page.locator('[data-testid=ios-dots] button');
     await expect(dots).toHaveCount(3);
     await expect(dots.nth(0)).toHaveClass(/on/);
@@ -66,8 +72,8 @@ test.describe('touch iPod systems', () => {
     expect(await app(page)).toBe('home');                                   // a swipe over an icon is not a tap on it
     await expect(dots.nth(1)).toHaveClass(/on/);
     const second = await homeApps(page);
-    expect(second).toEqual(['clock', 'stopwatch', 'podcasts', 'settings']);
-    await swipe(page, 'left'); await expect(dots.nth(2)).toHaveClass(/on/);
+    expect(second).toEqual(['photos', 'podcasts', 'settings', 'stopwatch']);
+    await swipe(page, 'left', 1200); await expect(dots.nth(2)).toHaveClass(/on/);   // (a page held up for longer than a swipe may take)
     expect(await homeApps(page)).toEqual(['flacie']);
     await swipe(page, 'left'); await expect(dots.nth(2)).toHaveClass(/on/);  // the last page stays
     await swipe(page, 'right'); await expect(dots.nth(1)).toHaveClass(/on/);
@@ -83,13 +89,14 @@ test.describe('touch iPod systems', () => {
     await openIpod(page, 'nano7');
     const first = await homeApps(page);
     expect(first).toHaveLength(6);
-    for (const a of ['music', 'clock', 'stopwatch', 'settings']) expect(first).toContain(a);
+    expect(first).toEqual(['music', 'videos', 'fitness', 'podcasts', 'photos', 'radio']);
     await swipe(page, 'left');
     const second = await homeApps(page);
     expect(second.length).toBeGreaterThan(0); expect(second).not.toContain('music');
     await swipe(page, 'right');
     expect(await homeApps(page)).toEqual(first);
     // a swipe to the right inside an app goes back
+    await swipe(page, 'left');
     await page.locator('.ios-grid .ios-app[data-app="settings"]').click();
     await expect(page.getByTestId('ios-settings')).toBeVisible();
     await swipe(page, 'right');
@@ -133,11 +140,15 @@ test.describe('touch iPod systems', () => {
         await swipe(page, 'left'); await expect(scrub).toBeVisible();
         expect(await onTop(page, 'ios-scrub')).toBe(true);
         await swipe(page, 'right'); await expect(page.getByTestId('ios-play')).toBeVisible();
-        await page.getByTestId('ios-np-art').click();
+        const cover = () => page.mouse.click(...middleTop);   // (beside the buttons: the pause lies on the cover's middle)
+        const ab = (await page.getByTestId('ios-np-art').boundingBox())!, middleTop = [ab.x + ab.width / 2, ab.y + ab.height * .42] as const;
+        await cover();
         await expect(page.getByTestId('ios-play')).toHaveCount(0);
-        await page.getByTestId('ios-np-art').click();
+        await cover();
         await expect(page.getByTestId('ios-play')).toBeVisible();
       } else {
+        // the nano 7 keeps the scrubber, repeat and shuffle over the cover: a tap brings them, another puts them away
+        if (model === 'nano7') { await expect(scrub).toHaveCount(0); await page.getByTestId('ios-np-art').click(); for (const id of ['ios-repeat', 'ios-shuffle']) expect(await onTop(page, id), id + ' on top').toBe(true); }
         await expect(scrub).toBeVisible();
         expect(await onTop(page, 'ios-scrub')).toBe(true);
       }
@@ -148,10 +159,11 @@ test.describe('touch iPod systems', () => {
       else await page.getByTestId('ios-now').click();
       await expect.poll(() => app(page)).toBe('now');
       await page.getByTestId('ios-back').click();
-      if (model === 'nano6') {
-        // the nano 6's Music opened in Songs: a step back lists the rest, a swipe to the right goes back too
+      if (model.startsWith('nano')) {
+        // the nanos' Music is a plain list without tabs: a step back from Songs, then a swipe to the right goes home
         await page.getByTestId('ios-back').click();
         await expect(page.locator('.ios-nav b')).toHaveText('Music');
+        await expect(page.getByTestId('ios-now-row')).toHaveCount(model === 'nano7' ? 1 : 0);   // (what plays heads the list on the 2012 one)
         await expect(page.getByTestId('ios-row')).toHaveText(['Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);
         await swipe(page, 'right');
         await expect.poll(() => app(page)).toBe('home');
@@ -209,25 +221,32 @@ test.describe('touch iPod systems', () => {
       await page.getByTestId('ios-row').nth(1).click();
       await expect.poll(() => app(page), { timeout: 20_000 }).toBe('now');
       await expect(page.getByTestId('ios-np-title')).not.toHaveText('');
-      for (const id of ['ios-play', 'ios-next', 'ios-prev', 'ios-back', 'ios-scrub', 'ios-vol']) expect(await onTop(page, id), id + ' on top').toBe(true);
+      for (const id of ['ios-play', 'ios-next', 'ios-prev', 'ios-back', 'ios-vol']) expect(await onTop(page, id), id + ' on top').toBe(true);
       for (const id of ['ios-play', 'ios-prev', 'ios-next']) { const b = await points(page, id); expect(Math.min(b.w, b.h), id).toBeGreaterThanOrEqual(44); }
       // pause and play; the scrubber and the volume bar take a tap
       await page.getByTestId('ios-play').click(); await page.getByTestId('ios-play').click();
-      await page.getByTestId('ios-scrub').click({ position: { x: 60, y: 8 } });
-      await page.getByTestId('ios-vol').click({ position: { x: 30, y: 8 } });
-      // a tap on the cover brings the panel with the stars, repeat and shuffle (they are not on the front)
-      await expect(page.getByTestId('ios-repeat')).toHaveCount(0);
-      await page.getByTestId('ios-np-art').click();
-      await expect(page.getByTestId('ios-repeat')).toBeVisible();
-      for (const id of ['ios-repeat', 'ios-shuffle']) { expect(await onTop(page, id), id + ' on top').toBe(true); const b = await points(page, id); expect(Math.min(b.w, b.h), id).toBeGreaterThanOrEqual(40); }
+      // pressed in the middle, the volume is half, however large the player is drawn (23 Dec: it went by the size it is designed at)
+      { const v = (await page.getByTestId('ios-vol').boundingBox())!; await page.mouse.click(v.x + v.width / 2, v.y + v.height / 2); }
+      await expect.poll(() => page.getByTestId('ios-vol').locator('u').evaluate((e) => Math.abs(parseFloat((e as HTMLElement).style.left) - 50))).toBeLessThan(3);
+      // a tap on the cover lays the place in the list, the scrubber, repeat and shuffle over it (the touch 5 has them in a bar of their own, always there)
+      const five = model === 'touch5';
+      await expect(page.getByTestId('ios-scrub')).toHaveCount(five ? 1 : 0);
+      if (!five) await page.getByTestId('ios-np-art').click({ position: { x: 100, y: 200 } });
+      await expect(page.getByTestId('ios-np-panel')).toContainText(/\d+ of \d+/);
+      for (const id of ['ios-scrub', 'ios-repeat', 'ios-shuffle']) expect(await onTop(page, id), id + ' on top').toBe(true);
+      for (const id of ['ios-repeat', 'ios-shuffle']) { const b = await points(page, id); expect(Math.min(b.w, b.h), id).toBeGreaterThanOrEqual(40); }
+      await page.getByTestId('ios-scrub').click({ position: { x: 40, y: 8 } });
       await page.getByTestId('ios-shuffle').click(); await expect(page.getByTestId('ios-shuffle')).toHaveClass(/on/);
       // pressed again within 1.5 s it reshuffles from the first song and stays on (9 Dec; later it turns shuffle off: ReshuffleTests)
       await page.getByTestId('ios-shuffle').click(); await page.waitForTimeout(400); await expect(page.getByTestId('ios-shuffle')).toHaveClass(/on/);
-      const stars = page.locator('.ios-np-panel .ios-stars button');
+      if (!five) { await page.getByTestId('ios-np-art').click({ position: { x: 100, y: 200 } }); await expect(page.getByTestId('ios-repeat')).toHaveCount(0); }
+      // the button at the top right turns the cover to the album's songs, the playing one marked, with the stars
+      await page.getByTestId('ios-tracks').click(); await expect(page.locator('.np-song.on')).toHaveCount(1);
+      const stars = page.locator('.ios-np-album .ios-stars button'), lit = page.locator('.ios-np-album .ios-stars button.on');
       await expect(stars).toHaveCount(5);
-      await stars.nth(3).click(); await expect(page.locator('.ios-np-panel .ios-stars button.on')).toHaveCount(4);
-      await stars.nth(3).click(); await expect(page.locator('.ios-np-panel .ios-stars button.on')).toHaveCount(0);
-      await page.getByTestId('ios-np-art').click(); await expect(page.getByTestId('ios-repeat')).toHaveCount(0);
+      await stars.nth(3).click(); await expect(lit).toHaveCount(4);
+      await stars.nth(3).click(); await expect(lit).toHaveCount(0);
+      await page.getByTestId('ios-tracks').click(); await expect(page.getByTestId('ios-np-art')).toBeVisible();
       // the way back: Now Playing returns to the list, whose "Now Playing" button comes back to it
       await page.getByTestId('ios-back').click(); await expect.poll(() => app(page)).toBe('music');
       await page.getByTestId('ios-now').click(); await expect.poll(() => app(page)).toBe('now');
@@ -243,6 +262,19 @@ test.describe('touch iPod systems', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  for (const model of ['touch1', 'nano7']) test(`${model}: the letters at the edge of a long list go to that letter`, async ({ page }) => {
+    await signIn(page); await page.setViewportSize({ width: 1200, height: 900 }); await openIpod(page, model);
+    await page.locator('.ios-home .ios-app[data-app="music"]').first().click();
+    if (model === 'nano7') await page.locator('.ios-row', { hasText: 'Songs' }).first().click(); else await page.locator('[data-tab="Songs"]').click();
+    const az = page.getByTestId('ios-az'); await expect(az).toBeVisible(); const b = (await az.boundingBox())!;
+    /** The first letter at the top of the list on the screen (Shuffle, above the first song, is not one of them). */
+    const top = () => page.getByTestId('ios-list').evaluate((l) => { const y = l.getBoundingClientRect().top; const e = [...l.querySelectorAll('.ios-row:not(.shuf)')].find((x) => x.getBoundingClientRect().bottom > y + 6)!; return e.querySelector('b')!.textContent!.replace(/^The /, '')[0]; });
+    const before = await top();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height * (18.5 / 27));                       // S
+    await expect.poll(top).toBe('S'); expect(before).not.toBe('S'); const far = 'S';
+    await page.mouse.click(b.x + b.width / 2, b.y + 2); await expect.poll(top).not.toBe(far);       // and back up
+  });
 
   test('nothing on the new systems spills off the screen or lies text on text', async ({ page }) => {
     test.setTimeout(240_000);

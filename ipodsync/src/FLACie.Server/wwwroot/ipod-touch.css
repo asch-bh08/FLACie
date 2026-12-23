@@ -29,6 +29,28 @@
 .ios:not(.os-classic) .ios-nav.dark .ios-back { background: none; border: 0; box-shadow: none; }   /* (not the glossy grey button of the touch 1 to 5) */
 .ios:not(.os-classic) .ios-np-meta b, .ios:not(.os-classic) .ios-np-meta span { line-height: 1.35; }   /* (room for the letters' whole height: a title never touches the line under it) */
 
+/* a list with its letters down the right edge */
+.ios .ios-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.ios .ios-body .ios-scroll { min-width: 0; }
+.ios .ios-az { position: absolute; z-index: 4; right: 0; top: 0; bottom: 0; width: 24px; padding: 2px 0; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; color: #6a737d; }
+.ios .ios-az i { display: block; font-size: 10.5px; line-height: 1; font-weight: 700; font-style: normal; text-align: center; pointer-events: none; }
+.ios .ios-scroll.az .ios-row { padding-right: 28px; }
+.ios .ios-letter { position: absolute; z-index: 5; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 14px; display: grid; place-items: center; background: rgba(0,0,0,.62); color: #fff; font-size: 58px; font-weight: 700; pointer-events: none; }
+.ios .ios-ri { flex: none; width: 28px; display: grid; place-items: center; color: #7d828b; }
+/* what a tap lays over the cover: the panel (the place in the list, the scrubber, repeat and shuffle) and the song's words */
+.ios .ios-np-over { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: rgba(0,0,0,.5); }
+.ios .ios-np-over:has(.ios-words) { background: rgba(0,0,0,.72); }
+.ios .ios-np-panel { flex: none; position: static; padding: 5px 6px 3px; background: rgba(0,0,0,.62); color: #fff; cursor: default; }
+.ios .np-place { display: block; text-align: center; font-size: 12px; line-height: 14px; font-weight: 700; color: #d6d9e0; }
+.ios .np-one, .ios .np-under { display: flex; align-items: center; justify-content: space-between; }
+.ios .np-mode { flex: none; width: 44px; height: 40px; display: grid; place-items: center; color: #fff; opacity: .8; }
+.ios .np-mode.on { color: #4ba3ff; opacity: 1; }
+.ios .ios-scrubrow { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.ios .ios-scrubrow > span { flex: none; width: 38px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ios .ios-scrubrow > span:first-child { text-align: right; } .ios .ios-scrubrow > span:last-child { text-align: left; }
+.ios .ios-scroll.ios-words { background: none; padding: 14px 16px 24px; text-align: center; color: #fff; font-size: 15px; line-height: 1.4; font-weight: 700; }
+.ios .ios-words p { margin: 0; min-height: 1.4em; overflow-wrap: break-word; }
+
 /* ---------------------------------------------------------------- iPod touch 6 and 7: iOS 8 to 12 */
 .ios.os-flat { --tint: #fa2d48; --hair: rgba(60,60,67,.29); font-family: -apple-system, BlinkMacSystemFont, "iPod SF", Arial, sans-serif; background: #fff; }
 .os-flat .ios-status { height: 20px; padding: 0 6px; background: transparent; color: #000; font-size: 12px; font-weight: 600; }
@@ -124,6 +146,21 @@
 .os-flat .np-card .ios-stars { display: flex; gap: 1px; }
 .os-flat .np-card .ios-stars button { width: 22px; height: 28px; padding: 0; opacity: 1; color: #d1d1d6; }
 .os-flat .np-card .ios-stars button.on { color: var(--tint); }
+/* touch 6 (iOS 8.4): the cover fills the width up to the top edge, under the status bar and a small round button; the scrubber runs along its lower edge */
+.os-flat.m-touch6[data-app=now] .ios-status { position: absolute; left: 0; right: 0; top: 0; z-index: 6; color: #fff; background: linear-gradient(rgba(0,0,0,.45), transparent); }
+.os-flat.m-touch6 .ios-np.np-card { position: relative; padding: 0 0 8px; }
+.os-flat.m-touch6 .np-card .ios-np-art { width: 100%; height: 320px; margin: 0; border-radius: 0; box-shadow: none; }
+.os-flat.m-touch6 .np-grab { position: absolute; z-index: 5; left: 4px; top: 20px; width: 44px; height: 44px; }
+.os-flat.m-touch6 .np-grab::after { content: ""; position: absolute; left: 7px; top: 7px; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.42); }
+.os-flat.m-touch6 .np-grab i { position: relative; z-index: 1; width: 10px; height: 10px; border-color: #fff; border-width: 0 2.5px 2.5px 0; }
+.os-flat.m-touch6 .np-card .ios-bar[data-testid=ios-scrub] { margin-top: -11px; z-index: 4; }
+.os-flat.m-touch6 .np-card .ios-bar[data-testid=ios-scrub] .trk { border-radius: 0; background: #d9d9de; }
+.os-flat.m-touch6 .np-card .ios-bar[data-testid=ios-scrub] u { width: 2.5px; height: 16px; margin: -8px 0 0 -1px; border-radius: 1px; }
+.os-flat.m-touch6 .np-card .ios-times { padding: 0 8px; margin-top: -5px; }
+.os-flat.m-touch6 .np-card .ios-np-meta { padding: 0 20px; margin: 4px 0 0; }
+.os-flat.m-touch6 .np-card .ios-ctl { margin: 4px 0 0; }
+.os-flat.m-touch6 .np-card .ios-modes { padding: 0 14px; margin-top: auto; }
+.os-flat .ios-az { color: var(--tint); } .os-flat .ios-az i { font-weight: 600; }
 /* settings, clock, stopwatch: iOS's grey grouped lists, a black clock */
 .os-flat .ios-settings { background: #efeff4; padding: 0 0 20px; }
 .os-flat .ios-settings h4 { margin: 22px 16px 6px; font-size: 13px; font-weight: 400; text-transform: uppercase; color: #6d6d72; text-shadow: none; }
@@ -150,16 +187,15 @@
 .os-nano7 .ios-app { justify-content: center; gap: 7px; font-size: 13px; color: #fff; text-shadow: none; }
 .os-nano7 .ios-icon { width: 74px; height: 74px; border-radius: 50%; box-shadow: none; color: #fff; }
 .os-nano7 .ios-icon svg, .os-nano7 .ios-icon .ic { width: 38px; height: 38px; }
-.os-nano7 .ios-icon-music { background: linear-gradient(#ff6a3d, #f2224f); }
-.os-nano7 .ios-icon-photos { background: #fff; }
-.os-nano7 .ios-icon-photos svg { width: 46px; height: 46px; }
+.os-nano7 .ios-icon-music { background: linear-gradient(#ffb04a, #f2701d); }
+.os-nano7 .ios-icon-photos { background: linear-gradient(#8fd6ff, #3d9be0); }
 .os-nano7 .ios-icon-clock { background: #fff; color: #111; }
 .os-nano7 .ios-icon-stopwatch { background: linear-gradient(#ffb340, #ff7a00); }
-.os-nano7 .ios-icon-settings { background: linear-gradient(#b3b3b9, #6f6f76); }
-.os-nano7 .ios-icon-radio { background: linear-gradient(#7c7c84, #3c3c42); }
+.os-nano7 .ios-icon-settings { background: linear-gradient(#4a4c52, #131417); }
+.os-nano7 .ios-icon-radio { background: linear-gradient(#5d6a7c, #2a3340); }
 .os-nano7 .ios-icon-videos { background: linear-gradient(#3fa2ff, #1360d8); }
 .os-nano7 .ios-icon-podcasts { background: linear-gradient(#c36cf2, #7d2bd0); }
-.os-nano7 .ios-icon-fitness { background: linear-gradient(#78e05a, #2fae2c); }
+.os-nano7 .ios-icon-fitness { background: linear-gradient(#ff6a5e, #d8241f); }
 .os-nano7 .ios-icon-flacie { background: linear-gradient(135deg, #ff5e87, #9b3bd1); }
 .os-nano7 .ios-dots, .os-nano6 .ios-dots { display: flex; justify-content: center; gap: 0; padding: 0 0 6px; }
 .os-nano7 .ios-dots button, .os-nano6 .ios-dots button { width: 18px; height: 18px; display: grid; place-items: center; }
@@ -167,45 +203,40 @@
 .os-nano7 .ios-dots button.on i, .os-nano6 .ios-dots button.on i { background: #fff; }
 /* lists: white, flat, the iOS 7 blue */
 .os-nano7 .ios-nav { height: 34px; background: #f8f8f8; border-bottom: .5px solid #c8c7cc; color: #000; text-shadow: none; }
-.os-nano7 .ios-nav b { font-size: 15px; font-weight: 600; max-width: 40%; }
+.os-nano7 .ios-nav b { font-size: 16px; font-weight: 700; max-width: 52%; }
 .os-nano7 .ios-back, .os-nano7 .ios-now { top: 0; height: 34px; padding: 0 6px; max-width: 28%; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--tint); font-size: 13px; font-weight: 400; line-height: 34px; text-shadow: none; }
 .os-nano7 .ios-back { left: 0; padding-left: 18px; }
 .os-nano7 .ios-back::before { left: 7px; top: 12px; width: 9px; height: 9px; border-width: 0 0 2px 2px; border-color: var(--tint); }
-.os-nano7 .ios-now { right: 0; font-size: 11px; }
+.os-nano7 .ios-now { right: 0; width: 34px; padding: 0; } .os-nano7 .ios-now::after { content: ""; position: absolute; left: 12px; top: 12px; border-left: 9px solid var(--tint); border-top: 5.5px solid transparent; border-bottom: 5.5px solid transparent; }
 .os-nano7 .ios-scroll { background: #fff; touch-action: pan-y; }
-.os-nano7 .ios-row { min-height: 44px; gap: 9px; padding: 4px 10px; border-bottom: .5px solid #e1e1e6; background: #fff; color: #000; }
+.os-nano7 .ios-row { min-height: 58px; gap: 10px; padding: 4px 10px; border-bottom: .5px solid #e1e1e6; background: #fff; color: #000; }
 .os-nano7 .ios-row:active { background: #d9d9de; }
 .os-nano7 .ios-row.chev::after { width: 6px; height: 6px; border-width: 1.5px 1.5px 0 0; border-color: #c4c4c7; }
-.os-nano7 .ios-thumb { width: 36px; height: 36px; border-radius: 2px; box-shadow: none; background: #e5e5ea; }
-.os-nano7 .ios-t b { font-size: 15px; font-weight: 400; } .os-nano7 .ios-t small { font-size: 12px; color: #8e8e93; }
-.os-nano7 .ios-row.cur .ios-t b, .os-nano7 .ios-row.shuf { color: var(--tint); }
+.os-nano7 .ios-thumb { width: 46px; height: 46px; border-radius: 2px; box-shadow: none; background: #e5e5ea; }
+.os-nano7 .ios-t b { font-size: 16px; font-weight: 700; } .os-nano7 .ios-t small { font-size: 13px; color: #8e8e93; }
+.os-nano7 .ios-row.cur .ios-t b, .os-nano7 .ios-row.nowrow .ic { color: var(--tint); }
+.os-nano7 .ios-row.nowrow .ic { flex: none; } .os-nano7 .ios-row.shuf .ic { color: #7d828b; }
+.os-nano7 .ios-az { width: 22px; } .os-nano7 .ios-az i { width: 4px; height: 4px; margin: 0 auto; border-radius: 50%; background: #b9bcc3; }
+.os-nano7 .ios-az i:nth-child(3n+2) { opacity: .55; }
 .os-nano7 .ios-v { color: #8e8e93; font-size: 13px; }
 .os-nano7 .ios-more, .os-nano7 .ios-empty { color: #8e8e93; }
 .os-nano7 .ios-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; }
 .os-nano7 .ios-tile { cursor: pointer; } .os-nano7 .ios-tile-art { display: block; aspect-ratio: 1; overflow: hidden; background: #e5e5ea; }
 .os-nano7 .ios-tile b, .os-nano7 .ios-tile small { display: none; }
-.os-nano7 .ios-tabs { height: 44px; background: #f8f8f8; border-top: .5px solid #c8c7cc; }
-.os-nano7 .ios-tabs button { margin: 0; gap: 1px; border-radius: 0; color: #929292; font-size: 9px; font-weight: 500; }
-.os-nano7 .ios-tabs button .ic { width: 19px; height: 19px; }
-.os-nano7 .ios-tabs button.on { background: none; color: var(--tint); } .os-nano7 .ios-tabs button.on .ic { color: var(--tint); }
 /* Now Playing */
-.os-nano7 .ios-np { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0 12px 2px; background: #000; color: #fff; }
-.os-nano7 .ios-np-head { position: relative; flex: none; width: 100%; height: 28px; display: flex; align-items: center; justify-content: center; }
-.os-nano7 .ios-np-head .ios-back { left: -12px; width: 40px; height: 28px; padding: 0; line-height: 28px; }
-.os-nano7 .ios-np-head .ios-back::before { top: 9px; left: 12px; border-color: #fff; }
-.os-nano7 .ios-np-head small { font-size: 11px; color: #9a9aa0; }
-.os-nano7 .ios-np-head .ios-modes { position: absolute; right: -8px; top: 0; height: 28px; color: #fff; }
-.os-nano7 .ios-np-head .ios-modes button { width: 30px; height: 28px; }
-.os-nano7 .ios-np-art { width: 240px; height: 240px; flex: none; margin: 0 -12px; box-shadow: none; background: #1c1c1e; }
-.os-nano7 .ios-np .ios-bar { color: #fff; height: 20px; margin-top: 2px; }
-.os-nano7 .ios-np .ios-bar .trk { background: rgba(255,255,255,.25); }
-.os-nano7 .ios-np .ios-times { width: 100%; margin-top: -3px; font-size: 10px; color: #9a9aa0; }
-.os-nano7 .ios-np-meta { width: 100%; margin: 1px 0 0; }
-.os-nano7 .ios-np-meta b { font-size: 15px; font-weight: 600; } .os-nano7 .ios-np-meta span { font-size: 12px; color: #a5a5ab; }
-.os-nano7 .ios-np .ios-ctl { gap: 28px; margin: 0; color: #fff; }
-.os-nano7 .ios-np .ios-ctl button { width: 44px; height: 44px; color: #fff; } .os-nano7 .ios-np .ios-ctl button.big { width: 48px; height: 48px; }
-.os-nano7 .ios-np .ios-vol { color: #9a9aa0; }
-.os-nano7 .ios-np .ios-vol .ios-bar u { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #fff; }
+.os-nano7 .ios-np { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0; background: #000; color: #fff; }
+.os-nano7 .ios-np-head { position: relative; flex: none; width: 100%; height: 66px; padding: 0 38px; display: flex; align-items: center; }
+.os-nano7 .ios-np-head .ios-back { left: 0; top: 0; width: 38px; height: 66px; padding: 0; }
+.os-nano7 .ios-np-head .ios-back::before { top: 27px; left: 14px; width: 11px; height: 11px; border-color: #fff; }
+.os-nano7 .ios-np-art { position: relative; width: 240px; height: 240px; flex: none; box-shadow: none; background: #1c1c1e; cursor: pointer; }
+.os-nano7 .ios-np .ios-bar { color: #fff; }
+.os-nano7 .ios-np .ios-bar .trk { background: rgba(255,255,255,.28); }
+.os-nano7 .ios-np .ios-bar u { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #fff; }
+.os-nano7 .ios-np-meta { width: 100%; margin: 0; gap: 0; }
+.os-nano7 .ios-np-meta b { font-size: 16px; font-weight: 700; } .os-nano7 .ios-np-meta small { font-size: 13px; line-height: 1.3; color: #b4b7bd; }
+.os-nano7 .ios-np .ios-ctl { gap: 26px; margin: auto 0 0; color: #fff; }
+.os-nano7 .ios-np .ios-ctl button { width: 54px; height: 54px; color: #fff; }
+.os-nano7 .ios-np .ios-vol { color: #9a9aa0; margin: 2px 0 12px; }
 /* settings, clock and the rest: the white grouped lists */
 .os-nano7 .ios-settings { background: #efeff4; padding: 0 0 14px; }
 .os-nano7 .ios-settings h4 { margin: 14px 10px 4px; font-size: 11px; font-weight: 400; text-transform: uppercase; color: #6d6d72; text-shadow: none; }
@@ -244,51 +275,55 @@
 .os-nano6 .ios-icon-settings { background: linear-gradient(#b8bcc4, #6c717b); }
 .os-nano6 .ios-icon-flacie { background: linear-gradient(#ff5e87, #9b3bd1); }
 .os-nano6 .ios-icon-videos { background: linear-gradient(#444a55, #14171c); }
-/* lists: big white type on black, about four rows at a time, a slim bar with the name of the list */
-.os-nano6 .ios-nav { height: 28px; background: linear-gradient(#3a3a3c, #1a1a1b); border-bottom: 1px solid #000; color: #fff; text-shadow: none; }
-.os-nano6 .ios-nav b { font-size: 14px; font-weight: 700; max-width: 56%; }
-.os-nano6 .ios-back, .os-nano6 .ios-now { top: 0; height: 28px; width: 34px; max-width: 34px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* lists: a grey bar with the name of the list at the left and the battery at the right, white rows with a bold name, about three and a half at a time */
+.os-nano6:not([data-app=home]):not([data-app=now]) .ios-status { position: absolute; right: 0; top: 0; z-index: 7; height: 28px; background: none; color: #33363c; pointer-events: none; }
+.os-nano6:not([data-app=home]):not([data-app=now]) .ios-carrier { display: none; }
+.os-nano6:not([data-app=home]):not([data-app=now]) .ios-batt { border-color: #4a4e57; background: linear-gradient(90deg, #4a4e57 var(--lvl, 100%), transparent var(--lvl, 100%)); }
+.os-nano6:not([data-app=home]):not([data-app=now]) .ios-batt::after { background: #4a4e57; }
+.os-nano6 .ios-nav, .os-nano6 .ios-nav.dark { height: 28px; justify-content: flex-start; padding: 0 58px 0 28px; background: linear-gradient(#f1f2f4, #c3c7ce); border-bottom: 1px solid #8f949d; color: #22252b; text-shadow: none; }
+.os-nano6 .ios-nav b { font-size: 15px; font-weight: 700; max-width: 100%; }
+.os-nano6 .ios-back, .os-nano6 .ios-now { top: 0; height: 28px; width: 30px; max-width: 34px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .os-nano6 .ios-back span, .os-nano6 .ios-now span { display: none; }
-.os-nano6 .ios-back { left: 0; } .os-nano6 .ios-back::before { left: 12px; top: 9px; width: 9px; height: 9px; border-width: 0 0 2.5px 2.5px; border-color: #fff; }
-.os-nano6 .ios-now { right: 0; } .os-nano6 .ios-now::after { content: ""; position: absolute; left: 12px; top: 9px; border-left: 9px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-.os-nano6 .ios-scroll { background: #000; touch-action: pan-y; }
-.os-nano6 .ios-row { min-height: 49px; gap: 8px; padding: 2px 12px; border-bottom: 1px solid #2c2c2e; background: #000; color: #fff; }
-.os-nano6 .ios-row:active { background: linear-gradient(#3d86f0, #1a5dd0); }
-.os-nano6 .ios-row.chev::after { width: 7px; height: 7px; border-width: 2px 2px 0 0; border-color: #6d6d72; }
-.os-nano6 .ios-t b { font-size: 17px; font-weight: 700; } .os-nano6 .ios-t small { font-size: 12px; color: #98989d; }
-.os-nano6 .ios-row.cur .ios-t b { color: #5fa8ff; }
-.os-nano6 .ios-row.shuf .ic { color: #fff; }
-.os-nano6 .ios-v { color: #98989d; font-size: 13px; }
+.os-nano6 .ios-back { left: 0; } .os-nano6 .ios-back::before { left: 11px; top: 9px; width: 9px; height: 9px; border-width: 0 0 2.5px 2.5px; border-color: #4a4e57; }
+.os-nano6 .ios-now { right: 28px; } .os-nano6 .ios-now::after { content: ""; position: absolute; left: 11px; top: 9px; border-left: 9px solid #2f6fd8; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.os-nano6 .ios-scroll { background: #fff; touch-action: pan-y; }
+.os-nano6 .ios-row { min-height: 58px; gap: 10px; padding: 3px 12px; border-bottom: 1px solid #dadce0; background: #fff; color: #000; }
+.os-nano6 .ios-row:active { background: linear-gradient(#3d86f0, #1a5dd0); color: #fff; }
+.os-nano6 .ios-row.chev::after { width: 7px; height: 7px; border-width: 2px 2px 0 0; border-color: #9da1a9; }
+.os-nano6 .ios-thumb { width: 46px; height: 46px; border-radius: 0; box-shadow: none; }
+.os-nano6 .ios-t b { font-size: 18px; font-weight: 700; } .os-nano6 .ios-t small { font-size: 13px; color: #6d727b; }
+.os-nano6 .ios-row.cur .ios-t b { color: #2f6fd8; }
+.os-nano6 .ios-row.shuf .ic { color: #7d828b; }
+.os-nano6 .ios-v { color: #385487; font-size: 13px; }
 .os-nano6 .ios-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; }
-.os-nano6 .ios-tile { cursor: pointer; } .os-nano6 .ios-tile-art { display: block; aspect-ratio: 1; overflow: hidden; background: #1c1c1e; }
+.os-nano6 .ios-tile { cursor: pointer; } .os-nano6 .ios-tile-art { display: block; aspect-ratio: 1; overflow: hidden; background: #dfe2e8; }
 .os-nano6 .ios-tile b, .os-nano6 .ios-tile small { display: none; }
 /* Now Playing: the cover is the screen; a tap brings the controls over it */
 .os-nano6 .ios-np { position: absolute; inset: 0; padding: 0; background: #000; color: #fff; }
 .os-nano6 .ios-np-art { position: absolute; inset: 0; width: auto; aspect-ratio: auto; box-shadow: none; background: #1c1c1e; cursor: pointer; }
-.os-nano6 .ios-np-top, .os-nano6 .ios-np-bot { z-index: 2; }   /* (over the cover's picture, which ranks above its placeholder) */
-.os-nano6 .ios-np-top { position: absolute; left: 0; right: 0; top: 0; padding: 16px 8px 18px 0; display: flex; align-items: flex-start; background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.55) 70%, transparent); }
-.os-nano6 .ios-np-top .ios-back { position: relative; flex: none; height: 34px; }
-.os-nano6 .ios-np-top .ios-back::before { top: 12px; }
-.os-nano6 .ios-np-meta { flex: 1; min-width: 0; align-items: center; margin: 0; padding-right: 26px; }
-.os-nano6 .ios-np-meta b { font-size: 15px; font-weight: 700; } .os-nano6 .ios-np-meta span { font-size: 12px; color: #c7c7cc; }
-.os-nano6 .ios-np-bot { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 14px 2px; display: flex; flex-direction: column; align-items: center; background: linear-gradient(transparent, rgba(0,0,0,.6) 30%, rgba(0,0,0,.85)); }
-.os-nano6 .ios-np .ios-ctl { gap: 26px; color: #fff; }
-.os-nano6 .ios-np .ios-ctl button { width: 46px; height: 42px; color: #fff; }
+.os-nano6 .ios-np.ui::after { content: ""; position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.6); pointer-events: none; }
+.os-nano6 .ios-np .ios-back { z-index: 4; top: 16px; width: 36px; height: 44px; } .os-nano6 .ios-np .ios-back::before { left: 13px; top: 17px; width: 11px; height: 11px; border-color: #fff; }
+.os-nano6 .ios-np .ios-np-meta { position: absolute; z-index: 3; left: 38px; right: 38px; top: 18px; max-width: none; margin: 0; pointer-events: none; }
+.os-nano6 .ios-np-meta b { font-size: 17px; font-weight: 700; } .os-nano6 .ios-np-meta small { font-size: 13px; line-height: 1.3; color: #d6d9e0; }
+.os-nano6 .ios-np-bot { position: absolute; z-index: 3; left: 0; right: 0; top: 78px; bottom: 20px; padding: 0 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none; }
+.os-nano6 .ios-np-bot > * { pointer-events: auto; }
+.os-nano6 .ios-np-bot.p2 { top: 18px; padding: 0 0 0 30px; }
+.os-nano6 .ios-np .ios-ctl { gap: 10px; color: #fff; }
+.os-nano6 .ios-np .ios-ctl button { width: 66px; height: 66px; color: #fff; }
 .os-nano6 .ios-np .ios-vol { color: #c7c7cc; } .os-nano6 .ios-np .ios-bar { color: #fff; }
-.os-nano6 .ios-np .ios-bar .trk { background: rgba(255,255,255,.3); }
-.os-nano6 .ios-np .ios-vol .ios-bar u, .os-nano6 .ios-np .ios-bar u { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #fff; }
-.os-nano6 .ios-np .ios-times { width: 100%; font-size: 11px; color: #c7c7cc; }
-.os-nano6 .ios-np .ios-modes { width: 120px; color: #fff; }
-.os-nano6 .ios-np-dots { display: flex; justify-content: center; }
-.os-nano6 .ios-np-dots button { width: 16px; height: 14px; display: grid; place-items: center; }
+.os-nano6 .ios-np .ios-bar .trk { height: 5px; margin-top: -2.5px; background: rgba(255,255,255,.3); }
+.os-nano6 .ios-np .ios-vol .ios-bar u, .os-nano6 .ios-np .ios-bar u { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #fff; }
+.os-nano6 .ios-np .np-under { width: 150px; }
+.os-nano6 .ios-scroll.ios-words { background: none; width: 100%; padding: 0 30px 12px 0; font-size: 14px; }
+.os-nano6 .ios-np-dots { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; }
+.os-nano6 .ios-np-dots button { width: 20px; height: 20px; display: grid; place-items: center; }
 .os-nano6 .ios-np-dots button i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.4); }
 .os-nano6 .ios-np-dots button.on i { background: #fff; }
 /* settings, the clock face, the rest */
-.os-nano6 .ios-settings { background: #000; padding: 0 0 10px; }
-.os-nano6 .ios-settings h4 { margin: 10px 12px 2px; font-size: 11px; color: #98989d; text-shadow: none; text-transform: uppercase; }
-.os-nano6 .ios-group { border: 0; border-radius: 0; background: #000; }
-.os-nano6 .ios-settings .ios-row { min-height: 40px; } .os-nano6 .ios-settings .ios-t b { font-size: 14px; }
-.os-nano6 .ios-nav.dark { background: linear-gradient(#3a3a3c, #1a1a1b); }
+.os-nano6 .ios-settings { background: repeating-linear-gradient(90deg, #c5ccd4 0 2px, #cbd2d8 2px 4px); padding: 0 8px 10px; }
+.os-nano6 .ios-settings h4 { margin: 10px 6px 4px; font-size: 13px; color: #4c566c; text-shadow: none; }
+.os-nano6 .ios-group { border: 1px solid #a9adb7; border-radius: 9px; background: #fff; }
+.os-nano6 .ios-settings .ios-row { min-height: 46px; } .os-nano6 .ios-settings .ios-t b { font-size: 15px; }
 .os-nano6 .ios-clock { background: #000; gap: 6px; cursor: pointer; }
 .os-nano6 .ios-bigtime { font-size: 40px; font-weight: 300; } .os-nano6 .ios-bigtime.mono { font-size: 30px; }
 .os-nano6 .ios-date { font-size: 12px; }
@@ -298,6 +333,7 @@
 .os-nano6 .ios-face .hh { stroke: #111; stroke-width: 7; stroke-linecap: round; } .os-nano6 .ios-face .mh { stroke: #111; stroke-width: 4.5; stroke-linecap: round; }
 .os-nano6 .ios-face .hub { fill: #f2a33a; }
 .os-nano6 .ios-swbtns { gap: 10px; } .os-nano6 .ios-swbtns button { min-width: 74px; padding: 8px 0; font-size: 14px; }
+.os-nano6 .ios-stub { background: #fff; color: #000; }
 .os-nano6 .ios-stub small { font-size: 11px; } .os-nano6 .ios-stub b { font-size: 15px; }
 .os-nano6 .ios-stub .ios-icon { width: 52px; height: 52px; border-radius: 12px; }
 
@@ -314,9 +350,9 @@
 .ipod.m-nano7::before { left: -3px; top: 17%; width: 6px; height: 7%;
   box-shadow: inset 0 0 0 1px var(--edge), 0 52px 0 -0.5px var(--bottom), 0 104px 0 -0.5px var(--bottom); }
 
-/* ---------------------------------------------------------------- iPod touch 1 to 5: the glossy iPhone OS. What they share is first (home, bars, rows, Now Playing's parts),
+/* ---------------------------------------------------------------- iPod touch 1 to 5: the glossy iPhone OS. What they share is first (home, bars, rows, Now Playing),
    then each generation in its own colours: touch 1 (iPhone OS 1, 2007), touch 2 (OS 2, 2008), touch 3 (OS 3, 2009), touch 4 (iOS 4-5, 2010) and touch 5 (iOS 6, 2012). */
-.ios.os-classic { font-family: "iPod Helvetica", "Helvetica Neue", Arial, sans-serif; --art: 204px; --below: 30px; --btn: linear-gradient(#8ea5c6, #5873a0 50%, #4a6694 51%, #5876a3); }
+.ios.os-classic { font-family: "iPod Helvetica", "Helvetica Neue", Arial, sans-serif; --btn: linear-gradient(#8ea5c6, #5873a0 50%, #4a6694 51%, #5876a3); }
 .os-classic .ios-home { background: #000; }
 .os-classic .ios-grid { gap: 18px 0; padding: 22px 8px 0; }
 .os-classic .ios-app { font-size: 11px; font-weight: 500; }
@@ -350,39 +386,46 @@
 .os-classic .ios-stub { color: #222; background: #fff; }
 .os-classic .ios-settings { background: #d6d8de; }
 
-/* Now Playing: the cover at the top, the track under it, a bar of controls at the foot; a tap on the cover turns up the panel with the stars, repeat and shuffle */
-.os-classic .ios-np { align-items: center; gap: 0; padding: 8px 0 0; color: #fff; }
-.os-classic .ios-np-art { position: relative; flex: none; width: var(--art); height: var(--art); margin: 0; aspect-ratio: auto; cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,.14); background: #222; }
+/* Now Playing: the title bar with a back arrow, three lines and the button to the album's songs; the cover across the whole width; the controls and the volume at the foot */
+.os-classic .ios-nav.np-nav { justify-content: center; padding: 0 54px; }
+.os-classic .np-nav .ios-back { left: 6px; top: 6px; width: 44px; height: 32px; max-width: none; padding: 0 2px 0 8px; display: grid; place-items: center; clip-path: polygon(12px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 12px 100%, 0 50%); }
+.os-classic .np-nav .np-tracks { position: absolute; right: 6px; top: 6px; width: 40px; height: 32px; display: grid; place-items: center; border-radius: 5px; overflow: hidden; color: #fff; background: var(--btn); box-shadow: 0 0 0 .5px #000, inset 0 1px 0 rgba(255,255,255,.35); }
+.os-classic .np-nav .np-tracks:has(.cover) { width: 32px; right: 10px; border-radius: 3px; }
+.os-classic .np-nav .ios-np-meta { width: 100%; margin: 0; padding: 0; gap: 0; }
+.os-classic .np-nav .ios-np-meta b { max-width: 100%; font-size: 13px; font-weight: 700; line-height: 14px; }
+.os-classic .np-nav .ios-np-meta small { font-size: 11.5px; font-weight: 700; line-height: 13px; color: #a3a7b0; }
+.os-classic .ios-np { align-items: center; gap: 0; padding: 0; color: #fff; background: #000; }
+.os-classic .ios-np-art { position: relative; flex: none; width: 320px; height: 320px; margin: 0; aspect-ratio: auto; cursor: pointer; box-shadow: none; background: #222; }
 .os-classic .ios-np-art > .cover, .os-classic .ios-np-art > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.os-classic .ios-np-meta { width: 100%; margin: var(--below) 0 0; padding: 0 16px; gap: 0; }
-.os-classic .ios-np-meta b { font-size: 17px; font-weight: 700; line-height: 1.35; }
-.os-classic .ios-np-meta span { font-size: 14px; line-height: 1.3; color: #c3c6ce; }
-.os-classic .ios-np-meta small { font-size: 13px; line-height: 1.25; color: #8d909a; }
-.os-classic .ios-np-bar { width: 100%; margin-top: auto; padding: 5px 16px 8px; display: flex; flex-direction: column; align-items: center; gap: 0; position: relative; }
-.os-classic .ios-scrubrow { display: flex; align-items: center; gap: 4px; width: 100%; }
-.os-classic .ios-scrubrow > span { flex: none; width: 36px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.os-classic .ios-scrubrow > span:first-child { text-align: left; } .os-classic .ios-scrubrow > span:last-child { text-align: right; }
-.os-classic .ios-np .ios-ctl { display: flex; gap: 22px; margin: 0; }
-.os-classic .ios-np .ios-ctl button { width: 64px; height: 48px; border-radius: 8px; color: #fff; display: grid; place-items: center; }
-.os-classic .ios-np .ios-ctl button.big { width: 72px; height: 48px; }
+.os-classic .ios-np-bar { flex: 1; min-height: 0; width: 100%; padding: 2px 16px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; position: relative; background: linear-gradient(#3a3b40 0%, #17181b 48%, #000 50%, #0a0a0b 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28); }
+.os-classic .ios-np .ios-ctl { display: flex; gap: 26px; margin: 0; }
+.os-classic .ios-np .ios-ctl button, .os-classic .ios-np .ios-ctl button.big { width: 72px; height: 50px; border-radius: 8px; color: #fff; display: grid; place-items: center; }
 .os-classic .ios-np .ios-ctl button:active { background: rgba(255,255,255,.16); }
 .os-classic .ios-np .ios-vol { display: flex; align-items: center; gap: 8px; width: 100%; color: #b4b7bf; cursor: default; }
 .os-classic .ios-np .ios-vol .ios-bar { flex: none; }
 .os-classic .ios-np .ios-bar { color: #fff; }
-.os-classic .ios-np .ios-bar .trk { height: 6px; margin-top: -3px; border-radius: 3px; background: rgba(0,0,0,.55); box-shadow: 0 0 0 .5px rgba(255,255,255,.28), inset 0 1px 2px rgba(0,0,0,.7); }
+.os-classic .ios-np .ios-bar .trk { height: 7px; margin-top: -3.5px; border-radius: 4px; background: linear-gradient(#6d6f75, #d9dbe0); box-shadow: 0 0 0 .5px rgba(0,0,0,.7), inset 0 1px 2px rgba(0,0,0,.6); }
 .os-classic .ios-np .ios-bar .trk i { background: linear-gradient(#bfe0ff, #3d8fe8 50%, #1b6fd6 51%, #5aa6f4); }
-.os-classic .ios-np .ios-bar u { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: radial-gradient(circle at 50% 30%, #fff, #b7bac2 70%); box-shadow: 0 0 0 .5px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.6); }
-.os-classic .ios-np-panel { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,.74); cursor: default; }
-.os-classic .ios-np-panel .ios-stars { display: flex; gap: 0; }
-.os-classic .ios-np-panel .ios-stars button { width: 36px; height: 44px; padding: 0; display: grid; place-items: center; color: #8c8f98; }
-.os-classic .ios-np-panel .ios-stars button.on { color: #ffcf4d; }
-.os-classic .ios-np-panel .ios-modes { display: flex; gap: 8px; }
-.os-classic .ios-np-panel .ios-modes button { width: 88px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #d6d8de;
-  background: linear-gradient(#6a6c73, #2c2d31 50%, #17181b 51%, #2a2b30); box-shadow: 0 0 0 .5px #000, inset 0 1px 0 rgba(255,255,255,.3); }
-.os-classic .ios-np-panel .ios-modes button.on { color: #fff; background: linear-gradient(#7db8ff, #2f7be0 50%, #1d62c6 51%, #3a86e8); }
+.os-classic .ios-np .ios-bar u { width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; background: radial-gradient(circle at 50% 30%, #fff, #b7bac2 70%); box-shadow: 0 0 0 .5px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.6); }
+/* the touch 5 (iOS 6): the panel is a bar of its own above the cover */
+.os-classic .ios-np-panel.fixed { width: 100%; height: 88px; padding: 5px 6px 0; background: linear-gradient(#2c2d31, #0c0c0e); }
+.os-classic .ios-np-panel.fixed .np-mode { height: 40px; margin-top: 2px; }
+/* the album's songs behind the cover: the stars on top, striped black rows */
+.os-classic .ios-np-album { flex: none; width: 320px; height: 320px; display: flex; flex-direction: column; background: #000; }
+.os-classic .ios-np-album .ios-scroll { background: #000; }
+.os-classic .ios-np-album .ios-stars { flex: none; height: 46px; display: flex; justify-content: center; gap: 6px; background: linear-gradient(#26272b, #111214); border-bottom: 1px solid #333; }
+.os-classic .ios-np-album .ios-stars button { width: 44px; height: 45px; padding: 0; display: grid; place-items: center; color: #55585f; }
+.os-classic .ios-np-album .ios-stars button.on { color: #fff; }
+.os-classic .np-song { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px 0 6px; font-size: 14px; color: #fff; border-bottom: 1px solid #2b2c30; cursor: pointer; }
+.os-classic .np-song:nth-child(even) { background: #17181b; }
+.os-classic .np-song > i { flex: none; width: 14px; color: #4ba3ff; } .os-classic .np-song > em { flex: none; width: 26px; font-style: normal; font-weight: 700; color: #a3a7b0; }
+.os-classic .np-song > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .os-classic .np-song > small { flex: none; font-size: 12px; font-weight: 700; color: #a3a7b0; }
+/* (no covers beside the songs before iOS 8) */
+.os-classic [data-kind=Songs] .ios-thumb, .m-touch4 [data-kind=Artists] .ios-thumb { display: none; }
+.os-classic .ios-row.shuf .ic { flex: none; color: #7d828b; }
 
 /* ---- touch 1 (iPhone OS 1): black status bar, a glossy blue-black navigation bar, icons on black, a glossy grey dock, a reflective cover over a translucent black bar */
-.ios.m-touch1, .ios.m-touch2, .ios.m-touch3 { --btn: linear-gradient(#7f93b6, #3f5580 48%, #2a3d63 50%, #3b5078); --art: 204px; --below: 30px; }
+.ios.m-touch1, .ios.m-touch2, .ios.m-touch3 { --btn: linear-gradient(#7f93b6, #3f5580 48%, #2a3d63 50%, #3b5078); }
 .ios.m-touch1 .ios-status, .ios.m-touch2 .ios-status, .ios.m-touch3 .ios-status { background: linear-gradient(#3b3b3e, #000); }
 .ios.m-touch1 .ios-nav, .ios.m-touch2 .ios-nav, .ios.m-touch3 .ios-nav { background: linear-gradient(#66789c 0%, #43567c 48%, #2a3c62 50%, #16233f 100%); border-bottom: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.28); }
 .ios.m-touch1 .ios-nav.dark, .ios.m-touch2 .ios-nav.dark, .ios.m-touch3 .ios-nav.dark { background: linear-gradient(#4a5368 0%, #2b3347 48%, #151b2b 50%, #0a0e18 100%); }
@@ -395,11 +438,6 @@
 .ios.m-touch1 .ios-home { background: radial-gradient(ellipse 90% 40% at 50% 100%, #1b1e27, transparent 80%), #000; }
 .ios.m-touch1 .ios-dock { background: linear-gradient(#8d9099 0%, #565961 48%, #3a3c43 50%, #2b2d32 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
 .ios.m-touch1 .ios-icon { box-shadow: 0 1px 3px rgba(0,0,0,.9), inset 0 0 0 1px rgba(255,255,255,.2); border-radius: 11px; }
-.ios.m-touch1 .ios-np { background: radial-gradient(ellipse 90% 55% at 50% 22%, #2c2f36, #08080a 80%); }
-.ios.m-touch1 .ios-np-art, .ios.m-touch2 .ios-np-art, .ios.m-touch3 .ios-np-art { -webkit-box-reflect: below 2px linear-gradient(transparent 82%, rgba(255,255,255,.34)); }
-.ios.m-touch1 .ios-np-bar { background: linear-gradient(rgba(70,72,78,.62), rgba(0,0,0,.78) 55%); box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
-.ios.m-touch1 .ios-np-bar .ios-scrubrow > span { color: #d4d6dc; }
-.ios.m-touch1 .ios-np .ios-ctl button { color: #f4f4f6; }
 
 /* ---- touch 2 (iPhone OS 2): the same family; a grey status bar inside the apps, a chrome dock */
 .ios.m-touch2 .ios-status, .ios.m-touch3 .ios-status { background: linear-gradient(#3b3b3e, #000); }
@@ -408,8 +446,6 @@
 .ios.m-touch2:not([data-app=home]):not([data-app=now]) .ios-batt::after, .ios.m-touch3:not([data-app=home]):not([data-app=now]) .ios-batt::after { background: #1d1f24; }
 .ios.m-touch2 .ios-home { background: radial-gradient(ellipse 110% 60% at 50% 0%, #34507f 0%, transparent 75%), radial-gradient(ellipse 80% 40% at 50% 100%, #1d2a44, transparent 80%), #0a1020; }
 .ios.m-touch2 .ios-dock { background: linear-gradient(rgba(224,227,233,.96) 0%, rgba(160,164,174,.96) 48%, rgba(124,128,139,.96) 50%, rgba(170,174,183,.96) 100%); box-shadow: inset 0 1px 0 #fff, 0 -1px 0 rgba(0,0,0,.45); }
-.ios.m-touch2 .ios-np { background: radial-gradient(ellipse 90% 55% at 50% 22%, #33363e, #0a0a0c 80%); }
-.ios.m-touch2 .ios-np-bar { background: linear-gradient(rgba(96,100,110,.7), rgba(8,8,10,.82) 52%); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
 
 /* ---- touch 3 (iPhone OS 3): sharper: hairline edges, a brighter chrome dock, the panel behind the cover */
 .ios.m-touch3 .ios-nav { border-bottom: .5px solid #000; box-shadow: inset 0 .5px 0 rgba(255,255,255,.55); }
@@ -417,12 +453,9 @@
 .ios.m-touch3 .ios-home { background: radial-gradient(ellipse 120% 55% at 50% 105%, #3f78c9 0%, transparent 75%), radial-gradient(ellipse 80% 40% at 20% 0%, #26406e, transparent 80%), #081226; }
 .ios.m-touch3 .ios-dock { background: linear-gradient(rgba(236,239,244,.97) 0%, rgba(170,175,186,.97) 48%, rgba(128,133,145,.97) 50%, rgba(182,186,196,.97) 100%); box-shadow: inset 0 .5px 0 #fff, 0 -.5px 0 rgba(0,0,0,.6); }
 .ios.m-touch3 .ios-icon { box-shadow: 0 1px 2px rgba(0,0,0,.7), inset 0 0 0 .5px rgba(255,255,255,.35); }
-.ios.m-touch3 .ios-np { background: radial-gradient(ellipse 90% 55% at 50% 22%, #373a43, #0a0a0c 80%); }
-.ios.m-touch3 .ios-np-bar { background: linear-gradient(rgba(110,114,124,.72), rgba(6,6,8,.86) 52%); box-shadow: inset 0 .5px 0 rgba(255,255,255,.45); }
-.ios.m-touch3 .ios-np-panel { background: linear-gradient(rgba(30,32,38,.86), rgba(0,0,0,.9)); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
 
 /* ---- touch 4 (iOS 4 and 5, Retina): crisp hairlines, the blue-grey gradient bar, a glossy black tab bar, a shelf for a dock, black glossy Now Playing controls */
-.ios.m-touch4 { --btn: linear-gradient(#a6b8d1, #6c88b0 48%, #5876a2 50%, #6f8cb6); --art: 212px; --below: 12px; }
+.ios.m-touch4 { --btn: linear-gradient(#a6b8d1, #6c88b0 48%, #5876a2 50%, #6f8cb6); }
 .ios.m-touch4 .ios-status { background: linear-gradient(#869cbb, #7189ae); box-shadow: inset 0 .5px 0 rgba(255,255,255,.45); }
 .ios.m-touch4[data-app=home] .ios-status { background: linear-gradient(rgba(50,60,78,.9), rgba(0,0,0,.55)); }
 .ios.m-touch4[data-app=now] .ios-status { background: #0a0a0c; }
@@ -434,15 +467,9 @@
 .ios.m-touch4 .ios-dock { background: linear-gradient(rgba(255,255,255,.4) 0, rgba(255,255,255,.14) 2px, rgba(255,255,255,.1) 3px, rgba(20,24,34,.55) 40%, rgba(0,0,0,.72) 100%); box-shadow: inset 0 .5px 0 rgba(255,255,255,.7), 0 -1px 0 rgba(0,0,0,.4); }
 .ios.m-touch4 .ios-dock::before { content: ""; position: absolute; left: 0; right: 0; top: -3px; height: 3px; background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,.14)); pointer-events: none; }
 .ios.m-touch4 .ios-icon { box-shadow: 0 1px 3px rgba(0,0,0,.7), inset 0 0 0 .5px rgba(255,255,255,.4); border-radius: 12.5px; }
-.ios.m-touch4 .ios-np { background: linear-gradient(#17181b, #000); }
-.ios.m-touch4 .ios-np-bar { background: linear-gradient(rgba(94,94,98,.78) 0%, rgba(40,40,43,.9) 48%, rgba(6,6,7,.96) 50%, rgba(18,18,20,.96) 100%); box-shadow: inset 0 .5px 0 rgba(255,255,255,.5), 0 -.5px 0 #000; padding-top: 7px; }
-.ios.m-touch4 .ios-scrubrow > span { color: #d9dbe1; }
-.ios.m-touch4 .ios-np-art { box-shadow: 0 0 0 .5px rgba(255,255,255,.28), 0 6px 14px rgba(0,0,0,.7); }
-.ios.m-touch4 .ios-np .ios-ctl button { color: #f2f3f5; }
-.ios.m-touch4 .ios-np-panel { background: linear-gradient(rgba(60,62,68,.82), rgba(4,4,6,.9)); }
 
 /* ---- touch 5 (iOS 6, 4 inch): graphite bars, a chrome tab bar, a bigger cover over a brushed-metal controls bar with the scrubber's silver knob */
-.ios.m-touch5 { --btn: linear-gradient(#8a909c, #4d535f 48%, #393e49 50%, #4f5561); --art: 284px; --below: 14px; }
+.ios.m-touch5 { --btn: linear-gradient(#8a909c, #4d535f 48%, #393e49 50%, #4f5561); }
 .ios.m-touch5 .ios-status { background: linear-gradient(#6a6e77, #4d5058); box-shadow: inset 0 .5px 0 rgba(255,255,255,.35); }
 .ios.m-touch5[data-app=home] .ios-status { background: linear-gradient(rgba(30,34,44,.85), rgba(0,0,0,.5)); }
 .ios.m-touch5[data-app=now] .ios-status { background: #0b0b0d; }
@@ -459,17 +486,3 @@
 .ios.m-touch5 .ios-dock::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(rgba(255,255,255,.5), transparent); pointer-events: none; }
 .ios.m-touch5 .ios-icon { box-shadow: 0 1px 3px rgba(0,0,0,.65), inset 0 0 0 .5px rgba(255,255,255,.4); border-radius: 12.5px; }
 .ios.m-touch5 .ios-icon::after { height: 45%; opacity: .7; }
-.ios.m-touch5 .ios-np { background: radial-gradient(ellipse 100% 50% at 50% 18%, #2a2c32, #060607 85%); }
-.ios.m-touch5 .ios-np-art { box-shadow: 0 0 0 .5px rgba(255,255,255,.3), 0 8px 18px rgba(0,0,0,.75); }
-.ios.m-touch5 .ios-np-bar { padding: 8px 16px 10px; gap: 2px; color: #25272c;
-  background: repeating-linear-gradient(90deg, rgba(255,255,255,.2) 0, rgba(255,255,255,.2) 1px, rgba(0,0,0,.05) 1px, rgba(0,0,0,.05) 2px), linear-gradient(#dfe2e6 0%, #b4b8bf 46%, #9ea2aa 50%, #b9bcc3 100%);
-  box-shadow: inset 0 1px 0 #fff, 0 -1px 0 #000; }
-.ios.m-touch5 .ios-scrubrow > span { color: #2b2d33; font-weight: 700; }
-.ios.m-touch5 .ios-np .ios-ctl button { color: #25272c; }
-.ios.m-touch5 .ios-np .ios-ctl button:active { background: rgba(0,0,0,.14); }
-.ios.m-touch5 .ios-np .ios-vol { color: #4b4e56; }
-.ios.m-touch5 .ios-np .ios-bar .trk { background: linear-gradient(#3b3d44, #6f727b); box-shadow: 0 .5px 0 rgba(255,255,255,.7), inset 0 1px 2px rgba(0,0,0,.7); }
-.ios.m-touch5 .ios-np .ios-bar .trk i { background: linear-gradient(#a5d0ff, #2f86ec 50%, #1668d0 51%, #4c9cf2); }
-.ios.m-touch5 .ios-np .ios-bar u { width: 22px; height: 22px; margin: -11px 0 0 -11px; background: radial-gradient(circle at 50% 28%, #fff 0%, #e8eaee 35%, #a9adb6 100%); box-shadow: 0 0 0 .5px rgba(0,0,0,.55), 0 2px 3px rgba(0,0,0,.5), inset 0 1px 0 #fff; }
-.ios.m-touch5 .ios-np .ios-vol .ios-bar u { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
-.ios.m-touch5 .ios-np-panel { background: linear-gradient(rgba(54,57,64,.84), rgba(4,4,6,.92)); }

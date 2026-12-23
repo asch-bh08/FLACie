@@ -16,4 +16,12 @@ class DjQuietTest {
         assertTrue(DjSpot.visible(false, until, until))
         assertFalse(DjSpot.visible(true, 0L, until))
     }
+
+    /** (4b1, 23 Dec: at 320 wide with big text it stood on Home's Shuffle) */
+    @Test fun it_goes_up_over_a_button_it_would_lie_on() {
+        val rest = androidx.compose.ui.geometry.Rect(250f, 500f, 298f, 548f); val shuffle = androidx.compose.ui.geometry.Rect(256f, 520f, 304f, 568f)
+        assertEquals(36f, DjSpot.lift(rest, listOf(shuffle), 8f), .01f)
+        assertEquals(0f, DjSpot.lift(rest, listOf(shuffle.translate(0f, 60f), shuffle.translate(-200f, 0f), androidx.compose.ui.geometry.Rect.Zero), 8f), .01f)
+        assertEquals(0f, DjSpot.lift(null, listOf(shuffle), 8f), .01f)
+    }
 }

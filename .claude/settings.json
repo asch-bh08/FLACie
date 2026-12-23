@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash|PowerShell", "hooks": [
+        { "type": "command", "if": "Bash(*sleep*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-waiting.mjs\"", "timeout": 20 },
+        { "type": "command", "if": "PowerShell(*sleep*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-waiting.mjs\"", "timeout": 20 }
+      ] }
+    ]
+  }
+}

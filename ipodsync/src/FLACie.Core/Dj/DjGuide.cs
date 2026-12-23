@@ -49,7 +49,7 @@ public static class DjGuide
         E(@"\bliked\b|\bfavou?rites?\b|\bhearted\b|\bsongs i (?:like|love)\b",
           "Your liked songs are on Library, under Liked songs.", "library", "favorites", "Liked songs"),
         E(@"\bradio\b|\bstations?\b",
-          "Radio has stations made from your music, and live stations.", "radio", "radio", "Radio"),
+          "DAB radio is real stations, on air now. Live stations play your library, the same second for everyone. Mixes are only yours and never end.", "radio", "radio", "Radio"),
         E(@"\bcar\b|\bdriving\b|\bdrive\b",
           "Car mode makes the song and the buttons big.", "car", "car", "Car mode"),
         E(@"\bjam\b|\btogether\b|\bwith (?:a |my )?friends?\b|\blisten along\b",

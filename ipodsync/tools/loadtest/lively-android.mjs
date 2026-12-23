@@ -72,10 +72,10 @@ if (want('chip')) { tapNav('Home'); await sleep(1000); await top(); const pl = a
   if (mini || chipUp) { if (mini) { sh(`input swipe 250 ${mini.cy} 1000 ${mini.cy} 140`); await sleep(1800); } shot(S('chip-up')); check('swiped away it is the chip', !(await next()));
     const pull = async (name, far) => { const chip = { cx: Number(size[1]) - 230, cy: 220 };
       const c = (await dumpSure()).find((x) => x.cy < 420 && /playing|paused/i.test(x.desc || '')); if (c) { chip.cx = c.cx; chip.cy = c.cy; } console.log('  chip', c?.desc, chip.cx, chip.cy);
-      const steps = [`input motionevent DOWN ${chip.cx} ${chip.cy}`]; for (let k = 1; k <= 12; k++) steps.push(`input motionevent MOVE ${Math.round(chip.cx - far * k / 96)} ${Math.round(chip.cy + far * k / 12)}`);
-      // one line for the phone's shell: sent one by one the first move came so late that the press counted as a hold
-      await reel(name, async () => { sh(steps.join('; ')); await sleep(250); sh(`input motionevent UP ${Math.round(chip.cx - far / 8)} ${chip.cy + far}`); }, { secs: 5, rows: 6 }); await sleep(800); };
-    await pull('chip-short', 240); check('let go early it is still the chip', !(await next()));
+      // one `input swipe`, whose moves come from one program: as `input motionevent` calls, one program each, the first move came so late on GitHub's emulator that the
+      // press counted as a hold, the hold's menu opened and the next pull was on top of it (23 Dec). Slow, so letting go is no throw
+      await reel(name, async () => { sh(`input swipe ${chip.cx} ${chip.cy} ${Math.round(chip.cx - far / 8)} ${chip.cy + far} 1500`); }, { secs: 5, rows: 6 }); await sleep(800); };
+    await pull('chip-short', 240); check('let go early it is still the chip', !(await next()) && !(await node(/^Repeat$/)), (await node(/^Repeat$/)) ? 'the hold\'s menu is open: the press counted as a hold' : '');
     await pull('chip-down', 1100); check('pulled down it is the bar again', !!(await next())); } else check('the bar is there', false, pl ? `pressed ${label(pl)}` : 'no Play to press on Home'); }
 if (want('np')) { const n2 = (await dumpSure()).find((x) => x.desc === 'Next' && x.cy > 1600), bar = n2 && { cx: 280, cy: n2.cy }; if (bar) { await reel('np', async () => { tapNode(bar); }, { fps: 14 }); await sleep(800); shot(S('np')); sh('input keyevent 4'); await sleep(900); } }
 const alive = sh(`pidof ${PKG}`, { quiet: true }).trim(); check('the app is still running', !!alive);

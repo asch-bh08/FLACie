@@ -73,6 +73,27 @@ public static class IpodContent
         return null;
     }
 
+    /// <summary>The row a fast spin lands on: the first one of the next letter (or of the one before), the last or first row when there is none. A leading "The" does not
+    /// count, as the lists are sorted without it.</summary>
+    public static int NextLetter(IReadOnlyList<IpodRow> rows, int at, int dir)
+    {
+        if (rows.Count == 0) return -1;
+        string? Of(int i) => rows[i].Id == "t:shuffle" ? null : Letter(rows[i].Label.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? rows[i].Label[4..] : rows[i].Label);
+        var was = Of(Math.Clamp(at, 0, rows.Count - 1)); var i = Math.Clamp(at, 0, rows.Count - 1);
+        if (dir > 0) { while (i < rows.Count - 1 && Of(i) == was) i++; return i; }
+        while (i > 0 && Of(i) == was) i--;                                     // the end of the letter before
+        if (Of(i) is null) return i;
+        for (var to = Of(i); i > 0 && Of(i - 1) == to; ) i--;                   // and its first
+        return i;
+    }
+
+    /// <summary>The stations of the 5th nano's Radio: one of each genre in the library.</summary>
+    public static IpodLevel Radio(Library lib)
+    {
+        var gs = Genres(lib);
+        return new("Radio", gs.Count == 0 ? [new IpodRow("No Stations", "m:none", false)] : gs.Select((g, i) => new IpodRow(g.Name, "r:" + i, false, (88.1 + i * 1.6).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))).ToList(), IpodKind.Names, null, gs);
+    }
+
     static IpodLevel Groups(string title, IReadOnlyList<Group> gs, string prefix, bool artistSub, IpodKind kind) =>
         new(title, gs.Count == 0 ? [new IpodRow("None", "m:none", false)] : GroupRows(gs, prefix, artistSub), gs.Count == 0 && kind == IpodKind.CoverFlow ? IpodKind.Menu : kind, null, gs);
 
@@ -82,8 +103,8 @@ public static class IpodContent
         "m:songs" => new IpodLevel("Songs", SongRows(lib.Songs), IpodKind.Songs, lib.Songs),
         "m:artists" => Groups("Artists", lib.Artists, "a:", false, IpodKind.Artists),
         "m:albums" => Groups("Albums", lib.Albums, "b:", true, IpodKind.Albums),
-        "m:genres" => Groups("Genres", Genres(lib), "g:", false, IpodKind.Albums),
-        "m:pl" => Groups("Playlists", playlists(), "p:", false, IpodKind.Albums),
+        "m:genres" => Groups("Genres", Genres(lib), "g:", false, IpodKind.Names),
+        "m:pl" => Groups("Playlists", playlists(), "p:", false, IpodKind.Names),
         "m:cover" => Groups("Covers", lib.Albums, "c:", true, IpodKind.CoverFlow),
         _ => null,
     };
@@ -100,6 +121,7 @@ public static class IpodContent
         if (id.Length > 2 && current.Groups is { } gs && int.TryParse(id.AsSpan(2), out var gi) && gi >= 0 && gi < gs.Count)
         {
             var g = gs[gi];
+            if (id.StartsWith("r:")) return (null, new IpodPlay(g.Tracks, 0, true));
             if (id.StartsWith("a:"))
             {
                 var albums = g.Tracks.GroupBy(t => t.Album).Select(x => new Group(string.IsNullOrEmpty(x.Key) ? "Unknown Album" : x.Key, x.ToList(), x.Select(t => t.ArtKey).FirstOrDefault(a => a is not null))).ToList();

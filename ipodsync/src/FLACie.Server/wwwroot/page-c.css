@@ -75,7 +75,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   /* the menu's words stand on the covers, as on Home (they lay under them and could not be read). The colour goes down as a variable: with the links named behind :has(), every link of the page was styled again at each song that started */
   .rail:has(~ main.content > .pg-band) { z-index: 1; --rail-ink: color-mix(in srgb, var(--ink) 82%, transparent); --rail-glow: 0 1px 8px color-mix(in srgb, var(--bg) 67%, transparent); }
   .rail a:not(.active):not(:hover), .rail .rail-label { color: var(--rail-ink, var(--dim)); text-shadow: var(--rail-glow, none); }
-  .pg-band .cover { flex: 1 1 0; width: auto !important; height: 100% !important; min-width: 0; max-width: none; border-radius: 0 !important; box-shadow: none !important; background: none; }
+  .pg-band .cover { isolation: isolate; /* (a cover's picture has a layer of its own, and lay over the shade: the name could not be read on a light cover, 23 Dec) */ flex: 1 1 0; width: auto !important; height: 100% !important; min-width: 0; max-width: none; border-radius: 0 !important; box-shadow: none !important; background: none; }
   .pg-band .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 35%; border-radius: 0 !important; }
   .pg-band .cover-ph svg { display: none; }
   .pg-band[data-n="1"] .cover img { filter: blur(26px) saturate(1.1); transform: scale(1.12); }

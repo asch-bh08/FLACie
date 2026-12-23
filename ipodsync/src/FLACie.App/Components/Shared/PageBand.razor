@@ -1,11 +1,15 @@
-@* The covers behind a playlist's or album's header on a wide window (4a5, page-c.css .pg-band): up to four side by side across the whole top, fading
+@* The covers behind a playlist's or album's header on a wide window (4a5, page-c.css .pg-band): a playlist's four side by side across the whole top, fading
    down into the page; one alone fills it, soft and enlarged, behind its sharp self. Not drawn, and its pictures not asked for, on a narrow window. *@
 @if (Arts.Count > 0)
 {
-    <div class="pg-band" data-n="@Math.Min(4, Arts.Count)" aria-hidden="true">@foreach (var a in Arts.Take(4)) { <Cover @key="a" ArtKey="@a" Full="true" /> }</div>
+    <div class="pg-band" data-n="@Four(Arts).Count" aria-hidden="true">@foreach (var (a, i) in Four(Arts).Select((a, i) => (a, i))) { <Cover @key="(a, i)" ArtKey="@a" Full="true" /> }</div>
 }
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<string> Arts { get; set; } = [];
+    /// <summary>The covers side by side: always four (23 Dec), so songs of two or three albums go round again; one album stays its one cover.</summary>
+    public static List<string> Four(IReadOnlyList<string> arts) => arts.Count < 2 ? [.. arts] : [.. Enumerable.Range(0, 4).Select(i => arts[i % arts.Count])];
+    /// <summary>The same four as a square of two by two, the same cover never beside itself (the phone's SearchLayout.four).</summary>
+    public static List<string> Square(IReadOnlyList<string> arts) => arts.Count == 2 ? [arts[0], arts[1], arts[1], arts[0]] : Four(arts);
     /// <summary>The covers a list is shown with: one from each of its first albums, up to four (a song's own picture where it has no album), so four songs
     /// of one album are not the same cover four times.</summary>
     public static List<string> Covers(IEnumerable<FLACie.Core.Track> tracks) =>

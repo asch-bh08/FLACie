@@ -1,5 +1,6 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click <css>] [--mark "<css>|Two or three words"]
+//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
+// --css: more rules on the page (a mockup's "gone"). --rects: prints where these are, for a mockup's labels.
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
@@ -140,7 +141,8 @@ await cli(async () => {
       await sleep(page === '/devices' ? 6000 : 1500);   // (the page's own opening motion; Devices asks for the others every 4 s)
       if (arg('hide')) await p.addStyleTag({ content: `${arg('hide')} { visibility: hidden !important; }` });   // what is behind it, alone
       if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size !== 'phone') { await t.hover(); await p.waitForTimeout(500); } }
-      if (arg('click')) { await p.locator(arg('click')).first().click(); await p.waitForTimeout(1200);
+      if (arg('hold')) { await p.locator('html[data-live]').waitFor({ state: 'attached', timeout: 20000 }); const b = await p.locator(arg('hold')).first().boundingBox(); if (!b) throw new Refused('--hold: not on the page'); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); await p.waitForTimeout(800); }
+      if (arg('click')) { for (const c of arg('click').split(';;')) { await p.locator(c.trim()).first().click(); await p.waitForTimeout(1200); }
         await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });   // the page it opened: its covers and its opening motion too
         await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { }); await p.mouse.move(2, 2); await sleep(1500); }
       // never a picture with the first visit's guide, welcome or tip in it (4c0): a tip goes by itself, the rest is an error
@@ -148,6 +150,8 @@ await cli(async () => {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
         for (const s of ['.admin-guide', 'section.welcome', '.djh-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
       }
+      if (arg('css')) { await p.addStyleTag({ content: arg('css') }); await p.waitForTimeout(500); }
+      if (arg('rects')) for (const c of arg('rects').split(';;')) console.log(`rect ${c.trim()}: ${JSON.stringify(await p.locator(c.trim()).first().boundingBox({ timeout: 3000 }).catch(() => null))}`);
       // every cover in sight is there: a picture full of empty covers shows a page nobody has (23 Dec)
       await p.waitForFunction(() => [...document.images].every((i) => { const r = i.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width || i.complete; }), null, { timeout: 15000 }).catch(() => console.log('note: some covers in sight had not come'));
       // a ring round one thing and its words on the picture, for a change that is hard to see (23 Dec, 3v2)

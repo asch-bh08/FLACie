@@ -7,12 +7,13 @@
    Each generation runs the system it shipped with (Os): "classic" is the glossy iPhone OS of the iPod touch 1 to 5, each generation dressed on its own
    (the class m-touchN on the screen: touch 1 iPhone OS 1 with a black status bar and a blue-black bar, touch 2 and 3 OS 2 and 3 with a grey status bar and
    a chrome dock, touch 4 iOS 4 and 5 with the blue-grey bar and a shelf for a dock, touch 5 iOS 6 with a chrome tab bar and brushed metal; Music has the
-   tabs Playlists, Artists, Songs, Videos, More on the first three, Albums for Videos on the others; Now Playing's cover turns up a panel with the stars,
-   repeat and shuffle);
-   "flat" is the flat Music app of iOS 8 to 12 (touch 6: iOS 8/9, the tabs Radio, Playlists, Artists, Songs, More; touch 7: iOS 10 to 12, a big "Library"
-   title, For You, Browse, Radio), with the mini player above the tab bar and Now Playing as a card; "nano7" is the 2012 nano's flat system (round icons, six
-   to a page, a white list, a black Now Playing); "nano6" the 2010 square nano's (four icons to a page on a wallpaper the colour of the iPod, black lists,
-   the cover filling the screen with the controls over it on a tap). Styles: ipod.css (classic) and ipod-touch.css (the others). *@
+   tabs Playlists, Artists, Songs, Videos, More on the first three, Albums for Videos on the others; Now Playing has the artist, the song and the album in its
+   title bar and the cover across the whole width: a tap on it lays the scrubber, repeat, shuffle and the words over it, the button at the top right turns to the
+   album's songs with the stars; the touch 5 keeps the scrubber in a bar of its own);
+   "flat" is the flat Music app of iOS 8 to 12 (touch 6: iOS 8/9, the tabs Radio, Playlists, Artists, Songs, More, the cover up to the top edge; touch 7: iOS 10
+   to 12, a big "Library" title, For You, Browse, Radio, Now Playing as a card), with the mini player above the tab bar; "nano7" is the 2012 nano's system (round
+   icons, six to a page, white lists without tabs, a black Now Playing); "nano6" the 2010 square nano's (four icons to a page on a wallpaper the colour of the
+   iPod, white lists under a grey bar, the cover filling the screen with the controls over it on a tap). Styles: ipod.css (classic) and ipod-touch.css (the others). *@
 <div class="ios os-@Os m-@Model @(Model == "touch7" ? "big-titles" : "") @(Os == "classic" && Compact ? "compact" : "") @(Os == "classic" && H < 300 ? "short" : "")" style="width:@(W)px;height:@(H)px;@TintStyle" @ref="root" data-testid="ios" data-app="@app" data-os="@Os">
     <div class="ios-status" data-testid="ios-status">
         <span class="ios-carrier">@if (Os == "nano6" || Os == "nano7") { @if (Player.Current is not null) { <i class="ios-st-play @(Player.Playing ? "" : "paused")"></i> } } else { @("iPod") }</span>
@@ -53,18 +54,24 @@
             <b>@cur.Title</b>
             @if (Player.Current is not null) { <button type="button" class="ios-now" tabindex="-1" data-testid="ios-now" @onclick='() => Launch("now")'>Now Playing</button> }
         </div>
-        <div class="ios-scroll ios-list" data-testid="ios-list" data-kind="@cur.Kind" @key="levelKey">
-            @foreach (var (r, i) in cur.Rows.Take(limit).Select((r, i) => (r, i)))
+        <div class="ios-body">
+        <div class="ios-scroll ios-list @(Letters(cur) is null ? "" : "az")" data-testid="ios-list" data-kind="@cur.Kind" @key="levelKey" @ref="listEl">
+            @if (from > 0) { <div class="ios-more" @ref="upper">Loading…</div> }
+            @foreach (var r in cur.Rows.Skip(from).Take(limit))
             {
                 var row = r;
-                <div class="ios-row @(r.Opens ? "chev" : "")" data-testid="ios-row" @onclick="() => Tap(row)">
-                    @if (r.ArtKey is not null || cur.Kind is IpodKind.Songs or IpodKind.Albums or IpodKind.Artists) { <span class="ios-thumb"><Cover ArtKey="@r.ArtKey" Class="ios-art" /></span> }
+                <div class="ios-row @(r.Opens ? "chev" : "") @(r.Id == "t:shuffle" ? "shuf" : "")" data-testid="ios-row" @key="r.Id" @onclick="() => Tap(row)">
+                    @if (MenuIcon(r) is { } mi) { <span class="ios-ri"><Icon Name="@mi" Size="24" /></span> }
+                    @if (r.Id != "t:shuffle" && (r.ArtKey is not null || cur.Kind is IpodKind.Songs or IpodKind.Albums or IpodKind.Artists)) { <span class="ios-thumb"><Cover ArtKey="@r.ArtKey" Class="ios-art" /></span> }
                     <span class="ios-t"><b>@r.Label</b>@if (!string.IsNullOrEmpty(r.Sub ?? (cur.Kind == IpodKind.Songs ? null : r.Detail))) { <small>@(r.Sub ?? r.Detail)</small> }</span>
+                    @if (r.Id == "t:shuffle") { <Icon Name="shuffle" Size="18" /> }
                     @if (r.Value is not null) { <span class="ios-v">@r.Value</span> }
                 </div>
             }
-            @if (cur.Rows.Count > limit) { <div class="ios-more" @ref="sentinel">Loading…</div> }
+            @if (cur.Rows.Count > from + limit) { <div class="ios-more" @ref="sentinel">Loading…</div> }
             @if (cur.Rows.Count == 0) { <div class="ios-empty">@(cur.Title == "Videos" ? "No Videos" : "Nothing here")</div> }
+        </div>
+        @LetterStrip(cur)
         </div>
         <div class="ios-tabs" data-testid="ios-tabs">
             @for (var i = 0; i < TabSet.Length; i++)
@@ -171,11 +178,14 @@
     string TintStyle => Os == "nano6" ? $"--tint:{Tint}" : "";
     string ClockText => Clock.Length > 0 ? Clock : DateTime.Now.ToString("t");
 
-    ElementReference root, sentinel;
+    /// <summary>The words of the song that plays, once they are known.</summary>
+    [Parameter] public Lyrics? Words { get; set; }
+
+    ElementReference root, sentinel, upper, listEl, strip;
     DotNetObjectReference<IpodTouchOs>? self;
     string app = "home", backTo = "home", dateText = "";
-    int tab = -1, limit = 80, page;
-    bool analogue = true, npUi = true, opened, npFlip;
+    int tab = -1, limit = 80, from, jump = -1, page;
+    bool analogue = true, npUi = true, npFlip, npTracks;
     int npPage;
     string listApp = "music";
     Lv? rootOverride;
@@ -196,15 +206,15 @@
         yield return new("flacie", "FLACie");
     }
 
-    // the nanos' home screens: the nano 7 six round icons to a page (the apps that work first: the real one lets you move them), the nano 6 four,
+    // the nanos' home screens in the order they came with: the nano 7 six round icons to a page, the nano 6 four,
     // with Now Playing first while something plays, as on the real one
     List<AppDef> NanoApps()
     {
-        if (Os == "nano7") return [new("music", "Music"), new("photos", "Photos"), new("clock", "Clock"), new("stopwatch", "Stopwatch"), new("settings", "Settings"), new("radio", "Radio"),
-            new("videos", "Videos"), new("podcasts", "Podcasts"), new("fitness", "Fitness"), new("flacie", "FLACie")];
+        if (Os == "nano7") return [new("music", "Music"), new("videos", "Videos"), new("fitness", "Fitness"), new("podcasts", "Podcasts"), new("photos", "Photos"), new("radio", "Radio"),
+            new("clock", "Clock"), new("settings", "Settings"), new("stopwatch", "Stopwatch"), new("flacie", "FLACie")];
         var l = new List<AppDef>();
         if (Player.Current is not null) l.Add(new("now", "Now Playing"));
-        l.AddRange([new("music", "Music"), new("radio", "Radio"), new("fitness", "Fitness"), new("photos", "Photos"), new("clock", "Clock"), new("stopwatch", "Stopwatch"), new("podcasts", "Podcasts"), new("settings", "Settings"), new("flacie", "FLACie")]);
+        l.AddRange([new("music", "Music"), new("radio", "Radio"), new("fitness", "Fitness"), new("clock", "Clock"), new("photos", "Photos"), new("podcasts", "Podcasts"), new("settings", "Settings"), new("stopwatch", "Stopwatch"), new("flacie", "FLACie")]);
         return l;
     }
     int PerPage => Os == "nano6" ? 4 : 6;
@@ -251,16 +261,17 @@
     RenderFragment ListApp()
     {
         var lv = Cur; var cur = lv.L;
-        var tabs = listApp == "music" && Os != "nano6";
+        var tabs = listApp == "music" && !Nano;
         var big = Os == "flat" && Model == "touch7" && levels.Count == 0 && listApp == "music";
-        var back = levels.Count > 0 || Os == "nano6" || listApp != "music";
+        var back = levels.Count > 0 || Nano || listApp != "music";
         return @<text>
         <div class="ios-nav @(big ? "big" : "")" data-testid="ios-nav">
             @if (back) { <button type="button" class="ios-back" tabindex="-1" data-testid="ios-back" @onclick="() => Back()"><span>@BackLabel</span></button> }
             <b>@cur.Title</b>
-            @if (Player.Current is not null && Os != "flat") { <button type="button" class="ios-now" tabindex="-1" data-testid="ios-now" aria-label="Now Playing" @onclick='() => Launch("now")'><span>@(Os == "nano7" ? "Now Playing" : "")</span></button> }
+            @if (Player.Current is not null && Os != "flat") { <button type="button" class="ios-now" tabindex="-1" data-testid="ios-now" aria-label="Now Playing" @onclick='() => Launch("now")'><span></span></button> }
         </div>
-        <div class="ios-scroll ios-list @("v-" + lv.View)" data-testid="ios-list" @key="levelKey">
+        <div class="ios-body">
+        <div class="ios-scroll ios-list @("v-" + lv.View) @(lv.View != "list" || Letters(cur) is null ? "" : "az")" data-testid="ios-list" @key="levelKey" @ref="listEl">
             @if (lv.View == "library")
             {
                 @foreach (var r in cur.Rows) { var row = r; <div class="ios-row chev lib" data-testid="ios-row" @onclick="() => Tap(row)"><span class="ios-t"><b>@r.Label</b></span></div> }
@@ -270,19 +281,28 @@
             else if (lv.View == "grid") { <div class="ios-tiles">@Tiles(cur, cur.Rows)</div> }
             else
             {
-                @foreach (var r in cur.Rows.Take(limit))
+                @* the nano 7's Music starts with what plays, the song under it *@
+                @if (Os == "nano7" && listApp == "music" && levels.Count == 0 && Player.Current is { } on)
+                {
+                    <div class="ios-row nowrow" data-testid="ios-now-row" @onclick='() => Launch("now")'><span class="ios-t"><b>Now Playing</b><small>@on.Title</small></span><Icon Name="volume-1" Size="18" /></div>
+                }
+                @if (from > 0) { <div class="ios-more" @ref="upper">Loading…</div> }
+                @foreach (var r in cur.Rows.Skip(from).Take(limit))
                 {
                     var row = r; var sub = r.Id.StartsWith("t:") && r.Id != "t:shuffle" ? r.Sub : r.Sub ?? r.Detail;
-                    <div class="ios-row @(r.Opens ? "chev" : "") @(r.Id == "t:shuffle" ? "shuf" : "") @(Playing(cur, r) ? "cur" : "")" data-testid="ios-row" @onclick="() => Tap(row)">
+                    <div class="ios-row @(r.Opens ? "chev" : "") @(r.Id == "t:shuffle" ? "shuf" : "") @(Playing(cur, r) ? "cur" : "")" data-testid="ios-row" @key="r.Id" @onclick="() => Tap(row)">
+                        @if (Nano && MenuIcon(r) is { } mi) { <span class="ios-ri"><Icon Name="@mi" Size="26" /></span> }
                         @if (Thumb(r)) { <span class="ios-thumb @(r.Id.StartsWith("a:") ? "round" : "")"><Cover ArtKey="@r.ArtKey" Class="ios-art" /></span> }
                         <span class="ios-t"><b>@r.Label</b>@if (!string.IsNullOrEmpty(sub) && r.Id != "t:shuffle") { <small>@sub</small> }</span>
                         @if (r.Id == "t:shuffle") { <Icon Name="shuffle" Size="16" /> }
                         @if (r.Value is not null) { <span class="ios-v">@r.Value</span> }
                     </div>
                 }
-                @if (cur.Rows.Count > limit) { <div class="ios-more" @ref="sentinel">Loading…</div> }
+                @if (cur.Rows.Count > from + limit) { <div class="ios-more" @ref="sentinel">Loading…</div> }
                 @if (cur.Rows.Count == 0) { <div class="ios-empty">@(Lib.Songs.Count == 0 ? "Loading…" : "Nothing here")</div> }
             }
+        </div>
+        @if (lv.View == "list") { @LetterStrip(cur) }
         </div>
         @if (Os == "flat" && Player.Current is { } mt) { @Mini(mt) }
         @if (tabs)
@@ -316,10 +336,45 @@
         <button type="button" tabindex="-1" aria-label="Next" @onclick="() => Player.Next()" @onclick:stopPropagation><Icon Name="next" Size="22" /></button>
     </div>;
 
+    // the letters down the right edge of a long list of names (the nano 7: dots, with the letter shown big while it jumps): a press goes to that letter
+    const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#";
+    IpodLevel? lettersOf; Dictionary<char, int>? letters;
+    Dictionary<char, int>? Letters(IpodLevel cur)
+    {
+        if (ReferenceEquals(lettersOf, cur)) return letters;
+        lettersOf = cur; letters = null;
+        if (Os == "nano6" || cur.Title is not ("Songs" or "Artists" or "Albums") || cur.Rows.Count <= 20) return null;
+        var d = new Dictionary<char, int>();
+        for (var i = 0; i < cur.Rows.Count; i++) { if (cur.Rows[i].Id == "t:shuffle") continue; var name = cur.Rows[i].Label; var l = IpodContent.Letter(name.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? name[4..] : name); var c = l.Length > 0 && l[0] is >= 'A' and <= 'Z' ? l[0] : '#'; d.TryAdd(c, i); }
+        return letters = d.Count > 1 ? d : null;
+    }
+    string? bigLetter; int bigTick;
+    RenderFragment LetterStrip(IpodLevel cur) => @<text>
+        @if (Letters(cur) is not null)
+        {
+            <div class="ios-az" data-testid="ios-az" @ref="strip" @onclick="e => JumpTo(cur, e)">@foreach (var c in Alphabet) { <i>@(Os == "nano7" ? "" : c.ToString())</i> }</div>
+            @if (bigLetter is not null) { <div class="ios-letter" data-testid="ios-letter">@bigLetter</div> }
+        }
+    </text>;
+    async Task JumpTo(IpodLevel cur, MouseEventArgs e)
+    {
+        if (Letters(cur) is not { } map) return;
+        // measured on the screen: the player is drawn larger or smaller to fit the window, and a press on S went to V (23 Dec, 3t9)
+        double down = -1; try { down = await Js.InvokeAsync<double>("flacie.iosDown", strip, e.ClientY); } catch (Exception) { }
+        if (down < 0) return;
+        var at = Math.Clamp((int)(down * Alphabet.Length), 0, Alphabet.Length - 1);
+        // a letter without a name goes to the last one before it that has one
+        var c = Alphabet[..(at + 1)].Reverse().Concat(Alphabet[at..]).First(map.ContainsKey);
+        var i = map[c]; from = Math.Max(0, i - 40); limit = 120; jump = i - from;
+        if (Os == "nano7") { bigLetter = c.ToString(); var tick = ++bigTick; _ = Task.Run(async () => { await Task.Delay(700); if (tick == bigTick) { bigLetter = null; await InvokeAsync(StateHasChanged); } }); }
+    }
+
+    static string? MenuIcon(IpodRow r) => r.Id switch { "m:pl" => "playlists", "m:artists" => "artists", "m:albums" => "albums", "m:songs" => "note", "m:genres" => "wave", "m:shuffle" => "shuffle", _ => null };
+
     bool Thumb(IpodRow r) => Os switch
     {
         "flat" => (r.Id.StartsWith("t:") && r.Id != "t:shuffle") || r.Id.StartsWith("b:") || r.Id.StartsWith("a:") || r.Id.StartsWith("p:") || r.Id.StartsWith("r:"),
-        "nano7" => (r.Id.StartsWith("t:") && r.Id != "t:shuffle") || r.Id.StartsWith("b:") || r.Id.StartsWith("r:"),
+        "nano6" or "nano7" => r.Id.StartsWith("b:"),   // (the nanos' song lists are words only)
         _ => false,
     };
     bool Playing(IpodLevel l, IpodRow r) => Player.Current is { } c && l.Tracks is { } ts && r.Id.StartsWith("t:") && int.TryParse(r.Id.AsSpan(2), out var i) && i < ts.Count && ts[i].Path == c.Path;
@@ -340,8 +395,8 @@
     </div>;
 
     RenderFragment Volume(double w) => Os == "classic"
-        ? @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="volume-0" Size="15" />@Bar("ios-vol", Player.Volume, w, e => VolAt(e, w))<Icon Name="volume-2" Size="15" /></div>
-        : @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="stop" Size="9" />@Bar("ios-vol", Player.Volume, w, e => VolAt(e, w))<Icon Name="play" Size="9" /></div>;
+        ? @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="volume-0" Size="15" />@Bar("ios-vol", Player.Volume, w, VolAt)<Icon Name="volume-2" Size="15" /></div>
+        : @<div class="ios-vol" data-testid="ios-vol-row"><Icon Name="stop" Size="9" />@Bar("ios-vol", Player.Volume, w, VolAt)<Icon Name="play" Size="9" /></div>;
 
     RenderFragment Modes() => @<div class="ios-modes">
         <button type="button" tabindex="-1" class="@(Player.Repeat > 0 ? "on" : "")" aria-label="Repeat" data-testid="ios-repeat" @onclick="() => Player.CycleRepeat()"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="18" /></button>
@@ -358,7 +413,7 @@
     RenderFragment FlatNow(Track t) => @<div class="ios-np np-card @(Player.Playing ? "" : "paused")" data-testid="ios-np">
         <button type="button" class="ios-back np-grab" tabindex="-1" data-testid="ios-back" aria-label="Close" @onclick="() => Back()"><i></i></button>
         <div class="ios-np-art" data-testid="ios-np-art"><Cover ArtKey="@t.ArtKey" Full="true" Class="ios-art" /></div>
-        @Bar("ios-scrub", Frac, W - 48, e => SeekAt(e, W - 48))
+        @Bar("ios-scrub", Frac, Model == "touch6" ? W : W - 48, SeekAt)
         @Times()
         <div class="ios-np-meta"><b data-testid="ios-np-title">@t.Title</b><span>@(t.Album.Length > 0 ? t.Artist + " — " + t.Album : t.Artist)</span></div>
         @Controls(30)
@@ -366,68 +421,107 @@
         @Modes()
     </div>;
 
-    // iPhone OS 1 to iOS 6 (touch 1 to 5): the cover (with a reflection on the first three), the track, and a bar of controls at the foot: the scrubber with the time
-    // gone and left beside it, previous / play / next, the volume. A tap on the cover turns up a panel over it with the stars, repeat and shuffle; each
-    // generation dresses the same parts (ipod-touch.css, .m-touchN)
+    // iPhone OS 1 to iOS 6 (touch 1 to 5): the title bar holds a back arrow, the artist, the song and the album, and the button that turns the cover to the
+    // album's songs; the cover fills the width; the foot has previous / play / next and the volume. A tap on the cover lays the scrubber, repeat, shuffle and
+    // the words over it; iOS 6 on the 4 inch touch 5 keeps the first three in a bar above the cover
     RenderFragment ClassicNow(Track t)
     {
-        var stars = Session.Rating(t);
+        var five = Model == "touch5";
         return @<text>
-        <div class="ios-nav dark" data-testid="ios-nav"><button type="button" class="ios-back" tabindex="-1" data-testid="ios-back" @onclick="() => Back()"><span>@(backTo == "home" ? "Home" : "Music")</span></button><b>Now Playing</b></div>
-        <div class="ios-np @(npFlip ? "flip" : "")" data-testid="ios-np">
-            <div class="ios-np-art" data-testid="ios-np-art" @onclick="() => npFlip = !npFlip">
-                <Cover ArtKey="@t.ArtKey" Full="true" Class="ios-art" />
-                @if (npFlip)
-                {
-                    <div class="ios-np-panel" data-testid="ios-np-panel">
-                        <span class="ios-stars" aria-label="Rating">@for (var n = 1; n <= 5; n++) { var nn = n; <button type="button" class="@(nn <= stars ? "on" : "")" tabindex="-1" aria-label="@Ratings.Label(nn)" @onclick="() => Rate(t, nn == stars ? 0 : nn)" @onclick:stopPropagation><Icon Name="star-fill" Size="22" /></button> }</span>
-                        <div class="ios-modes">
-                            <button type="button" tabindex="-1" class="@(Player.Repeat > 0 ? "on" : "")" aria-label="Repeat" data-testid="ios-repeat" @onclick="() => Player.CycleRepeat()" @onclick:stopPropagation><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="20" /><span>Repeat</span></button>
-                            <button type="button" tabindex="-1" class="@(Player.Shuffle ? "on" : "")" aria-label="Shuffle" data-testid="ios-shuffle" @onclick="() => Player.PressShuffle()" @onclick:stopPropagation><Icon Name="shuffle" Size="20" /><span>Shuffle</span></button>
+        <div class="ios-nav dark np-nav" data-testid="ios-nav">
+            <button type="button" class="ios-back" tabindex="-1" data-testid="ios-back" aria-label="Back" @onclick="() => Back()"><Icon Name="back" Size="20" Weight="3" /></button>
+            <div class="ios-np-meta"><small>@t.Artist</small><b data-testid="ios-np-title">@t.Title</b><small>@t.Album</small></div>
+            <button type="button" class="np-tracks" tabindex="-1" data-testid="ios-tracks" aria-label="@(npTracks ? "Cover" : "Songs of the album")" @onclick="() => { npTracks = !npTracks; npFlip = false; }">@if (npTracks) { <Cover ArtKey="@t.ArtKey" Class="ios-art" /> } else { <Icon Name="queue" Size="18" /> }</button>
+        </div>
+        <div class="ios-np" data-testid="ios-np">
+            @if (five) { <div class="ios-np-panel fixed" data-testid="ios-np-panel">@ClassicPanel(true)</div> }
+            @if (npTracks) { @AlbumSongs(t) }
+            else
+            {
+                <div class="ios-np-art" data-testid="ios-np-art" @onclick="() => npFlip = !npFlip">
+                    <Cover ArtKey="@t.ArtKey" Full="true" Class="ios-art" />
+                    @if (npFlip)
+                    {
+                        <div class="ios-np-over">
+                            @if (!five) { <div class="ios-np-panel" data-testid="ios-np-panel" @onclick:stopPropagation>@ClassicPanel(Model == "touch4")</div> }
+                            @WordsOver()
                         </div>
-                    </div>
-                }
-            </div>
-            <div class="ios-np-meta"><b data-testid="ios-np-title">@t.Title</b><span>@t.Artist</span><small>@t.Album</small></div>
+                    }
+                </div>
+            }
             <div class="ios-np-bar">
-                <div class="ios-scrubrow"><span>@IpodContent.Time(Player.Position)</span>@Bar("ios-scrub", Frac, W - 104, e => SeekAt(e, W - 104))<span>-@IpodContent.Time(Math.Max(0, Player.Duration - Player.Position))</span></div>
-                @Controls(26)
+                @Controls(30)
                 @Volume(W - 66)
             </div>
         </div>
         </text>;
     }
 
-    // the nano 7: the cover across the top, then a black panel with the scrubber, the title, the controls and the volume (flat white glyphs)
+    string Place => Player.Queue.Count > 1 ? $"{Player.Index + 1} of {Player.Queue.Count}" : "1 of 1";
+    RenderFragment Rep(int size) => @<button type="button" tabindex="-1" class="np-mode @(Player.Repeat > 0 ? "on" : "")" aria-label="Repeat" data-testid="ios-repeat" @onclick="() => Player.CycleRepeat()"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="@size" /></button>;
+    RenderFragment Shuf(int size) => @<button type="button" tabindex="-1" class="np-mode @(Player.Shuffle ? "on" : "")" aria-label="Shuffle" data-testid="ios-shuffle" @onclick="() => Player.PressShuffle()"><Icon Name="shuffle" Size="@size" /></button>;
+    RenderFragment ScrubRow(double w) => @<div class="ios-scrubrow"><span>@IpodContent.Time(Player.Position)</span>@Bar("ios-scrub", Frac, w, SeekAt)<span>-@IpodContent.Time(Math.Max(0, Player.Duration - Player.Position))</span></div>;
+
+    // the panel: up to iPhone OS 3 one row (repeat, the times around the scrubber, shuffle), from iOS 4 on the scrubber with repeat and shuffle under it
+    RenderFragment ClassicPanel(bool two) => two
+        ? @<text><small class="np-place">@Place</small>@ScrubRow(W - 112)<div class="np-under">@Rep(20)@Shuf(20)</div></text>
+        : @<text><small class="np-place">@Place</small><div class="np-one">@Rep(18)@ScrubRow(W - 184)@Shuf(18)</div></text>;
+
+    // the song's words over the darkened cover, to scroll by hand
+    RenderFragment WordsOver() => @<text>@if (Words is { Lines.Count: > 0 } w) { <div class="ios-scroll ios-words" data-testid="ios-words" @key="Player.Current?.Path">@foreach (var l in w.Lines) { <p>@l.Text</p> }</div> }</text>;
+
+    // the back of the cover: the stars, and the album's songs with their times; the one that plays carries the arrow
+    string? albumFor; IReadOnlyList<Track> album = [];
+    RenderFragment AlbumSongs(Track t)
+    {
+        if (albumFor != t.Path) { albumFor = t.Path; album = Lib.Albums.FirstOrDefault(g => g.Tracks.Any(x => x.Path == t.Path))?.Tracks ?? [t]; }
+        var stars = Session.Rating(t);
+        return @<div class="ios-np-album" data-testid="ios-np-album">
+            <span class="ios-stars" aria-label="Rating">@for (var n = 1; n <= 5; n++) { var nn = n; <button type="button" class="@(nn <= stars ? "on" : "")" tabindex="-1" aria-label="@Ratings.Label(nn)" @onclick="() => Rate(t, nn == stars ? 0 : nn)"><Icon Name="star-fill" Size="24" /></button> }</span>
+            <div class="ios-scroll">
+                @for (var i = 0; i < album.Count; i++)
+                {
+                    var at = i; var on = album[i].Path == t.Path;
+                    <div class="np-song @(on ? "on" : "")" data-testid="ios-np-song" @onclick='() => Player.Play(album, at, "iPod")'><i>@if (on) { <Icon Name="play" Size="11" /> }</i><em>@(i + 1).</em><b>@album[i].Title</b><small>@IpodContent.Time(album[i].DurationMs / 1000.0)</small></div>
+                }
+            </div>
+        </div>;
+    }
+
+    // the nano 7: the artist, the song and the album under the clock, the whole cover, the controls and the volume at the foot; a tap on the cover lays the place
+    // in the list, the scrubber, repeat and shuffle (and the words) over it
     RenderFragment NanoSevenNow(Track t) => @<div class="ios-np" data-testid="ios-np">
         <div class="ios-np-head">
             <button type="button" class="ios-back" tabindex="-1" data-testid="ios-back" aria-label="Back" @onclick="() => Back()"><span></span></button>
-            <small>@(Player.Queue.Count > 1 ? $"{Player.Index + 1} of {Player.Queue.Count}" : "")</small>
-            @Modes()
+            <div class="ios-np-meta"><small>@t.Artist</small><b data-testid="ios-np-title">@t.Title</b><small>@t.Album</small></div>
         </div>
-        <div class="ios-np-art" data-testid="ios-np-art"><Cover ArtKey="@t.ArtKey" Full="true" Class="ios-art" /></div>
-        @Bar("ios-scrub", Frac, W - 24, e => SeekAt(e, W - 24))
-        @Times()
-        <div class="ios-np-meta"><b data-testid="ios-np-title">@t.Title</b><span>@t.Artist</span></div>
-        @Controls(24)
-        @Volume(W - 52)
+        <div class="ios-np-art" data-testid="ios-np-art" @onclick="() => npFlip = !npFlip">
+            <Cover ArtKey="@t.ArtKey" Full="true" Class="ios-art" />
+            @if (npFlip)
+            {
+                <div class="ios-np-over"><div class="ios-np-panel" data-testid="ios-np-panel" @onclick:stopPropagation><small class="np-place">@Place</small>@ScrubRow(W - 92)<div class="np-under">@Rep(18)@Shuf(18)</div></div>@WordsOver()</div>
+            }
+        </div>
+        @Controls(28)
+        @Volume(W - 60)
     </div>;
 
-    // the nano 6: the cover fills the screen; a tap shows (or hides) the controls over it: the title on top, then, a swipe apart, the play controls and the
-    // volume, or the scrubber with repeat and shuffle
+    // the nano 6: the cover fills the screen; a tap darkens it and shows (or hides) the artist, the song and the album at the top and, a swipe apart, the play
+    // controls, then the place in the list with repeat, shuffle and the scrubber, then the words
+    int NpPages => Words is { Lines.Count: > 0 } ? 3 : 2;
     RenderFragment NanoSixNow(Track t) => @<div class="ios-np @(npUi ? "ui" : "")" data-testid="ios-np">
         <div class="ios-np-art" data-testid="ios-np-art" @onclick="() => npUi = !npUi"><Cover ArtKey="@t.ArtKey" Full="true" Class="ios-art" /></div>
         @if (npUi)
         {
-            <div class="ios-np-top">
-                <button type="button" class="ios-back" tabindex="-1" data-testid="ios-back" aria-label="Back" @onclick="() => Back()"><span></span></button>
-                <div class="ios-np-meta"><b data-testid="ios-np-title">@t.Title</b><span>@t.Artist</span></div>
+            var at = Math.Min(npPage, NpPages - 1);
+            <button type="button" class="ios-back" tabindex="-1" data-testid="ios-back" aria-label="Back" @onclick="() => Back()"><span></span></button>
+            @if (at < 2) { <div class="ios-np-meta"><small>@t.Artist</small><b data-testid="ios-np-title">@t.Title</b><small>@t.Album</small></div> }
+            <div class="ios-np-bot p@(at)">
+                @if (at == 0) { @Controls(40) @Volume(W - 84) }
+                else if (at == 1) { <small class="np-place">@Place</small><div class="np-under">@Rep(24)@Shuf(24)</div> @ScrubRow(W - 104) }
+                else { @WordsOver() }
             </div>
-            <div class="ios-np-bot">
-                @if (npPage == 0) { @Controls(26) @Volume(W - 60) }
-                else { @Times() @Bar("ios-scrub", Frac, W - 40, e => SeekAt(e, W - 40)) @Modes() }
-                <div class="ios-np-dots">@for (var i = 0; i < 2; i++) { var pi = i; <button type="button" tabindex="-1" class="@(pi == npPage ? "on" : "")" aria-label="@(pi == 0 ? "Controls" : "Options")" @onclick="() => npPage = pi"><i></i></button> }</div>
-            </div>
+            <div class="ios-np-dots">@for (var i = 0; i < NpPages; i++) { var pi = i; <button type="button" tabindex="-1" class="@(pi == at ? "on" : "")" aria-label="@(pi == 0 ? "Controls" : pi == 1 ? "Options" : "Lyrics")" @onclick="() => npPage = pi"><i></i></button> }</div>
         }
     </div>;
 
@@ -464,6 +558,7 @@
         "clock" => Os == "classic"
             ? @<svg viewBox="0 0 48 48" width="47" height="47" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fff" />@for (var i = 0; i < 12; i++) { <line x1="24" y1="3.5" x2="24" y2="@(i % 3 == 0 ? 8.5 : 6.5)" stroke="#222" stroke-width="@(i % 3 == 0 ? 2 : 1.2)" transform="rotate(@(i * 30) 24 24)" /> }<path d="M24 24V12.5M24 24l7.5 4.5" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none" /><path d="M24 28V8" stroke="#e5352b" stroke-width="1" /><circle cx="24" cy="24" r="1.8" fill="#e5352b" /></svg>
             : @<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2" /><path d="M12 6.5V12l3.6 2.2" /></svg>,
+        "photos" when Nano => @<Icon Name="image" Size="32" Weight="1.6" />,
         "photos" => @<svg viewBox="0 0 24 24" width="34" height="34">@for (var i = 0; i < 8; i++) { <ellipse cx="12" cy="6.6" rx="2.6" ry="4.6" fill="@PetalColours[i]" opacity=".88" transform="rotate(@(i * 45) 12 12)" /> }</svg>,
         "radio" => @<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="11" r="2" /><path d="M12 13v8M8.2 7.2a5.4 5.4 0 0 0 0 7.6M15.8 7.2a5.4 5.4 0 0 1 0 7.6M5.4 4.4a9.4 9.4 0 0 0 0 13.2M18.6 4.4a9.4 9.4 0 0 1 0 13.2" /></svg>,
         "videos" => @<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="1.5" /><path d="M3 7l3.5-3.5M9 7l3.5-3.5M15 7l3.5-3.5" /><path d="M10 11v5l4.5-2.5z" fill="currentColor" /></svg>,
@@ -475,7 +570,7 @@
 
     // ---------------------------------------------------------------- levels
 
-    Lv Cur => levels.Count > 0 ? levels[^1] : rootOverride ?? Root(Os == "nano6" ? -1 : Tab);
+    Lv Cur => levels.Count > 0 ? levels[^1] : rootOverride ?? Root(Nano ? -1 : Tab);
 
     Lv Root(int t)
     {
@@ -519,7 +614,7 @@
 
     IReadOnlyList<Group> Playlists() => IpodContent.PlaylistGroups(Session);
 
-    string BackLabel => levels.Count > 1 ? levels[^2].L.Title : levels.Count == 1 ? (rootOverride ?? Root(Os == "nano6" ? -1 : Tab)).L.Title : Os == "classic" ? Root(Tab).L.Title : "";
+    string BackLabel => levels.Count > 1 ? levels[^2].L.Title : levels.Count == 1 ? (rootOverride ?? Root(Nano ? -1 : Tab)).L.Title : Os == "classic" ? Root(Tab).L.Title : "";
     static string Pc(double v) => (Math.Clamp(v, 0, 1) * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -535,7 +630,7 @@
     {
         if (app == "home") { if (page > 0) { page = 0; StateHasChanged(); return true; } return false; }
         if (photo is not null) photo = null;
-        else if (app == "music" && levels.Count > 0) { levels.RemoveAt(levels.Count - 1); limit = 80; }
+        else if (app == "music" && levels.Count > 0) { levels.RemoveAt(levels.Count - 1); limit = 80; from = 0; }
         else if (app == "now" && backTo == "music") app = "music";
         else app = "home";
         StateHasChanged(); return true;
@@ -546,9 +641,9 @@
     [JSInvokable]
     public void Swipe(int dir)
     {
-        if (Os == "classic") return;
+        if (Os == "classic") return;   // (iPhone OS had no swipe back)
         if (app == "home") { if (Nano) page = Math.Clamp(page + dir, 0, Pages - 1); }
-        else if (app == "now" && Os == "nano6" && npUi) { if (dir > 0 || npPage > 0) npPage = Math.Clamp(npPage + dir, 0, 1); else Back(); }
+        else if (app == "now" && Os == "nano6" && npUi) { if (dir > 0 || npPage > 0) npPage = Math.Clamp(npPage + dir, 0, NpPages - 1); else Back(); }
         else if (dir < 0) Back();
         InvokeAsync(StateHasChanged);
     }
@@ -558,21 +653,19 @@
         switch (id)
         {
             case "flacie": Nav.NavigateTo("/"); return;
-            case "now": backTo = app == "music" ? "music" : "home"; app = Player.Current is null ? "home" : "now"; npUi = true; npPage = 0; npFlip = false; break;
+            case "now": backTo = app == "music" ? "music" : "home"; app = Player.Current is null ? "home" : "now"; npUi = true; npPage = 0; npFlip = npTracks = false; break;
             case "music":
-                if (listApp != "music") { levels.Clear(); limit = 80; }
+                if (listApp != "music") { levels.Clear(); limit = 80; from = 0; }
                 listApp = "music"; rootOverride = null; app = "music";
-                // the nano 6 opens its Music app where it was left: the first time, in Songs (Music, a step back, lists the rest)
-                if (Os == "nano6" && !opened && levels.Count == 0) { opened = true; Push(LevelFor("m:songs")); }
                 break;
             case "radio" or "photos" when Os != "classic":
-                listApp = id; levels.Clear(); limit = 80; photo = null; rootOverride = LevelFor(id == "radio" ? "m:radio" : "m:photos"); app = "music"; break;
+                listApp = id; levels.Clear(); limit = 80; from = 0; photo = null; rootOverride = LevelFor(id == "radio" ? "m:radio" : "m:photos"); app = "music"; break;
             default: app = id; break;
         }
         if (id == "clock") _ = LoadDate();
     }
 
-    void SetTab(int i) { tab = i; levels.Clear(); limit = 80; }
+    void SetTab(int i) { tab = i; levels.Clear(); limit = 80; from = 0; }
 
     async Task Tap(IpodRow row)
     {
@@ -600,8 +693,8 @@
         await Task.CompletedTask;
     }
 
-    void Push(Lv l) { levels.Add(l); limit = 80; }
-    void ShowNow() { if (Player.Current is not null) { backTo = "music"; app = "now"; npUi = true; npPage = 0; npFlip = false; } }
+    void Push(Lv l) { levels.Add(l); limit = 80; from = 0; }
+    void ShowNow() { if (Player.Current is not null) { backTo = "music"; app = "now"; npUi = true; npPage = 0; npFlip = npTracks = false; } }
 
     async Task CycleRow(IpodRow r) { if (r.Id.StartsWith("cyc:")) await IpodActions.CycleAsync(r.Id[4..], Prefs, Player); }
 
@@ -609,12 +702,14 @@
 
     void Rate(Track t, int stars)
     {
-        Session.SetRating(t, stars); SaveProfile();
+        Session.SetRating(t, stars); SaveProfile(); RetroHost.Rated?.Invoke(t, stars);
         if (t.JellyfinId is { Length: > 0 } id && Session.Jellyfin is { } a) _ = Task.Run(async () => { try { await Jf.SetRatingAsync(a, id, stars); } catch { } });
     }
 
-    async Task SeekAt(MouseEventArgs e, double w) { if (Player.Duration > 0) await Player.Seek(Math.Clamp(e.OffsetX / w, 0, 1) * Player.Duration); }
-    async Task VolAt(MouseEventArgs e, double w) => await Player.SetVolumeAsync(Math.Clamp(e.OffsetX / w, 0, 1) * Prefs.VolumeLimit / 100.0);
+    /// <summary>How far along the bar [id] was pressed, measured on the screen: the player is drawn larger or smaller to fit the window (3t9), -1 when it is gone.</summary>
+    async Task<double> Across(string id, MouseEventArgs e) { try { return await Js.InvokeAsync<double>("flacie.iosAcross", id, e.ClientX); } catch (Exception) { return -1; } }
+    async Task SeekAt(MouseEventArgs e) { if (Player.Duration > 0 && await Across("ios-scrub", e) is >= 0 and var at) await Player.Seek(at * Player.Duration); }
+    async Task VolAt(MouseEventArgs e) { if (await Across("ios-vol", e) is >= 0 and var at) await Player.SetVolumeAsync(at * Prefs.VolumeLimit / 100.0); }
 
     // ---------------------------------------------------------------- clock and stopwatch
 
@@ -633,11 +728,15 @@
     // ---------------------------------------------------------------- long lists: more rows as the end comes into view
 
     [JSInvokable] public void More() { limit += 120; InvokeAsync(StateHasChanged); }
+    /// <summary>After a jump to a letter: the rows before it, as the top comes into view.</summary>
+    [JSInvokable] public void Earlier() { var n = Math.Min(from, 120); from -= n; limit += n; InvokeAsync(StateHasChanged); }
 
     protected override async Task OnAfterRenderAsync(bool first)
     {
         if (first) { self = DotNetObjectReference.Create(this); try { await Js.InvokeVoidAsync("flacie.iosInit", root, self); } catch (Exception) { } }
-        if (app == "music" && Cur.View == "list" && Cur.L.Rows.Count > limit && self is not null) { try { await Js.InvokeVoidAsync("flacie.iosMore", sentinel, self); } catch (Exception) { } }
+        if (jump >= 0) { var j = jump; jump = -1; try { await Js.InvokeVoidAsync("flacie.iosTo", listEl, j); } catch (Exception) { } }
+        if (app == "music" && from > 0 && self is not null) { try { await Js.InvokeVoidAsync("flacie.iosUp", upper, self); } catch (Exception) { } }
+        if (app == "music" && Cur.View == "list" && Cur.L.Rows.Count > from + limit && self is not null) { try { await Js.InvokeVoidAsync("flacie.iosMore", sentinel, self); } catch (Exception) { } }
     }
 
     public async ValueTask DisposeAsync() { watchTimer?.Dispose(); try { await Js.InvokeVoidAsync("flacie.iosDispose"); } catch (Exception) { } self?.Dispose(); }

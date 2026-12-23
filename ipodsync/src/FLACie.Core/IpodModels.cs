@@ -42,6 +42,12 @@ public sealed record IpodModel(
     public bool Buttons => Controls is IpodControls.ScrollWheel or IpodControls.TouchWheel;
     /// <summary>A row of four round touch buttons between the screen and the wheel (the 3rd generation).</summary>
     public bool KeyRow => Controls == IpodControls.TouchRow;
+    /// <summary>The first three generations and the first mini: Playlists and Browse in the main menu. From the 4th generation on both are under Music (23 Dec, 3t9).</summary>
+    public bool BrowseMenu => Family == IpodFamily.Mono && (Group == IpodModels.Mini ? Gen == 1 : Gen <= 3);
+    /// <summary>The 2007 system and later (the last classics, nano 3 to 5): the middle button held opens a small menu. Before it, a held song went straight to the On-The-Go list (23 Dec, 3t9).</summary>
+    public bool HoldMenu => Family == IpodFamily.Nano;
+    /// <summary>A very fast spin through a long list goes letter by letter: from the last firmware of the 5th generation on.</summary>
+    public bool LetterJump => Family == IpodFamily.Nano || Id is "video5" or "nano2";
 }
 
 /// <summary>The logical screen of a model in a look: the pixels the real device had (160x128, 320x240, or 240x320 for the tall nanos), later scaled to the screen.</summary>
@@ -147,8 +153,9 @@ public static class IpodModels
     public static IpodModel Get(string? id) => All.FirstOrDefault(m => m.Id == id) ?? All.First(m => m.Id == DefaultId);
     public static IEnumerable<IpodModel> InGroup(string group) => All.Where(m => m.Group == group);
 
-    /// <summary>The logical pixels of the screen: 160x128 for the mono models, 320x240 for the rest, 240x320 for the tall nanos in the device look (240x376
-    /// for the 5th generation, whose 2.2" screen is taller than the 4th's 2").</summary>
+    /// <summary>The logical pixels of the screen: 160x128 for the mono models (the minis 138x110), 176x132 for the first two nanos, 320x240 for the rest, 240x320 for the
+    /// tall nanos in the device look (240x376 for the 5th generation, whose 2.2" screen is taller than the 4th's 2").</summary>
     public static IpodScreenSize ScreenSize(IpodModel m, bool deviceLook) =>
-        deviceLook && m.Portrait ? new(240, m.Id == "nano5" ? 376 : 320) : m.Family == IpodFamily.Mono ? new(160, 128) : new(320, 240);
+        deviceLook && m.Portrait ? new(240, m.Id == "nano5" ? 376 : 320) : m.Group == Mini ? new(138, 110) : m.Family == IpodFamily.Mono ? new(160, 128)
+        : m.Id is "nano1" or "nano2" ? new(176, 132) : new(320, 240);
 }

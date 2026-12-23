@@ -130,6 +130,26 @@ test('whatever is dealt, the random picks end level with the block, on a small l
   expect(bad.join('\n')).toBe('');
 });
 
+// 23 Dec: now and then a deal left three covers over a hole of 53 px: the one with the long name stood in the row under them, and a shown one was taken away
+test('one very long name among the random picks, wherever it stands, leaves no hole under them', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await open(page); const bad: string[] = [];
+  for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+    bad.push(...await page.evaluate(async (w) => {
+      const out: string[] = [], tiles = [...document.querySelectorAll('.htri-tile')], names = tiles.map((t) => t.querySelector('.htri-tile-title')!), b = (e: Element) => e.getBoundingClientRect().bottom;
+      for (let k = 0; k < tiles.length; k++) {
+        names.forEach((n, i) => { n.textContent = i === k ? 'Everything Now (Continued) and the whole of the evening after it, live from the old theatre by the river' : `Pick ${i + 1}`; });
+        (window as any).flacie.homeLevel(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+        for (const x of document.querySelector('.htri-tiles')!.getAnimations({ subtree: true })) try { x.finish(); } catch { }
+        const t = tiles.filter((e) => (e as HTMLElement).offsetParent), hole = Math.round(b(document.querySelector('.home-tri')!) - Math.max(...t.map(b)));
+        if (Math.abs(hole) > 8) out.push(`${w}, the long name at ${k + 1} of ${tiles.length}: a hole of ${hole}, ${t.length} shown`);
+      }
+      return out;
+    }, w));
+  }
+  expect(bad.join('\n')).toBe('');
+});
+
 // 23 Dec: Home's page scrolled through the half see-through bar at the foot, its words over the bar's own
 test('on a phone the bar at the foot hides what scrolls under it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await open(page);

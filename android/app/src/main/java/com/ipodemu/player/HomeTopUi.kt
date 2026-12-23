@@ -34,12 +34,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,10 @@ private object HomeTopState {
     val grid = mutableStateOf<List<HomeTop.Tile>>(emptyList())
     val arts = mutableStateOf<Map<String, String?>>(emptyMap())
     var gridFor = -1
+    /** How high the half circle and its buttons are on a wide screen, in px: the column beside them ends level with them (4f0). */
+    val leftHigh = androidx.compose.runtime.mutableIntStateOf(0)
+    /** The songs that go with the last short pick, and which pick that was. */
+    @Volatile var rest: Pair<Any, HomeTop.Rest>? = null
 }
 
 /** A song list worked out once, the first time it is asked for. */
@@ -113,17 +121,17 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
                 InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
                     centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
                     onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
                     below = { cur, spins -> SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur) })
             }
             // its rows know the column is half the screen (2e0: on an unfolded Fold a song name was drawn one letter wide)
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = 24.dp)) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = WIDE_TOP.dp)) {
                 val w = maxWidth.value.toInt()
                 androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
-                    Column { held?.let { (cur, spins) -> words(cur, spins) } }
+                    LevelColumn { held?.let { (cur, spins) -> words(cur, spins) } }
                 }
             }
         }
@@ -188,7 +196,8 @@ private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spi
         shuffle = if (all.isEmpty()) null else ({ shuffleTile(app, tile) }), wide = wide)
     // a song's own card starts at that song: the two lines are the ones a tap on the cover plays
     val from = HomeTop.startIndex(tile, all)
-    ShortSongs(HomeTop.firstOf(all.size, from, if (wide) WIDE_SONGS else 2).map { it to all[it] }, nav, snap, start)
+    if (wide) WideSongs(tile.key, all.getOrNull(from), all, all.size, from, { it to all[it] }, nav, snap, none = "No songs in it yet", play = start)
+    else ShortSongs(HomeTop.firstTwo(all.size, from).map { it to all[it] }, nav, snap, start)
 }
 
 /** Nothing picked: the song playing (or played last), and the two that are next; all of them behind the list. */
@@ -202,19 +211,76 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
         NameRow(t.title, listOf(kind, t.artist), spins, "now:" + t.path,
             list = { nav.sheet = SheetSpec("Up next", t.title, emptyList(), icon = Glyph.LIST, body = { SheetWays(listOf(Triple(Glyph.CHEVRON, "Open the player") { nav.openFromCover("home") }), nav); SheetUpNext(nav) }) },
             shuffle = if (live) null else ({ app.player.pressShuffle() }), shuffleOn = snap.shuffle, wide = wide)
-        ShortSongs(up.take(if (wide) WIDE_SONGS else 2), nav, snap) { qi -> app.player.skipTo(qi) }
+        if (wide) WideSongs("now:" + t.path, t, listOf(t) + up.map { it.second }, up.size, 0, { up[it] }, nav, snap) { qi -> app.player.skipTo(qi) }
+        else ShortSongs(up.take(2), nav, snap) { qi -> app.player.skipTo(qi) }
     } else {
         val al = remember(t.path) { albumOf(app, t) }
         val start = { i: Int -> app.player.play(al, i, null, t.album.ifBlank { t.title }, from = "home") }
         NameRow(t.title, listOf(kind, t.artist), spins, "last:" + t.path,
             list = { nav.sheet = SheetSpec(t.album.ifBlank { t.title }, t.artist.ifBlank { null }, emptyList(), icon = Glyph.LIST, body = { SheetSongs(al, nav, "last:" + t.path) { i -> nav.sheet = null; start(i) } }) },
             shuffle = { if (al.isNotEmpty()) app.player.shuffleAll(al) }, wide = wide)
-        ShortSongs(HomeTop.firstOf(al.size, al.indexOfFirst { it.path == t.path }.coerceAtLeast(0), if (wide) WIDE_SONGS else 2).map { it to al[it] }, nav, snap, start)
+        val from = al.indexOfFirst { it.path == t.path }.coerceAtLeast(0)
+        if (wide) WideSongs("last:" + t.path, t, al, al.size, from, { it to al[it] }, nav, snap, play = start)
+        else ShortSongs(HomeTop.firstTwo(al.size, from).map { it to al[it] }, nav, snap, start)
     }
 }
 
-/** How many songs stand beside the half circle on a wide screen: about as high as the half circle and its buttons. */
-private const val WIDE_SONGS = 6
+/** The column beside the half circle starts this far down, and ends this far above the foot of the buttons' box: where their words end. In dp. */
+private const val WIDE_TOP = 24
+private const val WIDE_FOOT = 10
+/** The least a row of it is high, and the most room between two of them, in dp. */
+private const val WIDE_ROW = 48
+private const val WIDE_GAP = 24
+/** A library this big is looked through off the main thread. */
+private const val SMALL_LIBRARY = 1500
+/** What a child of [LevelColumn] is; the name and anything else without one stands on top. */
+private enum class Part { START, OWN, HEAD, MORE, WAIT }
+
+/**
+ * The column beside the half circle (4f0, 23 Dec): the name, then as many whole rows as end level with the half circle's buttons. Every row is measured once
+ * and the ones that do not fit are not placed, so nothing is measured twice and the half circle, which gives the height, never waits for this.
+ */
+@Composable
+private fun LevelColumn(content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content) { ms, c ->
+    val w = c.copy(minWidth = c.maxWidth, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+    val by = ms.groupBy({ it.layoutId as? Part }, { it })
+    val top = by[null].orEmpty().map { it.measure(w) }
+    val own = ms.filter { it.layoutId == Part.START || it.layoutId == Part.OWN }; val from = own.indexOfFirst { it.layoutId == Part.START }.coerceAtLeast(0)
+    val rows = own.map { it.measure(w) }; val head = by[Part.HEAD]?.firstOrNull()?.measure(w); val more = by[Part.MORE].orEmpty().map { it.measure(w) }
+    val start = top.sumOf { it.height } + 4.dp.roundToPx()
+    // (while the songs that go with it are looked for, its own rows keep together: they would jump when those come)
+    val fit = HomeTop.fit(rows.map { it.height }, from, head?.height ?: 0, more.map { it.height }, HomeTopState.leftHigh.intValue - (WIDE_TOP + WIDE_FOOT).dp.roundToPx() - start,
+        if (by.containsKey(Part.WAIT)) 0 else WIDE_GAP.dp.roundToPx())
+    val shown = rows.subList(fit.first, fit.first + fit.own) + (if (fit.more > 0) listOfNotNull(head) + more.take(fit.more) else emptyList())
+    layout(c.maxWidth, start + shown.sumOf { it.height } + fit.gap * (shown.size - 1).coerceAtLeast(0)) {
+        var y = 0; top.forEach { it.place(0, y); y += it.height }
+        y = start; shown.forEach { it.place(0, y); y += it.height + fit.gap }
+    }
+}
+
+/**
+ * The rows for [LevelColumn]: the pick's own ([count] of them, [at] gives each with the number [play] wants, [from] the one a tap on the cover starts), and
+ * under a pick of only a few, songs that go with it ([like]; none of [has]). Tapped, one of those plays with the rest of them after it.
+ */
+@Composable
+private fun WideSongs(key: String, like: Track?, has: List<Track>, count: Int, from: Int, at: (Int) -> Pair<Int, Track>, nav: PlayerNav, snap: PlayerSnap, none: String? = null, play: (Int) -> Unit) {
+    val app = LocalApp.current
+    val high = HomeTopState.leftHigh.intValue; if (high == 0) return
+    // no more than could ever fit: what is not going to show is not made
+    val most = with(androidx.compose.ui.platform.LocalDensity.current) { ((high.toDp().value - WIDE_TOP - WIDE_FOOT) / WIDE_ROW).toInt() }.coerceAtLeast(2)
+    val first = minOf(from, count - most).coerceAtLeast(0)
+    for (i in first until minOf(count, first + most)) { val (n, t) = at(i); ShortSong(n, t, nav, snap, play, Modifier.layoutId(if (i == from) Part.START else Part.OWN)) }
+    if (count == 0 && none != null) KitTxt(none, KitStyle.SMALL, ipod = 14f, color = LocalScheme.current.onBgDim, modifier = Modifier.layoutId(Part.START).padding(horizontal = 16.dp, vertical = 12.dp))
+    if (count >= most) return
+    val id = listOf(key, has.map { it.path }, app.library.tracks.size, LocalLibRev.current)
+    val work = { HomeTop.rest(key, like, has, app.library.songs()).also { HomeTopState.rest = id to it } }
+    val found = remember(id) { mutableStateOf(HomeTopState.rest?.takeIf { it.first == id }?.second ?: if (app.library.tracks.size <= SMALL_LIBRARY) work() else null) }
+    if (found.value == null) LaunchedEffect(id) { found.value = withContext(Dispatchers.Default) { work() } }
+    val rest = found.value ?: run { Spacer(Modifier.layoutId(Part.WAIT)); return }
+    if (rest.songs.isEmpty()) return
+    Box(Modifier.layoutId(Part.HEAD)) { ListHead(rest.head) }
+    rest.songs.take(most - count).forEachIndexed { i, t -> ShortSong(i, t, nav, snap, { app.player.play(rest.songs, it, null, rest.head, from = "home") }, Modifier.layoutId(Part.MORE)) }
+}
 
 /** Under the half circle on a wide screen (4e8): Play in the middle, the other ways either side of it. */
 @Composable
@@ -266,8 +332,11 @@ private fun NameRow(title: String, about: List<String>, spins: Boolean, key: Str
     // said once, in the line that is there anyway, so nothing moves: then what it is again
     var hint by remember { mutableStateOf(spins && !app.prefs.spinKnown) }
     if (hint) LaunchedEffect(Unit) { kotlinx.coroutines.delay(HINT_MS); app.prefs.spinKnown = true; hint = false }
+    // the floating DJ button stays off these two, on whichever side it is
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DjSpot.keepClear.remove("home-list"); DjSpot.keepClear.remove("home-shuffle") } }
+    val clear = { k: String -> Modifier.onGloballyPositioned { DjSpot.keepClear[k] = it.boundsInWindow() } }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list, clear("home-list")) else Spacer(Modifier.size(FullPage.ROUND.dp))
         // (beside the half circle the name starts where its songs do; in the middle it floated between the two)
         val side = if (wide) TextAlign.Start else TextAlign.Center
         Column(Modifier.weight(1f), horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
@@ -275,28 +344,29 @@ private fun NameRow(title: String, about: List<String>, spins: Boolean, key: Str
             KitTxt(if (hint && !app.prefs.spinKnown) HINT else about.filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = if (hint) sc.accent else sc.onBgDim, maxLines = 2, align = side)
         }
         if (wide) Unit   // (Shuffle is under the half circle there)
-        else if (shuffle != null) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, on = shuffleOn) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        else if (shuffle != null) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, clear("home-shuffle"), on = shuffleOn) else Spacer(Modifier.size(FullPage.ROUND.dp))
     }
 }
 private const val HINT = "Tap to play, tap twice to spin"
 private const val HINT_MS = 7000L
 
-/** Two songs as short lines ([songs]: each with the number [play] wants); held, a line opens the song's menu as every row does. */
+/** Two songs as short lines ([songs]: each with the number [play] wants). */
+@Composable
+private fun ShortSongs(songs: List<Pair<Int, Track>>, nav: PlayerNav, snap: PlayerSnap, play: (Int) -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) { songs.forEach { (i, t) -> ShortSong(i, t, nav, snap, play) } }
+
+/** One of them; held, it opens the song's menu as every row does. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ShortSongs(songs: List<Pair<Int, Track>>, nav: PlayerNav, snap: PlayerSnap, play: (Int) -> Unit) {
+private fun ShortSong(i: Int, t: Track, nav: PlayerNav, snap: PlayerSnap, play: (Int) -> Unit, modifier: Modifier = Modifier) {
     val sc = LocalScheme.current; val app = LocalApp.current
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        songs.forEach { (i, t) ->
-            val on = snap.track?.path == t.path
-            Row(Modifier.lively().fillMaxWidth().heightIn(min = 48.dp).combinedClickable(onLongClick = { openTrackSheet(app, nav, t) }) { if (on) { if (!snap.playing) app.player.toggle(); nav.openFromCover("home") } else play(i) }
-                .semantics(mergeDescendants = true) { role = Role.Button }.padding(horizontal = 16.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ArtImage(t.artKey, Modifier.size(42.dp), thumb = true, corner = 8.dp)
-                Column(Modifier.weight(1f)) {
-                    KitTxt(t.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, color = if (on) sc.accent else sc.onBg)
-                    if (t.artist.isNotBlank()) KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
-                }
-            }
+    val on = snap.track?.path == t.path
+    Row(modifier.lively().fillMaxWidth().heightIn(min = 48.dp).combinedClickable(onLongClick = { openTrackSheet(app, nav, t) }) { if (on) { if (!snap.playing) app.player.toggle(); nav.openFromCover("home") } else play(i) }
+        .semantics(mergeDescendants = true) { role = Role.Button }.padding(horizontal = 16.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ArtImage(t.artKey, Modifier.size(42.dp), thumb = true, corner = 8.dp)
+        Column(Modifier.weight(1f)) {
+            KitTxt(t.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, color = if (on) sc.accent else sc.onBg)
+            if (t.artist.isNotBlank()) KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
         }
     }
 }

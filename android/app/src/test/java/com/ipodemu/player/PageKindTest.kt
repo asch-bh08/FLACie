@@ -11,7 +11,7 @@ class PageKindTest {
     @Test fun anArtistSaysSo() = assertEquals("Artist", PageKind.label(DetailKind.ARTIST, 0))
 }
 
-/** Liked songs' cover is the heart, as the web's .liked-cover (3m0). */
+/** Liked songs' cover is the heart, as the web's .liked-cover (3m0): both tops of the page draw LikedHeart, which has the heart on it (its own file since 4e0). */
 class LikedHeartCoverTest {
     /** 4e0 (23 Dec): on a phone on its side the big cover is drawn before the top bar, so it lies behind it; under the bar it began with an edge and cut the account's circle in half. */
     @Test fun theBigCoverLiesBehindTheBar() {

@@ -110,6 +110,8 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 /* Jellyfin's mark: as tall as the quality beside it, never taller (the row's height is the cover's), and on its line on the narrowest phone too (4d2) */
 .badge.ls-chip.ls-from { background: #0b1226e6; padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
 .jf-mark { display: block; flex: none; }
+/* beside the mark in the smallest windows the letters stand closer, so the quality is whole (its last letter ran out of its chip, 23 Dec) */
+@media (max-width: 360px), (max-height: 430px) { .ls-chips:has(> .ls-from) > .badge.ls-chip.fmt { letter-spacing: 0; } }
 
 /* ---------------------------------------------------------------- card and list row */
 .k-card { border: 1px solid var(--k-rim); border-radius: var(--k-r-card); background: var(--k-glass); }

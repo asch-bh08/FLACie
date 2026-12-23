@@ -9,10 +9,10 @@
 <PageTitle>@(st?.Name ?? Seed + " Radio") · FLACie</PageTitle>
 <Frame Title="@(st?.Name ?? "Radio")" Hero="true" />
 <div class="radio-page radio-one">
-    @if (stations is null) { <Skeleton Label="Making the station…" /> }
+    @if (stations is null) { <Skeleton Label="Making the mix…" /> }
     else if (st is null)
     {
-        <EmptyState Glyph="radio" Line="@($"No station for “{Seed}” yet.")" Sub="Nothing in your library matches it and no playlists were found for it."><a class="btn" href="/radio">Back to Radio</a></EmptyState>
+        <EmptyState Glyph="radio" Line="@($"No mix for “{Seed}” yet.")" Sub="Nothing in your library matches it and no playlists were found for it."><a class="btn" href="/radio">Back to Radio</a></EmptyState>
     }
     else
     {
@@ -34,7 +34,7 @@
         </header>
         @if (stations.Count > 1)
         {
-            <nav class="radio-others" aria-label="More stations">
+            <nav class="radio-others" aria-label="More mixes">
                 @foreach (var o in stations)
                 {
                     <button class="k-btn-sm @(o.Id == st.Id ? "on" : "")" aria-pressed="@(o.Id == st.Id ? "true" : "false")" @onclick="() => st = o">@o.Name</button>
@@ -80,7 +80,7 @@
     bool Playing => st is not null && Player.Context == st.Name && Player.Playing;
 
     static string About(RadioStations.Station s, int have) =>
-        (s.Lists > 0 ? $"From {s.Lists} playlists" : "From your library") + $", {s.Songs.Count} songs. " + (have > 0 && s.Lists > 0 ? $"{have} you have play first from your files; the rest stream at once. " : "") + "Every song once.";
+        (s.Lists > 0 ? $"From {s.Lists} playlists" : "From your library") + $", {s.Songs.Count} songs. " + (have > 0 && s.Lists > 0 ? $"{have} you have play first from your files; the rest stream at once. " : "") + "A mix is only yours and never ends: every song once.";
 
     async Task Play(bool onlyMine)
     {

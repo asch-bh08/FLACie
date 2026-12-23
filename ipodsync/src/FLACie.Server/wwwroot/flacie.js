@@ -2254,12 +2254,18 @@ window.flacie = (() => {
       // the device is zoomed to fill the free area (the window less the panel); the zoom sits on a wrapper the page never re-renders, so a change of model or look cannot wipe it
       const fit = () => {
         const w = +device.dataset.w || 300, h = +device.dataset.h || 500;
-        const s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
-        fitEl.style.zoom = String(s);
+        let s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
+        // a black-and-white screen (data-px: how big one of its pixels is at zoom 1) is crisp when each of its pixels is a whole number of the display's: a size a
+        // little smaller is taken for that, where one is near, and the screen starts on a whole pixel
+        const px = +device.dataset.px * (devicePixelRatio || 1), n = Math.floor(px * s + 0.001), whole = px > 0 && n > 0 && n / px >= s * 0.88;
+        if (whole) s = n / px;
+        fitEl.style.zoom = String(s); fitEl.style.position = "relative"; fitEl.style.left = fitEl.style.top = "0";
+        const lcd = whole && device.querySelector(".ipod-lcd");
+        if (lcd) { const r = lcd.getBoundingClientRect(), d = devicePixelRatio || 1, off = v => (Math.round(v * d) / d - v) / s; fitEl.style.left = off(r.left) + "px"; fitEl.style.top = off(r.top) + "px"; }
       };
       fit(); addEventListener("resize", fit); stage.focus();
       const ro = new ResizeObserver(fit); ro.observe(stage);
-      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h"] });
+      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h", "data-px"] });
       const cleanup = { ro, mo, mq: marquee(stage) };
       // the keys the device uses are the device's alone: a focused button must not also click on Enter or Space, and the page-wide shortcuts (Space, arrows) must not act as well
       const keys = e => { if (["Enter", " ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) e.preventDefault(); };
@@ -2303,9 +2309,9 @@ window.flacie = (() => {
       // a press held on next/previous seeks (again and again while held), held on MENU goes home: the ring's zones and the 3rd generation's buttons alike
       const holdLater = () => {
         st.hold = setTimeout(() => {
-          if (st.rotating || st.last === null || (!st.key && ringless())) return;
+          if (st.rotating || st.last === null || (!st.key && st.zone !== "center" && ringless())) return;
           if (st.zone === "next" || st.zone === "prev") { st.held = true; const go = () => { if (st.last === null) return; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); st.hold = setTimeout(go, 130); }; go(); }
-          else if (st.zone === "menu") { st.held = true; ref.invokeMethodAsync("Hold", "menu").catch(() => { }); }
+          else if (st.zone === "menu" || st.zone === "center") { st.held = true; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); }
         }, 500);
       };
       const down = e => {
@@ -2431,7 +2437,7 @@ window.flacie = (() => {
     ipodDate() { return new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); },
     // the touch iPods' scrolling: a mouse can drag a list like a finger does (touch screens scroll by themselves); a drag is not a tap; the end of a long list asks for more rows.
     // A quick sideways swipe (a finger or a mouse, at least 40 points of the screen, mostly sideways) is told to the system (Swipe: +1 to the left, -1 to the right),
-    // which pages the nanos' home screens and goes back; a swipe is not a tap either
+    // which pages the nanos' home screens and goes back; a swipe is not a tap either. Quick by the finger's own clock (timeStamp), not by when a busy device got round to it (23 Dec)
     iosInit(root, ref) {
       window.flacie.iosDispose();
       let sc = null, x0 = 0, y0 = 0, top0 = 0, dragged = false, k = 1, t = 0, sw = null;
@@ -2439,7 +2445,7 @@ window.flacie = (() => {
         if (e.button !== 0 && e.pointerType === "mouse") return;
         // the screen's own points per screen pixel (the fit's zoom and the screen's scale), and the way the device lies (a drag is measured along it)
         t = tiltOf(root) * Math.PI / 180;
-        sw = { x: e.clientX, y: e.clientY, at: performance.now(), s: (root.getBoundingClientRect().width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
+        sw = { x: e.clientX, y: e.clientY, at: e.timeStamp, s: (root.getBoundingClientRect().width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
         if (e.pointerType !== "mouse") return;
         sc = e.target.closest(".ios-scroll"); if (!sc) return;
         k = zoomOf(root) || 1;
@@ -2449,7 +2455,7 @@ window.flacie = (() => {
       const up = e => {
         if (sw && e && e.clientX !== undefined && ref) {
           const ddx = e.clientX - sw.x, ddy = e.clientY - sw.y, dx = (ddx * Math.cos(t) + ddy * Math.sin(t)) / sw.s, dy = (-ddx * Math.sin(t) + ddy * Math.cos(t)) / sw.s;
-          if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - sw.at < 900) { dragged = true; ref.invokeMethodAsync("Swipe", dx < 0 ? 1 : -1).catch(() => { }); }
+          if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && e.timeStamp - sw.at < 900) { dragged = true; ref.invokeMethodAsync("Swipe", dx < 0 ? 1 : -1).catch(() => { }); }
         }
         sw = null; sc = null; setTimeout(() => { dragged = false; }, 0);
       };
@@ -2482,8 +2488,21 @@ window.flacie = (() => {
       touchOs.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { touchOs.io.disconnect(); ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "300px" });
       touchOs.io.observe(el);
     },
+    // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near (Safari does not hold the place by itself)
+    iosTo(list, index) { const row = list && list.querySelectorAll(".ios-row")[index]; if (row) list.scrollTop = row.offsetTop - list.offsetTop; },
+    /** How far down [el] a press at [y] is, 0 to 1 (-1: not there). */
+    iosDown(el, y) { const r = el?.getBoundingClientRect(); return r?.height ? Math.min(1, Math.max(0, (y - r.top) / r.height)) : -1; },
+    /** How far along the bar [id] a press at [x] is, 0 to 1 (-1: not there). */
+    iosAcross(id, x) { const r = touchOs?.root.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return r?.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : -1; },
+    iosUp(el, ref) {
+      if (!touchOs || !el) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
+      const io = touchOs.up1 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); const l = el.parentElement, h = l.scrollHeight; ref.invokeMethodAsync("Earlier").then(() => requestAnimationFrame(() => { if (!CSS.supports("overflow-anchor", "auto")) l.scrollTop += l.scrollHeight - h; })).catch(() => { }); } }, { root: el.parentElement, rootMargin: "300px 0px 0px 0px" });
+      io.observe(el);
+    },
     iosDispose() {
       if (!touchOs) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
       touchOs.root.removeEventListener("pointerdown", touchOs.down); removeEventListener("pointermove", touchOs.move); removeEventListener("pointerup", touchOs.up); touchOs.root.removeEventListener("click", touchOs.click, true);
       if (touchOs.io) touchOs.io.disconnect(); touchOs = null;
     },
@@ -4263,7 +4282,9 @@ flacie.djBtn = (() => {
     // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
     let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
     const spot = (e) => e.target.closest?.("[data-dj-hold]");
-    on(document, "pointerdown", (e) => { gone(); asked = false; if (!spot(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
+    // the search box (23 Dec) only while it is empty, not on its own buttons; a finger held in the field itself stays the browser's (paste)
+    const holds = (e) => { const s = spot(e); return s && (s.dataset.djHold !== "box" || !(s.querySelector("input")?.value || e.target.closest("button") || (e.pointerType === "touch" && e.target.closest("input")))); };
+    on(document, "pointerdown", (e) => { gone(); asked = false; if (!holds(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
     on(document, "pointermove", (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) gone(); }, { capture: true, passive: true });
     for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
@@ -4390,12 +4411,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
     let all = every, over = layout(tiles, all, h);
     for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
-      const tallest = all.filter(x => !x.hasAttribute("data-over")).reduce((a, b) => b.offsetHeight > a.offsetHeight ? b : a);
+      // (the row after the last one shown counts too: a long name just there is what kept that row out, and taking a shown one away left the hole, 23 Dec)
+      const near = all.slice(0, shown.n + shown.c), tallest = near.reduce((a, b) => shown.tall.get(b) > shown.tall.get(a) ? b : a);
       all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
       for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
     }
     return extra = over;
   };
+  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
@@ -4403,17 +4426,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     let best = null; const gap = 14;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
-      const tall = all.map(x => x.offsetHeight);
+      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
         const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
         const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
-        if (!best || cost < best.cost - 2) best = { c, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
         if (spare < 0) break;
       }
     }
-    tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
+    shown = best; tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
     tiles.style.setProperty("--tile", best.side + "px");
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)

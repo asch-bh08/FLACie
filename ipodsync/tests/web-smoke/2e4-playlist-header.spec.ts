@@ -55,9 +55,11 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
       const side = w >= 1100 ? 192 : w > 760 ? 176 : w > 340 ? 112 : 96;
       expect(Math.abs(a.width - side)).toBeLessThanOrEqual(1); expect(Math.abs(a.height - side)).toBeLessThanOrEqual(1);
       expect(t.x).toBeGreaterThanOrEqual(a.x + a.width + 8);
-      expect(t.y).toBeGreaterThanOrEqual(a.y - 1); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);
+      // a wide window's big name, its lines and the big Play are a little taller than the cover and stand on its middle (4a4)
+      const over = across ? 9 : 1;
+      expect(t.y).toBeGreaterThanOrEqual(a.y - over); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);
       if (w < 760) { expect(play.y).toBeGreaterThanOrEqual(a.y + a.height); expect(play.x).toBeGreaterThan(more.x + more.width); expect(play.x + play.width).toBeGreaterThan(w - 24); }
-      else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + 1); }
+      else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + over); }
       expect(Math.abs(play.y + play.height / 2 - more.y - more.height / 2)).toBeLessThanOrEqual(1);   // one row
       expect(list.y).toBeLessThan(w < 760 ? 300 : w >= 1100 ? 326 : 310);   // the first song on the top third of a phone; a wide PC window's cover is 16 px bigger (4d3)
       await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once

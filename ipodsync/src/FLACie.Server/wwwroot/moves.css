@@ -119,6 +119,7 @@
 }
 /* 3r3: a Songs heading with nothing under it (a search the library and the shops know nothing about) */
 .sr-section:has(> .sr-mixed:empty) { display: none; }
+.sr-top-pair.both:has(> .sr-side-songs > .sr-mixed:empty) { display: block; }   /* no songs beside it: the top result has the whole width */
 /* 3r3: "Find a setting" leaves only the settings that match, not their whole group (flacie.settingsFind) */
 .find-off { display: none !important; }
 /* a made list: its own two buttons stay in sight under the row (3r3, 22 Dec), and the line on what is still coming stands under the facts */

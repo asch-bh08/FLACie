@@ -16,6 +16,7 @@ async function seed() {
 const ends = (page: Page) => page.evaluate(() => {
   const seen = (e: Element) => (e as HTMLElement).offsetParent !== null, foot = (e: Element) => e.getBoundingClientRect().bottom;
   const rows = [...document.querySelectorAll('.htri-mid li.track')].filter(seen), names = rows.map((r) => r.querySelector('.track-main')!.getAttribute('aria-label'));
+  for (const r of rows) for (const a of r.getAnimations()) a.finish();   // (a row that comes in rises 14 px into its place)
   return { gap: Math.round(foot(document.querySelector('.htri-mid')!) - Math.max(0, ...rows.map(foot))), rows: rows.length, high: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
     twice: names.length - new Set(names).size, rest: [...document.querySelectorAll('.htri-rest li.track')].filter(seen).length, spill: document.querySelector('.htri-mid')!.scrollHeight - document.querySelector('.htri-mid')!.clientHeight };
 });

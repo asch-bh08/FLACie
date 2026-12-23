@@ -77,7 +77,7 @@ test('a menu that is still opening already takes a press', async ({ page }) => {
 test('a menu closed while it still opens turns back from where it is', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await album(page);
-  // Escape about 90 ms after it came; its size is read each frame, as drawn, from the last one before it closed to the end
+  // Escape as soon as it is seen growing (on a busy PC that starts late); its size is read each frame, as drawn, from the last one before it closed to the end
   // (the way back takes less than a tenth of a second, which a busy PC draws no frame of: it is stopped the moment it is there and read at three points)
   await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = [];
     new MutationObserver((_, o) => { const g = document.querySelector('.song-sheet.m-ghost'); if (!g) return; o.disconnect();
@@ -88,7 +88,7 @@ test('a menu closed while it still opens turns back from where it is', async ({ 
       let sent = false; const t0 = performance.now(), size = (e: Element) => { const s = getComputedStyle(e).scale; return s === 'none' ? 1 : parseFloat(s); };
       const step = () => { const now = document.querySelector('.song-sheet:not(.m-ghost)');
         if (now) w.__before = size(now);
-        if (!sent && performance.now() - t0 > 90) { sent = true; w.__sentAt = now && size(now); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+        if (!sent && now && size(now) > .2) { sent = true; w.__sentAt = now && size(now); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
         if (performance.now() - t0 < 1500) requestAnimationFrame(step); else w.__done = true; };
       step(); }).observe(document.body, { childList: true, subtree: true }); });
   await page.locator('.tracks button[aria-label^="More for"]').first().click();

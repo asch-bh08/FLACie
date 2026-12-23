@@ -4169,7 +4169,7 @@ flacie.djBtn = (() => {
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
     on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.querySelector(".djh-menu")) tell("Shut"); }, { capture: true });
-    on(document, "keydown", (e) => { if (e.key === "Escape" && el.querySelector(".djh-menu")) tell("Shut"); });
+    on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
     bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();
     const p = read(); if (p.tip || !shown(p)) return false;
     save({ ...p, tip: true }); setTimeout(() => tell("TipSeen"), 7000); return true;

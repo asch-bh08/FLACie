@@ -32,6 +32,8 @@ const is = (re) => (x) => re.test(x.desc || '') || re.test(label(x));
 const box = is(/^Ask the DJ how to do something/), shut = is(/^Close the DJ helper/), button = is(/^Ask the DJ how$/);
 const tab = (n, w) => n.filter((x) => label(x) === w).sort((a, b) => b.cy - a.cy)[0];
 const hold = async (at, ms = 1000) => { sh(`input swipe ${at.cx} ${at.cy} ${at.cx} ${at.cy} ${ms}`); return waitUi((n) => n.some(box), 9000, 700); };
+// (Back only when a keyboard is up: this emulator may have none, and then it means the page)
+const keysAway = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(900); } };
 const close = async () => { let n = await dumpSure(); const x = n.find(shut); if (x) tapNode(x); n = await waitUi((v) => !v.some(box), 6000, 700); return !!n; };
 
 for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big text', '720x1280', 320, 1.3]]) {
@@ -44,7 +46,7 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
   const b = n?.find(box);
   check(`${name}: Search held opens the question box`, !!b);
   check(`${name}: ...all on the screen`, !!b && b.cx - b.w / 2 >= 0 && b.cx + b.w / 2 <= w && b.cy > 0 && b.cy < h, b ? `${b.cx},${b.cy} ${b.w}x${b.h}` : '');
-  key('KEYCODE_BACK'); await sleep(900);   // (the keyboard)
+  await keysAway();
   check(`${name}: closed again`, await close());
 }
 // the button off by its own menu: the hold still asks, and nothing stays on the page afterwards
@@ -54,7 +56,9 @@ for (const c of ['wm size reset', 'wm density reset', 'settings put system font_
   if (b) { sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 1000`); n = await waitUi((v) => v.some(is(/^Turn it off$/)), 8000, 700); const off = n?.find(is(/^Turn it off$/)); if (off) tapNode(off); await sleep(1500); }
   n = await dumpSure(); check('the button is off', !!b && !n.some(button));
   const s = tab(n, 'Search'); n = s && await hold(s); shot(S('hold-off')); check('off: Search held still asks', !!n);
-  key('KEYCODE_BACK'); await sleep(900); await close(); n = await dumpSure(); check('off: closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));
-  if (s) tapNode(s); n = await waitUi((v) => v.some(is(/^Search songs|^Browse/)) || v.some((x) => /EditText/.test(x.cls || x.class || '')), 9000, 700); check('a short press goes to Search', !!n && !n.some(box), (n ?? []).map(label).filter(Boolean).slice(0, 8).join(' | '));
+  // Back closes the box and stays on the page
+  await keysAway(); key('KEYCODE_BACK'); n = await waitUi((v) => !v.some(box), 6000, 700); check('Back closes the box, the page stays', !!n && !!tab(n, 'Search'));
+  n = await dumpSure(); check('off: closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));
+  if (s) tapNode(s); n = await waitUi((v) => v.some(is(/^Search songs|^Browse/)) || v.some((x) => /EditText/.test(x.cls || x.class || '')), 9000, 700); check('a short press goes to Search', !!n && !n.some(box), (n ?? await dumpSure()).map(label).filter(Boolean).slice(0, 8).join(' | '));
 }
 done();

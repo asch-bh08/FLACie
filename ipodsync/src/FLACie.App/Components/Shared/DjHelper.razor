@@ -68,6 +68,8 @@
     [JSInvokable] public Task Asked() { menu = false; tip = false; open = true; focus = true; StateHasChanged(); return Task.CompletedTask; }
     /// <summary>A press anywhere else, or Escape, while the options are up.</summary>
     [JSInvokable] public Task Shut() { if (menu) { menu = false; StateHasChanged(); } return Task.CompletedTask; }
+    /// <summary>Escape while the question box is up.</summary>
+    [JSInvokable] public Task Closed() { if (open) { Toggle(); StateHasChanged(); } return Task.CompletedTask; }
     /// <summary>The first-time note has been up long enough.</summary>
     [JSInvokable] public Task TipSeen() { if (tip) { tip = false; StateHasChanged(); } return Task.CompletedTask; }
 

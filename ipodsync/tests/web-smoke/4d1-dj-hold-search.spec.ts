@@ -25,7 +25,7 @@ for (const [width, height] of [[390, 844], [320, 568], [1280, 900]] as const) {
     // the button off: the hold still asks, and closed again nothing is left on the page
     await page.evaluate(() => (window as any).flacie.djBtn.set('off')); await expect(dj).toBeHidden();
     await hold(); await expect(box).toBeFocused();
-    await page.getByRole('button', { name: 'Close the DJ helper' }).click(); await expect(dj).toBeHidden();
+    await page.keyboard.press('Escape'); await expect(dj).toBeHidden();
     await page.evaluate(() => (window as any).flacie.djBtn.set('on'));
 
     await search.click(); await expect(page).toHaveURL(/\/search/);

@@ -189,7 +189,8 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         delay(120); try { field.requestFocus() } catch (_: Exception) { }
         DjSpot.asked = false
     }
-    androidx.activity.compose.BackHandler(menu) { menu = false }
+    // Back closes what is open, it does not leave the page under it (4d1)
+    androidx.activity.compose.BackHandler(open || menu) { menu = false; if (open) { open = false; answer = null; doIt = null; spot = null; target = null; label = null } }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val where = nav.top to nav.nowPlaying
     var shownAt by remember { mutableStateOf<Any?>(null) }

@@ -52,6 +52,39 @@ test('the colour systems: full-width lists in 2005; half menus, two-line albums 
   await toRow(page, (await page.locator('.lcd-two .lcd-label').nth(3).textContent())!.trim()); const li = await at(page, '[data-testid=ipod-row].sel'); expect(li.y + li.h).toBeLessThanOrEqual(240);
 });
 
+test('the small screens: 176x132 for the first nanos, 138x110 for the minis, whole rows to the last pixel', async ({ page }) => {
+  for (const [model, w, h, head, row, n] of [['nano1', 176, 132, 18, 19, 6], ['mini2', 138, 110, 20, 18, 5]] as const) {
+    await open(page, model); await openRow(page, 'Music', 'Songs');
+    expect(await page.locator('.lcd-in').evaluate((e: HTMLElement) => [e.offsetWidth, e.offsetHeight])).toEqual([w, h]);
+    expect(await at(page, '[data-testid=ipod-row].sel')).toEqual({ x: 0, y: head, w, h: row }); expect(await page.getByTestId('ipod-row').count()).toBe(n); expect(head + n * row).toBe(h);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 }); await page.keyboard.press('Space');
+    await expect(page.getByTestId('ipod-time')).toBeVisible({ timeout: 10_000 }); const t = await at(page, '[data-testid=ipod-time] > :last-child'); expect(t.y + t.h).toBeLessThanOrEqual(h); expect(t.y).toBeGreaterThan((await at(page, '.lnp-album')).y + 8);
+  }
+});
+
+test('the upright nanos: a menu with covers under it, the cover as wide as the screen while playing', async ({ page }) => {
+  for (const [model, h, rows, top] of [['nano4', 320, 7, 20], ['nano5', 376, 8, 80]] as const) {
+    await open(page, model); expect(await page.getByTestId('ipod-row').count()).toBe(rows);
+    const strip = await at(page, '[data-testid=ipod-pane]'); expect(strip.w).toBe(240); expect(strip.y + strip.h).toBe(h); expect(strip.h).toBeGreaterThanOrEqual(80);
+    await openRow(page, 'Music', 'Songs'); await expect(page.getByTestId('ipod-pane')).toHaveCount(0);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 }); await page.keyboard.press('Space');
+    expect(await at(page, '.tnp-art')).toEqual({ x: 0, y: top, w: 240, h: 240 });
+    await expect(page.getByTestId('ipod-time')).toBeVisible({ timeout: 10_000 }); const [a, bar, b] = [await at(page, '.tnp-hud em:first-child'), await at(page, '.tnp-hud .lnp-bar'), await at(page, '.tnp-hud em:last-child')];
+    expect(a.x + a.w).toBeLessThanOrEqual(bar.x); expect(bar.x + bar.w).toBeLessThanOrEqual(b.x); expect(b.x + b.w).toBeLessThanOrEqual(240);   // (the bar between its two times)
+  }
+});
+
+test('the middle button held: a small menu from 2007 on, straight to On-The-Go before it', async ({ page }) => {
+  const hold = async () => { const b = (await page.getByTestId('ipod-center').boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(900); await page.mouse.up(); };
+  await open(page, 'classic6'); await openRow(page, 'Music', 'Songs'); await page.keyboard.press('ArrowDown'); const song = (await page.locator('[data-testid=ipod-row].sel .lcd-label').textContent())!;
+  await hold(); await expect(page.getByTestId('ipod-held')).toBeVisible(); await expect(page.getByTestId('ipod-held-row')).toHaveText(['Browse Album', 'Browse Artist', 'Add to On-The-Go', 'Cancel']);
+  await page.keyboard.press('Escape'); await expect(page.getByTestId('ipod-held')).toHaveCount(0); await expect(page.getByTestId('ipod-title')).toHaveText('Songs');   // MENU only puts it away
+  await hold(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-held')).toHaveCount(0);
+  await open(page, 'ipod4'); await openRow(page, 'Music', 'Songs'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); const other = (await page.locator('[data-testid=ipod-row].sel .lcd-label').textContent())!;
+  await hold(); await expect(page.getByTestId('ipod-held')).toHaveCount(0); await expect(page.getByTestId('ipod-np')).toHaveCount(0);
+  await page.keyboard.press('Escape'); await openRow(page, 'Playlists', 'On-The-Go'); await expect(page.locator('[data-testid=ipod-row] .lcd-label')).toHaveText(['Shuffle', song, other]);
+});
+
 for (const model of ['ipod4', 'video5', 'classic6', 'nano4']) {
   test(`${model}: the words are plain text: no fade, no shadow, no layer over them, and the wheel moves them`, async ({ page }) => {
     await open(page, model); await openRow(page, 'Shuffle Songs'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1200); await page.keyboard.press('Space');

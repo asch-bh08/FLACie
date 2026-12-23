@@ -32,8 +32,9 @@ public class IpodModelsTests
     [Fact] public void TheLogicalScreenIsWhatTheRealDeviceHad()
     {
         Assert.Equal(new IpodScreenSize(160, 128), IpodModels.ScreenSize(IpodModels.Get("ipod1"), true));
-        Assert.Equal(new IpodScreenSize(160, 128), IpodModels.ScreenSize(IpodModels.Get("mini"), false));
+        Assert.Equal(new IpodScreenSize(138, 110), IpodModels.ScreenSize(IpodModels.Get("mini"), false));
         Assert.Equal(new IpodScreenSize(320, 240), IpodModels.ScreenSize(IpodModels.Get("video5"), true));
+        Assert.Equal(new IpodScreenSize(176, 132), IpodModels.ScreenSize(IpodModels.Get("nano1"), true));
         Assert.Equal(new IpodScreenSize(240, 320), IpodModels.ScreenSize(IpodModels.Get("nano4"), true));
         Assert.Equal(new IpodScreenSize(320, 240), IpodModels.ScreenSize(IpodModels.Get("nano4"), false));
         // the 5th generation's 2.2" screen is taller than the 4th's 2": 240x376
@@ -168,18 +169,21 @@ public class IpodMenusTests
         // the black-and-white ones: Playlists and Browse at the top up to the 3rd generation and the 1st mini, Music from the 4th on; Backlight on all
         foreach (var id in new[] { "ipod1", "ipod2", "ipod3", "mini" }) Assert.Equal(["Playlists", "Browse", "Extras", "Settings", "Shuffle Songs", "Backlight"], L(IpodMenus.Root(M(id), None, false)));
         foreach (var id in new[] { "ipod4", "mini2" }) Assert.Equal(["Music", "Extras", "Settings", "Shuffle Songs", "Backlight", "Now Playing"], L(IpodMenus.Root(M(id), None, true)));
-        Assert.Equal(["Music", "Covers", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("video5"), None, false)));
-        Assert.Equal(["Music", "Covers", "Extras", "Settings", "Shuffle Songs", "Now Playing"], L(IpodMenus.Root(M("classic6"), None, true)));
-        Assert.Equal(["No Music", "Music", "Covers", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("video5"), None, false, anyMusic: false)));
+        // the colour ones list what each could play
+        Assert.Equal(["Music", "Photos", "Videos", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("video5"), None, false)));
+        Assert.Equal(["Music", "Photos", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("nano1"), None, false)));
+        foreach (var id in new[] { "classic6", "nano3", "nano4" }) Assert.Equal(["Music", "Videos", "Photos", "Podcasts", "Extras", "Settings", "Shuffle Songs", "Now Playing"], L(IpodMenus.Root(M(id), None, true)));
+        Assert.Equal(["Music", "Videos", "Photos", "Podcasts", "Radio", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("nano5"), None, false)));
+        Assert.Equal(["No Music", "Music", "Photos", "Videos", "Extras", "Settings", "Shuffle Songs"], L(IpodMenus.Root(M("video5"), None, false, anyMusic: false)));
         Assert.Equal("FLACie", IpodMenus.RootTitle);
     }
 
     [Fact] public void HiddenEntriesGoButTheFixedOnesStay()
     {
         var hide = new HashSet<string> { "Extras", "Settings", "Music", "Shuffle Songs" };
-        Assert.Equal(["Music", "Covers", "Settings"], L(IpodMenus.Root(M("video5"), hide, false)));
+        Assert.Equal(["Music", "Photos", "Videos", "Settings"], L(IpodMenus.Root(M("video5"), hide, false)));
         var mm = IpodMenus.MainMenu(M("video5"), new HashSet<string> { "Extras" });
-        Assert.Equal(["Covers", "Extras", "Shuffle Songs"], L(mm)); Assert.Equal([true, false, true], mm.Select(r => r.Checked!.Value).ToArray());
+        Assert.Equal(["Photos", "Videos", "Extras", "Shuffle Songs"], L(mm)); Assert.Equal([true, true, false, true], mm.Select(r => r.Checked!.Value).ToArray());
     }
 
     [Fact] public void MusicMenuDiffersForTheMonoModels()
@@ -187,7 +191,8 @@ public class IpodMenusTests
         Assert.Equal("Browse", IpodMenus.MusicTitle(M("ipod3"))); Assert.Equal("Music", IpodMenus.MusicTitle(M("ipod4"))); Assert.Equal("Music", IpodMenus.MusicTitle(M("classic6")));
         Assert.Equal(["Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("ipod3"))));
         Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("ipod4"))));
-        Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("video5"))));
+        Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres", "Covers"], L(IpodMenus.Music(M("video5"))));
+        Assert.Equal(["Covers", "Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("classic6"))));   // (at the top there, as in 2007)
     }
 
     [Fact] public void SettingsPagesShowTheirValues()
@@ -213,6 +218,15 @@ public class IpodMenusTests
         var nanos = IpodMenus.Models("nano", "nano3"); Assert.Equal(7, nanos.Count); Assert.Equal("set:model:nano3", nanos.Single(r => r.Checked == true).Id); Assert.Equal("2007", nanos[2].Value);
         var cols = IpodMenus.Colors(IpodModels.Get("nano4"), 2); Assert.Equal(9, cols.Count); Assert.Equal("Purple", cols.Single(r => r.Checked == true).Label); Assert.Equal("set:color:2", cols[2].Id);
         Assert.Equal(23, IpodMenus.ModelGroups().Sum(g => IpodMenus.Models(g.Id[8..], "").Count));
+    }
+
+    [Fact] public void AFastSpinGoesLetterByLetter()
+    {
+        var rows = new[] { "Shuffle", "Abba", "The Animals", "Beck", "Blur", "Cher", "99 Luft" }.Select((x, i) => new IpodRow(x, x == "Shuffle" ? "t:shuffle" : "t:" + i)).ToList();
+        Assert.Equal(1, IpodContent.NextLetter(rows, 0, 1)); Assert.Equal(3, IpodContent.NextLetter(rows, 1, 1)); Assert.Equal(5, IpodContent.NextLetter(rows, 3, 1));
+        Assert.Equal(6, IpodContent.NextLetter(rows, 5, 1)); Assert.Equal(6, IpodContent.NextLetter(rows, 6, 1));   // (stops at the end)
+        Assert.Equal(3, IpodContent.NextLetter(rows, 5, -1)); Assert.Equal(1, IpodContent.NextLetter(rows, 3, -1)); Assert.Equal(0, IpodContent.NextLetter(rows, 1, -1)); Assert.Equal(-1, IpodContent.NextLetter([], 0, 1));
+        Assert.True(IpodModels.Get("classic6").LetterJump && IpodModels.Get("nano4").HoldMenu && !IpodModels.Get("ipod4").LetterJump && !IpodModels.Get("ipod4").HoldMenu);
     }
 
     // Apple's and Sony's marks are not FLACie's own labels: nothing the Retro players draw or list may carry one

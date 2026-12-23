@@ -2259,9 +2259,9 @@ window.flacie = (() => {
       // a press held on next/previous seeks (again and again while held), held on MENU goes home: the ring's zones and the 3rd generation's buttons alike
       const holdLater = () => {
         st.hold = setTimeout(() => {
-          if (st.rotating || st.last === null || (!st.key && ringless())) return;
+          if (st.rotating || st.last === null || (!st.key && st.zone !== "center" && ringless())) return;
           if (st.zone === "next" || st.zone === "prev") { st.held = true; const go = () => { if (st.last === null) return; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); st.hold = setTimeout(go, 130); }; go(); }
-          else if (st.zone === "menu") { st.held = true; ref.invokeMethodAsync("Hold", "menu").catch(() => { }); }
+          else if (st.zone === "menu" || st.zone === "center") { st.held = true; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); }
         }, 500);
       };
       const down = e => {
@@ -2438,8 +2438,18 @@ window.flacie = (() => {
       touchOs.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { touchOs.io.disconnect(); ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "300px" });
       touchOs.io.observe(el);
     },
+    // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near
+    iosTo(list, index) { const row = list && list.querySelectorAll(".ios-row")[index]; if (row) list.scrollTop = row.offsetTop - list.offsetTop; },
+    iosHeight: el => el ? el.offsetHeight : 0,
+    iosUp(el, ref) {
+      if (!touchOs || !el) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
+      const io = touchOs.up1 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); ref.invokeMethodAsync("Earlier").catch(() => { }); } }, { root: el.parentElement, rootMargin: "300px 0px 0px 0px" });
+      io.observe(el);
+    },
     iosDispose() {
       if (!touchOs) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
       touchOs.root.removeEventListener("pointerdown", touchOs.down); removeEventListener("pointermove", touchOs.move); removeEventListener("pointerup", touchOs.up); touchOs.root.removeEventListener("click", touchOs.click, true);
       if (touchOs.io) touchOs.io.disconnect(); touchOs = null;
     },

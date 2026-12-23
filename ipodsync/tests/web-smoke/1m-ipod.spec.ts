@@ -99,11 +99,11 @@ test.describe.serial('ipod mode', () => {
     const lcd = (await page.getByTestId('ipod-lcd').boundingBox())!; expect(lcd.width / lcd.height).toBeGreaterThan(1.1);
 
     await page.goto('about:blank'); await openIpod(page, { model: 'video5' });
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Covers', 'Extras', 'Settings', 'Shuffle Songs']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Photos', 'Videos', 'Extras', 'Settings', 'Shuffle Songs']);
     await expect(page.getByTestId('ipod-pane')).toHaveCount(0);       // the colour video menus have no preview
 
     await page.goto('about:blank'); await openIpod(page, { model: 'classic6' });
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Covers', 'Extras', 'Settings', 'Shuffle Songs']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Videos', 'Photos', 'Podcasts', 'Extras', 'Settings', 'Shuffle Songs']);
     await expect(page.getByTestId('ipod-pane')).toBeVisible();        // nano / classic: the preview tile beside the main menu
     await page.getByTestId('ipod-keys').focus();
     await page.keyboard.press('Enter');
@@ -152,6 +152,8 @@ test.describe.serial('ipod mode', () => {
     await expect(page.getByTestId('ipod-volume')).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('ipod-scrub')).toHaveCount(0);
+    await expect(page.getByTestId('ipod-big-cover')).toBeVisible();   // the 2005 system shows the cover alone after the place, then the stars
+    await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-rating')).toBeVisible();
     // next on the ring moves to the next song; the bottom of the ring pauses
     await tapZone(page, 'next');
     await expect(page.getByTestId('ipod-np-title')).not.toHaveText(song!, { timeout: 10_000 });
@@ -167,7 +169,7 @@ test.describe.serial('ipod mode', () => {
     await page.setViewportSize({ width: 700, height: 900 });
     await openIpod(page, { model: 'classic6' });
     await page.getByTestId('ipod-keys').focus();
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await openRow(page, 'Music', 'Covers');
     await expect(title(page)).toHaveText('Covers');
     await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
     await page.waitForTimeout(500); await shot(page, 'coverflow');
@@ -180,10 +182,9 @@ test.describe.serial('ipod mode', () => {
     await expect(page.getByTestId('ipod-coverflow')).toHaveCount(0);   // the middle album opened as a list of songs
     await expect(rows(page).first()).toBeVisible();
     await page.keyboard.press('Escape'); await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); await expect(title(page)).toHaveText('Music');
     // Music > Artists opens an artist (several albums: All Songs first)
-    await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await openRow(page, 'Artists');
     await expect(title(page)).toHaveText('Artists');
     await page.keyboard.press('Enter');
     await expect(rows(page).first()).toBeVisible();
@@ -233,7 +234,7 @@ test.describe.serial('ipod mode', () => {
     await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Silver', 'Black', 'Blue', 'Green', 'Red']);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     await expect(stage(page)).toHaveAttribute('data-color', 'Black');
-    await expect(page.locator('.ipod-lcd.pal-dark')).toBeVisible();   // a black nano has the dark screen
+    await expect(page.locator('.ipod-lcd.pal-light')).toBeVisible();   // a black one has the same white menus (3t9)
     await page.keyboard.press('Escape');
     // Look: wheel only (no body), and back
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
@@ -251,12 +252,12 @@ test.describe.serial('ipod mode', () => {
     await page.getByTestId('ipod-keys').focus();
     await openRow(page, 'Settings', 'Main Menu');
     await expect(title(page)).toHaveText('Main Menu');
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Covers', 'Extras', 'Shuffle Songs']);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Videos', 'Photos', 'Podcasts', 'Extras', 'Shuffle Songs']);
+    await openRow(page, 'Extras');
     await expect(sel(page).locator('.lcd-tick')).toHaveText('');
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     // read once the screen has slid back to the main menu (on a busy machine the slide is still running right after the key)
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Covers', 'Settings', 'Shuffle Songs']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Music', 'Videos', 'Photos', 'Podcasts', 'Settings', 'Shuffle Songs']);
     await openRow(page, 'Settings', 'Reset Settings');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');     // Reset
     await expect(stage(page)).toHaveAttribute('data-model', 'ipod4');
@@ -601,6 +602,6 @@ test.describe.serial('ipod mode', () => {
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(360 + 1); expect(b.y + b.height).toBeLessThanOrEqual(640 + 1);
     await expect(stage(page)).toHaveAttribute('data-color', 'Black');
-    await expect(page.locator('.ipod-lcd.pal-dark')).toBeVisible();
+    await expect(page.locator('.ipod-lcd.pal-light')).toBeVisible();
   });
 });

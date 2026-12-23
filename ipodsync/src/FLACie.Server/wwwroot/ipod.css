@@ -159,16 +159,13 @@
 /* ---------------- nano / classic (320x240 and 240x320): the 2007 system: menus in the left half with a picture beside them, lists the full width, albums in two lines */
 .pal-light { --bg: #fff; --hdr1: #f7f8fa; --hdr2: #b9bec8; --hdrline: #7b808a; --hdrink: #1c1e23; --ink: #000; --sub: #858a94; --line: #e1e4ea; --sel1: #5da6f5; --sel2: #1d6bdb; --selink: #fff; --selsub: #dce8fb; --chev: #8c919b;
   --np1: #fff; --np2: #e8ebf0; --nptitle: #000; --npartist: #3d4048; --npalbum: #7a7f89; --npdim: #7f848e; --artframe: #c9cdd4; --artbg: #e3e6eb; --bar1: #a9aeb8; --bar2: #e6e9ee; --baredge: #8a8f99; }
-.pal-dark { --bg: #111215; --hdr1: #3c3f47; --hdr2: #1a1c21; --hdrline: #000; --hdrink: #f2f3f5; --ink: #f2f3f5; --sub: #8b909b; --line: #23252b; --sel1: #4a9bff; --sel2: #1f62d6; --selink: #fff; --selsub: #d7e6ff; --chev: #6c717c;
-  --np1: #1c1e23; --np2: #0a0b0d; --nptitle: #fff; --npartist: #c7cad1; --npalbum: #8b909b; --npdim: #8b909b; --artframe: #3a3d45; --artbg: #2a2d34; --bar1: #2a2d34; --bar2: #3d4048; --baredge: #555a66; }
 .fam-nano .lcd-in, .fam-touch .lcd-in { background: var(--bg); color: var(--ink); }
 .fam-nano .lcd-in { font-family: "iPod Helvetica", "Helvetica Neue", Arial, sans-serif; font-weight: 700; }   /* (the classic and the 3rd-5th nanos set everything in Helvetica Bold) */
 .fam-nano .lcd-in small { font-weight: 400; }
 .fam-nano .lcd-hdr { height: 24px; box-sizing: border-box; background: linear-gradient(var(--hdr1), var(--hdr2)); border-bottom: 1px solid var(--hdrline); color: var(--hdrink); padding: 0 8px; }
-.fam-nano.tall .lcd-hdr { height: 26px; }
 .fam-nano .lcd-hdr b { font-size: 14px; }
 .fam-nano .lcd-list li { height: 27px; padding: 0 9px; font-size: 15px; font-weight: 700; box-sizing: border-box; }
-.fam-nano.tall .lcd-list li { height: 42px; font-size: 21px; }
+.fam-nano.tall .lcd-list li { height: var(--row); font-size: 19px; }
 .fam-nano .lcd-list li.two, .fam-nano.tall .lcd-list li.two { height: 43px; padding-left: 2px; gap: 9px; font-size: 15px; border-bottom: 1px solid var(--line); }
 .fam-nano .lcd-list li.sel { background: linear-gradient(var(--sel1), var(--sel2)); color: var(--selink); border-bottom-color: transparent; }
 .fam-nano .lcd-list li em { color: var(--chev); } .fam-nano .lcd-list li.sel em { color: var(--selink); }
@@ -191,15 +188,6 @@
 .fam-nano .lnp-bar u { color: var(--nptitle); }
 .fam-nano .lnp-times { padding: 0 16px; color: var(--npartist); font-size: 12px; }
 .fam-nano .lnp { background: linear-gradient(var(--np1), var(--np2)); }
-.fam-nano.tall .lnp-art { left: 33px; top: 32px; width: 174px; height: 174px; transform: none; -webkit-box-reflect: initial; }
-/* the tall screen has room for the title and one line for artist and album (as on the real iPod), the bar sits under them */
-.fam-nano.tall .lnp-meta { left: 10px; right: 10px; top: 214px; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; text-align: center; column-gap: 0; }
-.fam-nano.tall .lnp-meta b { flex: 0 0 100%; font-size: 19px; margin: 0 0 3px; }
-.fam-nano.tall .lnp-meta span { font-size: 13px; margin: 0; max-width: 100%; }
-.fam-nano.tall .lnp-meta span:not(.lnp-album)::after { content: "  -  "; white-space: pre; }
-.fam-nano.tall .lnp-meta span:last-of-type::after { content: none; }
-.fam-nano.tall .lnp-meta small, .fam-nano.tall .lnp-stars { display: none; }
-.fam-nano.tall .lnp-hud { top: 272px; }
 .fam-nano .cf { background: linear-gradient(#000, #22252b); }
 
 /* ---------------- the wheel */
@@ -406,3 +394,59 @@
 .ios.short .ios-scrub { margin-top: 2px; } .ios.short .ios-ctl { gap: 18px; margin: 0; } .ios.short .ios-ctl button { width: 34px; height: 34px; } .ios.short .ios-ctl button.big { width: 42px; height: 42px; }
 .ios.short .ios-tabs { height: 40px; }
 .ios.compact .ios-nav b { font-size: 14px; max-width: 42%; } .ios.compact .ios-back, .ios.compact .ios-now { max-width: 31%; padding: 0 6px 0 16px; font-size: 12px; } .ios.compact .ios-back::before { left: 5px; }
+
+/* ---------------- the upright nanos (240x320 and 240x376), measured on the pictures in their user guides (23 Dec, 3t9): a 20 px status bar, the menu, three covers passing by under it;
+   Now Playing: the cover as wide as the screen, a dark foot that mirrors it with the bar between its two times */
+.fam-nano.tall .lcd-hdr { height: 20px; padding: 0 5px 0 7px; background: linear-gradient(#f4f4f4, #a9abae); border-bottom: 1px solid #7e8186; color: #111; gap: 6px; }
+.fam-nano.tall .lcd-hdr b { position: static; flex: 1; min-width: 0; text-align: left; font-size: 13px; line-height: 19px; }
+.fam-nano.tall .lcd-play { min-width: 0; color: #2f6fce; } .fam-nano.tall .lcd-batt { width: 22px; height: 10px; margin-right: 3px; border-color: #5b5e63; background: linear-gradient(rgba(255,255,255,.55), transparent 60%), linear-gradient(90deg, #6fbf3a var(--lvl, 100%), #eee var(--lvl, 100%)); }
+.fam-nano.tall .lcd-batt::after { background: #5b5e63; }
+.fam-nano.tall .lcd-hdr.np { background: linear-gradient(#4a4b4e, #1c1c1e); border-bottom-color: #000; color: #d6d7da; }
+.fam-nano.tall .lcd-hdr.np b { position: absolute; left: 52px; right: 52px; text-align: center; }
+.fam-nano.tall .lcd-hdr.np .lcd-modes { display: flex; gap: 6px; } .fam-nano.tall .lcd-hdr.np .lcd-right { margin-left: auto; } .fam-nano.tall .lcd-hdr.np .lcd-play { color: #d6d7da; }
+.fam-nano.tall .lcd-hdr.np .lcd-batt { border-color: #b9bbc0; background: linear-gradient(90deg, #d6d7da var(--lvl, 100%), transparent var(--lvl, 100%)) 1px 1px / 18px 6px no-repeat; } .fam-nano.tall .lcd-hdr.np .lcd-batt::after { background: #b9bbc0; }
+.lcd-strip { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1b1d22; color: #fff; }
+.strip-run { display: flex; height: 100%; width: max-content; animation: strip-run calc(var(--n) * 6s) linear infinite; } .strip-run .lcd-art { flex: none; width: 80px; height: 100%; object-fit: cover; }
+@keyframes strip-run { to { transform: translateX(calc(var(--n) * -80px)); } }
+.strip-song { display: flex; align-items: center; gap: 10px; height: 100%; } .strip-art { flex: none; height: 100%; aspect-ratio: 1; overflow: hidden; } .strip-song > div:last-child { min-width: 0; padding-right: 8px; }
+.strip-song b, .strip-song span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; } .strip-song span { font-weight: 400; color: #c3c6cd; }
+.tnp { position: absolute; inset: var(--hd) 0 0; background: #000; color: #fff; }
+.tnp-art { position: absolute; left: 0; top: 0; width: 240px; height: 240px; overflow: hidden; background: #2a2c31; }
+.tnp.five .tnp-art { top: 60px; }
+.tnp-top { position: absolute; left: 6px; right: 6px; top: 3px; text-align: center; font-weight: 400; } .tnp-top b, .tnp-top span { display: block; height: 18px; line-height: 18px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d9dbdf; } .tnp-top b { font-size: 15px; color: #fff; }
+.tnp-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; overflow: hidden; text-align: center; } .tnp.five .tnp-foot { height: 56px; }
+.tnp-mirror { position: absolute; left: 0; top: 0; width: 240px; height: 240px; transform: scaleY(-1); transform-origin: 0 50%; opacity: .28; }
+.tnp-foot > b, .tnp-foot > span, .tnp-foot > small, .tnp-hud { position: absolute; left: 8px; right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnp-foot > b { top: 4px; font-size: 15px; line-height: 18px; } .tnp-foot > span { top: 21px; font-size: 13px; line-height: 17px; font-weight: 400; }
+.tnp-hud { top: 40px; height: 14px; display: flex; align-items: center; gap: 9px; font-size: 12px; } .tnp.five .tnp-hud { top: 16px; } .tnp-foot > small { top: 34px; font-size: 13px; line-height: 16px; font-weight: 400; }
+.tnp-hud em { font-style: normal; min-width: 26px; } .tnp-hud em:first-child { text-align: left; } .tnp-hud .lnp-bar { flex: 1; margin: 0; height: 8px; box-shadow: none; background: linear-gradient(#fff, #cfd3da); } .tnp-hud .lnp-bar i { background: linear-gradient(#9cc4f5, #3f74cf); } .tnp-hud .lnp-bar u { color: #1d4fa8; }
+.tnp-hud.rate { justify-content: center; } .tnp-hud .lnp-slide { height: 14px; } .tnp-hud .lnp-slide span { font-size: 11px; }
+/* the words over the darkened cover */
+.tnp-art.words { top: 0; width: 100%; height: 100%; } .tnp-art.words .lcd-art { object-fit: cover; opacity: .22; } .lcd-in:has(> .tnp-art.words) { background: #000; }
+.fam-nano.tall .over .lnp-text { position: relative; } .fam-nano.tall .over .lnp-text p { color: #a9adb6; } .fam-nano.tall .over .lnp-text p.on, .fam-nano.tall .over .lnp-text.plain p { color: #fff; }
+.fam-nano.tall .over .lcd-scroll { background: rgba(255,255,255,.18); }
+
+/* ---------------- the first two nanos (176x132): the 2005 system with small letters: an 18 px title bar and six rows of 19 */
+.fam-video.small .lcd-hdr { height: 18px; padding: 0 4px; } .fam-video.small .lcd-hdr b { font-size: 13px; line-height: 17px; }
+.fam-video.small .lcd-right { font-size: 11px; } .fam-video.small .lcd-batt { width: 17px; height: 8px; margin-right: 2px; } .fam-video.small .lcd-batt::after { top: 1px; height: 4px; }
+.fam-video.small .lcd-list li { height: var(--row); padding: 0 5px; font-size: 14px; } .fam-video.small .has-bar .lcd-list { margin-right: 8px; } .fam-video.small .lcd-scroll { width: 8px; }
+.fam-video.small .lnp-art { left: 7px; top: 27px; width: 66px; height: 66px; } .fam-video.small .lnp-meta { left: 81px; right: 5px; top: 25px; }
+.fam-video.small .lnp-meta small { font-size: 12px; margin-bottom: 5px; } .fam-video.small .lnp-meta b { font-size: 14px; margin-bottom: 2px; } .fam-video.small .lnp-meta span { font-size: 13px; margin-bottom: 2px; }
+.fam-video.small .lnp-hud { top: 101px; } .fam-video.small .lnp-bar { height: 8px; margin: 0 7px; } .fam-video.small .lnp-times { padding: 0 7px; margin-top: 2px; font-size: 12px; } .fam-video.small .lnp-hud.vol { padding: 0 7px; } .fam-video.small .lnp-hud.vol .lnp-bar { margin: 0; }
+.fam-video.small .big-art .lcd-art { width: 114px; height: 114px; }
+.fam-video.small .lnp-text { padding: 3px 6px 0; font-size: 13px; } .fam-video.small .lnp-text p { min-height: 17px; line-height: 17px; }
+.fam-video.small .cf-cap b { font-size: 13px; } .fam-video.small .cf-cap span { font-size: 11px; } .fam-video.small .cf-cap { bottom: 3%; gap: 0; }
+.fam-video.small .tool-time { font-size: 28px; } .fam-video.small .lcd-letter { width: 44px; height: 44px; margin: -22px 0 0 -22px; font-size: 28px; }
+
+/* ---------------- the minis (138x110): the black-and-white system with five rows */
+.fam-mono.small .mnp-line { margin: 0 4px; height: 15px; } .fam-mono.small .lnp-meta { margin-top: 0; padding: 0 3px; line-height: 16px; } .fam-mono.small .lnp-meta b, .fam-mono.small .lnp-meta span { height: 16px; }
+.fam-mono.small .mnp-hud { left: 5px; right: 5px; top: 65px; } .fam-mono.small .mnp-times { margin-top: 0; }
+.fam-mono.small .tool-time { font-size: 32px; }
+
+/* the small menu of a held middle button (2007 on), and the blink of a song added to On-The-Go */
+.lcd-held { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+.lcd-held ul { list-style: none; margin: 0; padding: 0; width: 200px; background: #fff; color: #000; border: 2px solid #6d727b; box-sizing: border-box; }
+.lcd-held li { height: 28px; padding: 0 10px; display: flex; align-items: center; font-size: 15px; } .lcd-held li.sel { background: linear-gradient(var(--sel1), var(--sel2)); color: #fff; }
+.lcd-in.flash li.sel, .lcd-in.flash .lnp-meta b, .lcd-in.flash .tnp b { animation: lcd-flash .23s steps(1) 3; }
+@keyframes lcd-flash { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .strip-run, .lcd-in.flash * { animation: none !important; } }

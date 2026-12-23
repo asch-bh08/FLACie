@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openRow } from './ipod-helpers';
 
 // What the iPods could not reach (3t9): the liked, newest and last played songs at the top of Playlists, the lyrics on Now Playing (the middle button's fourth
 // stop), and the big letter while the wheel runs through a long list, as the last classics had it.
@@ -21,7 +22,7 @@ for (const model of ['ipod4', 'classic6', 'nano4']) {
     await open(page, model);
     // Playlists: first under Music
     await press(page, 'Enter'); await expect(title(page)).toHaveText('Music');
-    await press(page, 'Enter'); await expect(title(page)).toHaveText('Playlists');
+    await openRow(page, 'Playlists'); await expect(title(page)).toHaveText('Playlists');
     await expect(page.getByTestId('ipod-row').filter({ hasText: 'Recently added' })).toBeVisible();
     await press(page, 'Escape');
     // the letter: a fast run down Songs

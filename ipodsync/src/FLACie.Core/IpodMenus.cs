@@ -23,17 +23,34 @@ public static class IpodMenus
     }
 
     /// <summary>Every entry the model's main menu can hold (what Settings &gt; Main Menu lists, minus the fixed ones). The black-and-white iPods end with their
-    /// Backlight switch; Playlists and Browse moved under Music with the 4th generation.</summary>
+    /// Backlight switch; Playlists and Browse moved under Music with the 4th generation. The colour ones list what each could play: Photos on all of them, Videos
+    /// where there was video, Podcasts from 2007 on, Radio on the 5th nano.</summary>
     public static IReadOnlyList<IpodRow> RootAll(IpodModel model) =>
         model.BrowseMenu ? [new("Playlists", "m:pl"), new("Browse", "m:browse"), new("Extras", "m:extras"), new("Settings", "m:settings"), new("Shuffle Songs", "m:shuffle", false), new("Backlight", "m:light", false)]
         : model.Family == IpodFamily.Mono ? [new("Music", "m:music"), new("Extras", "m:extras"), new("Settings", "m:settings"), new("Shuffle Songs", "m:shuffle", false), new("Backlight", "m:light", false)]
-        : [new("Music", "m:music"), new("Covers", "m:cover"), new("Extras", "m:extras"), new("Settings", "m:settings"), new("Shuffle Songs", "m:shuffle", false)];
+        : Colour(model).ToList();
+
+    static IEnumerable<IpodRow> Colour(IpodModel m)
+    {
+        IpodRow photos = new("Photos", "m:photos"), videos = new("Videos", "m:videos");
+        yield return new("Music", "m:music");
+        if (m.Family == IpodFamily.Nano) { yield return videos; yield return photos; yield return new("Podcasts", "m:podcasts"); if (m.Id == "nano5") yield return new("Radio", "m:radio"); }
+        else { yield return photos; if (m.Id == "video5") yield return videos; }
+        yield return new("Extras", "m:extras"); yield return new("Settings", "m:settings"); yield return new("Shuffle Songs", "m:shuffle", false);
+    }
 
     public static string MusicTitle(IpodModel model) => model.BrowseMenu ? "Browse" : "Music";
 
     public static IReadOnlyList<IpodRow> Music(IpodModel model) => model.BrowseMenu
         ? [new("Artists", "m:artists"), new("Albums", "m:albums"), new("Songs", "m:songs"), new("Genres", "m:genres")]
-        : [new("Playlists", "m:pl"), new("Artists", "m:artists"), new("Albums", "m:albums"), new("Songs", "m:songs"), new("Genres", "m:genres")];
+        : model.Family == IpodFamily.Nano ? [new("Covers", "m:cover"), .. Lists] : model.Family == IpodFamily.Video ? [.. Lists, new("Covers", "m:cover")] : Lists;
+    static readonly IpodRow[] Lists = [new("Playlists", "m:pl"), new("Artists", "m:artists"), new("Albums", "m:albums"), new("Songs", "m:songs"), new("Genres", "m:genres")];
+
+    /// <summary>The small menu of a held middle button (from 2007 on): more of the song's album or artist, and the On-The-Go list.</summary>
+    public static IReadOnlyList<IpodRow> Held(bool song) => song
+        ? [new("Browse Album", "h:album", false), new("Browse Artist", "h:artist", false), new("Add to On-The-Go", "h:otg", false), new("Cancel", "h:cancel", false)]
+        : [new("Add to On-The-Go", "h:otg", false), new("Cancel", "h:cancel", false)];
+    public const string OnTheGo = "On-The-Go";
 
     /// <summary>Extras: the clock and the stopwatch of the iPod OS, and the voice memos (there are none on the web).</summary>
     public static IReadOnlyList<IpodRow> Extras() => [new("Clock", "m:clock", false), new("Stopwatch", "m:stopwatch", false), new("Voice Memos", "m:memos")];

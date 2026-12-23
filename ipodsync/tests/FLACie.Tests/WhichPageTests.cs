@@ -1,4 +1,5 @@
 using FLACie.Core;
+using FLACie.Retro;
 using Microsoft.JSInterop;
 using Xunit;
 

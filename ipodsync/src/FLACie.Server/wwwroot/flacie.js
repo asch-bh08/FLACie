@@ -4031,7 +4031,7 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     m.style.maxHeight = (vh - 2 * pad) + "px";
     // (the song menu, 4d7: its own rows are always all in sight, over its button where the window is too low; a longer panel beside it moves up or down by itself)
     const panels = m.classList.contains("song-sheet"), root = panels && m.querySelector(".sm-root"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
-    const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
+    const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = m._at;
     const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
     if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
     const h = Math.min(full, vh - 2 * pad, root ? full : Math.max(down ? below : above, 320));
@@ -4048,14 +4048,19 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     // (where its corner would be without the growing: that scales it round its origin)
     const c = getComputedStyle(m), k = c.scale === "none" ? 1 : parseFloat(c.scale), t = new DOMMatrix(c.transform === "none" ? undefined : c.transform), [ox, oy] = c.transformOrigin.split(" ").map(parseFloat);
     const box = m.getBoundingClientRect(), got = { left: box.left - ox - k * (t.e - ox * t.a), top: box.top - oy - k * (t.f - oy * t.d) };
-    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) { m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px"; }
+    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) {
+      m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px";
+      // (a list still sliding in, a slow moment: when that row stands still "fixed" counts from the window again, and the menu flew off the top of the screen, 23 Dec)
+      for (let e = host; e && e !== document.body; e = e.parentElement) for (const a of e.getAnimations()) if (!waits.has(a)) { waits.add(a); a.finished.catch(() => { }).then(() => { waits.delete(a); if (m.isConnected) place(m); }); }
+    }
+    m._at = [left, top];
     // it grows out of the tap (motion.js): moved while it does, that point stays where it was on the screen
-    const o = m.dataset.grown && was.every(Number.isFinite) && m.style.transformOrigin.split(" ").map(parseFloat);
-    m.style.transformOrigin = o ? `${o[0] + was[0] - parseFloat(m.style.left)}px ${o[1] + was[1] - parseFloat(m.style.top)}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
+    const o = m.dataset.grown && was && m.style.transformOrigin.split(" ").map(parseFloat);
+    m.style.transformOrigin = o ? `${o[0] + was[0] - left}px ${o[1] + was[1] - top}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
     if (!sized.has(m)) { sized.add(m); grew.observe(m); }
   };
   // some of its rows come a moment after it opens: placed again when it gets longer, or its last rows were under the screen's edge
-  const sized = new WeakSet(), size = new WeakMap();
+  const sized = new WeakSet(), size = new WeakMap(), waits = new WeakSet();
   const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m.closest(".menu.nps") || m); } });
   // the keyboard goes along into a panel that opens (4d7), and back to the row that opened it when that one goes again. No on-screen keyboard: a finger's focus never lands in a field
   const from = new WeakMap(), shown = (e) => e.isConnected && e.offsetParent;

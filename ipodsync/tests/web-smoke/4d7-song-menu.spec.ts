@@ -89,3 +89,12 @@ test('the keyboard goes into the panel that opens and back to the row that opene
   await page.keyboard.press('ArrowLeft'); await expect(m.getByRole('menuitem', { name: 'Not for me' })).toBeFocused();
   await page.keyboard.press('ArrowLeft'); await expect(m.getByRole('menuitem', { name: 'More for this song' })).toBeFocused();
 });
+
+test('opened while its row is still sliding in, the menu stands on the screen and stays there', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 }); await signIn(page);
+  await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  const row = page.locator('.tracks li.track').nth(1); await expect(row).toBeVisible(); await page.waitForTimeout(800);
+  await row.evaluate((e) => { e.animate([{ transform: 'translateY(10px)' }, { transform: 'translateY(1px)' }], { duration: 1500 }); (e.querySelector('button[aria-label^="More for"]') as HTMLElement).click(); });
+  await expect(menu(page).locator('.sm-root')).toBeVisible(); await page.waitForTimeout(2000);
+  expect(await inside(page)).toEqual([]);
+});

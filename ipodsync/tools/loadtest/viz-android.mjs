@@ -69,7 +69,13 @@ const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || l
 const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
 const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
 if (does('wall')) {
-tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
+// --part wall --dp 390: the whole wall part on a screen that many dp wide, for pictures beside the website's (4d6)
+if (PART === 'wall' && arg('dp', '')) {
+  sh(`am force-stop ${PKG}`); await sleep(500); sh(`wm density ${Math.round(1080 / DPS[0] * 160)}`, { quiet: true }); process.on('exit', () => { sh('wm density reset', { quiet: true }); }); await sleep(4000);
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
+  if (!hideBtn(await dumpSure())) await playSong(0);
+}
+tapAt(420, hideBtn(await dumpSure())?.cy ?? bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
 { const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }
 // a swipe to the next one. GitHub's emulator, drawing in software, once lost the whole first swipe, and every check after it looked one graph behind (23 Dec):
 // a swipe that left the same one open is done once more; one that went anywhere but to [name] is wrong

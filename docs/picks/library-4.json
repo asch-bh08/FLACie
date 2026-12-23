@@ -1,6 +1,7 @@
 {
  "id": "library-4",
  "item": "4a3",
+ "with": "library-3",
  "title": "The Library page: the ten earlier ones",
  "question": "All ten from before, as they were. Like one better than the five new ones? Pick it here; one answer in either pick is enough.",
  "options": [

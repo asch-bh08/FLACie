@@ -198,6 +198,10 @@ test('picks: one answered in a chat is not asked any more, and a tap here still 
   const w = await picking(t, [P('radio-look', { answered: { choice: 'B', at: '2026-12-21T10:00:00Z' } }), P('other-look', { answered: { choice: 'Z', at: '2026-12-21T10:00:00Z' } })]), v = await w.view();
   assert.deepEqual(v.map((p) => [p.state, p.answer?.choice]), [['picked', 'B'], ['waiting', undefined]]); await w.pick({ choice: 'A' }); assert.equal((await w.view())[0].answer.choice, 'A');
 });
+test('picks: two that ask the same thing: an answer to one takes the other away, "none of these" does not (4e5)', async (t) => {
+  const w = await picking(t, [P('radio-look', { with: 'other-look' }), P('other-look', { with: 'radio-look' }), P('third-look')]), ids = async () => (await w.view()).map((p) => p.id).join();
+  await w.pick({ choice: 'none' }); assert.equal(await ids(), 'radio-look,other-look,third-look'); await w.pick({ choice: 'A' }); assert.equal(await ids(), 'radio-look,third-look');
+});
 test('picks: bad answers and notes are refused', async (t) => {
   const w = await picking(t); for (const b of [{ id: 'other' }, { id: null }, { id: '__proto__' }, { choice: 'C' }, { choice: 'a' }, { choice: '' }, { choice: ['A'] }, { choice: undefined }, { choice: 'mix' }, { notes: { C: 'x' } }, { notes: { '': 5 } }, { notes: 'x' }, { notes: { '': 'x'.repeat(1001) } }, { notes: { '': 'x'.repeat(600), A: 'y'.repeat(600) } }]) assert.equal((await w.pick(b)).status, 409, JSON.stringify(b).slice(0, 60));
   assert.deepEqual(await w.sent(), []); assert.equal((await w.view())[0].state, 'waiting');

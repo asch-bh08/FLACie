@@ -1,6 +1,7 @@
 /* ==== Devices, one big device like Home (4d0, 23 Dec): the device that plays on top, its cover soft behind it, then all devices as a quiet list, the last
    day as one list, and Jam and Car mode as two boxes. The phone's DevicesUi.kt draws the same page. Loaded after the design-i/j files, so these win. ==== */
-.dv { position: relative; }
+.dv { position: static; }
+main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the cover behind is laid out from the page's own corner: from the text's, it had a hard edge at the top and both sides */
 .dv-sec { margin: 34px 0 0; }
 .dv-h { margin: 0 0 12px; font-family: var(--serif); font-weight: 400; line-height: 1; letter-spacing: 0; }
 .dv-h i, .dv-song i { font-style: italic; }
@@ -9,7 +10,8 @@
 /* ---- the device on top ---- */
 .dv-fade { --gap: max(0px, (100vw - var(--rail, 0px) - 2400px) / 2); position: absolute; z-index: -1; top: calc(-1 * var(--top, 64px)); left: calc(-1 * var(--rail, 0px) - var(--gap)); right: calc(-1 * var(--gap));
   height: 540px; overflow: hidden; pointer-events: none; animation: dv-in .35s ease both;
-  -webkit-mask-image: linear-gradient(#0009, #0008 45%, #0003 75%, transparent); mask-image: linear-gradient(#0009, #0008 45%, #0003 75%, transparent); }
+  /* faint enough that the words on it read, also over a white cover (the test measures it); fainter at the left of a wide window, where the side menu is */
+  mask-image: linear-gradient(#0000005c 45%, #00000026 75%, transparent); }
 .dv-fade .cover { width: 100% !important; height: 100% !important; max-width: none; border-radius: 0 !important; background: none; box-shadow: none !important; }
 .dv-fade .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 30%; border-radius: 0 !important; filter: blur(18px); transform: scale(1.08); }
 .dv-fade .cover-ph svg { display: none; }
@@ -76,11 +78,13 @@
 .dv-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dv-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #1a120c); }
 .dv-btn.primary:hover { background: var(--accent-2, var(--accent)); }
+.dv-btn.dv-last { max-width: 100%; } .dv-last span { overflow: hidden; text-overflow: ellipsis; padding-block: 3px; }
 .dv-btn.ghost { border-color: transparent; color: var(--dim); }
 
 .dv-btn.dv-ic { width: 48px; height: 48px; padding: 0; justify-content: center; }
 
 @media (min-width: 900px) {
+  .dv-fade { mask-image: linear-gradient(#000 45%, #0006 75%, transparent), linear-gradient(to right, #0000002e, #00000052 55%, #00000085); mask-composite: intersect; }
   .dv-hero { grid-template-columns: 300px minmax(0, 1fr); gap: 36px; justify-items: start; align-items: center; text-align: left; padding: 18px 0; }
   .dv-art { width: 300px; }
   .dv-words { max-width: 520px; }

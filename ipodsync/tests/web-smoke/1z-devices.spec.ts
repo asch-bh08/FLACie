@@ -76,6 +76,7 @@ for (const width of [1280, 390]) {
     // this one has nothing on it: it says what Play here does
     await dev('self').click(); await expect(top.locator('.dv-song')).toHaveText('Nothing playing');
     await dev('Pixel 8').click(); await expect(top.locator('.dv-song')).toHaveText('Static 6');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);   // (a device's tap slides the page to the top: a pill pressed meanwhile is somewhere else by the time the press lands)
     // every button says what it does
     for (const b of await page.locator('.dv button').all()) expect(((await b.innerText()).trim() || (await b.getAttribute('aria-label')) || '').length).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

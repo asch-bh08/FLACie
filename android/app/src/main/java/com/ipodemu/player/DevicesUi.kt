@@ -104,6 +104,8 @@ fun DevicesScreen() {
     val top = all.firstOrNull { it.id == picked } ?: all[DevicesOrder.onTop(all.map { it.state })]
     val moments = remember(where, filter) { where.filter { filter == null || it.deviceId == filter }.flatMap { d -> d.moments.map { d to it } }.sortedByDescending { it.second.at } }
 
+    val latest = remember(where) { where.flatMap { it.moments }.maxByOrNull { it.at } }
+
     fun carryOn(m: WhereYouWere.Moment) {
         status = "Finding the songs…"
         scope.launch {
@@ -150,6 +152,8 @@ fun DevicesScreen() {
                     } else Small(if (top.isSelf) "Play here on another device brings its song over, at the same second, and pauses it there." else "It is on, and ready for a song.", color = dim, maxLines = 4, align = middle)
                     if (top.isSelf && here != null && others.any { it.controllable }) Small("To move it, pick a device below.", color = dim, maxLines = 2, align = middle)
                     val between = if (wide) Arrangement.spacedBy(8.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    // nothing plays: the newest moment of the last day, one press away (4e2)
+                    if (top.isSelf && here == null) latest?.let { GlossPill("Carry on with ${it.title}", { fromTop = true; carryOn(it) }, Modifier.padding(top = 8.dp), icon = Glyph.PLAY, primary = true, height = 40.dp) }
                     if (s != null || top.away != null) FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = between, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (s?.itemId != null) GlossPill("Play here", { picked = null; c.takeOver(s) }, icon = Glyph.PLAY, primary = true, height = 40.dp)
                         top.away?.let { d -> GlossPill("Carry on here", { fromTop = true; carryOn(d.moments.first()) }, icon = Glyph.PLAY, primary = true, height = 40.dp) }
@@ -173,7 +177,7 @@ fun DevicesScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (d in all) DeviceRow(d, d.id == top.id, now) { picked = d.id; status = null; scope.launch { scroll.animateScrollTo(0) } }
                 }
-                if (!c.connected) Small("Connecting…", color = dim)
+                if (!c.connected && others.isEmpty()) Small("Connecting…", color = dim)
             } else if (!c.available) { SectionTitle("Other devices need a sign-in"); Small("Sign in with Jellyfin to see and control your other devices.", color = dim, maxLines = 3) }
             else { SectionTitle("Only this phone so far"); Small(if (c.connected) "Open FLACie on a computer, a tablet or another phone with this account, and it shows up here." else "Connecting…", color = dim, maxLines = 4) }
 
@@ -184,7 +188,8 @@ fun DevicesScreen() {
                 else -> {
                     if (where.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DesignChip("All", filter == null, { filter = null })
-                        for (d in where) DesignChip(named(app, d), filter == d.deviceId, { filter = d.deviceId })
+                        // (always in the same order: the newest first moved them under the finger as devices reported)
+                        for (d in where.sortedWith(compareBy({ it.deviceId != app.prefs.deviceId }, { it.device }, { it.deviceId }))) DesignChip(named(app, d), filter == d.deviceId, { filter = d.deviceId })
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         for ((d, m) in if (wholeDay) moments else moments.take(DevicesOrder.FEW)) {
@@ -243,7 +248,7 @@ private fun kindGlyph(kind: String) = if (kind == "Browser" || kind == "Computer
 /** The cover of the device on top, soft and going out into the page. */
 @Composable
 private fun CoverBehind(artKey: String?, modifier: Modifier) {
-    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = .55f }.drawWithContent {
+    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = .38f }.drawWithContent {
         drawContent()
         drawRect(Brush.verticalGradient(0f to Color.Black, .45f to Color(0xE0000000), .75f to Color(0x55000000), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }) { ArtImage(artKey, Modifier.fillMaxSize().blur(18.dp), corner = 0.dp) }

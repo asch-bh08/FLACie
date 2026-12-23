@@ -33,6 +33,12 @@
             <p class="dv-note">@(d.Self ? "Play here on another device brings its song over, at the same second, and pauses it there." : "It is on, and ready for a song.")</p>
         }
         @if (d.Self && c is not null && all.Any(x => x.Session is { Controllable: true })) { <p class="dv-note">To move it, pick a device below.</p> }
+        @if (d.Self && c is null && moments.Count > 0)
+        {
+            @* nothing plays: the newest moment of the last day, one press away (4e2) *@
+            var (lastOn, last) = moments[0];
+            <div class="dv-actions"><button class="dv-btn primary dv-last" @onclick="() => { fromTop = true; return CarryOn(last); }" aria-label="Carry on with @last.Title, @Named(lastOn), @DeviceLabels.Where(last.PositionMs, last.Context)"><Icon Name="play" Size="20" /><span>Carry on with @last.Title</span></button></div>
+        }
         @if (Live is { } live)
         {
             <div class="dv-actions">
@@ -67,7 +73,7 @@
             </button>
         }
         </div>
-        @if (Live is { Connect.Connected: false }) { <p class="dv-note">Connecting…</p> }
+        @if (Live is { Connect.Connected: false } && all.All(x => x.Session is null)) { <p class="dv-note">Connecting…</p> }
     </section>
 }
 else
@@ -87,7 +93,8 @@ else
         {
             <div class="dv-filter" role="tablist" aria-label="Show the moments of">
                 <button role="tab" class="dv-pill @(filter is null ? "on" : "")" aria-selected="@(filter is null ? "true" : "false")" @onclick="() => filter = null">All</button>
-                @foreach (var w in devices) { <button role="tab" class="dv-pill @(filter == w.DeviceId ? "on" : "")" aria-selected="@(filter == w.DeviceId ? "true" : "false")" @onclick="() => filter = w.DeviceId">@Named(w)</button> }
+                @* (always in the same order: the newest first moved them under the finger as devices reported) *@
+                @foreach (var w in devices.OrderBy(w => w.DeviceId != SelfId).ThenBy(w => w.Device).ThenBy(w => w.DeviceId)) { <button role="tab" @key="w.DeviceId" class="dv-pill @(filter == w.DeviceId ? "on" : "")" aria-selected="@(filter == w.DeviceId ? "true" : "false")" @onclick="() => filter = w.DeviceId">@Named(w)</button> }
             </div>
         }
         var mine = moments.Where(m => filter is null || m.Device.DeviceId == filter).ToList();

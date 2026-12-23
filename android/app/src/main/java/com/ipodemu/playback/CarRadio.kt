@@ -11,6 +11,7 @@ import com.ipodemu.player.radioCache
 import com.ipodemu.player.radioSeeds
 import com.ipodemu.player.stationCovers
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.launch
 
 /**
  * Radio for the car (owner, 13 Dec, queue 1d0: "…"): the same stations and mixes the phone's Radio page shows (Your stations, Local radio
@@ -18,9 +19,14 @@ import java.util.concurrent.ConcurrentHashMap
  * minutes, so the car's Radio tab opens at once after the first time, and with no signal it shows what it had (never waits for a time-out).
  */
 object CarRadio {
-    private class Kept(val atMs: Long, val list: List<LiveRadio.Station>)
-    private val kept = ConcurrentHashMap<String, Kept>()
+    /** How long the car waits for the web: the Radio tab for its lists, a search for the stations and songs it adds to the library's own. */
+    private const val WAIT_MS = 2_500L; const val SEARCH_WAIT_MS = 2_000L
+    @Volatile private var online: () -> Boolean = { false }
+    /** A list of the Radio tab came after the car was answered: it is told to look again (set by PlaybackService). */
+    @Volatile var onNews: (() -> Unit)? = null
     private const val FRESH_MS = 10 * 60_000L
+    private val lists = WebLists<LiveRadio.Station>(WAIT_MS, FRESH_MS, { online() }) { onNews?.invoke() }
+    private val found = WebLists<LiveRadio.Station>(SEARCH_WAIT_MS, FRESH_MS, { online() })
     @Volatile private var savedAskedAt = 0L
 
     private fun country() = java.util.Locale.getDefault().country.uppercase()
@@ -32,14 +38,8 @@ object CarRadio {
     fun server(app: App): String = FlacieWebClient(app.prefs).let { if (it.available) app.prefs.flacieWebUrl else "" }
 
     private fun cached(app: App, key: String, fetch: () -> List<LiveRadio.Station>): List<LiveRadio.Station> {
-        val k = kept[key]
-        if (k != null && System.currentTimeMillis() - k.atMs < FRESH_MS) return k.list
-        if (!app.player.online()) return k?.list ?: emptyList()
-        val got = try { fetch() } catch (_: Exception) { null }
-        if (got.isNullOrEmpty()) return k?.list ?: emptyList()
-        LiveRadio.remember(got)
-        kept[key] = Kept(System.currentTimeMillis(), got)
-        return got
+        online = { app.player.online() }
+        return lists.get(key) { fetch().also(LiveRadio::remember) }
     }
 
     fun stations(app: App, list: String): List<LiveRadio.Station> {
@@ -58,19 +58,28 @@ object CarRadio {
     private fun saved(app: App): List<LiveRadio.Station> {
         if (SavedStations.list.isEmpty() && System.currentTimeMillis() - savedAskedAt > FRESH_MS) {
             savedAskedAt = System.currentTimeMillis()
-            try { kotlinx.coroutines.runBlocking { SavedStations.load(app) } } catch (_: Exception) { }
+            // the phone's own copy is there at once; the server's, on a weak line, is not waited for longer than the tab's other lists
+            try { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(WAIT_MS) { savedScope.launch { SavedStations.load(app) }.join() } } } catch (_: Exception) { }
         }
         return SavedStations.list
     }
+
+    private val savedScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> })
+
+    private fun askNames(app: App, q: String): List<LiveRadio.Station> {
+        val web = FlacieWebClient(app.prefs)
+        return (if (web.available) try { web.radioLive(country(), "", q) } catch (_: Exception) { emptyList() } else emptyList()).ifEmpty { LiveRadio.fetch(country(), "", q) }.also(LiveRadio::remember)
+    }
+    /** A search is coming: the directory is asked now. */
+    fun findComing(app: App, q: String) { online = { app.player.online() }; found.start(q.lowercase()) { askNames(app, q) } }
 
     /** Stations whose names hold the words: the ones the phone knows first, then the directory's (only with signal). */
     fun find(app: App, query: String): List<LiveRadio.Station> {
         val q = query.trim(); if (q.isEmpty()) return emptyList()
         val known = LiveRadio.filter((saved(app) + LiveRadio.known.values).distinctBy { it.id }, query = q)
-        val web = FlacieWebClient(app.prefs)
-        val more = cached(app, "find:" + q.lowercase()) {
-            (if (web.available) try { web.radioLive(country(), "", q) } catch (_: Exception) { emptyList() } else emptyList()).ifEmpty { LiveRadio.fetch(country(), "", q) }
-        }
+        online = { app.player.online() }
+        val more = found.get(q.lowercase()) { askNames(app, q) }
         return (known + more).distinctBy { it.id }
     }
 
@@ -79,7 +88,7 @@ object CarRadio {
     /** Mixes for you, as the phone's Radio page offers them (worked out again only when the library changes size). */
     fun mixes(app: App): List<Triple<String, String, String>> {
         val songs = app.library.tracks
-        if (seedsFor != songs.size) { seeds = radioSeeds(songs); seedsFor = songs.size }
+        if (seedsFor != songs.size) { seeds = radioSeeds(songs); seedsFor = songs.size; mixCovers.clear() }
         return seeds
     }
 
@@ -87,7 +96,9 @@ object CarRadio {
         radioCache(app).get(query)?.stations?.firstOrNull()?.songs ?: RadioStations.fromLibrary(query, app.library.tracks, take)?.songs.orEmpty()
 
     /** A mix's cover: one of its songs' (the station the phone kept, else the library's songs for it). */
-    fun mixCover(app: App, query: String): String? = stationCovers(app, mixSongs(app, query, 40)).firstOrNull()
+    // kept until the library changes size: each one is a search through every song, done for all the mixes each time the tab was opened
+    fun mixCover(app: App, query: String): String? = mixCovers.getOrPut(query) { stationCovers(app, mixSongs(app, query, 40)).firstOrNull().orEmpty() }.ifEmpty { null }
+    private val mixCovers = ConcurrentHashMap<String, String>()
 
     /**
      * A mix's songs, as the phone's station page plays them: the server's station for it (kept on the phone for ten minutes) or one made from the library,

@@ -308,4 +308,11 @@ class QueueEditTest {
         assertArrayEquals(intArrayOf(2, 0, 1, 3, 4), QueueEdit.appendOrder(intArrayOf(2, 0, 1), 2))
         assertArrayEquals(intArrayOf(0, 1), QueueEdit.appendOrder(intArrayOf(0), 1))
     }
+
+    /** 23 Dec, 3r9: Play next with shuffle on put the song at a random place (the car walk: another song was next). */
+    @Test fun playNextOnShuffleIsTheNextSong() {
+        val order = intArrayOf(3, 1, 4, 0, 2)
+        assertArrayEquals(intArrayOf(4, 1, 2, 5, 0, 3), QueueEdit.nextOrder(order, 1, 2))   // song 1 plays; the new one stands at 2, the later ones one further
+        for (cur in 0..4) { val out = QueueEdit.nextOrder(order, cur, cur + 1); assertTrue(QueueEdit.isPermutation(out, 6)); assertEquals(cur + 1, out[out.indexOf(cur) + 1]) }
+    }
 }

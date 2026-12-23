@@ -333,7 +333,9 @@ window.flacie = (() => {
       const waited = performance.now() - t0;
       liveComing();
       // it had played, and now nothing at all comes: the line is dead without having said so (another network), so it is asked for afresh (2c9)
-      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > (audio.readyState < 1 ? 6000 : LIVE_DEAD)) { liveHoldOff(); liveReconnect("dead"); return; }
+      // a new connection gets longer to answer, but the first few after a dead line less: the browser asks over other lines it still had open, which died with it, one
+      // after another, and at 6 s each the station stayed away for half a minute (23 Dec). FLACie has the sound at hand and answers at once
+      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > (audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD)) { liveHoldOff(); liveReconnect("dead"); return; }
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
         const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
       }
@@ -347,7 +349,7 @@ window.flacie = (() => {
   const liveReconnect = (why) => {
     const src = audio.src;
     if (!isLive(src) || liveTimer) return;
-    const wait = why === "resume" ? 0 : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
+    const wait = why === "resume" ? 0 : why === "dead" && liveTries < 5 ? (liveTries++ ? 250 : 0) : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
     root.classList.add("live-reconnecting");
     const go = () => {
       liveTimer = 0;

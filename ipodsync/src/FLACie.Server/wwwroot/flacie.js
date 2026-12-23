@@ -4015,7 +4015,9 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const host = m.parentElement; if (!host || m.closest(".np, .ls") || innerWidth <= 760) return;   // Now Playing places its own; a phone width gets a sheet
     const btn = [...host.querySelectorAll(':scope > [aria-expanded="true"], :scope > .k-plus')].pop() || host.querySelector('[aria-expanded="true"]');
     if (!btn) return;
-    const b = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 8;
+    // (the button by its own size: under the mouse it is drawn a few pixels bigger and higher (moves.js), and the menu jumped by those when it was placed again)
+    const g = btn.getBoundingClientRect(), lift = getComputedStyle(btn).translate.split(" ").map(parseFloat), bx = g.left + g.width / 2 - (lift[0] || 0), by = g.top + g.height / 2 - (lift[1] || 0), bw = btn.offsetWidth || g.width, bh = btn.offsetHeight || g.height;
+    const b = { left: bx - bw / 2, right: bx + bw / 2, top: by - bh / 2, bottom: by + bh / 2, width: bw }, vw = innerWidth, vh = innerHeight, pad = 8;
     m.style.position = "fixed"; m.style.right = "auto"; m.style.bottom = "auto"; m.style.zIndex = "300";
     // its full height first; then as tall as the room on the side it opens to, and its rows scroll (it neither covers its button nor runs off the screen).
     // (its own size, not the size on screen: it is still growing out of the button)

@@ -42,6 +42,9 @@ jobs:
       - if: steps.web.outputs.needs
         uses: actions/setup-dotnet@v4
         with: { dotnet-version: 9.0.x }
+      # as in web-smoke.yml: the machines also have .NET 10, whose compiler refuses code that 9 (what FLACie ships with) accepts (23 Dec)
+      - if: steps.web.outputs.needs
+        run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
       - if: steps.web.outputs.needs
         run: dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tools/loadtest/.pub-dj --nologo -v q
       - if: steps.web.outputs.needs

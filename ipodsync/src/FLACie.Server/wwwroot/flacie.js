@@ -4147,27 +4147,42 @@ addEventListener("input", (e) => {
 // weak signal) did nothing, so the profile button "sometimes doesn't work" (3t8). The last such press is kept and done as soon as the page is live
 // (MainLayout says so), on the same button, once, and only on the page it was pressed on. Links and forms work without the connection and are left alone.
 (() => {
-  let live = false, early = null;
+  let live = false, early = null, down = null, wait = 0;
   const name = (b) => (b.getAttribute("aria-label") || b.textContent || "").replace(/\s+/g, " ").trim();
   const same = (n) => [...document.querySelectorAll("button")].filter((b) => name(b) === n);
-  addEventListener("click", (e) => {
-    if (live || !e.isTrusted) return;
-    const b = e.target.closest?.("button"); early = null;
-    if (!b || b.disabled || b.hasAttribute("onclick") || b.type === "submit" && b.form || !name(b)) return;
-    early = { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href };
-  }, true);
-  window.flacie.live = () => {
-    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
-    const p = early, until = performance.now() + 3000; early = null;
+  const kept = (e) => {
+    const b = e.target.closest?.("button");
+    if (!b || b.disabled || b.hasAttribute("onclick") || b.type === "submit" && b.form || !name(b)) return null;
+    return { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href, el: b };
+  };
+  const again = (p) => {
     if (!p || performance.now() - p.when > 15000) return;
     // (the page's own part can come a moment after the frame round it)
-    let done = false; addEventListener("pointerdown", () => { done = true; }, { capture: true, once: true });
+    const until = performance.now() + 3000; let done = false; addEventListener("pointerdown", () => { done = true; }, { capture: true, once: true });
     const press = () => {
       if (done || location.href !== p.page) return;
       const b = same(p.name)[p.at];
       if (b && !b.disabled) b.click(); else if (performance.now() < until) setTimeout(press, 100);
     };
     press();
+  };
+  addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    if (e.target.closest?.("button")) clearTimeout(wait);
+    if (!live) early = kept(e);
+  }, true);
+  // Pressed before, let go after: the live page has put another button in its place meanwhile, and a mouse makes no click of that (23 Dec). A finger mostly
+  // does, on the new one, so a click that still comes is the press.
+  addEventListener("pointerdown", (e) => { clearTimeout(wait); down = live || !e.isTrusted || e.button ? null : kept(e); }, true);
+  addEventListener("pointercancel", () => { down = null; }, true);
+  addEventListener("pointerup", (e) => {
+    const p = down; down = null;
+    if (!p || p.el.isConnected || !same(p.name)[p.at]?.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+    wait = setTimeout(() => { if (live) again(p); else early = p; }, 80);
+  }, true);
+  window.flacie.live = () => {
+    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
+    const p = early; early = null; again(p);
   };
 })();
 

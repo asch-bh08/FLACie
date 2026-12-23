@@ -181,6 +181,13 @@ public sealed class WhereStore(DataPaths paths)
 /// <summary>A device in the "Where you were" picker: its states, newest first.</summary>
 public sealed record WhereDevice(string DeviceId, string Device, string Kind, long LastSeen, IReadOnlyList<WhereState> States);
 
+/// <summary>Which device the Devices page puts on top until one is picked (4e2): this one while it plays, else one that plays, else one with a song, this one first.</summary>
+public static class DevicesTop
+{
+    public static T First<T>(IReadOnlyList<T> all, Func<T, bool> self, Func<T, bool> playing, Func<T, bool> song) =>
+        all.OrderBy(d => (playing(d), song(d), self(d)) switch { (true, _, true) => 0, (true, _, _) => 1, (_, true, true) => 2, (_, true, _) => 3, (_, _, true) => 4, _ => 5 }).First();
+}
+
 /// <summary>Words for devices and times, the same as the phone's (DeviceLabels.kt): what kind a device is, "1 h ago", "at 2:13 in Road trip".</summary>
 public static class DeviceLabels
 {

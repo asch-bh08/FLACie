@@ -2,37 +2,37 @@
  "parts": [
   {
    "name": "One tap on the big cover plays what is on it (quiet play mark, no Play button); two taps spin it, never mixed up",
-   "web": null,
-   "phone": null
+   "web": "none: the website's Home has its own pick (4a1, account 1)",
+   "phone": "CoverTapsTest in run 51258966818; home-short walk 19/19 (run 51258955060): two taps spin and nothing plays, one tap plays, a tap pauses"
   },
   {
    "name": "Nothing touches or crowds the cover, on every size",
-   "web": null,
-   "phone": null
+   "web": "none: the website's Home has its own pick (4a1, account 1)",
+   "phone": "InfinityLayoutTest; home-short walk 19/19 on GitHub, run 51258955060: 10 dp or more round the cover at 412x915, 360x800, 320 wide, big text and unfolded"
   },
   {
    "name": "Shuffle where Spin was, the song list stays",
-   "web": null,
-   "phone": null
+   "web": "none: the website's Home has its own pick (4a1, account 1)",
+   "phone": "home-short walk 19/19 on GitHub, run 51258955060: list left, Shuffle right, one line; the list opens what is next and Back closes it"
   },
   {
    "name": "Two short song lines, then one row of picks",
-   "web": null,
-   "phone": null
+   "web": "none: the website's Home has its own pick (4a1, account 1)",
+   "phone": "HomeTopTest; home-short walk 19/19 on GitHub, run 51258955060: two songs, the row of picks on the first screen, starting at its first tile, a pick goes on the cover"
   },
   {
    "name": "Named actions for a screen reader, a small hint once",
-   "web": null,
-   "phone": null
+   "web": "none: the website's Home has its own pick (4a1, account 1)",
+   "phone": "home-short walk 19/19 on GitHub, run 51258955060 reads the cover as Play or Pause by name; CoverTapsTest for the spin action; the hint shows once under the name"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: the website's Home has its own pick (4a1, account 1)",
+   "phone": "home-short walk 19/19 on GitHub, run 51258955060: 360x800, 320 wide, big text, unfolded, whole and nothing touching"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "none: the website's Home has its own pick (4a1, account 1)",
    "phone": null
   }
  ]

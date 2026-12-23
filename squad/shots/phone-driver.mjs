@@ -10,11 +10,14 @@ import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || 'home', PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`;
+// Now Playing and the bar as at home, with the DJ and the microphone (4d4), and a song with loud and quiet parts
+const DJ_PAGES = ['playing', 'says-chip', 'says-bar'], WIDTH = Number(arg('width', process.env.SQUAD_PHONE_WIDTH || 0));   // --width 390: the screen that many dp wide and 844 tall, as web-shot's phone
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--covers']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--covers']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
+if (DJ_PAGES.includes(PAGE)) await fetch(`${MOCK}/__dj?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'playlist' || PAGE === 'home') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
@@ -24,7 +27,7 @@ if (PAGE === 'playlist' || PAGE === 'home') {
 requireEmulator(); await requireMock(MOCK);
 
 const fail = (m) => { console.log(`not found: ${m}`); process.exit(1); };
-sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+sh('logcat -G 8M; logcat -c', { quiet: true }); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000); if (!ui) fail('the sign-in screen');
 // the sign-in screens (3r2), each step at the usual width and the first two on narrow phones; `signin` ends here
@@ -100,8 +103,23 @@ const tidy = async () => {
   for (let i = 0; i < 12 && prompt(); i++) await sleep(1200);   // (the DJ's tip goes by itself)
 };
 const library = () => tap(/^(Library|Explore)$/, 1800);
+// No picture in fallback colours (4d4): the app says in its log which colours each place stands in (ColourSignal.kt), and "cover" once its fade is over.
+// Now Playing must be in its cover's; an older APK says nothing, which is noted.
+const NOW_PLAYING = ['playing', 'says-chip'];
+const inCoverColours = async () => {
+  let at = {};
+  for (const end = Date.now() + 40000; Date.now() < end; await sleep(400)) {
+    at = {}; for (const m of sh('logcat -d -v raw -s FLACieColour:I', { quiet: true }).matchAll(/^([a-z-]+) (cover|last|default|none|gone) after (\d+) ms/gm)) at[m[1]] = m[2];
+    if (Object.keys(at).length && !Object.values(at).some((v) => v === 'last' || v === 'default') && (!NOW_PLAYING.includes(PAGE) || at['now-playing'] === 'cover')) return;
+  }
+  if (!Object.keys(at).length) return console.log('note: this APK does not say when its colours are in (older than 4d4)');
+  fail(`the cover's colours: ${JSON.stringify(at)}`);
+};
+// The first times' line about swiping is a prompt too: pressed away, or kept with --tip (to see where it stands)
+const tipGone = async () => { if (process.argv.includes('--tip')) return; const n = (dump() || []), t = n.find((x) => /^Swipe sideways for/.test(label(x))), ok = t && n.find((x) => label(x) === 'OK' && Math.abs(x.cy - t.cy) < 120); if (ok) { tapNode(ok); await sleep(1200); } };
+const atWidth = async () => { if (!WIDTH) return; const w = 1080, d = Math.round(w * 160 / WIDTH); process.on('exit', () => { sh('wm size reset; wm density reset', { quiet: true }); }); sh(`wm size ${w}x${Math.round(844 * d / 160)}; wm density ${d}`); await sleep(6000); await tipGone(); };
 // the thing is found first, then pressed: reading the screen takes longer than the message lasts
-const saying = async (re, press) => { await sleep(1500); const n = (dump() || []).filter((x) => re.test(label(x))).pop(); if (!n) fail(String(re)); press(n); await sleep(500); shot(path.join(arg('shots', '.'), 'phone.png')); console.log('done'); process.exit(0); };
+const saying = async (re, press) => { await sleep(1500); await atWidth(); await inCoverColours(); const n = (dump() || []).filter((x) => re.test(label(x))).pop(); if (!n) fail(String(re)); press(n); await sleep(500); shot(path.join(arg('shots', '.'), 'phone.png')); console.log('done'); process.exit(0); };
 const hold = (n) => sh(`input swipe ${n.cx} ${n.cy} ${n.cx} ${n.cy} 900`);
 const go = {
   // the top of Home, once the circle selector is there: Quick picks are worked out as the app starts, so it is started again
@@ -132,7 +150,7 @@ const go = {
   menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   audiotest: async () => { await go.settings(); await tap(/^About/); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 900 540 1500 250'); await tap(/^Audio test/); },
-  playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },
+  playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); await tipGone(); },
   // a short message (3s5), pictured while it is on: the chip after "Add to queue", the bar after a long press on its play button ("Volume at max")
   'says-chip': async () => { await go.playing(); await tap(/^More options$/); await saying(/^Add to queue$/, (n) => tapNode(n)); },
   'says-bar': async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await saying(/^(Pause|Play)$/, hold); },
@@ -218,8 +236,9 @@ const go = {
   },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);
-await tidy(); await go[PAGE](); await sleep(2000);
+await tidy(); await go[PAGE](); await sleep(2000); await atWidth();
 for (let i = 0; i < 10 && prompt(); i++) await sleep(1200);
 if (prompt()) fail(`a page without prompts: "${prompt()}" is still on it`);
+await inCoverColours();
 shot(path.join(arg('shots', '.'), 'phone.png'));
 console.log('done'); process.exit(0);

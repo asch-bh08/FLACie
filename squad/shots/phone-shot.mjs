@@ -1,5 +1,5 @@
 // A picture of one page of the phone app, on the Android emulator of the Windows PC, against the mock library.
-//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|devices|settings|menu|playing|albumplaying|audiotest|says-chip|says-bar|says-done|make-version|hand-over|one-cover|visuals|signin --out file.jpg [--apk app.apk]
+//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|shelves|playlist|liked|library|search|devices|settings|menu|playing|albumplaying|audiotest|says-chip|says-bar|says-done|make-version|hand-over|one-cover|visuals|signin --out file.jpg [--apk app.apk] [--width 390]
 // Without --apk: the newest one built in this worktree (cd android && ./gradlew.bat :app:assembleRelease -q). Waits its turn in heavy.ps1's phone lane.
 // Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
 import { spawnSync } from 'node:child_process';
@@ -48,7 +48,7 @@ await cli(async () => {
   // output to a file, not a pipe: the adb server a run starts lives on and would hold a pipe open, so this would never end
   const log = path.join(dir, 'run.log'), fd = fs.openSync(log, 'w');
   spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', heavy, '-Lane', 'phone', '-Dir', tools, '-Cmd', cmd],
-    { stdio: ['ignore', fd, fd], windowsHide: true, env: { ...process.env, SQUAD_PHONE_PAGE: page } });
+    { stdio: ['ignore', fd, fd], windowsHide: true, env: { ...process.env, SQUAD_PHONE_PAGE: page, SQUAD_PHONE_WIDTH: String(Number(arg('width')) || '') } });
   fs.closeSync(fd); const said = fs.readFileSync(log, 'utf8');
   if (!fs.existsSync(png)) throw new Refused(`no picture: ${said.split(/\r?\n/).filter((l) => /not found|throw|error|online|CRASHED|did not|refus/i.test(l)).slice(-2).join(' | ').slice(0, 400) || 'see the log'} (${log})`);
   // PNG -> JPEG with what Windows has; the paths go by environment variable too

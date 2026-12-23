@@ -788,6 +788,12 @@ class Library(ctx: Context, val art: ArtCache) {
         mergeJellyfin(); mergePlex(); mergeNas(); checkLidarr(); checkSlskd(); checkFileMover()
     }
 
+    private var jfFirst: kotlinx.coroutines.Job? = null; private var jfFirstFor: Pair<String, String>? = null
+    /** The first load on this server went wrong and is being tried again ([FirstSongs]). */
+    @Volatile var firstLoadFailed = false; private set
+    /** The server has sent its song list once since the app started. */
+    val jellyfinAnswered: Boolean get() = jfSync.fullPasses + jfSync.deltaPasses > 0
+
     /**
      * The "General Music Player" behaviour: whatever's on screen (local files, or a Sync-mode
      * iPod) quietly also gets Jellyfin's tracks folded in when a Jellyfin server is configured --
@@ -797,12 +803,6 @@ class Library(ctx: Context, val art: ArtCache) {
      * now (not configured, no network, server down), this fails silently and whatever was already
      * showing just stays as-is -- no error, no retry loop.
      */
-    private var jfFirst: kotlinx.coroutines.Job? = null; private var jfFirstFor: Pair<String, String>? = null
-    /** The first load on this server went wrong and is being tried again ([FirstSongs]). */
-    @Volatile var firstLoadFailed = false; private set
-    /** The server has sent its song list once since the app started. */
-    val jellyfinAnswered: Boolean get() = jfSync.fullPasses + jfSync.deltaPasses > 0
-
     private fun mergeJellyfin() {
         val url = prefs.jellyfinUrl
         val key = prefs.jellyfinApiKey
@@ -830,7 +830,6 @@ class Library(ctx: Context, val art: ArtCache) {
                 if (prefs.jellyfinUrl != url || prefs.jellyfinApiKey != key) break
             }
         }
-    }
     }
 
     /** Settings > Jellyfin's "Connect" button: tests the server, saves it, and does the first

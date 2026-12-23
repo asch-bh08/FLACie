@@ -210,4 +210,13 @@ public class WhereStoreTests : IDisposable
         Assert.True(store.Record("me", S(1_110_000, "One", 20_000, paused: true, queue: ["a", "b"])));
         Assert.Equal(20_000, store.Devices("me", 1_111_000)[0].States[0].PositionMs);
     }
+
+    /// <summary>Which device is on top of the Devices page before one is picked (4e2).</summary>
+    [Theory]
+    [InlineData("self:play a:play", "self"), InlineData("self:idle a:idle b:song c:play", "c"), InlineData("self:song a:play", "a"), InlineData("self:song a:song", "self"), InlineData("self:idle a:song", "a"), InlineData("self:idle a:idle", "self")]
+    public void The_device_on_top(string all, string top)
+    {
+        var d = all.Split(' ').Select(x => x.Split(':')).ToList();
+        Assert.Equal(top, DevicesTop.First(d, x => x[0] == "self", x => x[1] == "play", x => x[1] != "idle")[0]);
+    }
 }

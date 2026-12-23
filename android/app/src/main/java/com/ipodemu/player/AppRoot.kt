@@ -1,5 +1,9 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusGroup
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -52,6 +56,7 @@ object PlayerKeys {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AppRoot(activity: MainActivity) {
     val app = App.of(activity)
@@ -75,7 +80,11 @@ fun AppRoot(activity: MainActivity) {
                 CompositionLocalProvider(LocalStyle provides remember(model) { IpodStyle(model, model.colors.first(), modern = true) }, LocalScheme provides remember { buildModernScheme(null) }) {
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0B0B0D)).safeArea()) { SyncModeScreen() }
                 }
-            } else PlayerRoot(activity, nav)
+            } else {
+                // under the sign-in screen the app is already drawn: hidden from TalkBack and the Tab key until someone is in (4d5, 23 Dec: Home's Search box was read out there)
+                val out = ui.loginMode.isEmpty()
+                Box(if (out) Modifier.fillMaxSize().clearAndSetSemantics { }.focusProperties { enter = { FocusRequester.Cancel } }.focusGroup() else Modifier.fillMaxSize()) { PlayerRoot(activity, nav) }
+            }
             // overlays sit outside PlayerRoot, so give them the active theme's widget style too
             val oStyle = remember(model, ui.colorway, ui.ipodTheme) { IpodStyle(model, model.colors[ui.colorway.coerceIn(0, model.colors.lastIndex)], !ui.ipodTheme) }
             val overlay: @Composable (@Composable () -> Unit) -> Unit = {

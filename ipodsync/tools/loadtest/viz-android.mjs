@@ -10,6 +10,9 @@ import { requireMock } from './require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/motion');
+// --part wall | narrow | off: one of its three parts, each on an emulator of its own (23 Dec: GitHub's emulator stopped by itself after ten minutes of graphs, five times,
+// and every check after it failed); without it all three, one after another
+const PART = arg('part', ''), does = (p) => !PART || PART === p; if (!/^(wall|narrow|off)?$/.test(PART)) throw new Error('--part wall, narrow or off');
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
@@ -78,9 +81,12 @@ const finger = (what, x, y) => sh(`input motionevent ${what} ${x} ${y}`);
 await playSong(0);
 const bar = hideBtn(await dumpSure());
 check('the bar shows', !!bar); if (!bar) { snapAt('1-no-bar'); done(); }
+const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
+const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
+const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
+if (does('wall')) {
 tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
 { const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }
-const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
 // a swipe to the next one. GitHub's emulator, drawing in software, once lost the whole first swipe, and every check after it looked one graph behind (23 Dec):
 // a swipe that left the same one open is done once more; one that went anywhere but to [name] is wrong
 const swipeTo = async (name, wait) => {
@@ -88,7 +94,6 @@ const swipeTo = async (name, wait) => {
   for (let i = 0; i < 2; i++) { sh('input swipe 850 800 250 800 300'); await sleep(wait); u = await dumpSure(); if (open(u) !== was) break; }
   return u;
 };
-const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
 // 1z2 (owner, 17 Dec: "…"): a library song's Info always has its rows, never "…"
 { const u = await dumpSure(); const i = u.find((x) => /^(Song info|Info)$/.test(label(x)) && x.cy > 1500);
   if (i) { tapNode(i); await sleep(2500); const v = (await dumpSure()).map(label).filter(Boolean); snapAt('1b-info');
@@ -101,7 +106,6 @@ const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy 
   try { execFileSync(adb, ['pull', '/sdcard/wall.mp4', path.join(SHOTS, 'wall-arriving.mp4')], { stdio: 'ignore' }); } catch { } }
 await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
 // 3t1 (22 Dec) and 4d6 (23 Dec): the breathing cover is a small switch over the wall, on; the four other picked ones each on a page of their own, for the eye
-const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
 { const m = breathing(u2), o = tile(u2, 'Ribbons'); check('the breathing cover is a small switch over the wall, on', !!m && !!o && m.cy < o.cy && m.h < o.h && /on$/.test(label(m)), m && o ? `${m.w}x${m.h}, tiles ${o.w}x${o.h}` : 'not both there');
   tapNode(o || { cx: 300, cy: 700 }); await sleep(2500); check('a tapped one takes the page', !!at(await dumpSure(), 'Ribbons')); snapAt('2a-ribbons');
   for (const name of ['Round bars', 'Landscape', 'Drops']) { const u = await swipeTo(name, name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(u, name)); }
@@ -133,9 +137,11 @@ tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt
 { const f = find(u2, 'Full screen'); check('it has a full screen button', !!f); if (f) { tapNode(f); await sleep(2000); snapAt('9-full'); key('KEYCODE_BACK'); await sleep(1200); } }
 tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!(tile(u2, 'Spectrum') || breathing(u2)));
 
+}
+
 // 2h3 + 2h5 (owner, 18 Dec) at 360 and 320 dp wide: Home with a song playing (no dark band round the player bar), the wall's Bit rate a line across
 // the row, its page's names clear of their bars, and Loudness with room at its sides. Shots for the eye; the checks are what a dump can prove.
-{
+if (does('narrow')) {
   // (narrower by its density, the screen's own size untouched)
   for (const dp of [360, 320]) {
     const W = 1080, px = W / dp;
@@ -179,7 +185,7 @@ tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns 
   sh('wm density reset', { quiet: true }); await sleep(3000);
 }
 // 4d6: switched off, the open one has no cover behind it, and it is still off after FLACie was closed (a kept choice), then on again
-{
+if (does('off')) {
   const wall = async () => {
     for (let i = 0; i < 3 && isNp(await dumpSure()); i++) { const c = (await dumpSure()).find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else break; await sleep(1500); }
     const b = hideBtn(await dumpSure()); if (!b) return null;

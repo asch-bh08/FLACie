@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4c7** (owner, 23 Dec ~00:32): So: Hub, by morning: one control to choose where the accounts work (all PCs, only the servers as tonight, or each PC on its own) and how many accounts work
 - [ ] **4c6** (owner, 23 Dec ~00:30): So: Look for things like outdated pictures on the Hub by ourselves and fix them
 - [ ] **4c5** (owner, 23 Dec ~00:29): So: Review shows only the newest picture of each page; a page changed again since leaves the older ones out
 - [ ] **4c4** (owner, 23 Dec ~00:28): So: Tonight: work without stopping, break nothing, forget nothing, no poor design; mockups and before and after pictures ready for the morning; the account whose week resets next uses all of its week and every 5-hour limit

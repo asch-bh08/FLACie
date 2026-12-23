@@ -15,8 +15,11 @@ export const btn = (n, label, onclick, cls = '') => el('button', { type: 'button
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const EASE = 'cubic-bezier(.16,1,.3,1)';
 export const clock = (t) => { const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return d.toLocaleString('en-GB', { ...(today ? {} : { weekday: 'short' }), hour: '2-digit', minute: '2-digit' }); };
-export const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} days ago`; };
+export const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : m < 2880 ? '1 day ago' : `${Math.floor(m / 1440)} days ago`; };
 export const left = (t) => { const m = Math.ceil((Date.parse(t) - Date.now()) / 60000); return m <= 0 ? 'any minute' : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`; };
+
+// An account's next reset in words. A time that has passed says nothing (the numbers are old), unless it is what the account waits for.
+export const resets = (state, at) => (!at || (state !== 'limit' && Date.parse(at) <= Date.now()) ? '' : state === 'limit' ? `Back in ${left(at)}` : `The 5 hours start again in ${left(at)}`);
 
 // FLACie's title: serif, the last word in italics.
 export function title(e, t) {

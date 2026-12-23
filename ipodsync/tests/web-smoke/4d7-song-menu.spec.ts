@@ -25,13 +25,16 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     const still = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(700); };
     await still(); expect(await beside()).toEqual([]); expect(await inside(page)).toEqual([]);
     if (narrow) expect(await m.getByRole('menuitem', { name: 'More for this song' }).evaluate((e) => Math.round(innerHeight - e.getBoundingClientRect().bottom))).toBeGreaterThanOrEqual(0);   // all of it in sight, on the smallest phone too
+    expect(await root.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);   // nothing of the short menu is scrolled away, on a low window too
     const at = await root.boundingBox();
     await page.screenshot({ path: `test-results/shots/4d7-${w}-1.png` });
     await m.getByRole('menuitem', { name: 'More for this song' }).click();
     for (const name of REST) await expect(m.getByRole('menuitem', { name })).toBeVisible();
     await still(); expect(await beside()).toEqual([]); expect(await inside(page)).toEqual([]);
     await page.screenshot({ path: `test-results/shots/4d7-${w}-2.png` });
-    // the stars are in the row itself
+    // the stars are in the row itself, the word beside them on one line
+    expect(await m.locator('.sm-rate > span:not(.stars)').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(26);
+    if (!narrow) expect(await m.locator('.sm-more').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
     await m.getByRole('button', { name: '4 stars', exact: true }).click(); await expect(m.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await m.getByRole('button', { name: '4 stars', exact: true }).click(); await expect(m.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await m.getByRole('menuitem', { name: 'Song info' }).click(); await expect(m.locator('.song-facts')).toBeVisible();
@@ -62,4 +65,25 @@ test('Add to playlist ticks a playlist that has the song already, as the phone d
   await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/4d7-ticked.png' });
   await page.keyboard.press('Escape'); await expect(menu(page)).toHaveCount(0);
   await pick(2); await expect(row()).toBeVisible(); await expect(row().locator('> svg')).toHaveCount(0);
+});
+
+test('a phone\'s Back goes one step back in the song menu, and only then closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
+  await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  const row = page.locator('.tracks li.track').nth(1), m = menu(page); await row.getByRole('button', { name: /^More for/ }).click(); const at = page.url();
+  await m.getByRole('menuitem', { name: 'More for this song' }).click(); await m.getByRole('menuitem', { name: 'Song info' }).click(); await expect(m.locator('.song-facts')).toBeVisible();
+  await page.waitForTimeout(400); await page.goBack(); await expect(m.locator('.song-facts')).toHaveCount(0); await expect(m.locator('.sm-more')).toBeVisible();
+  await page.waitForTimeout(400); await page.goBack(); await expect(m.locator('.sm-more')).toHaveCount(0); await expect(m.locator('.sm-root')).toBeVisible();
+  await page.waitForTimeout(400); await page.goBack(); await expect(m).toHaveCount(0); expect(page.url()).toBe(at);
+});
+
+test('the keyboard goes into the panel that opens and back to the row that opened it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
+  await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.tracks li.track').nth(1).getByRole('button', { name: /^More for/ }).click(); const m = menu(page);
+  await m.getByRole('menuitem', { name: 'More for this song' }).focus(); await page.keyboard.press('Enter');
+  await expect(m.getByRole('menuitem', { name: 'Start a radio from this' })).toBeFocused();   // no Back button in the way: beside each other nothing is hidden
+  await m.getByRole('menuitem', { name: 'Not for me' }).focus(); await page.keyboard.press('Enter'); await expect(m.getByRole('menuitem', { name: 'Less like this' })).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); await expect(m.getByRole('menuitem', { name: 'Not for me' })).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); await expect(m.getByRole('menuitem', { name: 'More for this song' })).toBeFocused();
 });

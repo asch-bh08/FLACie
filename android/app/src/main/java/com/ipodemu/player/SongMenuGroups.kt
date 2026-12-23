@@ -20,7 +20,7 @@ internal object SongMenuGroups {
 }
 
 /** The same row under [group]. */
-internal fun SheetItem.under(group: String) = SheetItem(label, glyph, selected, group, tile, art, detail, onClick)
+internal fun SheetItem.under(group: String) = SheetItem(label, glyph, selected, group, tile, art, detail, onClick).also { it.enabled = enabled }
 
 /** The song menu, short first (4d7, picked 23 Dec: C): which rows are the everyday ones, and the order of the rest behind [MORE], as the web's SongMenu.razor. */
 internal object SongMenuShort {
@@ -50,4 +50,4 @@ internal object SongMenuShort {
 }
 
 /** The same row, without a group and under another name. */
-private fun SheetItem.named(name: String) = SheetItem(name, glyph, selected, null, tile, art, detail, onClick).also { it.stars = stars; it.onStars = onStars; it.opens = opens }
+private fun SheetItem.named(name: String) = SheetItem(name, glyph, selected, null, tile, art, detail, onClick).also { it.stars = stars; it.onStars = onStars; it.opens = opens; it.enabled = enabled }

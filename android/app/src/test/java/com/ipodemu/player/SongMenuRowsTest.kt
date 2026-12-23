@@ -38,4 +38,11 @@ class SongMenuRowsTest {
         val extra = listOf(row("Move up", null), row("Move to top", null), row("Move down", null), row("Remove from playlist", null), row("Select songs"))
         assertEquals(listOf("Move to top", "Move up", "Move down", "Remove from playlist"), SongMenuShort.bar(extra).map { it.label })
     }
+
+    /** A move that can do nothing stays in its place, dim, and stays so in the copies the menu makes (23 Dec). */
+    @Test fun aMoveThatCanDoNothingKeepsItsPlace() {
+        val first = listOf(row("Move up", null).also { it.enabled = false }, row("Move to top", null).also { it.enabled = false }, row("Move down", null), row("Remove from playlist", null))
+        assertEquals(listOf(false, false, true, true), SongMenuShort.bar(first).map { it.enabled })
+        assertTrue(!first[0].under("x").enabled)
+    }
 }

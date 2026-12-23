@@ -3152,8 +3152,15 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
     const o = !!open(); if (ignore || o && !withMenu) return false;
     pushed = o; passed = Date.now(); return true;   // (one still open is closed as its entry goes, below)
   };
+  // the song menu's steps on a phone (4d7): Back goes one step back in it, as its ‹ does, and only the first one closes it (not one opened straight
+  // on a step by the row's +: that one closes)
+  const stepBack = () => {
+    const b = [...document.querySelectorAll(".song-sheet:not(.m-ghost):not([data-direct]) .sm-back")].filter((x) => x.offsetParent).pop(); if (!b) return false;
+    b.click(); history.pushState({ sheet: 1 }, "", location.href); return pushed = true;
+  };
   addEventListener("popstate", () => {
     if (ignore) { ignore = false; return; }
+    if (pushed && stepBack()) return;
     if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } return; }
   });
 })();
@@ -4022,16 +4029,19 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     // its full height first; then as tall as the room on the side it opens to, and its rows scroll (it neither covers its button nor runs off the screen).
     // (its own size, not the size on screen: it is still growing out of the button)
     m.style.maxHeight = (vh - 2 * pad) + "px";
-    const panels = m.classList.contains("song-sheet"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
-    const w = m.offsetWidth, full = m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
+    // (the song menu, 4d7: its own rows are always all in sight, over its button where the window is too low; a longer panel beside it moves up or down by itself)
+    const panels = m.classList.contains("song-sheet"), root = panels && m.querySelector(".sm-root"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
+    const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
     const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
     if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
-    let h = Math.min(full, vh - 2 * pad, Math.max(down ? below : above, 320));
-    // (the song menu stands where its own rows put it; a longer panel beside it scrolls in the room there is, it never pushes the menu up)
-    const root = panels && down && m.querySelector(".sm-root");
-    if (root) h = Math.min(full, vh - pad - Math.min(b.bottom + 6, vh - pad - Math.min(h, root.offsetHeight)));
-    m.style.maxHeight = h + "px"; if (panels) m.style.setProperty("--sm-h", h + "px");
-    const top = down ? Math.min(b.bottom + 6, vh - pad - (root ? Math.min(h, root.offsetHeight) : h)) : Math.max(pad, b.top - 6 - h);
+    const h = Math.min(full, vh - 2 * pad, root ? full : Math.max(down ? below : above, 320));
+    m.style.maxHeight = h + "px";
+    const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
+    if (panels) for (const p of m.querySelectorAll(".sm-p:not(.sm-root)")) {
+      const off = down ? vh - pad - top - p.offsetHeight : top + h - pad - p.offsetHeight, by = Math.min(0, off) + "px";
+      p.style.marginTop = down ? by : ""; p.style.marginBottom = down ? "" : by;
+      if (!sized.has(p)) { sized.add(p); grew.observe(p); }
+    }
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
     m.style.left = left + "px"; m.style.top = top + "px";
     // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference
@@ -4046,9 +4056,18 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
   };
   // some of its rows come a moment after it opens: placed again when it gets longer, or its last rows were under the screen's edge
   const sized = new WeakSet(), size = new WeakMap();
-  const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m); } });
-  const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
-  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
+  const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m.closest(".menu.nps") || m); } });
+  // the keyboard goes along into a panel that opens (4d7), and back to the row that opened it when that one goes again. No on-screen keyboard: a finger's focus never lands in a field
+  const from = new WeakMap(), shown = (e) => e.isConnected && e.offsetParent;
+  const into = (p) => {
+    const m = p.closest(".song-sheet:not(.m-ghost)"); if (!m) return; if (innerWidth > 760) place(m);
+    from.set(p, [...m.querySelectorAll('.sm-r[aria-expanded="true"]')].filter((r) => !p.contains(r)).pop());
+    const to = [...p.querySelectorAll("button:not(:disabled), a[href], input")].find((e) => shown(e) && !(e.matches("input") && matchMedia("(pointer: coarse)").matches));
+    if (!to) p.tabIndex = -1; (to || p).focus({ preventScroll: true });
+  };
+  const outOf = (p, m) => { const r = from.get(p); if (r && shown(r) && m.isConnected && !m.contains(document.activeElement)) r.focus({ preventScroll: true }); };
+  const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".sm-p")) into(root); if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
+  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.removedNodes) if (from.has(n)) outOf(n, m.target); for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
   addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));
 })();
 

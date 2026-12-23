@@ -862,6 +862,8 @@ class SheetItem(
 ) {
     /** It opens a next step: a › at the row's end (4d7). */
     var opens: Boolean = false
+    /** Not possible just now: drawn dim and not tappable, so the buttons beside it keep their places (a playlist's first song has no Up, 4d7). */
+    var enabled: Boolean = true
     /** The row is the song's stars, tapped where they are; how many now, -1: an ordinary row (4d7). */
     var stars: Int = -1; var onStars: (Int) -> Unit = {}
 }

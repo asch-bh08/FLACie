@@ -1650,7 +1650,8 @@ body.np-open .dj-bar { display: none; }
 @media (hover: hover) { button.sm-r:not(:disabled):hover, a.sm-r:hover, .sm-bar button:not(:disabled):hover, .sm-back:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 .sm-r:focus-visible, .sm-bar button:focus-visible, .sm-back:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
-.sm-rate { padding-right: 2px; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
+.sm-p:focus { outline: none; }
+.sm-rate { padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
 .sm-bar { display: flex; gap: 6px; margin: 8px 0 0; }
 .sm-bar button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: inherit; font: 600 13px/1.15 var(--k-sans); text-align: center; }
 .sm-bar .danger { color: #ff9aa6; }
@@ -1659,14 +1660,16 @@ body.np-open .dj-bar { display: none; }
 .menu.nps .sm-sub :is(.sub, .song-facts) { padding-left: 10px !important; } .sm-sub :is(.mb, .menu-ask) { padding: 4px 10px 10px; }
 @media (hover: hover) { .sm-sub .pl-pick:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 /* a PC: the menu itself says what is open, so a way back is only needed where a panel hides the one before it */
-@media (min-width: 761px) { .sm-p .sm-back { pointer-events: none; } .sm-back svg { display: none; } }
-@media (min-width: 761px) and (max-width: 1040px) { .song-sheet.d3 .sm-more { display: none; } .sm-p .sm-back { pointer-events: auto; } .sm-back svg { display: block; } }
+.sm-name { display: none; margin: 0 0 4px; padding: 12px 10px 11px; font: 400 23px/1.1 var(--k-serif, Georgia, serif); }
+@media (min-width: 761px) { .sm-back { display: none; } .sm-name { display: block; } }
+@media (min-width: 761px) and (max-width: 1040px) { .song-sheet.d3 .sm-more { display: none; } .song-sheet.d3 .sm-more ~ .sm-sub .sm-back { display: flex; } .song-sheet.d3 .sm-more ~ .sm-sub .sm-name { display: none; } }
 @media (max-width: 760px) {
   .menu.nps.song-sheet { display: block; overflow: hidden auto; padding: 22px 12px calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; box-shadow: 0 18px 50px #0008 !important; }
   .sm-p { width: auto; max-height: none; padding: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
   .song-sheet:is(.d2, .d3) .sm-root, .song-sheet.d3 .sm-more { display: none; }
   .sm-r { min-height: 52px; font-size: 17px; } .sm-rate .star { width: 40px; height: 48px; }
 }
+@media (max-width: 360px) { .sm-rate { gap: 10px; } .sm-rate .star { width: 36px; } }
 /* the smallest phones: the whole short menu in sight, More for this song too */
 @media (max-width: 760px) and (max-height: 640px) {
   .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; } .sm-r { min-height: 45px; } .song-sheet .sm-root .nps-head { margin-bottom: 4px; padding: 5px 8px; } .song-sheet .sm-root .nps-head .cover:not(#nps-none) { width: 46px !important; height: 46px !important; } .sm-last { margin-top: 4px; padding-block: 5px; }

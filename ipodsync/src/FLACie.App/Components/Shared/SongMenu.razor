@@ -2,7 +2,7 @@
 @* The song menu, the one every song list uses (TrackList, Songs). Items and words are the phone's (openTrackSheet) and docs/plans/one-app-words.md.
    Short first (4d7, picked 23 Dec, mockup C): the seven everyday rows, then More for this song with everything else. On a PC it opens beside the menu, and
    what a row there opens beside that; on a phone's width each is a page of its own with a way back (living-sleeve.css .sm-p). *@
-<div class="menu nps song-sheet @(sub.Length > 0 ? "d3" : more ? "d2" : "")" @ref="menuEl" role="menu" aria-label="@("More for " + Song.Title)" @onkeydown="Key">
+<div class="menu nps song-sheet @(sub.Length > 0 ? "d3" : more ? "d2" : "")" @ref="menuEl" role="menu" data-direct="@(direct ? "1" : null)" aria-label="@("More for " + Song.Title)" @onkeydown="Key">
 <div class="sm-p sm-root" role="none">
     @* which song this menu is for: its cover with the song icon on the corner, no line of words above (3n9); lit as a card saying which song this menu is for (owner, 20 Dec, 3k5: "…") *@
     <div class="nps-head" role="group" aria-label="@("This menu is for " + Song.Title)"><span class="nps-art"><Cover ArtKey="@(Art.KeyFor(Song))" Size="56" /><i><Icon Name="note" Size="12" /></i></span><span><b>@Lead(Song.Title)<i>@Last(Song.Title)</i></b><small>@(string.Join(" · ", new[] { Song.Artist, Song.Album }.Where(x => x.Length > 0)))</small></span></div>
@@ -32,7 +32,7 @@
 @if (more)
 {
 <div class="sm-p sm-more" role="group" aria-label="More for this song">
-    <button type="button" class="sm-back" aria-label="Back" @onclick="() => more = false"><Icon Name="back" Size="20" /><span>More for this song</span></button>
+    <button type="button" class="sm-back" aria-label="Back" @onclick="() => more = false"><Icon Name="back" Size="20" /><span>More for this song</span></button><h3 class="sm-name">More for this song</h3>
     <button role="menuitem" class="sm-r" @onclick="RadioFromSong" disabled="@radioBusy"><Icon Name="radio" Size="20" />Start a radio from this</button>
     @* "Save the file", not "Download": Download means getting a song for the library (item 37, owner: two names for two jobs) *@
     <a role="menuitem" class="sm-r" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" title="Save this song's file to this computer" @onclick="Close"><Icon Name="download" Size="20" />Save the file</a>
@@ -55,7 +55,7 @@
 @if (sub.Length > 0)
 {
 <div class="sm-p sm-sub" role="group" aria-label="@SubName" @key="sub">
-    <button type="button" class="sm-back" aria-label="Back" @onclick="Back"><Icon Name="back" Size="20" /><span>@SubName</span></button>
+    <button type="button" class="sm-back" aria-label="Back" @onclick="Back"><Icon Name="back" Size="20" /><span>@SubName</span></button><h3 class="sm-name">@SubName</h3>
     @if (sub == "pl")
     {
         @* New playlist first, as on the phone: named here, made with this song in it *@
@@ -107,7 +107,7 @@
     [Parameter] public Action? OnSelect { get; set; }
     /// <summary>The sub-menu to open with (the row's "+": "pl", add to a playlist).</summary>
     [Parameter] public string StartSub { get; set; } = "";
-    protected override void OnInitialized() { base.OnInitialized(); sub = StartSub; }
+    protected override void OnInitialized() { base.OnInitialized(); sub = StartSub; direct = sub.Length > 0; }
     ElementReference menuEl;
     // the menu wears its own song's cover colours, not those of the song playing (owner, 15 Dec, 1o1)
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -126,9 +126,9 @@
     // the remix studio, where the host has one (FLACie Web); none on hosts without it
     IRemix? Remixer => Services.GetService(typeof(IRemix)) as IRemix;
     // More for this song is open; and what one of the rows opened ("pl", "info", "nope", "dj", "mb", "hi"), one at a time
-    bool more;
-    void ToggleMore() { more = !more; sub = ""; }
-    void Back() => sub = "";
+    bool more, direct;   // (direct: opened straight on a step, by the row's +; Back then closes it)
+    void ToggleMore() { direct = false; more = !more; sub = ""; }
+    void Back() { direct = false; sub = ""; }
     string SubName => sub switch { "pl" => "Add to playlist", "info" => "Song info", "nope" => "Not for me", "dj" => "The DJ and this song", "mb" => "Fix the match", "hi" => "Hi-Res version", _ => "" };
     // Left goes one step back, as in any menu with more beside it
     void Key(KeyboardEventArgs e) { if (e.Key != "ArrowLeft" || sub == "pl" || sub == "mb") return; if (sub.Length > 0) sub = ""; else more = false; }
@@ -142,7 +142,7 @@
     string ArtistKey => Song.AlbumArtist.Length > 0 ? Song.AlbumArtist : Song.Artist;
     // administrators only: a Hi-Res copy of a song already in the library (saved beside it; the normal download runs instead only when asked for from Search)
     bool HiResAllowed => AdminAccess.Is(Session, Conf) && Downloads.Allowed && Session.Services.SoulseekReady && !Song.Path.Contains("[Hi-Res]", StringComparison.OrdinalIgnoreCase);
-    void Sub(string which) { sub = sub == which ? "" : which; if (which == "pl") more = false; }
+    void Sub(string which) { direct = false; sub = sub == which ? "" : which; if (which == "pl") more = false; }
     Task Close() => OnClose.InvokeAsync();
     static string FileName(Track t) => string.Concat($"{t.Artist} - {t.Title}".Split(Path.GetInvalidFileNameChars())) + (MediaInfo.FromExtension(t.FilePath ?? "") is { Length: > 0 } e ? "." + e : "");
     bool radioBusy;

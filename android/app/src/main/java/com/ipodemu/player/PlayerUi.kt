@@ -914,7 +914,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
             if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path)
         }
     }
-    items += extra.filter { it.group != G.MORE }
+    items += extra.filter { it.group != G.MORE && it.enabled }   // (this list is the iPod skins' too: only what can be done)
     if (t.isMusic) items += SheetItem("Not for me…", Glyph.CLOSE, group = G.FOR_YOU) {
         nav.sheet = SheetSpec("Not for me", t.title, listOf(
             SheetItem("Less like this", Glyph.MORE) { app.listened(com.ipodemu.library.ListenKind.LESS_LIKE_THIS, t); app.ui.say("Fewer songs like “${t.title}”") },
@@ -970,10 +970,10 @@ internal fun djSongSheet(app: App, t: Track): SheetSpec {
 /** Administrators only: a Hi-Res copy of a song already in the library (saved beside it; nothing is downloaded instead if none exists). */
 internal fun hiResAllowed(app: App, t: Track) = app.ui.isAdmin && t.isMusic && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank() && !t.path.contains("[Hi-Res]", ignoreCase = true)
 
-internal fun hiResAsk(app: App, t: Track) = SheetSpec("Get a Hi-Res copy?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). It is saved next to this one. If no Hi-Res copy exists, nothing is changed.", listOf(
+internal fun hiResAsk(app: App, t: Track): SheetSpec { lateinit var ask: SheetSpec; ask = SheetSpec("Get a Hi-Res copy?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). It is saved next to this one. If no Hi-Res copy exists, nothing is changed.", listOf(
     SheetItem("Get Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(t.artist, t.title, t.album, t.durationMs, hiRes = true, fallbackToNormal = false) },
-    SheetItem("Cancel", Glyph.CLOSE) { },
-))
+    SheetItem("Cancel", Glyph.CLOSE) { ask.back?.invoke() },   // back to the menu it came from (4d7), else just closed
+)); return ask }
 
 /**
  * The person does not want this song: the server is told (Autoplay and Home stop suggesting it), it leaves Up next and Autoplay's list, and if
@@ -4440,8 +4440,10 @@ private fun playlistSongItems(app: App, id: String, t: Track): List<SheetItem> {
     val i = p.paths.indexOfFirst { it == t.path || lib.resolve(it, ud.meta[it])?.path == t.path }
     if (i < 0) return emptyList()
     val items = ArrayList<SheetItem>()
-    if (i > 0) { items += SheetItem("Move up", Glyph.CHEVRON) { ud.move(id, i, i - 1) }; items += SheetItem("Move to top", Glyph.CHEVRON) { ud.move(id, i, 0) } }
-    if (i < p.paths.lastIndex) items += SheetItem("Move down", Glyph.CHEVRON) { ud.move(id, i, i + 1) }
+    // always all of them, dim where they can do nothing, as the web: the buttons keep their places from song to song (4d7)
+    items += SheetItem("Move up", Glyph.CHEVRON) { ud.move(id, i, i - 1) }.also { it.enabled = i > 0 }
+    items += SheetItem("Move to top", Glyph.CHEVRON) { ud.move(id, i, 0) }.also { it.enabled = i > 0 }
+    items += SheetItem("Move down", Glyph.CHEVRON) { ud.move(id, i, i + 1) }.also { it.enabled = i < p.paths.lastIndex }
     items += SheetItem("Remove from playlist", Glyph.CLOSE) {
         // not gone until the Undo message has run out: Undo just cancels it
         val path = ud.removeLater(id, i)
@@ -4558,23 +4560,26 @@ fun musicBrainzSheet(app: App, nav: PlayerNav, t: Track) {
     val chosen = mb.overlay.get(key)
     if (chosen == null) { mbSearch(app, nav, t); return }
     val items = ArrayList<SheetItem>()
-    items += SheetItem("Find a different match", Glyph.SEARCH) { mbSearch(app, nav, t) }
-    if (chosen.releaseMbid != null || chosen.releaseGroupMbid != null) items += SheetItem("Choose a cover", Glyph.ALBUM) { mbCovers(app, nav, t, chosen) }
+    lateinit var own: SheetSpec
+    // what a row here opens comes back here, and this one goes back to where it came from (4d7)
+    val again: () -> Unit = { nav.sheet = own }
+    items += SheetItem("Find a different match", Glyph.SEARCH) { mbSearch(app, nav, t); nav.sheet?.back = again }
+    if (chosen.releaseMbid != null || chosen.releaseGroupMbid != null) items += SheetItem("Choose a cover", Glyph.ALBUM) { mbCovers(app, nav, t, chosen); nav.sheet?.back = again }
     items += SheetItem("View on MusicBrainz", Glyph.SHARE) {
         try { app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://musicbrainz.org/recording/${chosen.mbid}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: android.content.ActivityNotFoundException) { app.ui.say("No browser on this phone to open it with", warn = true) }
     }
     if (t.artKey != null && mb.pins.has(t.artKey!!)) items += SheetItem("Use the original cover", Glyph.CLOSE) { mb.originalCover(t); app.ui.say("Original cover back. It shows from the next screen you open.") }
     items += SheetItem("Forget this match", Glyph.CLOSE) { mb.overlay.clear(key); app.ui.say("Match forgotten") }
-    nav.sheet = SheetSpec("MusicBrainz", chosen.title + " - " + chosen.artist + (if (chosen.album.isNotEmpty()) " (" + chosen.album + ")" else ""), items)
+    own = SheetSpec("MusicBrainz", chosen.title + " - " + chosen.artist + (if (chosen.album.isNotEmpty()) " (" + chosen.album + ")" else ""), items); nav.sheet = own
 }
 
 /** The pictures the Cover Art Archive has for the match, to pick one, as on the web. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun mbCovers(app: App, nav: PlayerNav, t: Track, chosen: com.ipodemu.library.mb.MbChoice) {
-    nav.sheet = SheetSpec("Choose a cover", "Looking for pictures…", emptyList())
+    val waiting = SheetSpec("Choose a cover", "Looking for pictures…", emptyList()); nav.sheet = waiting
     app.mb.covers(chosen) { found ->
-        if (nav.sheet?.title != "Choose a cover") return@covers   // closed meanwhile
+        if (nav.sheet !== waiting) return@covers   // closed or gone back meanwhile
         nav.sheet = if (found.isNullOrEmpty()) SheetSpec("Choose a cover", null, listOf(SheetItem(if (found == null) "The Cover Art Archive did not answer. Try again in a minute." else "The Cover Art Archive has no pictures for this release.", Glyph.CLOSE) { }))
         else SheetSpec("Choose a cover", "From the Cover Art Archive. It changes the cover in FLACie only, never your files.", emptyList(), body = { c ->
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -4590,19 +4595,21 @@ private fun mbCovers(app: App, nav: PlayerNav, t: Track, chosen: com.ipodemu.lib
                 }
             }
         })
+        nav.sheet?.back = waiting.back
     }
 }
 
 private fun mbSearch(app: App, nav: PlayerNav, t: Track) {
-    nav.sheet = SheetSpec("MusicBrainz", "Looking it up…", emptyList())
+    val waiting = SheetSpec("MusicBrainz", "Looking it up…", emptyList()); nav.sheet = waiting
     app.mb.search(t) { ranked ->
+        if (nav.sheet !== waiting) return@search   // closed or gone back meanwhile: the answer never opens over something else
         val items = ArrayList<SheetItem>()
         if (ranked == null) items += SheetItem("MusicBrainz did not answer. Try again in a minute.", Glyph.CLOSE) { }
         else if (ranked.isEmpty()) items += SheetItem("MusicBrainz knows nothing like this song.", Glyph.CLOSE) { }
         else for ((c, score) in ranked) items += SheetItem("${score.toInt()}%  ${c.title} - ${c.artist}" + (if (c.album.isNotEmpty()) " (${c.album})" else "") + (c.year?.let { "  $it" } ?: ""), Glyph.NOTE) {
             app.mb.overlay.set(app.mb.keyOf(t), c); app.ui.say("Matched: ${c.title}")
         }
-        nav.sheet = SheetSpec("MusicBrainz match", "How well each fits this song. FLACie asks MusicBrainz only when you press this, and never changes your files or your library.", items)
+        nav.sheet = SheetSpec("MusicBrainz match", "How well each fits this song. FLACie asks MusicBrainz only when you press this, and never changes your files or your library.", items).also { it.back = waiting.back }
     }
 }
 

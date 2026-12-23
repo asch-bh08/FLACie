@@ -793,7 +793,7 @@ private fun SheetStars(item: SheetItem, colours: SheetColours, accent: Color, mo
 private fun SheetBar(items: List<SheetItem>, colours: SheetColours, modifier: Modifier, onPick: (SheetItem) -> Unit) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (b in items) Column(Modifier.weight(1f).lively().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(colours.ink.copy(alpha = .09f))
-            .semantics { contentDescription = b.label; role = Role.Button }.clickable { onPick(b) }.padding(horizontal = 2.dp, vertical = 6.dp),
+            .semantics { contentDescription = b.label; role = Role.Button }.clickable(enabled = b.enabled) { onPick(b) }.graphicsLayer { alpha = if (b.enabled) 1f else .38f }.padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
             val ink = if (b.label.startsWith("Remove")) Color(0xFFFF9AA6) else colours.ink
             GlyphIcon(b.glyph, Modifier.size(20.dp).graphicsLayer { rotationZ = when { b.glyph != Glyph.CHEVRON -> 0f; b.label == "Move down" -> 90f; else -> -90f } }, ink)

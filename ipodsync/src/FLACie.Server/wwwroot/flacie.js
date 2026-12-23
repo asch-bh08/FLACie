@@ -266,7 +266,10 @@ window.flacie = (() => {
   // an EQ kept from last time is put back as the music starts (a page can only start its audio after a click or a key)
   audio.addEventListener("play", () => { if (eqF) { wake(toneCtx); } else if (!eqFlat() && toneGraph()) toneApply(); });
   let dotnet = null, lastSent = 0;
-  const send = (m, ...a) => dotnet && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
+  // while the line to the server is down (the reconnect notice is up) nothing is sent: the music plays on and its clock ticks twice a second, and each
+  // call then ended as a page error that .catch never saw, as Blazor itself drops the failed send (3t9)
+  const lineDown = () => !!document.getElementById("components-reconnect-modal")?.matches(".components-reconnect-show, .components-reconnect-failed, .components-reconnect-rejected");
+  const send = (m, ...a) => dotnet && !lineDown() && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
   audio.addEventListener("timeupdate", () => {
     const now = performance.now();
     if (now - lastSent > 500) {

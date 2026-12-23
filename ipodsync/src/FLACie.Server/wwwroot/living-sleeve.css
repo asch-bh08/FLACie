@@ -126,6 +126,16 @@
 .ls-sync-said { display: inline-flex; align-items: center; gap: 8px; }
 .ls-sync-now { font-size: var(--k-type-meta); color: var(--ink-2); }
 .ls-sync-alt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+/* a phone held sideways has room for one row: two cut the early and late buttons off (3z5) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ls-side > .ls-sync { flex-wrap: nowrap; gap: 6px; padding: 4px 0; }
+  .ls .ls-side:has(> .ls-sync) > .ls-panel { padding-block: 6px 24px; }   /* (its padding alone took the row's place) */
+  .ls-sync-said { gap: 6px; }
+  .ls-sync-b:not(.ls-sync-x) { padding: 0 10px; white-space: normal; line-height: 1.15; }
+  .ls-sync-x { flex: none; }
+  .ls-sync-now { line-height: 1.15; }
+  .ls-sync-alt { display: none; }
+}
 
 /* lyrics: big, left aligned, no box; the line being sung is bright and a little larger, the rest stay quiet */
 .ls-lyrics { list-style: none; margin: 0; padding: 18vh 0 30vh; display: flex; flex-direction: column; gap: 18px; font-size: clamp(22px, 2.3vw, 32px); font-weight: 800; line-height: 1.22; letter-spacing: -.015em; }

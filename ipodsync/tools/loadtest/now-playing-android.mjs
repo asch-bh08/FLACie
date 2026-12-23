@@ -49,7 +49,9 @@ if (!row) { shot(path.join(SHOTS, 'no-song.png')); check('a song in the list', f
 
 // 1. a song starts and Now Playing is opened at once (the bar's place is known: it is always the same)
 tapNode(row); const b1 = await bar(); if (!b1) { shot(path.join(SHOTS, 'no-bar.png')); check('the bar', false); process.exit(1); }
-now(); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(b1); await colours('opened from the bar'); await sleep(1500); shot(path.join(SHOTS, 'opened.png')); strip('opened from the bar');
+// the bar is pressed on its title: the DJ button stands over its middle, and its panel opened instead (walk 51327246596)
+const title = () => tapAt(Math.round(b1.x1 + b1.w * 0.3), b1.cy);
+now(); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); title(); await colours('opened from the bar'); await sleep(1500); shot(path.join(SHOTS, 'opened.png')); strip('opened from the bar');
 const frames = () => { const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }); console.log('frames while it opened:', ['Total frames rendered', 'Janky frames', '50th percentile', '90th percentile', '95th percentile'].map((k) => (g.match(new RegExp(`^\\s*${k}: .*`, 'm')) || [''])[0].trim()).join(', ')); }; frames();
 
 // 2. the next song, five times, each cover new to it
@@ -58,8 +60,8 @@ for (let i = 1; i <= 5; i++) { now(); key('KEYCODE_MEDIA_NEXT'); await colours(`
 // 3. the app started again and Now Playing opened as soon as there is a bar, three times: no colours have been read since it started
 for (let i = 1; i <= 3; i++) {
   key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); key('KEYCODE_HOME'); await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000);
-  now(); launch(); tapAt(b1.cx, b1.cy);
-  for (let k = 0; k < 60 && !said().length; k++) { tapAt(b1.cx, b1.cy); await sleep(250); }   // pressed until the page says something: the first moment it can be opened
+  now(); launch(); title();
+  for (let k = 0; k < 60 && !said().length; k++) { title(); await sleep(250); }   // pressed until the page says something: the first moment it can be opened
   if (!said().length) { shot(path.join(SHOTS, `cold-${i}.png`)); check(`started again ${i}: Now Playing opens`, false); continue; }
   shot(path.join(SHOTS, `cold-${i}-first.png`)); await colours(`started again ${i}`); await sleep(1500); strip(`started again ${i}`); shot(path.join(SHOTS, `cold-${i}.png`));
 }

@@ -101,7 +101,8 @@ test('a song is dealt once, never as a quick pick and a random song at the same 
     expect(songs.length).toBeGreaterThan(1); expect(new Set(songs).size, songs.join(' ')).toBe(songs.length);
     const was = await page.locator('.htri-tiles').innerText(); await page.getByRole('button', { name: 'New picks' }).click(); await expect.poll(() => page.locator('.htri-tiles').innerText()).not.toBe(was);
   }
-  const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-dial').bottom - b('.odial-stage').bottom }; });
+  const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-dial').bottom - b('.htri-acts.under').bottom };   // (4e8: with its buttons under it, the two together)
+    });
   expect(room.over).toBeGreaterThanOrEqual(0); expect(room.under).toBeGreaterThanOrEqual(-1); expect(Math.abs(room.over - room.under), JSON.stringify(room)).toBeLessThan(24);
 });
 

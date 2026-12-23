@@ -1368,14 +1368,17 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   /* 4e8: the picked one's buttons stand in one row under the half circle, Play the big one; beside it only its name and its songs */
   .htri-sel .htri-acts { display: none; }
   .htri-acts.under { align-items: flex-end; justify-content: center; margin-top: 14px; }
-  .htri-acts.under .ocap-act { color: var(--dim); } .htri-acts.under .ocap-act:not(:disabled):is(:hover, :focus-visible, .primary, .on) { color: var(--ink); }
+  .htri-acts.under .ocap-act { color: var(--dim); min-width: max-content; white-space: nowrap; } .htri-acts.under .ocap-act:not(:disabled):is(:hover, :focus-visible, .primary, .on) { color: var(--ink); }
   .htri-acts.under .ocap-act.primary { flex-basis: 72px; } .htri-acts.under .ocap-act.primary > svg { padding: 18px; border-radius: 20px; }
   .htri-acts.under .htri-shuf.on > svg { background: var(--accent); color: #111; }
 }
 @media (max-width: 760px) { .htri-acts.under { display: none; } }
+.htri-back-now small { font-size: inherit; }
 @media (min-width: 1340px) { .home-hero > .home-tri { column-gap: clamp(36px, 3.4vw, 72px); } }
 /* a small laptop: three even columns, and the name gets the room of the time */
-@media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; } }
+@media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; }
+  .htri-acts.under { gap: 2px; } .htri-acts.under .ocap-act > svg { padding: 13px; } .htri-acts.under .ocap-act.primary { flex-basis: 60px; } .htri-acts.under .ocap-act.primary > svg { padding: 16px; } }   /* (six of them in 300 px) */
+@media (max-width: 1499px) { .htri-acts.under .htri-back-now small { display: none; } }   /* (one line each, or the pictures stand at two heights) */
 .htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }

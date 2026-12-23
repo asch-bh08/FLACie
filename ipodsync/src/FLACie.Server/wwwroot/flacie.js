@@ -2438,13 +2438,13 @@ window.flacie = (() => {
       touchOs.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { touchOs.io.disconnect(); ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "300px" });
       touchOs.io.observe(el);
     },
-    // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near
+    // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near (Safari does not hold the place by itself)
     iosTo(list, index) { const row = list && list.querySelectorAll(".ios-row")[index]; if (row) list.scrollTop = row.offsetTop - list.offsetTop; },
     iosHeight: el => el ? el.offsetHeight : 0,
     iosUp(el, ref) {
       if (!touchOs || !el) return;
       if (touchOs.up1) touchOs.up1.disconnect();
-      const io = touchOs.up1 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); ref.invokeMethodAsync("Earlier").catch(() => { }); } }, { root: el.parentElement, rootMargin: "300px 0px 0px 0px" });
+      const io = touchOs.up1 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); const l = el.parentElement, h = l.scrollHeight; ref.invokeMethodAsync("Earlier").then(() => requestAnimationFrame(() => { if (!CSS.supports("overflow-anchor", "auto")) l.scrollTop += l.scrollHeight - h; })).catch(() => { }); } }, { root: el.parentElement, rootMargin: "300px 0px 0px 0px" });
       io.observe(el);
     },
     iosDispose() {

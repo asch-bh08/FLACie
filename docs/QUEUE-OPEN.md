@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4d0** (owner, 23 Dec ~00:53): So: Devices page, web and phone: mockups in the new style of Home and the Library, ready for the morning; the owner picks, then it is built on both (follows 3r8)
 - [ ] **4d0** (owner, 23 Dec ~00:52): So: The shuffle, share, more and play buttons on artist, album and playlist pages the way the owner asked before, on web and phone; Review shows pages as they are now
 - [ ] **4c6** (owner, 23 Dec ~00:30): So: Look for things like outdated pictures on the Hub by ourselves and fix them
 - [ ] **4c4** (owner, 23 Dec ~00:28): So: Tonight: work without stopping, break nothing, forget nothing, no poor design; mockups and before and after pictures ready for the morning; the account whose week resets next uses all of its week and every 5-hour limit

@@ -255,6 +255,8 @@ const go = {
     console.log(`opening: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
     if (old) { await open(true); pic('long'); process.exit(0); }
     await open(); await tap(/^More for this song$/); pic('more'); await away();
+    // a radio starts at once, as on the web: it plays and the page stays (23 Dec)
+    { await open(); await tap(/^More for this song$/); await tap(/^Start a radio/); let on = false; for (let i = 0; i < 30 && !on; i++) { on = mediaSession().state === 3; if (!on) await sleep(500); } const u = dump() || []; check('Start a radio plays, and the page stays', on && u.some((x) => /^Songs$/.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | ')); pic('radio'); key('KEYCODE_MEDIA_PAUSE'); await sleep(1200); await away(); }
     const name = await open(true); pic('long'); check('a very long name: its menu says the whole name', (dump() || []).some((x) => name.endsWith(label(x)) && label(x).length > 20), name); await whole('a very long name', SHORT); await away();
     sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(2500);
     try { await open(); pic('offline'); await whole('no connection', SHORT); await tap(/^More for this song$/); await whole('no connection, More', REST); pic('offline-more'); if ((dump() || []).some((x) => /^Fix the match$/.test(label(x)))) { await tap(/^Fix the match$/); await sleep(4000); pic('offline-match'); console.log('no connection, Fix the match says:', (dump() || []).map(label).filter(Boolean).slice(0, 12).join(' | ')); } }
@@ -271,6 +273,9 @@ const go = {
       if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
       const n = what.replace(/\W+/g, '-'), u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), play = at(/^Play$/), title = at(/^Liked songs$/); pic(`liked-${n}`);
       check(`${what}: it is Liked songs, its name and Play whole on the first screen`, !!title && !!play && play.x1 >= 0 && play.x2 <= w && play.y2 <= h, `${title ? 'name' : 'no name'}, ${play ? `Play ${play.x1},${play.y1}-${play.x2},${play.y2} of ${w}x${h}` : `no Play: ${u.map(label).filter(Boolean).slice(0, 12).join(' | ')}`}`);
+      // after a narrow screen the rows on a wide one have their album again, and their tags keep off the times (23 Dec)
+      if (/tablet/.test(what)) { const subs = u.map(label).filter((t) => /^Artist \d+/.test(t)), time = u.filter((x) => /^\d+:\d\d$/.test(label(x)) && x.x1 > w * .5), gaps = time.map((t) => t.x1 - Math.max(...u.filter((x) => /^(Jellyfin|FLAC|MP3|Hi-Res)$/.test(label(x)) && Math.abs(x.cy - t.cy) < 20).map((x) => x.x2)));
+        check(`${what}: every row says its album`, subs.length > 4 && subs.every((t) => /Album/.test(t)), subs.filter((t) => !/Album/.test(t)).join(', ')); check(`${what}: the tags keep off the times`, time.length > 4 && gaps.every((g) => g >= 8 * d / 160 - 1), gaps.join(' ')); }
       for (let i = 0; i < 2; i++) { sh(`input swipe ${Math.round(w * .6)} ${Math.round(h * .75)} ${Math.round(w * .6)} ${Math.round(h * .35)} 500`); await sleep(900); } pic(`liked-${n}-down`);
       for (let i = 0; i < 4; i++) { sh(`input swipe ${Math.round(w * .6)} ${Math.round(h * .4)} ${Math.round(w * .6)} ${Math.round(h * .8)} 300`); await sleep(500); }
       if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }

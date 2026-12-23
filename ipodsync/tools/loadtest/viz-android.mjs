@@ -45,7 +45,13 @@ try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { check('
 { const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 
 // a screen read now and then comes back empty on the emulator: read again until it has something
-const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(800); } return dump() || []; };
+// the graphs never stand still while a song plays, and the screen reader waits for a still screen: on GitHub's slow emulator it gave up after two minutes, read nothing and
+// the song moved on (51441947093). So the song is paused for the reading and goes on after it.
+const dumpSure = async () => {
+  const on = mediaSession().state === 3; if (on) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); }
+  try { for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(800); } return dump() || []; }
+  finally { if (on) { key('KEYCODE_MEDIA_PLAY'); await sleep(400); } }
+};
 const tapNav = (name) => { const u = dump(); const n = u && u.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
 const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) => /Close Now Playing|Collapse|Close player/.test(label(x))));
 const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));

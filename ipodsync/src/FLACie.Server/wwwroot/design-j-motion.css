@@ -419,7 +419,7 @@ ol.tracks > li { animation: m-rise var(--m-page) var(--m-ease) both; }
 .home-aura i:nth-child(3) { background: radial-gradient(closest-side, var(--accent-2, var(--accent)) 40%, transparent); }
 body .at-home .rail { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg) 55%, transparent) !important; }
 /* on a phone's width the same menu is the bar at the foot, and all of Home scrolls under that one: a shelf's name ran through Search and Library (4a1, 23 Dec) */
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { body .at-home .rail { background: color-mix(in srgb, var(--bg) 96%, transparent) !important; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { body .app.at-home > .rail { background: var(--bg) !important; } }
 /* 2f0: the cards in a row only fade in as the row scrolls (they shrank and slid, so the row looked uneven: different sizes, odd gaps), and pointing
    at a song card lights its cover (the lift and the play button), not a box round the cover and its words */
 @supports (animation-timeline: view()) {

@@ -44,7 +44,7 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
       expect([a.band?.n, a.band?.top, a.band?.right], `${at}: the band`).toEqual([covers, 0, w]);
       expect(a.sharp, `${at}: the sharp cover`).toBe(covers === 1 ? 192 : 0);
       expect([a.under, a.page, a.line], at).toEqual([true, true, 1]); expect(a.h1, at).toBeGreaterThanOrEqual(url.endsWith('b4') ? 50 : 76);
-      expect([a.play, a.drawn], at).toEqual([[80, 80], '0px']); expect(a.clear, at).toBeGreaterThanOrEqual(16);
+      expect([a.play[0] >= 200, a.play[1] >= 56, a.drawn], `${at}: a long Play (4a6)`).toEqual([true, true, '0px']); expect(a.clear, at).toBeGreaterThanOrEqual(16);
       expect(await page.evaluate(() => { const r = document.querySelector('.rail')!, h = document.querySelector('.page-c h1') as HTMLElement, c = getComputedStyle(h); return [Number(getComputedStyle(r).zIndex) >= 1, c.overflowY !== 'hidden' || parseFloat(c.paddingBottom) >= 5]; }), `${at}: the menu over the covers, the name's last line whole`).toEqual([true, true]);
     }
     await page.mouse.move(700, 700); await page.waitForTimeout(400);

@@ -20,7 +20,8 @@ const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
 const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
 const kids = [];
 const stopAll = () => { for (const k of kids) { try { k.kill('SIGKILL'); } catch { } } };
-process.on('exit', stopAll);
+const normal = () => sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true });
+process.on('exit', () => { stopAll(); try { normal(); } catch { } });
 const log = (...a) => console.error('[devices]', ...a);
 const checks = [];
 const check = (name, pass, detail = '') => { checks.push({ name, pass: !!pass }); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
@@ -29,6 +30,52 @@ const S = (n) => path.join(SHOTS, n + '.png');
 async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
 const labels = () => (dump() ?? []).map(label).filter(Boolean);
 const tapLabel = async (re, minY = 0) => { const n = (dump() ?? []).find((x) => re.test(label(x)) && x.cy > minY); if (n) { tapNode(n); await sleep(2000); return true; } return false; };
+
+/** What opening and scrolling the page costs the app, in processor time: an emulator draws in software, so its frames say nothing, the app's own work does. Compare two builds on one kind of machine (4e2). */
+async function cost() {
+  const cpu = () => { const pid = sh(`pidof ${PKG}`, { quiet: true }).trim().split(' ')[0], t = sh(`cat /proc/${pid}/stat`, { quiet: true }).split(') ').pop().split(' '); return (Number(t[11]) + Number(t[12])) * 10; };
+  if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); }
+  const u = dump(), home = find(u, /^Home$/, { minY: 1900, last: true }), dev = find(u, /^Devices$/, { minY: 1900, last: true }); if (!home || !dev) return null;
+  const opens = [], scrolls = [];
+  for (let i = 0; i < 7; i++) { tapNode(home); await sleep(3000); const a = cpu(); tapNode(dev); await sleep(2500); opens.push(cpu() - a); }
+  for (let i = 0; i < 7; i++) { const a = cpu(); sh('input swipe 540 1700 540 700 250'); await sleep(900); sh('input swipe 540 700 540 1700 250'); await sleep(900); scrolls.push(cpu() - a); }
+  const mid = (l) => [...l].sort((x, y) => x - y)[l.length >> 1]; return `opening ${mid(opens)} ms (${opens.join(' ')}), a scroll down and up ${mid(scrolls)} ms (${scrolls.join(' ')})`;
+}
+
+/** Very long names on every size (a small phone, big text, a tablet), then FLACie Web gone while the page is opened again (4e2). */
+async function hardCases(web, item, q, pick) {
+  const long = 'The longest device name anybody ever gave to the tablet that lies on the kitchen table beside the radio at home'.slice(0, 60).trim(), song = 'A song whose name goes on for so long that no phone in the world can show all of it on one single line of text';
+  const r = await fetch(`${WEBURL}/api/where`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ deviceId: 'tablet-long', device: long, kind: 'Phone', title: song, artist: item?.Artists?.[0] ?? '', itemId: q[pick], positionMs: 30_000, durationMs: 180_000, paused: true, queue: q, index: pick, context: 'Road trip' }) });
+  check('a device with a very long name is kept', r.ok, `HTTP ${r.status}`);
+  if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); }   // (a still page: uiautomator needs one)
+  for (const [name, size, dpi, font] of [['small', '720x1280', 360, 1], ['big-text', '1080x2340', 480, 1.3], ['tablet', '1600x2560', 320, 1]]) {
+    sh(`wm size ${size}; wm density ${dpi}; settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
+    const [W, H] = size.split('x').map(Number), dp = (px) => px * 160 / dpi, bad = new Set(), all = new Set();
+    const nav = (dump() ?? []).filter((n) => /^Devices$/.test(label(n))).sort((a, b) => b.cy - a.cy)[0]; if (nav) { tapNode(nav); await sleep(3000); }
+    for (let i = 0; i < 9; i++) sh(`input swipe ${W / 2} ${H * .35 | 0} ${W / 2} ${H * .75 | 0} 120`);
+    await sleep(1500); shot(S(`android-devices-${name}`));
+    for (let i = 0; i < 8; i++) {
+      const u = dump() ?? [], lists = u.filter((n) => n.scrollable);
+      for (const n of u) {
+        const what = label(n).slice(0, 40); if (what) all.add(label(n)); if (!what || !n.clickable || n.w <= 0 || n.h <= 0) continue;
+        const cut = lists.some((l) => l !== n && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2 || Math.abs(n.x1 - l.x1) <= 2 || Math.abs(n.x2 - l.x2) <= 2)) || n.x2 >= W - 1 || n.y2 >= H * .8;   // half scrolled out: as small as the cut
+        if (!cut && (dp(n.w) < 39.5 || dp(n.h) < 35.5)) bad.add(`"${what}" ${Math.round(dp(n.w))}x${Math.round(dp(n.h))} dp`);
+      }
+      sh(`input swipe ${W / 2} ${H * .7 | 0} ${W / 2} ${H * .4 | 0} 400`); await sleep(1200);
+    }
+    const said = [...all].join(' | ');
+    check(`${name}: every part of the page is there with very long names`, /This phone/.test(said) && said.includes(long) && said.includes(song) && /Where you were/i.test(said) && /Car mode/.test(said), said.slice(0, 600));
+    check(`${name}: no button is squeezed`, bad.size === 0, [...bad].slice(0, 6).join(', '));
+  }
+  normal(); await sleep(4000);
+  web.kill('SIGKILL'); await tapLabel(/^Home$/, 1500); await tapLabel(/^Devices$/, 1500);
+  for (let i = 0, ok = false; i < 14; i++) {
+    const u = dump() ?? []; ok = u.some((n) => /Can't reach FLACie Web/.test(label(n)));
+    if (ok || i === 13) { check('FLACie Web gone: the page opens and says so', ok, u.map(label).filter(Boolean).slice(0, 30).join(' | ')); break; }
+    sh('input swipe 540 1700 540 900 400'); await sleep(2500);
+  }
+  shot(S('android-devices-web-gone'));
+}
 
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -114,8 +161,12 @@ async function main() {
   await sleep(1500);
   shot(S('android-devices-carried-on'));
 
+  const spent = await cost().catch((e) => e.message);
+  await hardCases(web, item, q, pick);
+
   stopAll();
   const failed = checks.filter((c) => !c.pass).length;
+  console.log(`::notice title=processor time::${spent}`);   // GitHub shows it on the run's own page
   console.log(`devices: ${checks.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }

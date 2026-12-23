@@ -4205,7 +4205,9 @@ flacie.djBtn = (() => {
     // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
     let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
     const spot = (e) => e.target.closest?.("[data-dj-hold]");
-    on(document, "pointerdown", (e) => { gone(); asked = false; if (!spot(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
+    // the search box (23 Dec) only while it is empty, not on its own buttons; a finger held in the field itself stays the browser's (paste)
+    const holds = (e) => { const s = spot(e); return s && (s.dataset.djHold !== "box" || !(s.querySelector("input")?.value || e.target.closest("button") || (e.pointerType === "touch" && e.target.closest("input")))); };
+    on(document, "pointerdown", (e) => { gone(); asked = false; if (!holds(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
     on(document, "pointermove", (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) gone(); }, { capture: true, passive: true });
     for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)

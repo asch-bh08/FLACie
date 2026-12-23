@@ -74,7 +74,7 @@ html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero .pl-facts, main.conten
   main.content:has(> .pg-band) { position: relative; isolation: isolate; }   /* the band is laid out from the page's own corner (it hung on the page's opening motion, and sat 64 px too high once that was over) */
   .app:has(main.content > .pg-band) > .rail { z-index: 1; }   /* the menu's words stand on the covers, as on Home (they lay under them and could not be read) */
   .app:has(main.content > .pg-band) > .rail :is(a:not(.active), .rail-label) { color: color-mix(in srgb, var(--ink) 82%, transparent); text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 67%, transparent); }
-  .pg-band .cover { flex: 1 1 0; width: auto !important; height: 100% !important; min-width: 0; max-width: none; border-radius: 0 !important; box-shadow: none !important; background: none; }
+  .pg-band .cover { isolation: isolate; /* (a cover's picture has a layer of its own, and lay over the shade: the name could not be read on a light cover, 23 Dec) */ flex: 1 1 0; width: auto !important; height: 100% !important; min-width: 0; max-width: none; border-radius: 0 !important; box-shadow: none !important; background: none; }
   .pg-band .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 35%; border-radius: 0 !important; }
   .pg-band .cover-ph svg { display: none; }
   .pg-band[data-n="1"] .cover img { filter: blur(26px) saturate(1.1); transform: scale(1.12); }

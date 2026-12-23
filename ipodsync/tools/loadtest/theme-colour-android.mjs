@@ -65,13 +65,19 @@ await sleep(3000); { const g = find(dump() || [], /^Got it$/); if (g) { tapNode(
 const H = screen().h;
 const tab = async (name) => { const n = (dump() || []).find((x) => label(x) === name && x.cy > H * .85); if (n) { tapNode(n); await sleep(1500); } return !!n; };
 const back = async () => { key('KEYCODE_BACK'); await sleep(1500); };
-const tapOn = async (re, minY = 300) => { const ok = (x) => re.test(label(x)) && x.cy > minY && x.cy < H * .82, n = (await sure((u) => u.some(ok))).find(ok); if (n) { tapNode(n); await sleep(2500); } return !!n; };
+/** Taps the first thing called [re], looking further down the page for it (the Library's Songs and Albums are below Together). */
+const tapOn = async (re, minY = 300) => {
+  const ok = (x) => re.test(label(x)) && x.cy > minY && x.cy < H * .82; let u = [];
+  for (let i = 0; i < 8; i++) { u = (await waitUi((x) => x.some(ok), i ? 2500 : 6000, 700)) || dump() || []; const n = u.find(ok); if (n) { tapNode(n); await sleep(2500); return true; } sh('input swipe 540 1600 540 800 400'); await sleep(900); }
+  console.log(`  not found: ${re}; on screen: ${u.map(label).filter(Boolean).slice(0, 30).join(' | ')}`); return false;
+};
+const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }));
 /** The album of "Artist 00n", from the Library's Albums. */
 const album = async (n) => { await tab('Library'); await tab('Library'); await tapOn(/^Albums$/); return tapOn(new RegExp(`Artist 00${n} Album`), 500); };
 
 // ---- nothing playing: the fixed colour, an album's own, then the cover seen last ----
 await tab('Settings'); const first = await look('0-nothing-yet'); check('nothing playing, nothing seen: still a colour', first.tab !== null, `tabs ${first.tab}`);
-check('an album opens', await album(2)); let a = await look('1-album');
+if (!await album(2)) { check('an album opens', false); snap('no-album'); done(); } let a = await look('1-album');
 const cover2 = hue(a.s, a.s.w * .3, a.s.h * .1, a.s.w * .7, a.s.h * .22);
 check("an album wears its cover's colour", near(a.tab, cover2), `cover ${cover2}, tabs ${a.tab}`);
 await tab('Settings'); const seen = await look('2-settings-last-seen'); check('nothing playing: a plain page wears the cover seen last', near(seen.tab, a.tab, 12), `album ${a.tab}, Settings ${seen.tab}`);
@@ -80,7 +86,7 @@ check('with its light at the top, gone lower down', near(glow, a.tab, 35) && foo
 check('the grey album opens', await album(3)); const g = await look('3-grey-album'); check('a grey cover falls back to the cover seen last', near(g.tab, a.tab, 12), `tabs ${g.tab}`);
 
 // ---- a song on ----
-await tab('Library'); await tab('Library'); await tapOn(/^Songs$/); check('a song is tapped', await tapOn(/^Song 1$/, 400));
+await tab('Library'); await tab('Library'); await tapOn(/^Songs$/); if (!await tapOn(/^Song 1$/, 400)) { check('a song is tapped', false); snap('no-song'); done(); }
 for (let i = 0; i < 60 && mediaSession().state !== 3; i++) await sleep(500);
 check('it plays', mediaSession().state === 3); sh('input keyevent KEYCODE_MEDIA_PAUSE'); await sleep(1500);
 const bar = (u) => u.find((x) => /^(Play|Pause)$/.test(label(x)) && x.cy > H * .75);
@@ -99,6 +105,7 @@ await tab('Settings'); const again = await look('8-settings-again'); check("and 
 // ---- 3t3: a button that can't be used is faint as a whole, and full once it can ----
 await tab('Library'); await tab('Library'); await tapOn(/^Playlists$/);
 if (await tapOn(/^New playlist$/, 200)) {
+  if (keyboard()) { key('KEYCODE_BACK'); await sleep(1000); }
   const create = (u) => u.find((x) => label(x) === 'Create');
   const bright = (l) => { const n = create(l.u); if (!n) return 0; let t = 0; for (const x of [n.x1 + n.w * .14, n.x2 - n.w * .14]) t += Math.max(...l.s.at(x, n.cy)); return Math.round(t / 2); };
   const no = bright(await look('9-create-faint')); typeText('Mix'); const yes = bright(await look('9-create-ready'));

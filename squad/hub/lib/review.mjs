@@ -14,6 +14,13 @@ const HEAD = 'The owner went through the before and after pictures on the Hub an
 const TAIL = 'For each one: put it on the board first as an ask of its own, short, in your own words and with nothing private (never copy the owner\'s words into the repo). Then do it on web and phone both, and send a new before (how it looks now) and after: it then shows on the Review page again by itself. If another chat has that page in hand, agree in the room who does it.';
 const SHOTS = 'The owner\'s own screenshots, look at every one:';
 
+/** "home-1440", "home-top-pc" and "home-computer" are one page at one size. Null when the name says no page. */
+export function samePage({ kind, name }) {
+  const w = name.toLowerCase().split(/[-_ ]+/).filter((x) => x !== 'top'); let size = '';
+  const at = w.findIndex((x) => /^(\d{3,4}(x\d{3,4})?|phone|mobile|narrow|pc|desktop|computer|wide|tablet)$/.test(x));
+  if (at >= 0) { const [s] = w.splice(at, 1), n = parseInt(s, 10); size = n ? (n < 600 ? 'phone' : n < 1000 ? 'tablet' : 'pc') : /phone|mobile|narrow/.test(s) ? 'phone' : s === 'tablet' ? 'tablet' : 'pc'; }
+  return w.length ? `${kind}|${w.join('-')}|${size}` : null;
+}
 export class Review {
   constructor({ squad, report, dataDir, now = Date.now }) {
     Object.assign(this, { squad, report, now });
@@ -31,9 +38,14 @@ export class Review {
     const out = [...m.values()].map((x) => ({ ...x, pics: [...x.pics.values()].filter((p) => p.after).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || (a.kind < b.kind ? 1 : -1)) }));
     return out.filter((x) => x.pics.length).sort((a, b) => b.at - a.at);
   }
+  // A page that a later change drew again: only its newest picture is still true (4c5). A change with none left has nothing to look at.
+  #fresh() {
+    const all = this.#items(), last = new Map(); for (const x of all) for (const p of x.pics) { const k = samePage(p); if (k && !(last.get(k)?.at >= p.at)) last.set(k, p); }
+    return all.map((x) => ({ ...x, pics: x.pics.filter((p) => !samePage(p) || last.get(samePage(p)).at === p.at) })).filter((x) => x.pics.length);
+  }
   view() {
     const done = new Map(this.report.finished().map((x) => [x.item, x])), b = this.squad.d.board, names = new Map([...(b?.recent ?? []), ...(b?.groups ?? []).flatMap((g) => g.items)].map((i) => [i.id, i.name]));
-    return this.#items().map((x) => {
+    return this.#fresh().map((x) => {
       const m = this.d.mine[x.id], f = done.get(x.id);
       return { ...x, name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: !m || x.at > m.seen, answer: m ? { what: m.what, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
     });

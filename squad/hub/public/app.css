@@ -345,3 +345,9 @@ dialog img{display:block;max-width:96vw;max-height:94dvh;border-radius:18px;tran
 #stuck details{margin-top:10px;border:0;border-radius:12px;background:#0000002e}#stuck summary{min-height:44px;padding:6px 12px;font:600 14px var(--sans)}#stuck details ul{padding:0 12px 12px;display:grid;gap:8px;font-size:14px;color:var(--ink-2)}#stuck details li{overflow-wrap:anywhere}
 .far{display:grid;gap:6px;margin-top:8px}.far small{color:var(--ink-2);font-size:13px;line-height:1.4}.far .bar{height:6px;border-radius:3px;background:#ffffff1c;overflow:hidden}.far .bar i{display:block;height:100%;border-radius:3px;background:var(--c,var(--accent));transform-origin:0 50%;transition:transform .5s var(--soft)}.far.nobar .bar{display:none}.stream .far{margin-top:0}
 #heard ul{display:grid;gap:8px;margin-top:12px}#heard li{display:grid;gap:5px;padding:12px 14px;border-radius:18px;background:var(--glass);overflow-wrap:anywhere}#heard .chip{margin-right:8px}#heard li p:first-child{white-space:pre-line}#heard li .soft{font-size:14px}#heard .more{padding:0;background:none;justify-items:start}
+
+#workon { display: grid; gap: 14px; justify-items: start; margin-bottom: 26px; }
+#workon[hidden] { display: none; }
+.wrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wsep { width: 1px; height: 26px; background: currentColor; opacity: .2; margin: 0 4px; }
+.wchip[aria-pressed=true] { background: #efe9df; color: #14171a; border-color: transparent; }

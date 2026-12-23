@@ -115,6 +115,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/stop': (b) => squad.stop(which(b)),
     '/api/handover': (b) => squad.handOver(b.account),
     '/api/move': (b) => squad.move(b.account, b.pc),
+    '/api/work-on': (b) => squad.workOn({ pcs: b.pcs, count: b.count }),
     '/api/rest': (b) => squad.rest(b.pc, b.on === true),
     '/api/prompt': (b) => heard('the Hub', b.all === true ? 'everyone' : [b.accounts].flat().join(', '), b.text, () => squad.ask(which(b), b.text)),
     '/api/mode': (b) => squad.setMode(b.mode),

@@ -41,7 +41,9 @@ public class LiveTapeTests
         t.Add(Second(100)); var got = new MemoryStream(); var buf = new byte[4170];
         while (got.Length < (long)(101 * PerSec) - (long)(r.Began * PerSec)) got.Write(buf, 0, await r.ReadAsync(buf));
         var b = got.ToArray(); Assert.InRange(SecondOf(b), first - 2, first); Assert.Equal(100, SecondOf(b[^4170..]));
-        Assert.Contains("B - Two", said[^1].Item1);   // what is on air is still known
+        // what is on air is still known, and that it began in second 70: its lyrics go on where they were
+        var on = new LiveTimeline(); foreach (var (m, s) in said) on.Add(m, s);
+        Assert.Equal("B - Two", on.Heard(0)!.Raw); Assert.Equal(70 - r.Began, on.Heard(0)!.Start!.Value, 1);
     }
     [Fact]
     public void A_recording_that_has_ended_is_not_come_back_to() { var t = Station(20, (0, "A - One")); t.Finish(); Assert.Null(t.Rejoin((_, _) => { }, 15)); }

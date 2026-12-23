@@ -60,6 +60,12 @@ async function listen(what: string, secs: number, wrong: () => unknown) {
 }
 const within = (r: { secs: number; line: string }, most: number) => expect(r.secs, r.line).toBeLessThanOrEqual(most);
 
+// 1w7: the station's own burst is 10 s, all of it kept as the cushion; what the browser adds before its first sound is counted here
+test('how far behind the station the sound is', async () => {
+  await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 5; }, { timeout: 40_000 }).toBe(true);
+  const s = await look(), behind = (Date.now() - station.joinedAt) / 1000 + 10 - s.at;
+  console.log(`behind the station's own sound: ${behind.toFixed(1)} s, 10 s of it the cushion`); expect(behind).toBeLessThan(15);
+});
 for (const [secs, most] of [[5, 0], [10, 1.5], [20, 11.5]] as const)
   test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); within(await listen(`station held ${secs} s`, secs + 25, () => station.hold(secs)), most); });
 test('the station freezes on this listener and answers a new one', async () => { test.setTimeout(150_000); within(await listen('station frozen', 25, () => station.freeze()), 0); });

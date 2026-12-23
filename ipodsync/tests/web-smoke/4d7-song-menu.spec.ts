@@ -51,3 +51,15 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     await page.keyboard.press('Escape'); await expect(m).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+test('Add to playlist ticks a playlist that has the song already, as the phone does', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
+  await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  const pick = async (n: number) => { await page.locator('.tracks li.track').nth(n).getByRole('button', { name: /^More for/ }).click(); await menu(page).getByRole('menuitem', { name: 'Add to playlist' }).click(); await expect(menu(page).getByLabel('New playlist name')).toBeVisible(); };
+  const name = `Ticked ${Date.now() % 100000}`, row = () => menu(page).getByRole('menuitem', { name: `Add to ${name}`, exact: true });
+  await pick(1); await menu(page).getByLabel('New playlist name').fill(name); await menu(page).getByRole('button', { name: 'Create' }).click(); await expect(menu(page)).toHaveCount(0);
+  await pick(1); await expect(row()).toHaveAttribute('title', 'The song is in this one'); await expect(row().locator('> svg')).toBeVisible();
+  await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/4d7-ticked.png' });
+  await page.keyboard.press('Escape'); await expect(menu(page)).toHaveCount(0);
+  await pick(2); await expect(row()).toBeVisible(); await expect(row().locator('> svg')).toHaveCount(0);
+});

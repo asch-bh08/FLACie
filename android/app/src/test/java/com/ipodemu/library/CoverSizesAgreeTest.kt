@@ -1,6 +1,7 @@
 package com.ipodemu.library
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,6 +19,18 @@ class CoverSizesAgreeTest {
         // the row size's saved file is thrown away (ArtCache deletes it), so the next draw asks the server again
         assertEquals("jfa", CoverPlan.newPicture(idx, "Fjfa"))
         assertTrue(idx.needsFetch("jfa", fileExists = false))
+    }
+
+    /** 22 Dec: the big size is mostly fetched for the first time, so there is no old one to compare; the row size saved earlier is asked about once. */
+    @Test fun a_big_size_that_comes_first_has_the_row_size_asked_again_once() {
+        val idx = CoverIndex().apply { saved("jfa", "t1", "e1") }
+        assertFalse(idx.needsFetch("jfa", fileExists = true))
+        idx.askAgain("jfa")
+        assertTrue(idx.needsFetch("jfa", fileExists = true)); assertTrue(idx.asking("jfa"))
+        assertEquals("the saved copy shows meanwhile", CoverPlan.SHOW_THEN_REFRESH, CoverPlan.forLoad(idx, "jfa", fileExists = true))
+        assertEquals("an unchanged one costs a 304", "e1", idx.entry("jfa")?.etag)
+        idx.saved("jfa", "t1", "e1")
+        assertFalse(idx.needsFetch("jfa", fileExists = true)); assertFalse(idx.asking("jfa"))
     }
 
     @Test fun a_new_picture_for_the_row_size_sends_the_big_size_back_too() {

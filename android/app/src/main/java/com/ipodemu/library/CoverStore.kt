@@ -12,7 +12,10 @@ import java.io.File
  */
 class CoverIndex {
     /** [missAt] / [missTag]: the server said it has no picture (404) at that time while the listing's tag was [missTag]: not asked again until the tag changes or [MISS_TTL_MS] passes. */
-    class Entry(var stored: String?, var want: String?, var etag: String?, var missAt: Long = 0L, var missTag: String? = null)
+    class Entry(var stored: String?, var want: String?, var etag: String?, var missAt: Long = 0L, var missTag: String? = null) {
+        /** The server is asked once whether the saved picture is still its own ([askAgain]); an unchanged one costs a 304. Not kept over a restart. */
+        var ask = false
+    }
 
     private val map = HashMap<String, Entry>()
     @Volatile var dirty = false; private set
@@ -30,6 +33,7 @@ class CoverIndex {
             return true
         }
         e ?: return false
+        if (e.ask) return true
         return e.want != null && e.want != e.stored
     }
 
@@ -57,10 +61,14 @@ class CoverIndex {
     @Synchronized fun saved(key: String, tag: String?, etag: String?) {
         val e = map.getOrPut(key) { Entry(null, tag, null) }
         e.stored = tag ?: e.want; e.etag = etag ?: e.etag
-        e.missAt = 0L; e.missTag = null
+        e.missAt = 0L; e.missTag = null; e.ask = false
         if (tag != null) e.want = e.want ?: tag
         dirty = true
     }
+
+    /** The saved picture of [key] may be older than the one just fetched in the other size: asked for again, the saved one shows meanwhile. */
+    @Synchronized fun askAgain(key: String) { map.getOrPut(key) { Entry(null, null, null) }.ask = true }
+    @Synchronized fun asking(key: String): Boolean = map[key]?.ask == true
 
     /** The file was deleted (cache eviction, cleaning): forget what it held. */
     @Synchronized fun forgetFile(key: String) { map[key]?.let { it.stored = null; it.etag = null; dirty = true } }

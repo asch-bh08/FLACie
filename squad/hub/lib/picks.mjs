@@ -27,9 +27,10 @@ export class Picks {
         keys.add(o.key); options.push({ key: o.key, name: line(o.name, 100) || o.key, what: line(o.what, 300), mockup: typeof o.mockup === 'string' && MOCK.test(o.mockup) && !/^docs\/private\//i.test(o.mockup) ? o.mockup : null });
       }
       if (!options.length) continue;
-      seen.add(p.id); const built = when(p.built?.at);
+      seen.add(p.id); const built = when(p.built?.at), a = p.answered, told = when(a?.at);
       out.push({ id: p.id, item: line(p.item, 12) || null, title: line(p.title, 160) || p.id, question: line(p.question, 500), options, recommend: keys.has(p.recommend) ? p.recommend : null,
-        built: built && { at: built, commit: /^[0-9a-f]{7,40}$/.test(p.built.commit ?? '') ? p.built.commit : null } });
+        built: built && { at: built, commit: /^[0-9a-f]{7,40}$/.test(p.built.commit ?? '') ? p.built.commit : null },
+        answered: told && (keys.has(a.choice) || a.choice === 'none' || a.choice === 'mix') ? { choice: a.choice, at: told } : null });
     }
     this.d.list = out;
     this.#changed();
@@ -74,8 +75,8 @@ export class Picks {
   }
   view() {
     const mock = new Map(this.mockups.d.files.map((f) => [f.path, f.id]));
-    return this.d.list.map((p) => {
-      const m = this.d.mine[p.id];
+    return this.d.list.map(({ answered, ...p }) => {
+      const m = this.d.mine[p.id] ?? (answered && { ...answered, note: '' }); // said in a chat: picked just the same
       return { ...p, options: p.options.map(({ mockup, ...o }) => { const [, file, part] = MOCK.exec(mockup ?? '') ?? []; return { ...o, ...(mock.has(file) && { mock: mock.get(file), part: part ?? '' }), ...(mockup && !mock.has(file) && { soon: true }) }; }),
         notes: { ...this.d.drafts[p.id]?.notes }, answer: m ? { choice: m.choice, note: m.note, at: m.at } : null, state: !m ? 'waiting' : p.built && p.built.at >= m.at ? 'built' : 'picked',
         ...(m && { sending: this.#sent(m) ? 'sent' : 'saved', again: !!p.built && p.built.at < m.at }) };

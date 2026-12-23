@@ -567,9 +567,10 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                         if (away != null) SaysLine((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(away), Glyph.RADIO, main)
                         else Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim)
                     }
-                    if (fit.chip && said == null && away == null) FormatChip(remember(t.path) { trackExt(t) })
+                    // a weak line's chip takes the format's place: on a line of its own it hung over the bar's edge (22 Dec)
+                    if (said == null && away == null) { if (signalShown(snap)) { if (fit.chip || fit.tag) SignalLine(snap, size = 11f) } else if (fit.chip) FormatChip(remember(t.path) { trackExt(t) }) }
                 }
-                if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f) else DownloadTagLine(t, size = 11f) }
+                if (fit.tag && !signalShown(snap)) DownloadTagLine(t, size = 11f)
                 }
             }
             if (fit.devices) IconAction(Glyph.DEVICES, "Devices", { app.ui.devicesOpen = true }, tint = sc.accent)

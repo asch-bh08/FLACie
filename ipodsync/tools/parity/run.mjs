@@ -7,7 +7,7 @@
 //   options: --sizes p360x640,pc1920x1080   only these sizes (ids in common.mjs; the phone only runs the ones marked phone)
 //            --screens home,np              only these screens
 //            --apk <file>                   the build installed on the emulator (default: android/app/build/outputs/apk/release/app-release.apk here, else in C:\FLACie)
-//            --avd <name>                   the emulator image (default flacie_phone; retro_square needs far less free disk)
+//            --avd <name>                   the emulator image (default the one heavy.ps1 gives, flacie_phone; retro_square needs far less free disk)
 //            --server <publish dir>         a FLACie.Server publish to run instead of publishing this checkout afresh
 //            --page-only                    just rebuild index.html from docs/parity/data.json
 //
@@ -29,7 +29,7 @@
 //
 // Mocks only: the web runs against tests/web-smoke/mock-jellyfin.mjs (MOCK_PORT, default 8311; 8299 is often taken by other sessions) and FLACie Web on WEB_PORT 5395; the phone against
 // tools/loadtest/mock.mjs (PHONE_MOCK_PORT, default 8313). Both refuse anything that does not answer the mock marker. The whole run takes the machine-wide lock
-// (C:\FLACie-handoff\heavy.ps1): it re-starts itself under it, because it publishes .NET, runs Chromium and boots the emulator (emulator-5554 only;
+// (C:\FLACie-handoff\heavy.ps1): it re-starts itself under it, because it publishes .NET, runs Chromium and boots the emulator (its own only;
 // run-android.ps1 refuses a real phone, and wm size / density are reset when the driver ends).
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -322,9 +322,10 @@ async function phone() {
   const shots = path.join(TMP, 'phone-png'); fs.rmSync(shots, { recursive: true, force: true }); fs.mkdirSync(shots, { recursive: true });
   log('phone: sizes', ps.map((s) => s.id).join(','), 'apk', apk);
   const extra = `--sizes ${ps.map((s) => s.id).join(',')} --screens ${screens.map((s) => s.id).join(',')}${BUTTONS ? ' --buttons' : ''}`;
-  const r = spawnSync('powershell', ['-NoProfile', '-File', path.join(ROOT, 'ipodsync/tools/loadtest/run-android.ps1'), '-Apk', apk, '-Label', 'parity', '-Profile', 'fast',
-    '-Port', String(PHONE_MOCK), '-Shots', shots, '-Avd', arg('avd', 'flacie_phone'), '-Driver', '..\\parity\\phone.mjs', '-Extra', extra],
-    { stdio: 'inherit', env: { ...process.env, ANDROID_SERIAL: 'emulator-5554' } });
+  // the emulator has its own lane: waits its turn there, and heavy.ps1 gives it its emulator (nothing that holds the phone lane waits for this one)
+  const cmd = ['powershell', '-NoProfile', '-File', path.join(ROOT, 'ipodsync/tools/loadtest/run-android.ps1'), '-Apk', apk, '-Label', 'parity', '-Profile', 'fast',
+    '-Port', String(PHONE_MOCK), '-Shots', shots, ...(arg('avd', '') ? ['-Avd', arg('avd', '')] : []), '-Driver', '..\\parity\\phone.mjs', '-Extra', extra].map((a) => /[\s,]/.test(a) ? `"${a}"` : a).join(' ');
+  const r = spawnSync('powershell', ['-NoProfile', '-File', 'C:\\FLACie-handoff\\heavy.ps1', '-Lane', 'phone', '-Dir', ROOT, '-Cmd', cmd], { stdio: 'inherit' });
   log('phone: driver exit', r.status);
   const found = fs.existsSync(path.join(shots, 'flags.json')) ? JSON.parse(fs.readFileSync(path.join(shots, 'flags.json'), 'utf8')) : {};
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});

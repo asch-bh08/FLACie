@@ -65,7 +65,7 @@ fun JamScreen() {
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xDD000000))))
                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Title(t.title, color = Color.White, maxLines = 2)
-                        Body(t.artist + if (jam.inJam) " · playing for everyone" else "", color = Color(0xCCFFFFFF), maxLines = 2)
+                        Body(t.artist + if (jam.inJam) (if (snap.playing) " · playing for everyone" else " · paused for everyone") else "", color = Color(0xCCFFFFFF), maxLines = 2)
                     }
                 }
             }

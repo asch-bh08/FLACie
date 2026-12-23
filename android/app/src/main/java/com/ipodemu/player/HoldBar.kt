@@ -168,8 +168,8 @@ internal fun ChipHoldPanel(open: Boolean, snap: PlayerSnap, main: Color, onClose
     val u = remember { Animatable(0f) }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(open) {
-        if (open) { shown = true; if (Tweaks.motion) u.animateTo(1f, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) else u.snapTo(1f) }
-        else { if (Tweaks.motion) u.animateTo(0f, androidx.compose.animation.core.tween(220)) else u.snapTo(0f); shown = false }
+        if (open) { shown = true; if (Tweaks.motion) u.animateTo(1f, unfoldOpen()) else u.snapTo(1f) }
+        else { if (Tweaks.motion) u.animateTo(0f, unfoldClose()) else u.snapTo(0f); shown = false }
     }
     if (!shown) return
     val t = snap.track ?: return

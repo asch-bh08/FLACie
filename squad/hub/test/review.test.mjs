@@ -2,18 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { squad, tmp, T0 } from './helpers.mjs';
 import { Report } from '../lib/report.mjs';
-import { Review, QUIET } from '../lib/review.mjs';
+import { Review, QUIET, samePage } from '../lib/review.mjs';
 import { place } from '../public/review.js';
 
 function make() {
   const dir = tmp(), w = squad({ dir }); w.add('a1', 'working', '3a1').add('a2', 'idle'); w.sync();
   const report = new Report({ squad: w.s, dataDir: dir, now: () => w.clock.t }), r = new Review({ squad: w.s, report, dataDir: dir, now: () => w.clock.t });
-  const pic = (item, side = 'after', account = 'a1', name = 'home-1440', kind = 'web') => { w.clock.t += 1000; report.put({ account, item, kind, name, side, type: 'image/jpeg', img: Buffer.alloc(10) }); };
+  const pic = (item, side = 'after', account = 'a1', name = item === '3a1' ? 'home-1440' : `page${item}-1440`, kind = 'web') => { w.clock.t += 1000; report.put({ account, item, kind, name, side, type: 'image/jpeg', img: Buffer.alloc(10) }); };
   return { w, r, report, pic, dir, told: () => w.s.d.queue.map((q) => [q.account, q.text]) };
 }
 const one = (r, id) => r.view().find((x) => x.id === id);
 
 test('a change shows once it has a picture of how it is now', () => { const { r, pic } = make(); pic('3a1', 'before'); assert.equal(r.view().length, 0); pic('3a1'); assert.equal(r.view().length, 1); assert.ok(one(r, '3a1').waiting); });
+test('a page drawn again by a later change shows only its newest picture, and it can still be answered', () => {
+  const { r, pic } = make(); pic('3a1', 'after', 'a1', 'home-top-pc'); pic('3a1', 'after', 'a1', 'home-phone'); pic('3a1', 'after', 'a1', 'home', 'phone'); pic('3a2', 'after', 'a2', 'home-1366'); pic('3a2', 'after', 'a2', 'home-1920'); pic('3a3', 'after', 'a2', 'pc');
+  assert.deepEqual(one(r, '3a1').pics.map((p) => `${p.kind} ${p.name}`).sort(), ['phone home', 'web home-phone']); assert.deepEqual(one(r, '3a2').pics.map((p) => p.name), ['home-1920']); assert.ok(one(r, '3a3'), 'no page in its name: left alone');
+  pic('3a4', 'before', 'a2', 'home-phone'); assert.equal(one(r, '3a1').pics.length, 2, 'only a before: nothing newer to show'); pic('3a4', 'after', 'a2', 'home-phone'); pic('3a4', 'after', 'a2', 'home', 'phone'); assert.equal(one(r, '3a1'), undefined);
+  r.answer({ id: '3a1', what: 'good' }); assert.notEqual(samePage({ kind: 'web', name: 'home-slow-jellyfin' }), samePage({ kind: 'web', name: 'home' }));
+});
 test('good without words is only marked, nobody is disturbed', () => {
   const { r, pic, w, told } = make(); pic('3a1'); r.answer({ id: '3a1', what: 'good', note: '' }); w.clock.t += QUIET * 2; r.tick();
   assert.equal(one(r, '3a1').waiting, false); assert.equal(told().length, 0);

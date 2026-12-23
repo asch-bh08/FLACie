@@ -194,6 +194,10 @@ test('picks: the list is checked and capped; a board without them changes nothin
   assert.equal(v[0].options[0].soon, true); await w.agent('pc1', 'mockups', { files: [{ path: 'docs/m/a.html', title: 'A', html: 'x' }] }); v = await w.view(); assert.ok(v[0].options[0].mock); assert.equal(v[0].options[0].part, '#A'); assert.ok(!('mockup' in v[0].options[0]));
   await w.board(); assert.equal((await w.view()).length, 3); await w.board([]); assert.equal((await w.view()).length, 0);
 });
+test('picks: one answered in a chat is not asked any more, and a tap here still wins', async (t) => {
+  const w = await picking(t, [P('radio-look', { answered: { choice: 'B', at: '2026-12-21T10:00:00Z' } }), P('other-look', { answered: { choice: 'Z', at: '2026-12-21T10:00:00Z' } })]), v = await w.view();
+  assert.deepEqual(v.map((p) => [p.state, p.answer?.choice]), [['picked', 'B'], ['waiting', undefined]]); await w.pick({ choice: 'A' }); assert.equal((await w.view())[0].answer.choice, 'A');
+});
 test('picks: bad answers and notes are refused', async (t) => {
   const w = await picking(t); for (const b of [{ id: 'other' }, { id: null }, { id: '__proto__' }, { choice: 'C' }, { choice: 'a' }, { choice: '' }, { choice: ['A'] }, { choice: undefined }, { choice: 'mix' }, { notes: { C: 'x' } }, { notes: { '': 5 } }, { notes: 'x' }, { notes: { '': 'x'.repeat(1001) } }, { notes: { '': 'x'.repeat(600), A: 'y'.repeat(600) } }]) assert.equal((await w.pick(b)).status, 409, JSON.stringify(b).slice(0, 60));
   assert.deepEqual(await w.sent(), []); assert.equal((await w.view())[0].state, 'waiting');

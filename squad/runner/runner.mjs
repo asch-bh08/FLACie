@@ -107,9 +107,16 @@ export class Account {
   }
   async start(text) {
     this.st.wanted = true; this.short = 0;
-    if (this.st.state === 'limit' && !this.resetPassed()) { this.say('at its limit: starts by itself at the reset'); return false; }
+    if (this.st.state === 'limit' && !this.resetPassed()) { if (text && !/^Carry on with the board/.test(text)) { (this.st.later ??= []).push(String(text)); this.st.later = this.st.later.slice(-20); this.save(); this.say('at its limit: the message is kept and comes first after the reset'); return true; } this.say('at its limit: starts by itself at the reset'); return false; }
     if (!this.child && !await this.checkLogin()) { this.say('not signed in yet'); return false; }
-    this.prompt(`${text ?? this.firstPrompt()}${this.where()}`); return true;
+    this.prompt(`${text ?? this.firstPrompt()}${this.where()}${this.behind()}${this.timeCheck()}`); return true;
+  }
+  /** Everyone builds on the newest shared code (4b7): said when a chat's branch is well behind it. */
+  behind() { return this.work?.behind > 15 ? `\n\nYour branch is ${this.work.behind} commits behind origin/ui/living-sleeve: merge it before you build or test.` : ''; }
+  /** Once a day the first chat of each account looks for the tool that would save the most time and usage (4b9). `"daily": true` in the config. */
+  timeCheck() {
+    if (!this.a.daily || this.now() - (Date.parse(this.st.timeCheckAt ?? '') || 0) < 22 * 36e5) return ''; this.st.timeCheckAt = iso(this.now()); this.save();
+    return '\n\nThe daily time check is due: at your next break between two pieces of work, follow .claude/skills/save-time/SKILL.md (45 minutes at most), then carry on.';
   }
   /** Which PCs are on, from the Hub's last answer. */
   where() { return this.live ? `\n\n${this.live} Plan by that: heavy work (Gradle, emulators, Playwright) only on a PC that is on, else GitHub's machines (squad/test/check.mjs).` : '';
@@ -205,6 +212,8 @@ export class Account {
     if (this.saving) return; this.saving = true; this.queue = [];
     this.st.usage.resetsAt ??= iso(this.now() + 3600000);   // unknown: look again in an hour
     if (Date.parse(this.st.usage.resetsAt) <= this.now()) this.st.usage.resetsAt = iso(this.now() + 3600000);
+    // the week's limit: the owner can reset it any time, so look again every hour, not only on the day it says (4c3)
+    if (Date.parse(this.st.usage.resetsAt) > this.now() + 6 * 3600000) this.st.usage.resetsAt = iso(this.now() + 3600000);
     await this.kill(); this.say(`hit its limit, resets ${this.st.usage.resetsAt.slice(11, 16)} UTC`);
     await this.saveWork('at its limit').catch(e => this.say(e.message));
     this.saving = false; this.st.state = 'limit'; this.save();   // reported only now, so the next account finds the work pushed
@@ -227,12 +236,13 @@ export class Account {
     const s = this.st, now = this.now(); if (this.saving) return;
     if (s.state === 'signed-out' && now - (this.loginAt ?? 0) > 20000) { this.loginAt = now; if (await this.checkLogin() && s.wanted) await this.start(); }
     if (s.state === 'limit' && this.resetPassed()) {
-      s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; this.say('its limit has reset'); this.save();
-      if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
+      s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; const kept = s.later ?? []; delete s.later; this.say('its limit has reset'); this.save();
+      if (kept.length) { s.wanted = true; s.state = 'idle'; this.prompt(`Your limit has reset. ${had ? `Your item ${had} may be with another account now: run claim.mjs list. ` : ''}While you were at it, this came in. Do it first, then carry on with the board:\n\n${kept.join('\n\n---\n\n')}${this.where()}`); }
+      else if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
       else if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.${this.where()}`);
     }
-    // no sign of life for 90 min inside one turn = hung (a long build is under an hour): start that chat again
-    if (this.busy && this.child && now - Math.max(this.turnAt, Date.parse(s.lastActivity ?? 0) || 0) > 5400000) { this.say('hung for 90 minutes: restarted'); this.saving = true; await this.kill(); this.saving = false; this.queue = []; s.state = 'idle'; this.save(); this.prompt('You were restarted because nothing happened for 90 minutes: something you ran was hanging. Check git status, do not run that same command the same way again, and carry on.'); return; }
+    // no sign of life for an hour inside one turn = hung (a long build is under an hour): start that chat again
+    if (this.busy && this.child && now - Math.max(this.turnAt, Date.parse(s.lastActivity ?? 0) || 0) > 3600000) { this.say('hung for an hour: restarted'); this.saving = true; await this.kill(); this.saving = false; this.queue = []; s.state = 'idle'; this.save(); this.prompt('You were restarted because nothing happened for an hour: something you ran was hanging. Check git status, do not run that same command the same way again, and carry on.'); return; }
     if (s.state === 'error' && s.wanted && this.retryAt && now > this.retryAt) { this.retryAt = null; this.prompt('Carry on with the board.'); }
     // Every step reads the whole chat again, so between items a long one is closed and the next item gets a new one (the code, the claim and the board hold what matters).
     if (s.state === 'idle' && s.wanted && !this.busy && !this.queue.length && s.sessionId && (s.context ?? 0) > (s.item ? 220000 : 90000)) { this.saving = true; await this.kill(); this.saving = false; s.state = 'idle'; s.sessionId = null; s.context = 0; this.say('starts a fresh chat to save usage'); this.fresh = true; this.save(); }
@@ -270,6 +280,7 @@ export class Runner {
     if (c.type === 'start') return { ok: await a.start() };
     if (c.type === 'stop') { await a.stop(c.standby === true); return { ok: true }; }
     if (c.type === 'nudge' && !a.busy && a.st.wanted && a.ahead()) { a.short = 0; return { ok: true, out: 'pacing its week: carries on by itself' }; }
+    if (c.type === 'reset') { if (a.st.state === 'limit') { a.st.usage.resetsAt = iso(0); a.st.wanted = true; a.save(); await a.tick(); } return { ok: true }; }   // the owner reset the limit: go on now
     if (c.type === 'prompt' || c.type === 'nudge') { if (!c.text) return { ok: false, out: 'empty' }; return { ok: await a.start(await this.ownerPics(String(c.text), a)) }; }
     if (c.type === 'takeover') {
       if (!/^[\w-]{1,20}$/.test(c.from) || !/^[\w-]{0,12}$/.test(c.item ?? '') || !/^squad\/[\w-]{1,30}$/.test(c.branch)) return { ok: false, out: 'bad takeover' };
@@ -364,16 +375,54 @@ export class Runner {
     if (!this.cfg.hub || this.syncing) return; this.syncing = true;
     const ev = this.events.splice(0, 50), res = this.results.splice(0, 50), ask = this.collect();
     try {
-      const accounts = [...this.accounts.values()].map(({ st: { wanted, _claims, ...s } }) => s);
-      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
+      await this.progress(); const accounts = [...this.accounts.values()].map(({ work, st: { wanted, _claims, later, ...s } }) => ({ ...s, ...(s.state === 'limit' && !wanted && { state: 'stopped' }), ...(work && { work }) }));
+      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.runs ? { runs: this.runs } : {}), ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
-      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks);
+      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks); this.keepSaid(j.said);
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
       for (const a of this.accounts.values()) { a.oneAtATime = j.mode === 'one-at-a-time'; a.live = typeof j.live === 'string' ? oneLine(j.live, 600) : ''; } this.elsewhere = Array.isArray(j.elsewhere) ? j.elsewhere : [];
       for (const c of j.commands ?? []) this.take(c);
-      await this.sendChats(this.chats); await this.sendShots(); await this.sendChanges(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
+      await this.sendChats(this.chats); await this.sendShots(); await this.sendChanges(); await this.sendSaid(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
     } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; this.watch([]); }
     finally { this.syncing = false; }
+  }
+  /** How far each account really is: its last own commit (the automatic saves do not count) and the proven parts of its task. */
+  async progress() {
+    if (Date.now() - (this.progressAt ?? 0) < 30000) return; this.progressAt = Date.now();
+    await Promise.all([...this.accounts.values()].map(async a => {
+      const g = await run('git', ['log', '-1', '--no-merges', '--first-parent', '--invert-grep', '--grep=^WIP ', '--grep=^NOW', '--grep=^Queue', '--format=%ct'], { cwd: a.a.worktree, timeout: 10000 }), item = a.st.item; let t = null;
+      if (/^[\w-]{1,12}$/.test(item ?? '')) try { t = JSON.parse(fs.readFileSync(path.join(a.a.worktree, 'docs/tasks', `${item}.json`), 'utf8')).parts; } catch { /* no checklist yet */ }
+      const b = await run('git', ['rev-list', '--count', 'HEAD..origin/ui/living-sleeve'], { cwd: a.a.worktree, timeout: 10000 });
+      a.work = { at: Number(g.out.trim()) * 1000 || null, item, ...(Number(b.out.trim()) ? { behind: Number(b.out.trim()) } : {}), ...(Array.isArray(t) ? { of: t.length, web: t.filter(p => p.web).length, phone: t.filter(p => p.phone).length } : {}) };
+    }));
+  }
+  /** Old build folders and releases go by themselves, twice a day (4b7): squad/setup/keep.mjs. */
+  async tidy() {
+    const f = path.join(this.cfg.mainRepo ?? '', 'squad/setup/keep.mjs'); if (!this.cfg.mainRepo || !fs.existsSync(f)) return;
+    const r = await run(process.execPath, [f], { cwd: this.cfg.mainRepo, timeout: 600000 }); console.log(`${iso()} tidy: ${oneLine(r.out.trim().split('\n').at(-1) || r.err, 160)}`);
+  }
+  /** The test runs on GitHub, every 2 minutes, with the names of what failed. Only on the PC that keeps the list. */
+  async readRuns() {
+    if (!this.cfg.can?.includes('board') || !this.cfg.mainRepo || this.readingRuns || Date.now() - (this.runsAt ?? 0) < 120000) return; this.readingRuns = true; this.runsAt = Date.now();
+    try {
+      const gh = (...a) => run('gh', a, { cwd: this.cfg.mainRepo, timeout: 30000 }), r = await gh('run', 'list', '-L', '80', '--json', 'databaseId,name,status,conclusion,headBranch,createdAt'); if (!r.ok) throw new Error(oneLine(r.err, 160));
+      const bad = ['failure', 'timed_out', 'startup_failure'], l = JSON.parse(r.out).map(x => ({ id: x.databaseId, name: x.name, branch: x.headBranch ?? '', state: x.status === 'completed' ? x.conclusion : x.status, at: Date.parse(x.createdAt) })), seen = new Set(), names = (this.failedIn ??= new Map()); let left = 8;
+      for (const x of l) {
+        const k = `${x.name}|${x.branch}`; if (!bad.includes(x.state) || seen.has(k)) continue; seen.add(k);
+        if (!names.has(x.id) && left-- > 0) { const f = await this.failedNames(gh, x.id); if (f) names.set(x.id, f); } x.failed = names.get(x.id) ?? [];
+      }
+      for (const k of names.keys()) if (!l.some(x => x.id === k)) names.delete(k); this.runs = l; this.runsDown = false;
+    } catch (e) { if (!this.runsDown) console.log(`${iso()} GitHub runs: ${e.message}`); this.runsDown = true; }
+    finally { this.readingRuns = false; }
+  }
+  async failedNames(gh, id) {
+    const j = await gh('run', 'view', String(id), '--json', 'jobs'); if (!j.ok) return null; const out = new Set();
+    for (const x of JSON.parse(j.out).jobs.filter(y => y.conclusion === 'failure').slice(0, 6)) {
+      const r = await gh('api', `repos/{owner}/{repo}/check-runs/${x.databaseId}/annotations`), had = out.size; if (!r.ok) return null;
+      for (const n of JSON.parse(r.out)) { if (n.annotation_level !== 'failure' || /^Process completed with exit code|^\S*Node\.js v\d|^> Task |^\* What went wrong/.test(n.message)) continue; const t = /\.spec\.ts/.test(n.title ?? '') ? n.title.replace(/:\d+:\d+/, '') : `${n.title && !/^\.github$/.test(n.title) ? `${n.title} ` : ''}${n.message}`.replace(/^phone:: ?/, ''); out.add(oneLine(t, 150)); }
+      if (out.size === had) out.add(oneLine(`the job "${x.name}"`, 150));
+    }
+    return [...out].slice(0, 12);
   }
   /** The owner's screenshots in a message: saved beside this account's own, and the message says where. */
   async ownerPics(text, a) {
@@ -414,6 +463,16 @@ export class Runner {
     if (!Array.isArray(p)) return; const s = JSON.stringify(p.filter(x => /^[a-z0-9][a-z0-9-]{1,40}$/.test(x?.id ?? '')).map(x => ({ id: x.id, choice: String(x.choice).slice(0, 8), note: String(x.note ?? '').slice(0, 1000), at: x.at }))); if (s === this.picksText) return;
     const f = path.join(this.cfg.stateDir, 'picks.json'); fs.writeFileSync(`${f}.tmp`, s); fs.renameSync(`${f}.tmp`, f); this.picksText = s;
   }
+  /** What the owner said anywhere (4c2): said.mjs list and pick.mjs list read this file. */
+  keepSaid(l) {
+    if (!Array.isArray(l)) return; const s = JSON.stringify(l.slice(-60)); if (s === this.saidText) return;
+    const f = path.join(this.cfg.stateDir, 'said.json'); fs.writeFileSync(`${f}.tmp`, s); fs.renameSync(`${f}.tmp`, f); this.saidText = s;
+  }
+  /** What the owner told a chat on this PC, passed on by it with said.mjs add. */
+  async sendSaid() {
+    const d = path.join(this.cfg.stateDir, 'said-out'); if (!fs.existsSync(d)) return;
+    for (const f of fs.readdirSync(d).filter(x => x.endsWith('.json')).sort().slice(0, 10)) { const p = path.join(d, f), r = await this.call('POST', '/agent/said', fs.readFileSync(p)); if (r.ok || r.status === 400) fs.unlinkSync(p); }
+  }
   picksAt() { const d = path.join(this.cfg.mainRepo, 'docs/picks'); try { return fs.readdirSync(d).map(f => f + fs.statSync(path.join(d, f)).mtimeMs).join(); } catch { return ''; } }
   /** Other PCs' pushes reach the main checkout by fast-forward only; anything in the way = left alone. */
   async freshen() { if (!this.cfg.mainRepo) return; const g = (...a) => run('git', a, { cwd: this.cfg.mainRepo }); if ((await g('fetch', '-q')).ok) await g('merge', '-q', '--ff-only', '@{u}'); }
@@ -444,7 +503,7 @@ export class Runner {
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
     this.machine = new Machine(this.cfg.host, () => [...this.accounts.values()].filter(a => a.child?.pid).map(a => [a.a.id, a.child.pid])); this.machine.start();
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);
-    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
+    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
     const bye = async () => { this.watch([]); this.machine.stop(); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
     process.on('SIGINT', bye); process.on('SIGTERM', bye);
   }

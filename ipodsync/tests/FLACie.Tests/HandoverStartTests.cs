@@ -18,6 +18,12 @@ public class HandoverStartTests
     [Fact] public void Carrying_on_goes_from_where_the_device_is_now() => Assert.Equal(72_000, Handover.CarryOnAt(60_000, "a", true, On("a"), 1_000, 3_000));
     [Fact] public void An_older_moment_keeps_its_own_second() => Assert.Equal(60_000, Handover.CarryOnAt(60_000, "a", false, On("a"), 1_000, 3_000));
     [Fact] public void Another_song_on_the_device_keeps_the_moments_second() => Assert.Equal(60_000, Handover.CarryOnAt(60_000, "a", true, On("b"), 1_000, 3_000));
+    [Fact] public void The_song_playing_there_is_the_one_that_plays_here()
+    {
+        Assert.Equal(1, Handover.Place(["x", "a", "b"], ["a", "b"], "b"));   // "x" isn't here: "b" is second now, not third
+        Assert.Equal(1, Handover.Place(["a", "x", "b"], ["a", "b"], "x"));   // not here itself: the one after it
+        Assert.Equal(0, Handover.Place(["a", "x"], ["a"], "x")); Assert.Equal(-1, Handover.Place(["x"], [], "x"));
+    }
     [Fact] public void Only_that_device_and_only_while_it_plays()
     {
         Assert.NotNull(Handover.StillPlaying([On("a")], "phone-1"));

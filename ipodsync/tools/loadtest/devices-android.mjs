@@ -12,7 +12,7 @@ import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, t
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5392));
+const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5392 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
 const SHOTS = arg('shots', path.join(here, '..', '..', '..', 'docs', 'screens-devices-2026-11-25'));
 setAdb(arg('adb', ''));
 const PKG = 'app.flacie';
@@ -40,7 +40,7 @@ async function main() {
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
   // 2. FLACie Web, its own data folder
-  const data = path.join(here, '.data-devices'); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+  const data = path.join(here, `.data-devices${Number(process.env.FLACIE_PORT_SHIFT) ? '-' + process.env.FLACIE_PORT_SHIFT : ''}`); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
   const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
     ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off' } });
   kids.push(web);

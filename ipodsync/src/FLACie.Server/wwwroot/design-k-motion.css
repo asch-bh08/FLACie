@@ -57,6 +57,8 @@
 /* "What's this song?" grows out of the middle */
 @keyframes m-grow-in { from { opacity: 0; transform: scale(1.04); } }
 .rec-full { animation: m-grow-in var(--m-page) var(--m-ease) backwards; }
+/* what the search box suggests came all at once (3f7, 22 Dec): it opens downwards out of the box, as the other lists do */
+@media (prefers-reduced-motion: no-preference) { :root:not(.pref-calm) body .sbox-drop { animation: m-pop var(--m-open) var(--m-ease) backwards; transform-origin: 50% 0; } }
 /* a dialog (Admin's explanations) springs up from the middle over a dim that fades in */
 @keyframes m-modal-in { 0% { opacity: 0; transform: translate(-50%, -46%) scale(.94); } 60% { opacity: 1; transform: translate(-50%, -50.6%) scale(1.005); } 100% { opacity: 1; transform: translate(-50%, -50%); } }
 .modal { animation: m-modal-in var(--m-open) var(--m-ease) backwards; }

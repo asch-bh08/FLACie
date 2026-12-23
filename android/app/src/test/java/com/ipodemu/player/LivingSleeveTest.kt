@@ -227,6 +227,9 @@ class LivingSleeveTest {
         assertFalse(RingSeek.isPlayed(1, 80, .5f / 80))
         assertFalse(RingSeek.isPlayed(0, 80, 0f))
         assertTrue(RingSeek.isPlayed(79, 80, 1f))
+        // the bar being played fills from empty to full, then the next one starts (3e8)
+        assertEquals(.5f, RingSeek.filling(80, 0f), .001f); assertEquals(0f, RingSeek.filling(80, .5f / 80), .05f); assertEquals(.92f, RingSeek.filling(80, 1.48f / 80), .05f)
+        assertEquals(50L, RingSeek.lookEveryMs(200, 120_000)); assertEquals(100L, RingSeek.lookEveryMs(80, 3_600_000)); assertEquals(16L, RingSeek.lookEveryMs(200, 5_000))
     }
 
     // ---- one song, one accent (owner, 11 Dec: the bar orange, Now Playing blue for the same song) ---------------------------------

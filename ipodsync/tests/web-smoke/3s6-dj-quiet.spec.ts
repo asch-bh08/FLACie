@@ -29,7 +29,8 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await hold(); await page.getByRole('menuitem', { name: 'Move it to the other side' }).click();
     await expect.poll(async () => (await btn.boundingBox())!.x).toBeLessThan(width / 2);
     await page.reload(); await expect(btn).toBeVisible({ timeout: 20_000 });
-    expect((await btn.boundingBox())!.x).toBeLessThan(width / 2);
+    // (just after a reload the button is drawn a second time: no box for a moment)
+    await expect.poll(async () => (await btn.boundingBox())?.x ?? width).toBeLessThan(width / 2);
     await page.waitForTimeout(1500);
 
     // hidden for the day, and Undo

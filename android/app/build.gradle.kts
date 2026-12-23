@@ -34,7 +34,8 @@ android {
     // tables of an encryption method FLACie never uses (they come with the NAS library): 1.2 MB off every download
     packaging { resources.excludes += "org/bouncycastle/pqc/**" }
     // the phone fit check (3g6) draws the real screens in plain unit tests (Robolectric), so it needs the app's resources there
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    // (a failed test says why in the log, its cause too: GitHub keeps no report)
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showCauses = true } } } }
 }
 // Retro (FLACie's iPods, the desk and the listening scenes: ui/RetroActivity.kt) is FLACie.Retro built for the browser: ipodsync/src/FLACie.RetroWasm,
 // published with the .NET SDK and packaged as assets/retro. Rebuilt only when its sources change. -PskipRetro leaves it out (the Retro screen then stays empty).

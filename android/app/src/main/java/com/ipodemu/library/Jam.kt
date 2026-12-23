@@ -49,7 +49,7 @@ class Jam(private val app: App) {
     private var commandJob: Job? = null
 
     init {
-        app.connect.listeners.add { type, data -> if (type == "SyncPlayGroupUpdate") onGroupUpdate(data) else if (type == "SyncPlayCommand") onCommand(data) }
+        app.connect.listeners.add { type, data -> if (type == "SyncPlayGroupUpdate") onGroupUpdate(data) else if (type == "SyncPlayCommand") onCommand(data) else if (type == "SocketOpen") backInJam() }
     }
 
     // ---- joining ----------------------------------------------------------------------------------------------
@@ -79,6 +79,10 @@ class Jam(private val app: App) {
 
     fun join(g: Group) = scope.launch { try { post("/SyncPlay/Join", JSONObject().put("GroupId", g.id)) } catch (e: Exception) { setStatus(problem(e)) } }
 
+    /** The line to Jellyfin broke and is back: what the group did meanwhile (a pause, another song) was not heard. Joining the group this phone is already in makes
+     *  Jellyfin tell its queue and place again (22 Dec, 3h2; the web's Jam.BackInJam). */
+    private fun backInJam() { groupId?.let { join(Group(it, groupName, people)) } }
+
     fun leave() = scope.launch { try { post("/SyncPlay/Leave", null) } catch (_: Exception) {}; withContext(Dispatchers.Main) { left() } }
 
     private fun left() {
@@ -103,7 +107,9 @@ class Jam(private val app: App) {
                 }
                 "UserJoined" -> d.optString("Data").takeIf { it.isNotBlank() }?.let { n -> people = (people + n).distinct(); toast("$n joined the Jam") }
                 "UserLeft" -> d.optString("Data").takeIf { it.isNotBlank() }?.let { n -> people = people - n; toast("$n left the Jam") }
-                "GroupLeft", "NotInGroup", "GroupDoesNotExist" -> left()
+                "GroupLeft", "NotInGroup" -> left()
+                // it ended while this phone was away, or the invite was old: said, as on the web
+                "GroupDoesNotExist" -> { left(); setStatus("That Jam is over. Start one, or join another.") }
                 "LibraryAccessDenied" -> setStatus("Someone in the Jam can't access these songs in Jellyfin.")
                 "PlayQueue" -> d.optJSONObject("Data")?.let { onPlayQueue(it) }
             }
@@ -173,7 +179,10 @@ class Jam(private val app: App) {
             if (!inJam || playlist.getOrNull(playingIndex)?.playlistItemId != song) return   // (the next song has its own unpause)
             withContext(Dispatchers.Main) {
                 val p = app.player
-                if (playing && p.wantsToPlay) line.look(serverNow(), if (p.isPlaying) p.positionMs else null, p.durationMs)?.let { p.rawSeek(it) }
+                // ahead: the music waits for the group, which is exact; a seek back takes a moment of its own and could land ahead again
+                val ahead = if (playing && p.isPlaying) line.hold(serverNow(), p.positionMs) else null
+                if (ahead != null) { p.pause(); delay(ahead); if (playing) p.resume() }
+                else if (playing && p.wantsToPlay) line.look(serverNow(), if (p.isPlaying) p.positionMs else null, p.durationMs)?.let { p.rawSeek(it) }
             }
         }
     }
@@ -277,6 +286,15 @@ class JamLine(private val groupPosMs: Long, private val whenMs: Long) {
     private var aim = 0L
     fun waitMs(): Long = JamDrift.checkAfterMs(round, tries)
 
+    /** How long to hold the music when the phone is ahead of the group by more than a little, else null (22 Dec, 3h2: a seek aimed ahead for a slow load that
+     *  then loaded at once left the phone 1.5 s ahead, for good). */
+    fun hold(nowMs: Long, actualMs: Long): Long? {
+        val ahead = actualMs - JamDrift.expected(groupPosMs, whenMs, nowMs)
+        if (ahead <= JamDrift.PHONE_TOLERANCE_MS || ahead > MAX_HOLD_MS) return null
+        round = 0; tries = 0; aim = 0
+        return ahead
+    }
+
     /** [actualMs] is where the phone is, null while it is still loading. The place to seek to, or null to leave it. */
     fun look(nowMs: Long, actualMs: Long?, durationMs: Long): Long? {
         if (actualMs == null) { round = 0; return null }   // still loading: looked at again soon
@@ -288,4 +306,6 @@ class JamLine(private val groupPosMs: Long, private val whenMs: Long) {
         val to = group + aim
         return if (durationMs > 0 && to > durationMs - 1500) null else to   // the song is all but over
     }
+
+    private companion object { const val MAX_HOLD_MS = 4_000L }
 }

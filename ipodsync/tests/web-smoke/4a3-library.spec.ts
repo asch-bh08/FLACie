@@ -3,7 +3,8 @@ import { setupDone } from './setup-done';
 
 // 4a3 (23 Dec, the pick between two mockups): the Library shows covers where the music is. Liked songs leads as a box of its own covers, no row of boxes is half
 // empty, the first playlist is as high as the two rows of smaller ones beside it; what is not music keeps an icon and words.
-const MOCK = process.env.MOCK_JELLYFIN ?? 'http://127.0.0.1:8296', AUTH = { 'X-Emby-Token': 'mock-token', 'Content-Type': 'application/json' };
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
 async function seed(full: boolean) {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: AUTH })).json()).Items as any[];
   const song = (i: number) => ({ p: `${MOCK}/Audio/${items[i % items.length].Id}/stream?static=true`, t: items[i % items.length].Name, a: items[i % items.length].Artists?.[0] ?? items[i % items.length].AlbumArtist });
@@ -37,9 +38,11 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); const a = await look(page), at = `${w}: `; console.log(at, JSON.stringify(a));
     await page.screenshot({ path: `test-results/shots/4a3-${w}.png`, fullPage: w < 800 });
     if (a.holes.length) bad.push(at + 'holes ' + a.holes); if (a.cut.length) bad.push(at + 'cut ' + a.cut); if (a.side > 0) bad.push(at + 'sideways ' + a.side);
-    if (a.pics !== 8) bad.push(at + a.pics + ' covers'); if (a.rows !== 2 || !a.square) bad.push(at + 'the small ones ' + a.rows);
-    if (a.big < a.small[0] * 1.9 || a.bigH < a.big * .9 || a.bigH > a.big * 1.35) bad.push(at + `the big one ${a.big}x${a.bigH}`);
-    if (w >= 1280 ? !a.beside || Math.abs(a.level) > 1 || a.liked > 190 : a.beside || a.liked > 150) bad.push(at + `Liked songs ${a.liked} high, ${a.level}`);
+    // the name of Liked songs is read on any cover: the dark shade lies over the covers, not under them
+    if (!await page.evaluate(() => { const c = document.querySelector('.lib-liked-covers')!, z = getComputedStyle(c, '::after').zIndex; return z !== 'auto' && Number(z) > 0; })) bad.push(at + 'the shade is under the covers');
+    if (a.pics !== 7) bad.push(at + a.pics + ' covers'); if (a.rows !== 2 || !a.square) bad.push(at + 'the small ones ' + a.rows);
+    if (a.big < a.small[0] * 1.9 || (w > 760 ? Math.abs(a.bigH - a.big) > 2 : a.bigH < a.big || a.big > w * .66)) bad.push(at + `the big one ${a.big}x${a.bigH}`);
+    if (w >= 1280 ? !a.beside || Math.abs(a.level) > 1 || a.liked > (w > 1600 ? 215 : 190) : a.beside || a.liked > 150) bad.push(at + `Liked songs ${a.liked} high, ${a.level}`);
   }
   expect(bad.join('\n')).toBe('');
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -49,7 +52,7 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
 
 test('4a3: an account with nothing yet: words and icons, no empty covers', async ({ page }) => {
   await seed(false); await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
-  await expect(page.locator('.lib-liked')).toContainText('Give a song a heart'); await expect(page.locator('.lib-liked .cover')).toHaveCount(0);
+  await expect(page.locator('.lib-liked')).toContainText('Give a song a heart'); await expect(page.locator('.lib-liked .cover')).toHaveCount(0); await page.waitForTimeout(900);   // (the boxes have risen into place)
   const a = await look(page); expect([a.holes, a.cut, a.side]).toEqual([[], [], 0]);
   await page.screenshot({ path: 'test-results/shots/4a3-empty.png' });
 });

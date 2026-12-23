@@ -120,7 +120,7 @@
         <span class="lib-tile-text"><b>@name</b><small>@says</small></span></a>;
 
     /// <summary>A playlist on a shelf: four covers in one from four albums on, else the first; someone else's says so.</summary>
-    RenderFragment Shelf(Playlist p, bool shared) => __builder =>
+    RenderFragment Shelf(FLACie.Core.Playlist p, bool shared) => __builder =>
     {
         var art = Session.Resolve(p.Entries.Take(24)).Where(t => t.ArtKey is not null).DistinctBy(t => t.ArtKey).Take(4).Select(t => t.ArtKey).ToList();
         <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)">
@@ -133,7 +133,7 @@
 
     // the covers of the boxes: looked up again only when the library, the hearts, what was played or the playlists changed, not on every render
     (Library, int, string?, int, string?) lookedFor; List<string> liked = []; string? listArt, newArt, mixArt, recentArt, artistArt, albumArt, songArt, genreArt; int newCount, genres;
-    void Look(IReadOnlyList<Playlist> playlists)
+    void Look(IReadOnlyList<FLACie.Core.Playlist> playlists)
     {
         var hist = Session.History; var favs = Session.Favorites;
         var now = (Lib, favs.Count, favs.FirstOrDefault()?.Path + "|" + hist.FirstOrDefault()?.Path, playlists.Count, playlists.FirstOrDefault()?.Id + "|" + playlists.FirstOrDefault()?.Entries.Count);

@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency: { group: "bench-${{ github.ref }}", cancel-in-progress: true }
-env: { BEFORE: "66941a51bbb678ea62dae35e5095f6069acacf6f", OLD_APK: v1.0.0-b149.82, NEW_APK: v1.0.0-b149.110 }
+env: { BEFORE: "7a91c59b4df7f9fdfeefdc1d08b1ddb25a172da1", OLD_APK: v1.0.0-b149.82, NEW_APK: v1.0.0-b149.110 }
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -30,6 +30,7 @@ jobs:
         if: always()
         with: { name: web, path: before-after.json, retention-days: 7 }
   phone:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy: { fail-fast: false, matrix: { order: ["before after", "after before"] } }

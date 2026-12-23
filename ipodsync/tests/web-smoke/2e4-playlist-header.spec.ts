@@ -44,8 +44,9 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     }
     await live(page, url);
     const hero = page.locator('.pl-hero');
-    const art = hero.locator('.pl-mosaic');
-    await expect(art).toBeVisible({ timeout: 20_000 });
+    // on a wide window the four covers lie across the whole top instead of in the square beside the name (4a5, its own spec measures them)
+    const across = w >= 1100;
+    await expect(across ? page.locator('.pg-band') : hero.locator('.pl-mosaic')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1200);
     await page.mouse.move(2, 2);
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
@@ -62,8 +63,8 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
       await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     };
-    await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
-    await expect(hero.locator('.pl-mosaic .cover')).toHaveCount(4);
+    if (!across) await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
+    await expect(page.locator(across ? '.pg-band .cover' : '.pl-hero .pl-mosaic .cover')).toHaveCount(4);
     // More opens inside the window
     await hero.locator('.pb-more > button').click();
     const m = await box('.pb-menu'); expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(w);

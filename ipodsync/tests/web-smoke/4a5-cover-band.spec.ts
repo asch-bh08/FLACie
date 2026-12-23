@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
 // 4a4, 4a5, 4a6 (22 Dec): on a wide window a playlist's covers (an album's one, soft, with the sharp one beside the name) lie across the whole top with
-// a big name, the facts and the buttons on them, and the first song starts no lower than with the compact header (288 px). Narrow windows keep the
+// a big name, the facts and the buttons on them, and the first song starts no lower than with the header without them (304 px: the 192 px cover and 16 under it, 4d3). Narrow windows keep the
 // compact header. The buttons are the wide window's (4d3): Play 80, the others 56; 48 on narrow ones.
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
 const LONG = 'Songs for a Very Long Walk Home Through the City When It Rains and Nobody Else Is Awake';
@@ -35,7 +35,7 @@ test('4a5: the covers across the top on a wide window, the songs no lower, the c
     await page.goto(url); await expect(page.locator('main .tracks .track').first()).toBeVisible({ timeout: 20_000 });
     for (const [w, h] of [[1920, 950], [1440, 900], [1366, 768], [1200, 800]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); const a = await look(page), at = `${url} ${w}`;
-      expect(a.row, `${at}: the first song`).toBeLessThanOrEqual(288);
+      expect(a.row, `${at}: the first song`).toBeLessThanOrEqual(304);
       expect([a.band?.n, a.band?.top, a.band?.right], `${at}: the band`).toEqual([covers, 0, w]);
       expect(a.sharp, `${at}: the sharp cover`).toBe(covers === 1 ? 192 : 0);
       expect([a.under, a.page, a.line], at).toEqual([true, true, 1]); expect(a.h1, at).toBeGreaterThanOrEqual(url.endsWith('b4') ? 50 : 76);

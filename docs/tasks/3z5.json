@@ -54,6 +54,11 @@
    "name": "The timing buttons are away until asked for in More, and the timing is right without them",
    "web": "same spec: opened from More, closed with its cross; nothing of it on the page before",
    "phone": null
+  },
+  {
+   "name": "Asked where the lyrics timing is, the DJ says it and lights the button (More, Lyrics timing)",
+   "web": null,
+   "phone": null
   }
  ]
 }

@@ -354,12 +354,16 @@ public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, Jellyf
         // the stream up to a little past the window, as a file (YouTube won't take ffmpeg's open reads)
         var tmp = Path.Combine(Path.GetTempPath(), "flacie-align-" + Guid.NewGuid().ToString("N") + (l.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? ".mp3" : ".m4a"));
         var need = l.Bytes > 0 && l.DurationSec > 0 ? Math.Min(l.Bytes, (long)(l.Bytes * ((sAt + 5_000) / 1000.0) / l.DurationSec) + 256 * 1024) : (sAt / 1000 + 5) * 40_000;
-        if (!await StreamLinks.Fetch(hf.CreateClient("tapstream"), l, need, tmp, cts.Token)) { File.Delete(tmp); return null; }
-        var st = LosslessAlign.Decode(tmp, null, sAt, 3_000, cts.Token);
-        var fl = LosslessAlign.Decode(url, header, fAt, 8_000, cts.Token);
-        try { await Task.WhenAll(st, fl); }
+        try
+        {
+            if (!await StreamLinks.Fetch(hf.CreateClient("tapstream"), l, need, tmp, cts.Token)) return null;
+            var st = LosslessAlign.Decode(tmp, null, sAt, 3_000, cts.Token);
+            var fl = LosslessAlign.Decode(url, header, fAt, 8_000, cts.Token);
+            await Task.WhenAll(st, fl);
+            return st.Result is { } sa && fl.Result is { } fa ? LosslessAlign.Offset(sa, sAt, fa, fAt) : null;
+        }
+        // also when the stream broke off or took longer than the 20 s: its part of the song stayed behind each time
         finally { try { File.Delete(tmp); } catch (IOException) { } }
-        return st.Result is { } sa && fl.Result is { } fa ? LosslessAlign.Offset(sa, sAt, fa, fAt) : null;
     }
 
     public async Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "", CancellationToken ct = default)

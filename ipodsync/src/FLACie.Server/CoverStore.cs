@@ -55,8 +55,19 @@ public sealed class CoverStore
         return null;
     }
 
+    /// <summary>False for what is surely no picture: nothing at all, or a page or a message (a server starting up, or a proxy before it, can answer 200 with one).</summary>
+    public static bool IsPicture(ReadOnlySpan<byte> b)
+    {
+        if (b.StartsWith("\uFEFF"u8)) b = b[3..];
+        if (b.Length == 0) return false;
+        b = b[..Math.Min(b.Length, 2048)].TrimStart(" \t\r\n"u8);
+        return b.Length == 0 || b[0] != '{' && (b[0] != '<' || b.IndexOf("<svg"u8) >= 0 && b.IndexOf("<html"u8) < 0);
+    }
+
+    /// <summary>Keeps a cover. Throws <see cref="InvalidDataException"/> for what is no picture: a cover is kept for good, and so would the page be.</summary>
     public async Task<string> SaveAsync(string key, string variant, byte[] bytes, string contentType)
     {
+        if (!IsPicture(bytes)) throw new InvalidDataException("not a picture");
         var file = Path.Combine(dir, Name(key) + "." + variant + Ext(contentType));
         var tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         for (var again = false; ; again = true)

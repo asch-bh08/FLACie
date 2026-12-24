@@ -191,13 +191,17 @@ async function main() {
   // 7. Settings > Storage
   await openSettings(); await sleep(2000);
   // Settings keeps its place in the page, so it can open below Storage (new PC, 1 Dec: the search only scrolled down and never found it): to the top first
-  for (let i = 0; i < 8; i++) { drag(500, 700, 500, 1900, 5); await sleep(250); }
+  // to the end of the page, however long it has grown, not a set number of drags: 25 drags stopped in Appearance, short of Storage (24 Dec). The page stands at
+  // its end (or at its top) once two drags in a row changed nothing on the screen
+  const seen = (ui) => (ui ?? []).map((q) => `${label(q)}@${q.cy}`).join('|');
+  for (let i = 0, was = null, still = 0; i < 40 && still < 2; i++) { drag(500, 700, 500, 1900, 5); await sleep(250); const now = seen(dump()); still = now && now === was ? still + 1 : 0; was = now; }
   await sleep(600);
   let cacheLine = null;
-  for (let i = 0; i < 25 && !cacheLine; i++) {
+  for (let i = 0, was = null, still = 0; i < 80 && still < 2 && !cacheLine; i++) {
     ui = dump();
     const c = ui && find(ui, /^Cache/);
     if (c) { cacheLine = ui; break; }
+    const now = seen(ui); still = now && now === was ? still + 1 : 0; was = now;
     // a slow drag, not a fling: on the GPU emulator a 200 ms swipe flung the list straight past the Storage panel (new PC, 1 Dec)
     sh('cmd input swipe 500 1600 500 1000 700'); await sleep(700);
   }

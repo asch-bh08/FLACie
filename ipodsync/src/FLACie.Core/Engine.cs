@@ -102,17 +102,14 @@ public static class Engine
         }
 
         var cands = new List<Cand>(lib.Songs.Count);
-        foreach (var t in lib.Songs)
+        foreach (var (t, key, songKey, artist) in lib.Keyed)   // (the keys come with the songs: asking for them one by one was a third of this)
         {
-            // the song's key and lead artist once each: everything below is asked of every song in the library
-            var key = Matching.MatchKey(t);
             if (inSession.Contains(key) || taste.Disliked(key)) continue;
             if (!o.Explicit && IsExplicit(t.Title, t.Album)) continue;
             // (Home's picks, with nothing playing, keep every version: the rule is about a queue)
             var version = seed is not null && IsOtherVersion(t);
             if (version && !remixes) continue;
-            if (sessionSongs.Count > 0 && sessionSongs.Contains(Matching.SongKey(t))) continue;
-            var artist = Matching.PrimaryArtist(t.Artist);
+            if (sessionSongs.Count > 0 && sessionSongs.Contains(songKey)) continue;
             var scene = seed is null ? 0 : Scene(t.Genre);
             var coSong = 0.0; foreach (var k in lastKeys) coSong = Math.Max(coSong, taste.PlayedTogether(k, key));
             var coArtist = seed is null ? 0 : CoArtist(artist);
@@ -149,7 +146,7 @@ public static class Engine
             cands.Add(new(null, s, artist, score, new(s.Artist, 0.7, love, false, love >= 0.5, 1), true, false, artist == prevArtist && artist.Length > 0));
         }
         // one copy of each song: the best scored (the album copy and a compilation's are one song)
-        cands = cands.OrderByDescending(c => c.Score).DistinctBy(c => c.Track is { } t ? Matching.SongKey(t) : Matching.SongKey(c.New!.Title, c.New.Artist)).ToList();
+        cands = BestFirst(cands).DistinctBy(c => c.Track is { } t ? Matching.SongKey(t) : Matching.SongKey(c.New!.Title, c.New.Artist)).ToList();
 
         // a song tied to what played (its artist, a related artist or song, its genre, a playlist it is played from) before one that only has a similar
         // vibe and is loved: Voodoo People from search was followed by Party In The USA (owner, 12 Nov). Untied ones come in only when too few are tied
@@ -168,9 +165,23 @@ public static class Engine
     /// so a run of songs they like stays together and one they don't know yet only wins when it really is the better match. The known / new share
     /// (NewShare) is a gentle lift for the kind that is behind, not a quota. Nothing is ever left out for its artist.
     /// </summary>
-    static List<Pick> Blend(List<Cand> cands, EngineOptions o, string prevArtist, Track? seed)
+    static List<Pick> Blend(List<Cand> cands, EngineOptions o, string prevArtist, Track? seed) =>
+        Pick(cands, o.Take, o.NewShare, prevArtist).Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();
+
+    /// <summary>The best score first, those with the same score in the order they came (as OrderByDescending, in a fifth of the time: plain numbers are sorted).</summary>
+    internal static List<Cand> BestFirst(List<Cand> cands)
     {
-        return Pick(cands, o.Take, o.NewShare, prevArtist).Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();
+        var score = new double[cands.Count]; var at = new int[cands.Count];
+        for (var i = 0; i < at.Length; i++) { score[i] = -cands[i].Score; at[i] = i; }
+        Array.Sort(score, at);
+        for (var i = 0; i < at.Length;)
+        {
+            var end = i + 1; while (end < at.Length && score[end] == score[i]) end++;
+            if (end - i > 1) Array.Sort(at, i, end - i);
+            i = end;
+        }
+        var sorted = new List<Cand>(at.Length); foreach (var i in at) sorted.Add(cands[i]);
+        return sorted;
     }
 
     /// <summary>[cands] best first. The known and the new songs are looked through apart: within one kind the lift is the same for all, so the first one whose

@@ -64,7 +64,12 @@ public static class HomeBuilder
 
     public static long Slot(DateTime utc, int hours = 1) => (long)(utc - DateTime.UnixEpoch).TotalHours / Math.Max(1, hours);
 
-    static List<T> Shuffled<T>(IEnumerable<T> items, long seed) { var r = new Random((int)(seed % int.MaxValue)); return items.OrderBy(_ => r.Next()).ToList(); }
+    static List<T> Shuffled<T>(IEnumerable<T> items, long seed)
+    {
+        var r = new Random((int)(seed % int.MaxValue)); var all = items.ToArray(); var place = new int[all.Length];
+        for (var i = 0; i < place.Length; i++) place[i] = r.Next();
+        Array.Sort(place, all); return [.. all];
+    }
 
     /// <summary>At most [per] songs from any one artist, keeping order.</summary>
     static List<Track> Spread(IEnumerable<Track> tracks, int per, int take) => Spread(tracks, t => t.Artist, t => t.Album, take, per);

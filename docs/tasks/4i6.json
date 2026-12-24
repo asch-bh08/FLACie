@@ -3,27 +3,27 @@
   {
    "name": "The square is four squares: the heart, Play and two of the liked songs' covers, on every width",
    "web": "4e0 spec at 390, 320, 820, 1440 and 2560: heart and Play the same size side by side, covers under them; seen at five sizes, dark and light",
-   "phone": null
+   "phone": "walk liked-page on the emulator: seen at 412, 320, 720 dp and on its side"
   },
   {
    "name": "Play is as easy to hit as before, the whole square plays",
    "web": "4e9 spec: a press on the far corner of the square plays, the next pauses; Play itself is 57 to 93 px",
-   "phone": null
+   "phone": "walk liked-page on the emulator: a tap on a cover square plays, Play says Pause, a second tap pauses; Play is 48 to 72 dp"
   },
   {
    "name": "Before and after pictures",
    "web": "change.mjs 4i6 web liked-phone and liked-desktop, before and after",
-   "phone": null
+   "phone": "change.mjs 4i6 phone liked and liked-on-its-side, before and after"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4e9 spec: seven sizes from 320 to 1920, on its side and with big text; 320 px seen",
-   "phone": null
+   "phone": "walk liked-page on the emulator: 320 dp with text 1.3, 720 dp, on its side: name, Play, Shuffle and More whole"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at 390, 320 and 1440 px, and the light theme",
-   "phone": null
+   "phone": "looked at 412, 320 and 720 dp, on its side and scrolled"
   }
  ]
 }

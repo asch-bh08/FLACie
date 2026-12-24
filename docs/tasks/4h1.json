@@ -1,0 +1,59 @@
+{
+ "parts": [
+  {
+   "name": "Test one page, size check, picture of a page at a size, two versions against each other, phone walk: one button each",
+   "web": "squad/hub/test/tools.test.mjs, squad/board/test/tools.test.mjs: the same six on both sides; seen at 320, 390 and 1440",
+   "phone": "squad/hub/test/tools.test.mjs, squad/board/test/tools.test.mjs: the same six on both sides; seen at 320, 390 and 1440"
+  },
+  {
+   "name": "A fixed list on the Hub and on the PC, choices only from lists, no box for commands",
+   "web": "both tests: a tool not on the list and 10 wrong choices refused, nothing sent",
+   "phone": "both tests: a tool not on the list and 10 wrong choices refused, nothing sent"
+  },
+  {
+   "name": "Only the signed-in owner with Tailscale; signed out, public side or another site: refused",
+   "web": "squad/hub/test/tools.test.mjs, through the server",
+   "phone": "squad/hub/test/tools.test.mjs, through the server"
+  },
+  {
+   "name": "One run at a time per tool, a time limit, progress, a way to stop, and the result with its picture",
+   "web": "squad/board/test/tools.test.mjs really starts, passes, fails and stops a stand-in script; squad/hub/test/tools.test.mjs: time limit, progress, picture",
+   "phone": "squad/board/test/tools.test.mjs really starts, passes, fails and stops a stand-in script; squad/hub/test/tools.test.mjs: time limit, progress, picture"
+  },
+  {
+   "name": "Website and beta: ready or not and what stands in the way, no button that releases",
+   "web": "squad/hub/test/tools.test.mjs: red, unfinished, too old, a silent PC; the page can only start and stop",
+   "phone": "squad/hub/test/tools.test.mjs: red, unfinished, too old, a silent PC; the page can only start and stop"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "both tests: PC off, in use, no emulator, refused, no answer",
+   "phone": "both tests: PC off, in use, no emulator, refused, no answer"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "seen at 320, 390 and 1440, nothing sideways",
+   "phone": "seen at 320, 390 and 1440, nothing sideways"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

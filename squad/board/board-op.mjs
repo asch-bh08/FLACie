@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { toolOp } from './tools.mjs';
 import { BRANCH, HERE, ID, REPO, Refused, clean, gitIn, run, sleep, stdin, withLock } from './lib.mjs';
 
 const git = gitIn(REPO), HANDOFF = path.resolve(process.env.SQUAD_HANDOFF || 'C:/FLACie-handoff');
@@ -109,6 +110,7 @@ function saveEdit(change) {
 }
 
 export async function boardOp(o) {
+  if (o?.op === 'tool') return toolOp(o); // the Hub's Tools room (4h1): a fixed list, see tools.mjs
   const op = o?.op, state = { op };
   if (!['add', 'edit', 'drop', 'reorder', 'done'].includes(op)) throw new Refused('op must be add, edit, drop, reorder or done');
   if (op !== 'add') { if (typeof o.id !== 'string' || !ID.test(o.id)) throw new Refused('bad id'); state.id = o.id; }

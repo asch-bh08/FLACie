@@ -35,7 +35,7 @@ export class Squad {
     for (const k of ['accounts', 'hosts']) this.d[k] = dict(this.d[k]);
     this.d.queue ??= []; // what was said to an account and is not in its chat yet
     this.onChange = () => {};
-    this.onAnswer = () => {}; this.onNote = () => {}; this.onSay = () => {}; // results that belong to Jarvis and the notes
+    this.onAnswer = () => {}; this.onNote = () => {}; this.onSay = () => {}; this.onTool = () => {}; // results that belong to Jarvis and the notes
   }
 
   // ---------- small helpers
@@ -165,6 +165,7 @@ export class Squad {
     if (i < 0) return;
     const { c } = d.commands[i], ok = r.ok === true, a = d.accounts[c.account];
     if (c.type === 'ask') { d.commands.splice(i, 1); this.changed(); return this.onAnswer(c.id, ok, typeof r.out === 'string' ? r.out.slice(0, 4000) : ''); }
+    if (c.type === 'board' && c.op === 'tool') { d.commands.splice(i, 1); this.changed(); return this.onTool(c.id, ok, typeof r.out === 'string' ? r.out.slice(0, 1000) : ''); }
     let out = line(typeof r.out === 'string' ? r.out : '', 500);
     try { const j = JSON.parse(out); out = line(j.error ?? '', 300); } catch { /* plain words already */ }
     d.commands.splice(i, 1);
@@ -206,6 +207,7 @@ export class Squad {
       if (h) { Object.assign(h, { status: 'waiting', to: null, cmd: null }); d.commands = d.commands.filter((x) => x.after !== p.c.id); }
       if (p.c.type === 'note') this.onNote(p.c.id, false, 'The PC was offline.');
       if (p.c.type === 'ask') this.onAnswer(p.c.id, false, '');
+      if (p.c.op === 'tool') { this.onTool(p.c.id, false, JSON.stringify({ error: 'The PC was offline.' })); continue; }
       if (p.c.type === 'stop' && d.accounts[p.c.account]?.host === p.c.host) d.accounts[p.c.account].stopWanted = false;
       this.say('problem', `${{ board: 'A change to the list', note: 'A note', ask: 'A question' }[p.c.type] ?? `"${p.c.type}"`} was dropped: the PC was offline for an hour.`, p.c.account ?? p.c.forAccount ?? null);
     }

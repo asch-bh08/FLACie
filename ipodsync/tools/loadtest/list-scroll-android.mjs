@@ -56,8 +56,8 @@ async function there(re, what, lo, hi, swipe = false) {
 }
 async function open(page) {
   for (let i = 0; i < 2; i++) { tapNode(await there(/^Library$/, 'the tab Library', 2000)); await sleep(1500); }
-  tapNode(await there(new RegExp(`^${{ songs: 'Songs', albums: 'Albums', artists: 'Artists', playlist: 'Playlists' }[page]}$`), `the ${page} tile`, 300, 2050, true)); await sleep(3000);
-  if (page === 'playlist') { tapNode(await there(/^Long\b/, 'the long playlist', 300, 2050, true)); await sleep(3000); }
+  // (the playlists stand on the Library page itself)
+  tapNode(await there(page === 'playlist' ? /^Long\b/ : new RegExp(`^${{ songs: 'Songs', albums: 'Albums', artists: 'Artists' }[page]}$`), `the ${page} tile`, 300, 2050, true)); await sleep(3000);
   // past the page's own top, and its first fling (which makes the code warm) not counted
   sh('input swipe 540 1700 540 600 180; sleep 0.7; input swipe 540 1700 540 600 180; sleep 2'); await there(ROW[page].re, `a row of ${page}`, 500, 1900);
 }

@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 9.0.x }
       # the machines also have .NET 10, whose compiler refuses code that 9 (what FLACie ships with) accepts
       - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
@@ -72,7 +72,7 @@ jobs:
     defaults: { run: { working-directory: ipodsync/tests/web-smoke } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 9.0.x }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: ipodsync/tests/web-smoke/package-lock.json }

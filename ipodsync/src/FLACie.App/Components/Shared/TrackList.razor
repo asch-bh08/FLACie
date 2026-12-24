@@ -56,7 +56,7 @@
         @if (openVersions.Contains(t.Path)) { @VersionRows(t) }
     }
     @* the rows not drawn yet keep their height, so the scroll bar and a place scrolled back to are right *@
-    @if (Drawn < Tracks.Count) { <li class="t-rest" aria-hidden="true" @key="@("rest" + shown)" @ref="restEl" style="height: calc(@(Tracks.Count - Drawn) * var(--row, 60px))"></li> }
+    @if (Drawn < End) { <li class="t-rest" aria-hidden="true" @key="@("rest" + shown)" @ref="restEl" style="height: calc(@(End - Drawn) * var(--row, 60px))"></li> }
     @if (Waiting is { Count: > 0 }) { foreach (var w in Waiting.Where(w => w.Before >= Tracks.Count)) { @WaitingRow(w) } }
 </ol>
 @if (selecting)
@@ -82,14 +82,15 @@
     bool plusMenu;
     // a long list is drawn as far as it is scrolled (3y8, 22 Dec: a genre or playlist of thousands of songs was drawn whole, on the server too, again at every change)
     const int Whole = 120, Step = 60; int shown = Step, watched; string? shownFor; ElementReference restEl; DotNetObjectReference<TrackList>? self;
-    int Drawn => Tracks.Count <= Whole ? Tracks.Count : Math.Min(Tracks.Count, shown);
+    int End => Rows is { } r ? Math.Min(r, Tracks.Count) : Tracks.Count;
+    int Drawn => End <= Whole ? End : Math.Min(End, shown);
     protected override void OnParametersSet() { base.OnParametersSet(); if (shownFor != PlayContext) { shownFor = PlayContext; shown = Step; watched = 0; } }
     /// <summary>The end of what is drawn is near: [rows] more are needed to fill the screen (all of them when the scroll bar was pulled to the end).</summary>
-    [JSInvokable] public Task More(int rows) => InvokeAsync(() => { if (Drawn >= Tracks.Count) return; shown += Math.Max(Step, rows); StateHasChanged(); });
+    [JSInvokable] public Task More(int rows) => InvokeAsync(() => { if (Drawn >= End) return; shown += Math.Max(Step, rows); StateHasChanged(); });
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
-        if (Drawn >= Tracks.Count || watched == shown) return;
+        if (Drawn >= End || watched == shown) return;
         watched = shown; self ??= DotNetObjectReference.Create(this);
         try { await Js.InvokeVoidAsync("flacie.restOfList", restEl, self); } catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException) { }
     }
@@ -119,6 +120,8 @@
         @if (w.Failed && OnRetry is not null) { <button class="btn" @onclick="() => OnRetry(w)">Try again</button> }
         @if (!w.Failed && w.Status == "Not downloaded yet" && OnFetch is not null) { <button class="btn" @onclick="() => OnFetch(w)" aria-label="@("Download " + w.Title)">Download</button> }
     </li>;
+    /// <summary>Show only the first so many rows (the page has its own Show more, <see cref="ListSteps"/>); a press on one still plays the whole list from there.</summary>
+    [Parameter] public int? Rows { get; set; }
     [Parameter] public bool Numbered { get; set; }
     /// <summary>Side of the small cover in a row, in pixels.</summary>
     [Parameter] public int ThumbSize { get; set; } = 44;

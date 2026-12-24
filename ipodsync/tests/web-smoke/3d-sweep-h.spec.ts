@@ -84,7 +84,7 @@ test('S11: left during the song over an ad break, Carry on on Home is the statio
   await page.goto('about:blank'); await page.waitForTimeout(800);
   await page.goto('/');
   const mid = page.locator('.htri-mid');
-  await expect(mid.locator('.htri-title')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(':is(.htri-name h2, .htri-mid .htri-title):visible')).toBeVisible({ timeout: 20_000 });
   await expect(mid.locator('.htri-title')).toContainText('Lab Break UK');
   await expect(mid.locator('.htri-title')).not.toContainText(song);
   await mid.screenshot({ path: SHOTS + '/s11-carry-on-station.png' });

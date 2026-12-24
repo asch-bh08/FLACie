@@ -50,6 +50,8 @@ else
         var lists = pItems.Count > 0 && (tab == "lists" || qItems.Count == 0);
         var dialItems = lists ? pItems : qItems; listsShown = lists; dialMany = dialItems.Count > 1;
         <section class="home-tri @(wholeList ? "whole" : "")" aria-label="Pick something to play">
+            @* a narrow window: the same greeting, small, in one line over the half circle (4i5) *@
+            @Hello("small")
             <div class="htri-col htri-dial" @onpointerdown="SwipeStart" @onpointerup="SwipeEnd">
                 <div class="htri-tabs" role="tablist" aria-label="Show">
                     <button type="button" role="tab" class="@(lists ? "on" : "")" aria-selected="@(lists ? "true" : "false")" disabled="@(pItems.Count == 0)" @onclick='() => Tab("lists")'>Playlists</button>
@@ -63,12 +65,12 @@ else
                         <OrbitDial @ref="dial" Picks="@(lists ? [] : qItems)" Lists="@(lists ? pItems : [])" Text="false" Centre="Middle(dialItems.Count == 0)" CentreStation="@(MiddleTrack() is { } mt ? LiveRadio.NameOf(Shown(mt)) : null)" Playing="@(MiddleTrack() is not null && Player.Playing)" OnItem="DialItem" OnChosen="Chosen" />
                     </div>
                 }
-                @* wide windows (4e8): what to do with the picked one stands under the half circle, and its column is its name and songs *@
+                @* wide windows (4e8, 4i5): what the picked one is and what to do with it stand under the half circle, and its column is its songs *@
                 @UnderDial(qItems, pItems)
             </div>
             <section class="htri-col htri-mid" aria-label="Picked">
-                @* wide windows (4h5): the top right greets and says how the week went; the picked one starts under it. Which greeting is the browser's own clock's (flacie.js: data-day) *@
-                <div class="htri-hello" data-testid="home-hello"><p class="htri-hi"><span class="hi-m">Good <i>morning</i></span><span class="hi-a">Good <i>afternoon</i></span><span class="hi-e">Good <i>evening</i></span>@(Session.Kind != "nas" && Session.DisplayName is { Length: > 0 and <= 16 } who ? ", " + who : "")</p><small>@WeekLine()</small></div>
+                @* wide windows (4h5): the top right greets and says how the week went; the songs start under it. Which greeting is the browser's own clock's (flacie.js: data-day) *@
+                @Hello("")
                 @MidView(qItems, pItems)
             </section>
             <section class="htri-col htri-grid" aria-label="Random picks">
@@ -566,8 +568,15 @@ else
     RenderFragment? UnderDial(List<Orbit.Item> qItems, List<Orbit.Item> pItems)
     {
         var nowT = Player.Current ?? LastPlayed; var m = sel ?? (nowT is null ? dialSel ?? grid.FirstOrDefault() : null);
-        return m is not null ? SelUnder(m, (listsShown ? pItems : qItems).Count > 1) : nowT is not null ? NowUnder(nowT) : null;
+        var name = m is not null ? UnderName(m.Title, m.Kind, SubOf(m, SongsOf(m))) : nowT is not null ? UnderName(Lib.DisplayTitle(Shown(nowT)), NowKind, NowLine(nowT)) : null;
+        var acts = m is not null ? SelUnder(m, (listsShown ? pItems : qItems).Count > 1) : nowT is not null ? NowUnder(nowT) : null;
+        return b => { b.AddContent(0, name); b.AddContent(1, acts); };
     }
+    /// <summary>What is chosen, over its buttons, as on the phone (4i5).</summary>
+    RenderFragment UnderName(string title, string kind, string sub) => @<div class="htri-name"><h2>@title</h2><small><span class="htri-kind">@kind</span>@(sub.Length > 0 ? " · " + sub : "")</small></div>;
+    RenderFragment Hello(string size) => @<div class="htri-hello @size" data-testid="@(size.Length > 0 ? "home-hello-small" : "home-hello")"><p class="htri-hi"><span class="hi-m">Good <i>morning</i></span><span class="hi-a">Good <i>afternoon</i></span><span class="hi-e">Good <i>evening</i></span>@(Session.Kind != "nas" && Session.DisplayName is { Length: > 0 and <= 16 } who ? ", " + who : "")</p><small>@WeekLine()</small></div>;
+    string NowKind => Player.Playing ? "Playing now" : Player.Current is not null ? "Paused" : "Played last";
+    static string SubOf(Sel m, IReadOnlyList<Track> songs) => songs.Count > 0 && m.Sub == $"{songs.Count} songs" ? "" : m.Sub;
     RenderFragment SelUnder(Sel m, bool canSpin) => @<div class="htri-acts under" role="group" aria-label="@("Buttons for " + m.Title)">
         @{ var songs = SongsOf(m); var none = songs.Count == 0; }
         <button type="button" class="ocap-act htri-shuf" data-np @onclick="m.Shuffle" title="Shuffle" disabled="@none"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>

@@ -21,9 +21,9 @@ async function open(page: Page) {
   await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.goto('/'); await setupDone(page);
-  await expect(page.locator('.htri-title')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(':is(.htri-name h2, .htri-mid .htri-title):visible')).toBeVisible({ timeout: 20_000 });
 }
-const WORDS = '.htri-title, .htri-sel-text small, .htri-kind, .htri-list-head, .htri-all, .htri-tabs button:not(:disabled), .htri-grid-head h2, .htri-grid-head button, .htri-tile-title, .htri-tile-line, .htri-mid .track-title, .htri-mid .track-sub';
+const WORDS = '.htri-title, .htri-name h2, .htri-name small, .htri-sel-text small, .htri-kind, .htri-list-head, .htri-all, .htri-tabs button:not(:disabled), .htri-grid-head h2, .htri-grid-head button, .htri-tile-title, .htri-tile-line, .htri-mid .track-title, .htri-mid .track-sub';
 /** What each piece of text stands on, as painted: a picture of the page without its words, and the worst contrast of each. */
 async function contrast(page: Page) {
   const texts = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => (e as HTMLElement).offsetParent && e.getBoundingClientRect().bottom < innerHeight - 90).map((e) => {
@@ -72,7 +72,7 @@ test('very long names keep inside their column, every size', async ({ page }) =>
       const m = await page.evaluate(() => {
         const b = (e: Element) => e.getBoundingClientRect(), mid = b(document.querySelector('.htri-mid')!), rows = [...document.querySelectorAll('.htri-mid li.track')].filter((e) => (e as HTMLElement).offsetParent);
         const last = rows.length ? b(rows.at(-1)!).bottom : 0, tri = b(document.querySelector('.home-tri')!), next = document.querySelector('.home-hero ~ .shelf');
-        return { side: document.documentElement.scrollWidth - innerWidth, title: b(document.querySelector('.htri-title')!).right - mid.right, rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
+        return { side: document.documentElement.scrollWidth - innerWidth, title: Math.max(b(document.querySelector('.htri-title')!).right - mid.right, ...[...document.querySelectorAll('.htri-name h2')].filter((e) => (e as HTMLElement).offsetParent).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const d = b(document.querySelector('.htri-dial')!), a = b(document.querySelector('.htri-dial > .htri-acts')!); return Math.max(r.getBoundingClientRect().right - d.right, d.left - r.getBoundingClientRect().left, r.getBoundingClientRect().bottom - a.top); })), rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
       });
       if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || Math.round(m.foot) > 20)   /* (4i0: the last song's words end on the line, its row hangs under it) */ bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
       if (w === 1280 || w === 1440 || w === 320) await page.screenshot({ path: `test-results/shots/4a1-long-${name.slice(0, 5).trim()}-${w}.png` });

@@ -33,7 +33,7 @@ const cuts = (page: Page) => page.evaluate(() => {
     const h = e as HTMLElement; if (!h.offsetParent) continue;
     if (getComputedStyle(h).textOverflow === 'ellipsis') out.push('ellipsis ' + h.className);
   }
-  for (const e of document.querySelectorAll('.htri-tile :is(.htri-tile-kind, .htri-tile-title, .htri-tile-sub), .htri-mid :is(.htri-kind, .htri-title)')) {
+  for (const e of document.querySelectorAll('.htri-tile :is(.htri-tile-kind, .htri-tile-title, .htri-tile-sub), .htri-mid :is(.htri-kind, .htri-title), .htri-name :is(h2, small)')) {
     const h = e as HTMLElement; if (h.offsetParent && h.scrollWidth > h.clientWidth + 1) out.push('overflow ' + h.className + ' ' + h.textContent);
   }
   return out;

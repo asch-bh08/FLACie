@@ -162,7 +162,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
-                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy { signalMeter.failed(); handler.post { refreshSignal() } }),
+                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }) { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
         .setLoadControl(StreamSupport.loadControl())
         .setAudioAttributes(
@@ -1130,7 +1130,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (state == Player.STATE_BUFFERING && lastState == Player.STATE_READY && exo.playWhenReady && !seeking && exo.currentPosition > 1000) registerStall()
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
                 // gave up at the sixth)
-                if (state == Player.STATE_READY) { seeking = false; retries = 0 }
+                if (state == Player.STATE_READY) { seeking = false; retries = 0; stalledAt = -1L; handler.removeCallbacks(awayCheck) }
                 liveState(state)
                 logEnd(state)
                 watchStart(state)
@@ -1205,6 +1205,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // stopped: the song pauses and carries on, it never jumps ahead or moves to the next song. Only a server that says the song is not there
                 // (or many minutes of nothing) gives up, and says so. A pause pressed meanwhile is kept (prepare only; Play stays as the person left it).
                 val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
+                if (ServerAway.says(error, code)) serverAwayAt = android.os.SystemClock.elapsedRealtime()
                 val wait = NetPatience.playerRetryDelayMs(retries, NetPatience.hopeless(code))
                 Diag.add("error", "\"${current?.title}\" ${error.errorCodeName}${if (code > 0) " http $code" else ""} try $retries${if (wait == null) ", gave up" else ""} ${current?.path?.substringBefore("/Audio/")}")
                 if (wait == null) {
@@ -2273,6 +2274,20 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         Diag.add("stall", "#${stalls.size} in 2 min at ${exo.currentPosition / 1000}s of \"${current?.title}\" (${exo.totalBufferedDuration}ms buffered)")
         refreshSignal(); checkMidSwap(stalled = true)
         handler.removeCallbacks(dryCheck); handler.postDelayed(dryCheck, 2_000L)
+        stalledAt = android.os.SystemClock.elapsedRealtime(); handler.removeCallbacks(awayCheck); handler.postDelayed(awayCheck, ServerAway.HOLD_MS)
+    }
+
+    // the server restarts under a playing song (4j6): after ten silent seconds it is paused where it is, so it does not start by itself later ([ServerAway])
+    private var stalledAt = -1L
+    @Volatile private var serverAwayAt = -1L
+    private val awayCheck = object : Runnable {
+        override fun run() {
+            if (stalledAt < 0 || !exo.playWhenReady) { stalledAt = -1L; return }
+            if (!ServerAway.hold(stalledAt, serverAwayAt, android.os.SystemClock.elapsedRealtime(), liveNow, exo.playWhenReady)) { handler.postDelayed(this, 1_000L); return }
+            stalledAt = -1L; exo.pause()
+            Diag.add("stall", "the server is away: \"${current?.title}\" waits, paused")
+            App.of(ctx).ui.say(ServerAway.SAYS, warn = true)
+        }
     }
 
     /** A streamed song (playing or next) is still coming in: the download queue (songs kept offline) holds back meanwhile, so the two don't share a

@@ -55,23 +55,26 @@ class App : Application() {
         Boot.mark("Application.onCreate start")
         prefs = Prefs(this)
         // the files of last time are read on other threads while the player and the rest are made here; each is waited for where it is first needed (4i2)
-        val lastHome = Ahead { Boot.span("ahead: home snapshot") { com.ipodemu.library.HomeSnapshot.read(File(filesDir, "home.json")) } }
         val lastData = Ahead { Boot.span("ahead: user data") { com.ipodemu.library.UserData(this) } }
         com.ipodemu.player.Looks.off = prefs.oldLooks.filter { com.ipodemu.player.Looks.known(it) }.toSet()
-        // the old cover folder (covers changed in Jellyfin showed stale): covers are fetched again, into a new one; deleted off the main thread
-        bg.launch { File(filesDir, "art").deleteRecursively() }
         art = ArtCache(File(filesDir, "art2"))
         // row thumbnails: a 44 dp row is 66 px at 240 dpi, so 80 px (1/4 of the 320 px file) is plenty and decodes in about half the time
         art.thumbSample = if (resources.displayMetrics.density <= 1.6f) 4 else 3
         // Jellyfin row covers are 240 px files: half size is sharp on ordinary screens, full size on dense ones
         art.jfThumbSample = if (resources.displayMetrics.density <= 2.0f) 2 else 1
+        // (the covers a person chose: the first ones are read before MbService is there)
+        art.pins = com.ipodemu.library.mb.CoverPins(File(filesDir, "art-pins"))
+        // the first screen's songs and covers come from this small file and the cover cache, not from the whole saved library
+        val lastHome = Ahead { Boot.span("ahead: home snapshot") {
+            com.ipodemu.library.HomeSnapshot.read(File(filesDir, "home.json"))?.also { art.warm(com.ipodemu.library.HomeSnapshot.coverKeys(it)) }
+        } }
+        // the old cover folder (covers changed in Jellyfin showed stale): covers are fetched again, into a new one; deleted off the main thread
+        bg.launch { File(filesDir, "art").deleteRecursively() }
         art.start()
         com.ipodemu.library.JellyfinNet.startLogging()
         library = Boot.span("Library()") { Library(this, art) }
         player = Boot.span("PlayerController()") { PlayerController(this, prefs) }
-        // the first screen's songs and covers come from this small file and the cover cache, not from the whole saved library
         homeSnapshot = Boot.span("home snapshot read") { lastHome.get() }
-        homeSnapshot?.let { art.warm(com.ipodemu.library.HomeSnapshot.coverKeys(it)) }
         ui = UiState(prefs)
         // the player asks the offline library which songs are on the phone while it rebuilds the queue: it must exist first
         offline = com.ipodemu.library.offline.OfflineManager(this, prefs)

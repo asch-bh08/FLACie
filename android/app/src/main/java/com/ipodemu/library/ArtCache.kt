@@ -473,19 +473,29 @@ class ArtCache(private val dir: File) {
     }
 
     /**
-     * The first screens' covers, asked for before the first frame does: each one is brought from disk into memory (decoded on the bounded decoder) or, when the disk
-     * lacks it, fetched as work for rows on screen. A row that is composed meanwhile finds it in memory or shares the same request.
+     * The first screens' covers, asked for before the first frame does: each one is brought from disk into memory or, when the disk lacks it, fetched as work for rows
+     * on screen. A row that is composed meanwhile finds it in memory or shares the same request.
+     * Straight off the disk, a few threads taking them in turn ([InTurn]): each used to wait for the whole list of saved covers to be read (thousands of lines), and the
+     * first frame with them (4i2, 24 Dec). Whether the server has newer ones is looked at once the app is open.
      */
     fun warm(keys: List<Pair<String, Boolean>>, fetchFirst: Int = WARM_FETCH) {
-        keys.forEachIndexed { i, (k, thumb) ->
-            if (peek(k, thumb) != null) return@forEachIndexed
-            // a picture the disk has is decoded into memory for all of them; one it lacks is asked of the server only for the first few (what the first frame shows): the rows ask for
-            // the rest themselves as they are drawn, and an empty cover cache must not cost the server 48 requests for pictures nobody looks at
-            if (i >= fetchFirst && !has(k)) return@forEachIndexed
-            // the first frame is held for the ones on disk (never for a fetch)
-            val onDisk = has(k)
-            if (onDisk) firstFrame.began()
-            ioScope.launch { try { load(k, thumb, false, Priority.VISIBLE) } catch (_: Exception) {} finally { if (onDisk) firstFrame.ended() } }
+        if (keys.isEmpty()) return
+        // the first frame is held for the ones it shows itself, never for a fetch
+        val turn = InTurn(keys.size, WARM_HOLD, onHold = firstFrame::began, onRelease = firstFrame::ended)
+        repeat(minOf(WARM_THREADS, keys.size)) {
+            val hold = turn.join()
+            Thread({
+                hold.run { i ->
+                    val (k, thumb) = keys[i]
+                    // one the disk lacks is asked of the server only for the first few (what the first frame shows): the rows ask for the rest themselves as they are drawn,
+                    // and an empty cover cache must not cost the server 48 requests for pictures nobody looks at
+                    if (decodeDisk(k, thumb) == null && (i < fetchFirst || has(k))) ioScope.launch { try { load(k, thumb, false, Priority.VISIBLE) } catch (_: Exception) {} }
+                }
+            }, "art-first").apply { isDaemon = true }.start()
+        }
+        ioScope.launch {
+            delay(WARM_LOOK_MS)
+            for ((k, _) in keys) if (isJf(k) && has(k)) try { ensureJfRetrying(k, false, Priority.BACKGROUND, BACKGROUND_ATTEMPTS) } catch (c: CancellationException) { throw c } catch (_: Exception) {}
         }
     }
 
@@ -509,5 +519,7 @@ class ArtCache(private val dir: File) {
         const val BACKGROUND_ATTEMPTS = 3; const val BACKGROUND_REST_MS = 30_000L
         /** How many of the first screens' covers [warm] fetches from the server when the disk lacks them. */
         const val WARM_FETCH = 12
+        /** How many of them the first frame waits for, how many threads read them, and when they are checked against the server's. */
+        const val WARM_HOLD = 16; const val WARM_THREADS = 3; const val WARM_LOOK_MS = 4_000L
     }
 }

@@ -14,3 +14,29 @@ class FirstFrameGate(private val startMs: Long, private val capMs: Long = CAP_MS
 
     companion object { const val CAP_MS = 400L; const val SYNC_MS = 3_000L }
 }
+
+/**
+ * [size] pieces of work done in order by a few threads that each take the next one. Every thread that joins holds something back ([onHold]) and lets it go ([onRelease],
+ * once) when it is past the first [held] pieces: with all of them past, those are done, while the rest goes on (4i2).
+ */
+class InTurn(private val size: Int, private val held: Int, private val onHold: () -> Unit, private val onRelease: () -> Unit) {
+    private val next = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Called before the thread starts, so nothing slips through before it does. */
+    fun join(): Turn { onHold(); return Turn() }
+
+    inner class Turn {
+        fun run(work: (Int) -> Unit) {
+            var holding = true
+            fun release() { if (holding) { holding = false; onRelease() } }
+            try {
+                while (true) {
+                    val i = next.getAndIncrement()
+                    if (i >= held) release()
+                    if (i >= size) return
+                    try { work(i) } catch (_: Exception) { }
+                }
+            } finally { release() }
+        }
+    }
+}

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4i6** [DONE: by a2, 095c1f471, on the shared branch; next web deploy and beta 112] (owner, 24 Dec ~13:23): So: Liked songs page: a heart in a round glass mark in the middle of its four covers, Play beside the cover where there is room and on the cover only on a phone or when space is short, the two never in each other's way; five mockups to pick from, web and phone (builds on 4i3)
 - [x] **4i1** [DONE: by a2, Add to playlist is the third big button of the song menu, web and phone; the last song's menu can be pressed whole again] (owner, 24 Dec ~11:44): So: The song menu, web and phone: Add to playlist also becomes one of the large actions at its top; the rest stays as it is (follows 4h8)
 - [x] **4i3** [DONE: by a2, Liked songs shows four covers of its songs with a heart mark, web and phone; how heart and Play sit is the new pick 4i6] (owner, 24 Dec ~11:42): So: Liked songs, web and phone: its cover shows real covers of the liked songs instead of only a heart, and the heart gets its own place at the top, as the play button has (follows 4e1 and 4h7)
 - [x] **4h7** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:45): So: Liked songs, web and phone: its top gets the same new buttons as playlists and albums (the cover plays and pauses, the new Shuffle and options)

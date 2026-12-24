@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4j4** (owner, 24 Dec ~19:50): So: Now Playing, web and phone: the breathing cover is the real big cover itself, moving softly with the music. No cover is ever shown in, behind or above a graph or visualizer, at any size; the graphs take that room. The switch (4j0, at the bottom of the visualizer list) turns the big cover's breathing on or off, on by default. Replaces 4j2
 - [ ] **4j3** (owner, 24 Dec ~19:46): So: Now Playing, web and phone: the small Jellyfin logo takes the page's theme colour instead of its own blue and purple, and the little wave sign in front of FLAC in the quality label goes; readable on every colour
 - [ ] **4j2** (owner, 24 Dec ~19:46): So: Now Playing, visualizer open: where the song's big cover already stands beside the graph (web on a wide window, an opened fold, a tablet), no second small breathing cover above the graph; the graph takes that room. On a narrow phone, where the big cover is not on screen, the switch decides as now (follows 4i8, 4j0)
 - [ ] **4j1** (owner, 24 Dec ~19:42): So: BUG, phone Home: the floating DJ button lies over the Play button beside Mixes for you; the two must never overlap at any scroll place or size, web checked too

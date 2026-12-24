@@ -53,7 +53,9 @@ const toSong = async () => { for (let i = 0; i < 6 && /^Shuffle/.test(await at()
 const home = async () => { for (let i = 0; i < 7; i++) { const r = await rows(); if (r.some((x) => /^Extras/.test(x)) && r.some((x) => /^Settings/.test(x))) return; await press('Escape', 500); } };
 const app = (name, a = '') => js(`return window.flacieAndroid.call(${JSON.stringify(name)}, ${JSON.stringify(a)})`);
 const model = async (m, touch) => { await js(`localStorage.setItem('flacie.ipod', JSON.stringify({ model: '${m}', look: 0, scene: 0, panel: false })); location.reload()`).catch(() => { }); await sleep(1500);
-  const ok = await until(`${q('ipod')}?.dataset.model === '${m}' && ${q(touch ? 'ios-home' : 'ipod-list')}`, 90_000); await js(`${q('ipod-keys')}?.focus()`); await sleep(900); return ok; };
+  const ok = await until(`${q('ipod')}?.dataset.model === '${m}' && ${touch ? q('ios-home') : `(${q('ipod-list')} || ${q('ipod-np')})`}`, 90_000); await js(`${q('ipod-keys')}?.focus()`);
+  // (with a song in hand an iPod opens on Now Playing, as it should; the walk waited 90 s for the list and said ten whole iPods were not there. Menu goes to it, 24 Dec)
+  if (ok && !touch) { for (let i = 0; i < 4 && !await js(`return !!${q('ipod-list')}`); i++) { await press('Escape', 900); } if (!await until(q('ipod-list'), 5000)) return false; } await sleep(900); return ok; };
 /** A finger on the page: down at the first place, through the rest, up. Places are [x, y] in the page's own points. */
 const finger = async (places, wait = 12) => { const [f, ...rest] = places, p = ([x, y]) => [{ x, y }]; await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p(f) }); for (const r of rest) { await sleep(wait); await cmd('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: p(r) }); } await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 // (the app's own measure: this Android's WebView is older than Chromium 128 and gives a box inside a zoomed one unzoomed, so the walk pressed beside the wheel, 24 Dec)

@@ -1112,6 +1112,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { handler.removeCallbacks(persistSoon); handler.postDelayed(persistSoon, 1_500L) }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                StreamSupport.startSoon = startsSoon(mediaItem)
                 if ((mediaItem?.localConfiguration?.tag as? Track)?.path != swappedPath && swapGain != 1f) { swapGain = 1f; swappedPath = null; applyOutputVolume() }
                 // a metadata-only swap (refreshArtwork) also reports a transition; that's not a new play
                 (mediaItem?.localConfiguration?.tag as? Track)?.let { if (!quietTransition && (it !== lastStarted || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)) { beginPlay(it); onTrackStarted?.invoke(it) }; lastStarted = it }
@@ -2658,6 +2659,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * its file (by the server address, songs already downloaded were fetched again over mobile data).
      */
     private var lastPrefetchAsk = ""
+    private fun startsSoon(mi: MediaItem?): Boolean {
+        val t = mi?.localConfiguration?.tag as? Track ?: return false
+        val kbps = StartBuffer.songKbps(StreamQuality.isOpusUri(mi.localConfiguration?.uri.toString()), AudioFacts.of(t)?.kbps ?: 0, t.size, t.durationMs)
+        return StartBuffer.soon(signal() == SignalState.ONLINE, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES, bandwidth.bitrateEstimate, kbps)
+    }
     /** A song that has just started and still comes in: the starts of the next two as soon as it has enough in hand ([persistTick] looks only every five seconds). */
     private val headsSoon = object : Runnable {
         override fun run() {

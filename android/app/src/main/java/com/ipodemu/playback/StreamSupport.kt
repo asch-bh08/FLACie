@@ -61,8 +61,11 @@ object StreamSupport {
     fun loadControl(): LoadControl = object : DefaultLoadControl(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
         180_000, 600_000, 1_500, 12_000, 64 * 1024 * 1024, false, 30_000, true) {
         override fun shouldStartPlayback(p: LoadControl.Parameters): Boolean =
-            if (live && p.rebuffering) p.bufferedDurationUs >= LIVE_AGAIN_US else super.shouldStartPlayback(p)
+            if (live && p.rebuffering) p.bufferedDurationUs >= LIVE_AGAIN_US
+            else (startSoon && !live && !p.rebuffering && p.bufferedDurationUs >= StartBuffer.SOON_US * p.playbackSpeed) || super.shouldStartPlayback(p)
     }
+    /** The line brings the playing song in much faster than it plays ([StartBuffer]; [PlayerController] sets it as a song comes on). */
+    @Volatile var startSoon = false
     /** How far into its last connection a live station whose line dropped was heard, in ms; 0 to join it as it is now ([PlayerController] sets it). */
     @Volatile var liveAtMs = 0L
     /** The connection [liveAtMs] is counted in: the last one that gave sound. Tries made while the line is held all arrive at once afterwards, so the newest isn't it. */
@@ -84,6 +87,24 @@ object StreamSupport {
         // the Opus 128k copy is one plain file per song (not HLS pieces): it is banked ahead and kept like the original ([AheadPlan])
         if (StreamQuality.isOpusUri(u)) return true
         return !u.contains("/universal") && !u.contains(".m3u8") && !u.contains(".ts") && !u.contains("/hls")
+    }
+}
+
+/**
+ * How much of a song has to be there before it sounds: 1.5 s, or half a second when the line is measured, good, and brings this song in at least [TIMES] as fast as it plays
+ * (4i2). On any other line nothing changes: a start that runs dry waits for 12 s, far worse than the second it would save. Pure, unit-tested.
+ */
+object StartBuffer {
+    const val SOON_US = 500_000L
+    const val TIMES = 3L
+    /** [songKbps]: 0 when it is not known, and then the song waits as before. */
+    fun soon(good: Boolean, measured: Boolean, lineBps: Long, songKbps: Int): Boolean = good && measured && songKbps > 0 && lineBps >= songKbps * 1_000L * TIMES
+    /** From its known bitrate, else its size and length; 0: not known. */
+    fun songKbps(opus: Boolean, known: Int, sizeBytes: Long, durationMs: Long): Int = when {
+        opus -> StreamQuality.OPUS_BPS / 1000
+        known > 0 -> known
+        sizeBytes > 0 && durationMs > 0 -> (sizeBytes * 8 / durationMs).toInt()
+        else -> 0
     }
 }
 

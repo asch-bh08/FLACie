@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "A line held or dead without a word: sound goes on, the next try is answered at once",
-   "web": null,
+   "web": "1z-radio-drops: station and line held 5, 10, 20 s, line dead without a word; GitHub run 51492018426",
    "phone": null
   },
   {
    "name": "A dropped line picks up at the place heard, no sound twice or missing",
-   "web": null,
+   "web": "LiveEarTests (LiveTape.HeardAt) and 1z-radio-drops 'held for 20 s, and cut for 5 s a little later'; GitHub run 51492018426",
    "phone": null
   },
   {
    "name": "The browser asking for the rest of the file never throws the recording away",
-   "web": null,
+   "web": "a Range request is refused with 416; 1z-radio-drops 'line is cut for 1 and 5 s' within 1 s of silence; GitHub run 51492018426",
    "phone": null
   },
   {
    "name": "Away longer than 15 s: heard as soon as the station sends",
-   "web": null,
+   "web": "LiveEarTests Beyond; the 20 s cut passes here with the quicker retries (4 of 4, 24 Dec); it was 13.7 s of silence once on GitHub before them",
    "phone": null
   },
   {

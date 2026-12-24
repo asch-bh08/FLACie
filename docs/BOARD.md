@@ -4,9 +4,9 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 
 ## 0. New, not sorted yet (36)
 
-1. The measured speed of the app must improve so much that it impresses: big jumps the owner feels (opening, pages, song start, scrolling, memory), web and phone  [4i0, 24 Dec ~11:50]
+1. The measured speed of the app must improve so much that it impresses: big jumps the owner feels (opening, pages, song start, scrolling, memory), web and phone  [4i2, 24 Dec ~11:50]
 2. The song menu, web and phone: Add to playlist also becomes one of the large actions at its top  [4i1, 24 Dec ~11:44]
-3. Liked songs, web and phone: its cover shows real covers of the liked songs instead of only a heart, and the heart gets its own place at the top, as the play button has (follows 4e1 and 4h7)  [4i0, 24 Dec ~11:42]
+3. Liked songs, web and phone: its cover shows real covers of the liked songs instead of only a heart, and the heart gets its own place at the top, as the play button has (follows 4e1 and 4h7)  [4i3, 24 Dec ~11:42]
 4. Home, wide windows and an opened fold: no Play sign on the big cover (Play is the button under it  [4i0, 24 Dec ~11:41]
 5. The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)  [4h9, 24 Dec ~11:24]
 6. The song menu, web and phone: one or two large main actions at its top, as the earlier menu had  [4h8, 24 Dec ~01:45]

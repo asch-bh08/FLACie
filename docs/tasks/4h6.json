@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Before and after of album, playlist and artist pages with the cover as Play, the quiet Shuffle and the covers behind the top",
-   "web": null,
-   "phone": null
+   "web": "before and after sent for album, playlist and artist: the cover is Play, quiet Shuffle, the covers behind the top on a wide window",
+   "phone": "before and after sent for the album page; long-play walk (run 51493627580) presses the cover and it plays"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "4e9-cover-is-play.spec at 320, 390 with 130% text, 844x390, 1024, 1440 and 1920",
+   "phone": "long-play walk: 320 dp at text 1.3, 412, tablet, on its side"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "looked at all six pictures",
+   "phone": "looked at album, playlist, artist and a long name at 412 dp"
   }
  ]
 }

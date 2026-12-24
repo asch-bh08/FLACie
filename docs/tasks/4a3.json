@@ -43,7 +43,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "25 openings each: server 13 ms against 11, first paint 144 against 124 (one frame: 60 covers instead of 9); scrolling 33 ms longest frame both",
-   "phone": null
+   "phone": "One emulator, 10,000 songs, run 51504270453: standing still 1097 ms in beta 111, 442 ms now; 90th frame 700 to 550 ms; first answer 279 to 250 ms"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
@@ -60,5 +60,6 @@
    "web": "Helper's list: empty room beside few playlists, six-line names, the big one not level, Mixes' three lines: fixed; Browse checked by the spec",
    "phone": "Sonnet, 23 Dec, eight findings on 13 pictures: uneven boxes at big text already fixed; half circle and line are a scrolled page; DJ button and page order are picks"
   }
- ]
+ ],
+ "done": true
 }

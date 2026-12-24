@@ -145,6 +145,7 @@ let coverV = 1; const green = (() => { const crc = (b) => { let c = ~0; for (con
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])), part('IDAT', deflateSync(Buffer.from([0, 20, 200, 60]))), part('IEND', Buffer.alloc(0))]); })();
 // the other device's clock runs: /__session?play=song&at=60 starts it at that second; Stop and Pause do what they say (3k1)
 let otherAt = 80.88, otherSince = 0, otherPaused = false; const otherNow = () => otherAt + (otherSince && !otherPaused ? (Date.now() - otherSince) / 1000 : 0);
+let songsAre = 'there';
 let otherPlays = '';   // what the account's other device plays (/__session)
 const whereThen = () => ({ id: 'w1', at: Date.now() - 20_000, title: songs[4].Name, artist: songs[4].Artists?.[0] ?? '', itemId: songs[4].Id, positionMs: Math.max(0, Math.round((otherNow() - 20) * 1000)), durationMs: songs[4].RunTimeTicks / 1e4, paused: false, context: 'Road trip', queueLength: 6 });
 const sentThere = [];   // what FLACie sent that other device
@@ -238,6 +239,8 @@ http.createServer(async (req, res) => {
   }
   // another device of this account: /__session?play=film|song|none ("Chrome" in Jellyfin's own player); /Sessions lists it
   if (p === '/__session') { if (q.has('play')) { otherPlays = q.get('play') || 'none'; otherPaused = false; if (q.has('at')) { otherAt = Number(q.get('at')); otherSince = Date.now(); } } return json(res, 200, { play: otherPlays, sent: sentThere, at: otherNow(), paused: otherPaused, song: songs[4].Name }); }
+  // the library's songs held back or refused, everything else answers (3w6, first-songs-android.mjs): /__songs?are=held|failing|there
+  if (p === '/__songs') { songsAre = q.get('are') || songsAre; return json(res, 200, { are: songsAre }); }
   if (p === '/__cover') { if (q.has('v')) coverV = Number(q.get('v')); return json(res, 200, { v: coverV }); }
   const told = m === 'POST' && /^\/Sessions\/other1\/Playing\/(Stop|Pause|PlayPause)$/.exec(p)?.[1];
   if (told) { sentThere.push(told); otherAt = otherNow(); otherSince = Date.now(); if (told === 'Stop') otherPlays = 'none'; else otherPaused = told === 'Pause' || !otherPaused; return json(res, 204, null); }
@@ -350,6 +353,8 @@ http.createServer(async (req, res) => {
     // the account's playlists in Jellyfin: the ones the phone made here (else a sync takes them for deleted on the server and drops them)
     if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: [...jfLists.values()].map((l) => ({ Id: l.Id, Name: l.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: jfLists.size });
     if (q.get('IncludeItemTypes') !== 'Audio') return json(res, 200, { Items: [], TotalRecordCount: 0 });
+    while (songsAre === 'held' && !req.destroyed) await sleep(150);
+    if (songsAre === 'failing') return json(res, 503, {});
     const start = Number(q.get('StartIndex') || 0), limit = Number(q.get('Limit') || 100);
     const since = q.get('MinDateLastSaved');
     const all = since ? songs.filter((s) => s.DateLastSaved > since) : songs;

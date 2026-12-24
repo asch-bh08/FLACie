@@ -949,10 +949,10 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday actions, then More for this song with everything else, a step further
     val again = { openTrackSheet(app, nav, t, extra) }
     val liked = ud.isFavorite(t)
-    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], t.artKey, again)) + SongMenuShort.everyday(items)
+    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick)) + SongMenuShort.everyday(items)
     val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
-    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", tiles = tiles.take(2), classic = classic).also { s ->   // (Play next and Add to queue big, side by side: 4h8)
+    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", tiles = tiles.take(2) + SongMenuShort.step(nav, tiles[3], t.artKey, again), classic = classic).also { s ->   // (Play next, Add to queue and Add to playlist big, side by side: 4h8, 4i1)
         s.bar = SongMenuShort.bar(extra)
         s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.what(rest)) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
     }
@@ -2799,10 +2799,10 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         // the cover is Play, as on the upright page (4e9)
         val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
-        val picture = @Composable { PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap)) {
+        val picture = @Composable { PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap), liked = kind == "Liked songs") {
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.62f, (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
-        // Liked songs has the heart for a cover, never other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0; the web's .liked-cover)
-        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedHeart(Modifier.fillMaxSize()) }
+        // Liked songs: its songs' covers, the heart on the corner (4i3)
+        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedCovers(remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }, art, Modifier.fillMaxSize()) }
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(if (big) .86f else .7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         } }
@@ -2940,8 +2940,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }   // as the upright page: two albums make four too (24 Dec, 4e9)
                 val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
-                PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
-                if (kind == "Liked songs") LikedHeart(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
+                PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value), liked = kind == "Liked songs") {
+                if (kind == "Liked songs") LikedCovers(mosaic, art, Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
                 else if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)

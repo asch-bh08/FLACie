@@ -45,11 +45,8 @@ test('each kind of page says what it is with its icon, under the title', async (
   await look('Album');
   await page.goto('/favorites');
   await look('Liked songs');
-  await expect(page.locator('.liked-cover')).toBeVisible();
-  // the heart sits in the middle of its cover
-  const [c, h] = await Promise.all([page.locator('.liked-cover').boundingBox(), page.locator('.liked-cover svg').boundingBox()]);
-  expect(Math.abs((h!.x + h!.width / 2) - (c!.x + c!.width / 2))).toBeLessThan(3);
-  expect(Math.abs((h!.y + h!.height / 2) - (c!.y + c!.height / 2))).toBeLessThan(3);
+  // the heart is its mark: on the corner of its songs' covers (4i3), or the whole cover while nothing is liked
+  await expect(page.locator('.liked-mark svg, .liked-cover svg')).toHaveCount(1); await expect(page.locator('.liked-mark, .liked-cover')).toBeVisible();
 });
 
 // Owner, 21 Dec (3m1): menus grow out of the button that opened them, like the profile letter's

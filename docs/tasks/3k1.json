@@ -18,7 +18,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "1z-devices 22 Dec: very long names stay in the strip, and it goes within 12 s when the other device does",
-   "phone": null
+   "phone": "hand-over walk, 14 of 14 (GitHub 51543951779): out of reach is said and Pause comes back; without a word from the server the strip goes, then returns. Long names: PhoneFitTest other-device"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -28,7 +28,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "none: one line of CSS, no new question to the server",
-   "phone": null
+   "phone": "hand-over walk 51543951779, in turns: Home at 500 ms a frame with the strip, 400 without (software-drawn emulator); 350 and 300 in 51529882502. Within the walk's limit, a little heavier"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",

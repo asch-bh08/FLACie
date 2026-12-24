@@ -307,6 +307,8 @@ class PlayerNav {
     var overrideArt by mutableStateOf<String?>(null)
     /** The colours of the cover of the page on screen (null: it has none of its own), for the bar and the chip (3u8). */
     internal var pageLook by mutableStateOf<SleeveColours?>(null)
+    /** What the page on screen wears (null: the fixed colour), for its buttons and its menus (3u8). AppRoot sets it. */
+    internal var worn by mutableStateOf<ThemeColour.Look?>(null)
 
     fun push(s: Screen) { if (stack.lastOrNull() != s) stack.add(s) }
     /** The queue was opened from the full-screen player: going back from it returns there, not to the screen under it. */
@@ -767,7 +769,7 @@ fun TrackRow(
             .then(if (HeldSong.lit(nav.sheet != null, nav.heldPath, t.path)) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .18f))
                 .border(2.dp, sc.accent, RoundedCornerShape(16.dp)) else Modifier)
             // no signal: a song that isn't on the phone is dimmed (as Spotify greys it); a tap still queues it, it plays when the signal is back
-            .then(if (offlineDim) Modifier.alpha(.42f) else Modifier),
+            .then(if (offlineDim) Modifier.alpha(KitTokens.DISABLED) else Modifier),
         leading = {
             // choosing several songs: the cover stays, with a tick on it (an album's numbered list gets the tick alone)
             if (picked != null && showArt) Box(Modifier.size(42.dp)) {
@@ -1075,11 +1077,15 @@ fun BackdropArt(nav: PlayerNav, artKey: String?) {
  *  the web's: the cover colours Play, the marks and what is on). */
 @Composable
 fun CoverColoured(art: String?, content: @Composable () -> Unit) {
-    val p = rememberSleevePalette(art)
     val base = LocalScheme.current
-    val scheme = remember(p, base) {
-        Scheme(mutableStateOf(Palette.bg), mutableStateOf(Palette.bg), p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
-            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
+    // a cover with no colour of its own to give, or none yet (loading, offline): the page wears what the app does (3u9)
+    val cols = rememberPageColours(art)
+    val ms = if (Tweaks.motion) 400 else 0
+    val main = androidx.compose.animation.animateColorAsState(Color(cols.main), androidx.compose.animation.core.tween(ms), label = "pageMain")
+    val tone = androidx.compose.animation.animateColorAsState(Color(cols.tone), androidx.compose.animation.core.tween(ms), label = "pageTone")
+    val scheme = remember(main, tone, base) {
+        Scheme(mutableStateOf(Palette.bg), mutableStateOf(Palette.bg), main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
+            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
     Box(Modifier.fillMaxSize().pageGround()) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) { content() }
@@ -2036,10 +2042,10 @@ private fun NewPlaylistRow(nav: PlayerNav, withField: Boolean = true) {
                 },
             )
             Box(
-                Modifier.lively().height(52.dp).clip(RoundedCornerShape(14.dp)).background(if (name.isBlank()) sc.accent.copy(alpha = .35f) else sc.accent)
+                Modifier.lively().height(52.dp).faintUnless(name.isNotBlank()).clip(RoundedCornerShape(14.dp)).background(sc.accent)
                     .semantics { contentDescription = "Create" }.clickable(enabled = name.isNotBlank()) { create() }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
-            ) { KitTxt("Create", KitStyle.BODY, ipod = 15f, color = if (name.isBlank()) sc.onBg.copy(alpha = .5f) else sc.accent.readableInk(), weight = FontWeight.Bold) }
+            ) { KitTxt("Create", KitStyle.BODY, ipod = 15f, color = sc.accent.readableInk(), weight = FontWeight.Bold) }
         }
         // a link shared to FLACie (Spotify's or Deezer's Share) opens the link box with it filled in; nothing is imported until Import is pressed
         val shared = app.ui.sharedLink
@@ -2099,10 +2105,10 @@ private fun NewPlaylistTile() {
             },
         )
         Box(
-            Modifier.lively().height(44.dp).clip(RoundedCornerShape(50)).background(if (name.isBlank()) sc.accent.copy(alpha = .35f) else sc.accent)
+            Modifier.lively().height(44.dp).faintUnless(name.isNotBlank()).clip(RoundedCornerShape(50)).background(sc.accent)
                 .semantics { contentDescription = "Create" }.clickable(enabled = name.isNotBlank()) { create() }.padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
-        ) { KitTxt("Create", KitStyle.SMALL, ipod = 14.5f, color = if (name.isBlank()) sc.onBg.copy(alpha = .5f) else sc.accent.readableInk(), weight = FontWeight.SemiBold) }
+        ) { KitTxt("Create", KitStyle.SMALL, ipod = 14.5f, color = sc.accent.readableInk(), weight = FontWeight.SemiBold) }
     }
 }
 
@@ -2541,7 +2547,7 @@ private fun DetailFullPage(
     recs: (@Composable () -> Unit)?, cascade: Cascade, notHere: Int,
 ) {
     val app = LocalApp.current
-    val cols = rememberCoverColours(art)
+    val cols = rememberPageColours(art)
     val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
     val (actions, more) = pageActions(kind, title, tracks, nav, userId, djKey)
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
@@ -2781,7 +2787,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
     if (LocalStyle.current.modern) {
         // design I (the web's detail-album): the cover large with a soft shadow, a DM Mono kind label, the serif title with its last word in
         // italics, the artist, a mono facts line, then Play in the cover's colour and Shuffle tinted with its tone
-        val cols = rememberCoverColours(art)
+        val cols = rememberPageColours(art)
         // on its side the cover is small, so Play and Shuffle are on the first screen; the title stays under 50 sp as drawn (DetailFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
         val cap = DetailFit.sideCover(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())

@@ -122,10 +122,10 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, repla
         }
         val ready = text.isNotBlank() && !busy
         Box(
-            Modifier.lively().height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (ready) sc.accent else sc.accent.copy(alpha = .35f))
+            Modifier.lively().height(48.dp).faintUnless(ready).clip(RoundedCornerShape(14.dp)).background(sc.accent)
                 .semantics { contentDescription = "Import" }.clickable(enabled = ready) { go() }.padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
-        ) { KitTxt(if (busy) "Reading…" else "Import", KitStyle.BODY, ipod = 15f, color = if (ready) sc.accent.readableInk() else sc.onBg.copy(alpha = .5f), weight = FontWeight.Bold) }
+        ) { KitTxt(if (busy) "Reading…" else "Import", KitStyle.BODY, ipod = 15f, color = sc.accent.readableInk(), weight = FontWeight.Bold) }
         error?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, color = Palette.pink, maxLines = 4) }
         job?.takeIf { showProgress }?.let { j -> KitTxt("${j.file}: ${importProgress(j)}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2) }
         KitTxt("A playlist or album from Spotify, Apple Music, YouTube, SoundCloud or Deezer that anyone can open (Share, then Copy link).", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)

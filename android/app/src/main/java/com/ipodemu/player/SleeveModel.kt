@@ -27,8 +27,15 @@ data class SleeveColours(
     val ground: Int = argb(22, 58, 63), val tone: Int = argb(36, 82, 90), val toneFg: Int = argb(231, 243, 240),
     // the cover's hue (degrees) and strength (0: a grey), and the glow behind the top of its page (3u8)
     val hue: Double = 0.0, val sat: Double = 0.0, val glow: Int = argb(47, 93, 98),
+    // how much of the cover's colour is of the one hue (1: all of it): a cover with a bit of every colour has none that leads
+    val lead: Double = 1.0,
 ) {
+    /** The cover has a colour a page can wear: not a grey, not a bit of everything (3u9: a very abstract cover falls back). */
+    val leads: Boolean get() = fromCover && sat > 0 && lead >= LEAD
+
     companion object {
+        /** The least share of a cover's colour that must be of one hue and its neighbours for it to lead (every hue alike: an eighth). */
+        const val LEAD = .2
         val DEFAULT = SleeveColours(argb(232, 119, 79), argb(47, 93, 98), false)
 
         private fun argb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
@@ -73,7 +80,7 @@ data class SleeveColours(
             // the second colour stands behind the page and its menus only when the cover has plenty of it (at least half as much as the first), so a red
             // cover with a speck of green is red all over, not red buttons on green (owner, 15 Dec)
             val back = if (two.w >= one.w * .5) two else one
-            return of(one.h, one.s, two.h, two.s, back.h, back.s)
+            return of(one.h, one.s, two.h, two.s, back.h, back.s).copy(lead = one.w / w.sum())
         }
 
         /**

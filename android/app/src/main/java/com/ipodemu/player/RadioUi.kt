@@ -313,10 +313,8 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             items(seeds.distinctBy { it.first }.chunked(2), key = { "seeds-" + it[0].first }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     for ((q, name, why) in pair) {
-                        var pressed by remember { mutableStateOf(false) }
-                        val sc2 by animateFloatAsState(if (pressed) .94f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile")
-                        Column(Modifier.weight(1f).lively().graphicsLayer { scaleX = sc2; scaleY = sc2 }
-                            .semantics { contentDescription = name }.clickable { pressed = true; nav.push(Screen.RadioStation(q)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.weight(1f).lively()
+                            .semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             RadioCover(name, Modifier.fillMaxWidth(), covers = rememberStationCovers(q))
                             KitTxt(name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)
                             KitTxt(why, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)

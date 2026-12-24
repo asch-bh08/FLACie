@@ -99,7 +99,7 @@ private class LivelyNode(var sparks: Boolean) : Modifier.Node(), LayoutModifierN
             }
             if (c.changedToDownIgnoreConsumed() && Lively.claimed != c.uptimeMillis) {
                 Lively.claimed = c.uptimeMillis; down = true; from = c.position
-                go(1f - LivelyRules.amount(LivelyRules.PRESS_PX, wDp()), true)
+                go(LivelyRules.press(wDp()), true)
             }
         } else if (pass == PointerEventPass.Final && down) {
             val slop = 18f * requireDensity().density

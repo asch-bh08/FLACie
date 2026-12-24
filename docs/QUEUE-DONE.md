@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4j2** [DONE: replaced by 4j4 before anything was built: no cover in any graph at all] (owner, 24 Dec ~19:46): So: Now Playing, visualizer open: where the song's big cover already stands beside the graph (web on a wide window, an opened fold, a tablet), no second small breathing cover above the graph; the graph takes that room. On a narrow phone, where the big cover is not on screen, the switch decides as now (follows 4i8, 4j0)
 - [x] **4d6** [DONE: by a2, on the shared branch; next web deploy and beta 112] (owner, 23 Dec ~01:19): So: Visualizer tab: the breathing cover becomes a small switch inside the tab instead of a big choice of its own, still on by default, web and phone (follows 3t1)
 - [x] **3w6** [DONE: by a2, 095c1f471, on the shared branch; next web deploy and beta 112] (owner, 21 Dec ~21:37): So: BUG: FLACie at the new plain address loads forever (Home stuck on 'Loading your music').
 - [x] **4i6** [DONE: by a2, 095c1f471, on the shared branch; next web deploy and beta 112] (owner, 24 Dec ~13:23): So: Liked songs page: a heart in a round glass mark in the middle of its four covers, Play beside the cover where there is room and on the cover only on a phone or when space is short, the two never in each other's way; five mockups to pick from, web and phone (builds on 4i3)

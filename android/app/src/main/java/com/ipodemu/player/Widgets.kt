@@ -137,17 +137,25 @@ fun GlyphIcon(g: Glyph, modifier: Modifier = Modifier, tint: Color = LocalScheme
  * The heart, wherever it is drawn: turning solid in front of you it pops (squashed small, springing back past its size) and eight dots fly out
  * from it and fade (the overhaul, 10 Dec: "a pop plus a small burst on like"). A heart that is solid when it first shows does nothing; un-liking
  * just changes. Drawing only (the burst and the pop are read in the draw, so nothing recomposes); off with Animations off.
+ * Until it is turned over it is a drawing and nothing else (24 Dec, 4i2): every row of a list has one, and hardly any is pressed.
  */
 @Composable
 private fun HeartGlyph(filled: Boolean, modifier: Modifier, tint: Color) {
+    val first = remember { filled }
+    val turned = remember { booleanArrayOf(false) }
+    if (filled != first) turned[0] = true
+    if (turned[0]) TurnedHeart(filled, modifier, tint)
+    else { val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART; Canvas(modifier) { drawGlyph(g, tint) } }
+}
+
+/** A heart that has been turned over at least once: it first shows as it turns, so solid now means it was just liked. */
+@Composable
+private fun TurnedHeart(filled: Boolean, modifier: Modifier, tint: Color) {
     val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     val burst = remember { androidx.compose.animation.core.Animatable(1f) }
-    val was = remember { booleanArrayOf(filled) }
     LaunchedEffect(filled) {
-        val liked = filled && !was[0]
-        was[0] = filled
-        if (!liked || !Tweaks.motion) return@LaunchedEffect
+        if (!filled || !Tweaks.motion) return@LaunchedEffect
         kotlinx.coroutines.coroutineScope {
             launch { burst.snapTo(0f); burst.animateTo(1f, tween(520, easing = MoveEase)) }
             pop.snapTo(.55f); pop.animateTo(1f, androidx.compose.animation.core.spring(.4f, 520f))

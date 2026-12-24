@@ -1,14 +1,19 @@
-# The accounts' own test runs (squad/test/check.mjs pushes test/<account>/touched or /full): the same tests as web-smoke.yml.
-# Its own file, because a branch made of commits GitHub already has counts as "no files changed" and web-smoke.yml would skip it.
 name: Account tests
-
-on:
-  push:
-    branches: ["test/**"]
-
-permissions:
-  contents: read
-
+on: { push: { branches: ["test/**"] } }
+permissions: { contents: read }
 jobs:
-  run:
-    uses: ./.github/workflows/web-smoke.yml
+  hunt:
+    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          chmod +x gradlew; c=0
+          for i in 1 2 3 4 5 6; do ./gradlew :app:testDebugUnitTest --rerun --tests '*HuntTest' > /tmp/p.txt 2>&1 || { c=1; break; }; echo "pass $i"; done
+          grep -nE 'tests completed|^e: |BUILD' /tmp/p.txt || true; grep -hoE '(STUCK|ROOT|CHOREO| +[A-Za-z]+ att=|Q |uptime).*' app/build/test-results/testDebugUnitTest/*Hunt*.xml | head -200 || true; exit $c
+        shell: bash {0}

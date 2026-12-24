@@ -107,7 +107,9 @@ public sealed class Connect : IDisposable
     }
 
     public void Stop() { cts?.Cancel(); cts = null; ticker?.Dispose(); ticker = null; try { ws?.Abort(); } catch { } SetConnected(false); Sessions = []; reportedItem = null; }
-    public void Dispose() { if (!disposed) { disposed = true; Interlocked.Decrement(ref alive); } Stop(); }
+    public void Dispose() { var first = !disposed; if (first) { disposed = true; Interlocked.Decrement(ref alive); } Stop(); if (first) Closed?.Invoke(); }
+    /// <summary>This link is over for good (signed out).</summary>
+    public event Action? Closed;
     bool disposed;
 
     void SetConnected(bool c) { if (Connected == c) return; Connected = c; Changed?.Invoke(); }

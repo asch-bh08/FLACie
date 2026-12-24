@@ -20,17 +20,33 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
     readonly ConcurrentDictionary<string, UserSession> sessions = new();
     /// <summary>Sign-in cookies whose Jellyfin token Jellyfin has refused (a hash of the token, when): such a browser is signed out instead of being left half signed in (no playlists, no admin).</summary>
     readonly ConcurrentDictionary<string, DateTime> deadTokens = new();
-    static string TokenKey(ClaimsPrincipal p) => p.FindFirst("jf.token")?.Value is { Length: > 0 } t ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(t))) : "";
+    static string TokenKey(ClaimsPrincipal p) => TokenKey(p.FindFirst("jf.token")?.Value);
+    static string TokenKey(string? token) => token is { Length: > 0 } t ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(t))) : "";
     /// <summary>This cookie carries a Jellyfin token that Jellyfin refused while loading the account.</summary>
     public bool IsDead(ClaimsPrincipal p) => TokenKey(p) is { Length: > 0 } k && deadTokens.TryGetValue(k, out var at) && DateTime.UtcNow - at < TimeSpan.FromHours(12);
-    /// <summary>Jellyfin refused this cookie's token (removed on its side): the cookie is signed out on its next request, and the session with the dead
-    /// token is let go, or the next sign-in of the same user would reuse it.</summary>
-    public void MarkDead(ClaimsPrincipal p) { if (sessions.TryGetValue(Key(p), out var us)) Drop(p, Key(p), us); else if (TokenKey(p) is { Length: > 0 } dk) deadTokens[dk] = DateTime.UtcNow; }
+    /// <summary>Jellyfin refused a song asked for with this cookie: the account's session is let go, and the sign-in it stood on counts as dead. That may be
+    /// another device's (all of an account's devices share one session): this cookie is signed out only when it is its own, else its next request starts
+    /// a session on it.</summary>
+    public void MarkDead(ClaimsPrincipal p) { if (sessions.TryGetValue(Key(p), out var us)) Drop(Key(p), us); else NoteDead(TokenKey(p)); }
 
-    void Drop(ClaimsPrincipal p, string key, UserSession us)
+    void NoteDead(string key)
     {
-        if (TokenKey(p) is { Length: > 0 } dk) deadTokens[dk] = DateTime.UtcNow;
-        if (p.FindFirst("jf.token")?.Value is { Length: > 0 } dead) tokens.Invalidate(dead);
+        if (key.Length == 0) return;
+        foreach (var (k, at) in deadTokens) if (DateTime.UtcNow - at > TimeSpan.FromHours(12)) deadTokens.TryRemove(k, out _);
+        deadTokens[key] = DateTime.UtcNow;
+    }
+
+    /// <summary>Jellyfin answered 401 to this token: a session standing on it gives way to the next device whose own sign-in Jellyfin has just confirmed.</summary>
+    public void TokenRefused(string token) { foreach (var us in sessions.Values) if (us.Jellyfin?.Token == token) us.TokenDoubted = true; }
+
+    void Drop(string key, UserSession us)
+    {
+        if (us.Jellyfin?.Token is { Length: > 0 } dead) { NoteDead(TokenKey(dead)); tokens.Invalidate(dead); }
+        LetGo(key, us);
+    }
+
+    void LetGo(string key, UserSession us)
+    {
         sessions.TryRemove(new KeyValuePair<string, UserSession>(key, us));
         if (live.TryGetValue(us, out var l)) { l.Connect.Dispose(); live.Remove(us); }
     }
@@ -59,8 +75,13 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
     public static string IdOf(string server, string userId) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"jf|{server}|{userId}")));
 
     /// <summary>This user's session, loading the library the first time.</summary>
-    public UserSession For(ClaimsPrincipal p)
+    public UserSession For(ClaimsPrincipal p) => For(p, false);
+
+    /// <param name="proven">Jellyfin has just said this sign-in is good (the phone's calls): it takes over from one Jellyfin has refused since. Signed out and
+    /// in again, the phone was left on its old sign-in, and nothing it asked for here worked until the server restarted.</param>
+    public UserSession For(ClaimsPrincipal p, bool proven)
     {
+        if (proven && sessions.TryGetValue(Key(p), out var old) && old.TokenDoubted && old.Jellyfin?.Token != V(p, "jf.token")) LetGo(Key(p), old);
         var s = sessions.GetOrAdd(Key(p), key =>
         {
             var kind = p.FindFirst("kind")?.Value ?? "jellyfin";
@@ -75,7 +96,7 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
                 {
                     log.LogWarning(e, "Loading library failed");
                     // Jellyfin refused this sign-in (a token it has since dropped): do not keep the half-loaded session, or the next sign-in of the same user would reuse its dead token
-                    if (e is UnauthorizedAccessException) { us.MarkSignInRefused(); Drop(p, key, us); }
+                    if (e is UnauthorizedAccessException) { us.MarkSignInRefused(); Drop(key, us); }
                 }
                 imports.Resume(us);
                 try { await imports.HealAsync(us); } catch (Exception e) { log.LogWarning(e, "Checking import playlists failed"); }
@@ -98,6 +119,19 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
     {
         if (sessions.TryRemove(Key(p), out var s) && live.TryGetValue(s, out var l)) { l.Connect.Dispose(); live.Remove(s); }
     }
+
+    /// <summary>Signs this one device out: its own sign-in ends at Jellyfin. The account's session here may stand on another device's (the phone's, when it
+    /// asked first after a restart): that one stays, and this one's no longer stays good at Jellyfin.</summary>
+    public async Task SignOutAsync(ClaimsPrincipal p)
+    {
+        if (p.FindFirst("kind")?.Value is not { } kind) return;   // nobody is signed in
+        var token = V(p, "jf.token");
+        if (!sessions.TryGetValue(Key(p), out var s) || kind != "jellyfin" || s.Jellyfin?.Token == token) Forget(p);
+        if (kind != "jellyfin") return;
+        tokens.Invalidate(token);
+        try { await jf.SignOutAsync(new(V(p, "jf.server"), V(p, "jf.user"), V(p, "jf.name"), token)).WaitAsync(TimeSpan.FromSeconds(3)); }
+        catch (Exception) { }   // (Jellyfin not answering: signed out here all the same, not after a minute)
+    }
     static string V(ClaimsPrincipal p, string k) => p.FindFirst(k)?.Value ?? "";
 
     /// <summary>
@@ -112,6 +146,18 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
         foreach (var suffix in new[] { ".json", ".json.cursor", ".json.ids", ".json.tmp", ".v2.json", ".v2.json.cursor", ".v2.json.ids", ".v2.json.tmp" })
             try { var f = Path.Combine(dir, key + suffix); if (File.Exists(f)) File.Delete(f); } catch (Exception) { }
         return Path.Combine(dir, key + ".v3.json");
+    }
+}
+
+/// <summary>The one device id this server has at Jellyfin, kept in a file. One left empty by a crash is made again: without an id Jellyfin takes no sign-in.</summary>
+public static class ServerDeviceId
+{
+    public static string Read(string file)
+    {
+        if (File.Exists(file) && File.ReadAllText(file).Trim() is { Length: > 0 } kept) return kept;
+        var id = Guid.NewGuid().ToString("N");
+        SafeFile.Write(file, id);
+        return id;
     }
 }
 
@@ -198,11 +244,9 @@ public static class AuthEndpoints
             catch (Exception e) { return Results.BadRequest(new { error = FriendlyError.Of(e) }); }
         }).DisableAntiforgery().RateLimited("qc-poll");
 
-        app.MapPost("/auth/logout", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>
+        app.MapPost("/auth/logout", async (HttpContext ctx, SessionStore store) =>
         {
-            var s = store.For(ctx.User);
-            if (s.Jellyfin is { } a && s.Kind == "jellyfin") { ctx.RequestServices.GetRequiredService<TokenCache>().Invalidate(a.Token); try { await jf.SignOutAsync(a).WaitAsync(TimeSpan.FromSeconds(3)); } catch { } }   // (Jellyfin not answering: signed out here all the same, not after a minute)
-            store.Forget(ctx.User);
+            await store.SignOutAsync(ctx.User);
             await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/login");
         }).DisableAntiforgery();

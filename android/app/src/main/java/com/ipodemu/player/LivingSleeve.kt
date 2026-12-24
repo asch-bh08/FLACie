@@ -677,7 +677,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
             }, size = 16f, weight = FontWeight.Bold)
-            // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it), only Jellyfin's mark (4d2). On a
+            // the quality under it, one chip; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
             if (chips && said != null) SaysChip(said.text, said.glyph, if (said.warn) Kit.amber else p.main.value, if (said.warn) Kit.onAmber else onMain)
@@ -696,7 +696,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                         QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, if (ai.hiRes) p.main.value else p.tone.value, fg)
                     }
                     // where it plays from: Jellyfin's own mark, no word (4d2)
-                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip()
+                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip(p.main.value)
                 }
             }
             if (station != null) StationStrip(Ink)
@@ -749,13 +749,10 @@ private fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.uni
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
-/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, with the sound wave before the words, as on the web. */
+/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, words only (4j3), as on the web. */
 @Composable
 private fun QualityMark(text: AnnotatedString, bg: Color, fg: Color) =
-    Row(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }, verticalAlignment = Alignment.CenterVertically) {
-        GlyphIcon(Glyph.WAVE, Modifier.padding(start = 7.dp).size(13.dp), fg)
-        FormatTag(text, bg = Color.Transparent, fg = fg)
-    }
+    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }) { FormatTag(text, bg = Color.Transparent, fg = fg) }
 
 // ---- the ring: the song's loudness round the play button -----------------------------------------------------------------
 

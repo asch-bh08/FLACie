@@ -129,8 +129,8 @@ or download Apple's code, keys extracted from Apple's software, or the closed `l
 ## Jellyfin logo
 
 The Jellyfin mark on Now Playing and in the Library is by the Jellyfin contributors (https://github.com/jellyfin/jellyfin-ux), licensed under
-Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/). Its shape is unchanged; in menus it is
-drawn in one colour. It only says where a song plays from.
+Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/). Its shape is unchanged; it is drawn in
+one colour, that of the page or of the words round it. It only says where a song plays from.
 
 ## Trademarks
 

@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4i5** (owner, 24 Dec ~13:18): So: Home: on a PC the name of what is chosen on the dial, with its Quick pick line, goes above the buttons under the dial, as on the phone; the greeting with its status line gets bigger and nicer in the display font, and a small version of it comes to Home on the phone (web and phone app; follows 4i0)
 - [ ] **4i4** (owner, 24 Dec ~13:10): So: Radio becomes a main part of the app instead of a hidden one: a mockup first with five ways (own tab, on-air strip on Home, tuner, preset buttons, a mix of them), then the owner picks; web and phone (goes with 3s5 and 3h9)
 - [ ] **4i2** (owner, 24 Dec ~11:50): So: The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory; big jumps the owner feels, page after page until a page has nothing clear left to win; nothing gets slower for it
 - [ ] **4i1** (owner, 24 Dec ~11:44): So: The song menu, web and phone: Add to playlist also becomes one of the large actions at its top; the rest stays as it is (follows 4h8)

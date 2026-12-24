@@ -3,4 +3,4 @@
 
 a2 | 4d7 | Song menu (4h8), Liked songs' top (4h7), radio drops, phone halves of 4a3 4a4 4a5 4a6 4d6 3z5; squad/hub + squad/board (4h0-4h3, helper) | since 24 Dec 01:46
 a3 | 2c9 | web radio drops: flacie.js live part, 1z-radio-drops.spec | since 24 Dec 01:46
-a1 | 3t9 | FOR a3: take branch work/a1-fixes (2 commits on your newest: iPod touches 2.6x off on older phones, buttons under the bar on a phone on its side); phone unit crash everyWidth is mine | since 24 Dec 02:20
+a1 | 3t9 | FOR a3: take work/a1-fixes (6 commits on yours): REAL CRASH on phone Home, iPod touches 2.6x off, buttons under the bar sideways. Phone tests, Home, long-play green | since 24 Dec 02:44

@@ -8,7 +8,7 @@
   {
    "name": "Every control the old top had is still there, in its place or in More",
    "web": "1z-page-buttons.spec: Shuffle, Share and More on every page, the rest in More as before; 2e5-save-all and 1z-share pass",
-   "phone": null
+   "phone": "walk 51535940901 (24 Dec), beta 111 beside this build on one emulator: More holds the rest on playlist, album and artist, and in the bar once scrolled, Shuffle and Share too"
   },
   {
    "name": "Long names, no cover, empty, one song",
@@ -33,12 +33,12 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "home-scroll.mjs --page album, live beside this build in turns: opening 196 against 199 ms of work, 1.16 against 1.25 ms a frame, no late frames on either",
-   "phone": null
+   "phone": "walk 51535940901 (24 Dec), beta 111 beside this build on one emulator: an album answers in 172 ms (was 176) and stands still at 358 (was 365); a playlist scrolls the same, 90th frame 550 ms on both"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Spotify: its users asked years for Play and Shuffle as two buttons. Here both, the whole cover is Play and pauses, and the bar keeps Play when scrolled (PageCBar)",
-   "phone": null
+   "phone": "Spotify again: the whole cover plays and pauses, one small Shuffle beside it, both kept in the bar and its More when scrolled (same walk)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",

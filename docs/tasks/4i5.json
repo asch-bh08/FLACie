@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Wide: the chosen one's name and Quick pick line stand under the half circle, above its buttons",
-   "web": null,
+   "web": "seen at 1440, 1920 and 1024: name and Quick pick line centred under the half circle, over the buttons",
    "phone": null
   },
   {
    "name": "The column at the right starts with the greeting, bigger, in the display font, with the week's line, then the songs",
-   "web": null,
+   "web": "seen at 1440, 1920 and 1024: the greeting is the biggest line at the right, the week under it, then the songs",
    "phone": null
   },
   {
    "name": "A small greeting on Home on a phone",
-   "web": null,
+   "web": "seen at 390 and 320: a small greeting over the tabs",
    "phone": null
   },
   {
@@ -22,12 +22,12 @@
   },
   {
    "name": "Before and after pictures, with 4i0 in them",
-   "web": null,
+   "web": "change.mjs 4i5 web home-desktop and home-phone, before and after",
    "phone": null
   },
   {
    "name": "Fresh eyes",
-   "web": null,
+   "web": "a helper compared seven pictures with the ask: every part met, nothing broken",
    "phone": null
   },
   {
@@ -57,7 +57,7 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "the same round: nothing broken, three small niceties left as they are",
    "phone": null
   }
  ]

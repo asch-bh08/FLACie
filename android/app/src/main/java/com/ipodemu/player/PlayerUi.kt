@@ -4306,7 +4306,7 @@ fun TopAction(g: Glyph, label: String, onClick: () -> Unit) {
     else GlossButton(onClick, label = label, size = 40.dp) { GlyphIcon(g, Modifier.size(22.dp), Color.White) }
 }
 
-private fun greeting(): String = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+internal fun greeting(): String = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
     in 5..11 -> "Good morning"; in 12..17 -> "Good afternoon"; else -> "Good evening"
 }
 

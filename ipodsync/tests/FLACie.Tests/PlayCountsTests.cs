@@ -11,6 +11,18 @@ public class PlayCountsTests
     static Track T(int n, string genre = "Pop") => new($"/m/{n}.flac", $"Song {n}", $"Artist {n % 7}", $"Album {n % 9}", $"Artist {n % 7}", 1, 1, 200_000, 2000, null, 0, TrackSource.Jellyfin, Genre: genre);
     static ListenEvent Play(Track t, double heard, double daysAgo) => new(Guid.NewGuid().ToString("N"), ListenKind.Play, Ms(daysAgo), t.Path, t.Title, t.Artist, heard, 200);
 
+    /// <summary>24 Dec (4h5): the line at the top right of a wide Home.</summary>
+    [Fact]
+    public void The_week_says_how_long_and_who_the_most()
+    {
+        var a = T(1); var b = T(2);
+        Assert.Equal("Nothing played this week yet", ListeningWeek.Line(null, Ms(0)));
+        Assert.Equal("Nothing played this week yet", ListeningWeek.Line([Play(a, 200, 8)], Ms(0)));
+        Assert.Equal("10 min of music this week", ListeningWeek.Line([Play(a, 600, 1), Play(b, 900, 7.5)], Ms(0)));
+        Assert.Equal("1 h 5 min of music this week, Artist 2 the most", ListeningWeek.Line([Play(a, 600, 1), Play(b, 1800, 2), Play(b, 1500, 6.9)], Ms(0)));
+        Assert.Equal("2 h of music this week", ListeningWeek.Words(120, "Artist 1", 1));
+    }
+
     [Fact]
     public void Three_plays_to_60_percent_show_one_full_play_and_a_skip_at_40_percent_do_not()
     {

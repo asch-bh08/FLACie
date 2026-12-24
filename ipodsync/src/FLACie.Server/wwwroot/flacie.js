@@ -342,9 +342,11 @@ window.flacie = (() => {
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
         const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
       }
-      liveHoldTimer = setTimeout(check, 250);
+      liveHoldTimer = setTimeout(check, 100);
     };
-    liveHoldTimer = setTimeout(check, 250);
+    // looked at now, not a quarter of a second later, and ten times a second after that: when the sound runs dry on a line that has been silent for
+    // seconds, the new one is asked for at that moment (24 Dec, 2c9: 1.8 s of silence, of which a third was waiting to look)
+    check();
   };
   // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
   audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });

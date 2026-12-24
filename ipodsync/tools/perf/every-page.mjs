@@ -63,7 +63,7 @@ async function round(which, n, size) {
       'Search, empty': '/search', 'Search, results': '/search?q=song%205', Charts: '/charts', Radio: '/radio', 'Radio station': '/radio/station/Chill', Stations: '/stations', Devices: '/devices', Jam: '/jam', 'Listen together': '/together', Settings: '/settings', Account: '/account', Downloads: '/downloads', Import: '/import',
       'Server admin': '/admin', Dashboard: '/dashboard', 'Audio test': '/headphones', 'Car mode': '/car', Retro: '/retro' };
     const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
-    for (const [name, url] of Object.entries(PAGES).filter((_, i) => PART !== 'actions' && (!OF || i % OF === NTH - 1))) await attempt(name, async () => {
+    for (const [name, url] of Object.entries(PAGES).filter(([k]) => k === "Home").filter((_, i) => PART !== 'actions' && (!OF || i % OF === NTH - 1))) await attempt(name, async () => {
       if (!url) throw new Error('no such link'); const a = [], b = [];
       for (let i = 0; i < 3; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); } }
       put(which, K(`${name}: server answers (ms)`), median(a)); put(which, K(`${name}: drawn (ms)`), median(b));

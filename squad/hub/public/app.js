@@ -9,9 +9,11 @@ import { machines } from './machines.js';
 import { report } from './report.js';
 import { review } from './review.js';
 import { picks } from './picks.js';
-import { short } from './links.js';
+import { tasks } from './tasks.js';
+import { progress as measured } from './progress.js';
+import { howFar, short } from './links.js';
 
-const TABS = { home: 'Hub', chat: 'Chat', live: 'Live now', list: 'Open list', brain: 'The brain', room: 'The room', picks: 'Picks', review: 'Review', jarvis: 'Jarvis', screens: 'Screens', machines: 'Machines', mockups: 'Mockups' };
+const TABS = { home: 'Hub', chat: 'Chat', live: 'Live now', list: 'Open list', brain: 'The brain', room: 'The room', picks: 'Picks', review: 'Review', jarvis: 'Jarvis', screens: 'Screens', machines: 'Machines', mockups: 'Mockups', tasks: 'Tasks', progress: 'Progress' };
 const COLOURS = ['#e8774f', '#4fc3b8', '#b48cf2', '#ffc857', '#6db3ff', '#ff7fa3', '#9bd36a'];
 let me = {}, state = null, board = null, seq = 0, source = null, poll = null, who = null, hold = false, drawn = '';
 const colour = (id) => COLOURS[Math.max(0, state?.accounts.findIndex((a) => a.id === id) ?? 0) % COLOURS.length];
@@ -51,7 +53,7 @@ async function boot() {
   for (const e of document.querySelectorAll('.ctl')) e.hidden = !me.control;
   for (const b of document.querySelectorAll('[data-mode]')) b.disabled = !me.control;
   for (const m of [cards, streams]) { for (const c of m.values()) c.root.remove(); m.clear(); }
-  state = board = null; seq = 0; drawn = ''; $('#feed').replaceChildren(); $('#sharing').hidden = true; for (const x of [notes, talk, screen, mocks, choices, looks, talkTo, pcs, away]) x.clear();
+  state = board = null; seq = 0; drawn = ''; $('#feed').replaceChildren(); $('#sharing').hidden = true; for (const x of [notes, talk, screen, mocks, choices, looks, talkTo, pcs, away, jobs, gains]) x.clear();
   for (const x of document.querySelectorAll('dialog[open]')) x.close();
   scrollTo(0, 0); follow(); route();
 }
@@ -99,6 +101,8 @@ function take(p) {
   if ('board' in p) { const old = board; board = p.board; const news = finished(old); drawDone(news); if (news.length && tab === 'list' && !hold) tickOff(news); else drawList(); }
   if (p.machines) { pcs.take(p.machines); pcs.strip($('#strip')); talkTo.fresh(); }
   if (p.places) pcs.places(p.places);
+  if (p.state || 'board' in p) jobs.fresh();
+  if (p.progress) gains.take(p.progress);
   if (p.report !== undefined) away.fresh(p.report); if (p.picks) away.again();
   if (p.chats) talkTo.take(p.chats);
   if (p.jarvis) talk.take(p.jarvis); else if (p.state || 'board' in p) talk.fresh();
@@ -231,7 +235,7 @@ function drawHome() {
 }
 // Always say what is counted: the owner's asks, not steps or files.
 // A half done ask counts for half: `far` is the open asks' own percentages added up (4e4).
-const howFar = (g) => Math.min(100, Math.floor((100 * g.done + (g.far ?? 0)) / Math.max(1, g.done + g.open))), portion = (g) => `${howFar(g)}%`;
+const portion = (g) => `${howFar(g)}%`;
 const counted = (s) => s.goal ? `${s.goal.done} of ${s.goal.done + s.goal.open} asks since 21 December. The app ${portion(s.goal.app)}, the Hub and setup ${portion({ done: s.goal.done - s.goal.app.done, open: s.goal.open - s.goal.app.open, far: (s.goal.far ?? 0) - (s.goal.app.far ?? 0) })}` : `${s.done} of your asks finished so far \u00b7 ${s.open} still open`;
 let part = null, partKey = '';
 function drawParts() {
@@ -505,6 +509,8 @@ function drawHeard(l) {
 const looks = review({ api, toast, name, colour, accounts: () => state?.accounts ?? [] });
 const talkTo = chat({ api, act, toast, state: () => state, colour, go: openChat, can: () => !!me.control, share, shoot: (a) => pickShot(a), screen: (id) => seeScreen(id), said: () => talk.said(), stamp: () => away.stamp() });
 const away = report({ api, toast, name, colour, picksLeft: () => choices.waiting(), goList: () => { location.hash = 'list'; }, drawn: () => { doneKey = ''; drawDone([]); choices.badge(); } });
+const gains = measured();
+const jobs = tasks({ state: () => state, board: () => board, counted, called, colour, open: (id) => openChat(id), can: () => !!me.control });
 const pickShot = shoot({ act });
 function seeScreen(id) { const pc = state?.accounts.find((a) => a.id === id)?.pc; location.hash = pc ? `screens/${encodeURIComponent(pc)}` : 'screens'; }
 // Phones show five pages below; the rest are one tap away in here.
@@ -525,6 +531,7 @@ function route() {
   if (state) { if (tab === 'live') drawLive(); if (tab === 'home') drawHome(); }
   if (tab === 'home') { for (const x of document.querySelectorAll('#finished .fresh')) x.classList.remove('fresh'); }
   if (!me.signedIn) return;
+  jobs.show(tab === 'tasks'); gains.show(tab === 'progress');
   const on = (t) => tab === t && !!me.control; if (['chat', 'screens', 'mockups', 'picks', 'review', 'machines'].includes(tab) && !me.control) { location.hash = 'home'; return; }
   talk.show(tab === 'jarvis', !!me.control); screen.show(on('screens'), rest[0] ? decodeURIComponent(rest[0]) : null); mocks.show(on('mockups')); choices.show(on('picks')); looks.show(on('review'), rest[0]); pcs.show(on('machines')); away.show(on('home'));
   notes.show(tab === 'brain', tab === 'brain' && rest.length ? rest.join('/') : null); brainOn(tab === 'brain'); if (tab === 'brain' && rest.length) mind?.select?.(rest.join('/'));

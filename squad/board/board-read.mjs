@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { REPO } from './lib.mjs';
 import { count, readTask } from './task.mjs';
 import { readPicks } from './pick.mjs';
+import { readProgress } from './bench-read.mjs';
 import { readPages } from './pages-read.mjs';
 
 // The percentage counts only the asks of the Opus 5.6 goal: 3o9 (21 Dec, 19:00) and later. Ids go up in order, so a plain comparison does.
@@ -45,13 +46,13 @@ export function readBoard(repo = REPO) {
   // an open ask the board file doesn't show yet is listed, never hidden
   const missing = open.filter((m) => !seen.has(m[2])).map((m) => ({ id: m[2], name: m[3].split('So:').at(-1).trim().slice(0, 200), when: '', started: m[1] === '~' }));
   if (missing.length) groups.push({ name: 'Not on the board yet', items: missing });
-  for (const i of groups.flatMap((g) => g.items)) { const t = readTask(i.id, repo); if (t) i.parts = count(t); }
+  for (const i of groups.flatMap((g) => g.items)) { const t = readTask(i.id, repo); if (t) { i.parts = count(t); i.list = t.parts.slice(0, 40).map((p) => [String(p.name).slice(0, 200), p.web ? 1 : 0, p.phone ? 1 : 0]); } if (!GUIDES.has(i.id)) i.far = farOf(i); }
   const closed = lines(docs('QUEUE-DONE.md')).filter((l) => /^- \[x\]/.test(l)), did = doneIn(groups, closed), far = new Map(groups.flatMap((g) => g.items).map((i) => [i.id, farOf(i)]));
   for (const g of groups) if (g.items.some((i) => !GUIDES.has(i.id))) { g.done = did.get(g.name) ?? 0; g.far = g.items.reduce((n, i) => n + farOf(i), 0); } // only guides and decisions: no percentage
   const recent = closed.slice(0, 20).map((l) => {
     const id = /^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1], d = /\[DONE: (?:by ([\w-]{1,20}), )?([^\]]*)\]/.exec(l);
     return id && { id, name: l.split('So:').at(-1).replace(/\[DONE:[^\]]*\]/, '').trim().slice(0, 200), where: d?.[2].slice(0, 200) ?? null, by: d?.[1] ?? null };
   }).filter(Boolean);
-  return { groups, open: open.length, done: closed.length, goal: goalOf(open.map((m) => m[2]), closed, far), recent, picks: readPicks(repo), pages: readPages(repo) };
+  return { groups, open: open.length, done: closed.length, goal: goalOf(open.map((m) => m[2]), closed, far), recent, picks: readPicks(repo), pages: readPages(repo), progress: readProgress(repo) };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) console.log(JSON.stringify(readBoard()));

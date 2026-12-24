@@ -91,3 +91,6 @@ export function newestFiles(files) {
   const top = new Map(), all = files.filter((f) => !/(^|\/)rejected\//i.test(f.path)); for (const f of all) for (const k of key(f)) top.set(k.of, Math.max(top.get(k.of) ?? 0, k.n));
   return all.filter((f) => key(f).every((k) => top.get(k.of) === k.n));
 }
+
+/** How far a part or the whole is, 0 to 100. A half done ask counts for half: `far` is the open asks' own percentages added up (4e4). */
+export const howFar = (g) => Math.min(100, Math.floor((100 * g.done + (g.far ?? 0)) / Math.max(1, g.done + g.open)));

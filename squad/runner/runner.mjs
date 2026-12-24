@@ -7,6 +7,7 @@ import net from 'node:net';
 import { spawn, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import readline from 'node:readline';
+import { tool } from './tools.mjs';
 import { Machine } from './machine.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -275,6 +276,7 @@ export class Runner {
     }
     if (c.type === 'note') return this.tool('board/note-op.mjs', c.edit).then(r => { this.notesAt = 0; return r; });
     if (c.type === 'ask') return this.ask(c);
+    if (c.type === 'tool') return tool(c, { cfg: this.cfg, run, call: (...a) => this.call(...a) });
     if (c.type === 'shot' && c.forAccount) return this.shotFor(c);
     const a = this.accounts.get(c.account); if (!a) return { ok: false, out: 'no such account here' };
     if (c.type === 'start') return { ok: await a.start() };

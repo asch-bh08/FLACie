@@ -82,7 +82,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3u2** (owner, 21 Dec ~21:09): So: In the mockups, improve EVERY page: spacing, grouping, long plain rows you must scroll past, unclear what you're looking at; the 'See all' + play button + arrows row on shelves is bad.
 - [ ] **3u1** (owner, 21 Dec ~21:07): So: A product demo of FLACie with nice animation, plus a categorised list of every feature, on the squad website, so both owner and Claude know what's there.
 - [ ] **3u0** (owner, 21 Dec ~21:07): So: The audio test page is poor; improve it.
-- [ ] **3t9** (owner, 21 Dec ~21:06): So: Retro mode has been forgotten: bring it up to today's FLACie standards.
 - [ ] **3t6** (owner, 21 Dec ~21:06): So: A full sync pass: web, Android and (later) iPhone look and behave the same, each tuned for its platform.
 - [ ] **3t3** (owner, 21 Dec ~21:06): So: Buttons and text shown inconsistently (part of the consistency pass 3s1).
 - [ ] **3t1** (owner, 21 Dec ~21:06): So: The lyrics view and the line highlight feel cheap, as do the moving visualizers, on phone and web.

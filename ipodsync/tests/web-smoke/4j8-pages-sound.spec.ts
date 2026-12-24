@@ -117,3 +117,30 @@ for (const [eq, words] of [[false, true], [false, false], [true, true]]) test(`n
     if (!eq) { const r = await clean(); await page.evaluate(() => (window as any).flacie.eq([1, 0, 0, 0, 0])); await page.waitForTimeout(900); expect((await heard(r)).clicks, 'a real break is heard').toBeGreaterThan(0); }
   } finally { await browser.close(); }
 });
+
+test('on a slow line Lyrics opens no second copy of the song until enough of the song is here', async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.route(/\/stream\?/, (r) => {
+    const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] || ''), from = m ? +m[1] : 0, to = m && m[2] ? Math.min(+m[2], tone.length - 1) : tone.length - 1;
+    return r.fulfill({ status: m ? 206 : 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${from}-${to}/${tone.length}` } : {}) }, body: tone.subarray(from, to + 1) });
+  });
+  await page.addInitScript(() => {
+    const w = window as any; w.slow = true; w.players = new Set();
+    const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'buffered')!.get!;
+    Object.defineProperty(HTMLMediaElement.prototype, 'buffered', { configurable: true, get(this: HTMLMediaElement) { const t = this.currentTime; return w.slow ? { length: 1, start: () => 0, end: () => t + 2 } : real.call(this); } });
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { if (this.src.includes('/stream?')) w.players.add(this); return play.call(this); };
+  });
+  await signIn(page, baseURL!);
+  await page.goto(baseURL + '/artist/Hires%20Lab');
+  await page.locator('main a[href*="/album/"]', { hasText: 'Lab Album' }).first().click();
+  await page.locator('.tracks .track-main', { hasText: 'Lab 1' }).first().click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  await page.getByRole('tab', { name: 'Lyrics', exact: true }).click();
+  await expect(page.locator('#lyrics')).toHaveCount(1);
+  await page.waitForTimeout(2000);
+  const players = () => page.evaluate(() => (window as any).players.size);
+  expect(await players(), 'only the song itself while the line is slow').toBe(1);
+  await page.evaluate(() => { (window as any).slow = false; });
+  await expect.poll(players, { message: 'the glows get their silent copy once the song is well ahead' }).toBe(2);
+});

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4e9** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 23 Dec ~15:26): So: The top of a playlist, album and artist page with its buttons: a real redesign, many different mockups to pick from, web and phone, then build the picked one (follows 4a6)
 - [x] **4a5** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 22 Dec ~21:32): So: Playlist page on wide windows: the old look with four covers across the top comes back, as a short band with the title and buttons on it, so it takes no more height than the compact header does now (with 4a4)
 - [x] **4a4** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 22 Dec ~21:32): So: Where there is room, use it: the before and after pictures on the Hub are bigger on a PC, and the album and playlist header (cover, title) is bigger on wide PC windows while phones and small windows stay compact
 - [x] **3t9** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 21 Dec ~21:06): So: Retro mode has been forgotten: bring it up to today's FLACie standards.

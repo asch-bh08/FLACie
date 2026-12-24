@@ -23,7 +23,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4g9** (owner, 24 Dec ~01:07): So: Tick off finished asks with proof; a well rounded beta by the evening of 24 Dec; size checks that cover every phone so nothing is cut off
 - [ ] **4f9** (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing
 - [ ] **4f0** (owner, 23 Dec ~20:32): So: Home, wide windows: the right column (the name and its songs) runs as far down as the random picks and the half circle, also when what is picked has only a few songs (follows 4e8). Phone app: the same where its Home is wide
-- [ ] **4e9** (owner, 23 Dec ~15:26): So: The top of a playlist, album and artist page with its buttons: a real redesign, many different mockups to pick from, web and phone, then build the picked one (follows 4a6)
 - [ ] **4e8** (owner, 23 Dec ~15:25): So: Home, wide windows: the buttons for what is picked stand in one row under the half circle, more than two of them; the right column is the name and its songs only (follows 4a1). Phone app: the same where its Home is wide
 - [ ] **4e6** (owner, 23 Dec ~13:01): So: Burn a CD that plays in the car: where the page is, the right settings, and the owner's 80s and 90s favourites on one 80 minute disc or two
 - [ ] **4e5** (owner, 23 Dec ~12:58): So: Hub, Picks: the ten earlier Library versions go away, the Library is answered (a mix of K and O); answering one of two linked picks closes the other

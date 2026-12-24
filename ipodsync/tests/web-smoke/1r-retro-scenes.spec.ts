@@ -84,9 +84,11 @@ test.describe.serial('listening scenes', () => {
       await page.locator('[data-testid=retro] [data-ctl=prev]').first().click();   // (a second press: the first goes back to the song's start once it has played 3 s)
       await expect(page.locator('.dock-meta b')).not.toHaveText(second, { timeout: 5_000 });
       // a piece of media plays an album coming up
-      const media = page.locator('[data-testid=retro] [data-media=album]').first();
-      const album = (await media.getAttribute('data-album'))!;
-      await media.click();
+      // (the car's presets are the albums coming up, so they move with the song: on a busy machine the second "previous" landed between reading the preset and
+      // pressing it, and another album played than the one read, 24 Dec. So: once the song stands still, read and press in one go)
+      const media = page.locator('[data-testid=retro] [data-media=album]').first(), now = () => page.locator('.dock-meta').textContent();
+      await expect.poll(async () => { const a = await now(); await page.waitForTimeout(700); return a === await now(); }, { timeout: 15_000 }).toBe(true);
+      const album = await media.evaluate((e) => { const a = (e as HTMLElement).dataset.album!; (e as HTMLElement).click(); return a; });
       await expect(page.locator('.dock-meta small')).toHaveText(album, { timeout: 5_000 });
       expect(errors).toEqual([]);
     });
@@ -173,16 +175,17 @@ test.describe.serial('listening scenes', () => {
     if (scene === 'car' || scene === 'minidisc') test(`${scene}: the display shows a long title from its first letter, then scrolls it; a short one holds still`, async ({ page }) => {
       await signIn(page);
       await playInScene(page, scene);
-      const probe = (text: string) => page.getByTestId('retro-title').evaluate(async (e, t) => {
-        const host = (e.querySelector('span:not(.mq-in)') ?? e) as HTMLElement; host.textContent = t;
-        await new Promise((r) => setTimeout(r, 400));
+      const probe = (text: string, runs: boolean) => page.getByTestId('retro-title').evaluate(async (e, [t, runs]) => {
+        const host = (e.querySelector('span:not(.mq-in)') ?? e) as HTMLElement; host.textContent = t as string;
+        const anim = (el: Element) => getComputedStyle(el).animationName, moves = () => [e, host].some((x) => anim(x) !== 'none') || e.getAnimations({ subtree: true }).length > 0;
+        // (after 0.4 s, or when a busy machine gets to it: it is measured a few frames after the words change)
+        await new Promise((r) => setTimeout(r, 400)); for (let i = 0; i < 40 && moves() !== runs; i++) await new Promise((r) => setTimeout(r, 100));
         const tw = document.createTreeWalker(host, NodeFilter.SHOW_TEXT); const node = tw.nextNode()!; const r = document.createRange(); r.setStart(node, 0); r.setEnd(node, 1);
         const first = r.getBoundingClientRect(), box = e.getBoundingClientRect();
-        const anim = (el: Element) => getComputedStyle(el).animationName;
-        return { firstShown: first.left >= box.left - 1 && first.right <= box.right + 1, moving: [e, host].some((x) => anim(x) !== 'none') || e.getAnimations({ subtree: true }).length > 0, clip: getComputedStyle(e).overflow === 'hidden' };
-      }, text);
-      expect(await probe('TEENAGE DREAM (THE COMPLETE CONFECTION, DELUXE EDITION)')).toEqual({ firstShown: true, moving: true, clip: true });
-      expect(await probe('TEENAGE')).toEqual({ firstShown: true, moving: false, clip: true });
+        return { firstShown: first.left >= box.left - 1 && first.right <= box.right + 1, moving: moves(), clip: getComputedStyle(e).overflow === 'hidden' };
+      }, [text, runs] as const);
+      expect(await probe('TEENAGE DREAM (THE COMPLETE CONFECTION, DELUXE EDITION)', true)).toEqual({ firstShown: true, moving: true, clip: true });
+      expect(await probe('TEENAGE', false)).toEqual({ firstShown: true, moving: false, clip: true });
     });
 
     test(`${scene}: reduced motion holds the scene still`, async ({ page }) => {

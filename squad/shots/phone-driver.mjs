@@ -303,9 +303,11 @@ const go = {
         // (looked at again until the page can be read: right after a new size and text the emulator sometimes had nothing to say, and every check of that screen fell, 24 Dec)
         const u = await waitUi((n) => n.some((x) => /^Back$/.test(label(x)) && x.w > 20), 20000, 800) || dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), px = d / 160, dp = (v) => Math.round(v / px);
         // the name and the first song, in numbers: the same walk on the code before says whether the songs moved down
-        const name = u.find((x) => label(x).startsWith(title.split(',')[0]) && x.y1 < h * .6), first = u.filter((x) => /^More options for /.test(label(x))).sort((a, b) => a.y1 - b.y1)[0];
+        const sideways = what.endsWith('on its side'), named = u.filter((x) => label(x).startsWith(title.split(',')[0])).sort((a, b) => a.y1 - b.y1);
+        // (on its side a narrow playlist column has the name under the cover: there it only has to be whole on the first screen)
+        const name = named.find((x) => sideways ? x.y2 <= h : x.y1 < h * .6), first = u.filter((x) => /^More options for /.test(label(x))).sort((a, b) => a.y1 - b.y1)[0];
         console.log(`MEASURE ${slug}: screen ${dp(w)}x${dp(h)} dp; name ${name ? `${dp(name.x1)},${dp(name.y1)} ${dp(name.w)}x${dp(name.h)}` : 'not found'}; first song ${first ? dp(first.y1) : 'not on the screen'}`);
-        check(`${page}, ${what}: the name is on the screen, inside it`, !!name && name.x1 >= 0 && name.x2 <= w, name ? `${dp(name.x1)}-${dp(name.x2)} of ${dp(w)}` : title);
+        check(`${page}, ${what}: the name is on the screen, inside it`, !!name && name.x1 >= 0 && name.x2 <= w, name ? `${dp(name.x1)}-${dp(name.x2)} of ${dp(w)}` : `${title}: ${named.length ? named.map((x) => `${dp(x.y1)}-${dp(x.y2)}`).join(', ') + ` of ${dp(h)} high` : 'nowhere on the page'}`);
         const at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.find((x) => /^Play$/.test(label(x)) && x.w > 44 * px && x.cy < h * .6), small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
         // on its side the header is a column beside the songs with buttons of its own: there Play is whole on the first screen (under a cover of nearly the full height it was below it, 23 Dec)
         if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen');

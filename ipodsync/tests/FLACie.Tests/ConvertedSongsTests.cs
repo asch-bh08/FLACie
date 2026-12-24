@@ -1,5 +1,6 @@
 using System.Net;
 using FLACie.Server;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FLACie.Tests;
@@ -61,5 +62,43 @@ public class ConvertedSongsTests
         foreach (var k in new[] { "a", "b", "c" }) { using var l = songs.Want(k, 1000, _ => Task.FromResult(Ok(new MemoryStream(Mp3(32_000))))); await l.Job.Done.WaitAsync(Soon); jobs.Add(l.Job); }
         for (var i = 0; i < 100 && File.Exists(jobs[0].Path); i++) await Task.Delay(20);
         Assert.False(File.Exists(jobs[0].Path)); Assert.True(File.Exists(jobs[1].Path)); Assert.True(File.Exists(jobs[2].Path));
+    }
+
+    // Jellyfin went quiet in the middle with the connection still open: everyone who tried the song again was given the same dead conversion, silent for 15 minutes
+    [Fact]
+    public async Task One_that_goes_quiet_half_way_is_given_up_and_the_next_try_plays()
+    {
+        using var songs = new ConvertedSongs { Stalled = TimeSpan.FromMilliseconds(100) }; var asked = 0;
+        Task<HttpResponseMessage> Open(CancellationToken _) => Task.FromResult(asked++ == 0 ? Ok(new Slow(Mp3(32_000), new TaskCompletionSource().Task)) : Ok(new MemoryStream(Mp3(32_000))));
+        using var a = songs.Want("s", 1000, Open);
+        Assert.True(await a.Job.Opened.WaitAsync(Soon));
+        Assert.False(await a.Job.Done.WaitAsync(Soon));
+        using var b = songs.Want("s", 1000, Open); Assert.True(await b.Job.Done.WaitAsync(Soon));
+    }
+
+    // the folder went only when the server was stopped neatly: killed or crashed, up to 600 MB stayed on the disk each time
+    [Fact]
+    public async Task What_a_crashed_server_left_is_cleared_and_what_a_running_one_uses_is_not()
+    {
+        var root = Directory.CreateTempSubdirectory("flacie-convroot").FullName;
+        try
+        {
+            var dead = Directory.CreateDirectory(Path.Combine(root, "flacie-converted-dead")).FullName; File.WriteAllText(Path.Combine(dead, "in-use"), ""); File.WriteAllBytes(Path.Combine(dead, "a.mp3"), new byte[9]);
+            var older = Directory.CreateDirectory(Path.Combine(root, "flacie-converted-older")).FullName; File.WriteAllBytes(Path.Combine(older, "a.mp3"), new byte[9]); Directory.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddDays(-1));   // from before folders were marked
+            var other = Directory.CreateDirectory(Path.Combine(root, "somebody-elses")).FullName; Directory.SetLastWriteTimeUtc(other, DateTime.UtcNow.AddDays(-1));
+            using var running = new ConvertedSongs(root); using var l = running.Want("s", 1000, _ => Task.FromResult(Ok(new MemoryStream(Mp3(32_000)))));
+            Assert.True(await l.Job.Done.WaitAsync(Soon));
+            using var second = new ConvertedSongs(root);
+            Assert.False(Directory.Exists(dead)); Assert.False(Directory.Exists(older));
+            Assert.True(File.Exists(l.Job.Path)); Assert.True(Directory.Exists(other));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void The_server_can_make_it_without_being_told_a_folder()
+    {
+        using var services = new ServiceCollection().AddSingleton<ConvertedSongs>().BuildServiceProvider();
+        Assert.NotNull(services.GetRequiredService<ConvertedSongs>());
     }
 }

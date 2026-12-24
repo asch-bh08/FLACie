@@ -54,7 +54,7 @@ public static class ApiEndpoints
                     return who;
                 });
                 if (known2 is null) return null;
-                return store.For(SessionStore.Principal(new JellyfinAccount(server, known2.UserId, known2.Name, token), null));
+                return store.For(SessionStore.Principal(new JellyfinAccount(server, known2.UserId, known2.Name, token), null), proven: true);
             }
             catch (UnauthorizedAccessException) { tokens.Invalidate(token); return null; }
             catch (RateLimitedException) { throw; }   // answered 429 with Retry-After (RateLimiting), not "who are you"

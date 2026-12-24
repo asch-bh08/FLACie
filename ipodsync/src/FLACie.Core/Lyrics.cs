@@ -118,7 +118,8 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     {
         try
         {
-            File.WriteAllText(file, l is null ? "#none 2" : l.Source + "\t3\t" + LyricsTiming.Write(l.Alts ?? []) + "\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
+            // whole or not at all: half a file reads as a song that ends early, and it is never looked up again
+            SafeFile.Write(file, l is null ? "#none 2" : l.Source + "\t3\t" + LyricsTiming.Write(l.Alts ?? []) + "\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
         }
         catch (IOException) { }
     }

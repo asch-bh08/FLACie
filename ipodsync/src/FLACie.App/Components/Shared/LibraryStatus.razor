@@ -8,7 +8,7 @@
 }
 else if (Session.Problem is { } p)
 {
-    <p class="status warn">@p <button class="btn small" disabled="@retrying" @onclick="TryAgain">@(retrying ? "Trying…" : "Try again")</button></p>
+    <p class="status warn lib-says"><span>@p</span> <button class="btn small" disabled="@retrying" @onclick="TryAgain">@(retrying ? "Trying…" : "Try again")</button></p>
 }
 else if (!Session.Loading && Lib.Songs.Count == 0)
 {

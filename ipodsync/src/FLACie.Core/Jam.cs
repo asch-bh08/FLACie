@@ -34,7 +34,9 @@ public sealed class Jam : IPlayInterceptor
     /// <summary>A short message for the user ("Sam joined the Jam").</summary>
     public event Action<string>? Notice;
 
-    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; connect.HostTaken += MoveTo; connect.Linked += BackInJam; }
+    public Jam(Connect connect) { this.connect = connect; connect.Message += OnMessage; connect.HostTaken += MoveTo; connect.Linked += BackInJam;
+        connect.Closed += () => { if (InJam || joinedHost is not null) Left(); };   // signed out in a Jam: else its clock asked Jellyfin every minute for ever and the player's buttons stayed the group's
+    }
 
     JellyfinAccount Account => connect.User.Jellyfin!;
     long ServerNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Interlocked.Read(ref offsetMs);

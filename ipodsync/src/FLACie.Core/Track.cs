@@ -31,7 +31,13 @@ public static partial class Matching
     [GeneratedRegex(@"[(\[][^)\]]*[)\]]")] private static partial Regex Edition();
     [GeneratedRegex(@"/Audio/([0-9a-fA-F]{32})/")] private static partial Regex JellyfinItem();
 
-    public static string NormTitle(string s) => NonAlnum().Replace(FeatTail().Replace(FeatParen().Replace(s, ""), "").ToLowerInvariant(), " ").Trim();
+    public static string NormTitle(string s) => NonAlnum().Replace(FeatTail().Replace(FeatParen().Replace(Composed(s), ""), "").ToLowerInvariant(), " ").Trim();
+
+    /// <summary>An accent written as two characters (e and its accent, as a Mac names files) as the one letter it is.</summary>
+    static string Composed(string s) { try { return s.Normalize(NormalizationForm.FormC); } catch (ArgumentException) { return s; } }   // (half a character: a broken file name)
+
+    /// <summary>The title a song is known by: a title of signs only ("???", an emoji) is those signs, not nothing (all of an artist's were taken for one song).</summary>
+    static string TitleOrSigns(string title) => NormTitle(title) is { Length: > 0 } n ? n : Composed(title).Trim().ToLowerInvariant();
 
     /// <summary>Just the lead artist, lower-case, with a leading "The" dropped ("The Black Eyed Peas" = "Black Eyed Peas").</summary>
     /// <summary>The main credit, lower case, no punctuation. Remembered per spelling (a library has a few thousand), as Home asks for it for every song.</summary>
@@ -49,11 +55,11 @@ public static partial class Matching
     static string PrimaryArtistOf(string s)
     {
         var first = ArtistSplit().Split(s).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)) ?? "";
-        var a = string.Join(' ', NonAlnum().Replace(first.ToLowerInvariant(), " ").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var a = string.Join(' ', NonAlnum().Replace(Composed(first).ToLowerInvariant(), " ").Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return a.StartsWith("the ") && a.Length > 4 ? a[4..] : a;
     }
 
-    public static string MatchKey(string title, string artist) => NormTitle(title) + "|" + PrimaryArtist(artist);
+    public static string MatchKey(string title, string artist) => TitleOrSigns(title) + "|" + PrimaryArtist(artist);
 
     /// <summary>
     /// An imported song and a file that is the same song under a longer or shorter title (owner, 6 Nov: Spotify's "…" is the
@@ -111,7 +117,7 @@ public static partial class Matching
     public static string SongKey(string title, string artist)
     {
         var core = NormTitle(Bracketed().Replace(title.Split(" - ")[0], " "));
-        return (core.Length > 0 ? core : NormTitle(title)) + "|" + PrimaryArtist(artist);
+        return (core.Length > 0 ? core : TitleOrSigns(title)) + "|" + PrimaryArtist(artist);
     }
 
     /// <summary>The artist whose folder the file is in ("…/The Free/The Free - Lover On The Line.flac" -> "free"), as <see cref="PrimaryArtist"/> spells it,
@@ -128,7 +134,7 @@ public static partial class Matching
     /// <summary><see cref="SongKey(string, string)"/> of a song, worked out once (the engine asks it of every song in the library on every pick).</summary>
     public static string SongKey(Track t) => songKeys.GetValue(t, x => SongKey(x.Title, x.Artist));
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, string> songKeys = new();
-    public static string AlbumNorm(string album) => new(Edition().Replace(album.ToLowerInvariant(), "").Where(char.IsLetterOrDigit).ToArray());
+    public static string AlbumNorm(string album) => new(Edition().Replace(Composed(album).ToLowerInvariant(), "").Where(char.IsLetterOrDigit).ToArray());
     public static string MergeKey(Track t) => MatchKey(t) + "|" + AlbumNorm(t.Album);
 
     public static string? JellyfinIdIn(string path) { var m = JellyfinItem().Match(path); return m.Success ? m.Groups[1].Value : null; }

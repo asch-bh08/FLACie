@@ -284,6 +284,8 @@ class AccountSync(private val app: App) {
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
         if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e }
         failure?.let { throw it }
+        // (the profile as it was sent: a song added while it was on its way is a change since)
+        profile.optJSONArray("playlists")?.let { app.userData.held.set(remoteLists(it).map { l -> l.id to l.copy() }) }
         prefs.accountSyncedAt = System.currentTimeMillis()
         // FLACie Web reads the account again now, so an open web page shows the change at once (owner, 3 Dec: "…")
         try { FlacieWebClient(prefs).takeIf { it.available }?.accountChanged() } catch (_: Exception) { }
@@ -397,14 +399,7 @@ class AccountSync(private val app: App) {
         val goneArr = r.optJSONArray("favgone") ?: JSONArray()
         val incomingGone = List(goneArr.length()) { goneArr.getJSONObject(it) }.map { FavoriteSync.Fav(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) }
         val pls = r.optJSONArray("playlists") ?: JSONArray()
-        val incoming = List(pls.length()) { i ->
-            val o = pls.getJSONObject(i)
-            val tr = o.optJSONArray("tracks") ?: JSONArray()
-            RemotePlaylist(o.getString("id"), o.optString("n"), o.optLong("m"), if (o.isNull("jf")) null else o.optString("jf").ifBlank { null },
-                List(tr.length()) { j -> tr.getJSONObject(j).let { Triple(it.optString("p"), it.optString("t"), it.optString("a")) } },
-                // no "pub": a playlist from before per-person playlists, public as the owner asked
-                o.optBoolean("pub", true), o.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList())
-        }
+        val incoming = remoteLists(pls)
         val deleted = r.optJSONArray("deleted")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
         // old on-device playlists hidden on another install stay hidden here
         r.optJSONArray("hidden")?.let { a -> p.hiddenPlaylists = p.hiddenPlaylists + List(a.length()) { a.getString(it) } }
@@ -422,6 +417,7 @@ class AccountSync(private val app: App) {
             app.userData.mergeRemote(incomingFavs, incomingGone, incoming, deleted); app.userData.mergeRatings(incomingRatings)
             app.userData.setHistory(HistorySync.merge(app.userData.history(), incomingHistory))
         }
+        app.userData.held.set(incoming.map { it.id to it.copy() })
         if (restored > 0) app.library.reconnectAll()
         return restored
     }
@@ -447,8 +443,18 @@ class AccountSync(private val app: App) {
         } catch (_: Exception) { }
     }
 
+    private fun remoteLists(pls: JSONArray): List<RemotePlaylist> = List(pls.length()) { i ->
+        val o = pls.getJSONObject(i); val tr = o.optJSONArray("tracks") ?: JSONArray()
+        RemotePlaylist(o.getString("id"), o.optString("n"), o.optLong("m"), if (o.isNull("jf")) null else o.optString("jf").ifBlank { null },
+            List(tr.length()) { j -> tr.getJSONObject(j).let { Triple(it.optString("p"), it.optString("t"), it.optString("a")) } },
+            // no "pub": a playlist from before per-person playlists, public as the owner asked
+            o.optBoolean("pub", true), o.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList())
+    }
+
     class RemotePlaylist(val id: String, val name: String, val mtime: Long, val jfId: String?, val tracks: List<Triple<String, String, String>>,
-                         val pub: Boolean = true, val with: List<String> = emptyList())
+                         val pub: Boolean = true, val with: List<String> = emptyList()) {
+        fun copy() = PlaylistSync.Copy(name, mtime, pub, with, tracks.map { (p, t, a) -> PlaylistSync.Song(p, t, a) })
+    }
 
     // ---- Jellyfin playlist mirror --------------------------------------------------------------------------------
 

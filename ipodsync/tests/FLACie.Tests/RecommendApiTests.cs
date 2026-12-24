@@ -206,6 +206,20 @@ public class RecommendApiTests : IDisposable
         Assert.Equal(1, calls);
     }
 
+    // the catalog answers a lookup that failed with an empty list, not with an error
+    [Fact] public async Task A_lookup_that_comes_back_empty_does_not_replace_the_songs_kept()
+    {
+        var calls = 0; var song = new CatalogSong("Bob", "Two", "Album", null, 200_000, 0, 0);
+        var cache = Related((_, _, _) => Task.FromResult(new List<CatalogSong> { song }));
+        cache.Peek("Ann", "One"); await cache.Pending;
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(dir, "related")));
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-8));   // old: asked again, while the network is away
+        var later = Related((_, _, _) => { Interlocked.Increment(ref calls); return Task.FromResult(new List<CatalogSong>()); });
+        for (var i = 0; i < 3; i++) { Assert.Equal("Two", Assert.Single(later.Peek("Ann", "One")).Title); await later.Pending; }
+        Assert.Equal(1, calls);   // and not at every look
+        Assert.Equal("Two", Assert.Single(Related((_, _, _) => Task.FromResult(new List<CatalogSong>())).Peek("Ann", "One")).Title);   // on the disk too
+    }
+
     [Fact] public async Task No_more_than_four_lookups_run_at_once()
     {
         int now = 0, most = 0;

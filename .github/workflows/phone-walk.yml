@@ -124,6 +124,8 @@ jobs:
           timeout 20 $A get-state > /dev/null 2>&1 || { echo '::warning title=phone walk::the emulator itself stopped, its last words are in emulator.txt'; { tail -60 /tmp/emu.log; sudo dmesg | grep -iE 'out of memory|oom|segfault|traps:|qemu|swiftshader' | tail -8; free -m; } > /tmp/shots/emulator.txt 2>&1 || true; tail -15 /tmp/shots/emulator.txt | cut -c1-240; }
           timeout 60 $A logcat -b crash -d | node ipodsync/tools/loadtest/crash-lines.mjs > /tmp/shots/crash.txt || echo '::warning title=phone walk::the emulator no longer answered at the end'
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
+          # what it measured, in one note: a PC without gh can read notes, not logs (24 Dec, 4i2)
+          n=$(grep '^NUMBER' /tmp/walk.txt | cut -c1-160 | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' || true); if [ -n "$n" ]; then echo "::notice title=walk numbers::$n"; fi
           grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-900 | sed 's/^/::error title=phone walk::/' || true
           if [ -s /tmp/shots/crash.txt ]; then
             sed 's/.*AndroidRuntime: \?//' /tmp/shots/crash.txt > /tmp/shots/crash-real.txt; R=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/retrace 2>/dev/null | head -1)

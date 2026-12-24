@@ -73,8 +73,19 @@ test('a tick is felt where letting go puts it away, and Escape carries it home',
   await page.mouse.move(x, y - 100, { steps: 6 }); expect(await ticks()).toBe(2);
   await page.mouse.move(x, y - 300, { steps: 6 }); await page.keyboard.press('Escape');
   await expect(page.locator('.bar-ghost')).toHaveCount(0); await page.mouse.up(); await page.waitForTimeout(500);
-  const home = (await page.locator('.player .bar-text').boundingBox())!;
-  expect(Math.abs(home.y - box.y)).toBeLessThan(2); await expect(page.locator('.top-chip')).toHaveCount(0); await expect(page.locator('.np')).toHaveCount(0);
+  // (the test songs last 3 s: as the next one begins its words are swapped, and for a moment there is nothing to measure)
+  await expect.poll(async () => { const b = await page.locator('.player .bar-text').boundingBox(); return b ? Math.abs(b.y - box.y) : 99; }).toBeLessThan(2); await expect(page.locator('.top-chip')).toHaveCount(0); await expect(page.locator('.np')).toHaveCount(0);
+});
+
+test('pulled before the server has said hello, the bar still comes along and goes home; it is no tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await playing(page);
+  await page.evaluate(() => (window as any).flacie.barSwipe(null));
+  const b = (await page.locator('.player').boundingBox())!, x = b.x + 90, y = b.y + b.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 40, { steps: 4 }); await page.mouse.move(x, y - 300, { steps: 6 });
+  await expect(page.locator('.bar-ghost')).toHaveCount(1); await page.mouse.up(); await expect(page.locator('.bar-ghost')).toHaveCount(0); await page.waitForTimeout(500);
+  await expect(page.locator('.np')).toHaveCount(0); await expect(page.locator('.player')).not.toHaveClass(/docked/);
+  expect(Math.abs((await page.locator('.player').boundingBox())!.y - b.y)).toBeLessThan(2);
 });
 
 test('halfway it already says the song, and the next one when that begins meanwhile', async ({ page }) => {
@@ -127,6 +138,25 @@ test('the chip is as even under the pointer as the bar, and Escape sends it back
   await expect(page.locator('.top-chip')).toBeVisible(); await expect(page.locator('.player')).toHaveClass(/docked/); await expect(page.locator('.np')).toHaveCount(0);
 });
 
+test('pulled past where it lands, the chip has become the bar: one solid thing, not two through each other', async ({ page }) => {
+  test.setTimeout(90_000);
+  const at = await chipHeld(page), look = () => page.evaluate(() => [document.querySelector('.chip-drag')!, document.querySelector('.player')!].map((e) => Number(getComputedStyle(e).opacity)));
+  await page.mouse.move(at.x, at.y + 110, { steps: 5 }); expect(await look()).toEqual([1, 0]);
+  await page.mouse.move(195, at.y + 400, { steps: 8 }); expect(await look()).toEqual([0, 1]);
+  await page.screenshot({ path: 'test-results/shots/3f5-chip-became-bar.png' });
+  await page.mouse.move(at.x, at.y + 40, { steps: 6 }); expect(await look()).toEqual([1, 0]);
+  await page.mouse.up(); await expect(page.locator('.chip-drag')).toHaveCount(0); await expect(page.locator('.player')).toHaveClass(/docked/);
+});
+
+test('the chip says the song that plays, also after a name that rolled', async ({ page }) => {
+  test.setTimeout(90_000);
+  await chipHeld(page); await page.mouse.move(195, 200); await page.mouse.up(); await page.waitForTimeout(600);
+  const name = page.locator('.topbar .top-chip .tc-name'), song = async () => (await page.locator('.player .bar-text b').first().textContent())!.trim();
+  await expect(name).toHaveClass(/roll/);
+  const first = await song(); await expect.poll(song, { timeout: 15_000 }).not.toBe(first);   // the test songs last 3 s
+  await expect.poll(async () => (await name.textContent())!.trim().startsWith(await song()), { timeout: 5000 }).toBe(true);
+});
+
 test('a slow server: the chip that became the bar stays the bar, it never shrinks away and grows again', async ({ page }) => {
   test.setTimeout(90_000);
   const at = await chipHeld(page);
@@ -143,6 +173,11 @@ test('the chip flung down is the bar again; pulled as far and held still it goes
   const at = await chipHeld(page);
   await page.mouse.move(at.x, at.y + 150, { steps: 6 }); await page.waitForTimeout(250); await page.mouse.up();
   await expect(page.locator('.chip-drag')).toHaveCount(0); await expect(page.locator('.player')).toHaveClass(/docked/); await page.waitForTimeout(500);
-  await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x, at.y + 150, { steps: 3 }); await page.mouse.up();
+  // the throw carries its own clock, 16 ms a step: on a busy PC the test's own hand took 60 ms a step, which is no throw, and rightly went back up (24 Dec)
+  const cdp = await page.context().newCDPSession(page), t0 = Date.now() / 1000;
+  const hand = (type: string, dy: number, step: number) => cdp.send('Input.dispatchMouseEvent', { type: type as any, x: at.x, y: at.y + dy, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, timestamp: t0 + step * .016 });
+  await page.mouse.move(at.x, at.y); await hand('mousePressed', 0, 0);
+  for (let i = 1; i <= 5; i++) await hand('mouseMoved', i * 30, i);
+  await hand('mouseReleased', 150, 6);
   await expect(page.locator('.player')).not.toHaveClass(/docked/); await expect(page.locator('.top-chip')).toHaveCount(0); await expect(page.locator('.np')).toHaveCount(0);
 });

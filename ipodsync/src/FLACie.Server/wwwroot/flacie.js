@@ -3944,7 +3944,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     }, 1500);
   };
   addEventListener("pointerdown", (e) => {
-    if (!e.isPrimary || e.button > 0 || !ref) return;
+    if (!e.isPrimary || e.button > 0) return;   // (also before the server has said hello: the pull was a tap then, and opened Now Playing, 24 Dec)
     const bar = e.target.closest?.(".player");
     if (!bar || bar.classList.contains("docked") || e.target.closest(SKIP)) return;
     g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, on: false, pts: [[e.timeStamp, e.clientX, e.clientY]] };
@@ -3983,7 +3983,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
     const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
     // up needs a real pull: 140 px, or a quick flick that has gone 60 px; a short or slow lift springs back (owner, 20 Dec 3e0: "…")
-    const away = e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
+    const away = !!ref && e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
     delete s.bar.dataset.swiping;
     if (away) {
       ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });

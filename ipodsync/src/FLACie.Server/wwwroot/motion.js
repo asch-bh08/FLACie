@@ -329,9 +329,13 @@
   const dragPlace = (dx, dy) => {
     const { ghost, bar, way } = drag, p = drag.p = Math.max(0, Math.min(1, dy / way));
     ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + p * .25})`;
+    // around where letting go makes it the bar, it is the bar: solid at once, and the chip gives way wherever it lies over it (24 Dec: a see-through bar and
+    // the chip stood through each other, over the page's words). Off to the side, on a wide window, the chip stays under the pointer
+    const q = Math.max(0, Math.min(1, (p - .22) / .16)), half = bar.offsetWidth * (.1 + p * .75) / 2, off = Math.abs(drag.r.left + drag.r.width / 2 + dx - innerWidth / 2);
+    ghost.style.opacity = String(1 - q * Math.max(0, Math.min(1, (half - off) / 60)));
     // it grows from straight above its own middle, so it comes down under the finger (its fold into the chip grows from the top right corner, and
     // from there it came in from one side: owner, 15 Dec, 1k5 "…")
-    Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(p * .8) });
+    Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(q) });
   };
   // flung down it lands too, as on the phone (LivelyRules.chipLands): only the last tenth of a second counts, so held still and let go is no throw
   const flung = (d, at) => { const l = d.pts.filter(p => at - p[0] <= 100); return l.length > 1 && (l.at(-1)[1] - l[0][1]) / Math.max(1, l.at(-1)[0] - l[0][0]) > 1.4; };
@@ -341,7 +345,7 @@
     addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
     const { ghost, bar, chip } = me, down = e.type === "pointerup" && (me.p > 1 / 3 || (me.p > .06 && flung(me, e.timeStamp))), ms = on() ? 380 : 0, b = me.foot, r = me.r;
     const there = down ? `translate(${b.x - r.left - r.width / 2}px, ${b.y - r.top - r.height / 2}px) scale(2.4, 1.6)` : "none";
-    ghost.animate([{ transform: ghost.style.transform, opacity: 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
+    ghost.animate([{ transform: ghost.style.transform, opacity: ghost.style.opacity || 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
     Object.assign(bar.style, { transition: ms ? `scale ${ms}ms ${down ? spring : ease}, translate ${ms}ms ${ease}, opacity ${ms}ms` : "none", scale: down ? "1" : ".1", translate: down ? "0 0" : "0 48px", opacity: down ? "1" : "0" });
     setTimeout(() => {
       ghost.remove();

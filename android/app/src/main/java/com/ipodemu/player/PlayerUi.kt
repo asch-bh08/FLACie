@@ -932,13 +932,13 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // the iPod skins keep their list as it was: the four first (favourite last), then the rows, More… one tap further in
     val more = SheetItem("More…", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
     val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + extra.filter { it.group == G.MORE } + more
-    // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday rows, then More for this song with everything else, a step further
+    // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday actions, then More for this song with everything else, a step further
     val again = { openTrackSheet(app, nav, t, extra) }
     val liked = ud.isFavorite(t)
-    val rows = listOf(tiles[0], tiles[1], SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], t.artKey, again)) + SongMenuShort.everyday(items)
+    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], t.artKey, again)) + SongMenuShort.everyday(items)
     val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
-    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", classic = classic).also { s ->
+    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", tiles = tiles.take(2), classic = classic).also { s ->   // (Play next and Add to queue big, side by side: 4h8)
         s.bar = SongMenuShort.bar(extra)
         s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.what(rest)) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
     }

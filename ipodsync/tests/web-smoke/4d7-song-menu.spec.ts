@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 
-// The song menu (4d7, picked 23 Dec: C): seven everyday rows, then More for this song with the rest. On a PC the rest opens beside the menu, which stays
+// The song menu (4d7, picked 23 Dec: C; 4h8): seven everyday actions, two of them big, then More for this song with the rest. On a PC the rest opens beside the menu, which stays
 // where it is; on a phone's width each step is a page with a way back. No action of the long menu before it is gone. The phone's: SongMenuRowsTest.
 const SHORT = ['Play next', 'Add to queue', 'Add to liked songs', 'Add to playlist', 'Go to artist', 'Go to album', 'Share'];
 const REST = ['Start a radio from this', 'Save the file', 'Not for me', 'Song info', 'Fix the match', 'Select songs'];
@@ -17,7 +17,11 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     await page.locator('.tracks li.track').nth(1).getByRole('button', { name: /^More for/ }).click();
     const m = menu(page), root = m.locator('.sm-root'), narrow = w <= 760; await expect(root).toBeVisible(); await page.waitForTimeout(500);
     for (const name of SHORT) await expect(m.getByRole('menuitem', { name, exact: name === 'Share' })).toBeVisible();
-    expect(await root.locator('> [role=menuitem]').count()).toBe(8);   // the seven, and More
+    expect(await root.locator('> [role=menuitem]').count()).toBe(6);   // five rows and More, under the two big ones
+    // 4h8: Play next and Add to queue are big, side by side, over the rows, their words whole
+    const big = await root.locator('.sm-two [role=menuitem]').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width), cut: e.scrollWidth > e.clientWidth }; }));
+    const row = (await m.getByRole('menuitem', { name: 'Go to artist' }).boundingBox())!;
+    expect(big).toHaveLength(2); expect(big[0].t).toBe(big[1].t); expect(Math.abs(big[0].w - big[1].w)).toBeLessThanOrEqual(1); for (const b of big) { expect(b.h).toBeGreaterThan(row.height * 1.35); expect(b.t).toBeLessThan(row.y); expect(b.cut).toBe(false); }
     for (const name of REST) await expect(m.getByRole('menuitem', { name })).toHaveCount(0);
     // every row, a link too, has its icon beside its words, not above them
     const beside = () => m.locator('.sm-r:visible').evaluateAll((l) => l.filter((e) => { const i = e.querySelector('svg')!.getBoundingClientRect(), r = e.getBoundingClientRect(); return Math.abs(i.top + i.height / 2 - r.top - r.height / 2) > 4; }).map((e) => e.textContent));

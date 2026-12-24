@@ -81,4 +81,8 @@ for (const what of Object.keys(Object.values(all)[0])) for (const name of Object
   const f = all[name][what] ?? [], u = f.map((x) => x.ui), w = f.map((x) => x.whole), n = (v) => v.toFixed(1).padStart(5);
   console.log(`${what.padEnd(18)} ${name.padEnd(22)} ${String(f.length).padStart(5)} ${(100 * f.filter((x) => x.late).length / (f.length || 1)).toFixed(1).padStart(5)}%  ${n(q(u, .5))} /${n(q(u, .9))} /${n(q(u, .95))} /${n(Math.max(...u))}        ${n(q(w, .5))} /${n(q(w, .9))} /${n(q(w, .95))}`);
 }
+// (on GitHub the same, short, on the run's own page: a PC without gh can't read the log)
+if (process.env.GITHUB_ACTIONS) for (const what of Object.keys(Object.values(all)[0])) console.log(`::notice title=frames::${what}, app thread p50/p90/max, late: ` + Object.keys(all).map((name) => {
+  const f = all[name][what] ?? [], u = f.map((x) => x.ui); return `${name} ${q(u, .5).toFixed(1)}/${q(u, .9).toFixed(1)}/${Math.max(...u).toFixed(1)} ms ${Math.round(100 * f.filter((x) => x.late).length / (f.length || 1))}% of ${f.length}`;
+}).join(' | '));
 process.exit(0);

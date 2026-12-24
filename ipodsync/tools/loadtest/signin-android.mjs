@@ -1,6 +1,7 @@
 // Sign the app in to a mock Jellyfin with Quick Connect (the steps of smoke-android.mjs and dock-android.mjs), for drivers that only need a signed-in
 // app on Home: dial-android.mjs, nocut-android.mjs. Starts the app from clean (pm clear) first.
-import { requireEmulator, sh, sleep, dump, has, find, label, tapNode, tapAt, typeText, key, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, dump, has, find, label, tapNode, waitUi } from './adbui.mjs';
+import { typeAddress } from './signin-ui.mjs';
 
 export const PKG = 'app.flacie';
 export const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
@@ -21,27 +22,16 @@ export async function signIn(deviceMock) {
   launch();
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
   if (!ui) return false;
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-  const field = ui?.find((n) => /EditText/.test(n.cls));
-  if (!field) return false;
-  // the address is read back whole before it is used, and once more with the keyboard away: on a slow emulator typed letters went missing, the walk went
-  // on with "http://10.0.2.2:83", and failed much later on something else (23 Dec). After a first miss it is typed a few letters at a time
-  const typed = () => (dump() || []).find((n) => /EditText/.test(n.cls))?.text ?? '';
-  let whole = false;
-  for (let i = 0; i < 6 && !whole; i++) {
-    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-    if (i === 0) typeText(deviceMock);
-    else { await sleep(1500); for (const part of deviceMock.match(/.{1,5}/g)) { sh(`input text '${part}'`); await sleep(500); } }
-    for (let k = 0; k < 4 && !whole; k++) { await sleep(1000); whole = typed() === deviceMock; }
-    if (!whole) continue;
-    key('KEYCODE_BACK'); await sleep(800); whole = typed() === deviceMock;
+  // the address goes in the one way every walk has it (signin-ui.mjs), with the emulator's keyboard off. This had a way of its own: when Android said there was a
+  // keyboard and there was none, Back left the page, and six more tries typed beside it ("the emulator typed \"\"", 24 Dec)
+  let typed = false;
+  for (let go = 0; go < 3 && !typed; go++) {
+    ui = await waitUi((n) => has(n, 'Sign in with Jellyfin') || has(n, 'Sign in with Quick Connect'), 30000, 1000);
+    for (let i = 0; i < 3 && ui && !has(ui, 'Sign in with Quick Connect'); i++) { await sleep(700); const b = find(dump() ?? ui, 'Sign in with Jellyfin'); if (b) tapNode(b); ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 15000, 1000) ?? ui; }
+    if (!ui || !has(ui, 'Sign in with Quick Connect')) return false;
+    typed = await typeAddress(ui, deviceMock) !== false;
   }
-  if (!whole) throw new Error(`the emulator typed "${typed()}" instead of ${deviceMock}: nothing was signed in, so nothing was tested`);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000);
-  if (!ui) return false;
-  tapNode(find(ui, 'Sign in with Quick Connect'));
+  if (!typed) throw new Error('Back left the sign-in page three times: nothing was signed in, so nothing was tested');
   const ok = !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
   await sleep(5000);
   const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); }

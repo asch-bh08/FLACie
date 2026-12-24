@@ -471,8 +471,8 @@
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();
     const a = back && g.getAnimations().find(x => x.animationName === "k-from-tap");
-    // the opening itself, backwards and half as quick again. In CSS: turned round from here (playbackRate below 0), Chrome now and then set its clock to 0, and the copy
-    // was gone within a frame (the page's More, 24 Dec)
+    // the opening itself, backwards and half as quick again. In CSS, so nothing here has to hold on to the
+    // running animation (24 Dec)
     if (a) {
       const t = a.effect.getComputedTiming(), ms = t.duration / 1.5, left = gr.over ? 1 : Math.min(1, grown / t.duration);
       g.style.setProperty("animation", `k-from-tap ${ms}ms var(--m-ease) ${(left - 1) * ms}ms reverse both`, "important");
@@ -638,7 +638,7 @@
   };
   new MutationObserver((list) => {
     for (const rec of list) for (const n of rec.addedNodes) {
-      if (!(n instanceof Element)) continue;
+      if (!(n instanceof Element) || n.classList.contains('m-ghost')) continue;   // (a closing copy keeps its place and its way back: fitted again, it lost both and opened once more, 24 Dec)
       if (n.matches('.pb-menu')) fit(n);
       if (n.matches(MENUS)) grow(n); else n.querySelectorAll?.(MENUS).forEach(grow);
     }

@@ -4,7 +4,7 @@ One small web service to watch and control the Claude accounts that work on the 
 How it talks to the PCs: `../CONTRACT.md`.
 
     SQUAD_HUB_CONFIG=/etc/squad-hub/config.json node server.mjs     # run
-    node --test                                                      # tests (fake Jellyfin, fake PCs)
+    node --test test/*.test.mjs                                      # tests (fake Jellyfin, fake PCs)
 
 **Set up**
 1. Copy `config.example.json` outside the repo and fill it in. `publicUrl` must be the exact address people open: other origins are refused.
@@ -40,6 +40,8 @@ Up to 20 watches are kept in `jarvis.json`; what came true waits on Home until i
 **Picks** (`lib/picks.mjs`). The questions come with the list; the answers stay here (`picks.json`) and go to every PC in each sync reply.
 
 **Only the newest (4h0).** Review shows the newest picture of a page (`samePage` in `lib/review.mjs`), Picks the newest round of a question (`library-3` replaces `library-2`), Mockups the newest round of what still waits for an answer.
+
+**Tasks (4h2).** Every open ask with its percent, by part, the whole on top. `board-read.mjs` counts it from `docs/tasks/<id>.json` (`farOf`) and sends the checklist along; Home and Tasks share one sum (`howFar` in `public/links.js`). Guides and decisions have no percent.
 `../shots/change.mjs` writes the time and version into the picture. The list's PC also sends which pages changed (`../board/pages-read.mjs`): a picture older than that says so, and its chat is asked for a new one once.
 
 **The report and Machines** (`lib/report.mjs`, `lib/machines.mjs`). Finished items and before/after pictures of the last 14 days; the PCs' numbers are in memory only.

@@ -192,3 +192,14 @@ test('a part says how far it is: finished asks whole, a half done one for half, 
   const did = doneIn(groups, ['- [x] **3r8** [DONE: live] x', '- [x] **3y4** [DONE: live] x', '- [x] **4z9** [DONE: live] x', '- [x] **1z9** [DONE: live] old', '- [x] **3q3** [DONE: decision] x']);
   assert.deepEqual([...did].sort(), [['Hub and the three accounts', 1], ['New, not sorted yet', 1], ['What you see: the look, page by page', 1]]);
 });
+
+test('each open ask comes with its checklist and its percent, a guide with none (4h2)', async () => {
+  const { readBoard } = await import('../board-read.mjs'), repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tasks-')); fs.mkdirSync(path.join(repo, 'docs/tasks'), { recursive: true });
+  try {
+    const put = (f, t) => fs.writeFileSync(path.join(repo, 'docs', f), t);
+    put('BOARD.md', '## 1. Look (3)\n1. Half done (started)  [4h2, today]\n2. Not begun  [4h3, today]\n3. A guide  [3s3, today]\n'); put('QUEUE-OPEN.md', '- [~] **4h2** x\n- [ ] **4h3** x\n- [ ] **3s3** x\n'); put('QUEUE-DONE.md', '');
+    put('tasks/4h2.json', JSON.stringify({ parts: [{ name: 'Look', web: 'seen', phone: 'seen' }, { name: 'Offline', web: null, phone: null }] }));
+    const [half, none, guide] = readBoard(repo).groups[0].items;
+    assert.equal(half.far, 50); assert.deepEqual(half.list, [['Look', 1, 1], ['Offline', 0, 0]]); assert.equal(none.far, 0); assert.equal(none.list, undefined); assert.ok(!('far' in guide));
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); }
+});

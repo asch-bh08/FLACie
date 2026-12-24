@@ -20,7 +20,7 @@ import { Mockups, SANDBOX } from './lib/mockups.mjs';
 import { writeAtomic } from './lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
+const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'tasks.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', woff2: 'font/woff2', bin: 'application/octet-stream' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",

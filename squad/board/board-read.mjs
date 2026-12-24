@@ -45,7 +45,7 @@ export function readBoard(repo = REPO) {
   // an open ask the board file doesn't show yet is listed, never hidden
   const missing = open.filter((m) => !seen.has(m[2])).map((m) => ({ id: m[2], name: m[3].split('So:').at(-1).trim().slice(0, 200), when: '', started: m[1] === '~' }));
   if (missing.length) groups.push({ name: 'Not on the board yet', items: missing });
-  for (const i of groups.flatMap((g) => g.items)) { const t = readTask(i.id, repo); if (t) i.parts = count(t); }
+  for (const i of groups.flatMap((g) => g.items)) { const t = readTask(i.id, repo); if (t) { i.parts = count(t); i.list = t.parts.slice(0, 40).map((p) => [String(p.name).slice(0, 200), p.web ? 1 : 0, p.phone ? 1 : 0]); } if (!GUIDES.has(i.id)) i.far = farOf(i); }
   const closed = lines(docs('QUEUE-DONE.md')).filter((l) => /^- \[x\]/.test(l)), did = doneIn(groups, closed), far = new Map(groups.flatMap((g) => g.items).map((i) => [i.id, farOf(i)]));
   for (const g of groups) if (g.items.some((i) => !GUIDES.has(i.id))) { g.done = did.get(g.name) ?? 0; g.far = g.items.reduce((n, i) => n + farOf(i), 0); } // only guides and decisions: no percentage
   const recent = closed.slice(0, 20).map((l) => {

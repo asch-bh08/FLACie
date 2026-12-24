@@ -57,6 +57,7 @@
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M4 6h9M4 12h5M4 18h12" stroke-width="4"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/></symbol>
 </svg>
 <div class="glow" aria-hidden="true"><i></i><i></i></div>
@@ -108,6 +109,7 @@
     <button data-go="screens" class="far ctl"><svg class="ic"><use href="#i-pc"/></svg><span>Screens</span></button>
     <button data-go="mockups" class="far ctl"><svg class="ic"><use href="#i-image"/></svg><span>Mockups</span></button>
     <button data-go="room" class="far"><svg class="ic"><use href="#i-radio"/></svg><span>Room</span></button>
+    <button data-go="tasks" class="far"><svg class="ic"><use href="#i-tasks"/></svg><span>Tasks</span></button>
   </nav>
   <div id="pages">
     <p id="readonly" class="note" hidden><svg class="ic"><use href="#i-info"/></svg><span>You can look around here. To control things and see the live steps and screenshots, turn on Tailscale.</span></p>
@@ -231,6 +233,8 @@
     <section id="machines" class="pane"><div id="workon" hidden></div><p id="nomach" class="empty">Nothing yet. Each PC shows up here a few seconds after it is on.</p><div id="machs"></div></section>
 
     <section id="mockups" class="pane"><div class="mhead"><p id="mcount" class="cap"></p><button class="btn" type="button" data-change><svg class="ic"><use href="#i-pencil"/></svg>Change something</button></div><div id="mocks"></div></section>
+
+    <section id="tasks" class="pane"></section>
 
     <section id="room" class="pane"><h2 class="section">The <i>room</i></h2><ol id="feed"></ol></section>
   </div>

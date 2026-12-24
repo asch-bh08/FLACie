@@ -21,7 +21,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -300,8 +304,16 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         if (menu) Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { menu = false })
         // Search held in the rail at the side: the question box opens beside it, not in the far corner (4d1, 23 Dec; the web's data-at)
         val by = if (open && bySearch && NavRailRule.useRail(maxWidth.value, maxHeight.value)) HelpSpots.rects["search"]?.translate(-origin.x, -origin.y) else null
-        val place = if (by != null) with(density) { Modifier.align(Alignment.TopStart).padding(start = by.right.coerceAtLeast(0f).toDp() + 8.dp, end = 16.dp, top = by.top.coerceAtLeast(0f).toDp()) }
-            else Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = if (barUp) 168.dp else 92.dp).offset { IntOffset(0, -lift.value.toInt()) }
+        // the open box stands on the keyboard: it stayed at its place above the bar, and on every phone the keyboard lay over it (24 Dec, 4d1)
+        val rests = if (barUp) 168.dp else 92.dp
+        val keys = androidx.compose.foundation.layout.WindowInsets.ime
+        val place = if (by != null) with(density) {
+            val free = maxHeight - keys.getBottom(density).toDp() - 140.dp   // (140: the box and its cross)
+            Modifier.align(Alignment.TopStart).padding(start = by.right.coerceAtLeast(0f).toDp() + 8.dp, end = 16.dp, top = by.top.toDp().coerceAtMost(free).coerceAtLeast(0.dp))
+        }
+            else Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(horizontal = 16.dp)
+                .then(if (open) Modifier.windowInsetsPadding(keys.add(androidx.compose.foundation.layout.WindowInsets(bottom = 12.dp)).union(androidx.compose.foundation.layout.WindowInsets(bottom = rests))) else Modifier.padding(bottom = rests))
+                .offset { IntOffset(0, if (open && keys.getBottom(this) > 0) 0 else -lift.value.toInt()) }
         if ((shown && !nav.nowPlaying) || open) Column(place, horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tip && !open && !menu) Column(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 KitTxt("This is your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))

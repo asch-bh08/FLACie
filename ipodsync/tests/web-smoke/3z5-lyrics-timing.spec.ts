@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import fs, { mkdirSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { freshSongs } from './fresh-songs';
 
 // 3z5: "Lyrics early" and "Lyrics late" stay in reach while the words scroll by, move them a tenth of a second at a time, and keep going while held.
 
@@ -31,7 +32,7 @@ for (const [name, w, h] of [['pc', 1440, 900], ['phone', 390, 844], ['small-phon
     try {
       page.setDefaultTimeout(10_000);
       await page.setViewportSize({ width: w, height: h });
-      await signIn(page);
+      await signIn(page); await freshSongs(page);
       await page.goto('/artist/Aurora%20Vale');
       await page.getByRole('link', { name: /Aurora Album 2/ }).first().click();
       await page.locator('.track-main', { hasText: 'Static 6' }).first().click();

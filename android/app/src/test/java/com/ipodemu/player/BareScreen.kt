@@ -2,24 +2,36 @@ package com.ipodemu.player
 
 import android.content.ComponentName
 import android.os.Handler
+import android.os.Looper
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.snapshots.ObserverHandle
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.EmptyCoroutineContext
 
 /** What every test with Compose in it needs first (order = 0, before the compose rule). The empty screen createComposeRule draws in: only the debug build brings it along,
- *  so a beta's own test run (the release build) has to be told of it. And the dispatcher Compose tells its news through, awake: see [UiDispatcher]. */
+ *  so a beta's own test run (the release build) has to be told of it. And the dispatcher Compose tells its news through, awake: see [UiDispatcher]. And each test announces changed state for itself: Compose sends one message about it and sends no other until
+ *  that one was read, for as long as the process lives. Lost with an emptied queue, it is never read: nothing is announced in any later test, and a page never hears of a
+ *  change made outside it (StateNewsOnMainTest again, with the dispatcher awake, 24 Dec; made on purpose in LostAnnouncementTest). */
 class BareScreen : TestWatcher() {
+    private var news: ObserverHandle? = null
+
     override fun starting(description: Description) {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app.packageName, ComponentActivity::class.java.name))
         if (UiDispatcher.wake()) println("UI DISPATCHER WAS STUCK before ${description.displayName}")
+        val main = Handler(Looper.getMainLooper()); val waiting = AtomicBoolean(false)
+        news = Snapshot.registerGlobalWriteObserver { if (waiting.compareAndSet(false, true)) main.post { waiting.set(false); Snapshot.sendApplyNotifications() } }
     }
+
+    override fun finished(description: Description) { news?.dispose(); news = null }
 }
 
 /**

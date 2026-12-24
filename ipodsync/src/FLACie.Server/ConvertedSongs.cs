@@ -15,6 +15,8 @@ public sealed class ConvertedSongs : IDisposable
     /// <summary>What the finished files may take together, and how long a conversion nobody waits for goes on.</summary>
     public long MaxBytes { get; init; } = 600L << 20;
     public TimeSpan Unwanted { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long Jellyfin may send nothing in the middle of a conversion before it is given up, so the next try starts a new one.</summary>
+    public TimeSpan Stalled { get; init; } = TimeSpan.FromSeconds(30);
 
     public sealed class Job(string path)
     {
@@ -72,8 +74,13 @@ public sealed class ConvertedSongs : IDisposable
             await using var body = await res.Content.ReadAsStreamAsync(ct);
             await using var file = new FileStream(job.Path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1, true);
             var buf = new byte[81920]; byte[]? first = null; int n;
-            while ((n = await body.ReadAsync(buf, ct)) > 0)
+            // Jellyfin can go quiet with the connection still open; everyone asking for the song shares this conversion, so trying again found the same dead one
+            using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            while (true)
             {
+                quiet.CancelAfter(Stalled);
+                if ((n = await body.ReadAsync(buf, quiet.Token)) <= 0) break;
+                quiet.CancelAfter(Timeout.InfiniteTimeSpan);
                 first ??= buf.AsSpan(0, Math.Min(n, 4096)).ToArray();
                 await file.WriteAsync(buf.AsMemory(0, n), ct);
                 Interlocked.Add(ref job.Written, n);

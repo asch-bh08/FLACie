@@ -62,4 +62,16 @@ public class ConvertedSongsTests
         for (var i = 0; i < 100 && File.Exists(jobs[0].Path); i++) await Task.Delay(20);
         Assert.False(File.Exists(jobs[0].Path)); Assert.True(File.Exists(jobs[1].Path)); Assert.True(File.Exists(jobs[2].Path));
     }
+
+    // Jellyfin went quiet in the middle with the connection still open: everyone who tried the song again was given the same dead conversion, silent for 15 minutes
+    [Fact]
+    public async Task One_that_goes_quiet_half_way_is_given_up_and_the_next_try_plays()
+    {
+        using var songs = new ConvertedSongs { Stalled = TimeSpan.FromMilliseconds(100) }; var asked = 0;
+        Task<HttpResponseMessage> Open(CancellationToken _) => Task.FromResult(asked++ == 0 ? Ok(new Slow(Mp3(32_000), new TaskCompletionSource().Task)) : Ok(new MemoryStream(Mp3(32_000))));
+        using var a = songs.Want("s", 1000, Open);
+        Assert.True(await a.Job.Opened.WaitAsync(Soon));
+        Assert.False(await a.Job.Done.WaitAsync(Soon));
+        using var b = songs.Want("s", 1000, Open); Assert.True(await b.Job.Done.WaitAsync(Soon));
+    }
 }

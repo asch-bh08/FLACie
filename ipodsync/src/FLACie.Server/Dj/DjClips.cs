@@ -20,7 +20,7 @@ public sealed class DjClips
     /// <summary>How long a line whose clip failed (after the voice's own retry) is not asked for again: only that line, and not for long.</summary>
     static readonly TimeSpan RememberFailure = TimeSpan.FromSeconds(30);
 
-    readonly string dir, indexFile; readonly CloudflareVoice voice; readonly ILogger<DjClips> log; readonly Func<DateTime> clock;
+    readonly string dir; readonly KeptFile<Dictionary<string, DateTime>> index; readonly CloudflareVoice voice; readonly ILogger<DjClips> log; readonly Func<DateTime> clock;
     readonly object gate = new();
     readonly Dictionary<string, Task<bool>> jobs = new();
     readonly ConcurrentDictionary<string, DateTime> failed = new();
@@ -30,15 +30,11 @@ public sealed class DjClips
 
     public DjClips(DataPaths paths, CloudflareVoice voice, ILogger<DjClips> log, Func<DateTime>? clock = null)
     {
-        dir = Path.Combine(paths.Root, "dj-clips"); indexFile = Path.Combine(dir, "index.json");
+        dir = Path.Combine(paths.Root, "dj-clips"); index = new(Path.Combine(dir, "index.json"), copy: false);   // only when each clip was last used: the clips' own dates do without it
         this.voice = voice; this.log = log; this.clock = clock ?? (() => DateTime.UtcNow);
-        try
-        {
-            if (File.Exists(indexFile) && JsonSerializer.Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(indexFile)) is { } d)
-                foreach (var (k, v) in d) if (IsId(k)) used[k] = v;
-        }
-        catch (Exception) { }
+        index.Load(Add);
     }
+    void Add(Dictionary<string, DateTime> d) { foreach (var (k, v) in d) if (IsId(k)) used.TryAdd(k, v); }
 
     /// <summary>The clip's id: 32 hex characters of SHA-256 over the voice, its <see cref="Salt"/> and the text.</summary>
     public static string IdOf(string voiceName, string text) =>
@@ -266,15 +262,8 @@ public sealed class DjClips
 
     void SaveIndex()
     {
-        try
-        {
-            Directory.CreateDirectory(dir);
-            savedAt = clock();
-            var tmp = indexFile + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(used.Where(x => File.Exists(FileOf(x.Key))).ToDictionary(x => x.Key, x => x.Value)));
-            File.Move(tmp, indexFile, true);
-        }
-        catch (Exception) { }
+        savedAt = clock();
+        index.Save(() => used.Where(x => File.Exists(FileOf(x.Key))).ToDictionary(x => x.Key, x => x.Value), adopt: Add);
     }
 
     /// <summary>The clip's file, waiting up to [wait] while it is being made; null when it failed, is unknown or was pruned.</summary>

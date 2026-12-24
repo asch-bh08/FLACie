@@ -13,6 +13,7 @@ public class DownloadWordsTests
     [InlineData(DownloadStage.Importing, "Filing into the library…", "Adding it to your library")]
     [InlineData(DownloadStage.Done, "“Good For You” is ready to play (Hi-Res 24-bit / 44.1 kHz)", "“Good For You” is ready to play (Hi-Res 24-bit / 44.1 kHz)")]
     [InlineData(DownloadStage.Failed, "SoundCloud failed: ERROR: [soundcloud] 253876172: This video is DRM protected", "Couldn't get this song")]
+    [InlineData(DownloadStage.Failed, DownloadWords.DiskFull, DownloadWords.ServerFull)]
     public void Non_admins_see_the_songs_state_only(DownloadStage stage, string said, string shown) => Assert.Equal(shown, DownloadWords.For(stage, said, admin: false));
 
     [Fact]

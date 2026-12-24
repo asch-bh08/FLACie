@@ -162,7 +162,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
-                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy { signalMeter.failed(); handler.post { refreshSignal() } }),
+                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }) { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
         .setLoadControl(StreamSupport.loadControl())
         .setAudioAttributes(
@@ -1107,6 +1107,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { handler.removeCallbacks(persistSoon); handler.postDelayed(persistSoon, 1_500L) }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if ((mediaItem?.localConfiguration?.tag as? Track)?.path != swappedPath && swapGain != 1f) { swapGain = 1f; swappedPath = null; applyOutputVolume() }
+                if (stalledAt >= 0) silentFromNow()   // another song asked for: its own ten seconds
                 // a metadata-only swap (refreshArtwork) also reports a transition; that's not a new play
                 (mediaItem?.localConfiguration?.tag as? Track)?.let { if (!quietTransition && (it !== lastStarted || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)) { beginPlay(it); onTrackStarted?.invoke(it) }; lastStarted = it }
                 refreshArtwork()
@@ -1130,7 +1131,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (state == Player.STATE_BUFFERING && lastState == Player.STATE_READY && exo.playWhenReady && !seeking && exo.currentPosition > 1000) registerStall()
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
                 // gave up at the sixth)
-                if (state == Player.STATE_READY) { seeking = false; retries = 0 }
+                if (state == Player.STATE_READY) { seeking = false; retries = 0; stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (ServerAway.countsFrom(state == Player.STATE_BUFFERING, exo.playWhenReady, stalledAt)) silentFromNow()
                 liveState(state)
                 logEnd(state)
                 watchStart(state)
@@ -1153,7 +1155,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex && reason == Player.DISCONTINUITY_REASON_SEEK) djAsk()
             }
             // a pause from anywhere (the app, the car, a headset, the sleep timer, losing audio focus for good) stops a line; playing again asks ahead
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (playWhenReady) djAsk() else djVoice?.stop() }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) djAsk() else djVoice?.stop()
+                // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
+                // (4j6, 24 Dec); a pause ends it, and Play gives it a new ten seconds
+                if (!playWhenReady) { stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (ServerAway.countsFrom(exo.playbackState == Player.STATE_BUFFERING, true, stalledAt)) silentFromNow()
+            }
             // a call or another app's sound holds the music back (focus lost for a while): the DJ, which has no focus of its own, stops too
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) { if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) djVoice?.stop() }
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq() }
@@ -1205,6 +1213,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // stopped: the song pauses and carries on, it never jumps ahead or moves to the next song. Only a server that says the song is not there
                 // (or many minutes of nothing) gives up, and says so. A pause pressed meanwhile is kept (prepare only; Play stays as the person left it).
                 val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
+                if (ServerAway.says(error, code)) serverAwayAt = android.os.SystemClock.elapsedRealtime()
                 val wait = NetPatience.playerRetryDelayMs(retries, NetPatience.hopeless(code))
                 Diag.add("error", "\"${current?.title}\" ${error.errorCodeName}${if (code > 0) " http $code" else ""} try $retries${if (wait == null) ", gave up" else ""} ${current?.path?.substringBefore("/Audio/")}")
                 if (wait == null) {
@@ -1298,21 +1307,24 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** There is something to carry on with: a queue in the player or one saved last time. */
     fun hasSavedQueue(): Boolean = hasQueue || queueFile.exists()
     /** At start-up: the queue, song and position of last time, paused (nothing plays by itself). Songs whose file is gone are dropped. */
-    fun restoreQueue() {
+    /** [ahead]: the saved queue already read in beside the main thread (App.onCreate). [session] false: the media session is started later, by [startSession]. */
+    fun restoreQueue(ahead: com.ipodemu.Ahead<QueueStore.Saved?>? = null, session: Boolean = true) {
         if (hasQueue) return
         try {
-            if (!queueFile.exists()) return
-            val s = QueueStore.decode(queueFile.readText(Charsets.UTF_8)) { QueueStore.stillThere(it) { p -> File(p).exists() } } ?: return
+            val s = (if (ahead != null) ahead.get() else QueueStore.read(queueFile)) ?: return
             queue = s.tracks
             contextId = null; dj.newQueue()
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
-            exo.setMediaItems(s.tracks.map(::item), s.index, s.positionMs)
+            signal()   // asked once, here: the items below are made side by side, and each asks it
+            exo.setMediaItems(com.ipodemu.Ahead.map("start-items", s.tracks) { item(it) }, s.index, s.positionMs)
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
             setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false
-            ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
+            if (session) ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
         } catch (_: Exception) {}
     }
+    /** The paused session of the queue the app came back with (see [restoreQueue]); nothing without a queue, or when it runs already. */
+    fun startSession() { if (hasQueue) ensureService() }
 
     /** On a live station its own order plays: shuffle and repeat rest until it is left, and Autoplay adds nothing. */
     @Volatile var onStation = false; private set
@@ -2275,6 +2287,20 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         handler.removeCallbacks(dryCheck); handler.postDelayed(dryCheck, 2_000L)
     }
 
+    // the server restarts under a playing song (4j6): after ten silent seconds it is paused where it is, so it does not start by itself later ([ServerAway])
+    private var stalledAt = -1L
+    @Volatile private var serverAwayAt = -1L
+    private fun silentFromNow() { stalledAt = android.os.SystemClock.elapsedRealtime(); handler.removeCallbacks(awayCheck); handler.postDelayed(awayCheck, ServerAway.HOLD_MS) }
+    private val awayCheck = object : Runnable {
+        override fun run() {
+            if (stalledAt < 0 || !exo.playWhenReady) { stalledAt = -1L; return }
+            if (!ServerAway.hold(stalledAt, serverAwayAt, android.os.SystemClock.elapsedRealtime(), liveNow, exo.playWhenReady)) { handler.postDelayed(this, 1_000L); return }
+            stalledAt = -1L; exo.pause()
+            Diag.add("stall", "the server is away: \"${current?.title}\" waits, paused")
+            App.of(ctx).ui.say(ServerAway.SAYS, warn = true)
+        }
+    }
+
     /** A streamed song (playing or next) is still coming in: the download queue (songs kept offline) holds back meanwhile, so the two don't share a
      *  weak signal ([PrefetchPlan.streamNeedsLine]). Kept up to date on the main thread, read by the download worker's thread. */
     @Volatile var streamNeedsLine = false; private set
@@ -2310,7 +2336,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         return if (alac || forcedUnknown) Uri.parse("$web/api/alac?id=$id") else null
     }
 
-    private fun needsTranscode(t: Track) = t.filePath.substringAfterLast('.', "").lowercase() in setOf("wma", "asf", "ape", "wv", "tta") || t.path in forceHls ||
+    private fun needsTranscode(t: Track) = PlaySource.cannotRead(t.filePath) || t.path in forceHls ||
         (AudioFacts.of(t)?.codec.equals("alac", true) && !hasAlacDecoder)   // Apple lossless: only where the phone has no decoder for it (many have none and stay silent)
 
     /** Songs that failed to decode here and are played through the server's conversion from now on. */
@@ -2652,7 +2678,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * its file (by the server address, songs already downloaded were fetched again over mobile data).
      */
     private var lastPrefetchAsk = ""
+    /** The stream cache has read its folder in. It does so on a thread of its own when the app opens, thousands of pieces after a few weeks, and any question to it
+     *  waits until that is done: the queue of last time asked one on the main thread, before the first frame (24 Dec, 4i2). */
+    private var cacheRead = false
+    private var cacheReading = false
     private fun schedulePrefetch() {
+        if (!cacheRead) {
+            // asked again as soon as it has, for the queue as it is then
+            if (!cacheReading) { cacheReading = true; browseExec.execute { StreamSupport.sizeBytes(ctx); handler.post { cacheRead = true; if (hasQueue) schedulePrefetch() } } }
+            return
+        }
         // the next song's original whole on a good line (lossless as usual), then 40 minutes banked as small Opus copies made by the server ([AheadPlan]):
         // a dead zone plays from the bank. It was two or three FLACs ahead (150 MB+), and on a weak line nothing at all (the Opus copy wasn't cached)
         val sig = signal()

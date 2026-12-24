@@ -47,6 +47,9 @@ public sealed class SongHeadCache(int maxEntries, long maxBytes, TimeSpan keep, 
 
     readonly Dictionary<(string, string), TaskCompletionSource> reading = [];
 
+    /// <summary>This song's start is kept already, or on its way: nothing to read again.</summary>
+    public bool HasOrReads(string owner, string path) { if (Get(owner, path) is not null) return true; lock (gate) return reading.ContainsKey((owner, path)); }
+
     /// <summary>An early read of a song's start has begun; call what is returned when it ends (kept or not).</summary>
     public Action Begin(string owner, string path)
     {

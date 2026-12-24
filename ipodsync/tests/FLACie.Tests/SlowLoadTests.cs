@@ -98,4 +98,27 @@ public class SlowLoadTests : IDisposable
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    /// <summary>24 Dec (1z-skeleton, red on GitHub): with the songs of last time on screen and the profile here, only the refresh behind them is still held (it waits while
+    /// Jellyfin is slow or somebody streams). Nobody waits for that, so the page stops saying that Jellyfin takes long.</summary>
+    [Fact]
+    public async Task With_the_profile_here_and_songs_on_screen_a_held_refresh_is_not_called_slow()
+    {
+        var dir = Directory.CreateTempSubdirectory("slow-load"); var cache = Path.Combine(dir.FullName, "lib.json");
+        try
+        {
+            var before = Session(); before.CachePath = cache;
+            await before.LoadAsync(new JellyfinClient(new HttpClient(new Quiet("nothing")), "dev")).WaitAsync(TimeSpan.FromSeconds(10));
+            var streams = true; var gate = new JellyfinGate { Streaming = () => streams };
+            var net = new Quiet("/DisplayPreferences/"); var s = Session(); s.CachePath = cache;
+            var load = s.LoadAsync(new JellyfinClient(new HttpClient(net), "dev", gate: gate));
+            await Until(() => s.Overdue && s.Problem == UserSession.SlowMessage, "it said so");
+            Assert.Single(s.Library.Songs);
+            net.Go.SetResult();
+            await Until(() => s.ProfileLoaded, "the profile"); await Task.Delay(100);
+            Assert.False(load.IsCompleted, "the refresh is still held"); Assert.False(s.Overdue); Assert.Null(s.Problem);
+            streams = false; await load.WaitAsync(TimeSpan.FromSeconds(20));
+        }
+        finally { dir.Delete(true); }
+    }
 }

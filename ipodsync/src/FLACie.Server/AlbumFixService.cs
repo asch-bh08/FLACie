@@ -12,13 +12,14 @@ namespace FLACie.Server;
 public sealed class AlbumFixService(SessionStore sessions, WebCatalog catalog, DataPaths paths, ILogger<AlbumFixService> log) : BackgroundService
 {
     const int SongsPerPass = 80;
-    readonly string file = Path.Combine(paths.Root, "album-fixes.json");
+    readonly KeptFile<Dictionary<string, AlbumFix?>> kept = new(Path.Combine(paths.Root, "album-fixes.json"));
     Dictionary<string, AlbumFix?> fixes = [];
     readonly object gate = new();
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        try { if (File.Exists(file)) fixes = JsonSerializer.Deserialize<Dictionary<string, AlbumFix?>>(await File.ReadAllTextAsync(file, stop)) ?? []; } catch (Exception e) when (e is IOException or JsonException) { }
+        await Task.Yield();
+        kept.Load(Add);
         AlbumFixes.Lookup = key => { lock (gate) return fixes.GetValueOrDefault(key); };
         try
         {
@@ -69,8 +70,6 @@ public sealed class AlbumFixService(SessionStore sessions, WebCatalog catalog, D
     /// <summary>Takes a fix back: the song shows its tags again, and is not looked up again (the entry stays, as "no fix").</summary>
     public void Undo(string file) { lock (gate) { if (fixes.ContainsKey(file)) fixes[file] = null; } Save(); }
 
-    void Save()
-    {
-        try { string json; lock (gate) json = JsonSerializer.Serialize(fixes); File.WriteAllText(file + ".tmp", json); File.Move(file + ".tmp", file, true); } catch (IOException) { }
-    }
+    void Add(Dictionary<string, AlbumFix?> d) { lock (gate) foreach (var (k, v) in d) fixes.TryAdd(k, v); }
+    void Save() => kept.Save(() => fixes, gate, Add);
 }

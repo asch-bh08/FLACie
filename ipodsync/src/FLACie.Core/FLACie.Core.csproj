@@ -8,6 +8,7 @@
   <ItemGroup>
     <!-- tools/receval replays real listening against the engine (a copy of the data, offline) -->
     <InternalsVisibleTo Include="receval" />
+    <InternalsVisibleTo Include="FLACie.Tests" />
   </ItemGroup>
 
   <ItemGroup>

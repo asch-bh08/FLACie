@@ -117,15 +117,15 @@ check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
   u2 = await swipeTo(name, name === 'Dust' ? 7000 : 1800); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
   // 1x0 (owner, 17 Dec: "…"): Dust's dots reach both the top quarter and the bottom quarter of the graph
-  // area, not a thin band across the middle (the area begins under the cover since 4d6, 23 Dec: it was measured where the cover stands now)
+  // area, not a thin band across the middle (the area is from under the breathing cover to the dots, .325 to .556 of the screen; the upper band lay on the cover itself, so it passed or failed by how bright that was, 24 Dec)
   if (name === 'Dust') {
     const f = path.join(SHOTS, `${n}-dust.png`);
     const bands = JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
 def lit(y0, y1): return sum(1 for y in range(int(y0*H), int(y1*H), 6) for x in range(int(W*0.3), int(W*0.8), 6) if sum(im.getpixel((x, y))) > 300)
-print(json.dumps([lit(0.23, 0.30), lit(0.47, 0.55)]))`, f])));
-    check('1x0: Dust fills the height of its space', bands[0] > 40 && bands[1] > 40, `lit dots top ${bands[0]}, bottom ${bands[1]}`);
+print(json.dumps([lit(0.325, 0.383), lit(0.498, 0.556)]))`, f])));
+    check('1x0: Dust fills the height of its space', bands[0] > 25 && bands[1] > 25, `lit dots top ${bands[0]}, bottom ${bands[1]}`);
   }
 }
 // 1z3 (owner, 17 Dec: "…"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round

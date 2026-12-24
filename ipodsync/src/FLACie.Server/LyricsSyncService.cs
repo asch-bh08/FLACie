@@ -99,7 +99,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         // from a few seconds before the first sung line (it may be early or late by up to 15 s), about 90 s of song
         var from = Math.Max(0, first - LyricsSync.MaxOffsetMs) / 1000.0;
         const double Seconds = 90;
-        void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
+        void Save(Answer a) { try { SafeFile.Write(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
         if (await ReadSong(s, t) is not { } bytes || await Mp3Clip(bytes, from, Seconds) is not { } mp3)
         { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
         if (await Hear(mp3, language: LyricsSync.Language(lines.Select(x => x.Text))) is not { } heard)
@@ -140,7 +140,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     async Task WorkWhole(UserSession s, Track t, Lyrics l, List<LyricLine> lines)
     {
         var sw = Stopwatch.StartNew(); var first = lines[0].TimeMs; var language = LyricsSync.Language(lines.Select(x => x.Text));
-        void Save(Answer a) { try { System.IO.File.WriteAllText(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
+        void Save(Answer a) { try { SafeFile.Write(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
         if (await ReadSong(s, t) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3
             || await Hear(mp3, TimeSpan.FromMinutes(10), language) is not { } heard)
         { if (Known(t) is null) Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }   // an older answer is better than none
@@ -154,7 +154,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
             r.Heard, lines.Count, heard.Count, sw.ElapsedMilliseconds);
         try
         {
-            if (wrong) System.IO.File.WriteAllText(FitPath(t), JsonSerializer.Serialize(new MadeFile(parts ? r.Lines : [], DateTime.UtcNow)));
+            if (wrong) SafeFile.Write(FitPath(t), JsonSerializer.Serialize(new MadeFile(parts ? r.Lines : [], DateTime.UtcNow)));
             else System.IO.File.Delete(FitPath(t));
         }
         catch (IOException) { }
@@ -201,7 +201,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         var sw = Stopwatch.StartNew();
         if (await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3 || await Hear(mp3, TimeSpan.FromMinutes(10), LyricsSync.Language(l.Lines.Select(x => x.Text))) is not { } heard) return;   // asked again next time
         var fit = LyricsSync.Fit(l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).ToList(), heard);
-        try { System.IO.File.WriteAllText(FitPath(t), JsonSerializer.Serialize(new MadeFile(fit ?? [], DateTime.UtcNow))); } catch (IOException) { }
+        try { SafeFile.Write(FitPath(t), JsonSerializer.Serialize(new MadeFile(fit ?? [], DateTime.UtcNow))); } catch (IOException) { }
         log.LogInformation("Lyrics lined up by ear for {Artist} - {Title}: {Result}, {Words} words heard, {Ms} ms", t.Artist, t.Title,
             fit is null ? "could not be lined up (plain words)" : $"{fit.Count} lines", heard.Count, sw.ElapsedMilliseconds);
         if (fit is not null) Done?.Invoke(Key(t));
@@ -249,7 +249,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         void Save(List<LyricsWords.SungLine> lines)
         {
             Directory.CreateDirectory(dir);
-            try { System.IO.File.WriteAllText(WordsPath(t), JsonSerializer.Serialize(new WordsFile(lines, DateTime.UtcNow))); } catch (IOException) { }
+            try { SafeFile.Write(WordsPath(t), JsonSerializer.Serialize(new WordsFile(lines, DateTime.UtcNow))); } catch (IOException) { }
         }
         if (LyricsWords.Best(l, copies) is not { } sung) { Save([]); return; }
         await one.WaitAsync();
@@ -316,7 +316,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     {
         Directory.CreateDirectory(dir);
         var sw = Stopwatch.StartNew();
-        void Save(List<LyricLine> lines) { try { System.IO.File.WriteAllText(MadePath(t), JsonSerializer.Serialize(new MadeFile(lines, DateTime.UtcNow))); } catch (IOException) { } }
+        void Save(List<LyricLine> lines) { try { SafeFile.Write(MadePath(t), JsonSerializer.Serialize(new MadeFile(lines, DateTime.UtcNow))); } catch (IOException) { } }
         if (await ReadSong(s, t) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3) return;
         if (await Segments(mp3, vad: true) is not { } segs) return;   // Whisper down or slow: asked again on the next look
         // nothing heard with voice detection on: it can take singing over a loud beat for music and skip it all (Heads Will Roll (A-Trak Remix), 3m7)

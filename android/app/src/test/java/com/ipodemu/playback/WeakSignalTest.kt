@@ -9,6 +9,11 @@ import org.junit.Test
 
 /** Driving through patchy signal (owner, 30 Oct): where each song plays from, how long a dead zone is waited out, and what is fetched ahead. */
 class WeakSignalTest {
+    @Test fun whatThePhoneCannotReadIsConverted() {
+        for (n in listOf("a.wma", "a.APE", "a.aiff", "a.aif", "a.dsf", "a.dff", "a.mpc", "a.wv")) org.junit.Assert.assertTrue(n, PlaySource.cannotRead("/music/$n"))
+        for (n in listOf("a.flac", "a.mp3", "a.m4a", "a.ogg", "a.opus", "a.wav", "noextension")) org.junit.Assert.assertFalse(n, PlaySource.cannotRead("/music/$n"))
+    }
+
     private fun choose(own: Boolean = false, local: Boolean = false, transcode: Boolean = false, pinned: Boolean = false, hls: Boolean = true) =
         PlaySource.choose(ownAlac = own, local = local, needsTranscode = transcode, dataSaverPinned = pinned, hlsPossible = hls)
 
@@ -48,6 +53,29 @@ class WeakSignalTest {
         assertTrue("waited $waited ms", waited >= 120_000L)
         // but a returning signal is never left unused for long
         for (n in 2..100) assertTrue(NetPatience.loaderDelayMs(n) in 1_000L..5_000L)
+    }
+
+    @Test fun aServerThatIsAwayIsToldFromADeadZone() {
+        assertTrue(ServerAway.says(java.io.IOException(java.net.ConnectException("failed to connect to /10.0.2.2: connect failed: ECONNREFUSED (Connection refused)")), 0))
+        for (c in 502..504) assertTrue("$c", ServerAway.says(null, c))
+        assertFalse("no signal", ServerAway.says(java.net.SocketTimeoutException("timeout"), 0))
+        assertFalse("no network", ServerAway.says(java.net.ConnectException("failed to connect: ENETUNREACH (Network is unreachable)"), 0))
+        assertFalse(ServerAway.says(java.net.UnknownHostException("x"), 0)); assertFalse(ServerAway.says(null, 500))
+    }
+
+    // the walk of 24 Dec: a song tapped with the music paused loads first and is told to play after, and its ten seconds never began
+    @Test fun theTenSecondsBeginWhicheverComesFirstLoadingOrPlay() {
+        assertFalse("loads, not told to play yet", ServerAway.countsFrom(true, false, -1)); assertTrue("then told to play", ServerAway.countsFrom(true, true, -1))
+        assertFalse("plays, nothing to load", ServerAway.countsFrom(false, true, -1)); assertFalse("a count that runs is kept", ServerAway.countsFrom(true, true, 1_000))
+    }
+
+    @Test fun aSongSilentForTenSecondsBecauseTheServerIsAwayWaitsForPlay() {
+        fun hold(stalled: Long = 1_000, away: Long = 5_000, now: Long = 11_000, live: Boolean = false, plays: Boolean = true) = ServerAway.hold(stalled, away, now, live, plays)
+        assertTrue(hold())
+        assertFalse("a short gap carries on", hold(now = 10_900))
+        assertFalse("a dead zone carries on", hold(away = -1))
+        assertFalse("away before, there again when it stopped", hold(away = 900))
+        assertFalse("a station has its own watch", hold(live = true)); assertFalse(hold(plays = false)); assertFalse("it never stopped", hold(stalled = -1))
     }
 
     // owner, 25 Nov: songs "…". A passing error at the start of a song (a 503 from a busy Jellyfin, a dropped connection) cost

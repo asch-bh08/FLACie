@@ -698,13 +698,20 @@ else
 
     // ---- the grid: random picks of every kind, labelled (owner, 12 Dec: "…") ----
     List<Sel> grid = []; long gridFor = -1;
+    sealed record Dealt(int Seed, long At);
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Dealt> dealt = new();
     void BuildGrid(bool again = false)
     {
         if (Session is null || Lib.Songs.Count == 0) return;
         var stamp = HashCode.Combine(shelves.Count, Lib.Songs.Count, Session.Playlists.Count, moods.Count, RepeatArtists.Count);
         if (!again && stamp == gridFor && grid.Count > 0) return;
         gridFor = stamp;
-        var rnd = Random.Shared; var picks = new List<Sel>();
+        // the page the server draws and the live one that takes its place a moment later deal the same picks (4i2, 24 Dec): each dealt its own, so the tiles changed as
+        // the page went live and both sets of covers were fetched. The drawn page leaves its seed, the live one takes it, once
+        var seed = Random.Shared.Next();
+        if (!RendererInfo.IsInteractive) dealt.AddOrUpdate(Session, new Dealt(seed, Environment.TickCount64));
+        else if (!again && grid.Count == 0 && dealt.TryGetValue(Session, out var d)) { dealt.Remove(Session); if (Environment.TickCount64 - d.At < 60_000) seed = d.Seed; }
+        var rnd = new Random(seed); var picks = new List<Sel>();
         T? OneOf<T>(IReadOnlyList<T> l) => l.Count == 0 ? default : l[rnd.Next(l.Count)];
         IReadOnlyList<Track> AlbumOf(Track t) => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t];
         Sel Song(Track t, string kind)
@@ -731,9 +738,9 @@ else
             if (l.Count > 0) picks.Add(Many("pl:" + pl.Id, "Playlist", pl.Name, $"{l.Count} {(l.Count == 1 ? "song" : "songs")}", l, $"/playlist/{pl.Id}"));
         }
         // a radio station: its made station's songs once it is ready (Radio.Warm), the library's matching songs until then
-        foreach (var seed in RadioSeeds().OrderBy(_ => rnd.Next()).Take(2))
+        foreach (var station in RadioSeeds().OrderBy(_ => rnd.Next()).Take(2))
         {
-            var s = seed; var mine = Lib.Songs.Where(t => t.Genre.Equals(s, StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(s, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => rnd.Next()).Take(40).ToList();
+            var s = station; var mine = Lib.Around(s).OrderBy(_ => rnd.Next()).Take(40).ToList();
             IReadOnlyList<Track> Station() => AppHost.Radio?.Peek(s) is { Count: > 0 } st && RadioStations.Queue(st[0].Songs.Take(40), (a, b) => Lib.Find(a, b), false) is { Count: > 0 } q ? q : mine;
             var name = (s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s) + " Radio";
             if (mine.Count > 0 || AppHost.Radio?.Peek(s) is { Count: > 0 }) picks.Add(Many("radio:" + s, "Radio station", name, "Endless station", mine, "/radio/station/" + Uri.EscapeDataString(s), Station));
@@ -753,8 +760,8 @@ else
         // one tile per song (Warm is its address: a quick pick could be dealt again as a random song, 23 Dec); twelve with every kind there is, then up to twelve more for a wide window (flacie.js shows as many whole rows as fit, 3z8)
         var byKind = picks.GroupBy(p => p.Kind).Select(g => g.First()).ToList();
         grid = [.. byKind, .. picks.Except(byKind).OrderBy(_ => rnd.Next())];
-        var dealt = grid.DistinctBy(p => p.Warm ?? p.Key).Take(24).ToList();
-        grid = [.. dealt.Take(12).OrderBy(_ => rnd.Next()), .. dealt.Skip(12)];
+        var once = grid.DistinctBy(p => p.Warm ?? p.Key).Take(24).ToList();
+        grid = [.. once.Take(12).OrderBy(_ => rnd.Next()), .. once.Skip(12)];
     }
 
     string? chosenArt;
@@ -814,23 +821,24 @@ else
         if (building) { rebuildAgain = true; return; }
         building = true;
         var lib = Lib; var s = Session; var favs = s.Favorites; var lists = s.Playlists; var stats = s.PlayStats; var h = hits; var log = AppHost.ListenLog(s); var vibe = AppHost.Vibe;
-        _ = Task.Run(() =>
+        // one at a time for an account: the page as it is drawn, the live one and a second window each worked the same shelves out side by side (4i2, 24 Dec)
+        Task<Built> job;
+        lock (making)
         {
-            try
+            if (making.TryGetValue(s, out var m) && m.Key.Equals(key) && !m.Job.IsCompleted) job = m.Job;
+            else making.AddOrUpdate(s, new(key, job = Task.Run(() =>
             {
                 var now = DateTime.UtcNow;
-                var fresh = HomeBuilder.Build(lib, history, favs, lists, now, stats, h, log, vibe);
-                var freshMoods = HomeBuilder.MoodsAvailable(lib);
-                var repeat = Repeat(lib, history, favs, lists, now, stats);
-                built.AddOrUpdate(s, new Built(key, fresh, freshMoods, repeat));
-                return (fresh, freshMoods, repeat);
-            }
-            finally { building = false; }
-        }).ContinueWith(async t =>
+                var made = new Built(key, HomeBuilder.Build(lib, history, favs, lists, now, stats, h, log, vibe), HomeBuilder.MoodsAvailable(lib), Repeat(lib, history, favs, lists, now, stats));
+                built.AddOrUpdate(s, made); return made;
+            })));
+        }
+        _ = job.ContinueWith(async t =>
         {
+            building = false;
             // it went wrong (a list changed while it was read): tried again twice, and the page drawn again either way, or it showed "Loading your music" for ever
             if (t.IsFaulted) { Console.WriteLine("Home: the shelves could not be made: " + t.Exception?.InnerException); await InvokeAsync(() => { if (failedBuilds++ < 2) rebuildAgain = true; Again(); StateHasChanged(); }); return; }
-            var (fresh, freshMoods, repeat) = t.Result;
+            var (_, fresh, freshMoods, repeat) = t.Result;
             await InvokeAsync(() => { failedBuilds = 0; Again(); if (shelves.Count == 0) { shelves = fresh; moods = freshMoods; RepeatArtists = repeat; } BuildGrid(); StateHasChanged(); });
         }, TaskScheduler.Default);
         BuildGrid();
@@ -857,6 +865,8 @@ else
     }
     sealed record Built((long, int, long, int, int, long) Key, List<Shelf> Shelves, List<string> Moods, List<(string Name, string? Art)> Repeat);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Built> built = new();
+    sealed record Making((long, int, long, int, int, long) Key, Task<Built> Job);
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Making> making = new();
 
     // the circle selector's covers: Quick picks play from the picked song on; a playlist plays from its start, its arrow opens it
     // the song playing now, for the selector's display (it spins like a record): Play there plays or pauses it
@@ -888,8 +898,9 @@ else
     /// <summary>Home's radio row: the library's two most common genres and artists, then GTA 6 (the Radio page has the rest).</summary>
     List<string> RadioSeeds()
     {
-        var g = Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).Take(2).Select(x => x.Key);
-        var a = Lib.Songs.Where(t => t.Artist.Length > 0 && !t.Artist.Contains("various", StringComparison.OrdinalIgnoreCase)).GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).Take(2).Select(x => x.Key);
+        // (counted once a library: each opening of Home counted every song four times; 4i2, 24 Dec)
+        var g = Lib.TopGenres.Take(2);
+        var a = Lib.TopArtists.Where(x => !x.Contains("various", StringComparison.OrdinalIgnoreCase)).Take(2);
         return [.. g, .. a, "GTA 6"];
     }
 }

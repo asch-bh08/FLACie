@@ -291,6 +291,8 @@ class PlayerNav {
     var npPulling by mutableStateOf(false)
     /** Which cover opened Now Playing (a row's or a card's id, see sharedCoverFrom); null = the mini player's. */
     var coverFrom by mutableStateOf<String?>(null)
+    /** That cover on its way into the big one, or back (SharedCover.kt). */
+    val trip = CoverTrip()
     /** The list the screen on top is showing (a playlist, an album...): what a play from it reports as "Playing from". */
     var playContext: String? = null
     /** For a playlist page: (its [playContext], the playlist's DJ key), so a play from its songs carries the playlist's DJ switch. Only used while the name still matches. */
@@ -407,7 +409,6 @@ private class SearchOwned(
 )
 
 
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun PlayerHost(nav: PlayerNav) {
     val app = LocalApp.current
@@ -484,14 +485,12 @@ fun PlayerHost(nav: PlayerNav) {
     }, label = "npOpen") { if (it) 1f else 0f }
     // pulled down by hand the page behind comes back with the finger; the pull is over once the player has gone
     val npOpen = remember(npP) { androidx.compose.runtime.derivedStateOf { npP.value * (1f - nav.npPull).coerceIn(0f, 1f) } }
+    androidx.compose.runtime.SideEffect { nav.trip.p = npP; nav.trip.pulled = { nav.npPulling || nav.npPull > 0f } }
     LaunchedEffect(npT.currentState, npT.targetState) { if (!npT.currentState && !npT.targetState) { nav.npPull = 0f; nav.npPulling = false } }
     Box(
         // every touch-down is noted, so a menu opened by a ⋯ unfolds from that button (pick 3B)
         Modifier.fillMaxSize().recordTaps().edgeSwipeBack(backEnabled, swipeZone, { backDrag = it }) { if (nav.nowPlaying) nav.nowPlaying = false else nav.pop() },
     ) {
-        androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
-        val sharedLayout = this
-        androidx.compose.runtime.CompositionLocalProvider(LocalSharedRoot provides sharedLayout) {
         val modern = LocalStyle.current.modern
         androidx.compose.runtime.SideEffect { Lively.modern = modern }
         // the iPod theme has no tabs: its stack must always start at Home (a Modern tab root like Settings would make Back exit)
@@ -505,7 +504,7 @@ fun PlayerHost(nav: PlayerNav) {
         val rail = modern && NavRailRule.useRail(maxWidth.value, maxHeight.value)
         // under the full player the pages and the tab bar are hidden from screen readers too (TalkBack reached the covered tab bar, the walk saw it
         // as five unnamed buttons under Now Playing's slots, 2 Dec)
-        Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
+        Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.spot(nav.trip.page).then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
         // behind the player bar: the page's own colour, as the tab bar under it (it showed the plain dark as a band round the bar, owner 18 Dec, 2h3)
         val plainFoot = modern && !rail
@@ -597,7 +596,7 @@ fun PlayerHost(nav: PlayerNav) {
                     else fadeOut(tween(160))
                 // the bar slides up from the bottom the first time a song starts (and when coming back from the full player); it fades out as the full player opens, the cover flies on
                 AnimatedVisibility(miniState, enter = enter, exit = exit) {
-                    androidx.compose.runtime.CompositionLocalProvider(LocalSharedCover provides SharedCoverScope(sharedLayout, this)) { snap.track?.let { MiniPlayer(snap, nav) } }
+                    snap.track?.let { MiniPlayer(snap, nav) }
                 }
             }
             if (modern && !rail && !typing) BottomNav(nav)
@@ -616,9 +615,13 @@ fun PlayerHost(nav: PlayerNav) {
             { it },
             enter = androidx.compose.animation.EnterTransition.None,
             exit = androidx.compose.animation.ExitTransition.None,
-        ) { Box(Modifier.npReveal(npP, { nav.npPull }) { if (nav.npPulling) nav.npBar.rect() ?: nav.npFrom else nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
+        ) {
+            // (with nothing of its own moving, AnimatedVisibility took the player away the moment it closed: this keeps it until it has shrunk into the bar, CoverTripTest)
+            transition.animateFloat({ if (!Tweaks.motion || nav.npPulling) androidx.compose.animation.core.snap() else tween(NpReveal.CLOSE_MS) }, label = "npStays") { if (it == androidx.compose.animation.EnterExitState.PostExit) 0f else 1f }
+            Box(Modifier.npReveal(npP, { nav.npPull }) { if (nav.npPulling) nav.npBar.rect() ?: nav.npFrom else nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { NowPlayingScreen(snap, nav) }
         } }
+        NpCoverLayer(nav.trip, snap.track?.artKey, moving = npT.currentState != npT.targetState || npT.isRunning)
         // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
         // (above another device's strip too: with no song on this phone it lay on the strip's Next, 22 Dec 3k1)
         val strip by remember { androidx.compose.runtime.derivedStateOf { app.connect.remoteNow() != null } }
@@ -626,8 +629,6 @@ fun PlayerHost(nav: PlayerNav) {
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
         if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.classic ?: (s.tiles + s.items), spec = s) { nav.sheet = null } }
         nav.nameDialog?.let { done -> NameDialog(done, nav.nameDialogRename) { nav.nameDialog = null; nav.nameDialogRename = null } }
-        }   // LocalSharedRoot
-        }
     }
     }
 }
@@ -779,8 +780,8 @@ fun TrackRow(
             } else if (picked != null) Box(Modifier.size(42.dp).clip(CircleShape).background(if (picked) sc.accent else Color(0x22FFFFFF)).semantics { stateDescription = if (picked) "Selected" else "Not selected" }, contentAlignment = Alignment.Center) {
                 GlyphIcon(if (picked) Glyph.CHECK else Glyph.PLUS, Modifier.size(20.dp), if (picked) Color.Black else sc.onBg)
             } else if (showArt) Box(Modifier.size(42.dp)) {
-                LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav), corner = 8.dp) } ?:
-                ArtImage(t.artKey, Modifier.fillMaxSize().flungIn().sharedCoverFrom("row:" + t.path, nav), thumb = true, corner = 8.dp)
+                LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav, 8.dp), corner = 8.dp) } ?:
+                ArtImage(t.artKey, Modifier.fillMaxSize().flungIn().sharedCoverFrom("row:" + t.path, nav, 8.dp), thumb = true, corner = 8.dp)
                 if (isCurrent) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
                     EqualizerBars(Modifier.size(22.dp), snap.playing, Color.White)
                 }
@@ -3671,12 +3672,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         val merged = com.ipodemu.library.MixedResults.merge<Any>(q, shown, webRows,
                             { o -> if (o is Track) Triple(o.title, o.artist, o.album) else (o as com.ipodemu.library.WebCatalog.Song).let { Triple(it.title, it.artist, it.album) } }, pinned,
                             durationMs = { o -> if (o is Track) o.durationMs else (o as com.ipodemu.library.WebCatalog.Song).durationMs })
-                        itemsIndexed(if (side) merged.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else merged, key = { i, r -> "m" + r.key }) { i, r ->
+                        itemsIndexed(if (side) merged.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else merged, key = { i, r -> "m" + r.key }, contentType = { _, r -> if (r.item is Track) "song" else "web" }) { i, r ->
                             val o = r.item
                             if (o is Track) SiftRow(i, Modifier.animateItem().riseFirstTime("s$i${o.path}", i)) { androidx.compose.runtime.CompositionLocalProvider(LocalCoversSeen provides coversSeen) { TrackRow(o, nav, snap, onPlay = { app.player.play(listOf(o), 0, null, from = "search") }, kind = "Song", owned = true) } }
                             else SiftRow(i, Modifier.animateItem().riseFirstTime("m${r.key}", i)) { webSongRow(o as com.ipodemu.library.WebCatalog.Song) }
                         }
-                    } else itemsIndexed(shown, key = { _, t -> "s${t.path}" }) { i, t ->
+                    } else itemsIndexed(shown, key = { _, t -> "s${t.path}" }, contentType = { _, _ -> "song" }) { i, t ->
                         val id = "L" + t.path
                         SiftRow(i, Modifier.animateItem().riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
@@ -3742,7 +3743,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     if (shownLists == null) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { BusyLine("Finding playlists", color = sc.onBgDim, ipod = 13f) } }
                     else if (shownLists.isEmpty()) item { KitTxt("No playlists for this yet.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(16.dp), color = sc.onBgDim) }
                     // two covers a row
-                    else items(shownLists.chunked(2), key = { row -> "pl" + row.first().id }) { row ->
+                    else items(shownLists.chunked(2), key = { row -> "pl" + row.first().id }, contentType = { "lists" }) { row ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             for (m in row) ListCard(m, app, nav) { searchFocus.clearFocus() }
                         }
@@ -3772,14 +3773,14 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     // one list, as on the web: no heading or line between the library's songs and the rest (the catalog's albums are WEB_ALBUMS, above)
                     if (only != "albums") {
                         // mixed into the Songs list above when there is one (owner, 10 Dec)
-                        if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> SiftRow(i, Modifier.animateItem().riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
+                        if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }, contentType = { _, _ -> "web" }) { i, s -> SiftRow(i, Modifier.animateItem().riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
                         if (webCopies.isNotEmpty()) {
                             item(key = "copies") {
                                 KitTxt((if (copiesOpen) "Hide other copies" else "Other versions (${webCopies.size})"), KitStyle.SMALL, ipod = 13f, modifier = Modifier.lively().padding(start = 12.dp, top = 2.dp).heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp)).clickable { copiesOpen = !copiesOpen }.padding(horizontal = 12.dp, vertical = 16.dp)
                                     .semantics { role = androidx.compose.ui.semantics.Role.Button }, color = sc.onBgDim, weight = FontWeight.SemiBold)
                             }
-                            if (copiesOpen) items(webCopies, key = { s -> com.ipodemu.library.aheadItemKey("wc", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { s -> webSongRow(s) }
+                            if (copiesOpen) items(webCopies, key = { s -> com.ipodemu.library.aheadItemKey("wc", com.ipodemu.library.aheadKey(s.artist, s.title)) }, contentType = { "copy" }) { s -> webSongRow(s) }
                         }
                         // then SoundCloud's songs, carrying on the same list
                         if (rmx != null && !rmx.asked) remixSection(this)

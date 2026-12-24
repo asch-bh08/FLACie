@@ -64,7 +64,12 @@ public static class HomeBuilder
 
     public static long Slot(DateTime utc, int hours = 1) => (long)(utc - DateTime.UnixEpoch).TotalHours / Math.Max(1, hours);
 
-    static List<T> Shuffled<T>(IEnumerable<T> items, long seed) { var r = new Random((int)(seed % int.MaxValue)); return items.OrderBy(_ => r.Next()).ToList(); }
+    static List<T> Shuffled<T>(IEnumerable<T> items, long seed)
+    {
+        var r = new Random((int)(seed % int.MaxValue)); var all = items.ToArray(); var place = new int[all.Length];
+        for (var i = 0; i < place.Length; i++) place[i] = r.Next();
+        Array.Sort(place, all); return [.. all];
+    }
 
     /// <summary>At most [per] songs from any one artist, keeping order, and one version of a song (4j9): the one [plays] says is played, else the song itself.</summary>
     public static List<Track> Spread(IEnumerable<Track> tracks, int per, int take, Func<Track, double>? plays = null) =>
@@ -154,12 +159,22 @@ public static class HomeBuilder
     /// <summary>The moods that have enough songs in this library to be worth a chip.</summary>
     public static List<string> MoodsAvailable(Library lib) => Moods.Where(m => MoodSongs(lib)[m.Name].Count >= 6).Select(m => m.Name).ToList();
 
+    // a mood's songs in the day's order, kept with the library: each opening of Home shuffled thousands of songs to show three covers (4i2, 24 Dec)
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Library, System.Collections.Concurrent.ConcurrentDictionary<string, (long Day, List<Track> Songs)>> daily = new();
+    static List<Track> OfTheDay(Library lib, string mood, long day)
+    {
+        var had = daily.GetOrCreateValue(lib);
+        if (had.TryGetValue(mood, out var d) && d.Day == day) return d.Songs;
+        var songs = Shuffled(MoodSongs(lib)[mood], day * 17 + mood.Length);
+        had[mood] = (day, songs); return songs;
+    }
+
     /// <summary>A mood's songs for today, spread across artists.</summary>
     public static List<Track> MoodTracks(Library lib, string mood, DateTime utcNow, int take = 40, IReadOnlyList<ListenEvent>? events = null)
     {
         var m = Moods.FirstOrDefault(x => x.Name == mood);
         var never = NeverPick.Of(events);
-        return m is null ? [] : Spread(Shuffled(MoodSongs(lib)[m.Name], Slot(utcNow, 24) * 17 + mood.Length).Where(t => !never.Contains(Matching.MatchKey(t))), 2, take);
+        return m is null ? [] : Spread(OfTheDay(lib, m.Name, Slot(utcNow, 24)).Where(t => !never.Contains(Matching.MatchKey(t))), 2, take);
     }
 
     /// <summary>The lead artists this account plays most (library names), to look their best-known songs up for the Quick picks.</summary>

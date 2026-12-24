@@ -15,15 +15,15 @@ public sealed class QuietHabit
     const double Break = 60;
     const int Enough = 4, Kept = 20;
     static readonly double[] Waits = [8, 12, 16, 20];
-    readonly string? file; readonly object gate = new();
+    readonly KeptFile<Dictionary<string, List<double>>> kept; readonly object gate = new();
     readonly Dictionary<string, List<double>> quiets = [];
 
     public QuietHabit(string? file = null)
     {
-        this.file = file;
-        try { if (file is not null && File.Exists(file)) quiets = JsonSerializer.Deserialize<Dictionary<string, List<double>>>(File.ReadAllText(file)) ?? []; }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+        kept = new(file);
+        kept.Load(Add);
     }
+    void Add(Dictionary<string, List<double>> d) { foreach (var (k, v) in d) quiets.TryAdd(k, v); }
 
     /// <summary>A quiet of [secs] ended; [song]: a song was heard in it that the station never named (kept as minus the length: it was no break).</summary>
     public void Ended(string id, double secs, bool song)
@@ -34,7 +34,7 @@ public sealed class QuietHabit
             if (!quiets.TryGetValue(id, out var l)) quiets[id] = l = [];
             l.Add(Math.Round(song ? -secs : secs, 1));
             if (l.Count > Kept) l.RemoveAt(0);
-            try { if (file is not null) SafeFile.Write(file, JsonSerializer.Serialize(quiets)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            kept.Save(() => quiets, adopt: Add);
         }
     }
 

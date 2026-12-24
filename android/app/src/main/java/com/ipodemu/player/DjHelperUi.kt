@@ -157,6 +157,25 @@ object DjSpot {
         return rest.bottom - top + gap
     }
 
+    /** The round Play buttons of a page's rows (window pixels), which scroll past the DJ button's place (4j1). */
+    val playButtons = androidx.compose.runtime.mutableStateMapOf<Any, Rect>()
+    /**
+     * How far sideways the button stands from where it rests ([rest]) to let [others] scroll past (4j1, 24 Dec): the nearer one is, the further, and all the way
+     * out of its column before the two are level. It follows from the places alone, so they lie clear of each other at every scroll place, both ways; going up
+     * over it and dropping back afterwards crossed it. Minus is to the left. [left]: the button rests at the left, so it goes right.
+     */
+    fun aside(rest: Rect?, others: Collection<Rect>, gap: Float, left: Boolean): Float {
+        rest ?: return 0f
+        var most = 0f
+        for (o in others) {
+            if (o.width <= 0f || o.height <= 0f || o.right + gap <= rest.left || o.left - gap >= rest.right) continue
+            val apart = maxOf(o.top - rest.bottom, rest.top - o.bottom)
+            val near = ((gap + rest.height - apart) / rest.height).coerceIn(0f, 1f)
+            most = maxOf(most, near * near * (3 - 2 * near) * if (left) o.right + gap - rest.left else rest.right - o.left + gap)
+        }
+        return if (left) most else -most
+    }
+
     // ---- quiet, moved or hidden (3s6, 22 Dec, mockup B; the web's flacie.djBtn) ----
     /** Changes when a choice about the button does, so what draws it reads it again. */
     private var rev by androidx.compose.runtime.mutableIntStateOf(0)
@@ -220,6 +239,8 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     var rest by remember { mutableStateOf<Rect?>(null) }
     val gap = with(LocalDensity.current) { 8.dp.toPx() }
     val liftTo by remember(gap) { androidx.compose.runtime.derivedStateOf { DjSpot.lift(rest, DjSpot.keepClear.values, gap) } }
+    val aside = remember(gap, left) { androidx.compose.runtime.derivedStateOf { DjSpot.aside(rest, DjSpot.playButtons.values, gap, left) } }
+    val moved = remember { IntArray(1) }   // what the last layout really shifted it by
     val lift = animateFloatAsState(liftTo, if (Tweaks.motion) tween(220, easing = OutEase) else androidx.compose.animation.core.snap(), label = "djLift")
     val awake by animateFloatAsState(if (quiet) 0f else 1f, if (Tweaks.motion) tween(320, easing = OutEase) else androidx.compose.animation.core.snap(), label = "dj")
     val field = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -313,7 +334,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         }
             else Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(horizontal = 16.dp)
                 .then(if (open) Modifier.windowInsetsPadding(keys.add(androidx.compose.foundation.layout.WindowInsets(bottom = 12.dp)).union(androidx.compose.foundation.layout.WindowInsets(bottom = rests))) else Modifier.padding(bottom = rests))
-                .offset { IntOffset(0, if (open && keys.getBottom(this) > 0) 0 else -lift.value.toInt()) }
+                .offset { moved[0] = if (open || menu) 0 else aside.value.toInt(); IntOffset(moved[0], if (open && keys.getBottom(this) > 0) 0 else -lift.value.toInt()) }
         if ((shown && !nav.nowPlaying) || open) Column(place, horizontalAlignment = if (left) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tip && !open && !menu) Column(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 KitTxt("This is your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))
@@ -351,7 +372,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 }
             }
             Box(
-                Modifier.size(48.dp).onGloballyPositioned { btnRect = it.boundsInWindow().translate(-origin.x, -origin.y); DjSpot.top = if (left) Float.NaN else it.boundsInWindow().top; rest = it.boundsInWindow().translate(0f, lift.value.toInt().toFloat()) }
+                Modifier.size(48.dp).onGloballyPositioned { btnRect = it.boundsInWindow().translate(-origin.x, -origin.y); DjSpot.top = if (left) Float.NaN else it.boundsInWindow().top; rest = it.boundsInWindow().translate(-moved[0].toFloat(), lift.value.toInt().toFloat()) }
                     // (its touch area stays 48 dp while it is drawn small)
                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched++; tip = false } }
                     .combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClickLabel = "Move or hide the DJ", onLongClick = { asked.drop(); open = false; menu = true }) {

@@ -81,9 +81,10 @@
 @code {
     bool plusMenu;
     // a long list is drawn as far as it is scrolled (3y8, 22 Dec: a genre or playlist of thousands of songs was drawn whole, on the server too, again at every change)
-    const int Whole = 120, Step = 60; int shown = Step, watched; string? shownFor; ElementReference restEl; DotNetObjectReference<TrackList>? self;
+    // (60 to begin with, then a few at a time: 60 rows put in at once held a slow PC up for a tenth of a second, 4i2)
+    const int Whole = 120, First = 60, Step = 15; int shown = First, watched; string? shownFor; ElementReference restEl; DotNetObjectReference<TrackList>? self;
     int Drawn => Tracks.Count <= Whole ? Tracks.Count : Math.Min(Tracks.Count, shown);
-    protected override void OnParametersSet() { base.OnParametersSet(); if (shownFor != PlayContext) { shownFor = PlayContext; shown = Step; watched = 0; } }
+    protected override void OnParametersSet() { base.OnParametersSet(); if (shownFor != PlayContext) { shownFor = PlayContext; shown = First; watched = 0; } }
     /// <summary>The end of what is drawn is near: [rows] more are needed to fill the screen (all of them when the scroll bar was pulled to the end).</summary>
     [JSInvokable] public Task More(int rows) => InvokeAsync(() => { if (Drawn >= Tracks.Count) return; shown += Math.Max(Step, rows); StateHasChanged(); });
     protected override async Task OnAfterRenderAsync(bool firstRender)

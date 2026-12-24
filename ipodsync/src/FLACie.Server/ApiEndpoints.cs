@@ -202,7 +202,8 @@ public static class ApiEndpoints
                 charts = new { enabled = st.Charts.Enabled, lists = st.Charts.Lists, perList = st.Charts.PerList, lastRun = st.Charts.LastRun, lastNote = st.Charts.LastNote },
                 available = ChartsService.Available.Select(c => new { id = c.Id, name = c.Name }),
                 forYou = new { enabled = st.ForYou.Enabled, perDay = st.ForYou.PerDay, lastRun = st.ForYou.LastRun, lastNote = st.ForYou.LastNote },
-                storage = new { musicFree = r.Music?.Free ?? -1, musicTotal = r.Music?.Total ?? -1, nasSongs = r.NasSongs, nasBytes = r.NasBytes, diskFree = r.DiskFree, diskTotal = r.DiskTotal },
+                storage = new { musicFree = r.Music?.Free ?? -1, musicTotal = r.Music?.Total ?? -1, nasSongs = r.NasSongs, nasBytes = r.NasBytes, diskFree = r.DiskFree, diskTotal = r.DiskTotal,
+                    low = r.Music is { } m ? StorageService.MusicLow(m.Free, st.MinFreeGb) : null },   // (said on the phone too, 3s4, 24 Dec)
             };
         }
 

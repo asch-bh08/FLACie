@@ -76,3 +76,36 @@ test('a Home song pointed at before it is pressed starts without waiting for its
   console.log(`Home song started after ${Math.round(ms)} ms`);
   expect(ms).toBeLessThan(900);
 });
+
+// 4i2 (24 Dec): the server starts reading a song in a list while the press is still down, so the wait for its first byte is over sooner.
+test('a song in a list is on its way from the press, not from the click', async ({ page, request }) => {
+  await signIn(page);
+  await request.get(`${MOCK}/__tunes?on=1`);
+  await page.goto('/artist/Brass%20Monkeys');
+  await page.getByRole('link', { name: /Brass Album/ }).first().click();
+  const row = page.locator('.tracks .track-main').last(); await row.waitFor(); await page.waitForTimeout(1500);
+  await request.get(`${MOCK}/__stream?first=1500`);
+  const asked = page.waitForResponse((r) => r.url().includes('/stream/ahead'));
+  await row.hover(); await page.mouse.down();
+  const r = await asked; expect(r.status()).toBe(204);
+  await page.waitForTimeout(1900);
+  const t0 = await page.evaluate(() => performance.now()); await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => (window as any).__flaciePlayingAt || 0), { timeout: 15000 }).toBeGreaterThan(0);
+  const ms = await page.evaluate((t) => (window as any).__flaciePlayingAt - t, t0);
+  console.log(`listed song started ${Math.round(ms)} ms after the click`);
+  expect(ms).toBeLessThan(900);
+});
+
+test('a finger that rests on a song starts its read, one that scrolls does not', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/songs'); const row = page.locator('.track-main').first(); await row.waitFor(); await page.waitForTimeout(1000);
+  const asked: string[] = []; page.on('request', (r) => { if (r.url().includes('/stream')) asked.push(r.url()); });
+  const finger = (steps: [string, number, number][]) => row.evaluate(async (el, steps) => {
+    const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    for (const [type, dy, wait] of steps) { el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: 'touch', pointerId: 7, clientX: x, clientY: y + dy })); await new Promise((r) => setTimeout(r, wait)); }
+  }, steps);
+  await finger([['pointerover', 0, 0], ['pointerdown', 0, 10], ['pointermove', -20, 10], ['pointercancel', -20, 400]]);
+  expect(asked).toEqual([]);
+  await finger([['pointerover', 0, 0], ['pointerdown', 0, 120], ['pointercancel', 0, 400]]);
+  expect(asked.length).toBe(1); expect(asked[0]).toContain('/stream/ahead?p=');   // and not the megabyte a resting mouse fetches
+});

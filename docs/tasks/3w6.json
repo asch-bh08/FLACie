@@ -3,17 +3,17 @@
   {
    "name": "Home never stands on its loading cards for ever: it says when Jellyfin is slow and goes on trying",
    "web": "1z-skeleton.spec: with Jellyfin 20 s late Home shows its cards, says so after 10 s with Try again, then the real page by itself; SlowLoadTests",
-   "phone": null
+   "phone": "first-songs walk 12 of 12 (GitHub 51539218852): on a held and a failing server Home says it is slow after 10 s, has Try again, and the songs come by themselves in 5 to 6 s"
   },
   {
    "name": "A first sign-in gets its songs, also while others listen",
    "web": "SlowLoadTests: The_first_songs_come_while_somebody_else_streams and Whether_you_run_the_server_is_asked_beside_the_songs, green in run 51492018426",
-   "phone": null
+   "phone": "same walk: signed in while the server gives no songs, they come without a touch; that others listening does not stop it is the server's side (SlowLoadTests)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "1z-skeleton.spec at 320 px with 130 % text, 844x390 and 1920: whole, no sideways scroll",
-   "phone": null
+   "phone": "same walk, 24 Dec: 720x1280 at 360 dpi with text 1.3, and a phone on its side: the words and Try again whole inside the screen, looked at"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

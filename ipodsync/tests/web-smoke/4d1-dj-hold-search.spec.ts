@@ -71,3 +71,15 @@ test('Search in the left menu held by a hand that is not quite still: the questi
   await page.keyboard.press('Escape'); await page.locator('.djh-btn').click(); await expect(box).toBeFocused(); await page.waitForTimeout(400);
   expect((await page.locator('.djh-card').boundingBox())!.x, 'the DJ button still opens it above itself').toBeGreaterThan(900);
 });
+
+// 24 Dec: a touch keyboard lies over the page's foot, where the question box opens (on the phone app it lay over the whole box)
+test('The question box stands above a touch keyboard, and goes back when it is away', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page); await page.goto('/songs');
+  await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('html')).toHaveAttribute('data-live', '');
+  await page.locator('.djh-btn').click(); await expect(page.getByRole('textbox', { name: 'Ask the DJ how to do something' })).toBeFocused();
+  const foot = async () => { const b = (await page.locator('.djh').boundingBox())!; return b.y + b.height; }, rest = await foot();
+  const keys = (up: number) => page.evaluate((h) => { Object.defineProperty(visualViewport!, 'height', { configurable: true, get: () => innerHeight - h }); visualViewport!.dispatchEvent(new Event('resize')); }, up);
+  await keys(340); await expect.poll(foot).toBeLessThanOrEqual(844 - 340); expect((await page.locator('.djh-card').boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  await keys(0); await expect.poll(foot).toBe(rest);
+});

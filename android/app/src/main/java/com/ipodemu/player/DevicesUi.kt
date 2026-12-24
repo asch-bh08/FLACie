@@ -104,9 +104,13 @@ fun DevicesScreen() {
 
     val latest = remember(where) { where.flatMap { d -> d.moments.map { d to it } }.maxByOrNull { it.second.at } }
 
+    // the last one pressed counts: pressed twice, the song began twice, and of two the slower one took the music over (24 Dec; as on the web)
+    val carrying = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }; val carryingId = remember { arrayOf("") }
     fun carryOn(m: WhereYouWere.Moment) {
+        if (carrying[0]?.isActive == true) { if (carryingId[0] == m.id) return; carrying[0]?.cancel() }
+        carryingId[0] = m.id
         ui.say("Finding the songs…")   // (said over the page: under the list it stood out of sight of the row that was pressed)
-        scope.launch {
+        carrying[0] = scope.launch {
             val from = where.firstOrNull { d -> d.moments.any { it.id == m.id } }
             val at = try { c.carryOn(withContext(Dispatchers.IO) { web.whereOne(m.id) }, from?.deviceId, from?.moments?.maxByOrNull { it.at }?.id == m.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { ui.say("Couldn't carry on just now. Try again in a moment.", warn = true); return@launch }
             if (at != null) picked = null   // it plays here now: this phone stands on top

@@ -356,7 +356,7 @@ http
     if (p === '/__sessions') { phoneSession = q.get('on') === '1' || q.get('on') === 'film'; filmSession = q.get('on') === 'film'; longSession = q.get('long') === '1'; sessionPaused = false; sessionDeaf = q.get('deaf') === '1'; return json(res, 200, { on: phoneSession }); }
     // GET /__session-asks: what that phone was told to do (Pause, Stop, ...) since the last look
     if (p === '/__session-asks') return json(res, 200, sessionAsks.splice(0));
-    if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { if (sessionDeaf) return json(res, 500, {}); const ask = p.split('/').pop(); sessionAsks.push(ask); if (ask === 'PlayPause') sessionPaused = !sessionPaused; return json(res, 204, null); }
+    if (m === 'POST' && p.startsWith('/Sessions/sess-phone/Playing/')) { if (sessionDeaf) return json(res, 500, {}); const ask = p.split('/').pop(); sessionAsks.push(ask); if (ask === 'PlayPause') sessionPaused = !sessionPaused; else if (ask === 'Pause') sessionPaused = true; else if (ask === 'Unpause') sessionPaused = false; return json(res, 204, null); }
     // the music sent there from FLACie (1z-devices.spec.ts)
     if (m === 'POST' && p === '/Sessions/sess-phone/Playing') { sessionAsks.push('PlayNow'); return json(res, 204, null); }
     if (p === '/Sessions' && m === 'GET') { counts.sessions++;

@@ -42,13 +42,17 @@ import kotlinx.coroutines.delay
  */
 
 /**
- * Which other device's bar to show. One that is playing; when none is, the one the bar was last showing, if it is still on a song: paused from this bar, it
+ * Which other device's bar to show. The one it was showing while that plays (with two playing it does not change over by itself), else one that is playing; when none is, the one the bar was last showing, if it is still on a song: paused from this bar, it
  * stays with its Play button until that device stops or another takes over (owner, 5 Nov: pausing made the bar vanish, so it could not be resumed).
- * [others] are (id, paused) of the other controllable devices on a song; [sticky] is the id shown last.
+ * Paused from here, it also stays before the ones that played [beside] it then: the bar went to the second device, and the press meant to resume paused that one
+ * (3k1, 24 Dec). [others] are (id, paused) of the other controllable devices on a song; [sticky] is the id shown last.
  */
 internal object RemoteBarRule {
-    fun pick(others: List<Pair<String, Boolean>>, sticky: String?): String? =
-        others.firstOrNull { !it.second }?.first ?: sticky?.takeIf { id -> others.any { it.first == id } }
+    fun pick(others: List<Pair<String, Boolean>>, sticky: String?, beside: Set<String> = emptySet()): String? {
+        val shown = others.firstOrNull { it.first == sticky }
+        if (shown?.second == false) return shown.first
+        return others.firstOrNull { !it.second && (shown == null || it.first !in beside) }?.first ?: shown?.first
+    }
 }
 
 /** The device whose bar to show (see [RemoteBarRule]); a paused one that was not just playing is only offered inside the full-screen remote. */
@@ -56,7 +60,8 @@ fun JellyfinConnect.remoteNow(includePaused: Boolean = false): JellyfinConnect.S
     val others = sessions.filter { !it.isSelf && it.controllable && it.itemId != null }
     // this phone is playing itself: the bar steps aside and forgets the device
     if (sessions.any { it.isSelf && !it.paused && it.itemId != null }) remoteSticky = null
-    val id = RemoteBarRule.pick(others.map { it.id to it.paused }, remoteSticky)
+    driven?.let { if (others.any { o -> o.id == it }) remoteSticky = it; driven = null }
+    val id = RemoteBarRule.pick(others.map { it.id to it.paused }, remoteSticky, pausedHere?.takeIf { it.first == remoteSticky }?.second ?: emptySet())
     remoteSticky = id
     return others.firstOrNull { it.id == id } ?: if (includePaused) others.firstOrNull() else null
 }

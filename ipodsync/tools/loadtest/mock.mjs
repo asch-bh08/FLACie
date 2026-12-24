@@ -243,9 +243,9 @@ http.createServer(async (req, res) => {
   // the library's songs held back or refused, everything else answers (3w6, first-songs-android.mjs): /__songs?are=held|failing|there
   if (p === '/__songs') { songsAre = q.get('are') || songsAre; return json(res, 200, { are: songsAre }); }
   if (p === '/__cover') { if (q.has('v')) coverV = Number(q.get('v')); return json(res, 200, { v: coverV }); }
-  const told = m === 'POST' && /^\/Sessions\/other1\/Playing\/(Stop|Pause|PlayPause)$/.exec(p)?.[1];
+  const told = m === 'POST' && /^\/Sessions\/other1\/Playing\/(Stop|Pause|Unpause|PlayPause)$/.exec(p)?.[1];
   if (told && otherDeaf) return json(res, 500, {});
-  if (told) { sentThere.push(told); otherAt = otherNow(); otherSince = Date.now(); if (told === 'Stop') otherPlays = 'none'; else otherPaused = told === 'Pause' || !otherPaused; return json(res, 204, null); }
+  if (told) { sentThere.push(told); otherAt = otherNow(); otherSince = Date.now(); if (told === 'Stop') otherPlays = 'none'; else otherPaused = told === 'Pause' || told === 'PlayPause' && !otherPaused; return json(res, 204, null); }
   // Where you were, from a FLACie Web on this port (/__remix?web=): the other device's newest moment, 20 s before where it is now
   if (remix.on && p === '/api/where' && m === 'GET') return json(res, 200, { devices: [{ deviceId: 'dev-chrome', device: 'Chrome', kind: 'Web', lastSeen: Date.now(), states: [whereThen()] }] });
   if (remix.on && p === '/api/where/w1') return json(res, 200, { ...whereThen(), queue: songs.slice(2, 8).map((x) => x.Id), index: 2 });

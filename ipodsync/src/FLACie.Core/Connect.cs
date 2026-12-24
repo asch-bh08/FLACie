@@ -366,9 +366,19 @@ public sealed class Connect : IDisposable
     public async Task<bool> CommandAsync(ConnectSession s, string cmd)
     {
         var was = Sessions.FirstOrDefault(x => x.Id == s.Id) ?? s;
-        // play and pause show at the press: a button that waits a second for the server feels broken (3k1)
-        if (cmd == "PlayPause") { hold = (s.Id, DateTime.UtcNow.AddSeconds(2.5)); Show(was, !was.Paused); }
-        if (!await PostSafe($"/Sessions/{s.Id}/Playing/{cmd}", null)) { if (cmd == "PlayPause") { hold = null; Show(Sessions.FirstOrDefault(x => x.Id == s.Id) ?? was, was.Paused); } return false; }
+        var turns = cmd == "PlayPause"; var mine = 0;
+        // play and pause show at the press: a button that waits a second for the server feels broken (3k1), and it stays so until the server took it, however slow the line
+        if (turns)
+        {
+            mine = ++press; hold = (s.Id, DateTime.UtcNow.AddSeconds(30));
+            PausedHere = was.Paused ? null : (s.Id, Sessions.Where(x => !x.IsSelf && x.Id != s.Id && x.ItemId is not null && !x.Paused).Select(x => x.Id).ToHashSet());
+            Show(was, !was.Paused);
+        }
+        // said as what is wanted, not as "the other way round": a second press on a slow line undid the first (24 Dec)
+        var told = await PostSafe($"/Sessions/{s.Id}/Playing/{(turns ? Handover.Wanted(was.Paused) : cmd)}", null);
+        if (turns && mine != press) return told;   // pressed again meanwhile: that press says what is shown
+        if (turns) hold = told ? (s.Id, DateTime.UtcNow.AddSeconds(2.5)) : null;
+        if (!told) { if (turns) { PausedHere = null; Show(Sessions.FirstOrDefault(x => x.Id == s.Id) ?? was, was.Paused); } return false; }
         // read again until the device has said what it plays now, three times at most
         foreach (var wait in (int[])[500, 900, 1600])
         {
@@ -380,6 +390,9 @@ public sealed class Connect : IDisposable
 
     /// <summary>The device just told something from here, and until when what it was told counts for more than an older report of it.</summary>
     (string Id, DateTime Until)? hold;
+    int press;
+    /// <summary>The device paused from here and the ones that played beside it then: those do not take its strip away (24 Dec).</summary>
+    public (string Id, IReadOnlySet<string> Beside)? PausedHere { get; private set; }
     static long Ms(DateTime t) => new DateTimeOffset(t).ToUnixTimeMilliseconds();
     void Show(ConnectSession s, bool paused)
     {
@@ -418,12 +431,19 @@ public sealed class Connect : IDisposable
         if (Sessions.FirstOrDefault(x => x.Id == s.Id && x.ItemId == s.ItemId) is { } read) s = read;
         var ids = s.Queue.Count > 0 ? s.Queue.ToList() : s.ItemId is { } one ? [one] : [];
         if (s.ItemId is { } now && !ids.Contains(now)) ids.Insert(0, now);
-        var finding = ResolveManyAsync(ids);
+        var began = DateTime.UtcNow; var finding = ResolveManyAsync(ids);
         if (slow is not null && await Task.WhenAny(finding, Task.Delay(500)) != finding) slow();
         var resolved = await finding; var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
         if (tracks.Count == 0 && !await AnswersAsync()) return $"Couldn’t reach your music server, so {s.Device} keeps playing";
         if (tracks.Count == 0) return $"“{s.Title}” isn't in this library, so it can't play here";
+        // the other device may have gone to its next song meanwhile: the old one began here again at its last second (24 Dec). Asked again only when that can be
+        if (DateTime.UtcNow - began > TimeSpan.FromSeconds(1) || s.DurationMs > 0 && Handover.StartAt(s.PositionMs, s.Paused, Ms(asOf), Ms(DateTime.UtcNow), s.DurationMs) >= s.DurationMs)
+            await Task.WhenAny(LoadSessionsAsync(), Task.Delay(1500));
+        var latest = Handover.NowThere(s, Sessions.FirstOrDefault(x => x.Id == s.Id), kept);
+        if (!ReferenceEquals(latest, s)) { s = latest; asOf = SessionsAsOf; }
         var idx = Handover.Place(ids, kept, s.ItemId ?? "");
+        // (no answer about the very song that plays: another one began in its place, and the music there was stopped, 24 Dec)
+        if (kept[idx] != s.ItemId && !await AnswersAsync()) return $"Couldn’t reach your music server, so {s.Device} keeps playing";
         // where the other device is now, not where it was at its last report, nor before finding the songs took its time (3k1: "10s behind")
         var at = Handover.StartAt(s.PositionMs, s.Paused, Ms(asOf), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
         await p.PlayFromAsync(tracks, idx, kept[idx] == s.ItemId ? at : 0, false);
@@ -432,7 +452,7 @@ public sealed class Connect : IDisposable
         foreach (var wait in (int[])[500, 1500, 4000, 0]) { if (stopped = await PostSafe($"/Sessions/{s.Id}/Playing/Stop", null)) break; await Task.Delay(wait); }
         if (!stopped) return $"Couldn’t reach {s.Device}. It may still be playing there.";
         await Task.Delay(800); await LoadSessionsAsync();
-        return null;
+        return kept[idx] == s.ItemId ? null : $"“{s.Title}” isn't in this library, so another song of that queue plays";
     }
 
     /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here. False when it could not be sent: it plays on here.</summary>
@@ -472,6 +492,13 @@ public static class Handover
         var here = found.ToHashSet();
         return Math.Min(ids.TakeWhile(x => x != item).Count(here.Contains), found.Count - 1);
     }
+
+    /// <summary>What a press on play or pause asks for.</summary>
+    public static string Wanted(bool paused) => paused ? "Unpause" : "Pause";
+
+    /// <summary>The device as it is when its songs have been found: on the next song it is that one that goes on here, when it was found too.</summary>
+    public static ConnectSession NowThere(ConnectSession pressed, ConnectSession? latest, IReadOnlyCollection<string> found) =>
+        latest?.ItemId is { } now && (now == pressed.ItemId || found.Contains(now)) ? latest : pressed;
 
     /// <summary>Where the other device is now: its last reported second plus the time since, unless paused; never past the song's end.</summary>
     public static long StartAt(long posMs, bool paused, long asOfMs, long nowMs, long durationMs)

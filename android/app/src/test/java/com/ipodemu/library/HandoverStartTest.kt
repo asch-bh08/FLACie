@@ -21,6 +21,11 @@ class HandoverStartTest {
         assertEquals(1, Handover.place(listOf("a", "x", "b"), listOf("a", "b"), "x"))   // not here itself: the one after it
         assertEquals(0, Handover.place(listOf("a", "x"), listOf("a"), "x")); assertEquals(-1, Handover.place(listOf("x"), emptyList(), "x"))
     }
+    @Test fun it_went_to_its_next_song_meanwhile() {
+        assertEquals("b", Handover.nowThere(on("a"), on("b"), setOf("a", "b")).itemId)
+        assertEquals("a", Handover.nowThere(on("a"), on("x"), setOf("a", "b")).itemId); assertEquals("a", Handover.nowThere(on("a"), null, setOf("a")).itemId)
+    }
+    @Test fun a_press_says_what_it_wants() { assertEquals("Pause", Handover.wanted(false)); assertEquals("Unpause", Handover.wanted(true)) }
     @Test fun only_that_device_while_it_plays() {
         org.junit.Assert.assertNotNull(Handover.stillPlaying(listOf(on("a")), "pc-1"))
         org.junit.Assert.assertNull(Handover.stillPlaying(listOf(on("a")), "tablet"))

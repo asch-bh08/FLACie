@@ -72,7 +72,7 @@ public sealed partial class LookBundles
     /// <summary>The web fonts' addresses in a joined stylesheet with a fingerprint in them, so a browser keeps them for good too.</summary>
     string Lasting(IFileProvider files, string css) => FontAddress().Replace(css, m =>
     {
-        var name = m.Value;
+        var name = m.Value.Replace("/./", "/");   // (fonts.css says ./name: a browser asks for it without the dot)
         if (!fonts.TryGetValue(name, out var f))
         {
             var file = files.GetFileInfo(name); if (!file.Exists) return name;

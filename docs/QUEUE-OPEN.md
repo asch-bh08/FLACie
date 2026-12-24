@@ -6,6 +6,10 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4i2** (owner, 24 Dec ~11:50): So: The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory; big jumps the owner feels, page after page until a page has nothing clear left to win; nothing gets slower for it
+- [ ] **4i1** (owner, 24 Dec ~11:44): So: The song menu, web and phone: Add to playlist also becomes one of the large actions at its top; the rest stays as it is (follows 4h8)
+- [ ] **4i3** (owner, 24 Dec ~11:42): So: Liked songs, web and phone: its cover shows real covers of the liked songs instead of only a heart, and the heart gets its own place at the top, as the play button has (follows 4e1 and 4h7)
+- [ ] **4i0** (owner, 24 Dec ~11:41): So: Home, wide windows and an opened fold: no Play sign on the big cover (Play is the button under it; a tap on the cover still plays), and the random picks, the buttons and the last song end on one line (follows 4h5)
 - [ ] **4h9** (owner, 24 Dec ~11:24): So: The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)
 - [ ] **4h8** (owner, 24 Dec ~01:45): So: The song menu, web and phone: one or two large main actions at its top, as the earlier menu had; the short list stays under them
 - [ ] **4h7** (owner, 24 Dec ~01:45): So: Liked songs, web and phone: its top gets the same new buttons as playlists and albums (the cover plays and pauses, the new Shuffle and options)

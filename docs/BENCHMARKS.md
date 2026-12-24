@@ -76,7 +76,7 @@ Counted from what is sent, a queue of 200 songs and 17 songs an hour; not measur
 |---|---|---|
 | Messages to Jellyfin, phone in the pocket | about 380 | **about 90** |
 | Sent to Jellyfin, phone in the pocket | 4.8 MB | **0.2 MB** |
-| Songs Jellyfin looks up again each second for the queue it was told | 200, all the time | 200 in a song's first 10 seconds, then **none** |
+| Songs Jellyfin looks up again each second for the queue it was told | 200, all the time | **0** (200 only in a song's first 10 seconds) |
 
 - Jellyfin keeps the queue it was told and counts the seconds on by itself, but repeats the last message to itself every second, queue and all. So the queue goes along
   once a song, and again when it changed or did not arrive. The web says the same, still every 10 seconds.

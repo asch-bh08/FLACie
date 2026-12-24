@@ -1,0 +1,12 @@
+{
+ "id": "radio-page",
+ "item": "3w4",
+ "title": "The Radio page",
+ "question": "Which page makes it clearest what each kind of radio is and how you use it? The same on the phone and the web.",
+ "options": [
+  { "key": "A", "name": "Three doors", "what": "Three big cards say what each kind is and how to use it; a tap opens only that kind.", "mockup": "docs/mockups/radio-page/a.html" },
+  { "key": "B", "name": "One kind at a time", "what": "Tabs at the top: you only ever see one kind, with its explanation above it.", "mockup": "docs/mockups/radio-page/b.html" },
+  { "key": "C", "name": "One page, clear parts", "what": "Everything on one page, each part with three short facts and a label on every cover.", "mockup": "docs/mockups/radio-page/c.html" }
+ ],
+ "recommend": "A"
+}

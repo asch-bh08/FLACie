@@ -13,7 +13,7 @@ export const versionName = (v) => `${v.app === 'web' ? 'Website' : 'Beta'}, ${v.
 export function progress() {
   const root = $('#progress'), shut = new Set(), more = new Set(); let on = false, d = null, key = '';
   const fold = (id, open, set, head, ...body) => { const x = el('details', { open }, el('summary', {}, ...head, icon('chevron-down')), ...body); x.addEventListener('toggle', () => set(x.open)); return x; };
-  const row = (r) => el('li', { className: r.says ?? '' }, el('div', {}, el('b', {}, r.what), r.says && el('span', { className: 'pill' }, SAYS[r.says])),
+  const row = (r) => el('li', { className: r.says ?? '' }, el('div', {}, el('b', {}, r.what), r.says && el('span', { className: 'pill' }, r.by ?? SAYS[r.says])),
     el('p', { className: 'nums' }, el('span', {}, el('small', {}, r.was ? `Before (${r.was})` : 'Before'), r.before ?? 'Not measured'), el('span', {}, el('small', {}, 'After'), r.after ?? 'Not measured')),
     el('p', { className: 'soft' }, [r.from, r.on, /^(web|phone)$/i.test(r.part ?? '') ? null : r.part].filter(Boolean).join('. ')), r.why && el('p', { className: 'soft' }, `What it was: ${r.why}`));
   function version(v) {

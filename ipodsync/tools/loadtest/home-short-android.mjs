@@ -69,6 +69,13 @@ const was = m.desc; twice(m); await sleep(4500); u = await look(); m = big(u); p
 if (m) { tapNode(m); const t0 = Date.now(); while (!playing() && Date.now() - t0 < 9000) await sleep(150); check('one tap plays what is on it', playing(), `${Date.now() - t0} ms, with adb`); }
 await sleep(4000); u = await look(); m = big(u); pic('home-playing'); check('the cover says Pause now', /^Pause /.test(m?.desc || ''), m?.desc);
 if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNode(m); await sleep(1500); check('and plays on', playing()); }
+// --resize 30: only this, the size changed again and again with a song on and a pick in the middle. A fold opening once in a while stopped the app ("Placement happened before lookahead", 24 Dec)
+{ const i = process.argv.indexOf('--resize'), n = i > 0 ? Number(process.argv[i + 1]) : 0; if (n) {
+  const sizes = [['1080x2400', 480, 1], ['720x1280', 360, 1], ['1080x2400', 420, 1.5], ['1812x2176', 420, 1], ['2400x1080', 420, 1], ['1080x2400', 420, 1]]; let bad = 0;
+  for (let k = 0; k < n; k++) { const [size, dens, scale] = sizes[k % sizes.length]; sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(k % 3 ? 1500 : 3500);
+    if ((await look()).some((x) => /^FLACie hit an error/.test(label(x)))) { bad++; pic(`error-${k}`); console.log(`stopped at change ${k}: ${size}, ${dens}, text ${scale}`); sh(`am force-stop ${PKG}`); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`, { quiet: true }); await sleep(6000); const b = big(await look()); if (b) { tapNode(b); await sleep(2500); } }
+    else if (k % 4 === 1) { const v = await look(), b = big(v), t = b && ring(v, b)[k % 3]; if (t) { tapNode(t); await sleep(700); } } }
+  sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); check(`${n} changes of size and the app never stopped`, !bad, `${bad} times`); process.exit(ok ? 0 : 1); } }
 // the list, and the way out of it
 { const l = by(await look(), 'Its songs'); if (l) tapNode(l); await sleep(2000); const s = await look(); pic('list'); check('the list opens what is next', !!by(s, 'Up next') && !!by(s, 'Open the player')); key('BACK'); await sleep(1200); check('Back closes it', !by(await look(), 'Open the player')); }
 // a pick from the row comes to the middle

@@ -4359,10 +4359,16 @@ fun CountChevron(count: Int) {
 val SORTS = listOf("A-Z", "Artist", "Recent", "Most played")
 
 fun sortedSongs(lib: com.ipodemu.library.Library, ud: com.ipodemu.library.UserData, sort: Int): List<Track> = when (sort) {
-    1 -> lib.songs().sortedWith(compareBy({ sortKey(it.artist.ifEmpty { "~" }) }, { sortKey(it.album) }, { it.discNo }, { it.trackNo }))
+    1 -> songsByArtist(lib.songs())
     2 -> lib.songs().sortedByDescending { it.mtime }
     3 -> lib.songs().sortedByDescending { ud.plays[it.path] ?: 0 }.filter { (ud.plays[it.path] ?: 0) > 0 }.ifEmpty { lib.songs() }
     else -> lib.songs()
+}
+
+/** By artist, then album, disc and track. Each name's sort key is worked out once ([SortKeys]), not at every comparison of the sort. Pure, unit-tested (SongsFilterTest). */
+internal fun songsByArtist(songs: List<Track>): List<Track> {
+    val keys = com.ipodemu.library.SortKeys()
+    return songs.sortedWith(compareBy({ keys.of(it.artist.ifEmpty { "~" }) }, { keys.of(it.album) }, { it.discNo }, { it.trackNo }))
 }
 
 /** A title-bar action: a 48dp flat icon in the Modern theme, the glossy round button under the iPod theme. */

@@ -19,4 +19,10 @@ class SongsFilterTest {
     @Test fun the_album_counts_too() = assertEquals(listOf("Firestarter"), SongsFilter.match(songs, "fat land").map { it.title })
 
     @Test fun a_word_nowhere_matches_nothing() = assertEquals(0, SongsFilter.match(songs, "prodigy blitz").size)
+
+    @Test fun by_artist_then_album_disc_and_track_as_before_with_the_keys_kept() {
+        val l = listOf(t("b", "The Zutons", "Two").copy(trackNo = 2), t("a", "zutons", "two"), t("none", "", "x"), t("c", "Abba", "The Album").copy(discNo = 2), t("d", "ABBA", "album").copy(trackNo = 9), t("e", "The Zutons", "A One"))
+        assertEquals(listOf("d", "c", "e", "a", "b", "none"), songsByArtist(l).map { it.title })
+        assertEquals(l.sortedWith(compareBy({ com.ipodemu.library.sortKey(it.artist.ifEmpty { "~" }) }, { com.ipodemu.library.sortKey(it.album) }, { it.discNo }, { it.trackNo })), songsByArtist(l))
+    }
 }

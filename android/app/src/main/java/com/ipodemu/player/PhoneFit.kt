@@ -173,6 +173,9 @@ object DetailFit {
 
     fun twoPane(width: Float, height: Float): Boolean = width >= 560f && width > height * 1.25f
 
+    /** A phone on its side: the header's column is so low that the name goes beside the cover instead of under it (4e9). */
+    fun lowSide(width: Float, height: Float): Boolean = twoPane(width, height) && height < 480f
+
     /** [big]: a tablet, where the header's column has room to be wider (4a4). */
     fun sideWidth(width: Float, big: Boolean = false): Float = min(300f, width * .42f).let { if (big) max(it, min(380f, width * .3f)) else it }
 

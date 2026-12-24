@@ -4,8 +4,7 @@ using Xunit;
 namespace FLACie.Tests;
 
 /// <summary>
-/// The For You mixes on the web's Home (owner, 19-20 Dec, 3d3: "…"; one app, so the web has them as the phone does). The same rules
-/// as the phone's Recommender.mixes, shuffled with Java's random numbers, so the same library and listening give the same mixes on both.
+/// The For You mixes (3d3; the rules made anew in 4j9, 24 Dec): one version of a song, a few songs an artist, a full length of music that goes together.
 /// </summary>
 public class ForYouMixesTests
 {
@@ -22,29 +21,7 @@ public class ForYouMixesTests
     }
     static readonly Dictionary<string, int> None = new();
 
-    // ---- the random numbers: java.util.Random's, number for number (values printed by Java 17) ----
-    [Fact]
-    public void Java_random_gives_javas_numbers()
-    {
-        var r = new JavaRandom(42);
-        Assert.Equal(-1170105035, r.NextInt());
-        Assert.Equal(1008396158678580193L, r.NextLong());
-        Assert.Equal(4, r.NextInt(10));
-        Assert.Equal(4, r.NextInt(16));
-        Assert.Equal(525, r.NextInt(1000));
-    }
-
-    [Fact]
-    public void Shuffling_matches_collections_shuffle()
-    {
-        Assert.Equal([1, 3, 0, 6, 9, 8, 4, 2, 7, 5], JavaRandom.Shuffled(Enumerable.Range(0, 10), new JavaRandom(20442)));
-        // a mix's pick: a random seeded from the day's random, as the phone's pick()
-        var d = new JavaRandom(20442); var s1 = d.NextLong();
-        Assert.Equal(6247814236568982144L, s1);
-        Assert.Equal([4, 1, 7, 9, 2, 5, 0, 10, 6, 3, 11, 8], JavaRandom.Shuffled(Enumerable.Range(0, 12), new JavaRandom(s1)));
-    }
-
-    // ---- the mixes, as the phone's ----
+    // ---- the mixes ----
     [Fact]
     public void A_tiny_library_has_no_mixes()
         => Assert.Empty(ForYouMixes.Build(Lib().Take(7).ToList(), None, [], [], 20442));
@@ -103,4 +80,99 @@ public class ForYouMixesTests
     [Fact]
     public void The_day_is_the_phones_day_number()
         => Assert.Equal(20442L, ForYouMixes.Day(new DateTime(2025, 12, 20, 13, 0, 0, DateTimeKind.Utc)));
+
+    // ---- 4j9 ----
+    static Track Song(string path, string title, string artist, string genre = "", int year = 0, string? album = null) =>
+        new(path, title, artist, album ?? artist + " album", artist, 1, 1, 200_000, year, null, 0, TrackSource.Jellyfin, Genre: genre);
+    /// <summary>One artist with 16 files that are 6 songs, and 20 others of the same scene under other tags.</summary>
+    static List<Track> OneArtistManyVersions()
+    {
+        var l = new List<Track>();
+        foreach (var n in Enumerable.Range(0, 6)) l.Add(Song($"a{n}", $"Hit {(char)('A' + n)}", "Star", "Eurodance", 1995));
+        foreach (var n in Enumerable.Range(0, 10)) l.Add(Song($"r{n}", $"Hit A (Club Mix {n})", "Star", "Eurodance", 1995));
+        foreach (var n in Enumerable.Range(0, 20)) foreach (var k in Enumerable.Range(0, 3)) l.Add(Song($"o{n}-{k}", $"Tune {n} {k}", $"Other {n}", n % 2 == 0 ? "Trance" : "House", 1996));
+        return l;
+    }
+    static ForYouMix Daily(List<ForYouMix> m) => m.First(x => x.Id == "daily0");
+
+    [Fact]
+    public void A_daily_mix_is_full_length_wide_and_has_one_version_of_a_song()
+    {
+        var m = Daily(ForYouMixes.Build(OneArtistManyVersions(), new Dictionary<string, int> { ["a0"] = 30, ["r1"] = 9, ["a1"] = 12 }, [], ["a0"], 20442));
+        Assert.Equal(ForYouMixes.Length, m.Tracks.Count);
+        Assert.True(m.Tracks.Count(t => t.Artist == "Star") <= ForYouMixes.PerLead);
+        Assert.Equal(m.Tracks.Count, m.Tracks.Select(Matching.SongKey).Distinct().Count());
+        Assert.True(m.Tracks.Select(t => t.Artist).Distinct().Count() >= 12);
+        for (var i = 1; i < m.Tracks.Count; i++) Assert.NotEqual(m.Tracks[i - 1].Artist, m.Tracks[i].Artist);
+    }
+
+    [Fact]
+    public void Of_a_songs_versions_the_one_played_is_taken_else_the_original()
+    {
+        var lib = OneArtistManyVersions(); lib.Reverse();   // (the remixes come first)
+        var all = (IReadOnlyDictionary<string, int> plays) => ForYouMixes.Build(lib, plays, [], [], 20442).Where(m => m.Id != "repeat").SelectMany(m => m.Tracks).Where(t => Matching.SongKey(t) == Matching.SongKey("Hit A", "Star")).Select(t => t.Path).Distinct().ToList();
+        Assert.Equal(["r3"], all(new Dictionary<string, int> { ["r3"] = 8 }));
+        Assert.Equal(["a0"], all(new Dictionary<string, int> { ["o1-1"] = 8 }));
+    }
+
+    [Fact]
+    public void No_tag_or_a_rare_one_is_no_dead_end()
+    {
+        foreach (var tag in new[] { "", "Hyperflip" })
+        {
+            var lib = OneArtistManyVersions().Select(t => t.Artist == "Star" ? t with { Genre = tag } : t).ToList();
+            Assert.Equal(ForYouMixes.Length, Daily(ForYouMixes.Build(lib, new Dictionary<string, int> { ["a0"] = 30 }, [], [], 20442)).Tracks.Count);
+        }
+    }
+
+    [Fact]
+    public void Artists_played_together_or_by_its_listeners_come_before_the_rest()
+    {
+        var lib = Enumerable.Range(0, 60).SelectMany(n => Enumerable.Range(0, 3).Select(k => Song($"o{n}-{k}", $"Tune {n} {k}", $"Other {n}"))).ToList();
+        var plays = new Dictionary<string, int> { ["o0-0"] = 20 };
+        var together = Daily(ForYouMixes.Build(lib, plays, [], [], 20442, new(Together: (a, b) => a == "other 0" && b is "other 41" or "other 52" ? 0.9 : 0)));
+        Assert.Contains(together.Tracks, t => t.Artist == "Other 41"); Assert.Contains(together.Tracks, t => t.Artist == "Other 52");
+        var related = Daily(ForYouMixes.Build(lib, plays, [], [], 20442, new(Related: t => t.Artist == "Other 0" ? [new CatalogSong("Other 33", "Elsewhere", "", null, 200_000, 1, 1)] : [])));
+        Assert.Contains(related.Tracks, t => t.Artist == "Other 33");
+    }
+
+    [Fact]
+    public void Three_daily_mixes_share_no_songs_and_start_from_unlike_artists()
+    {
+        var lib = new List<Track>();
+        foreach (var (g, x) in new[] { ("Techno", 0), ("Jazz", 1), ("Metal", 2) }) foreach (var n in Enumerable.Range(0, 14)) foreach (var k in Enumerable.Range(0, 4)) lib.Add(Song($"{g}{n}-{k}", $"{g} {n} {k}", $"{g} Artist {n}", g, 1980 + 15 * x));
+        var plays = new Dictionary<string, int> { ["Techno0-0"] = 50, ["Techno1-0"] = 45, ["Techno2-0"] = 40, ["Jazz0-0"] = 20, ["Metal0-0"] = 10 };
+        var daily = ForYouMixes.Build(lib, plays, [], [], 20442).Where(m => m.Id.StartsWith("daily")).ToList();
+        Assert.Equal(["Techno Artist 0 and similar", "Jazz Artist 0 and similar", "Metal Artist 0 and similar"], daily.Select(m => m.Subtitle));
+        Assert.Equal(daily.Sum(m => m.Tracks.Count), daily.SelectMany(m => m.Tracks).Select(t => t.Path).Distinct().Count());
+        Assert.True(daily[1].Tracks.Count(t => t.Genre == "Jazz") >= 20);
+    }
+
+    [Fact]
+    public void The_order_of_the_library_changes_nothing()
+    {
+        var lib = OneArtistManyVersions(); var plays = new Dictionary<string, int> { ["a0"] = 30, ["o3-1"] = 4 };
+        List<string> All(List<Track> l) => ForYouMixes.Build(l, plays, ["o5-0"], ["a0", "o3-1"], 20442).SelectMany(m => m.Tracks.Select(t => m.Id + t.Path)).ToList();
+        var there = All(lib); lib.Reverse(); Assert.Equal(there, All(lib));
+    }
+
+    [Fact]
+    public void The_noise_is_a_fixed_number()
+    {
+        // (worked out apart from this code; the phone's twin of the rules is held to the same three)
+        Assert.Equal(0.07809102558530867, ForYouMixes.Noise("a|b", 20442, "daily0"), 12);
+        Assert.Equal(0.12556746043264866, ForYouMixes.Noise("dreamer|livin joy", 20443, "discover"), 12);
+        Assert.Equal(0.8426771515514702, ForYouMixes.Noise("sigur rós", 20500, "genre:rock"), 12);
+    }
+
+    static ListenEvent Play(int i, string title, long at) => new($"e{i}", ListenKind.Play, at, title, title, "X", 200, 200);
+    [Fact]
+    public void How_much_is_new_follows_what_the_person_does()
+    {
+        const long day = 86_400_000L;
+        Assert.Equal(NewShare.Usual, NewShare.Of(null)); Assert.Equal(NewShare.Usual, NewShare.Of([]));
+        Assert.Equal(NewShare.Least, NewShare.Of(Enumerable.Range(0, 600).Select(i => Play(i, "Song " + i % 5, 100 * day + i * 60_000)).ToList()));
+        Assert.Equal(NewShare.Most, NewShare.Of(Enumerable.Range(0, 600).Select(i => Play(i, "Song " + i, 100 * day + i * 60_000)).ToList()));
+        Assert.InRange(NewShare.Of([Play(1, "One", 100 * day)]), 0.3, 0.35);   // little known: near the usual
+    }
 }

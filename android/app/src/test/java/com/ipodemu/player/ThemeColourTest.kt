@@ -47,6 +47,41 @@ class ThemeColourTest {
         assertFalse(ThemeColour.near(SleeveColours.DEFAULT, SleeveColours.DEFAULT))
     }
 
+    private fun look(name: String, c: SleeveColours) = ThemeColour.Look(name, c)
+    private val r = look("red", red); private val b = look("blue", blue); private val g = look("grey", grey); private val y = look("yellow", yellow); private val gr = look("green", green)
+    private fun plain(own: ThemeColour.Look? = null, song: ThemeColour.Look? = null, seen: ThemeColour.Look? = null, last: ThemeColour.Look? = null, pick: ThemeColour.Look? = null) =
+        ThemeColour.wear(own, false, song, seen, last, pick)?.art
+
+    @Test fun a_page_wears_its_own_then_the_songs_then_the_last_seen() {
+        assertEquals("red", plain(r, b, y, gr, gr)); assertEquals("blue", plain(null, b, y, gr, r)); assertEquals("yellow", plain(null, null, y, gr, r))
+        assertEquals("green", plain(null, null, null, gr, r)); assertEquals("red", plain(null, null, null, null, r)); assertEquals("the fixed colour", null, plain())
+    }
+
+    @Test fun a_grey_cover_is_passed_over() {
+        assertEquals("blue", plain(g, b)); assertEquals("yellow", plain(g, g, y)); assertEquals("yellow", plain(null, g, y)); assertEquals(null, plain(g, g, g, g, g))
+    }
+
+    @Test fun home_and_now_playing_show_the_song_as_it_is() {
+        fun home(song: ThemeColour.Look?, last: ThemeColour.Look?, pick: ThemeColour.Look? = null) = ThemeColour.wear(null, true, song, r, last, pick)?.art
+        assertEquals("blue", home(b, y)); assertEquals("grey", home(g, y)); assertEquals("yellow", home(null, y, gr)); assertEquals("green", home(null, null, gr))
+        assertEquals("the cover seen last is not Home's", null, home(null, null))
+    }
+
+    @Test fun a_cover_with_a_bit_of_everything_has_no_colour_that_leads() {
+        fun hsl(h: Int): Int { fun f(n: Int): Int { val k = (n + h / 30.0) % 12; return (255 * (.5 - .4 * maxOf(-1.0, minOf(k - 3, 9 - k, 1.0)))).toInt() }; return argb(f(0), f(8), f(4)) }
+        assertFalse(SleeveColours.extract(IntArray(576) { hsl(it * 360 / 576) }).leads)
+        assertTrue("two colours", SleeveColours.extract(IntArray(576) { hsl(if (it % 2 == 0) 10 else 200) }).leads)
+        assertTrue("mostly one", SleeveColours.extract(IntArray(576) { if (it % 3 == 0) hsl(it * 360 / 576) else hsl(200) }).leads)
+        assertTrue("black with a green sign", SleeveColours.extract(IntArray(576) { if (it % 10 == 0) argb(20, 200, 60) else argb(0, 0, 0) }).leads)
+        assertFalse(grey.leads); assertFalse("no picture", SleeveColours.DEFAULT.leads); assertTrue(red.leads)
+    }
+
+    @Test fun the_fixed_colour_reads_on_its_own_buttons() {
+        val f = ThemeColour.fixed(0xFFFF4D73.toInt()); assertFalse(f.leads)
+        assertTrue((lum(f.toneFg) + .05) / (lum(f.tone) + .05) > 4.5)
+        assertTrue((lum(f.main) + .05) / (lum(DesignColour.readableOn(f.main)) + .05) > 4.5)
+    }
+
     @Test fun hues_meet_across_the_top_of_the_wheel() {
         fun at(h: Double) = SleeveColours(1, 1, true, hue = h, sat = .5)
         assertTrue(ThemeColour.near(at(355.0), at(10.0)))

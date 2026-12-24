@@ -26,7 +26,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -878,7 +877,6 @@ private fun DjPlainButton(on: Boolean, onClick: () -> Unit, onLong: () -> Unit, 
 @Composable
 private fun SleevePillButton(g: Glyph, label: String, p: SleevePalette, k: Float = 1f, big: Boolean = true, fill: Boolean = false, sized: TransportSizes? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
     // [sized]: the play row's fixed size from design/tokens.json (shared with the web)
     val shape = RoundedCornerShape(if (sized != null) KitTokens.rSkip else Kit.rButton)
     val w = sized?.skipW?.value ?: if (big) NowPlayingFit.PILL_W else NowPlayingFit.PILL_W_TIGHT
@@ -1122,7 +1120,6 @@ private fun SleevePlay(playing: Boolean, p: SleevePalette, k: Float = 1f, big: B
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val keys = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
-    val pressed by src.collectIsPressedAsState()
     val shape = RoundedCornerShape(if (sized != null) KitTokens.rPlay else Kit.rButton)
     val w = sized?.playW?.value ?: if (big) NowPlayingFit.PLAY_W else NowPlayingFit.PLAY_W_TIGHT
     val h = sized?.playH?.value ?: if (big) NowPlayingFit.PLAY_H else NowPlayingFit.PLAY_H_TIGHT
@@ -1910,10 +1907,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
 @Composable
 private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, modifier: Modifier, word: String? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(.6f, 600f), label = "tile")
     Column(
-        modifier.lively().heightIn(min = 60.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
+        modifier.lively().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
             .clickable(src, null, onClick = onClick).padding(8.dp),

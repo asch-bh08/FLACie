@@ -10,7 +10,7 @@
         // the page says so and plays them: Play, and a tap on a song
         var owned = tracks?.Select(x => Lib.Find(x.Title, x.Artist)).OfType<Track>().ToList() ?? [];
         var allIn = tracks is { Count: > 0 } && owned.Count == tracks.Count;
-        <header class="detail-head">
+        <header class="detail-head" @ref="headEl">
             <Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
                 <h1>@a.CleanTitle</h1>
@@ -46,7 +46,7 @@
     }
     else if (Song is { } so)
     {
-        <header class="detail-head">
+        <header class="detail-head" @ref="headEl">
             <Cover ArtKey="@(so.ArtUrl is null ? null : Art.ExternalKey(so.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
                 <h1>@so.Title</h1>
@@ -87,7 +87,16 @@
         if (ReferenceEquals(a, loadedFor)) tracks = got;
     }
 
-    protected override async Task OnAfterRenderAsync(bool first) { if (first) try { await box.FocusAsync(); } catch (Exception) { } }
+    [Inject] IJSRuntime Js { get; set; } = default!;
+    ElementReference headEl; string? headFor = "";
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first) try { await box.FocusAsync(); } catch (Exception) { }
+        // it wears its cover's colour like any album's page, until it closes (3u8)
+        var url = Album is { } a ? a.ArtUrl : Song?.ArtUrl; var art = string.IsNullOrEmpty(url) ? null : "/art/" + Uri.EscapeDataString(Art.ExternalKey(url));
+        if (art == headFor) return;
+        headFor = art; try { await Js.InvokeVoidAsync("flacie.npAccent", headEl, art); } catch (Exception) { }
+    }
 
     Task Key(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
 

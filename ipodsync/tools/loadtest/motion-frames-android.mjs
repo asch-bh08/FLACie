@@ -91,9 +91,21 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   const chip = await there(/Hold for the song menu/, 'the chip', 0, 500);
   for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 60} ${chip.cy + 330} 1100`); const f = frames(); if (i > 0) keep(name, 'chip pulled', f); await sleep(900); }
   await there(/Hold for the song menu/, 'the chip, pulled a little and let go,', 0, 500);
-  sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 200} ${chip.cy + 1300} 700`); await sleep(1800);
+  // (`input swipe` sends its moves by the clock: when a slow emulator stalls there is one at the start and then the finger is up, which is no pull, 24 Dec. Twice more then; an app that can't do it fails all three)
+  for (let i = 0; i < 3; i++) {
+    sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 200} ${chip.cy + 1300} ${700 + 600 * i}`); await sleep(1800);
+    const u = dump(); if (!u || !u.some((n) => /Hold for the song menu/.test(label(n)))) break;
+    console.log(`NOTE ${name}: pull ${i + 1} of the chip did not bring the bar back`);
+  }
   await there(/\. Open Now Playing$/, 'the bar the chip was pulled into');
-  for (let i = 0; i <= 8; i++) { reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 1600 540 700 120`); const f = frames(); if (i > 0) keep(name, 'Songs flung', f); await sleep(300); }
+  // (three quick swipes: a stalled emulator hands one on as a tap where it ended, which plays that song, and a second one on it opens Now Playing over the list, 24 Dec twice.
+  // Closed then, that time not counted, as with the bar above)
+  let taps = 0;
+  for (let i = 0; i <= 8; i++) {
+    reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 1600 540 700 120`); const f = frames(); await sleep(300);
+    if ((dump() ?? []).some((n) => /^Close Now Playing$/.test(label(n)))) { if (++taps > 5) throw new Error('Songs flung: Now Playing opened six times'); key('KEYCODE_BACK'); await sleep(1300); i--; } else if (i > 0) keep(name, 'Songs flung', f);
+  }
+  if (taps) console.log(`NOTE ${name}: ${taps} of the flings came as a tap`);
   await nav('Home'); await sleep(2500);
   await openEach(name, 'account', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));
   if (mediaSession().state !== 3) console.log(`NOTE ${name} round ${r + 1}: the song had stopped before the end`);

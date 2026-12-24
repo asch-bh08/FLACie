@@ -82,7 +82,7 @@ fun PlaylistEditButtons(downloaded: Boolean, handle: Modifier, onDownload: () ->
 
 @Composable
 fun rememberPlaylistLook(art: String?): PlaylistLook {
-    val cols = rememberCoverColours(art)
+    val cols = rememberPageColours(art)
     return remember(cols) { PlaylistLook(cols) }
 }
 

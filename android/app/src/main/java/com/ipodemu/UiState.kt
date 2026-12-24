@@ -87,6 +87,8 @@ class UiState(private val prefs: Prefs) {
     var homeSearching by mutableStateOf(false)
     /** The cover chosen on Home's infinity selector: Home takes its colours (mockup 23). */
     var homePickArt by mutableStateOf<String?>(null)
+    /** The last page's cover that had a colour to wear: with nothing playing, the pages without one of their own wear it (3u9). */
+    var seenArt by mutableStateOf<String?>(null)
     var pickerOpen by mutableStateOf(false)
     /** Sync mode setup overlay (Settings > Sync), same pattern as [pickerOpen]. */
     var syncSetupOpen by mutableStateOf(false)

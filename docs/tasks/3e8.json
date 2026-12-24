@@ -17,7 +17,7 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "3f7-popups-hard: pressed again and again, no connection; 3f7-popups-fit: a name far too long",
    "phone": null
   },
   {
@@ -32,7 +32,7 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "macOS menus open as the mouse goes down, not as it comes up; ours do now too: a song's menu 74 ms after the press, was 346 (3e8-press-opens)",
    "phone": null
   },
   {

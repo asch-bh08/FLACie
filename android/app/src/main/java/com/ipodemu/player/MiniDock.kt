@@ -288,7 +288,14 @@ internal object ChipPull {
     /** Let go: true on its way to being the bar, false on its way home, null still held. */
     var lands by mutableStateOf<Boolean?>(null); private set
     internal var then: () -> Unit = {}
-    fun start(r: androidx.compose.ui.geometry.Rect) { from = r; by = androidx.compose.ui.geometry.Offset.Zero; lands = null }
+    /** Which pull this is, and how much of its way home the last one has gone (0 to 1). */
+    var pull by androidx.compose.runtime.mutableIntStateOf(0); private set
+    internal var back = 0f
+    /** Caught while it still springs home it goes on from where it is: it kept the spring's place, and came along with only a part of the finger's way (24 Dec). */
+    fun start(r: androidx.compose.ui.geometry.Rect) {
+        by = if (from != null && lands == false) LivelyRules.caught(by, back) else androidx.compose.ui.geometry.Offset.Zero
+        from = r; lands = null; back = 0f; pull++
+    }
     fun let(down: Boolean, then: () -> Unit) { if (from == null) return; this.then = then; lands = down }
     fun end() { from = null; lands = null }
     /** From the chip's place down to the bar's, in px. */
@@ -302,10 +309,10 @@ internal fun ChipPullLayer(snap: PlayerSnap) = OverPage(ChipPull.from != null) {
 @Composable
 private fun PulledChip(r: androidx.compose.ui.geometry.Rect, snap: PlayerSnap) {
     val d = androidx.compose.ui.platform.LocalDensity.current
-    val end = remember(r) { Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(r, ChipPull.lands) {
+    val end = remember(r, ChipPull.pull) { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(r, ChipPull.pull, ChipPull.lands) {
         val down = ChipPull.lands ?: return@LaunchedEffect
-        if (Tweaks.motion) { if (down) end.animateTo(1f, tween(260)) else end.animateTo(1f, spring(.62f, 380f)) }
+        if (Tweaks.motion) { if (down) end.animateTo(1f, tween(260)) else end.animateTo(1f, spring(.62f, 380f)) { ChipPull.back = value } }
         if (down) ChipPull.then(); ChipPull.end()
     }
     Box(Modifier.size(with(d) { r.width.toDp() }, with(d) { r.height.toDp() }).graphicsLayer {

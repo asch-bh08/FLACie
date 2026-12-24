@@ -15,6 +15,13 @@ object LivelyRules {
 
     /** 11B, how far a button gives: its edges move about the same few dp whatever its width, so a small one gives more. */
     fun amount(px: Float, widthDp: Float): Float = min(.12f, px * 2 / maxOf(widthDp, 24f))
+    /**
+     * How small a button goes when pressed (3t3): the shared size, an icon alone a little further, web and phone. A thing wider than a button (a row,
+     * a card) dips less, so its edges still move only [PRESS_PX].
+     */
+    fun press(widthDp: Float): Float = if (widthDp <= ICON_W) KitTokens.PRESS_ICON else maxOf(KitTokens.PRESS, 1f - amount(PRESS_PX, widthDp))
+    /** Up to this wide a button is only an icon. */
+    const val ICON_W = 60f
     const val PRESS_PX = 4f
     /** 2d8 selecting: what becomes chosen starts this small and springs past full size into place (the web's .9 to 1.06 to 1, moves.js). */
     const val PICK_FROM = .9f
@@ -62,6 +69,8 @@ object LivelyRules {
 
     /** The chip dragged down ([dy] of the [way] to the foot): how far along the bar is, and whether letting go makes it the bar (a third of the way). */
     fun chipDrag(dy: Float, way: Float): Float = if (way <= 0f) 0f else (dy / way).coerceIn(0f, 1f)
+    /** Where the chip is, [back] of the way home from [by]: a finger that catches it there carries it on from there. */
+    fun caught(by: androidx.compose.ui.geometry.Offset, back: Float): androidx.compose.ui.geometry.Offset = by * (1f - back)
     /** How fast the finger was going as it let go (px a second): only the moves of its last 100 ms count, so dragged, held still and let go is no throw. */
     fun throwSpeed(moves: List<Pair<Long, Float>>, upAt: Long): Float {
         val last = moves.filter { upAt - it.first <= 100 }

@@ -1,5 +1,5 @@
 // Review: one change at a time, big, with what it is, where it is, and an answer. It never moves on by itself: new pictures join the end.
-import { $, btn, calm, el, icon, iconBtn, text, title } from './ui.js';
+import { $, btn, calm, clock, day, el, icon, iconBtn, text, title } from './ui.js';
 import { compare } from './report.js';
 
 const SAID = { good: 'Good', change: 'Change it', old: 'Put the old one back' }, KEEP = 'hub-review';
@@ -14,13 +14,17 @@ export function place(p) {
   return { screen: n.charAt(0).toUpperCase() + n.slice(1), on: p.kind === 'phone' ? 'Phone app' : size ? `Website, ${size}` : 'Website' };
 }
 
+/** Which version a picture shows and when it was taken, for the line under the name (4h0). */
+export const taken = (i) => `${i.taken ? 'taken' : 'came in'} ${day(i.taken ?? i.got)}, ${new Date(i.taken ?? i.got).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${i.v ? `, version ${i.v}` : ', version not known'}`;
+/** The changes to go through: what waits, and what was on this list already while you were here. An answered one is not there the next time. */
+export const inLine = (list, had = []) => { const l = list.filter((x) => x.waiting); return [...had.filter((id) => list.some((x) => x.id === id)), ...l.filter((x) => !had.includes(x.id)).map((x) => x.id)]; };
+
 export function review({ api, toast, name, colour, accounts }) {
   const root = $('#review'); let list = null, shown = false, order = [], at = null, n = 0, drawn = '', busy = false, want = null; const notes = read(`${KEEP}-notes`, {});
   const find = (id) => list?.find((x) => x.id === id), waiting = () => (list ?? []).filter((x) => x.waiting).length;
   // The order is made once. What comes in later goes to the end, so nothing jumps while you look.
   function line() {
-    if (!order.length) order = [...list].sort((a, b) => b.waiting - a.waiting || b.done - a.done || b.at - a.at).map((x) => x.id);
-    else { order = order.filter((id) => find(id)); for (const x of [...list].sort((a, b) => a.at - b.at)) if (!order.includes(x.id)) order.push(x.id); }
+    order = order.length ? inLine([...list].sort((a, b) => a.at - b.at), order) : inLine([...list].sort((a, b) => b.done - a.done || b.at - a.at));
     if (!find(at)) { const was = read(`${KEEP}-at`, null); at = find(was?.id)?.waiting ? was.id : order.find((id) => find(id).waiting) ?? order[0] ?? null; n = at === was?.id ? was.n : 0; }
   }
   function go(id, k = 0, dir = 1) {
@@ -85,7 +89,7 @@ export function review({ api, toast, name, colour, accounts }) {
   }
   function draw(force) {
     if (!list || !shown) return; if (at === OTHER) { if (force || !$('.rvsay', root)) drawOther(); return; } line(); const x = find(at), left = waiting();
-    if (!x) { drawn = ''; return root.replaceChildren(el('p', { className: 'empty' }, 'Nothing to look at yet. Before and after pictures show up here as the chats finish things.'), btn('say', 'Say something else', other)); }
+    if (!x) { drawn = ''; return root.replaceChildren(el('p', { className: 'empty' }, 'Nothing to look at. New before and after pictures show up here by themselves.'), btn('say', 'Say something else', other)); }
     text($('.rvleft', root) ?? el('i'), left ? `${left} to look at` : 'All looked at');
     n = Math.min(n, x.pics.length - 1); const key = JSON.stringify([x, n]); if (!force && key === drawn) return;
     // Only this change's own news may redraw it, and never while a finger is on the picture or in the box.
@@ -96,7 +100,8 @@ export function review({ api, toast, name, colour, accounts }) {
     root.replaceChildren(
       el('div', { className: 'rvtop' }, iconBtn('back', 'The one before', () => step(-1)), el('p', { className: 'soft rvleft', role: 'status' }, left ? `${left} to look at` : 'All looked at'), iconBtn('back', 'The next one', () => step(1), 'flip')),
       el('div', { className: 'rvhead' }, el('span', { className: `rvon ${p.kind}` }, icon(p.kind === 'phone' ? 'phone' : 'globe'), w.on), h, el('p', { className: 'rvfor' }, el('b', {}, 'What for: '), x.name ?? `item ${x.id}`),
-        el('p', { className: 'soft' }, whereWords(x), by)),
+        el('p', { className: 'soft' }, whereWords(x), by), el('p', { className: 'soft rvwhen' }, `Now: ${taken(p.info.after)}.${p.info.before ? ` Before: ${taken(p.info.before)}.` : ''}`),
+        p.changed && el('p', { className: 'note rvold' }, icon('info'), el('span', {}, `This page was changed after the picture, ${clock(p.changed)}. ${p.asked ? 'A new picture is asked for.' : 'A new picture will be asked for.'}`))),
       el('div', { className: `rvpic ${p.kind}` }, compare(p), x.pics.length > 1 && el('div', { className: 'rvtabs', role: 'group', 'aria-label': 'Pictures of this change' }, ...x.pics.map((q, k) => { const o = place(q); return el('button', { type: 'button', 'aria-pressed': String(k === n), onclick: () => go(at, k, k < n ? -1 : 1) }, el('b', {}, o.screen), el('span', {}, o.on)); }))),
       el('div', { className: 'rvsay' }, fresh, x.answer && el('p', { className: 'rvsaid' }, icon(x.waiting ? 'info' : 'check'), el('span', {}, x.waiting ? `New pictures since you said "${SAID[x.answer.what]}"` : `You said: ${SAID[x.answer.what]}`, x.answer.note && el('q', {}, x.answer.note), x.answer.shots > 0 && el('small', {}, `with ${x.answer.shots} screenshot${x.answer.shots === 1 ? '' : 's'}`), x.answer.what !== 'good' && el('small', {}, x.answer.sent ? 'Sent' : 'On its way'))),
         ...compose(x.id, x.by, 'What would you change?'), el('div', { className: 'rvkeys' }, btn('check', 'Good', () => say(x, 'good'), 'main'), btn('pencil', 'Change it', () => say(x, 'change')), btn('back', 'Old one back', () => say(x, 'old')), btn(null, 'Later', () => { order = [...order.filter((id) => id !== at), at]; const t = order.find((id) => find(id)?.waiting && id !== at); if (t) go(t); else toast('That was the last one.'); }, 'quiet')), btn('say', 'Say something else', other, 'quiet')));
@@ -105,7 +110,7 @@ export function review({ api, toast, name, colour, accounts }) {
     const tab = $('.rvtabs [aria-pressed=true]', root); if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - 40;
   }
   // Opened from somewhere else at one change: that one first.
-  function open() { if (list && shown && want) { line(); const id = want; want = null; if (find(id)) return go(id); } draw(); }
+  function open() { if (list && shown && want) { line(); const id = want; want = null; if (find(id)) { if (!order.includes(id)) order.unshift(id); return go(id); } } draw(); }
   function badge() {
     const k = waiting(); for (const b of document.querySelectorAll('.rvb')) { b.hidden = !k; text(b, String(k)); }
     const c = $('#looks'); c.hidden = !k; if (k) { title($('h2', c), k === 1 ? 'One change to look at' : `${k} changes to look at`); text($('p', c), list.filter((x) => x.waiting && x.name).slice(0, 3).map((x) => x.name.split(/[:(;]/)[0].trim()).join(' \u00b7 ')); }

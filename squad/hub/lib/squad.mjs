@@ -174,6 +174,7 @@ export class Squad {
       if (!ok) this.say('problem', `A note was not saved. ${out}`.trim());
       return this.onNote(c.id, ok, out);
     }
+    if (c.type === 'tool') return this.onTool?.(c.id, ok, out);
     if (c.type === 'board') {
       const e = d.edits.find((x) => x.cmd === c.id);
       if (e) Object.assign(e, { status: ok ? 'done' : 'failed', out: ok ? '' : out || 'It could not be saved.', endedAt: this.now() });
@@ -206,6 +207,7 @@ export class Squad {
       if (h) { Object.assign(h, { status: 'waiting', to: null, cmd: null }); d.commands = d.commands.filter((x) => x.after !== p.c.id); }
       if (p.c.type === 'note') this.onNote(p.c.id, false, 'The PC was offline.');
       if (p.c.type === 'ask') this.onAnswer(p.c.id, false, '');
+      if (p.c.type === 'tool') this.onTool?.(p.c.id, false, 'The PC was offline.');
       if (p.c.type === 'stop' && d.accounts[p.c.account]?.host === p.c.host) d.accounts[p.c.account].stopWanted = false;
       this.say('problem', `${{ board: 'A change to the list', note: 'A note', ask: 'A question' }[p.c.type] ?? `"${p.c.type}"`} was dropped: the PC was offline for an hour.`, p.c.account ?? p.c.forAccount ?? null);
     }

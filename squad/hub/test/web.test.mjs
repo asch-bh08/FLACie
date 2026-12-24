@@ -6,7 +6,7 @@ const acc = (id, state = 'idle', item = null) => ({ id, label: id, state, item, 
 const board = { groups: [{ name: 'One', items: [{ id: '3a1', name: 'First', when: 'today', started: false }, { id: '3a2', name: '<img src=x>', when: '', started: true }] }], open: 2, done: 5 };
 const JPG = Buffer.concat([Buffer.from([255, 216, 255, 224]), Buffer.alloc(100)]);
 const shot = (w, host, id, raw = JPG) => w.call('PUT', `/agent/shot?account=${id}&kind=web`, { raw, headers: { Authorization: `Bearer ${TOKENS[host]}`, 'Content-Type': 'image/jpeg' } });
-const CONTROLS = { 'work-on': { pcs: ['pc1'], count: 1 }, review: { id: '3a1', what: 'good' }, start: { all: true }, stop: { all: true }, handover: { account: 'a1' }, prompt: { all: true, text: 'hi' }, mode: { mode: 'one-at-a-time' }, board: { op: 'add', text: 'x' }, shot: { account: 'a1', kind: 'web', page: '/' } };
+const CONTROLS = { tool: { tool: 'tests' }, 'work-on': { pcs: ['pc1'], count: 1 }, review: { id: '3a1', what: 'good' }, start: { all: true }, stop: { all: true }, handover: { account: 'a1' }, prompt: { all: true, text: 'hi' }, mode: { mode: 'one-at-a-time' }, board: { op: 'add', text: 'x' }, shot: { account: 'a1', kind: 'web', page: '/' } };
 
 async function ready(t) {
   const w = await web(t), sid = await w.signIn();

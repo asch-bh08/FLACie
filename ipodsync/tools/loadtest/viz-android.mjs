@@ -105,6 +105,9 @@ await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
 { const m = breathing(u2), o = tile(u2, 'Ribbons'); check('the breathing cover is a small switch over the wall, on', !!m && !!o && m.cy < o.cy && m.h < o.h && /on$/.test(label(m)), m && o ? `${m.w}x${m.h}, tiles ${o.w}x${o.h}` : 'not both there');
   tapNode(o || { cx: 300, cy: 700 }); await sleep(2500); check('a tapped one takes the page', !!at(await dumpSure(), 'Ribbons')); snapAt('2a-ribbons');
   for (const name of ['Round bars', 'Landscape', 'Drops']) { const u = await swipeTo(name, name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(u, name)); }
+  // 4i8 (24 Dec): arrows to the next and the one before, in one place whatever the name is
+  { const spots = new Set(), seen = []; let u = await dumpSure(); for (const [by, name] of [['Previous', 'Landscape'], ['Previous', 'Round bars'], ['Next', 'Landscape'], ['Next', 'Drops']]) { const p = find(u, 'Previous graph'), n = find(u, 'Next graph'); if (!p || !n) { seen.push('no arrows'); break; } spots.add(`${p.cx},${p.cy} ${n.cx},${n.cy} ${p.w}x${p.h}`); tapNode(by === 'Next' ? n : p); await sleep(1500); u = await dumpSure(); seen.push(at(u, name) ? name : `not ${name}`); }
+    check('the arrows go to the next and the one before', seen.join() === 'Landscape,Round bars,Landscape,Drops', seen.join()); check('the arrows stay in one place', spots.size === 1, [...spots].join(' | ')); }
   key('KEYCODE_BACK'); await sleep(1500); drag(540, 1250, 540, 600); await sleep(1500); u2 = await dumpSure(); }
 check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
 check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));

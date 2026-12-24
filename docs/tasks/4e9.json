@@ -22,7 +22,7 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "4e9-cover-is-play.spec: opened while Jellyfin is away it keeps its cover, name and icons and plays once Jellyfin answers; an empty playlist has Play off; names of many words",
    "phone": null
   },
   {

@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Wide Home: no Play sign on the big cover, a tap on it still plays",
-   "web": null,
-   "phone": null
+   "web": "4i0-home-one-line.spec.ts: at every width from 1024 no sign on the cover, a tap on it plays; green 24 Dec 16:53",
+   "phone": "opened fold, picture level-many of walk 51589035167: Play only under the half circle; the walk plays with a tap on the cover"
   },
   {
    "name": "The picks' words, the buttons' words and the last song's words end on one line",
-   "web": null,
-   "phone": null
+   "web": "4i0-home-one-line.spec.ts: picks, buttons and last song within 3 px on nine sizes, three deals each",
+   "phone": "home-short walk 51589035167: 0.1 dp apart for a long, a short and a playing list, 3.1 dp for an empty one"
   },
   {
    "name": "Fits: narrow keeps its Play on the cover, wide windows of every height, long names",
-   "web": null,
-   "phone": null
+   "web": "4i0-home-one-line.spec.ts: 2560 to 820 wide, and 390 keeps the sign; long names in 4a1-home-hard",
+   "phone": "same walk: 360x800, 320 wide and big text keep the sign on the cover and pass; the fold has the button"
   },
   {
    "name": "Before and after sent",
@@ -22,13 +22,13 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "4i0-home-one-line.spec.ts and 1z-home-three green on this PC, nine sizes",
+   "phone": "same walk, sizes 360x800, 320-wide, big-text, unfolded: whole, nothing touching"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "looked at 1440 before and after: one Play, three columns on one line",
+   "phone": "looked at the opened fold before and after, side by side: no sign, four songs ending with the buttons' words"
   }
  ]
 }

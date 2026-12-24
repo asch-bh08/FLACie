@@ -29,7 +29,7 @@ test('a station: each of its stations is saved by itself, and Only songs I have 
 
 test('Did you mean, and a filter taken off by its x', async ({ page }) => {
   await signIn(page);
-  await page.goto('/songs');
+  await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });   // (typed into the ready-drawn copy of the page, it was gone once the page came alive: 24 Dec)
   const box = page.locator('main input[type="search"], main .x-bar input').first();
   await box.fill('harbuor');
   const did = page.locator('.x-did');

@@ -21,9 +21,8 @@ for (const w of [1440, 360]) test(`buttons inside a card follow its corner, at $
   await expect(inCard).toBeVisible({ timeout: 20_000 });
   // (Settings redraws once after it opens: read again until it settles)
   await expect.poll(() => inCard.evaluate((e) => e.isConnected ? getComputedStyle(e).borderTopLeftRadius : ''), { timeout: 10_000 }).toBe('11px');
-  const card = await page.locator('.sp .panel .btn, .sp .panel button.k-btn').first().evaluate((e) => getComputedStyle(e.closest('.sp .panel, .sp .admin-block, .sp .stat')!).borderTopLeftRadius);
-  // (on a phone-width page the cards are 20 px: 11 px is still at least half)
-  expect(['20px', '22px']).toContain(card);
+  // (on a phone-width page the cards are 20 px: 11 px is still at least half. Read until it settles as well: a card just replaced has no style, 24 Dec)
+  await expect.poll(() => inCard.evaluate((e) => { const c = e.closest('.sp .panel, .sp .admin-block, .sp .stat'); return c?.isConnected ? getComputedStyle(c).borderTopLeftRadius : ''; }), { timeout: 10_000 }).toMatch(/^(20|22)px$/);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `test-results/3a3-corners-${w}.png` });
 });

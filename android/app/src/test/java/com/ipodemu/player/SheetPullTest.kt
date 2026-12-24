@@ -57,6 +57,13 @@ class SheetPullTest {
         rule.waitForIdle(); assertEquals(0, closed); assertEquals(0f, pull.y, .5f)
     }
 
+    // a busy phone passes a quick flick on as two moves, and Android's measure of speed wants three (24 Dec, red on the emulator)
+    @Test fun aFlickOfOnlyTwoMovesClosesToo() {
+        sheet()
+        rule.onNodeWithTag("sheet").performTouchInput { down(Offset(100f, 20f)); repeat(2) { moveBy(Offset(0f, px(37)), 30) }; up() }
+        rule.waitForIdle(); assertEquals(1, closed)
+    }
+
     @Test fun aRowThatGoesAwayDoesNotMoveASheetAFingerHasPulled() {
         val rows = androidx.compose.runtime.mutableStateOf(true); lateinit var rise: SheetRise
         rule.setContent {

@@ -39,6 +39,17 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     expect(await page.evaluate(() => (window as any).__again)).toBe(0);
   });
 
+  // the bar goes away as the page is scrolled down, and took its open list with it (24 Dec)
+  test(`the open sort list stays while the page is scrolled (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h }); await signIn(page); await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });
+    await page.locator('.x-sort button').first().click(); const dd = '.dd-menu:not(.m-ghost)'; await expect(page.locator(dd)).toBeVisible(); await still(page, dd);
+    for (const y of [300, 500, 800]) { await page.evaluate((y) => scrollTo(0, y), y); await page.waitForTimeout(150); }
+    await expect(page.locator('.x-bar')).toHaveClass(/away/); await page.locator('.x-bar').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => { }))));
+    const b = (await page.locator(dd).boundingBox())!; expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(h + 1);
+    // closed, the bar goes its way again
+    await page.keyboard.press('Escape'); await expect(page.locator('.dd-menu')).toHaveCount(0); await expect.poll(() => page.locator('.x-bar').evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThan(0);
+  });
+
   test(`the sort list is whole, the filters and the list of keys come and go with a motion (${name})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h }); await signIn(page); await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });
     await page.locator('.x-sort button').first().click(); const dd = '.dd-menu:not(.m-ghost)'; await expect(page.locator(dd)).toBeVisible(); await still(page, dd);

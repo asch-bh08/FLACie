@@ -27,17 +27,17 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "Apple's fluid interfaces (WWDC 2018, 803): a motion can turn back at any moment; ours jumped to full size first, closed in 3f7: 3f7-popups-fit",
    "phone": null
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "a menu takes a press while it still opens, and closed halfway it turns back (3f7-popups-fit)",
    "phone": null
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "Helper on phone and PC size found 5 sure faults (menus replaying their opening, sort list cut off, filters just appearing, closing unlike opening); all fixed, 3f7-goes-back green",
    "phone": null
   }
  ]

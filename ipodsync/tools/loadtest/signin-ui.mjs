@@ -35,8 +35,10 @@ export async function typeAddress(ui, server) {
   }
   // pressed while the keyboard is still off: switched on first, it was only just rising when Back was meant to close it, and Back left the page instead (23 Dec)
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
-  tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800);
+  // (Android can say a keyboard is up when none is, and Back left the page: said to the caller, who goes in again, 24 Dec)
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') || has(n, 'Sign in with Jellyfin'), 60000, 1000);
+  if (ui && !has(ui, 'Sign in with Quick Connect')) return false; if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
+  tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800); return true;
   } finally { if (hasIme) { for (const x of [...imes, ime]) sh(`ime enable ${x}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
 }
 
@@ -47,6 +49,9 @@ export async function signIn(server) {
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1500);
   if (!ui) throw new Error('the sign-in screen never came');
+  for (let go = 0, typed = false; !typed; go++) {
+  if (go > 2) throw new Error('Back left the sign-in page three times');
+  if (go) console.log('Back left the sign-in page: in again');
   const start = ui;
   // a tap can get lost just after the emulator booted (22 Dec, twice; never in ten later fresh starts: first-tap-android.mjs): again, and it says so
   for (let i = 0; i < 3; i++) {
@@ -57,7 +62,8 @@ export async function signIn(server) {
     console.log(`the tap on Sign in with Jellyfin did nothing (${i + 1})`);
   }
   if (!ui) throw new Error('the server address box never came');
-  await typeAddress(ui, server);
+  typed = await typeAddress(ui, server) !== false; if (!typed) ui = dump() ?? start;
+  }
   const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);
   if (!inside) throw new Error('not signed in after three minutes');
   await sleep(3000);

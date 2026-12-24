@@ -65,6 +65,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     private var worker: Job? = null
     @Volatile private var currentKey: String? = null
     @Volatile private var cancelCurrent = false
+    /** The last write found the phone full (3s4). Looked at again at the next start of the worker. */
+    @Volatile private var full = false
 
     /** Changes on every state change; Compose reads it to redraw the lists. */
     var rev by mutableIntStateOf(0); private set
@@ -162,6 +164,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         if (currentKey == key) cancelCurrent = true
         synchronized(lock) { index.remove(key)?.let { fileFor(it).delete(); partFor(it).delete() }; save() }
         changed()
+        if (full) kick()   // room was made: what was waiting for it carries on
     }
 
     fun removeAll() {
@@ -282,12 +285,13 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     fun waitReason(): String? {
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        if (full && !prefs.offlinePaused) return OfflineMath.PHONE_FULL
         return OfflineMath.waitReason(prefs.offlinePaused, prefs.offlineWifiOnly && !dataOnce, connected, cm.isActiveNetworkMetered)
     }
 
     /** Starts the worker if there is something to do and it is not already running. */
     fun kick() {
-        synchronized(lock) { if (worker?.isActive == true || index.pendingCount == 0) return; worker = scope.launch { runWorker() } }
+        synchronized(lock) { if (worker?.isActive == true || index.pendingCount == 0) return; full = false; worker = scope.launch { runWorker() } }
     }
 
     private suspend fun runWorker() {
@@ -321,6 +325,14 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                 catch (ex: UserCancelled) { synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }; changed(); continue }
                 catch (ex: Exception) {
                     var lost: OfflineEntry? = null
+                    // the phone is full (3s4, 24 Dec): every song in line was marked failed with the system's own words, and the half song stayed,
+                    // taking the last of the room. It goes, the song stays in line, and the queue stops until something changes
+                    if (OfflineMath.phoneFull(ex.message)) {
+                        synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { partFor(e).delete(); e.state = OfflineState.QUEUED; e.bytes = 0; save() } }
+                        full = true
+                        com.ipodemu.playback.Diag.add("download", "the phone is full: downloads wait")
+                        break
+                    }
                     // a dropped connection or a server hiccup: the .part file stays, the song goes to the back of the line after a pause; three misses in a row = failed
                     // switching between Wi-Fi and mobile data, or the server not answering for a moment, is not the song's fault: it waits and goes again,
                     // never marked failed for it (owner, 14 Dec: "…"; the phone's log showed most were "network changed")

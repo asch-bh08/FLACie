@@ -35,6 +35,8 @@ public sealed class UserSession
     /// <summary>Jellyfin refused this session's sign-in (its token was dropped, e.g. by a sign-in elsewhere): open pages say "sign in again" instead of loading forever.</summary>
     public bool SignInRefused { get; private set; }
     public void MarkSignInRefused() { SignInRefused = true; Changed?.Invoke(); }
+    /// <summary>Jellyfin has answered 401 to this session's token.</summary>
+    public bool TokenDoubted { get; set; }
     /// <summary>A private session (owner, 17 Dec, 2c4): while on, what plays is kept out of the listening history and what FLACie learns from it. It ends
     /// when turned off, or by itself after six hours, so it is never forgotten on. Kept beside the saved library: a restarted server ended it unsaid (3v2, 22 Dec).</summary>
     public DateTime? PrivateUntil
@@ -162,7 +164,7 @@ public sealed class UserSession
             if (Nas is { } n) try { if (NasClient.ReadText(n, n.ProfilePath) is { } s && JsonNode.Parse(s) is JsonObject p) nasCopy = p; } catch (Exception) when (Kind == "jellyfin") { }
             if (ChooseProfile(own, nasCopy, Jellyfin?.UserId) is { } chosen) Profile = chosen;
             // until the profile has really been read, nothing is saved back (an empty one would wipe the real one)
-            if (own is not null) lock (listLock) atAccount = ListsOf(own);
+            if (own is not null) lock (listLock) { atAccount = ListsOf(own); looksAtAccount = LooksOf(own); }
             if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
             // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
             if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
@@ -463,7 +465,7 @@ public sealed class UserSession
         }
         Exception? failure = null;
         if (Nas is { } na) try { await Task.Run(() => NasClient.WriteText(na, na.ProfilePath, indented), ct); } catch (Exception e) { failure = e; }
-        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); lock (listLock) atAccount = ListsOf(JsonNode.Parse(compact)!.AsObject()); } catch (Exception e) { failure = e; }
+        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); var saved = JsonNode.Parse(compact)!.AsObject(); lock (listLock) { atAccount = ListsOf(saved); looksAtAccount = LooksOf(saved); } } catch (Exception e) { failure = e; }
         if (failure is not null) throw failure;
     }
 
@@ -476,6 +478,9 @@ public sealed class UserSession
     long profileSeen;
     /// <summary>The playlists as the account held them when it was last read or saved, by id: what has changed here and there since (<see cref="PlaylistSync"/>).</summary>
     Dictionary<string, JsonObject> atAccount = [];
+    /// <summary>The looks turned back as the account held them then, the same way.</summary>
+    string looksAtAccount = "[]";
+    static string LooksOf(JsonObject profile) => (profile["oldLooks"] as JsonArray ?? []).ToJsonString();
     static Dictionary<string, JsonObject> ListsOf(JsonObject profile)
     {
         var res = new Dictionary<string, JsonObject>();
@@ -516,7 +521,7 @@ public sealed class UserSession
         try { remote = await jf.PullProfileAsync(a, ct); } catch (Exception) { return false; }
         var seen = remote?["updated"]?.GetValue<long>() ?? 0;
         if (remote is null || seen == 0 || seen == profileSeen) return false;   // (not "older": the other device's clock may be behind this one's)
-        var changed = false;
+        bool changed = false, played = false;
         lock (listLock)
         {
             var mine = Profile["playlists"] as JsonArray ?? new JsonArray();
@@ -543,18 +548,41 @@ public sealed class UserSession
             Profile["playlists"] = mine; Profile["deleted"] = deleted; Profile["favorites"] = favs; Profile["favgone"] = favGone;
             // ratings: per song the newest choice wins
             var ratings = Profile["ratings"] as JsonArray ?? new JsonArray();
+            // (found by file or by song: each held against every other cleaned millions of titles)
+            var byFile = new Dictionary<string, JsonObject>(); var bySong = new Dictionary<string, JsonObject>();
+            void Known(JsonObject r) { if (S(r, "p").Length > 0) byFile.TryAdd(S(r, "p"), r); bySong.TryAdd(Matching.MatchKey(S(r, "t"), S(r, "a")), r); }
+            foreach (var r in ratings.OfType<JsonObject>()) Known(r);
             foreach (var rr in (remote["ratings"] as JsonArray ?? []).OfType<JsonObject>())
             {
-                var lr = ratings.OfType<JsonObject>().FirstOrDefault(r => S(r, "p") == S(rr, "p") || Matching.MatchKey(S(r, "t"), S(r, "a")) == Matching.MatchKey(S(rr, "t"), S(rr, "a")));
-                if (lr is null) { ratings.Add(JsonNode.Parse(rr.ToJsonString())); changed = true; }
+                if ((byFile.GetValueOrDefault(S(rr, "p")) ?? bySong.GetValueOrDefault(Matching.MatchKey(S(rr, "t"), S(rr, "a")))) is not { } lr) { var add = rr.DeepClone().AsObject(); ratings.Add(add); Known(add); changed = true; }
                 else if ((rr["w"]?.GetValue<long>() ?? 0) > (lr["w"]?.GetValue<long>() ?? 0)) { lr["r"] = rr["r"]?.DeepClone(); lr["w"] = rr["w"]?.DeepClone(); changed = true; }
             }
             Profile["ratings"] = ratings; own = null;
+            // settings: per key the one set last wins; the next save here wrote the old ones back over them
+            foreach (var (k, v) in remote["settings"] as JsonObject ?? [])
+                if (v is JsonObject rs && rs["json"] is JsonValue rj && rj.TryGetValue<string>(out var json) && rs["at"] is JsonValue ra && ra.TryGetValue<long>(out var at) && at > (GetSetting(k)?.At ?? -1))
+                { SetSetting(k, json, at); changed = true; }
+            // the looks turned back: the account's list, as on the phone, unless a switch was set here since and is only now being saved
+            if (remote["oldLooks"] is JsonArray looks && LooksOf(Profile) == looksAtAccount && LooksOf(remote) != looksAtAccount) { Profile["oldLooks"] = looks.DeepClone(); changed = true; }
+            looksAtAccount = LooksOf(remote);
+            // plays: both lists together, newest first, the same play once (the phone may name its file differently)
+            var plays = (Profile["history"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+            var had = plays.Select(PlayKey).ToHashSet();
+            var theirs = (remote["history"] as JsonArray ?? []).OfType<JsonObject>().Where(o => had.Add(PlayKey(o))).ToList();
+            if (theirs.Count > 0)
+            {
+                Profile["history"] = new JsonArray(plays.Concat(theirs).OrderByDescending(PlayedAt).Take(200).Select(o => (JsonNode)o.DeepClone()).ToArray());
+                played = true;
+            }
         }
         profileSeen = seen;
-        if (changed) { ProfileRev++; Changed?.Invoke(); }
+        if (changed) ProfileRev++;
+        if (changed || played) Changed?.Invoke();   // (a play alone is no news for the phone that sent it: not in the answer)
         return changed;
     }
+
+    static long PlayedAt(JsonObject o) => o["w"] is JsonValue v && v.TryGetValue<long>(out var w) ? w : 0;
+    static string PlayKey(JsonObject o) => PlayedAt(o) + "|" + (S(o, "t").Length > 0 ? Matching.MatchKey(S(o, "t"), S(o, "a")) : S(o, "p"));
 
     /// <summary>Adds the other kind of account, so the profile is kept in both.</summary>
     public void AddJellyfin(JellyfinAccount a) { Jellyfin = a; Changed?.Invoke(); }
@@ -587,23 +615,26 @@ public sealed class UserSession
     public bool Welcomed => Profile["welcomed"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
     /// <summary>A favourite station was added or taken off: every open part of the page redraws (the bar's heart, the Radio page).</summary>
     public void StationsChanged() => Changed?.Invoke();
-    public void MarkWelcomed() { Profile["welcomed"] = true; Changed?.Invoke(); }
+    public void MarkWelcomed() { lock (listLock) Profile["welcomed"] = true; Changed?.Invoke(); }
     /// <summary>The administrator's setup guide was read (AdminGuide; owner, 30 Nov).</summary>
     public bool AdminGuided => Profile["adminGuided"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
-    public void MarkAdminGuided() { Profile["adminGuided"] = true; Changed?.Invoke(); }
+    public void MarkAdminGuided() { lock (listLock) Profile["adminGuided"] = true; Changed?.Invoke(); }
 
     // ---- recent searches (in the profile, so every device sees them) ----
 
-    public IReadOnlyList<string> RecentSearches => (Profile["searches"] as JsonArray ?? []).Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToList();
+    public IReadOnlyList<string> RecentSearches { get { lock (listLock) return (Profile["searches"] as JsonArray ?? []).Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToList(); } }
 
     /// <summary>The new looks this person turned back to the old ones (<see cref="Looks"/>), kept in the profile so the phone follows.</summary>
-    public IReadOnlyList<string> OldLooks => (Profile["oldLooks"] as JsonArray ?? []).Select(x => x?.GetValue<string>() ?? "").Where(Looks.Known).Distinct().ToList();
+    public IReadOnlyList<string> OldLooks { get { lock (listLock) return (Profile["oldLooks"] as JsonArray ?? []).Select(x => x?.GetValue<string>() ?? "").Where(Looks.Known).Distinct().ToList(); } }
     public bool LookOn(string id) => !OldLooks.Contains(id);
     public void SetLook(string id, bool on)
     {
-        var now = OldLooks.Where(x => x != id).ToList();
-        if (!on) now.Add(id);
-        Profile["oldLooks"] = new JsonArray(now.Select(x => (JsonNode)JsonValue.Create(x)!).ToArray());
+        lock (listLock)
+        {
+            var now = OldLooks.Where(x => x != id).ToList();
+            if (!on) now.Add(id);
+            Profile["oldLooks"] = new JsonArray(now.Select(x => (JsonNode)JsonValue.Create(x)!).ToArray());
+        }
         Changed?.Invoke();
     }
 
@@ -612,12 +643,15 @@ public sealed class UserSession
     {
         q = q.Trim();
         if (q.Length < 2) return;
+        lock (listLock)
+        {
         var keep = RecentSearches.Where(x => !x.Equals(q, StringComparison.OrdinalIgnoreCase) && !q.StartsWith(x, StringComparison.OrdinalIgnoreCase)).Take(9);
         Profile["searches"] = new JsonArray(new[] { q }.Concat(keep).Select(x => (JsonNode)JsonValue.Create(x)!).ToArray());
+        }
         Changed?.Invoke();
     }
 
-    public void ClearRecentSearches() { Profile["searches"] = new JsonArray(); Changed?.Invoke(); }
+    public void ClearRecentSearches() { lock (listLock) Profile["searches"] = new JsonArray(); Changed?.Invoke(); }
 
     // ---- favourites and playlists (in the profile) ----
 

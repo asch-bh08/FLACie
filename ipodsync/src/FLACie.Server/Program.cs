@@ -221,9 +221,7 @@ builder.Services.AddSingleton<IRemixSearch>(sp => sp.GetRequiredService<RemixSea
 builder.Services.AddSingleton<ILyricsTiming>(sp => sp.GetRequiredService<LyricsSyncService>());
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("catalog"), sp.GetRequiredService<JellyfinClient>(), Path.Combine(dataDir, "lyrics")));
 // one device id per server install, so Jellyfin lists FLACie Web as one device
-var deviceIdFile = Path.Combine(dataDir, "device-id");
-if (!File.Exists(deviceIdFile)) File.WriteAllText(deviceIdFile, Guid.NewGuid().ToString("N"));
-var deviceId = File.ReadAllText(deviceIdFile).Trim();
+var deviceId = ServerDeviceId.Read(Path.Combine(dataDir, "device-id"));
 builder.Services.AddSingleton(sp =>
 {
     var client = new JellyfinClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("jellyfin"), deviceId, gate: sp.GetRequiredService<JellyfinGate>())
@@ -235,6 +233,7 @@ builder.Services.AddSingleton(sp =>
     // any 401 Jellyfin gives for a token drops it from the "who is this token" cache at once (see TokenCache)
     var tokens = sp.GetRequiredService<TokenCache>();
     client.TokenRefused += tokens.Invalidate;
+    client.TokenRefused += t => sp.GetRequiredService<SessionStore>().TokenRefused(t);
     return client;
 });
 builder.Services.AddSingleton<SessionStore>();

@@ -351,7 +351,7 @@ dialog img{display:block;max-width:96vw;max-height:94dvh;border-radius:18px;tran
 .wrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .wsep { width: 1px; height: 26px; background: currentColor; opacity: .2; margin: 0 4px; }
 .wchip[aria-pressed=true] { background: #efe9df; color: #14171a; border-color: transparent; }
-#workon .primary:not(:disabled) { background: #e8774b; color: #14171a; border-color: transparent; }
+#workon .primary:not(:disabled), #sure .primary:not(:disabled) { background: #e8774b; color: #14171a; border-color: transparent; }
 
 /* only the newest (4h0): which version, and when */
 .rvold{margin:10px 0 0}#mocks .made{padding:0 4px;font-size:13px}

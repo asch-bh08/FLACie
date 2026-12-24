@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4h9** (owner, 24 Dec ~11:24): So: The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)
 - [ ] **4h8** (owner, 24 Dec ~01:45): So: The song menu, web and phone: one or two large main actions at its top, as the earlier menu had; the short list stays under them
 - [ ] **4h7** (owner, 24 Dec ~01:45): So: Liked songs, web and phone: its top gets the same new buttons as playlists and albums (the cover plays and pauses, the new Shuffle and options)
 - [ ] **4h6** (owner, 24 Dec ~01:25): So: Album and playlist pages: Review shows them with the new top: the cover is Play, the new Shuffle, and the covers behind it, web and phone (follows 4a6, built with 4e9)

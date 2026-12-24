@@ -40,3 +40,12 @@ test('a picture: only from the PC that was asked, seen only signed in with Tails
   assert.equal((await get(TAIL, w.sid)).status, 200); assert.equal((await get(PUBLIC, w.sid)).status, 403); assert.equal((await get(TAIL, '')).status, 401);
   w.clock.t += 5 * MIN; assert.equal((await w.start({ tool: 'tests' })).status, 409, 'the PC is off');
 });
+test('a release: closed until the PC says the tests passed, only with a yes for that code, one at a time (4h9)', async (t) => {
+  const w = await ready(t), may = (ok, code = 'abcdef123') => ({ code, web: { ok, why: ok ? null : 'Not every test has passed.', key: `web ${code}` }, beta: { ok, why: null, key: `b149.112 ${code}`, n: 112 } });
+  assert.equal((await w.start({ tool: 'web', key: 'web abcdef123' })).status, 409); await w.sync({ ready: may(false) }); const r = await w.start({ tool: 'web', key: 'web abcdef123' }); assert.equal(r.status, 409); assert.match(JSON.stringify(r.json), /Not every test/);
+  await w.sync({ ready: may(true) }, 'pc2'); assert.equal((await w.view()).may.web.ok, false, 'only the PC with the list may say so'); await w.sync({ ready: may(true) });
+  for (const key of [undefined, 'web 000000000', 'b149.112 abcdef123']) assert.equal((await w.start({ tool: 'web', key })).status, 409); assert.ok([401, 403].includes((await w.start({ tool: 'web', key: 'web abcdef123' }, PUBLIC)).status));
+  assert.equal((await w.start({ tool: 'web', key: 'web abcdef123' })).status, 200); assert.equal((await w.start({ tool: 'beta', key: 'b149.112 abcdef123' })).status, 409, 'one at a time');
+  const [c] = (await w.sync({ ready: may(true) })).json.commands; assert.deepEqual([c.tool, c.key], ['web', 'web abcdef123']); await w.sync({ results: [{ id: c.id, ok: true, out: 'released abcdef123' }], ready: may(true) }); assert.equal(says((await w.view()).jobs[0]), 'Released');
+  w.clock.t += 2 * MIN; await w.sync(); assert.equal((await w.view()).may, null); assert.equal((await w.start({ tool: 'beta', key: 'b149.112 abcdef123' })).status, 409, 'old news is a no');
+});

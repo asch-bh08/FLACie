@@ -132,7 +132,7 @@ async function onThisPC() {
     const p = spawn(process.execPath, [path.join(smoke, 'node_modules/@playwright/test/cli.js'), 'test', ...specs, ...(only ? ['--grep', only] : []), '--reporter=json', '--retries=0'], { cwd: smoke, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = ''; p.stdout.setEncoding('utf8').on('data', (d) => out += d); p.stderr.setEncoding('utf8').on('data', (d) => err += d); await new Promise((ok) => p.on('close', ok));
     let j; try { j = JSON.parse(out.slice(out.indexOf('{'))); } catch { throw new Refused(`the tests did not start: ${text(err || out).slice(-400)}`, 2); }
-    const bad = []; const walk = (s, f) => { for (const q of s.specs ?? []) if (!q.ok) bad.push(`${q.file}:${q.line} ${q.title}: ${text(q.tests[0]?.results.at(-1)?.error?.message).slice(0, 260)}`); for (const c of s.suites ?? []) walk(c, f); }; for (const s of j.suites ?? []) walk(s);
+    const bad = []; const walk = (s, f) => { for (const q of s.specs ?? []) if (!q.ok) bad.push(`${q.file}:${q.line} ${q.title}: ${text(q.tests[0]?.results.at(-1)?.error?.message).slice(0, 1200)}`); for (const c of s.suites ?? []) walk(c, f); }; for (const s of j.suites ?? []) walk(s);
     for (const e of j.errors ?? []) bad.push(text(e.message).slice(0, 300));
     console.log(`${bad.length ? 'FAILED' : 'PASSED'} here: ${j.stats.expected} passed, ${j.stats.unexpected} failed, ${j.stats.skipped} skipped (${specs.length} specs, ${Math.round((Date.now() - t0) / 1000)} s${built > 2000 ? `, ${Math.round(built / 1000)} s of it building` : ''})`);
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;

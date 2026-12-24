@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4h8** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:45): So: The song menu, web and phone: one or two large main actions at its top, as the earlier menu had; the short list stays under them
 - [x] **4h4** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:25): So: Retro, web and phone: every iPod drawn as close to the real one as can be (body, wheel, screen, menus), and the other players and scenes (hi-fi, portable CD player, desk, car and the rest) made realistic (follows 3t9)
 - [x] **4f0** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 23 Dec ~20:32): So: Home, wide windows: the right column (the name and its songs) runs as far down as the random picks and the half circle, also when what is picked has only a few songs (follows 4e8). Phone app: the same where its Home is wide
 - [x] **4e9** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 23 Dec ~15:26): So: The top of a playlist, album and artist page with its buttons: a real redesign, many different mockups to pick from, web and phone, then build the picked one (follows 4a6)

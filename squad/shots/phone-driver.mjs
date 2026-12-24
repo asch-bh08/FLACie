@@ -312,7 +312,7 @@ const go = {
     // (a page opened before keeps its place: back to its top, or the bar stands where the icons are looked for, 24 Dec)
     // (only when the top is out of sight, and slowly: quick swipes for nothing on a busy emulator arrived as a tap where they ended, and song 7 played, 24 Dec)
     const topInSight = () => (dump() || []).some((x) => /^Shuffle$/.test(label(x)) && x.w > 20 && x.cy > 300);
-    const list = async (re) => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Song \d+$/.test(label(x))), 15000, 600)) return null; for (let i = 0; i < 5 && !topInSight(); i++) { sh('input swipe 540 900 540 1700 700'); await sleep(900); } return onPage(); };
+    const list = async (re, asIs = false) => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Song \d+$/.test(label(x))), 15000, 600)) return null; for (let i = 0; i < 5 && !asIs && !topInSight(); i++) { sh('input swipe 540 900 540 1700 700'); await sleep(900); } return onPage(); };
     const leave = async () => { for (let i = 0; i < 5 && !(dump() || []).some((x) => /^(Library|Explore)$/.test(label(x)) && x.cy > 1800); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
     // opening: from the touch to the first frame and to the last one, the first two rounds left out
     await go.albums(); await sleep(4000); const tile = (await waitUi((n) => n.some((x) => /Album \d+/.test(label(x)) && x.cy > 600), 10000, 700))?.find((x) => /Album \d+/.test(label(x)) && x.cy > 600); if (!tile) fail('an album');
@@ -347,7 +347,7 @@ const go = {
     check('an empty playlist: its name and what to do are there', !!none && none.some((x) => /^Nothing yet$/.test(label(x))) && none.some((x) => /^Find songs to add$/.test(label(x))), texts().slice(0, 14).join(' | ')); await leave();
     const whole = (u) => !!u && [/^Play$/, /^Shuffle$/, /^Share$/, /^More$/].every((r) => u.some((x) => r.test(label(x)) && x.w > 20));
     // left while it was scrolled down and opened again: from the top, with its cover and buttons (it began where it was left, 24 Dec)
-    check('opened again, the playlist starts at its top', whole(await list(/^Late night drive/)), texts().slice(0, 12).join(' | ')); pic('again'); await leave();
+    check('opened again, the playlist starts at its top', whole(await list(/^Late night drive/, true)), texts().slice(0, 12).join(' | ')); pic('again'); await leave();
     await fetch(`${MOCK}/__profile?name=slow`); check('a slow server: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('slow'); await leave(); await fetch(`${MOCK}/__profile?name=fast`);
     sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(3000);
     try { check('no connection: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('offline'); tapNode(at(/^Play$/)); await sleep(4000); pic('offline-play'); console.log('no connection, Play pressed:', texts().slice(0, 30).join(' | ')); check('no connection: the page stands after Play', texts().includes('Shuffle')); }

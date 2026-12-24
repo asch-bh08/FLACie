@@ -188,11 +188,11 @@ public sealed class Library
     /// was; the others open under it (owner, 13 Nov: "…").</summary>
     static List<Track> OneVersion(List<Track> ranked)
     {
-        var groups = ranked.GroupBy(t => Matching.SongKey(t.Title, t.Artist)).ToDictionary(g => g.Key, g => g.ToList());
+        var keyed = ranked.Select(t => (Song: t, Key: Matching.SongKey(t.Title, t.Artist))).ToList();
+        var groups = keyed.GroupBy(x => x.Key, x => x.Song).ToDictionary(g => g.Key, g => g.ToList());
         var shown = new HashSet<string>(); var res = new List<Track>();
-        foreach (var t in ranked)
+        foreach (var (t, k) in keyed)
         {
-            var k = Matching.SongKey(t.Title, t.Artist);
             var g = groups[k];
             if (g.Count == 1) { res.Add(t); continue; }
             if (!shown.Add(k)) continue;
@@ -204,12 +204,12 @@ public sealed class Library
     /// <summary>A song that is both on its own album and on a compilation shows once, as the album copy, where the better ranked of the two was.</summary>
     List<Track> OneCopy(IEnumerable<Track> ranked)
     {
-        var list = ranked.ToList();
+        // (each hit's key once: it was worked out for every pair of a hundred hits, ten thousand times a search; 4i2, 24 Dec)
+        var list = ranked.Select(t => (Song: t, Key: Matching.MatchKey(t))).ToList(); var same = list.ToLookup(x => x.Key, x => x.Song);
         var shown = new HashSet<string>(); var res = new List<Track>();
-        foreach (var t in list)
+        foreach (var (t, k) in list)
         {
-            var k = Matching.MatchKey(t);
-            var copies = list.Where(x => Matching.MatchKey(x) == k).ToList();
+            var copies = same[k].ToList();
             if (copies.Count > 1 && copies.Any(c => !Matching.IsCompilation(c)) && copies.Any(Matching.IsCompilation))
             {
                 if (!shown.Add(k)) continue;

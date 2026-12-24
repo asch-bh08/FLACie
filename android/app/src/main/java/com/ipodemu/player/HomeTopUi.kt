@@ -311,7 +311,7 @@ private fun NowActions(t: Track, nav: PlayerNav, snap: PlayerSnap) {
         if (!com.ipodemu.library.LiveRadio.isLive(t)) Act(Glyph.SHUFFLE, "Shuffle", on = inPlayer && snap.shuffle) { if (inPlayer) app.player.pressShuffle() else albumOf(app, t).let { if (it.isNotEmpty()) app.player.shuffleAll(it) } }
         if (inPlayer) Act(Glyph.PREV, "Previous") { app.player.prev() }
         Act(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", primary = true) { if (inPlayer) app.player.toggle() else playFrom(app, t) }
-        if (inPlayer) { Act(Glyph.NEXT, "Next") { app.player.next() }; Act(Glyph.CHEVRON, "Open player") { nav.openFromCover("home") } }
+        if (inPlayer) { Act(Glyph.NEXT, "Next") { app.player.next() }; Act(Glyph.CHEVRON, "Player", says = "Open player") { nav.openFromCover("home") } }
         else if (t.album.isNotBlank()) Act(Glyph.ALBUM, "Album") { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
     }
 }

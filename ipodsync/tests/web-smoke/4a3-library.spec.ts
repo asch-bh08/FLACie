@@ -46,6 +46,8 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
     if (w >= 1280 ? !a.beside || Math.abs(a.level) > 1 || a.liked > (w > 1600 ? 215 : 190) : a.beside || a.liked > 150) bad.push(at + `Liked songs ${a.liked} high, ${a.level}`);
   }
   expect(bad.join('\n')).toBe('');
+  // a name is never shaved at its foot: the big one's g and y went 2 px past their box (24 Dec)
+  for (const w of [1440, 390]) { await page.setViewportSize({ width: w, height: 900 }); expect(await page.evaluate(() => [...document.querySelectorAll('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1 && !/Very Long/.test(e.textContent!)).map((e) => `${e.textContent} ${e.scrollHeight - e.clientHeight}`))).toEqual([]); }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('.lib-liked').click(); await expect(page).toHaveURL(/\/favorites$/); await page.goBack();
   await page.locator('.lib-covers.lead > :first-child').click(); await expect(page).toHaveURL(/\/playlist\/li/);

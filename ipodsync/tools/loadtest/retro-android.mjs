@@ -52,7 +52,7 @@ const open = async (...names) => { for (const n of names) { if (!await toRow(n))
 const toSong = async () => { for (let i = 0; i < 6 && /^Shuffle/.test(await at()); i++) await step('ArrowDown'); };
 const home = async () => { for (let i = 0; i < 7; i++) { const r = await rows(); if (r.some((x) => /^Extras/.test(x)) && r.some((x) => /^Settings/.test(x))) return; await press('Escape', 500); } };
 const app = (name, a = '') => js(`return window.flacieAndroid.call(${JSON.stringify(name)}, ${JSON.stringify(a)})`);
-const model = async (m, touch) => { await js(`localStorage.setItem('flacie.ipod', JSON.stringify({ model: '${m}', look: 0, scene: 0, panel: false })); location.reload()`).catch(() => { }); await sleep(1500);
+const model = async (m, touch, look = 0) => { await js(`localStorage.setItem('flacie.ipod', JSON.stringify({ model: '${m}', look: ${look}, scene: 0, panel: false })); location.reload()`).catch(() => { }); await sleep(1500);
   const ok = await until(`${q('ipod')}?.dataset.model === '${m}' && ${touch ? q('ios-home') : `(${q('ipod-list')} || ${q('ipod-np')})`}`, 90_000); await js(`${q('ipod-keys')}?.focus()`);
   // (with a song in hand an iPod opens on Now Playing, as it should; the walk waited 90 s for the list and said ten whole iPods were not there. Menu goes to it, 24 Dec)
   if (ok && !touch) { for (let i = 0; i < 4 && !await js(`return !!${q('ipod-list')}`); i++) { await press('Escape', 900); } if (!await until(q('ipod-list'), 5000)) return false; } await sleep(900); return ok; };
@@ -92,7 +92,8 @@ try {
     const on = async () => JSON.parse(await app('state')).pl, was = await on(), press1 = () => js(`document.querySelector('[data-testid=retro] [data-ctl=play]').click()`), turned = async (to) => { for (let i = 0; i < 30; i++) { if (!!await on() === to) return true; await sleep(200); } return false; };
     await press1(); const a = await turned(!was); await press1(); check(`${scene}: Play stops and starts the app's song`, a && await turned(!!was), `it was ${was ? 'playing' : 'paused'}`);
   }
-  for (const m of ['ipod1', 'ipod3', 'ipod4', 'mini', 'nano1', 'nano2', 'nano3', 'nano5', 'video5', 'classic6', 'touch1']) { check(`${m}: opens, whole on the screen`, await model(m, m === 'touch1') && await outside() === '', await outside()); S(`look-${m}`); }
+  // (the whole player, as Retro opens by itself; the pictures were of Wheel only, 24 Dec)
+  for (const m of ['ipod1', 'ipod3', 'ipod4', 'mini', 'nano1', 'nano2', 'nano3', 'nano5', 'video5', 'classic6', 'touch1']) { check(`${m}: opens, whole on the screen`, await model(m, m === 'touch1', 1) && await outside() === '', await outside()); S(`look-${m}`); }
   }
   if (part('fits')) {
   for (const [m, has] of [['ipod4', /^Settings/], ['video5', /^Extras/], ['classic6', /^Music/], ['nano4', /^Music/]]) {

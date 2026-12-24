@@ -352,7 +352,7 @@ else
     /// the stars, then the song's words as those iPods showed any text: plain lines, a scroll bar, and a small arrow at the line being sung.</summary>
     RenderFragment NowPlayingMono(Track t) => @<text>
             @Header("Now Playing")
-            <div class="lcd-body mnp" data-testid="ipod-np">
+            <div class="lcd-body mnp" data-testid="ipod-np" data-words="@(HasLyrics ? 1 : 0)">
                 <div class="mnp-line"><span data-testid="ipod-np-count">@(Player.Index + 1) of @Player.Queue.Count</span><i>@if (Player.Shuffle) { @IpodPixels.Get("shuffle") }@if (Player.Repeat != 0) { @IpodPixels.Get(RepeatSign) }</i></div>
                 <div class="lnp-meta"><b data-testid="ipod-np-title">@t.Title</b><span>@t.Artist</span><span class="lnp-album">@t.Album</span></div>
                 @if (hudOn && npMode == 2)
@@ -403,7 +403,7 @@ else
         var five = Lcd.H > 340;
         return @<text>
         @Header(five && clock.Length > 0 ? clock : "Now Playing", true)
-        <div class="tnp @(five ? "five" : "")" data-testid="ipod-np">
+        <div class="tnp @(five ? "five" : "")" data-testid="ipod-np" data-words="@(HasLyrics ? 1 : 0)">
             <div class="tnp-art"><Cover ArtKey="@(t.ArtKey)" Full="true" Class="lcd-art" /></div>
             @if (five) { <div class="tnp-top"><span>@t.Artist</span><b data-testid="ipod-np-title">@t.Title</b><span class="lnp-album">@t.Album</span></div> }
             <div class="tnp-foot">
@@ -435,7 +435,7 @@ else
 
     RenderFragment NowPlaying(Track t) => lyricsOn && deskLyrics is { } words ? WordsPage(t, words) : Mono ? NowPlayingMono(t) : tall ? NowPlayingTall(t) : npMode == 5 ? BigCover(t) : @<text>
         @Header("Now Playing", true)
-        <div class="lnp" data-testid="ipod-np">
+        <div class="lnp" data-testid="ipod-np" data-words="@(HasLyrics ? 1 : 0)">
             <div class="lnp-art"><Cover ArtKey="@(t.ArtKey)" Full="true" Class="lcd-art" /></div>
             <div class="lnp-meta">
                 <b data-testid="ipod-np-title">@t.Title</b><span>@t.Artist</span><span class="lnp-album">@t.Album</span>

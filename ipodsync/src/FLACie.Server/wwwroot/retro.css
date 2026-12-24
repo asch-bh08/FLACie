@@ -207,7 +207,7 @@
 .hf-arm .rod { position: absolute; left: -.5cqh; top: 0; width: 1cqh; height: calc(30 * var(--u, 1cqh)); border-radius: .5cqh; background: linear-gradient(90deg, #8d9198, #f4f5f7, #9ba0a6); box-shadow: .6cqh .6cqh .6cqh rgba(0,0,0,.35); transform-origin: 50% 0; rotate: 8deg; }
 .hf-arm .head { position: absolute; left: calc(-5 * var(--u, 1cqh)); top: calc(28 * var(--u, 1cqh)); width: calc(4.2 * var(--u, 1cqh)); height: calc(6 * var(--u, 1cqh)); border-radius: .6cqh; background: linear-gradient(#2d2e33, #121215); rotate: 8deg; transform-origin: 100% 0; box-shadow: .4cqh .6cqh .6cqh rgba(0,0,0,.4); }
 /* (in the tilted plinth the browser stacks by depth: the controls stand a pixel above its surface, over the platter) */
-.hf-start, .hf-pitch, .hf-arm, .hf-arm-base { transform: translateZ(2px); }
+.hf-start, .hf-pitch, .hf-arm, .hf-arm-base { transform: translateZ(2px); } .hf-start i { font-style: normal; }
 .hf-start { position: absolute; left: 5%; bottom: 7%; padding: .6cqh 1.4cqh; border: 0; border-radius: .5cqh; font-size: 1.5cqh; letter-spacing: .16em; color: #f3ead9; background: linear-gradient(#3a3b40, #1b1c20); box-shadow: 0 .4cqh .5cqh rgba(0,0,0,.5); }
 .hf-pitch { position: absolute; right: 6%; bottom: 7%; width: 24%; display: flex; flex-direction: column; gap: .4cqh; font-size: 1.2cqh; letter-spacing: .18em; color: #f3ead9; }
 .hf-pitch input { width: 100%; accent-color: #d9a861; }
@@ -531,12 +531,12 @@
 /* the screen and keys stay well inside the body's rounded corners: at 6% in and 4% up the screen's corner sat on the bevelled edge and looked as if it
    hung off it (owner, 9 Nov) */
 .dm-front { position: absolute; left: 12%; right: 12%; bottom: 7%; height: 13.5%; display: flex; align-items: center; gap: 3%; z-index: 3; }
-.dm-lcd { position: relative; flex: 0 0 38%; height: 100%; border-radius: 1.4cqw; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; align-content: center; align-items: end; column-gap: 7%; row-gap: .5cqw; padding: 0 6%; box-sizing: border-box;
+.dm-lcd { position: relative; flex: 0 0 38%; height: 100%; border-radius: 1.4cqw; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; align-content: center; align-items: end; column-gap: 5%; row-gap: .5cqw; padding: 0 6%; box-sizing: border-box;
   background: linear-gradient(#b9e3c4, #96cfa6); box-shadow: inset 0 .3cqh .6cqh rgba(0,40,10,.35), inset 0 0 0 .2cqh rgba(0,0,0,.25), 0 0 1.6cqh rgba(150,230,170,.35); color: #142a18; overflow: hidden; }
 .dm-lcd .cdtext { grid-column: 1 / -1; grid-row: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: 700 1.9cqw/1.15 "Dot Matrix", "Consolas", monospace; letter-spacing: .06em; text-transform: uppercase; }
 .dm-lcd small { font: 700 1.6cqw/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .12em; opacity: .75; grid-column: 1; grid-row: 2; }
 .dm-lcd .seg { white-space: nowrap; font: 700 4.2cqw/1 "Segment LCD", "Consolas", monospace; letter-spacing: .05em; grid-column: 1; grid-row: 3; }
-.dm-lcd .time { grid-column: 2; grid-row: 2 / 4; align-self: center; justify-self: end; font-size: 5.6cqw; }
+.dm-lcd .time { grid-column: 2; grid-row: 2 / 4; align-self: center; justify-self: end; font-size: 4.9cqw; }
 .dm-lcd .bass { position: absolute; right: 5%; bottom: 8%; font-size: 1.3cqw; opacity: .12; }
 .dm-lcd .bass.on { opacity: .85; }
 .dm-lcd .state { display: none; }
@@ -548,9 +548,9 @@
 .dm-keys button.bass { width: 10.4cqw; height: 6cqw; border-radius: 3cqw; font: 800 1.45cqw/1.05 "Helvetica Neue", Arial, sans-serif; letter-spacing: .08em; position: relative; }
 .dm-keys button.bass::after { content: ""; position: absolute; right: -.5cqw; top: -.5cqw; width: 1.6cqw; height: 1.6cqw; border-radius: 50%; background: #5a2a20; box-shadow: inset 0 .1cqh .2cqh rgba(0,0,0,.5); }
 .dm-keys button.bass.on::after { background: #ff6a3d; box-shadow: 0 0 .8cqh #ff6a3d, 0 0 1.6cqh rgba(255,106,61,.6); }
-.dm-open { position: absolute; right: -2.4%; top: 30%; width: 4%; height: 12%; border: 0; border-radius: .8cqw; padding: 0; cursor: pointer; z-index: 3; writing-mode: vertical-rl;
+.dm-open { position: absolute; right: -2.4%; top: 30%; width: 4%; height: 12%; border: 0; border-radius: .8cqw; padding: 0; cursor: pointer; z-index: 3; display: grid; place-items: center;
   font: 800 1.5cqw/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .14em; color: #3a3e45; background: linear-gradient(90deg, #a9aeb6, #eef0f2 60%, #b9bdc4); box-shadow: .2cqh .3cqh .5cqh rgba(0,0,0,.3); }
-.dm-open[aria-pressed="true"] { translate: 0 1cqh; }
+.dm-open[aria-pressed="true"] { translate: 0 1cqh; } .dm-open span { writing-mode: vertical-rl; }   /* (not on the button itself: browsers before 2024 keep a button's own text lying down, and OPEN stuck out of the picture on an older phone, 24 Dec) */
 /* the CDs coming up, lying fanned beside the player */
 .dm-cds { position: absolute; left: 72%; top: 22%; width: 24cqh; height: 50cqh; }
 .dm-cd { position: absolute; left: 0; top: calc(var(--i) * 12cqh); width: 24cqh; aspect-ratio: 1.13; padding: 0; border: 0; border-radius: .5cqh; cursor: pointer; overflow: hidden; rotate: calc(var(--i) * 5deg - 6deg);
@@ -660,7 +660,7 @@
 /* the hi-fi: the turntable lies a little flatter (a tilted control is smaller to a finger), START, PITCH and the knobs are 44 px, and the receiver's switches too */
 @media (pointer: coarse) {
   .hf-plinth { transform: rotateX(34deg); }
-  .hf-start { min-height: 56px; min-width: 128px; }
+  .hf-start { min-height: 56px; min-width: 0; width: 72px; padding: 0 6px; white-space: normal; line-height: 1.5; letter-spacing: .1em; } .hf-start i { display: none; }   /* (a square key on the corner, as on a real turntable: 128 px wide it lay over a third of the record) */
   .hf-pitch { width: 36%; }
   .hf-pitch input { height: 56px; touch-action: none; }
   .hf-pitch input::-webkit-slider-thumb { width: 28px; height: 40px; }
@@ -684,7 +684,7 @@
 @media (pointer: coarse) { @container retro (aspect-ratio >= 23 / 20) and (max-height: 520px) {
   .hf-deck { top: -33cqh; width: 66cqh; height: 41cqh; translate: -50% 0; }
   .hf-plinth { transform: rotateX(28deg); }
-  .hf-start { min-width: 0; min-height: 48px; padding: 0 3%; font-size: 1.3cqh; left: 3%; bottom: 3%; }
+  .hf-start { width: 60px; min-height: 48px; padding: 0 4px; font-size: 1.3cqh; left: 3%; bottom: 3%; }
   .hf-pitch { width: 30%; right: 4%; bottom: 3%; } .hf-pitch input { height: 48px; }
   .hf-card { top: -9cqh; left: 3%; } .hf-crate { top: -13cqh; }
 } }

@@ -3,6 +3,7 @@ package com.ipodemu.ui
 import android.os.Looper
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.ipodemu.player.BareScreen
@@ -28,11 +29,14 @@ class StateNewsOnMainTest {
     @get:Rule(order = 0) val screen = BareScreen()
     @get:Rule(order = 1) val rule = createComposeRule()
 
+    // The work starts once the page stands. It used to start inside setContent, which itself waits for the first layout on Robolectric's paused main thread: once
+    // in some 2000 tests that layout never came (24 Dec: 60 s of waiting, not one frame), and this test is about the news, not about the first layout.
     @Test fun workEndingInTheBackgroundTellsTheScreenOnTheMainThread() {
-        val state = mutableIntStateOf(0); val elsewhere = ConcurrentLinkedQueue<String>(); var done = 0
+        val state = mutableIntStateOf(0); val go = mutableStateOf(false); val elsewhere = ConcurrentLinkedQueue<String>(); var done = 0
         val watch = Snapshot.registerApplyObserver { changed, _ -> if (state in changed && Looper.myLooper() != Looper.getMainLooper()) elsewhere += Thread.currentThread().name }
         try {
-            rule.setContent { LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } }
+            rule.setContent { if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } }
+            go.value = true
             rule.waitUntil(20_000) { done == 50 }
         } finally { watch.dispose() }
         assertEquals(50, state.intValue)

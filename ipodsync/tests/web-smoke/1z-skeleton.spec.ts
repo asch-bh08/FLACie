@@ -5,7 +5,8 @@ import { test, expect } from '@playwright/test';
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 
-test('Home shows placeholder covers while the profile loads, says so when that takes long, then the real page', async ({ page, request }) => {
+// the second time the songs of the first are known already: the half circle is there and the words stand above it, not under a phone's edge
+for (const songs of ['', ', with the songs known from last time']) test(`Home shows placeholder covers while the profile loads, says so when that takes long, then the real page${songs}`, async ({ page, request }) => {
   test.setTimeout(90_000);
   await request.get(`${MOCK}/__prefs?delay=20000`);
   try {

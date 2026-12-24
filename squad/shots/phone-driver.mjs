@@ -293,7 +293,8 @@ const go = {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
     const { frames, touched, med } = clocks(), texts = () => (dump() || []).map(label).filter(Boolean), at = (re, u = dump() || []) => u.find((x) => re.test(label(x)) && x.w > 20);
     const onPage = (t = 15000) => waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Shuffle$/.test(label(x)) && x.w > 20), t, 600);
-    const list = async (re) => { await library(); await tap(re, 300, 1e9, true); return onPage(); };
+    // (a page opened before keeps its place: back to its top, or the bar stands where the icons are looked for, 24 Dec)
+    const list = async (re) => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Song \d+$/.test(label(x))), 15000, 600)) return null; for (let i = 0; i < 4; i++) { sh('input swipe 540 900 540 1700 200'); await sleep(400); } return onPage(); };
     const leave = async () => { for (let i = 0; i < 5 && !(dump() || []).some((x) => /^(Library|Explore)$/.test(label(x)) && x.cy > 1800); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
     // opening: from the touch to the first frame and to the last one, the first two rounds left out
     await go.albums(); await sleep(4000); const tile = (await waitUi((n) => n.some((x) => /Album \d+/.test(label(x)) && x.cy > 600), 10000, 700))?.find((x) => /Album \d+/.test(label(x)) && x.cy > 600); if (!tile) fail('an album');

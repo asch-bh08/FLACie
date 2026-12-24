@@ -60,5 +60,6 @@
    "web": "none: on the web the iPods use the page's own player and account already (3t9-ipod-extras and -hold specs)",
    "phone": "--only app (run 51492878583), all passed: EQ, sleep timer, stars, On-The-Go and last played, both ways"
   }
- ]
+ ],
+ "done": true
 }

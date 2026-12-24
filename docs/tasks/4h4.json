@@ -48,7 +48,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "retro-speed.mjs --scenes, 4 rounds old beside new: processor work to open: car, hi-fi, boombox 9 to 11 % more (about 90 ms of 1000), MiniDisc 27 % less, CD player the same; standing still about even",
-   "phone": null
+   "phone": "the web's own pages: retro-speed --sharp 2.6: opening hi-fi 15, boombox 17 % more, disc player same, within this PC's noise (10-27 %); standing 79 against 119 ms. Beta 111's players stayed empty"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

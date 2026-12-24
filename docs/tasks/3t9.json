@@ -52,7 +52,7 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "Sonnet helper, 7 findings (lists stuck on None, held MENU, Cover Flow before 2007, long names, doubled apps, keyboard, screen reader): fixed in 7cf6209dc, 68 passed in 4 specs",
    "phone": null
   },
   {

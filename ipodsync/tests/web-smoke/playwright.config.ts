@@ -70,7 +70,9 @@ export default defineConfig({
         // a fresh install has downloads off; the specs that look at download buttons, tags and imports need them on. 1z-downloads-switch.spec.ts has a
         // block for a server started with FLACIE_DOWNLOADS=off (run it on its own ports, as that spec's header says)
         FLACIE_DOWNLOADS: process.env.FLACIE_DOWNLOADS || 'on',
-        // the public music catalogs are asked at the stand-in inside 1i-download-tags.spec.ts (127.0.0.1:8197) instead of the internet: refused outside that spec
+        // the public music catalogs and the lyrics (LRCLIB, NetEase) are asked at the stand-in inside 1i-download-tags.spec.ts (127.0.0.1:8197) instead of the
+        // internet: refused outside that spec, so a song's words come from the mock at once. (LRCLIB was the real one until 24 Dec: its answer comes before
+        // Jellyfin's, and each question may wait 12 s twice, so a slow LRCLIB left the lyrics empty past a test's 15 s in a lane that had not cached them yet)
         FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${FM}`,
         // naming a hummed song would use the remix studio's key: off, so nothing outside this machine is ever asked
         FLACIE_HUM_URL: 'off',

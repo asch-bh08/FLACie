@@ -4520,8 +4520,10 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act > span"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
     const labels = () => Math.max(...words.map(low)); let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
-      const lines = seen(".htri-tile-line"); if (!lines.length) return; line = Math.max(...lines.map(low));
-      if (words.length) t.style.setProperty("--acts", labels() - line + "px");
+      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(low)); return words.length ? labels() - line : 0; };
+      t.style.setProperty("--acts", put() + "px");
+      // on a low window the half circle is as small as it gets, so the room under the buttons did not lift them: the block grows by what is left (1280x720, 24 Dec)
+      const left = put(); if (left > 0) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px"), put();
     }
     if (!last || !line) return;
     const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;

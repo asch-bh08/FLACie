@@ -46,6 +46,11 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.ipodemu.App
 import com.ipodemu.library.HomeShelf
@@ -119,7 +124,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedName(t, nav, snap, spins, cur.open, true) { picked = null }; PickedActions(t, nav, snap, cur.open) { picked = null } }
         }
     } }
-    if (bare) { Hello(snap.track?.path, small = true); centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { words(c, false) } }; return }
+    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing, corners = if (PHONE_HELLO) { w, h -> CornerHello(snap.track?.path, w, h) } else null) { words(c, false) } }; return }
     // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "…")
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
@@ -140,9 +145,8 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         }
         return
     }
-    Hello(snap.track?.path, small = true)
     InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-        centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
+        centre = centre, corners = if (PHONE_HELLO) { w, h -> CornerHello(snap.track?.path, w, h) } else null, playing = m is HomeTop.Middle.Now && snap.playing,
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
         below = { cur, spins -> Column { words(cur, spins) } })
 }
@@ -356,20 +360,20 @@ private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: Stri
     }
 }
 
+/** Whether a phone says the greeting beside the half circle: off until its place is chosen (4j5, 24 Dec). A tablet and an open Fold have theirs beside the songs. */
+private const val PHONE_HELLO = false
+
 /** "Good afternoon, Sam" with the part of the day in italics. */
 private fun greetingTitle(hi: String) = androidx.compose.ui.text.buildAnnotatedString {
     val end = hi.indexOf(',').let { if (it < 0) hi.length else it }; val from = hi.indexOf(' ') + 1
     append(hi); addStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), from, end)
 }
 
-/**
- * A greeting and the week's listening, as the web's (4h5, 4i5): big beside the half circle on a wide screen, [small] on top of a phone's Home.
- * [playing] changes as a play ends.
- */
+/** The greeting and the week's listening; the week is read again as [playing] changes (a play ended). */
 @Composable
-private fun Hello(playing: String?, small: Boolean = false) {
-    val app = LocalApp.current; val sc = LocalScheme.current; val lib = app.library
-    // (kept while the app is open: Home opened again has the line at once, at its own height)
+private fun helloWords(playing: String?): Pair<String, String> {
+    val app = LocalApp.current; val lib = app.library
+    // (kept while the app is open: Home opened again has the line at once)
     var line by HomeTopState.week
     LaunchedEffect(playing, lib) {
         line = withContext(Dispatchers.Default) {
@@ -380,12 +384,43 @@ private fun Hello(playing: String?, small: Boolean = false) {
         }
     }
     val name = if (app.prefs.accountKind == "nas") "" else app.prefs.accountUserName
-    val hi = greeting() + if (name.length in 1..16) ", $name" else ""
-    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = if (small) 4.dp else 12.dp).clearAndSetSemantics { contentDescription = "$hi. $line" }, horizontalAlignment = if (small) Alignment.CenterHorizontally else Alignment.Start) {
-        val side = if (small) TextAlign.Center else TextAlign.Start
-        SerifText(remember(hi) { greetingTitle(hi) }, size = if (small) 22f else 36f, maxLines = 2, align = side)
-        KitTxt(line.ifEmpty { " " }, KitStyle.SMALL, ipod = if (small) 13f else 15f, color = if (small) sc.onBgDim else sc.onBg.copy(alpha = .78f), maxLines = 2, align = side, modifier = Modifier.padding(top = if (small) 0.dp else 4.dp))
+    return (greeting() + if (name.length in 1..16) ", $name" else "") to line
+}
+
+/** A greeting and the week's listening, as the web's (4h5, 4i5): big beside the half circle on a wide screen. */
+@Composable
+private fun Hello(playing: String?) {
+    val sc = LocalScheme.current; val (hi, line) = helloWords(playing)
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).clearAndSetSemantics { contentDescription = "$hi. $line" }) {
+        SerifText(remember(hi) { greetingTitle(hi) }, size = 36f, maxLines = 2)
+        KitTxt(line.ifEmpty { " " }, KitStyle.SMALL, ipod = 15f, color = sc.onBg.copy(alpha = .78f), maxLines = 2, modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+/**
+ * The same on a phone (4j5): in the two free corners beside the half circle's top cover, the greeting at the left and the week at the right, each [wide] by
+ * [high] dp. It has no height of its own, so nothing on Home moves for it; what would not fit in its corner (very big letters) is left out, never cut.
+ */
+@Composable
+private fun CornerHello(playing: String?, wide: Float, high: Float) {
+    val sc = LocalScheme.current; val (hi, line) = helloWords(playing)
+    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    // the letters grow with the phone's text size as far as two lines (the week: three) stand in the corner
+    val title = minOf(18f, high / 2.3f / big); val small = minOf(12.5f, high / 3.7f / big)
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.padding(start = 12.dp).width(wide.dp).fits(high).testTag("hello").clearAndSetSemantics { contentDescription = "$hi. $line"; testTag = "hello" }) {
+            androidx.compose.foundation.text.BasicText(remember(hi) { greetingTitle(hi) }, style = TextStyle(color = sc.onBg, fontSize = title.sp, lineHeight = (title * 1.1f).sp, fontFamily = DesignFonts.serif))
+        }
+        val week = com.ipodemu.library.ListeningWeek.short(line)
+        if (week.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp).width(wide.dp).fits(high).clearAndSetSemantics { testTag = "week" }) {
+            androidx.compose.foundation.text.BasicText(week, Modifier.fillMaxWidth(), style = TextStyle(color = sc.onBgDim, fontSize = small.sp, lineHeight = (small * 1.2f).sp, fontFamily = DesignFonts.sans, textAlign = TextAlign.End))
+        }
+    }
+}
+/** Not drawn at all when it is higher than [high] dp. */
+private fun Modifier.fits(high: Float) = layout { m, c ->
+    val p = m.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    if (p.height > high.dp.roundToPx()) layout(p.width, 0) { } else layout(p.width, p.height) { p.place(0, 0) }
 }
 
 /** The name in the middle, its songs' list at the left, Shuffle at the right where Spin was. Whole names, wrapped, never cut. */

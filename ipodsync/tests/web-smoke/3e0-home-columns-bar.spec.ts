@@ -45,7 +45,7 @@ for (const [w, h] of [[1920, 1080], [1440, 900]] as const) {
     await page.mouse.up();
     await expect(page.locator('.player')).toHaveClass(/docked/);
     await page.waitForTimeout(900);
-    expect(await lowest(page)).toBeGreaterThanOrEqual(withBar - 1);   // (since 4a1 the block is no taller than it needs to be, so Home's rows show under it)
+    expect(await lowest(page)).toBeGreaterThanOrEqual(withBar - 3);   // (3: the words end on one line (4i0), the empty room under the last song's rounds to 10 or 12 px, 24 Dec; since 4a1 the block is no taller than it needs to be, so Home's rows show under it)
     expect(await lowest(page)).toBeLessThanOrEqual(h + 1);
     // pulled back down to a bar: above the bar again
     const c = (await page.locator('.top-chip').boundingBox())!, cx = c.x + c.width / 2, cy = c.y + c.height / 2;

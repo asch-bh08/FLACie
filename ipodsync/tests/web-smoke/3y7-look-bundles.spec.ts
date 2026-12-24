@@ -9,6 +9,7 @@ const names = (which: string) => [...src.match(new RegExp(`${which} = \\[([^;]*)
 
 test('the joined stylesheets hold the same rules as the separate files', async ({ page, request }) => {
   await page.goto('/login');
+  // (a font's address in the joined file has a fingerprint, 4i2: that part of it apart)
   const links = await page.locator('link[rel=stylesheet]').evaluateAll((l) => l.map((x) => x.getAttribute('href')!));
   expect(links.map((l) => l.replace(/\.[0-9a-f]{12}\./, '.'))).toEqual(['look-a.css', 'look-b.css']);
   for (const [i, which] of [[0, 'Before'], [1, 'After']] as const) {
@@ -19,7 +20,7 @@ test('the joined stylesheets hold the same rules as the separate files', async (
     const { joined, apart } = await page.evaluate(([files, i]) => {
       const rules = (s: CSSStyleSheet) => [...s.cssRules].map((r) => r.cssText.replace(/\s+/g, ' ').replace(/url\("((?:[\w-]+\/)*)\.\//g, 'url("$1'));   // (blanks inside a value and "./" in an address mean nothing)
       const apart = (files as [string, string][]).flatMap(([n, css]) => { const s = new CSSStyleSheet(); s.replaceSync(css); return rules(s).map((r) => n.includes('/') ? r.replace(/url\("(?!data:|\/)/g, `url("${n.replace(/[^/]+$/, '')}`) : r); });
-      return { joined: rules(document.styleSheets[i as number]), apart };
+      return { joined: rules(document.styleSheets[i as number]).map((r) => r.replace(/\.[0-9a-f]{12}\.woff2/g, '.woff2')), apart };
     }, [files, i] as const);
     expect(apart.length).toBeGreaterThan(300);
     expect(joined.length).toBe(apart.length);

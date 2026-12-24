@@ -308,6 +308,10 @@ const go = {
       for (let i = 0; i < 4; i++) { sh(`input swipe ${Math.round(w * .6)} ${Math.round(h * .4)} ${Math.round(w * .6)} ${Math.round(h * .8)} 300`); await sleep(500); }
       if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
     }
+    // a finger on a cover square plays too, as the whole cover does on a playlist; a second one pauses, and only Play is a button to the D-pad (4i6)
+    { const u = dump() || [], play = u.find((x) => /^Play$/.test(label(x)) && x.w > 20), on = () => mediaSession().state === 3, until = async (yes) => { for (let i = 0; i < 24 && on() !== yes; i++) await sleep(500); return on() === yes; };
+      const cover = play && `input tap ${Math.round(play.x1 - play.w / 2)} ${Math.round(play.y2 + play.h / 2)}`; if (cover) sh(cover); check('a tap on a cover square plays', !!play && await until(true)); await sleep(1500); pic('liked-plays');
+      check('Play says Pause while it plays', (dump() || []).some((x) => /^Pause$/.test(label(x)) && play && Math.abs(x.cx - play.cx) < 8 && Math.abs(x.cy - play.cy) < 8)); if (cover) sh(cover); check('a second tap pauses', !!play && await until(false)); }
     console.log(ok ? 'liked-page: all passed' : 'liked-page: FAILED'); process.exit(ok ? 0 : 1);
   },
   // what the page tops keep in More (4e9): every control the old top had, on the page and in the bar once it is scrolled; an empty playlist, a slow server and

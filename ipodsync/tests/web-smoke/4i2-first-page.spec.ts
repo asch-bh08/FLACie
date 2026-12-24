@@ -3,6 +3,8 @@ import { setupDone } from './setup-done';
 
 // 4i2 (24 Dec): a page opened by its address. The Top result of a search has its cover's colours from the server's drawing on, and the copy Blazor puts in goes
 // on from there (it was hidden until then, and rose in afterwards); an album's one soft cover is a small picture made once, not a blur as wide as the window.
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+const song = async () => (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=20`, { headers: { authorization: 'MediaBrowser Token="mock-token"' } })).json()).Items[0].Name as string;
 async function signIn(page: Page) {
   await page.goto('/login'); await page.locator('#jf-form summary').click();
   await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
@@ -22,8 +24,7 @@ test('4i2: the Top result is in its colours before the page is live, and does no
     };
     requestAnimationFrame(go);
   });
-  const song = await page.evaluate(async () => { const h = new DOMParser().parseFromString(await (await fetch('/songs')).text(), 'text/html'); return h.querySelector('.track .track-title, .track b, .track strong')?.textContent?.trim() ?? ''; });
-  await page.goto(`/search?q=${encodeURIComponent(song || 'song')}`);
+  await page.goto(`/search?q=${encodeURIComponent(await song())}`);
   await expect.poll(() => page.evaluate(() => (window as any).__cards.length), { message: 'the page is live: its card was put in anew' }).toBeGreaterThan(1);
   await expect.poll(() => page.evaluate(() => (window as any).__cards.at(-1).top)).toBe(1);
   const [first, next] = await page.evaluate(() => (window as any).__cards);

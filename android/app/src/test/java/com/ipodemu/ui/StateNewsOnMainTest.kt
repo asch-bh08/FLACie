@@ -1,11 +1,15 @@
 package com.ipodemu.ui
 
 import android.os.Looper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import com.ipodemu.player.BareScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,11 +51,12 @@ class StateNewsOnMainTest {
 
     // The work starts once the page stands. It used to start inside setContent, which itself waits for the first layout on Robolectric's paused main thread: once
     // in some 2000 tests that layout never came (24 Dec: 60 s of waiting, not one frame), and this test is about the news, not about the first layout.
+    // And it needs something to lay out: with nothing on it until the work began, the page was 0 by 0 and its first drawing never came (40 of 40, 24 Dec).
     @Test fun workEndingInTheBackgroundTellsTheScreenOnTheMainThread() {
         val state = mutableIntStateOf(0); val go = mutableStateOf(false); val elsewhere = ConcurrentLinkedQueue<String>(); var done = 0
         val watch = Snapshot.registerApplyObserver { changed, _ -> if (state in changed && Looper.myLooper() != Looper.getMainLooper()) elsewhere += Thread.currentThread().name }
         try {
-            try { rule.setContent { if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } } }
+            try { rule.setContent { Box(Modifier.size(20.dp)); if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } } }
             catch (e: Exception) { throw AssertionError("the first layout never came: ${FirstLayout.stuck()}", e) }
             go.value = true
             rule.waitUntil(20_000) { done == 50 }

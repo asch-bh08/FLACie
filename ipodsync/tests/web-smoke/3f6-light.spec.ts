@@ -92,8 +92,10 @@ test('Home on a phone: only the covers in sight can shrink, and one that comes i
   const row = page.locator('main.content .row-scroll:has(> .card:nth-child(12) .cover)').first(); await row.scrollIntoViewIfNeeded(); await page.waitForTimeout(900); await stands(page, 'main.content');   // (a cover still coming in was 99 %, 24 Dec)
   const covers = () => row.evaluate((r) => { const b = r.getBoundingClientRect(); return [...r.querySelectorAll(':scope > .card')].map((c) => { const k = c.getBoundingClientRect(), v = c.querySelector('.cover')!;
     return { near: k.right > b.left - 1 && k.left < b.right + 1, far: k.right < b.left - 230 || k.left > b.right + 230, runs: v.getAnimations().some((a) => (a as CSSAnimation).animationName === 'mv-front'), size: Math.round(v.getBoundingClientRect().width / (v as HTMLElement).offsetWidth * 100) }; }); });
-  const still = await covers(); expect(still.filter((c) => c.near && !c.runs)).toEqual([]); expect(still.filter((c) => c.far && c.runs)).toEqual([]); expect(still.some((c) => c.far)).toBe(true); expect(still.filter((c) => c.near && c.size < 100)).toEqual([]);
+  const still = await covers(); expect(still.filter((c) => c.runs)).toEqual([]);   /* a row nobody has moved carries nothing: all full size (24 Dec, half the work of a scroll) */ expect(still.some((c) => c.far)).toBe(true); expect(still.filter((c) => c.near && c.size < 100)).toEqual([]);
   // the row moved to its middle, half a card gone at the front: that one is smaller, the far ones on both sides are held
   await row.evaluate((r) => { const c = r.children[5] as HTMLElement; r.style.scrollSnapType = 'none'; r.scrollLeft = c.offsetLeft + c.offsetWidth / 2 - (r as HTMLElement).offsetLeft; }); await page.waitForTimeout(600);
   const moved = await covers(); expect(moved.filter((c) => c.near && !c.runs)).toEqual([]); expect(moved.filter((c) => c.far && c.runs)).toEqual([]); expect(moved.some((c) => c.near && c.size < 97), JSON.stringify(moved)).toBe(true);
+  // and back at its start it carries nothing again, every cover full size
+  await row.evaluate((r) => { r.scrollLeft = 0; }); await page.waitForTimeout(600); const back = await covers(); expect(back.filter((c) => c.runs || (c.near && c.size < 100))).toEqual([]);
 });

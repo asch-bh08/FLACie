@@ -66,6 +66,9 @@ test('it fits: every size, long names, one song, none, a phone on its side, big 
       expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual([8, 8]);
       expect(a.h1.l, `${at}: the name beside Play`).toBeGreaterThanOrEqual(a.play.r + 4); expect(a.h1.r, at).toBeLessThanOrEqual(w);
       expect(a.boxed, `${at}: plain icons on every page, Liked songs too (4h7)`).toBe(0);
+      // "59 min" never as "59" and "min" on two lines: the facts break between one fact and the next (24 Dec)
+      expect(await page.evaluate(() => { const p = document.querySelector('.page-c :is(.pl-facts, .detail-facts)')!, out: string[] = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) for (const m of (n.textContent ?? '').matchAll(/\d+\s(songs?|albums?|min|h)\b/g)) { const r = document.createRange(); r.setStart(n, m.index!); r.setEnd(n, m.index! + m[0].length); if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) out.push(m[0]); } return out; }), `${at}: a number stays with its word`).toEqual([]);
       expect(a.icons.length, at).toBe(url === '/favorites' ? 2 : 3);   // (Liked songs are nobody else's: no Share there, 4h7)
       expect(Math.min(...a.icons.map((i) => Math.min(i.w, i.h))), `${at}: big enough to press`).toBeGreaterThanOrEqual(48);
       expect(Math.abs(a.drawn.l - a.h1.l), `${at}: the icons under the name's first letter`).toBeLessThanOrEqual(4);

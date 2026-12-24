@@ -363,7 +363,7 @@ private fun NameRow(title: String, about: List<String>, spins: Boolean, key: Str
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DjSpot.keepClear.remove("home-list"); DjSpot.keepClear.remove("home-shuffle") } }
     val clear = { k: String -> Modifier.onGloballyPositioned { DjSpot.keepClear[k] = it.boundsInWindow() } }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list, clear("home-list")) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list, clear("home-list")) else if (!wide) Spacer(Modifier.size(FullPage.ROUND.dp))
         // (beside the half circle the name starts where its songs do; in the middle it floated between the two)
         val side = if (wide) TextAlign.Start else TextAlign.Center
         Column(Modifier.weight(1f), horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {

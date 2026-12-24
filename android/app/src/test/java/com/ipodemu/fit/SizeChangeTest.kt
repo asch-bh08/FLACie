@@ -2,6 +2,7 @@ package com.ipodemu.fit
 
 import android.view.View
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.ipodemu.player.BareScreen
 import com.ipodemu.App
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
@@ -26,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SizeChangeTest {
+    @get:Rule val screen = BareScreen()
     @get:Rule val rule = createEmptyComposeRule()
     private val sizes = listOf("w360dp-h800dp-xxhdpi" to 1f, "w320dp-h569dp-xhdpi" to 1f, "w411dp-h914dp-420dpi" to 1.5f, "w690dp-h829dp-420dpi" to 1f, "w411dp-h914dp-420dpi" to 1f, "w914dp-h411dp-land-420dpi" to 1f, "w411dp-h914dp-420dpi" to 1f)
 

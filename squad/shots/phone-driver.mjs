@@ -251,7 +251,7 @@ const go = {
     const sw = () => (dump() || []).find((x) => /^Breathing cover/.test(label(x)) && x.y2 - x.y1 < 260), hold = async () => { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); },
       // (graphs that move are never still, and the screen is only read when it is: on GitHub's emulator every reading came back empty. The picture is taken live, the reading paused, 23 Dec)
       live = async (n) => { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); pic(n); await hold(); },
-      wall = async (...names) => { /* (paused while the button is looked for: at 720 dp every reading of the moving page came back empty, 24 Dec) */ await hold(); await tap(/^Visual/, 1700); key('KEYCODE_MEDIA_PLAY'); await sleep(3000); names.forEach(pic); await hold(); };
+      wall = async (...names) => { /* (paused while the button is looked for: at 720 dp every reading of the moving page came back empty, 24 Dec) */ /* (by its whole name, wherever it stands: from 720 dp the page is two columns and the tabs are at its top, 24 Dec) */ await hold(); await tap(/^Visual(s|isers)$/, 150); key('KEYCODE_MEDIA_PLAY'); await sleep(3000); names.forEach(pic); await hold(); };
     await go.playing(); await wall('phone', 'wall');
     const old = !sw(), first = sw();
     if (!old) { check('the switch is there and on', /, on$/i.test(label(first)), label(first)); check('it is a small one', first.y2 - first.y1 <= 190, `${first.y2 - first.y1} px high`); }

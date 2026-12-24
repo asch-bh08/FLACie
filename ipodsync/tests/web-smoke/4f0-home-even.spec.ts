@@ -23,7 +23,9 @@ const ends = (page: Page) => page.evaluate(() => {
 async function check(page: Page, what: string, bad: string[]) {
   for (const [w, h] of [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1024, 768]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600);
-    const a = await ends(page), s = `${what} ${w}: ${JSON.stringify(a)}`;
+    // read once the column stands still: on a busy machine it was read while it was being set for the new size, 11 px over, and right a moment later (24 Dec)
+    let a = await ends(page); for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); const b = await ends(page), same = JSON.stringify(a) === JSON.stringify(b); a = b; if (same) break; }
+    const s = `${what} ${w}: ${JSON.stringify(a)}`;
     if (a.gap < -2 || a.gap > 14 || a.twice || a.spill > 2 || Math.min(...a.high) < 53) bad.push(s);
   }
 }

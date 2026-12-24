@@ -18,10 +18,11 @@ import { Flow } from './lib/flow.mjs';
 import { KINDS, Screens } from './lib/screens.mjs';
 import { Mockups, SANDBOX } from './lib/mockups.mjs';
 import { Progress } from './lib/progress.mjs';
+import { Tools } from './lib/tools.mjs';
 import { writeAtomic } from './lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'tasks.js', 'progress.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
+const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'tasks.js', 'progress.js', 'tools.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', woff2: 'font/woff2', bin: 'application/octet-stream' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -53,6 +54,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   // Whatever the owner writes in one of the Hub's boxes is for every account to know, not only the one it went to.
   const heard = (where, to, text, does, item) => { const r = does(); if (typeof text === 'string' && text.trim()) said.add({ where, to, text, item }); return r; };
   const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now }), review = new Review({ squad, report, dataDir: cfg.dataDir, now }), flow = new Flow({ squad, dataDir: cfg.dataDir, now });
+  const tools = new Tools({ squad, flow, dataDir: cfg.dataDir, now });
   jarvis.away = () => report.words(); jarvis.finished = () => report.finished(); jarvis.outs = (from) => report.outs(from); jarvis.picks = () => picks.view();
   jarvis.newest = (id) => chats.open.get(id)?.items.findLast((x) => x.who === 'claude' && !x.sub)?.text;
   squad.sizes = (h) => { const v = machines.all.get(h)?.v; return { name: pcName(h), cores: v?.cpu.cores, gb: v?.mem && Math.round(v.mem.totalMb / 1024) }; };
@@ -77,7 +79,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
     const measured = JSON.stringify(progress.view()); if (measured !== c.progress) { c.progress = measured; out.progress = JSON.parse(measured); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', picks.shown().at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['tools', tools.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', picks.shown().at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -126,6 +128,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/prompt': (b) => heard('the Hub', b.all === true ? 'everyone' : [b.accounts].flat().join(', '), b.text, () => squad.ask(which(b), b.text)),
     '/api/mode': (b) => squad.setMode(b.mode),
     '/api/board': (b) => squad.edit(b),
+    '/api/tool': (b) => tools.start(b),
     '/api/shot': (b) => squad.shot(b.account, b.kind, b.page),
     '/api/note-save': (b) => notes.save(b, (edit) => squad.saveNote(edit)),
     '/api/note-forget': (b) => notes.forget(b.path),
@@ -158,7 +161,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       if (b.host !== undefined && b.host !== host) throw new Http(403, 'That token belongs to another PC.');
       const out = squad.sync(host, b);
       machines.put(host, b.machine); flow.work(host, b.accounts); if (b.runs !== undefined && squad.d.hosts[host]?.can.includes('board')) flow.setRuns(b.runs);
-      squad.file.flush(); // saved before the PC hears about it, so a crash cannot offer the same item again
+      tools.setReady(host, b.ready); tools.look(); squad.file.flush(); // saved before the PC hears about it, so a crash cannot offer the same item again
       const watch = screens.asks(host, sharers()), talks = chats.asks(host), chosen = picks.answers();
       if (chosen.length) squad.onChange(); // "on its way" can turn into "sent" now
       return send(res, 200, { ...out, picks: chosen, said: said.out(), ...(watch.length && { watch }), ...(talks.length && { chats: talks }) });
@@ -212,6 +215,10 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       if (!type) throw new Http(415, 'JPEG or PNG only.');
       report.put({ ...q, type, img }); report.file.flush();
       return send(res, 200, { ok: true });
+    }
+    if (p === '/agent/tool-pic' && req.method === 'PUT') { // a picture the owner asked for in Tools
+      const img = await read(req, 2048 * KB); if (picture(img) !== 'image/jpeg') throw new Http(415, 'JPEG only.');
+      if (!tools.put(host, url.searchParams.get('id'), img)) throw new Http(409, 'Nobody asked for that picture.'); return send(res, 200, { ok: true });
     }
     if (p === '/agent/owner-pic' && req.method === 'GET') { // a screenshot of the owner's, for the chat it was sent to
       const x = review.picFor(host, url.searchParams.get('id')); if (!x) throw new Http(404, 'Not for this PC.');
@@ -283,6 +290,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
         res.writeHead(200, { ...MOCKUP, 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length });
         return res.end(body);
       }
+      if (p.startsWith('/api/tool-pic/')) { if (!tailnet) throw new Http(403, 'This shows with Tailscale on.'); const img = tools.pic(p.slice(14)); if (!img) throw new Http(404, 'Nothing here any more.'); return send(res, 200, img, { 'Content-Type': 'image/jpeg' }); }
       if (p === '/api/changes') { if (!tailnet) throw new Http(403, 'This shows with Tailscale on.'); return send(res, 200, report.pairs(url.searchParams.get('account'), url.searchParams.get('item')), renew); }
       if (p === '/api/report' || p.startsWith('/api/change/') || p.startsWith('/api/review-pic/')) {
         if (!tailnet) throw new Http(403, 'This shows with Tailscale on.');

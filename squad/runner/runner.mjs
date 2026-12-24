@@ -7,6 +7,8 @@ import net from 'node:net';
 import { spawn, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import readline from 'node:readline';
+import { ready, release } from './release.mjs';
+import { tool } from './tools.mjs';
 import { Machine } from './machine.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -275,6 +277,8 @@ export class Runner {
     }
     if (c.type === 'note') return this.tool('board/note-op.mjs', c.edit).then(r => { this.notesAt = 0; return r; });
     if (c.type === 'ask') return this.ask(c);
+    if (c.type === 'tool' && ['web', 'beta'].includes(c.tool)) return this.releasing ? { ok: false, out: 'Another release is going.' } : (this.releasing = release(c, { cfg: this.cfg, run }).finally(() => { this.releasing = null; this.readyAt = 0; }));
+    if (c.type === 'tool') return tool(c, { cfg: this.cfg, run, call: (...a) => this.call(...a) });
     if (c.type === 'shot' && c.forAccount) return this.shotFor(c);
     const a = this.accounts.get(c.account); if (!a) return { ok: false, out: 'no such account here' };
     if (c.type === 'start') return { ok: await a.start() };
@@ -376,7 +380,7 @@ export class Runner {
     const ev = this.events.splice(0, 50), res = this.results.splice(0, 50), ask = this.collect();
     try {
       await this.progress(); const accounts = [...this.accounts.values()].map(({ work, st: { wanted, _claims, later, ...s } }) => ({ ...s, ...(s.state === 'limit' && !wanted && { state: 'stopped' }), ...(work && { work }) }));
-      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.runs ? { runs: this.runs } : {}), ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
+      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.runs ? { runs: this.runs } : {}), ...(this.ready ? { ready: this.ready } : {}), ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
       const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks); this.keepSaid(j.said);
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
@@ -400,6 +404,11 @@ export class Runner {
   async tidy() {
     const f = path.join(this.cfg.mainRepo ?? '', 'squad/setup/keep.mjs'); if (!this.cfg.mainRepo || !fs.existsSync(f)) return;
     const r = await run(process.execPath, [f], { cwd: this.cfg.mainRepo, timeout: 600000 }); console.log(`${iso()} tidy: ${oneLine(r.out.trim().split('\n').at(-1) || r.err, 160)}`);
+  }
+  /** May the website or a beta go out from the Hub (4h9)? Every 2 minutes; no answer from GitHub means no. */
+  async readReady() {
+    if (!this.cfg.can?.includes('board') || !this.cfg.mainRepo || this.readingReady || Date.now() - (this.readyAt ?? 0) < 120000) return; this.readingReady = true; this.readyAt = Date.now();
+    try { const r = await ready({ cfg: this.cfg, run }); this.ready = r && { code: r.code, web: r.web, beta: r.beta }; } catch (e) { const why = oneLine(`${e.message}: not known whether the tests passed.`, 160); this.ready = { code: null, web: { ok: false, why }, beta: { ok: false, why } }; } finally { this.readingReady = false; }
   }
   /** The test runs on GitHub, every 2 minutes, with the names of what failed. Only on the PC that keeps the list. */
   async readRuns() {
@@ -503,7 +512,7 @@ export class Runner {
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
     this.machine = new Machine(this.cfg.host, () => [...this.accounts.values()].filter(a => a.child?.pid).map(a => [a.a.id, a.child.pid])); this.machine.start();
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);
-    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
+    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(20000, () => this.readReady()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
     const bye = async () => { this.watch([]); this.machine.stop(); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
     process.on('SIGINT', bye); process.on('SIGTERM', bye);
   }

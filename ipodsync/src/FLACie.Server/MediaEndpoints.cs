@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Nodes;
 using FLACie.Core;
@@ -193,6 +194,33 @@ public static class MediaEndpoints
                 return Results.Empty;
             }
             return Results.NotFound();
+        }).RequireAuthorization().RateLimited("stream");
+
+        // 4i2 (24 Dec): a finger or the mouse went down on a song. Its start is asked of Jellyfin now, while the press, the click and the page's live line are still
+        // on their way, and kept here (SongHeadCache); /stream then sends it at once. Nothing is sent to the page, so it costs no mobile data. At the front of the
+        // queue, as the play it comes just before. Only songs sent as they are: a converted one or Apple Lossless has its own way.
+        app.MapGet("/stream/ahead", (ClaimsPrincipal user, string p, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, SongHeadCache heads, HttpContext ctx) =>
+        {
+            var s = store.For(user);
+            if (s.FindByPath(p) is not { Source: TrackSource.Jellyfin, JellyfinId: { } id } t || s.Jellyfin is not { } a || AlacServe.MayBeAlac(t)
+                || MediaInfo.Converts(t.FilePath ?? "", ctx.Request.Cookies["flacie.cant"]) || heads.HasOrReads(s.Id, t.Path)) return Results.NoContent();
+            var ended = heads.Begin(s.Id, t.Path);   // before the answer: a play that comes right behind waits for this read instead of starting its own
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var prio = JellyfinGate.Use(GatePriority.Playing);
+                    using var limit = new CancellationTokenSource(JellyfinFirstReply.Limit);
+                    HttpRequestMessage Start() { var req = jf.Authorized(a, jf.StreamUrl(a, id)); req.Headers.TryAddWithoutValidation("Range", $"bytes=0-{PrefetchBytes - 1}"); return req; }
+                    using var res = await JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), Start, JellyfinFirstReply.Limit, limit.Token);
+                    // (206 only: a server that ignores the range would send the whole song)
+                    if ((int)res.StatusCode == 206 && res.Content.Headers.ContentRange is { From: 0, Length: long total })
+                        heads.Put(s.Id, t.Path, await res.Content.ReadAsByteArrayAsync(limit.Token), total, res.Content.Headers.ContentType?.ToString() ?? "application/octet-stream");
+                }
+                catch (Exception) { }   // the play itself asks again, and says what is wrong
+                finally { ended(); }
+            });
+            return Results.NoContent();
         }).RequireAuthorization().RateLimited("stream");
 
         // 2e5 (owner, 18 Dec: "…"): a page's songs as one zip of their original files, in the page's order, sent as it is

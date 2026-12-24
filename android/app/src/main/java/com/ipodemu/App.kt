@@ -54,6 +54,9 @@ class App : Application() {
         com.ipodemu.ui.CrashActivity.watch(this)
         Boot.mark("Application.onCreate start")
         prefs = Prefs(this)
+        // the files of last time are read on other threads while the player and the rest are made here; each is waited for where it is first needed (4i2)
+        val lastHome = Ahead { Boot.span("ahead: home snapshot") { com.ipodemu.library.HomeSnapshot.read(File(filesDir, "home.json")) } }
+        val lastData = Ahead { Boot.span("ahead: user data") { com.ipodemu.library.UserData(this) } }
         com.ipodemu.player.Looks.off = prefs.oldLooks.filter { com.ipodemu.player.Looks.known(it) }.toSet()
         // the old cover folder (covers changed in Jellyfin showed stale): covers are fetched again, into a new one; deleted off the main thread
         bg.launch { File(filesDir, "art").deleteRecursively() }
@@ -67,7 +70,7 @@ class App : Application() {
         library = Boot.span("Library()") { Library(this, art) }
         player = Boot.span("PlayerController()") { PlayerController(this, prefs) }
         // the first screen's songs and covers come from this small file and the cover cache, not from the whole saved library
-        homeSnapshot = Boot.span("home snapshot read") { com.ipodemu.library.HomeSnapshot.read(File(filesDir, "home.json")) }
+        homeSnapshot = Boot.span("home snapshot read") { lastHome.get() }
         homeSnapshot?.let { art.warm(com.ipodemu.library.HomeSnapshot.coverKeys(it)) }
         ui = UiState(prefs)
         // the player asks the offline library which songs are on the phone while it rebuilds the queue: it must exist first
@@ -81,8 +84,9 @@ class App : Application() {
         }
         offline.onAllSaved = { words -> android.os.Handler(android.os.Looper.getMainLooper()).post { ui.say(words) } }
         mb = com.ipodemu.library.mb.MbService(this, prefs, art)
-        Boot.span("restoreQueue") { player.restoreQueue(); player.restoreSleepTimer() }
-        userData = com.ipodemu.library.UserData(this)
+        // (after the offline library and the chosen covers: a queued song's file and picture come from them)
+        val lastQueue = Ahead { Boot.span("ahead: last queue") { player.readQueue() } }
+        userData = Boot.span("user data") { lastData.get() }
         userData.say = { text, undo -> ui.say(text, "Undo") { undo() } }
         // favourites kept offline follow the favourites list (a pause first, so a run of taps is one change)
         userData.onFavoritesChanged = { offlineSyncSoon() }
@@ -99,12 +103,13 @@ class App : Application() {
         }
         ui.setLogin(prefs.loginMode)
         lyrics = com.ipodemu.library.LyricsProvider(this)
+        account = com.ipodemu.library.AccountSync(this)
+        connect = com.ipodemu.library.JellyfinConnect(this)
+        Boot.span("restoreQueue") { player.restoreQueue(lastQueue::get); player.restoreSleepTimer() }
         // fetch lyrics as each song starts, so they are ready (and cached) before Now Playing asks. A private session keeps songs out of Recently played too (3v2, 22 Dec)
         player.onTrackStarted = { t -> userData.meta.putIfAbsent(t.path, t.title to t.artist); if (!com.ipodemu.playback.PrivateSession.on(prefs.privateUntil)) userData.recordPlay(t.path); warmAroundCurrent(); bg.launch { lyrics.get(t) }; plays.started(t, bg); ui.permissions?.playbackStarted() }
         // the seek bar's exact shape, measured from the sound as each song is heard (screen on or off)
         bg.launch { try { com.ipodemu.player.WaveAnalyzer.hear(this@App) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
-        account = com.ipodemu.library.AccountSync(this)
-        connect = com.ipodemu.library.JellyfinConnect(this)
         connect.attach(); connect.refresh()
         // Jellyfin's live socket tells the library about changes (a delta pass instead of polling); with the socket down the library looks every 15 minutes
         library.socketUp = { connect.connected }

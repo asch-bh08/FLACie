@@ -1297,16 +1297,22 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     } catch (_: Exception) { null }
     /** There is something to carry on with: a queue in the player or one saved last time. */
     fun hasSavedQueue(): Boolean = hasQueue || queueFile.exists()
+    /** The queue of last time read back, its songs made ready for the player: a thousand of them take a while, so the app does this off the main thread as it opens (4i2). */
+    class LastQueue(val saved: QueueStore.Saved, val items: List<MediaItem>)
+    fun readQueue(): LastQueue? = try {
+        if (!queueFile.exists()) null
+        else QueueStore.decode(queueFile.readText(Charsets.UTF_8)) { QueueStore.stillThere(it) { p -> File(p).exists() } }?.let { s -> LastQueue(s, s.tracks.map(::item)) }
+    } catch (_: Exception) { null }
+
     /** At start-up: the queue, song and position of last time, paused (nothing plays by itself). Songs whose file is gone are dropped. */
-    fun restoreQueue() {
+    fun restoreQueue(last: () -> LastQueue? = ::readQueue) {
         if (hasQueue) return
         try {
-            if (!queueFile.exists()) return
-            val s = QueueStore.decode(queueFile.readText(Charsets.UTF_8)) { QueueStore.stillThere(it) { p -> File(p).exists() } } ?: return
+            val l = last() ?: return; val s = l.saved
             queue = s.tracks
             contextId = null; dj.newQueue()
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
-            exo.setMediaItems(s.tracks.map(::item), s.index, s.positionMs)
+            exo.setMediaItems(l.items, s.index, s.positionMs)
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
             setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false

@@ -33,7 +33,7 @@ test("Blazor's own script comes compressed, and the app's styles and scripts are
   // ... and its fonts still load
   await expect.poll(() => page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => /Archivo/.test(f.family) && f.status === 'loaded'); })).toBe(true);
   const files: { url: string; enc: string; cache: string }[] = [];
-  page.on('response', (r) => { if (/\/[a-z-]+\.[a-z0-9]{10}\.(css|js)$/.test(r.url())) files.push({ url: r.url(), enc: r.headers()['content-encoding'] || '', cache: r.headers()['cache-control'] || '' }); });
+  page.on('response', (r) => { if (/\/[a-z.-]+\.[a-z0-9]{10,12}\.(css|js|woff2)$/.test(r.url())) files.push({ url: r.url(), enc: r.headers()['content-encoding'] || '', cache: r.headers()['cache-control'] || '' }); });
   await page.reload();
   await page.waitForLoadState('load');
   expect(files.length).toBeGreaterThan(3);   // (few: the stylesheets are joined, 3y7)

@@ -115,8 +115,12 @@ try {
   }
   if (part('app')) {
   await model('classic6'); await home(); await open('Music', 'Songs'); await toSong(); const cb = await box('ipod-center'), c = [cb[0] + cb[2] / 2, cb[1] + cb[3] / 2];
-  await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c[0], y: c[1] }] }); await sleep(1300); await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700);
-  if ((await rows()).some((x) => /^Add to On-The-Go/.test(x))) await open('Add to On-The-Go'); await sleep(800); check("a song held on the iPod is on the app's On-The-Go playlist", (JSON.parse(await app('lists')).pl ?? []).some((p) => p.n === 'On-The-Go' && p.p.length === 1), JSON.stringify(JSON.parse(await app('lists')).pl).slice(0, 160));
+  await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c[0], y: c[1] }] }); // (held until its small menu is there; its rows have a name of their own: the walk looked for them in the list behind it and never chose one, 24 Dec)
+  const heldRows = () => js(`return [...document.querySelectorAll('[data-testid=ipod-held-row]')].map((r) => (r.classList.contains('sel') ? '*' : '') + r.textContent.trim())`);
+  let menu = []; for (let i = 0; i < 30 && !menu.length; i++) { await sleep(200); menu = await heldRows(); } await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(400);
+  check('the middle button held opens its small menu, and letting go leaves it', menu.some((x) => /Add to On-The-Go/.test(x)) && (await heldRows()).length === menu.length, menu.join(' | ')); S('held');
+  for (let i = 0; i < 6 && !(await heldRows()).includes('*Add to On-The-Go'); i++) await press('ArrowDown', 250); await press('Enter', 900);
+  check("a song held on the iPod is on the app's On-The-Go playlist", (JSON.parse(await app('lists')).pl ?? []).some((p) => p.n === 'On-The-Go' && p.p.length === 1), JSON.stringify(JSON.parse(await app('lists')).pl).slice(0, 160));
   await model('classic6'); await home(); await open('Music', 'Playlists', 'Recently played'); check("the last played songs are the app's", (await rows()).length > 0 && !/^(No|Empty)/i.test((await rows())[0]), (await rows()).slice(0, 3).join(' | ')); S('played');
 
   }

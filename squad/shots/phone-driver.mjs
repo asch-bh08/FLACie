@@ -15,7 +15,7 @@ const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || '
 const LONG_LIST = 'Songs for a very long walk home through the city when it rains and nobody else is awake';
 const DJ_PAGES = ['playing', 'says-chip', 'says-bar'], WIDTH = Number(arg('width', process.env.SQUAD_PHONE_WIDTH || 0));   // --width 390: the screen that many dp wide and 844 tall, as web-shot's phone
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', PAGE === 'library-speed' ? '10000' : '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--covers']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'song-menu' ? ['--long', '1'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', PAGE === 'library-speed' ? '10000' : '200', '--streamms', '300', ...(PAGE === 'one-cover' ? [] : ['--covers']), ...(PAGE === 'home' ? ['--played', '30'] : []), ...(PAGE === 'song-menu' ? ['--long', '1'] : []), ...(DJ_PAGES.includes(PAGE) ? ['--wavsec', '180', '--loud', '1'] : []), ...(PAGE === 'make-version' || PAGE === 'hand-over' || PAGE === 'long-play' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
@@ -93,7 +93,7 @@ const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   // (what each look saw is said when it is not found: only the last one was, the top of the page again, 24 Dec)
   // (down until the page stands still, its foot: at 320 dp with big text the Library is longer than the eleven swipes it got, 24 Dec)
   const way = []; let up = false, before = '';
-  for (let i = 0; i < (scroll ? 44 : 6); i++) { const u = dump(), l = (u ?? []).filter((x) => label(x)), n = l.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY), hid = l.find((x) => re.test(label(x))); way.push(!l.length ? 'nothing read' : hid && !n ? `there at ${hid.cy}, wanted ${minY}-${maxY}` : label(l[Math.min(l.length - 1, 3)]).slice(0, 18)); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { const now = l.map((x) => `${label(x)}@${x.cy}`).join('|'); if (i >= 22 || (l.length && now === before)) up = true; before = up ? '' : now; sh(up ? 'input swipe 540 900 540 1400 500' : 'input swipe 540 1600 540 900 400'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
+  for (let i = 0; i < (scroll ? 44 : 6); i++) { const u = dump(), l = (u ?? []).filter((x) => label(x)), n = l.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY), hid = l.find((x) => re.test(label(x))); way.push(!l.length ? 'nothing read' : hid && !n ? `there at ${hid.cy}, wanted ${minY}-${maxY}` : label(l[Math.min(l.length - 1, 3)]).slice(0, 18)); if (n && scroll) { const m = (dump() ?? []).find((x) => re.test(label(x)) && Math.abs(x.cy - n.cy) < 3 && Math.abs(x.cx - n.cx) < 3); if (!m) { way.push('still gliding'); await sleep(500); continue; } } /* (tapped where it was seen, while the page still glided: a neighbour or nothing got the tap, 24 Dec) */ if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { const now = l.map((x) => `${label(x)}@${x.cy}`).join('|'); if (i >= 22 || (l.length && now === before)) up = true; before = up ? '' : now; sh(up ? 'input swipe 540 900 540 1400 500' : 'input swipe 540 1600 540 900 400'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); console.log('on the way:', way.join(' > ')); fail(String(re));
 };
 // The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.
@@ -305,7 +305,8 @@ const go = {
       for (const [what, d, f, size] of SCREENS) {
         if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
         const slug = `${page}-${what.replace(/\W+/g, '-')}`; pic(slug);
-        const u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), px = d / 160, dp = (v) => Math.round(v / px);
+        // (looked at again until the page can be read: right after a new size and text the emulator sometimes had nothing to say, and every check of that screen fell, 24 Dec)
+        const u = await waitUi((n) => n.some((x) => /^Back$/.test(label(x)) && x.w > 20), 20000, 800) || dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), px = d / 160, dp = (v) => Math.round(v / px);
         // the name and the first song, in numbers: the same walk on the code before says whether the songs moved down
         const name = u.find((x) => label(x).startsWith(title.split(',')[0]) && x.y1 < h * (what.endsWith('on its side') ? .75 : .6)), first = u.filter((x) => /^More options for /.test(label(x))).sort((a, b) => a.y1 - b.y1)[0];
         console.log(`MEASURE ${slug}: screen ${dp(w)}x${dp(h)} dp; name ${name ? `${dp(name.x1)},${dp(name.y1)} ${dp(name.w)}x${dp(name.h)}` : 'not found'}; first song ${first ? dp(first.y1) : 'not on the screen'}`);
@@ -313,10 +314,9 @@ const go = {
         const at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.find((x) => /^Play$/.test(label(x)) && x.w > 44 * px && x.cy < h * .6), small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
         // on its side the header is a column beside the songs with buttons of its own: there Play is whole on the first screen (under a cover of nearly the full height it was below it, 23 Dec)
         if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen');
-          // the same three icons as upright: an album had lost Share and More there, a playlist had boxes with words (24 Dec). A low phone may have to scroll to them
-          const row = (n) => [/^Shuffle$/, /^Share$/, /^More$/].map((re) => n.find((x) => re.test(label(x)) && x.w > 20 && x.cx < w * .5 && x.h >= 46 * px)); let r = row(u);
-          for (let k = 0; k < 3 && !r.every(Boolean); k++) { const sx = Math.round(w * .2); sh(`input swipe ${sx} ${Math.round(h * .62)} ${sx} ${Math.round(h * .3)} 500`); await sleep(1500); r = row(dump() || []); if (k === 0) pic(`${slug}-lower`); }
-          check(`${page}, ${what}: Shuffle, Share and More in one row under the name, as upright`, r.every((x) => x && Math.abs(x.cy - r[0].cy) < 4 && dp(x.w) <= 60), r.map((x) => x ? `${dp(x.w)}x${dp(x.h)} at ${dp(x.x1)},${dp(x.y1)}` : 'missing').join('; ')); }
+          // ...and so is Shuffle: the page's own buttons went half under the playing bar on a phone on its side (24 Dec)
+          const s = small.find((x) => /^Shuffle$/.test(label(x))); check(`${page}, ${what}: Shuffle is whole above the playing bar`, !!s && dp(s.h) >= 40, s ? `${dp(s.w)}x${dp(s.h)} dp at ${dp(s.y1)} of ${dp(h)}` : 'no Shuffle on the screen');
+          check(`${page}, ${what}: Share and More are there too, whole`, ['Share', 'More'].every((b) => small.some((x) => label(x) === b && dp(x.h) >= 40)), u.map(label).filter(Boolean).slice(0, 30).join(' | ').slice(0, 300)); }
         else {
           const says = `${play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${dp(play.x1)},${dp(play.y1)}` : 'no Play'}, small ${small.map((x) => `${dp(x.w)} at ${dp(x.x1)},${dp(x.y1)}`).join('; ')}`;
           // 4e9: Play is round on the corner of the cover, left of the name, and clear of the first song

@@ -1253,7 +1253,8 @@ window.flacie = (() => {
   const vizF = {};
   // a device lying turned (the Desk look tilts it a few degrees): its angle, from the CSS rotate of it and what holds it; and the zoom it is drawn at (the page's fit)
   const tiltOf = el => { let a = 0; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const m = /^(-?[\d.]+)deg$/.exec(getComputedStyle(n).rotate || ""); if (m) a += +m[1]; } return a; };
-  const zoomOf = el => { let z = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0) z *= v; } return z; };
+  // (the page itself is never zoomed: an older Android WebView gives the screen's density as the zoom of its root, and a box came out 2.6 times too large, 24 Dec)
+  const zoomOf = el => { let z = 1; for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0) z *= v; } return z; };
   // an element's box in screen pixels, where touches are. Browsers before Chromium 128 (the WebView of many Android phones among them) report a box inside a zoomed
   // element unzoomed, so a press on the wheel, the letters, the song bar or the volume of an enlarged iPod landed beside it (24 Dec for the touch iPods). Asked once
   let zoomInRect;
@@ -4401,10 +4402,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
     level(t);
+    // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
+    // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
+    const list = t.querySelector(".htri-sel > ol.tracks"); if (list !== sized) { sized = list; room.disconnect(); if (list) room.observe(list); }
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
-  let watched = null, fitted = "", extra = 0;
+  let watched = null, fitted = "", extra = 0, sized = null;
+  const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
     const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
@@ -4485,6 +4490,12 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   document.fonts?.ready.then(() => { fitted = ""; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
+
+// morning, afternoon or evening by this device's own clock, for Home's greeting (4h5; the phone's greeting() has the same hours)
+{
+  const day = () => { const h = new Date().getHours(), d = h >= 5 && h < 12 ? "m" : h >= 12 && h < 18 ? "a" : "e"; if (document.documentElement.dataset.day !== d) document.documentElement.dataset.day = d; };
+  day(); setInterval(day, 60_000); document.addEventListener("visibilitychange", day);
+}
 
 // (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds

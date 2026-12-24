@@ -455,3 +455,61 @@
 .lcd-in.flash li.sel, .lcd-in.flash .lnp-meta b, .lcd-in.flash .tnp b { animation: lcd-flash .23s steps(1) 3; }
 @keyframes lcd-flash { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .strip-run, .lcd-in.flash * { animation: none !important; } }
+
+/* ================================================================ 24 Dec, 4h4: each iPod in its own material, held against photographs of the real ones, the light from the upper left.
+   White and black ones (the 1st to 5th generations, the first nano): clear acrylic over the colour, so the edge is a bright line with a fine shade inside it, and a polished steel
+   back shows as a hairline round it. The minis and the 2nd, 4th and 5th nanos: a drawn aluminium tube, so the sides turn away into shade and the ends are nearly square. The last
+   classics and the 3rd nano: a flat blasted aluminium face with a cut edge. (--grain, --brush-v: retro.css. Paint only) */
+.ipod.click { --lip: 0 0 0 1px #5d5f64, 0 0 0 1.8px #d5d7da, 0 0 0 2.6px #6f7176; }
+.ipod.click::after { background: none; }
+:is(.m-ipod1, .m-ipod2, .m-ipod3, .m-ipod4, .m-video5, .m-nano1).ipod { background: linear-gradient(152deg, #fff, rgba(255,255,255,0) 40%), linear-gradient(168deg, var(--top), var(--bottom)); }
+.ipod-stage:not(.flat) :is(.m-ipod1, .m-ipod2, .m-ipod3, .m-ipod4, .m-video5, .m-nano1).ipod { box-shadow: var(--lip), 0 30px 60px rgba(0,0,0,.6), 0 8px 18px rgba(0,0,0,.5), inset 1.5px 2px 1px #fff, inset -1.5px -2px 1.5px rgba(60,62,70,.35), inset 0 0 0 3.5px rgba(255,255,255,.55), inset 0 0 0 4.3px rgba(90,94,104,.13), inset -3px -5px 9px rgba(70,74,84,.16); }
+.ipod-stage.dark:not(.flat) :is(.m-ipod4, .m-video5, .m-nano1).ipod { background: linear-gradient(152deg, rgba(255,255,255,.2), transparent 34%), linear-gradient(168deg, #232428, #0c0c0e 70%); box-shadow: var(--lip), 0 30px 60px rgba(0,0,0,.6), 0 8px 18px rgba(0,0,0,.5), inset 1.5px 2px 1px rgba(255,255,255,.5), inset 0 0 0 3.5px rgba(255,255,255,.05), inset 0 0 0 4.3px rgba(0,0,0,.6), inset -2px -3px 5px #000; }
+/* (the gloss: a window reflected across the face, its edge just visible) */
+.ipod-stage:not(.flat) :is(.m-ipod1, .m-ipod2, .m-ipod3, .m-ipod4, .m-video5, .m-nano1).ipod::after { background: linear-gradient(118deg, rgba(255,255,255,.5) 0 24%, rgba(255,255,255,.1) 41%, transparent 41.4%); }
+.ipod-stage.dark:not(.flat) :is(.m-ipod4, .m-video5, .m-nano1).ipod::after { background: linear-gradient(118deg, rgba(255,255,255,.17) 0 24%, rgba(255,255,255,.05) 41%, transparent 41.4%); }
+/* the drawn tube */
+:is(.m-mini, .m-mini2, .m-nano2, .m-nano4, .m-nano5).ipod { background: linear-gradient(90deg, rgba(0,0,0,.46), rgba(0,0,0,.12) 3%, rgba(255,255,255,.34) 9%, rgba(255,255,255,.1) 20%, transparent 44%, rgba(0,0,0,.04) 72%, rgba(255,255,255,.14) 89%, rgba(0,0,0,.16) 95.5%, rgba(0,0,0,.5)), linear-gradient(rgba(255,255,255,.12), transparent 30% 70%, rgba(0,0,0,.1)), var(--grain), linear-gradient(color-mix(in srgb, var(--top) 45%, var(--bottom)), var(--bottom)); }
+.ipod-stage:not(.flat) :is(.m-mini, .m-mini2, .m-nano2, .m-nano4, .m-nano5).ipod { box-shadow: 0 0 0 .6px rgba(0,0,0,.5), 0 30px 60px rgba(0,0,0,.6), 0 8px 18px rgba(0,0,0,.5), inset 0 1.4px .6px rgba(255,255,255,.7), inset 0 -1.6px 1px rgba(0,0,0,.4); }
+/* (the 5th nano was polished after it was dyed: a hard streak of light down each side) */
+.m-nano5.ipod { background: linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,.1) 3%, rgba(255,255,255,.75) 6%, rgba(255,255,255,.62) 8.5%, rgba(255,255,255,.14) 10.5%, transparent 34%, rgba(0,0,0,.06) 76%, rgba(255,255,255,.42) 92%, rgba(255,255,255,.05) 94.5%, rgba(0,0,0,.5)), linear-gradient(rgba(255,255,255,.14), transparent 30% 70%, rgba(0,0,0,.12)), linear-gradient(color-mix(in srgb, var(--top) 40%, var(--bottom)), var(--bottom)); }
+/* the flat blasted face, its cut edge, the steel back's hairline */
+:is(.m-classic6, .m-classic7, .m-nano3).ipod { background: linear-gradient(140deg, rgba(255,255,255,.42), rgba(255,255,255,.06) 36%, transparent 60%, rgba(0,0,0,.1)), var(--grain), linear-gradient(168deg, color-mix(in srgb, var(--top) 72%, var(--bottom)), var(--bottom)); }
+.ipod-stage.dark :is(.m-classic6, .m-classic7, .m-nano3).ipod { background: linear-gradient(140deg, rgba(255,255,255,.17), rgba(255,255,255,.03) 36%, transparent 60%, rgba(0,0,0,.2)), var(--grain), linear-gradient(168deg, #4b4d53, #303237); }
+.ipod-stage:not(.flat) :is(.m-classic6, .m-classic7, .m-nano3).ipod { box-shadow: var(--lip), 0 30px 60px rgba(0,0,0,.6), 0 8px 18px rgba(0,0,0,.5), inset 1px 1.4px .5px rgba(255,255,255,.95), inset 0 0 0 2.2px rgba(255,255,255,.2), inset 3px 4px 4px rgba(255,255,255,.26), inset -1px -1.4px .5px rgba(0,0,0,.42), inset -3px -4px 5px rgba(0,0,0,.14); }
+.ipod-stage.dark:not(.flat) :is(.m-classic6, .m-classic7, .m-nano3).ipod { box-shadow: var(--lip), 0 30px 60px rgba(0,0,0,.6), 0 8px 18px rgba(0,0,0,.5), inset 1px 1.4px .5px rgba(255,255,255,.6), inset 0 0 0 2.2px rgba(255,255,255,.08), inset 3px 4px 4px rgba(255,255,255,.09), inset -1px -1.4px .5px #000, inset -3px -4px 5px rgba(0,0,0,.3); }
+/* the window: set flush behind clear plastic, a dark line round the picture (it was a thick black frame) */
+.ipod.click .ipod-bezel { background: linear-gradient(150deg, rgba(255,255,255,.2), transparent 40%), var(--bezel); box-shadow: inset 0 1px 2px #000, 0 0 0 .6px rgba(0,0,0,.45), 1px 1.3px 0 rgba(255,255,255,.6), -.6px -.8px 0 rgba(0,0,0,.12); }
+.ipod-stage.dark .ipod.click .ipod-bezel { box-shadow: inset 0 1px 2px #000, 1px 1.3px 0 rgba(255,255,255,.13); }
+.ipod-lcd.fam-video::after, .ipod-lcd.fam-nano::after { background: linear-gradient(118deg, rgba(255,255,255,.1) 0 24%, rgba(255,255,255,.02) 40%, transparent 40.4%), linear-gradient(rgba(0,0,0,.28), transparent 3%); box-shadow: inset 0 0 0 1px rgba(0,0,0,.3); }
+/* (the 4th generation and the minis were lit blue-white, the first three a neutral white) */
+:is(.m-ipod4, .m-mini, .m-mini2) .fam-mono:not(.unlit) { --ink: #1a2138; --lcd: #cbd8f0; }
+.ipod-lcd.fam-mono { box-shadow: inset 0 0 0 .6px rgba(0,0,0,.35); }
+/* the wheels: a matt plastic disc let into the face with a hairline gap, in the lettering of the real ones */
+.ipod.click:not(.btns):not(.ctl-row) .ipod-wheel { background: radial-gradient(circle closest-side, transparent 38.6%, rgba(0,0,0,.2) 39.4%, transparent 43%), linear-gradient(150deg, rgba(255,255,255,.3), transparent 46%, rgba(0,0,0,.05)), linear-gradient(160deg, var(--wr1), var(--wr2)); box-shadow: 0 0 0 .8px rgba(0,0,0,.42), 1px 1.4px 0 .8px rgba(255,255,255,.42), inset 1px 1.6px 2px rgba(0,0,0,.16), inset -1px -1.2px 1px rgba(255,255,255,.3); }
+.ipod-stage.dark .ipod.click:not(.btns) .ipod-wheel { box-shadow: 0 0 0 .8px #000, 1px 1.4px 0 .8px rgba(255,255,255,.12), inset 1px 1.6px 2px rgba(0,0,0,.5), inset -1px -1.2px 1px rgba(255,255,255,.07); }
+.ipod.click .wl, .ipod-key { font-family: "iPod Myriad", "Myriad Pro", "Lucida Grande", "Segoe UI", sans-serif; }
+.ipod.click:not(.btns) .wl { font-size: 13.5px; letter-spacing: .02em; }
+/* (white on grey, as printed; a breath of shade keeps it as readable as the grey on white was) */
+.ipod-stage:not(.dark) :is(.m-ipod4, .m-video5, .m-nano1) .wl { text-shadow: 0 0 1.5px rgba(66,70,82,.85); } .ipod-stage:not(.dark) :is(.m-ipod4, .m-video5, .m-nano1) .wl .ic { filter: drop-shadow(0 0 .7px rgba(66,70,82,.85)); }
+.ipod.click:not(.btns):not(.ctl-row) .ipod-center { background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.7), transparent 52%), linear-gradient(155deg, var(--wc1), var(--wc2)); box-shadow: 0 0 0 .8px rgba(0,0,0,.4), 1px 1.6px 2.6px rgba(0,0,0,.26), inset 1px 1.3px .6px rgba(255,255,255,.75), inset -1px -1.5px 1.5px rgba(0,0,0,.16); }
+/* (the metal ones: the same blasted aluminium as the body, dished) */
+:is(.m-classic6, .m-classic7, .m-nano2, .m-nano3, .m-nano4, .m-nano5).ipod.click:not(.btns):not(.ctl-row) .ipod-center { background: linear-gradient(330deg, rgba(255,255,255,.34), transparent 52%, rgba(0,0,0,.1)), var(--grain), linear-gradient(155deg, var(--wc1), var(--wc2)); }
+.ipod-stage.dark .ipod.click .ipod-center { box-shadow: 0 0 0 .8px #000, 1px 1.6px 2.6px rgba(0,0,0,.5), inset 1px 1.3px .6px rgba(255,255,255,.2), inset -1px -1.5px 1.5px rgba(0,0,0,.4); }
+.ipod-stage.dark :is(.m-ipod4, .m-video5, .m-nano1).ipod.click .ipod-center { background: linear-gradient(155deg, var(--wc1), var(--wc2)); }
+.ipod.click:not(.btns):not(.ctl-row) .ipod-center:active, .ipod.click.btns .ipod-center:active, .ipod.click.ctl-row .ipod-center:active { box-shadow: 0 0 0 .8px rgba(0,0,0,.45), inset 1px 3px 7px rgba(0,0,0,.35); }
+/* the 1st and 2nd generations: a ring of four rocking keys, a hair proud of the face, lettered small and lower case; the scroll wheel a shallow dish */
+.ipod.btns .ipod-wheel { background: linear-gradient(150deg, #fdfcf8, #dddbd1); box-shadow: 0 0 0 .8px rgba(80,78,68,.55), 1px 1.5px 0 .8px rgba(255,255,255,.75), 1.5px 2.5px 4px rgba(70,68,58,.28), inset 1px 1.4px .8px #fff, inset -1px -1.4px 1.4px rgba(80,78,68,.24); }
+.ipod.btns .wscroll { background: linear-gradient(330deg, #fbfaf5, #dfddd3); box-shadow: 0 0 0 .9px rgba(80,78,68,.7), 1px 1.4px 1px .8px rgba(255,255,255,.8), inset 1.5px 2.5px 4px rgba(70,68,58,.3), inset -1px -1.4px 1px rgba(255,255,255,.85); }
+.ipod.btns .ipod-center { background: linear-gradient(150deg, #fffefa, #e2e0d6); box-shadow: 0 0 0 .8px rgba(80,78,68,.6), 1px 1.8px 2.4px rgba(70,68,58,.3), inset 1px 1.3px .6px #fff, inset -1px -1.4px 1.2px rgba(80,78,68,.2); }
+.ipod.btns .wl { font-size: 10px; color: #6f6e65; } .ipod.btns .wl-menu { text-transform: lowercase; font-weight: 600; }
+/* the 3rd generation: four round touch keys and a plain touch wheel, all let into the face */
+.ipod.ctl-row .ipod-wheel { background: linear-gradient(330deg, #fdfdfe, #e6e7ea); box-shadow: 0 0 0 .8px rgba(60,62,70,.32), 1px 1.5px 0 .8px #fff, inset 1.5px 2.4px 4px rgba(60,62,70,.2), inset -1px -1.4px 1px #fff; }
+.ipod.ctl-row .ipod-center { background: linear-gradient(150deg, #fff, #e7e8eb); box-shadow: 0 0 0 .8px rgba(60,62,70,.4), 1px 1.8px 2.6px rgba(60,62,70,.24), inset 1px 1.3px .6px #fff, inset -1px -1.4px 1.2px rgba(60,62,70,.14); }
+.ipod-key { font-size: 9px; background: linear-gradient(330deg, #fff, #e4e5e8); box-shadow: 0 0 0 .8px rgba(60,62,70,.34), 1px 1.4px 0 .8px #fff, inset 1px 1.8px 3px rgba(60,62,70,.22); }
+/* the touch iPods' rim: polished steel mirrors the room (the 1st to 4th), or satin aluminium; a window's reflection across the black glass beside the picture */
+:is(.m-touch1, .m-touch2, .m-touch3, .m-touch4).ipod.touch { background: conic-gradient(from -20deg, #f7f7f8, #8f9298 24deg, #44464b 52deg, #c9cbcf 78deg, #6a6d73 118deg, #e9eaec 152deg, #54565c 176deg, #b9bcc1 204deg, #3c3e43 238deg, #d5d7da 272deg, #888b91 306deg, #fbfbfc 340deg, #f7f7f8); }
+:is(.m-touch1, .m-touch2, .m-touch3, .m-touch4, .m-touch5).ipod.touch:not(.light-face) .ipod-face { background: linear-gradient(118deg, rgba(255,255,255,.17) 0 20%, rgba(255,255,255,.04) 38%, transparent 38.3%), var(--bezel); box-shadow: inset 0 0 0 1px #000, inset 1px 1.5px 1px 1px rgba(255,255,255,.2); }
+.ipod.touch:not(.light-face) .ipod-home { background: radial-gradient(circle at 60% 78%, rgba(255,255,255,.2), transparent 55%), radial-gradient(circle at 40% 24%, #000, #17181a); box-shadow: 0 0 0 1px #000, 0 0 0 1.7px rgba(255,255,255,.17), inset 0 2px 4px #000, inset 0 -1px 1px rgba(255,255,255,.16); }
+/* (the first two nanos: the album's name ran under the song's bar) */
+.fam-video.small .lnp-meta > * { line-height: 1.2; }

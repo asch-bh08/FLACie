@@ -15,8 +15,8 @@ const MOCK = `http://127.0.0.1:${PORT}`, mock = spawn('node', [path.join(here, '
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1`);
-/** Three parts, each on an emulator of its own at the same time: --only app (what is set on an iPod is the app's), hands (words, wheel, touch), fits (looks, offline, sizes). Without it all of them. */
-const ONLY = arg('only', ''), part = (n) => !ONLY || ONLY.split(',').includes(n); if (ONLY.split(',').some((x) => !['', 'app', 'hands', 'fits'].includes(x))) { console.log('FAIL --only takes app, hands or fits'); process.exit(1); }
+/** Three parts, each on an emulator of its own at the same time: --only app (what is set on an iPod is the app's), hands (words, wheel, touch), fits (menus, offline, sizes), looks (every scene and iPod opened, whole and photographed, 4h4). Without it all of them. */
+const ONLY = arg('only', ''), part = (n) => !ONLY || ONLY.split(',').includes(n); if (ONLY.split(',').some((x) => !['', 'app', 'hands', 'fits', 'looks'].includes(x))) { console.log('FAIL --only takes app, hands, fits or looks'); process.exit(1); }
 const results = [], check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? `  (${String(info).slice(0, 260)})` : ''}`); };
 const PUT = ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0', 'svc wifi enable', 'svc data enable']; process.on('exit', () => { for (const c of PUT) sh(c, { quiet: true }); });
 const done = () => { const f = results.filter((r) => !r).length; console.log(`retro: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
@@ -83,6 +83,17 @@ if (!await attach()) { check('the Retro page can be asked', false, 'no debugging
 await cmd('Performance.enable'); check('an iPod is there', await until(`${q('ipod')}`, 90_000), `${((Date.now() - t0) / 1000).toFixed(1)} s after the tap`); S('opened');
 
 try {
+  if (part('looks')) {
+  // every other player with its song, its Play pressed twice, then every iPod: the pictures are for looking at, before and after
+  for (const [k, scene] of ['car', 'hifi', 'boombox', 'minidisc', 'discman'].entries()) {
+    const from = Date.now(); await js(`localStorage.setItem('flacie.ipod', JSON.stringify({ model: 'classic6', look: 0, scene: ${k + 1}, panel: false })); location.reload()`).catch(() => { }); await sleep(1500);
+    check(`${scene}: opens`, await until(`document.querySelector('[data-testid=retro][data-scene=${scene}] [data-ctl=play]')`, 90_000), `${Date.now() - from} ms with the page's own start`); await sleep(2500);
+    const cut = await js(`const u = ${q('retro-unit')}, b = u.getBoundingClientRect(); return b.width > 100 && document.documentElement.scrollWidth <= innerWidth + 1 ? '' : [b.left, b.right, innerWidth, document.documentElement.scrollWidth].join()`); check(`${scene}: nothing beside the screen`, cut === '', cut); S(`look-${scene}`);
+    const on = async () => JSON.parse(await app('state')).pl, was = await on(), press1 = () => js(`document.querySelector('[data-testid=retro] [data-ctl=play]').click()`), turned = async (to) => { for (let i = 0; i < 30; i++) { if (!!await on() === to) return true; await sleep(200); } return false; };
+    await press1(); const a = await turned(!was); await press1(); check(`${scene}: Play stops and starts the app's song`, a && await turned(!!was), `it was ${was ? 'playing' : 'paused'}`);
+  }
+  for (const m of ['ipod1', 'ipod3', 'ipod4', 'mini', 'nano1', 'nano2', 'nano3', 'nano5', 'video5', 'classic6', 'touch1']) { check(`${m}: opens, whole on the screen`, await model(m, m === 'touch1') && await outside() === '', await outside()); S(`look-${m}`); }
+  }
   if (part('fits')) {
   for (const [m, has] of [['ipod4', /^Settings/], ['video5', /^Extras/], ['classic6', /^Music/], ['nano4', /^Music/]]) {
     check(`${m} opens on its own menu`, await model(m) && (await rows()).some((x) => has.test(x)), (await rows()).join(' | ')); check(`${m}: whole on the screen`, await outside() === '', await outside()); S(m);
@@ -117,8 +128,12 @@ try {
   }
   if (part('app')) {
   await model('classic6'); await home(); await open('Music', 'Songs'); await toSong(); const cb = await box('ipod-center'), c = [cb[0] + cb[2] / 2, cb[1] + cb[3] / 2];
-  await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c[0], y: c[1] }] }); await sleep(1300); await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700);
-  if ((await rows()).some((x) => /^Add to On-The-Go/.test(x))) await open('Add to On-The-Go'); await sleep(800); check("a song held on the iPod is on the app's On-The-Go playlist", (JSON.parse(await app('lists')).pl ?? []).some((p) => p.n === 'On-The-Go' && p.p.length === 1), JSON.stringify(JSON.parse(await app('lists')).pl).slice(0, 160));
+  await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c[0], y: c[1] }] }); // (held until its small menu is there; its rows have a name of their own: the walk looked for them in the list behind it and never chose one, 24 Dec)
+  const heldRows = () => js(`return [...document.querySelectorAll('[data-testid=ipod-held-row]')].map((r) => (r.classList.contains('sel') ? '*' : '') + r.textContent.trim())`);
+  let menu = []; for (let i = 0; i < 30 && !menu.length; i++) { await sleep(200); menu = await heldRows(); } await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(400);
+  check('the middle button held opens its small menu, and letting go leaves it', menu.some((x) => /Add to On-The-Go/.test(x)) && (await heldRows()).length === menu.length, menu.join(' | ')); S('held');
+  for (let i = 0; i < 6 && !(await heldRows()).includes('*Add to On-The-Go'); i++) await press('ArrowDown', 250); await press('Enter', 900);
+  check("a song held on the iPod is on the app's On-The-Go playlist", (JSON.parse(await app('lists')).pl ?? []).some((p) => p.n === 'On-The-Go' && p.p.length === 1), JSON.stringify(JSON.parse(await app('lists')).pl).slice(0, 160));
   await model('classic6'); await home(); await open('Music', 'Playlists', 'Recently played'); check("the last played songs are the app's", (await rows()).length > 0 && !/^(No|Empty)/i.test((await rows())[0]), (await rows()).slice(0, 3).join(' | ')); S('played');
 
   }

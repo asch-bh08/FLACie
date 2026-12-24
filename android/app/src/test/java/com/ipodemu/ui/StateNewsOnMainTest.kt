@@ -20,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -70,7 +71,9 @@ class StateNewsOnMainTest {
             try { rule.setContent { Box(Modifier.size(20.dp)); if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } } }
             catch (e: Exception) { throw AssertionError("the page never came to rest: ${UiDispatcher.says()} | ${FirstLayout.busy(rule)} | ${FirstLayout.stuck()} | ${e.message?.take(300)}".replace('\n', ' '), e) }
             go.value = true
-            rule.waitUntil(20_000) { done == 50 }
+            // Here the test itself runs on the main thread, and waitUntil (ui-test 1.7.3) only sleeps between two looks: nothing posted to that thread gets its turn, the
+            // news that "go" changed neither, so the work never began (red in every run since 24 Dec 06:25). The wait gives the main thread its turn, as a phone would.
+            rule.waitUntil(20_000) { shadowOf(Looper.getMainLooper()).idle(); done == 50 }
         } finally { watch.dispose() }
         assertEquals(50, state.intValue)
         assertTrue("told on ${elsewhere.toSet()}", elsewhere.isEmpty())

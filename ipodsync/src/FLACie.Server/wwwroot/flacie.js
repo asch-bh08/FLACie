@@ -303,12 +303,12 @@ window.flacie = (() => {
   // comes through the tunnel in uneven bursts, and a player started with nothing banked ran dry, came back on each scrap and ran dry again. It
   // plays silently at the slowest speed the browser allows (a paused live stream stops loading) until a few seconds are banked, then at its
   // own speed with the sound on; the play button shows it as playing, with the buffering spinner.
-  let liveHolding = false, liveHoldTimer = 0, liveConnectAt = 0, liveRateWas = 1, liveSlowAt = 0;
+  let liveHolding = false, liveHoldTimer = 0, liveCheck = null, liveConnectAt = 0, liveRateWas = 1, liveSlowAt = 0;
   const LIVE_CUSHION = 4;
   const liveAhead = () => { const b = audio.buffered; return b.length ? b.end(b.length - 1) - audio.currentTime : 0; };
   const liveHoldOff = () => {
     if (!liveHolding) return;
-    liveHolding = false; clearTimeout(liveHoldTimer); liveHoldTimer = 0;
+    liveHolding = false; liveCheck = null; clearTimeout(liveHoldTimer); liveHoldTimer = 0;
     audio.defaultPlaybackRate = liveRateWas; audio.playbackRate = liveRateWas; audio.muted = false; buffering(false);
   };
   const liveHold = () => {
@@ -323,6 +323,7 @@ window.flacie = (() => {
     const src = audio.src, t0 = performance.now();
     let most = 0, mostAt = t0;
     const check = () => {
+      clearTimeout(liveHoldTimer);
       if (!liveHolding) return;
       if (audio.src !== src) { liveHoldOff(); return; }
       // the cushion banked, or as much as the browser will hold ahead (it stops loading once it thinks it has enough)
@@ -346,10 +347,11 @@ window.flacie = (() => {
     };
     // looked at now, not a quarter of a second later, and ten times a second after that: when the sound runs dry on a line that has been silent for
     // seconds, the new one is asked for at that moment (24 Dec, 2c9: 1.8 s of silence, of which a third was waiting to look)
-    check();
+    liveCheck = check; check();
   };
   // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
-  audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });
+  // (all of the look, not only "four seconds are banked": Chrome never says more than 2.2 of some stations, and with timers of a second the sound came 3 s late, 24 Dec)
+  for (const e of ["progress", "timeupdate", "canplaythrough"]) audio.addEventListener(e, () => liveCheck?.());
   // Nothing has come for three seconds while the sound in hand still plays. A line that died without a word (another network) took every connection the browser
   // keeps open with it, and the next tries went over those one after another: 12 s of silence (24 Dec, 2c9). A few small questions at once use them all: one
   // without an answer within a second is closed, so by the time the sound runs out the next try gets a new connection at once.

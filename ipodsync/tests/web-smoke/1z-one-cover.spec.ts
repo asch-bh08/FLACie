@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 // One song, one cover (22 Dec, 3g4): the bar, Now Playing, the small cover beside the lyrics and the song's own menu all show the picture of the copy that plays.
-for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
+for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844], ['smallest phone', 320, 568], ['tablet', 820, 1180], ['wide window', 1920, 1080]] as const) {
   test(`the song playing has the same cover everywhere (${name})`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
@@ -26,5 +26,26 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await expect(page.locator('.ls-side-cover img')).toBeAttached({ timeout: 15_000 });
     seen.lyrics = await keys('.ls-side-cover img');
     expect(seen).toEqual({ menu: [bar], lyrics: [bar] });
+    // 24 Dec: the cover is on the screen whole, and the next song's comes in both places together
+    const box = await page.locator('.ls-side-cover img').first().evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, wide: innerWidth, drawn: (e as HTMLImageElement).naturalWidth }; });
+    if (box.right > box.left) { expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(box.wide); expect(box.drawn, 'a picture, not a broken one').toBeGreaterThan(0); }
+    await page.keyboard.press('Escape'); await page.goto('/songs');
+    await page.locator('.tracks .track-main').first().click();
+    await expect.poll(async () => { const [b] = await keys('.player img'); return !!b && b !== bar; }, { timeout: 15_000 }).toBe(true);
+    const [next] = await keys('.player img');
+    await page.locator('.player [aria-label="Open Now Playing"]').first().click();
+    await expect.poll(async () => (await keys('.ls-side-cover img, .ls-cover img, .living-sleeve .cover img')).includes(next), { timeout: 15_000 }).toBe(true);
+    expect(await keys('.living-sleeve img'), 'nothing of the song before stays').not.toContain(bar);
   });
 }
+
+// 24 Dec, 3g4: covers that never come (offline, an error) leave no broken picture anywhere, and the song plays on
+test('a cover that can not be had: no broken picture in the bar or Now Playing', async ({ page }) => {
+  await page.route(/\/art\//, (r) => r.abort());
+  await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForTimeout(1500);
+  await page.goto('/songs'); await page.locator('.tracks .track-main').first().click();
+  await page.locator('.player [aria-label="Open Now Playing"]').first().click(); await page.waitForTimeout(2500);
+  const broken = await page.locator('.player img, .living-sleeve img').evaluateAll((els) => els.filter((e) => { const i = e as HTMLImageElement, c = getComputedStyle(i); return i.complete && !i.naturalWidth && i.getBoundingClientRect().width > 4 && c.visibility !== 'hidden' && c.opacity !== '0' && c.display !== 'none'; }).map((e) => e.outerHTML.slice(0, 200)));
+  expect(broken).toEqual([]);
+});

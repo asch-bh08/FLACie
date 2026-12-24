@@ -7,7 +7,7 @@
     <aside class="remote-now @(Player.Current is null ? "solo" : "")" aria-label="@("Playing on " + s.Device)">
         <Cover ArtKey="@(ConnectCover.For(s, Lib))" Size="44" />
         @* a press on the words opens Devices, where that device comes first with Play here: on a phone the strip has no room for that button (3k1) *@
-        <a class="rn-text" href="/devices" aria-label="@($"Listening on {s.Device}: {s.Title}. Open Devices")">
+        <a class="rn-text" href="/devices" onclick="if (location.pathname === '/devices') { document.querySelector('.dv-actions')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return false; }" aria-label="@($"Listening on {s.Device}: {s.Title}. Open Devices")">
             <small><Icon Name="devices" Size="14" />Listening on @s.Device</small>
             <b>@s.Title</b>
             <small>@s.Artist@(s.DurationMs > 0 ? " · " + Time(Pos(live, s) / 1000.0) + " / " + Time(s.DurationMs / 1000.0) : "")</small>
@@ -24,7 +24,7 @@
 @code {
     [Inject] Toasts Says { get; set; } = default!;
     /// <summary>Takes the music over; says so when none of its songs is in this library (nothing happened then, without a word).</summary>
-    async Task PlayHere(Live l, ConnectSession s) { if (await l.Connect.TakeOverAsync(s) is { } why) Says.Show(why, warn: true); }
+    async Task PlayHere(Live l, ConnectSession s) { if (await l.Connect.TakeOverAsync(s, () => InvokeAsync(() => Says.Show("Finding the songs…", icon: "devices", seconds: 4))) is { } why) Says.Show(why, warn: true); }
     async Task Tell(Live l, ConnectSession s, string cmd) { if (!await l.Connect.CommandAsync(s, cmd)) Says.Show($"Couldn’t reach {s.Device}", warn: true); }
     // drawn again on each tick of the player's clock: the other device's time moves on
     protected override bool FollowsTime => true;

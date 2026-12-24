@@ -152,6 +152,11 @@ test('the strip keeps its buttons on the screen with very long names, and goes w
     // on a phone there is no room for Play here: a press on the words opens Devices, which has it
     await page.setViewportSize({ width: 390, height: 844 }); await strip.getByRole('link', { name: /Open Devices/ }).click();
     await expect(page).toHaveURL(/\/devices$/); await expect(page.locator('.dv-hero').getByRole('button', { name: /Play here/ }).first()).toBeVisible({ timeout: 15_000 });
+    // there already, on the smallest phone, the button stands under the strip: the same press brings it into sight, and the time on top runs with the strip's
+    await page.setViewportSize({ width: 320, height: 568 }); await page.evaluate(() => scrollTo(0, 0)); await strip.locator('.rn-text').click();
+    const here = page.locator('.dv-hero').getByRole('button', { name: /Play here/ }).first();
+    await expect.poll(async () => (await here.boundingBox())!.y + (await here.boundingBox())!.height <= (await strip.boundingBox())!.y, { timeout: 5000 }).toBe(true);
+    const clock = () => page.locator('.dv-hero .dv-time').first().innerText(), was = await clock(); await expect.poll(clock, { timeout: 2600, intervals: [200] }).not.toBe(was);
     await request.get(`${MOCK}/__sessions?on=0`);
     await expect(strip).toHaveCount(0, { timeout: 12_000 });
   } finally { await request.get(`${MOCK}/__sessions?on=1`); }

@@ -231,14 +231,23 @@ class JellyfinConnect(private val app: App) {
     }
 
     /** Continues [s]'s queue here from the same second, and stops it there. */
-    fun takeOver(s: Session) = scope.launch {
+    fun takeOver(s: Session): kotlinx.coroutines.Job {
+        // a second tap while the songs are being found is the same wish, not another one
+        taking?.takeIf { it.isActive }?.let { return it }
+        return scope.launch { take(s) }.also { taking = it }
+    }
+    private var taking: kotlinx.coroutines.Job? = null
+
+    private suspend fun take(s: Session) {
         val ids = s.queue.ifEmpty { listOfNotNull(s.itemId) }.toMutableList()
         if (s.itemId != null && s.itemId !in ids) ids.add(0, s.itemId)
-        val (here, lost) = resolve(ids)
+        // a tap is not left without an answer when finding the songs takes over half a second
+        val slow = scope.launch { delay(500); withContext(Dispatchers.Main) { app.ui.say("Finding the songs…") } }
+        val (here, lost) = try { resolve(ids) } finally { slow.cancel() }
         val found = ids.mapNotNull { id -> here[id]?.let { id to it } }
         // its place among the songs found: counted in the whole queue, a song missing before it made the next one play (22 Dec)
         val idx = Handover.place(ids, found.map { it.first }, s.itemId)
-        if (idx < 0) { withContext(Dispatchers.Main) { app.ui.say(if (lost) "Couldn't reach your music server, so ${s.device} keeps playing" else "“${s.title}” isn't in this library, so it can't play here", warn = true) }; return@launch }
+        if (idx < 0) { withContext(Dispatchers.Main) { app.ui.say(if (lost) "Couldn't reach your music server, so ${s.device} keeps playing" else "“${s.title}” isn't in this library, so it can't play here", warn = true) }; return }
         val tracks = found.map { it.second }
         // where the other device is now, not at its last report (3k1: "10s behind")
         val at = Handover.startAt(s.positionMs, s.paused, s.at, System.currentTimeMillis(), s.durationMs)

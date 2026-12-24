@@ -58,7 +58,7 @@
     [JSInvokable] public void Dismiss() { if (!open) return; Close(); InvokeAsync(StateHasChanged); }
     // every way out stops the look at the other devices (3v2, 22 Dec: after Play here, Send here or the link below it asked Jellyfin every 3 s until the page was closed)
     void Close() { open = false; poll?.Dispose(); poll = null; _ = Js.InvokeVoidAsync("flacie.unwatchOutside"); }
-    async Task TakeOver(Live l, ConnectSession s) { Close(); if (await l.Connect.TakeOverAsync(s) is { } why) Toast.Show(why, warn: true); }
+    async Task TakeOver(Live l, ConnectSession s) { Close(); if (await l.Connect.TakeOverAsync(s, () => InvokeAsync(() => Toast.Show("Finding the songs…", icon: "devices", seconds: 4))) is { } why) Toast.Show(why, warn: true); }
     /// <summary>The Echo keeps playing until someone tells it to stop (a skill cannot stop an Echo by itself).</summary>
     async Task TakeOverAlexa(FLACie.Server.Alexa.AlexaDevice e) { Close(); if (e.Queue.Count > 0) await Player.PlayFromAsync(e.Queue, e.Index, e.PositionMs, false); }
     async Task Send(Live l, ConnectSession s) { Close(); if (await l.Connect.SendToAsync(s)) Toast.Show($"Playing on {s.Device}", icon: "devices", seconds: 4); else Toast.Show($"Couldn’t reach {s.Device}. It’s still playing here.", warn: true); }

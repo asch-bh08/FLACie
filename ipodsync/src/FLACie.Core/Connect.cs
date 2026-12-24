@@ -401,16 +401,31 @@ public sealed class Connect : IDisposable
 
     /// <summary>Continues <paramref name="s"/>'s queue here from the same second, and stops it there.</summary>
     /// <returns>What to tell the listener, or null when all went well.</returns>
-    public async Task<string?> TakeOverAsync(ConnectSession s)
+    /// <param name="slow">Called when finding the songs takes over half a second, so the press is not left without an answer.</param>
+    public async Task<string?> TakeOverAsync(ConnectSession s, Action? slow = null)
     {
         if (host is not { } p) return null;
+        // a second press while the songs are being found is the same wish, not another one
+        if (Interlocked.Exchange(ref taking, 1) == 1) return null;
+        try { return await TakeAsync(p, s, slow); } finally { Volatile.Write(ref taking, 0); }
+    }
+    int taking;
+
+    async Task<string?> TakeAsync(IPlayerHost p, ConnectSession s, Action? slow)
+    {
+        // the reading of now: the button was drawn from an older one, and the time since would be counted from the newest (it began up to 4 s behind)
+        var asOf = SessionsAsOf;
+        if (Sessions.FirstOrDefault(x => x.Id == s.Id && x.ItemId == s.ItemId) is { } read) s = read;
         var ids = s.Queue.Count > 0 ? s.Queue.ToList() : s.ItemId is { } one ? [one] : [];
         if (s.ItemId is { } now && !ids.Contains(now)) ids.Insert(0, now);
-        var resolved = await ResolveManyAsync(ids); var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
+        var finding = ResolveManyAsync(ids);
+        if (slow is not null && await Task.WhenAny(finding, Task.Delay(500)) != finding) slow();
+        var resolved = await finding; var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
+        if (tracks.Count == 0 && !await AnswersAsync()) return $"Couldn’t reach your music server, so {s.Device} keeps playing";
         if (tracks.Count == 0) return $"“{s.Title}” isn't in this library, so it can't play here";
         var idx = Handover.Place(ids, kept, s.ItemId ?? "");
         // where the other device is now, not where it was at its last report, nor before finding the songs took its time (3k1: "10s behind")
-        var at = Handover.StartAt(s.PositionMs, s.Paused, new DateTimeOffset(SessionsAsOf).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
+        var at = Handover.StartAt(s.PositionMs, s.Paused, Ms(asOf), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
         await p.PlayFromAsync(tracks, idx, kept[idx] == s.ItemId ? at : 0, false);
         // asked again when it did not get through, or both would play on (as the phone does)
         var stopped = false;
@@ -432,6 +447,8 @@ public sealed class Connect : IDisposable
         await LoadSessionsAsync();
         return sent;
     }
+
+    async Task<bool> AnswersAsync() { try { await jf.GetAsync(Account, "/Users/Me"); return true; } catch { return false; } }
 
     /// <summary>True when Jellyfin took it.</summary>
     public async Task<bool> PostSafe(string path, JsonNode? body) { try { await jf.PostAsync(Account, path, body); return true; } catch { return false; } }

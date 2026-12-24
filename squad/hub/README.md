@@ -42,6 +42,8 @@ Up to 20 watches are kept in `jarvis.json`; what came true waits on Home until i
 **Only the newest (4h0).** Review shows the newest picture of a page (`samePage` in `lib/review.mjs`), Picks the newest round of a question (`library-3` replaces `library-2`), Mockups the newest round of what still waits for an answer.
 
 **Tasks (4h2).** Every open ask with its percent, by part, the whole on top. `board-read.mjs` counts it from `docs/tasks/<id>.json` (`farOf`) and sends the checklist along; Home and Tasks share one sum (`howFar` in `public/links.js`). Guides and decisions have no percent.
+
+**Progress (4h3).** The numbers in `docs/BENCHMARKS.md` and `docs/TIME-SAVERS.md` and the size check's list, read by `../board/bench-read.mjs`, never typed here. A new table there shows by itself: a heading with the date, one line on how it was measured, a column Before and a column After. Lower is better, except tests passed; ranges that overlap are "No clear difference".
 `../shots/change.mjs` writes the time and version into the picture. The list's PC also sends which pages changed (`../board/pages-read.mjs`): a picture older than that says so, and its chat is asked for a new one once.
 
 **The report and Machines** (`lib/report.mjs`, `lib/machines.mjs`). Finished items and before/after pictures of the last 14 days; the PCs' numbers are in memory only.

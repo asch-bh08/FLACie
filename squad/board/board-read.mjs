@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { REPO } from './lib.mjs';
 import { count, readTask } from './task.mjs';
 import { readPicks } from './pick.mjs';
+import { readProgress } from './bench-read.mjs';
 import { readPages } from './pages-read.mjs';
 
 // The percentage counts only the asks of the Opus 5.6 goal: 3o9 (21 Dec, 19:00) and later. Ids go up in order, so a plain comparison does.
@@ -52,6 +53,6 @@ export function readBoard(repo = REPO) {
     const id = /^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1], d = /\[DONE: (?:by ([\w-]{1,20}), )?([^\]]*)\]/.exec(l);
     return id && { id, name: l.split('So:').at(-1).replace(/\[DONE:[^\]]*\]/, '').trim().slice(0, 200), where: d?.[2].slice(0, 200) ?? null, by: d?.[1] ?? null };
   }).filter(Boolean);
-  return { groups, open: open.length, done: closed.length, goal: goalOf(open.map((m) => m[2]), closed, far), recent, picks: readPicks(repo), pages: readPages(repo) };
+  return { groups, open: open.length, done: closed.length, goal: goalOf(open.map((m) => m[2]), closed, far), recent, picks: readPicks(repo), pages: readPages(repo), progress: readProgress(repo) };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) console.log(JSON.stringify(readBoard()));

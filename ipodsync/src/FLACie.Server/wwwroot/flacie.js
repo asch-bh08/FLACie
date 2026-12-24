@@ -675,6 +675,7 @@ window.flacie = (() => {
   let actx = null, an = null, anL = null, anR = null, twin = null, vizOn = false, vizStyle = "curve", vs = {}, vh = null, vp = null, cp = null, ctxKey = "", vizCut = 0, vizCutLabel = "";
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const AC = window.AudioContext || window.webkitAudioContext;
+  const auraEars = new Set();   // the Lyrics page's glows listening to the graph (aura)
   const closeGraph = () => {
     if (twin) { try { twin.pause(); twin.removeAttribute("src"); twin.load(); } catch { } twin = null; }
     dropTwinNext(); bus = null;
@@ -1744,7 +1745,7 @@ window.flacie = (() => {
       if (!vizOn) { vizOn = true; requestAnimationFrame(vizDraw); }
       return true;
     },
-    vizStop() { vizOn = wallOn = false; wallDrop(); vizFromBox = null; closeGraph(); },
+    vizStop() { vizOn = wallOn = false; wallDrop(); vizFromBox = null; if (!auraEars.size) closeGraph(); },
     // the wall of every graph; false when this browser can't do it
     vizWall(rate) {
       vizOn = false; vizRate = rate | 0; vizMore();
@@ -1775,7 +1776,7 @@ window.flacie = (() => {
       an.getByteFrequencyData(deskFrame.freq); deskFrame.playing = !audio.paused; deskFrame.rate = actx.sampleRate; deskFrame.fileRate = toneRateHint;
       return deskFrame;
     },
-    vizRelease() { if (!vizOn) closeGraph(); },
+    vizRelease() { if (!vizOn && !auraEars.size) closeGraph(); },
     // the song's own clock, read in the page (the iPod desk's journal times its lyrics with it): [position s, length s, paused], the same array each time
     // where the sound is now, for a Jam to line devices up by: the audio clock moves in steps (up to 170 ms), so it is read just as it steps. In ms, with how
     // long that took; [-1, 0] when no sound is moving just now
@@ -2168,8 +2169,8 @@ window.flacie = (() => {
     },
     /**
      * The Lyrics page's background (every other page of the player stands still, 3h3a, 23 Dec): five big soft glows in the cover's colours
-     * (CSS: .ls-aura i, drifting on the GPU). This only makes them swell a little with the music's lows and highs, and only when the EQ's graph is
-     * already running (never a second download): two CSS numbers on [el]'s .ls-aura, 12 times a second at most, nothing while paused, hidden,
+     * (CSS: .ls-aura i, drifting on the GPU). This only makes them swell a little with the music's lows and highs, read beside the playing song
+     * (listen, below: the song itself is never touched): two CSS numbers on [el]'s .ls-aura, 12 times a second at most, nothing while paused, hidden,
      * on battery saver (data-calm) or with reduced motion. Without the graph no script runs at all. (A canvas here crashed Chrome's page after
      * a few Now Playing opens: 10 Dec.) Returns { stop() }.
      */
@@ -2178,15 +2179,20 @@ window.flacie = (() => {
       const root = el.closest(".ls") || el;
       const calm = matchMedia("(prefers-reduced-motion: reduce)");
       let timer = 0, lo = 0, mid = 0, hi = 0, peak = 0, buf = null;
-      // the lyrics page is a visualiser (owner, 10 Dec): with it open while the music plays, the music is read where it is heard (the EQ's own
-      // analyser on the song itself, never a second download). Started only once the page has had a click (sticky activation): a sound graph
-      // started before that would be suspended, and the song with it. Browsers that can't tell (no userActivation) keep the slow drift.
+      // the lyrics page is a visualiser (10 Dec): with it open while the music plays, the glows follow the music. What they read is never the playing
+      // song itself (4j8, 24 Dec: it was moved into a sound graph the first time Lyrics opened, a click in the sound): the graph that is there when the EQ
+      // is on, else the silent copy the Visualisers read. Only once the page has had a click (sticky activation), and never on mobile data, where that
+      // copy would be a second download: there, on an iPhone and in browsers that can't tell, the glows keep their slow drift.
+      let synced = 0, deafTo = false;
       const listen = () => {
-        // (the lyrics page only: elsewhere the song stays off Web Audio unless the EQ is on, and the Visualisers read their own copy read ahead;
-        // listening on every tab put every PC's playback through Web Audio for good, 10 Dec evening, 1z-graph-ahead / 1p-mobile-data)
-        if (eqAn || !root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
-        if (toneGraph()) { wake(toneCtx); toneApply(); }
+        if (!root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
+        if (eqF) { wake(toneCtx); return; }
+        if (deafTo || flacie.metered() || !isFinite(audio.duration)) return;   // (a live station's copy would be a second line to it)
+        auraEars.add(box);
+        if (!an && !buildGraph(toneRateHint)) { deafTo = true; auraEars.delete(box); return; }
+        const now = performance.now(); if (now - synced > 500) { synced = now; wake(actx); syncTwin(); }
       };
+      const deaf = () => { if (auraEars.delete(box) && !auraEars.size && !vizOn && !wallOn && actx !== toneCtx) closeGraph(); };
       // the cover breathes with the kick (--np-kick on the player; the finished look, 10 Dec night): set by the page-wide glows only
       const breath = el.matches(".ls-fields");
       let kicked = false;
@@ -2195,8 +2201,8 @@ window.flacie = (() => {
         if (!box.isConnected) { stop(); return; }
         if (document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) { quiet(); return; }
         listen();
-        // what is heard: the song's own analyser (the lyrics page, the EQ). The Visualisers' page is calm (owner, 10 Dec 21:10): nothing moves there
-        const src = eqAn && toneCtx && toneCtx.state === "running" && !root.classList.contains("viz-tab") ? eqAn : null;
+        // the song's own analyser (the EQ) or the silent copy's. The Visualisers' page is calm (owner, 10 Dec 21:10): nothing moves there
+        const src = root.classList.contains("viz-tab") ? null : eqAn ? (toneCtx.state === "running" ? eqAn : null) : an && actx?.state === "running" ? an : null;
         if (!src) { quiet(); return; }
         if (!buf || buf.length !== src.frequencyBinCount) buf = new Uint8Array(src.frequencyBinCount);
         src.getByteFrequencyData(buf);
@@ -2211,9 +2217,9 @@ window.flacie = (() => {
       // no timer behind a page that stands still: it runs only while Lyrics is up and playing (a phone's closed sheet, and the ground hidden there, count as not)
       const sync = () => {
         const on = root.classList.contains("lyrics-tab") && !root.classList.contains("still") && (breath ? box.clientWidth > 0 : root.classList.contains("panel-open"));
-        if (on && !timer) timer = setInterval(tick, 84); else if (!on && timer) { clearInterval(timer); timer = 0; quiet(); }
+        if (on && !timer) timer = setInterval(tick, 84); else if (!on && timer) { clearInterval(timer); timer = 0; quiet(); deaf(); }
       };
-      const seen = new MutationObserver(sync), stop = () => { clearInterval(timer); timer = 0; seen.disconnect(); removeEventListener("resize", sync); };
+      const seen = new MutationObserver(sync), stop = () => { clearInterval(timer); timer = 0; deaf(); seen.disconnect(); removeEventListener("resize", sync); };
       seen.observe(root, { attributes: true, attributeFilter: ["class"] }); addEventListener("resize", sync); sync();
       return { stop };
     },

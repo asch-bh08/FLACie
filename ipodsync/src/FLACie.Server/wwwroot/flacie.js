@@ -4505,6 +4505,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   day(); setInterval(day, 60_000); document.addEventListener("visibilitychange", day);
 }
 
+// is this window wide (761 px and up)? Home leaves out what a phone never shows: a cookie says it before the page is drawn, and Home hears it when it becomes wide
+{
+  const wide = matchMedia("(min-width: 761px)"); let home = null;
+  const keep = () => { document.cookie = `flacie.narrow=${wide.matches ? "" : 1}; path=/; max-age=${wide.matches ? 0 : 31536000}; samesite=lax`; };
+  keep(); wide.addEventListener("change", () => { keep(); if (wide.matches) home?.invokeMethodAsync("NowWide").catch(() => { }); });
+  window.flacie && (window.flacie.homeWide = ref => { home = ref; return wide.matches; });
+}
+
 // (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)

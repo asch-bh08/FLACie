@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Home, wide: the right column starts lower and level with the picks",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Above it at the top right a greeting with this week's listening",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "The same on the phone app where its Home is wide",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

@@ -3,22 +3,22 @@
   {
    "name": "The picked one's buttons stand in one row under the half circle, not beside the name",
    "web": "4a1-home-three-parts: one row, level pictures, under the half circle at nine window sizes (13 of 13 Home tests, 23 Dec 17:00); pictures home-desktop, home-1366",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064), unfolded: Shuffle, Play next, Play, See all and Playing now in one row under the half circle"
   },
   {
    "name": "More than two buttons there: Play next, Spin, See all, Playing now; for the song that is on Previous, Next, Open player",
    "web": "test '4e8: the buttons under the half circle do what they say': Play next, Next, Open player, Playing now pressed and answered; Spin in 1z-home-dial-actions",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064): Play next does something and Home stays; See all and Playing now stand in the row"
   },
   {
    "name": "The other column is only the name and its songs, so more songs fit",
    "web": "4a1-home-three-parts: the songs end level with the cards, no scroll boxes, buttons only under the half circle; picture",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064), level: the column is the name and its songs, four to five rows of 48 dp"
   },
   {
    "name": "Fits small laptops, wide windows and two columns",
    "web": "4a1-home-three-parts at 2560, 1920, 1500, 1440, 1366, 1280, 1100, 1024 and 768 wide",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064): unfolded; PhoneFitTest and HomeTop tests at the fold and tablet widths"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
@@ -28,7 +28,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "4a1-home-hard at 320, 390, 840 to 2560; under 761 px the row beside the name stays",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064): 320 wide, 360x800, big text and unfolded"
   },
   {
    "name": "Not slower than before, opening and scrolling",
@@ -38,12 +38,12 @@
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Spotify on a PC, its community pages read 23 Dec: queueing from Home is a right click, a Play next button only a wish there; here it is one press under the pick. Behind: nothing found",
-   "phone": null
+   "phone": "Spotify on a tablet has no row under a pick; here Play next is one press, as on the web"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "Play next, and for the song that is on Previous, Next and Open player; Spin for an account without playlists (was hidden); no Shuffle on live radio",
-   "phone": null
+   "phone": "songs that go with a short pick fill the column and play on after each other; home-short-android.mjs on GitHub (run 51490055064)"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

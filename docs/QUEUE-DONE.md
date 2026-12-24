@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4h6** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:25): So: Album and playlist pages: Review shows them with the new top: the cover is Play, the new Shuffle, and the covers behind it, web and phone (follows 4a6, built with 4e9)
 - [x] **4h5** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:25): So: Home, wide windows: the right column starts lower, and the room above it at the top right gets a welcome with something useful (greeting, listening numbers or the weather); the same where the phone app's Home is wide (follows 4f0)
 - [x] **4h8** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:45): So: The song menu, web and phone: one or two large main actions at its top, as the earlier menu had; the short list stays under them
 - [x] **4h4** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:25): So: Retro, web and phone: every iPod drawn as close to the real one as can be (body, wheel, screen, menus), and the other players and scenes (hi-fi, portable CD player, desk, car and the rest) made realistic (follows 3t9)

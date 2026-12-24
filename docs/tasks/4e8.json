@@ -33,7 +33,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "1z-home-speed: best 574 ms, the shared branch's 572 ms, same PC, 23 Dec",
-   "phone": null
+   "phone": "walk 51541626831, beta 111 beside it: own work for the first frame 19 (was 17) ms, whole opening 89 (was 40); drawing 1.6x on an emulator without graphics card, no real phone tried"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

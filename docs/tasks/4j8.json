@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Opening Lyrics from any page never touches the sound",
-   "web": null,
-   "phone": null
+   "web": "4j8-pages-sound.spec.ts records the tab's real sound: before, Up next > Lyrics made a new sound path and a 60 ms gap; now 12 switches clean",
+   "phone": "pages-sound-android.mjs, run 51670546410: the fault is not on the phone; 20 switches, no stop, start or shift (0 ms)"
   },
   {
    "name": "Every page switch measured: gaps, seeks, source and graph changes",
-   "web": null,
+   "web": "same spec: every page to every other, no pause, seek, reload or new path; it hears a real break made on purpose",
    "phone": null
   },
   {
    "name": "Songs with and without timed lyrics, EQ on and off",
-   "web": null,
+   "web": "same spec, 3 cases passed 24 Dec: EQ off with timed lyrics, EQ off without lyrics, EQ on with timed lyrics",
    "phone": null
   },
   {

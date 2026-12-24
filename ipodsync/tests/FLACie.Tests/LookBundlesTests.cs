@@ -50,4 +50,40 @@ public class LookBundlesTests
     [InlineData("a { } /* open")]
     [InlineData("a { content: \"x; }\n")]
     public void One_that_would_swallow_the_next_is_refused(string css) => Assert.Throws<FormatException>(() => LookBundles.Trim(css, "x.css"));
+
+    [Fact]
+    public void Every_script_of_the_page_can_be_joined()   // (one that cannot sends the page back to the separate files: slower, and nobody would notice)
+    {
+        using var files = new PhysicalFileProvider(Root());
+        var js = LookBundles.JoinScripts(files, LookBundles.Scripts); var was = LookBundles.Scripts.Sum(n => new FileInfo(Path.Combine(Root(), n)).Length);
+        Assert.True(js.Length < was * .85, $"{js.Length} of {was}");
+        foreach (var name in new[] { "window.flacieIcons", "window.flaciePip", "window.flacie=", "window.hp" }) Assert.Contains(name, js);
+        foreach (var f in LookBundles.FirstFonts) Assert.True(files.GetFileInfo(f).Exists, f);
+    }
+
+    [Theory]
+    [InlineData("a = 1; // one\n\n   b = 2;", "a=1;\nb=2;")]
+    [InlineData("return /* x\n */ a", "return\na")]   // (a line's end inside a comment ends the statement as well)
+    [InlineData("a/**/in b + +c - -d", "a in b + +c - -d")]
+    [InlineData("s = \"// no  /* no */\", t = 'it\\'s // no'", "s=\"// no  /* no */\",t='it\\'s // no'")]
+    [InlineData("t = `a  // ${ b /* x */ + `in  ${ { c: 1 }.c } ` }  /* kept */`; // x", "t=`a  // ${b + `in  ${{c:1}.c} `}  /* kept */`;")]
+    [InlineData("r = /[/\"'`]\\/ \\//g.test(s) // x", "r=/[/\"'`]\\/ \\//g.test(s)")]
+    [InlineData("a = (b + c) / 2 / d[1] / e; // `", "a=(b + c)/ 2 / d[1]/ e;")]
+    [InlineData("if (a) /`/.test(b); x.if (a) / 2 // `", "if(a)/`/.test(b);x.if(a)/ 2")]
+    [InlineData("return /`/g; x.return / 2 // `", "return /`/g;x.return / 2")]
+    [InlineData("const f = async (...a) => a?.b ?? .5; // x", "const f=async(...a)=> a?.b ?? .5;")]
+    public void A_script_keeps_what_it_says(string js, string want) => Assert.Equal(want, ScriptTrim.Trim(js, "x.js"));
+
+    [Theory]
+    [InlineData("\"use strict\"; a()")]   // joined, it would count for every file after it
+    [InlineData("{ } /a/.test(b)")]       // a regular expression here, a division after an object: not told apart
+    [InlineData("a++ / 2")]
+    [InlineData("f(a")]
+    [InlineData("f(a]")]
+    [InlineData("a = 'x\n'")]
+    [InlineData("a = `x")]
+    [InlineData("a /* x")]
+    [InlineData("a = /x\n/")]
+    [InlineData("a <!-- b")]
+    public void A_script_that_is_not_certain_is_refused(string js) => Assert.Throws<FormatException>(() => ScriptTrim.Trim(js, "x.js"));
 }

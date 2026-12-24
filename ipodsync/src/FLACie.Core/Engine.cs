@@ -45,13 +45,13 @@ public static class Engine
     /// them; an earned song (one the person loves or plays a lot that fits) pays only <see cref="EarnedShare"/> of each. Scores run about 0 to 1.</summary>
     public const double Repeat = 0.08, BackToBack = 0.12, EarnedShare = 0.15, ShareLift = 0.04;
     const double EarnedFit = 0.7;
-    static bool IsEarned(WhyParts w) => w.Liked || (w.ArtistPlayed && w.Fit >= EarnedFit);
+    internal static bool IsEarned(WhyParts w) => w.Liked || (w.ArtistPlayed && w.Fit >= EarnedFit);
     static readonly Regex ExplicitTag = new(@"[(\[]\s*explicit\s*[)\]]", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Why is worked out only for the songs picked: building it for every song in a big library took most of the time
     // (the reason's parts are kept as numbers: a closure for every song in the library cost more than the rest of the scoring)
-    sealed record Cand(Track? Track, CatalogSong? New, string Artist, double Score, WhyParts Why, bool Fresh, bool Recent, bool SameArtist, bool Tied = true);
-    readonly record struct WhyParts(string Artist, double Fit, double Love, bool Liked, bool ArtistPlayed, double Together);
+    internal sealed record Cand(Track? Track, CatalogSong? New, string Artist, double Score, WhyParts Why, bool Fresh, bool Recent, bool SameArtist, bool Tied = true);
+    internal readonly record struct WhyParts(string Artist, double Fit, double Love, bool Liked, bool ArtistPlayed, double Together);
 
     /// <summary>Another recording of a song: a remix, a live take, an acoustic or instrumental one, another vocal (a radio edit or a remaster is the song itself).</summary>
     public static bool IsOtherVersion(string title) => Matching.Recording(title).Length > 0 || RemixMatch.Remix(title) is not null;
@@ -101,18 +101,15 @@ public static class Engine
             return coArtists[a] = best;
         }
 
-        var cands = new List<Cand>();
-        foreach (var t in lib.Songs)
+        var cands = new List<Cand>(lib.Songs.Count);
+        foreach (var (t, key, songKey, artist) in lib.Keyed)   // (the keys come with the songs: asking for them one by one was a third of this)
         {
-            // the song's key and lead artist once each: everything below is asked of every song in the library
-            var key = Matching.MatchKey(t);
             if (inSession.Contains(key) || taste.Disliked(key)) continue;
             if (!o.Explicit && IsExplicit(t.Title, t.Album)) continue;
             // (Home's picks, with nothing playing, keep every version: the rule is about a queue)
             var version = seed is not null && IsOtherVersion(t);
             if (version && !remixes) continue;
-            if (sessionSongs.Count > 0 && sessionSongs.Contains(Matching.SongKey(t))) continue;
-            var artist = Matching.PrimaryArtist(t.Artist);
+            if (sessionSongs.Count > 0 && sessionSongs.Contains(songKey)) continue;
             var scene = seed is null ? 0 : Scene(t.Genre);
             var coSong = 0.0; foreach (var k in lastKeys) coSong = Math.Max(coSong, taste.PlayedTogether(k, key));
             var coArtist = seed is null ? 0 : CoArtist(artist);
@@ -149,7 +146,7 @@ public static class Engine
             cands.Add(new(null, s, artist, score, new(s.Artist, 0.7, love, false, love >= 0.5, 1), true, false, artist == prevArtist && artist.Length > 0));
         }
         // one copy of each song: the best scored (the album copy and a compilation's are one song)
-        cands = cands.OrderByDescending(c => c.Score).DistinctBy(c => c.Track is { } t ? Matching.SongKey(t) : Matching.SongKey(c.New!.Title, c.New.Artist)).ToList();
+        cands = BestFirst(cands).DistinctBy(c => c.Track is { } t ? Matching.SongKey(t) : Matching.SongKey(c.New!.Title, c.New.Artist)).ToList();
 
         // a song tied to what played (its artist, a related artist or song, its genre, a playlist it is played from) before one that only has a similar
         // vibe and is loved: Voodoo People from search was followed by Party In The USA (owner, 12 Nov). Untied ones come in only when too few are tied
@@ -168,39 +165,66 @@ public static class Engine
     /// so a run of songs they like stays together and one they don't know yet only wins when it really is the better match. The known / new share
     /// (NewShare) is a gentle lift for the kind that is behind, not a quota. Nothing is ever left out for its artist.
     /// </summary>
-    static List<Pick> Blend(List<Cand> cands, EngineOptions o, string prevArtist, Track? seed)
+    static List<Pick> Blend(List<Cand> cands, EngineOptions o, string prevArtist, Track? seed) =>
+        Pick(cands, o.Take, o.NewShare, prevArtist).Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();
+
+    /// <summary>The best score first, those with the same score in the order they came (as OrderByDescending, in a fifth of the time: plain numbers are sorted).</summary>
+    internal static List<Cand> BestFirst(List<Cand> cands)
     {
-        var left = cands.OrderByDescending(c => c.Score).ToList();
-        var wantNew = (int)Math.Round(o.Take * o.NewShare);
-        var res = new List<Cand>(); var per = new Dictionary<string, int>(); var freshLeft = left.Count(c => c.Fresh);
-        while (res.Count < o.Take && left.Count > 0)
+        var score = new double[cands.Count]; var at = new int[cands.Count];
+        for (var i = 0; i < at.Length; i++) { score[i] = -cands[i].Score; at[i] = i; }
+        Array.Sort(score, at);
+        for (var i = 0; i < at.Length;)
+        {
+            var end = i + 1; while (end < at.Length && score[end] == score[i]) end++;
+            if (end - i > 1) Array.Sort(at, i, end - i);
+            i = end;
+        }
+        var sorted = new List<Cand>(at.Length); foreach (var i in at) sorted.Add(cands[i]);
+        return sorted;
+    }
+
+    /// <summary>[cands] best first. The known and the new songs are looked through apart: within one kind the lift is the same for all, so the first one whose
+    /// score can't beat the best so far ends the look. Together, a library of songs scored nearly alike was gone through for each of the 60 picks (4i2, 24 Dec).</summary>
+    internal static List<Cand> Pick(List<Cand> cands, int take, double newShare, string prevArtist)
+    {
+        var kinds = new[] { new List<int>(), new List<int>() };   // where the known and the new songs stand in the list
+        for (var i = 0; i < cands.Count; i++) kinds[cands[i].Fresh ? 1 : 0].Add(i);
+        var from = new int[2]; var left = cands.Count; var freshLeft = kinds[1].Count; var newSoFar = 0;
+        var wantNew = (int)Math.Round(take * newShare);
+        var res = new List<Cand>(); var taken = new HashSet<int>(); var per = new Dictionary<string, int>();
+        while (res.Count < take && left > 0)
         {
             var before = res.Count > 0 ? res[^1].Artist : prevArtist;
             // the known / new split (NewShare) is kept while both kinds have songs left: it is about familiar and new, not about artists
-            var newSoFar = res.Count(c => c.Fresh);
-            var newFull = newSoFar >= wantNew && freshLeft < left.Count;
-            var knownFull = res.Count - newSoFar >= o.Take - wantNew && freshLeft > 0;
-            var newBehind = newSoFar * o.Take < wantNew * Math.Max(1, res.Count);
+            var newFull = newSoFar >= wantNew && freshLeft < left;
+            var knownFull = res.Count - newSoFar >= take - wantNew && freshLeft > 0;
+            var newBehind = newSoFar * take < wantNew * Math.Max(1, res.Count);
             var best = -1; var bestScore = double.MinValue;
-            for (var i = 0; i < left.Count; i++)
+            for (var kind = 0; kind < 2; kind++)
             {
-                var c = left[i];
-                // best first, and nothing lifts a song by more than this: none further on can win (60 picks went through all 30,000 songs 60 times; 3y8, 23 Dec)
-                if (best >= 0 && c.Score + ShareLift <= bestScore) break;
-                if ((c.Fresh && newFull) || (!c.Fresh && knownFull)) continue;
-                var knownBehind = !newBehind;
-                var earned = IsEarned(c.Why);
-                var same = c.Artist.Length > 0 ? per.GetValueOrDefault(c.Artist) : 0;
-                var adj = c.Score
-                    - same * (earned ? Repeat * EarnedShare : Repeat)
-                    - (c.Artist.Length > 0 && c.Artist == before ? (earned ? BackToBack * EarnedShare : BackToBack) : 0)
-                    + ((c.Fresh && newBehind) || (!c.Fresh && knownBehind && res.Count > 0) ? ShareLift : 0);
-                if (adj > bestScore) { bestScore = adj; best = i; }
+                if (kind == 1 ? newFull : knownFull) continue;
+                var list = kinds[kind];
+                var lift = kind == 1 ? (newBehind ? ShareLift : 0) : (!newBehind && res.Count > 0 ? ShareLift : 0);
+                while (from[kind] < list.Count && taken.Contains(list[from[kind]])) from[kind]++;
+                for (var n = from[kind]; n < list.Count; n++)
+                {
+                    var i = list[n]; var c = cands[i];
+                    if (best >= 0 && (c.Score + lift < bestScore || (c.Score + lift == bestScore && i > best))) break;
+                    if (taken.Contains(i)) continue;
+                    var earned = IsEarned(c.Why);
+                    var same = c.Artist.Length > 0 ? per.GetValueOrDefault(c.Artist) : 0;
+                    var adj = c.Score
+                        - same * (earned ? Repeat * EarnedShare : Repeat)
+                        - (c.Artist.Length > 0 && c.Artist == before ? (earned ? BackToBack * EarnedShare : BackToBack) : 0)
+                        + lift;
+                    if (adj > bestScore || (adj == bestScore && i < best)) { bestScore = adj; best = i; }
+                }
             }
-            var pick = left[best]; left.RemoveAt(best); res.Add(pick); if (pick.Fresh) freshLeft--;
+            var pick = cands[best]; taken.Add(best); left--; res.Add(pick); if (pick.Fresh) { freshLeft--; newSoFar++; }
             if (pick.Artist.Length > 0) per[pick.Artist] = per.GetValueOrDefault(pick.Artist) + 1;
         }
-        return res.Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();
+        return res;
     }
 
     // (asked of every song in the library twice: the word itself is looked for first, which costs a tenth of the pattern)

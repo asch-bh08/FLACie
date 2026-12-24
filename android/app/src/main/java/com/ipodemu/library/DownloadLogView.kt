@@ -25,10 +25,14 @@ object DownloadLogView {
         else "Everything fetched for you, newest first, kept across restarts.") +
             if (webAvailable) "" else " Set up FLACie Web to also see the server's downloads here."
 
+    /** What the server's DownloadWords says of a full disk to everybody who can't make room. */
+    const val SERVER_FULL = "The server has no room for new songs right now"
+
     /** A finished download's line. */
     fun message(r: DownloadRecord, admin: Boolean): String = when {
         admin -> r.message
         r.done -> "Ready to play"
+        r.message.startsWith("The music disk is full") || r.message == SERVER_FULL -> SERVER_FULL
         else -> "Couldn't get this song"
     }
 

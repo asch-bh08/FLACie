@@ -1,14 +1,32 @@
-# Hand-written baseline profile (no Macrobenchmark on this non-rooted Android 12 device): pre-compile the hot Compose,
-# lazy-list, animation and gesture paths plus our own UI code. Compose libraries also ship their own profiles.
+# Hand-written baseline profile (no Macrobenchmark on this non-rooted Android 12 device): what Android compiles ahead of time, so opening the app and the
+# first scroll don't run through the interpreter. The Compose, activity and lifecycle libraries also ship their own profiles.
+# It reaches a sideloaded app through androidx.profileinstaller (some 5 s after the app is first opened); Android compiles it the next time the phone
+# charges unused, or at once with: cmd package compile -m speed-profile -f app.flacie. StartProfileTest keeps this list and that library right.
 HSPLandroidx/compose/runtime/**;->**(**)**
 HSPLandroidx/compose/ui/**;->**(**)**
 HSPLandroidx/compose/foundation/**;->**(**)**
 HSPLandroidx/compose/animation/**;->**(**)**
-HSPLcom/ipodemu/player/**;->**(**)**
-HSPLcom/ipodemu/library/**;->**(**)**
+# all of FLACie: until 24 Dec only its player and library folders were here, so the start itself (App, MainActivity, Prefs, UiState, the playback
+# controller, the themes) was left to the interpreter after every update (4i2)
+HSPLcom/ipodemu/**;->**(**)**
+# what the start runs through on its way, none of which brings a profile of its own
+HSPLkotlin/**;->**(**)**
+HSPLkotlinx/coroutines/**;->**(**)**
+HSPLandroidx/collection/**;->**(**)**
+HSPLandroidx/media3/common/**;->**(**)**
+HSPLandroidx/media3/datasource/**;->**(**)**
+HSPLandroidx/media3/database/**;->**(**)**
+HSPLandroidx/media3/exoplayer/**;->**(**)**
+HSPLandroidx/media3/session/**;->**(**)**
+HSPLokhttp3/**;->**(**)**
+HSPLokio/**;->**(**)**
 Landroidx/compose/runtime/**;
 Landroidx/compose/ui/**;
 Landroidx/compose/foundation/**;
 Landroidx/compose/animation/**;
-Lcom/ipodemu/player/**;
-Lcom/ipodemu/library/**;
+Lcom/ipodemu/**;
+Lkotlin/**;
+Lkotlinx/coroutines/**;
+Landroidx/collection/**;
+Landroidx/media3/common/**;
+Landroidx/media3/exoplayer/**;

@@ -57,6 +57,29 @@ public class DownloadTidyTests : IDisposable
     static CatalogSong Song(string title) => new("Artist", title, "", null, 200_000, 0, 0);
     static int Waiting(DownloadManager m, UserSession s) => m.JobsOf(s).Count(j => j.Message == "Waiting for its turn…");
 
+    /// <summary>YouTube has the song, the music disk has no room for it.</summary>
+    sealed class FullDisk(string said) : HttpMessageHandler
+    {
+        public int Asked;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var path = r.RequestUri!.AbsolutePath; if (path == "/ytdl") Interlocked.Increment(ref Asked);
+            return Task.FromResult(path == "/health" ? Json("""{"ok":true,"routes":["move","retire"]}""") : path == "/ytdl" ? Json($"{{\"error\":{Quoted(said)}}}", (HttpStatusCode)507) : Json("{}", HttpStatusCode.NotFound));
+        }
+    }
+
+    [Theory]
+    [InlineData("no space left on the music disk")]
+    [InlineData("ERROR: unable to write data: [Errno 28] No space left on device")]
+    public async Task A_full_disk_is_said_and_asked_once(string said)
+    {
+        var net = new FullDisk(said); var (m, s) = Rig(net);
+        var got = await m.FetchAsync(s, "Import", "Artist", "No room", "", null, 200_000);
+        Assert.False(got.Ok);
+        Assert.Equal(DownloadWords.DiskFull, m.JobsOf(s).Single().Message);
+        Assert.Equal(1, net.Asked);
+    }
+
     [Fact]
     public async Task Asked_for_twice_it_is_fetched_once()
     {

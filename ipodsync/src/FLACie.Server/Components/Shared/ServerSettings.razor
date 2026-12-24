@@ -103,6 +103,7 @@
     {
         <div class="meter" role="img" aria-label="@(Bytes(m.Total - m.Free)) of @(Bytes(m.Total)) used"><i class="a" style="width:@(Pct(m.Total - m.Free, m.Total))%"></i></div>
         <div class="legend"><span><i class="a" style="background:var(--accent)"></i>Used @Bytes(m.Total - m.Free)</span><span>Free @Bytes(m.Free)</span><span>Total @Bytes(m.Total)</span></div>
+        @if (StorageService.MusicLow(m.Free, State.MinFreeGb) is { } low) { <p class="form-error" role="status">@low</p> }
     }
     else { <p class="hint">@(Session.Nas is null ? "No NAS is connected, so the music storage's free space isn't known." : "The NAS didn't report its free space.")</p> }
     <dl class="kv">
@@ -117,6 +118,7 @@
     <h3>This server</h3>
     <div class="meter" role="img" aria-label="Disk use"><i class="b" style="width:@(Pct(r.DiskTotal - r.DiskFree, r.DiskTotal))%"></i></div>
     <div class="legend"><span>@Bytes(r.DiskFree) free of @Bytes(r.DiskTotal) on the server's disk</span></div>
+    @if (StorageService.DiskLow(r.DiskFree, r.DiskTotal) is { } small) { <p class="form-error" role="status">@small</p> }
     <dl class="kv">
         <dt>FLACie data</dt><dd>@Bytes(r.DataBytes)</dd>
         @foreach (var (name, bytes) in r.DataParts) { <dt class="sub-k">@name</dt><dd>@Bytes(bytes)</dd> }

@@ -31,8 +31,8 @@
     @if (Retro) { <link rel="stylesheet" href="@Assets["retro.css"]" /> }
     @if (Retro) { <link rel="stylesheet" href="@Assets["design-j-retro.css"]" /> }
     @if (Look.AfterRetro is { } lb) { <link rel="stylesheet" href="@lb" data-after-retro /> } else { foreach (var f in LookBundles.After) { <link rel="stylesheet" href="@Assets[f]" data-after-retro="@(f == LookBundles.After[0])" /> } }
-    @* the first view's letters along with the styles: they were only asked for once the page was being drawn, which was then drawn a second time (4i2) *@
-    @if (!Retro) { foreach (var f in Look.Preload) { <link rel="preload" href="@f" as="font" type="font/woff2" crossorigin /> } }
+    @* the first view's letters along with the styles: they were only asked for once the page was being drawn, which was then drawn a second time (4i2). Low: they must not hold up the styles, without which nothing is drawn *@
+    @if (!Retro) { foreach (var f in Look.Preload) { <link rel="preload" href="@f" as="font" type="font/woff2" crossorigin fetchpriority="low" /> } }
     <HeadOutlet @rendermode="PageMode" />
 </head>
 @* data-enhance-nav: a link tapped before the live connection is up is an ordinary page load. Blazor would fetch that page into this one, and the connection,

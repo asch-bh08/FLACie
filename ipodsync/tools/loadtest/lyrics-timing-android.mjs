@@ -1,7 +1,8 @@
 // Lyrics timing on the phone (3z5, 23 Dec), against the mock only, in four parts, each its own walk:
 //   node squad/test/check.mjs --walk "lyrics-timing-android.mjs --part usual" "lyrics-timing-android.mjs --part hard" "lyrics-timing-android.mjs --part sizes" "lyrics-timing-android.mjs --part speed" --no-wait
 // usual: away until asked for in More, in reach while the words scroll, 0.1 s a press, held it goes on; lines the server put right are followed. hard: no words, plain words, an
-// error, no connection. sizes: six screens with very long lines. speed: opening and scrolling, on Android's own clocks (runs on an older app too, to compare).
+// error, no connection. sizes: six screens with very long lines. speed: opening and scrolling, the app's own processor time and
+// Android's frame clocks (runs on an older app too, to compare). An emulator draws in software, so only old against new says anything: no limit in ms.
 // Where the words are is read from the song: a tap on a line starts it there, and the media session says at which moment.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -150,15 +151,23 @@ if (PART === 'speed') {
   const table = () => sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).split('---PROFILEDATA---').flatMap((part) => { const l = part.trim().split('\n').map((x) => x.trim()), h = l[0].split(','), a = h.indexOf('IntendedVsync'), b = h.indexOf('FrameCompleted'); return b < 0 ? [] : l.slice(1).map((r) => r.split(',')).map((c) => ({ at: Number(c[b]) / 1e6, took: (c[b] - c[a]) / 1e6 })).filter((x) => x.at > 0 && x.at < 1e15 && x.took > 0 && x.took < 5000); }).sort((x, y) => x.at - y.at);
   const clear = () => { sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); }, touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').find((l) => /input_interaction/.test(l)) ?? '')?.[1] ?? NaN) * 1000;
   const mid = (l, k = .5) => Math.round([...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))]);
+  // the app's own processor time so far, in ms (utime + stime): what [act] costs is what it grew by
+  const cpu = () => { const pid = sh(`pidof ${PKG}`, { quiet: true }).trim().split(' ')[0], t = sh(`cat /proc/${pid}/stat`, { quiet: true }).split(') ').pop().split(' '); return (Number(t[11]) + Number(t[12])) * 10; };
+  const cost = async (act, ms) => { const a = cpu(); act(); await sleep(ms); return cpu() - a; };
+  const say = (what, l) => console.log(`SPEED processor time, ${what}: ${mid(l)} ms (${l.join(', ')})`);
   await openWords(); const slot = at(await look(), /^Lyrics$/), H = Math.max(...(await look()).map((x) => x.y2)); if (!slot) throw new Error('no Lyrics button'); pic('words');
   const first = [], still = []; tapNode(slot); await sleep(1500);
-  for (let i = 0; i < 11; i++) { tapAt(540, 20); await sleep(400);   /* Android writes a touch down only when it goes to another window than the last one: the status bar first */ clear(); tapNode(slot); await sleep(1700); const t = touched(), f = table().filter((x) => x.at > t && x.at < t + 1600); if (f.length) { first.push(Math.round(f[0].at - t)); still.push(Math.max(...f.map((x) => x.took))); } tapNode(slot); await sleep(1300); }
-  check('opening was measured', first.length >= 8, `${first.length} times`); console.log(`SPEED opening the lyrics: first answer ${mid(first)} ms (${first.join(', ')}), slowest frame ${mid(still)} ms`);
-  const scroll = async (what) => { const took = []; for (let i = 0; i < 12; i++) { const up = i % 6 < 3, y = Math.round(H * .45), z = Math.round(H * .2); clear(); sh(`input swipe 400 ${up ? y : z} 400 ${up ? z : y} 200`); await sleep(900); took.push(...table().map((x) => x.took)); } check(`${what}: scrolling was measured`, took.length > 60, `${took.length} frames`); console.log(`SPEED scrolling, ${what}: frame ${mid(took)} ms, nine in ten under ${mid(took, .9)} ms, ${took.length} frames`); };
-  await openWords(); await scroll('the words alone');
-  const v = await menu(), r = at(v, ROW); if (r) { const opened = []; key('KEYCODE_BACK'); await sleep(900);
-    for (let i = 0; i < 6; i++) { const b = at(await menu(), ROW); tapAt(540, 20); await sleep(400); /* (the status bar first, as above: without it no touch was written down and nothing was measured, 24 Dec) */ clear(); tapNode(b); await sleep(1700); const t = touched(), f = table().filter((x) => x.at > t && x.at < t + 1600); if (f.length) opened.push(Math.round(f[0].at - t)); const x = at(await look(), CLOSE); if (x && i < 5) { tapNode(x); await sleep(900); } }
-    console.log(`SPEED Lyrics timing from More: first answer ${mid(opened)} ms (${opened.join(', ')})`); check('the timing answers within 400 ms', opened.length >= 4 && mid(opened) < 400, `${mid(opened)} ms`); await scroll('with the timing buttons'); }
+  const spent = [];
+  for (let i = 0; i < 11; i++) { tapAt(540, 20); await sleep(400);   /* Android writes a touch down only when it goes to another window than the last one: the status bar first */ clear(); spent.push(await cost(() => tapNode(slot), 3000)); const t = touched(), f = table().filter((x) => x.at > t && x.at < t + 1600); if (f.length) { first.push(Math.round(f[0].at - t)); still.push(Math.max(...f.map((x) => x.took))); } tapNode(slot); await sleep(1300); }
+  check('opening was measured', first.length >= 8, `${first.length} times`); console.log(`SPEED opening the lyrics: first answer ${mid(first)} ms (${first.join(', ')}), slowest frame ${mid(still)} ms`); say('opening the lyrics', spent);
+  const scroll = async (what) => { const took = [], used = []; for (let i = 0; i < 12; i++) { const up = i % 6 < 3, y = Math.round(H * .45), z = Math.round(H * .2); clear(); used.push(await cost(() => sh(`input swipe 400 ${up ? y : z} 400 ${up ? z : y} 200`), 2500)); took.push(...table().map((x) => x.took)); } say(`one scroll, ${what}`, used); check(`${what}: scrolling was measured`, took.length > 60, `${took.length} frames`); console.log(`SPEED scrolling, ${what}: frame ${mid(took)} ms, nine in ten under ${mid(took, .9)} ms, ${took.length} frames`); };
+  await openWords(); say('the words standing for 5 s', [await cost(() => {}, 5000), await cost(() => {}, 5000), await cost(() => {}, 5000)]); await scroll('the words alone');
+  // More, closed by a tap beside it: the same in both apps, so what Lyrics timing costs has something beside it
+  { const open = [], shut = []; for (let i = 0; i < 6; i++) { const m = at(await look(), MORE); if (!m) break; open.push(await cost(() => tapNode(m), 3500)); shut.push(await cost(() => tapAt(540, Math.round(H * .15)), 3500)); } say('opening More', open); say('closing More', shut); check('More was measured', open.length >= 4, `${open.length} times`); }
+  await openWords(); const v = await menu(), r = at(v, ROW); if (r) { const opened = [], used = []; key('KEYCODE_BACK'); await sleep(900);
+    for (let i = 0; i < 6; i++) { const b = at(await menu(), ROW); tapAt(540, 20); await sleep(400); /* (the status bar first, as above: without it no touch was written down and nothing was measured, 24 Dec) */ clear(); used.push(await cost(() => tapNode(b), 3500)); const t = touched(), f = table().filter((x) => x.at > t && x.at < t + 1600); if (f.length) opened.push(Math.round(f[0].at - t)); const x = at(await look(), CLOSE); if (x && i < 5) { tapNode(x); await sleep(900); } }
+    console.log(`SPEED Lyrics timing from More: first answer ${mid(opened)} ms (${opened.join(', ')})`); say('Lyrics timing from More', used); check('the timing opens and was measured', !!at(await look(), CLOSE) && used.length === 6); await scroll('with the timing buttons');
+    say('the words standing for 5 s, with the timing buttons', [await cost(() => {}, 5000), await cost(() => {}, 5000), await cost(() => {}, 5000)]); pic('timing'); }
   else console.log('an app without Lyrics timing in More: that part is left out');
   done();
 }

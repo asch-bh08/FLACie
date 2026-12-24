@@ -93,7 +93,7 @@ test('edit changes the plain name only', async () => {
   assert.match(show('docs/BOARD.md'), /Better \[name\], really \(started\) {2}\[3x2,/); assert.match(show('docs/QUEUE-OPEN.md'), /"teh second"\. So: Two/);
   const b = JSON.parse((await node('board-read.mjs', [], { env: env1 })).out);
   assert.deepEqual([b.open, b.done], [5, 1]);
-  assert.deepEqual(b.groups.find((g) => g.name === 'Finishing now').items[0], { id: '3x2', name: 'Better [name], really', when: '21 Dec ~09:02', started: true });
+  assert.deepEqual(b.groups.find((g) => g.name === 'Finishing now').items[0], { id: '3x2', name: 'Better [name], really', when: '21 Dec ~09:02', started: true, far: 0 }); // far since 4h2: no checklist, so 0
 });
 test('reorder within a group only', async () => {
   const ids = () => [...show('docs/BOARD.md').matchAll(/\[(3x[12]),/g)].map((m) => m[1]);

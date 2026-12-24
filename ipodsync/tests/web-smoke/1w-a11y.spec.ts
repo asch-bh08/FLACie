@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 // (named 1w- so it runs before 2-login, whose wrong-password tests lock this address out of signing in for 15 minutes)
 import AxeBuilder from '@axe-core/playwright';
 import { judgeFades, landed } from './real-contrast';
+import { menuUp } from './menu-up';
 
 // Accessibility (the 1.0 bar): every main page passes axe's WCAG 2 A and AA checks, on a phone and on a PC.
 
@@ -123,6 +124,7 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     const url = page.url();
     await live(page, '/songs');
     await page.getByRole('button', { name: /^More for / }).first().click();
+    await menuUp(page);
     await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
     await page.getByRole('menuitem', { name: 'Add to ' + name }).click();
     await page.waitForTimeout(500);

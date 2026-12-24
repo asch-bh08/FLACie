@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // Search shows the person's playlists that hold the song or artist typed, not only those named like it (owner, 7 Nov: "dreamer", "with me", "eminem",
 // "aura" should list the playlists they are in), each card saying what it holds.
@@ -27,6 +28,7 @@ test('a song search lists the playlist that holds it, saying so', async ({ page 
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
   await page.getByRole('button', { name: 'More for Lab 3' }).click();
+  await menuUp(page);
   await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
   await page.getByRole('menuitem', { name: `Add to ${name}` }).click();
   await expect(page.locator('.toast')).toContainText('Added');

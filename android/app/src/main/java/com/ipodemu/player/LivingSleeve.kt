@@ -458,7 +458,9 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             Column(Modifier.weight(.55f).fillMaxHeight().padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SleeveTopBar(snap, nav, t, p, onOptions)
                 Spacer(Modifier.weight(1f))
-                if (card == null) SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
+                // also while the words or Song info stand in the cover's place: the title went with the cover and left a hole, and on a small phone, where
+                // More is beside the heart, there was no way to More, nor out of the words but Back (24 Dec, 3z5)
+                SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(8.dp))
                 SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
                 Spacer(Modifier.height(8.dp))

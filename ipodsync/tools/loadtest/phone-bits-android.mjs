@@ -251,7 +251,11 @@ try {
     tapNode(n); await sleep(3500); const more = dump()?.find((x) => /^More (options )?for /.test(label(x)) && x.cy > 600 && x.cy < 1700); if (!more) throw new Error('no song with a More');
     await sheet('song-menu', async () => tapNode(more));
     tapAt(500, more.cy); await sleep(4000); const bar = dump()?.find((x) => /\. Open Now Playing$/.test(label(x))); if (!bar) throw new Error('no bar'); tapAt(330, bar.cy); await sleep(3000);
-    await sheet('player-more', async () => { const m = dump()?.find((x) => /^More options$/.test(label(x))); if (m) tapNode(m); });
+    // (the song rests: a playing one may keep the screen moving, which then can't be read. The button was looked for once, not found and not said, and the sheet was blamed, 24 Dec)
+    sh('cmd media_session dispatch pause', { quiet: true }); await sleep(1200);
+    let m = null; for (let i = 0; i < 6 && !(m = dump()?.find((x) => /^More options$/.test(label(x)))); i++) await sleep(1500);
+    if (!m) { S('pull-player-no-more'); throw new Error("no More options in Now Playing"); }
+    await sheet('player-more', async () => tapNode(m));
   }
   // 3r9: the lists Android Auto asks for, through the app's own probe (there is no car here): each list's time, and taps while the lists change
   if (PARTS.includes('car')) {

@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, drag, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -114,7 +114,9 @@ async function main() {
 
   // 3. scroll
   const firstBefore = (dump() ?? []).filter((x) => /^Song \d+$/.test(label(x))).map(label)[0];
-  sh('i=0; while [ $i -lt 12 ]; do cmd input swipe 500 1900 500 600 100; i=$((i+1)); done', { timeout: 90000 });
+  // (24 Dec: these were swipes of 100 ms. On a slow emulator such a swipe is over before it sent one move, so the app gets a press and a let-go: a
+  // tap. A song then played already, and the walk's own tap on that row paused it. drag sends its moves one by one, however slow the machine is.)
+  for (let i = 0; i < 8; i++) drag(500, 1800, 500, 600, 5);
   await sleep(1500);
   const firstAfter = (dump() ?? []).filter((x) => /^Song \d+$/.test(label(x))).map(label)[0];
   check('scrolling moves the list', firstBefore && firstAfter && firstBefore !== firstAfter, `${firstBefore} -> ${firstAfter}`);
@@ -122,10 +124,16 @@ async function main() {
   const stScroll = await stats();
 
   // 4. play
+  const early = mediaSession();
+  check('scrolling starts no song', early.state !== 3 && !/^Song \d+/.test(titleOf(early.description) ?? ''), `state ${early.state}, ${titleOf(early.description)}`);
   const m = await playFirstVisible();
   // (24 Dec: once it stood paused a second in and nothing told why: who took the sound, which player events came, which keys were sent)
-  const paused = m.state === 3 ? '' : ' | ' + (sh("dumpsys audio | grep -E 'requestAudioFocus|abandonAudioFocus|dispatching|focus loss|NOISY' | tail -8; dumpsys media_session | grep -E 'state=PlaybackState|Media button session|KeyEvent' | tail -6", { quiet: true }) || '').replace(/\s+/g, ' ').slice(0, 1800);
-  check('a song plays (media session PLAYING)', m.state === 3, titleOf(m.description) + paused);
+  if (m.state !== 3) {
+    const q = { quiet: true, timeout: 40000 }, part = (name, cmd) => `== ${name}\n${sh(cmd, q) || ''}\n`;
+    fs.writeFileSync(path.join(SHOTS, 'why-paused.txt'), part('session', "dumpsys media_session | grep -A28 'package=app.flacie' | head -60") + part('audio', "dumpsys audio | grep -iE 'focus|noisy|piid|event:|muted' | tail -60")
+      + part('broadcasts', "dumpsys activity broadcasts history | grep -E 'act=' | grep -iE 'noisy|headset|a2dp|audio' | head -20") + part('app', `logcat -d --pid=$(pidof ${PKG}) | grep -v FLACieGate | tail -250`));
+  }
+  check('a song plays (media session PLAYING)', m.state === 3, `${titleOf(m.description)}, state ${m.state} at ${m.position} ms${m.state === 3 ? '' : ' (why-paused.txt)'}`);
   shot(S('04-playing'));
 
   if (runs('skips')) {
@@ -183,7 +191,7 @@ async function main() {
   // 7. Settings > Storage
   await openSettings(); await sleep(2000);
   // Settings keeps its place in the page, so it can open below Storage (new PC, 1 Dec: the search only scrolled down and never found it): to the top first
-  for (let i = 0; i < 8; i++) { sh('cmd input swipe 500 700 500 1900 150'); await sleep(250); }
+  for (let i = 0; i < 8; i++) { drag(500, 700, 500, 1900, 5); await sleep(250); }
   await sleep(600);
   let cacheLine = null;
   for (let i = 0; i < 25 && !cacheLine; i++) {

@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, label, tapNode, shot, key, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, drag, label, tapNode, shot, key, mediaSession } from './adbui.mjs';
 import { PKG, seedProfile, signIn, dismissGuide } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -71,7 +71,7 @@ if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNo
 { u = await look(); const r = by(u, 'Random picks'), p = r && u.find((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy); if (p) { tapNode(p); await sleep(3000); const name = p.desc.replace(/^[^:]+: /, '').split(',')[0]; const n = big(await look()); pic('picked'); check('a pick from the row is on the big cover', (n?.desc || '').includes(name), `${p.desc} -> ${n?.desc}`); } else check('a pick from the row is on the big cover', false, 'no pick seen'); }
 
 for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720x1280', 360, 1, '320-wide'], ['1080x2400', 420, 1.5, 'big-text'], ['1812x2176', 420, 1, 'unfolded']]) {
-  sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) sh('input swipe 300 500 300 1100 150'); await sleep(1500);
+  sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);
   const v = await look(), b = big(v), W = Number(size.split('x')[0]), d = dens / 160; pic(name); const l = by(v, 'Its songs'), s = by(v, 'Shuffle');
   check(`${name}: whole, nothing touching`, !!b && !!l && !!s && [l, s, ...ring(v, b)].every((x) => gap(b, x) >= 7 * d && x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= W), b ? `${[l, s, ...ring(v, b)].map((x) => x ? Math.round(gap(b, x) / d) : '?').join(', ')} dp` : 'no big cover');
   { const dj = by(v, 'Ask the DJ how'), on = dj && [l, s].filter((x) => x && Math.abs(x.cx - dj.cx) < (x.w + dj.w) / 2 && Math.abs(x.cy - dj.cy) < (x.h + dj.h) / 2); check(`${name}: the DJ button lies on neither the list nor Shuffle`, !dj || !on.length, dj ? `DJ at ${dj.cx},${dj.cy}, Shuffle at ${s?.cx},${s?.cy}` : 'no DJ button'); }

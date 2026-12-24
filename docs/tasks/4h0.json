@@ -1,0 +1,64 @@
+{
+ "parts": [
+  {
+   "name": "Review: only the newest picture of a page, whatever its name or size is called; an answered change leaves",
+   "web": "hub/test/newest.test.mjs: 40 random orders of names, sizes and accounts, an old picture never shows; an answered change leaves the line; seen at 390 and 1440",
+   "phone": "hub/test/newest.test.mjs: 40 random orders of names, sizes and accounts, an old picture never shows; an answered change leaves the line; seen at 390 and 1440"
+  },
+  {
+   "name": "Picks: a new round replaces the older one by itself, a built one leaves",
+   "web": "hub/test/newest.test.mjs: library-2 takes library's place, the old one is refused; built ones leave; seen at 390 and 1440",
+   "phone": "hub/test/newest.test.mjs: library-2 takes library's place, the old one is refused; built ones leave; seen at 390 and 1440"
+  },
+  {
+   "name": "Mockups: only the newest round; the ones of an answered question leave",
+   "web": "hub/test/newest.test.mjs, the whole way through the server; with the real mockups at 390 and 1440",
+   "phone": "hub/test/newest.test.mjs, the whole way through the server; with the real mockups at 390 and 1440"
+  },
+  {
+   "name": "Each picture and mockup says which version it is and when it was made",
+   "web": "hub/test/newest.test.mjs: time and version travel inside the picture; Review and Mockups seen at 320, 390 and 1440",
+   "phone": "hub/test/newest.test.mjs: time and version travel inside the picture; Review and Mockups seen at 320, 390 and 1440"
+  },
+  {
+   "name": "A page changed since its picture says so and its chat is asked for a new one, once",
+   "web": "hub/test/newest.test.mjs: said, asked once, asked again only for a newer picture; the note seen at 320, 390 and 1440",
+   "phone": "hub/test/newest.test.mjs: said, asked once, asked again only for a newer picture; the note seen at 320, 390 and 1440"
+  },
+  {
+   "name": "A test proves an old one never shows",
+   "web": "hub/test/newest.test.mjs: an old picture of a page never shows, plus the test through the server",
+   "phone": "hub/test/newest.test.mjs: an old picture of a page never shows, plus the test through the server"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "hub/test/newest.test.mjs: broken and missing stamps, no page list, a made-up page name; the empty Review says so",
+   "phone": "hub/test/newest.test.mjs: broken and missing stamps, no page list, a made-up page name; the empty Review says so"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "seen at 320x640, 390x844 and 1440x900 with the page check for sideways scrolling: none",
+   "phone": "seen at 320x640, 390x844 and 1440x900 with the page check for sideways scrolling: none"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "the page list is read on the PC with the list, 1.6 s on this one, never by the page; the Hub only compares a few hundred lines",
+   "phone": "the page list is read on the PC with the list, 1.6 s on this one, never by the page; the Hub only compares a few hundred lines"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

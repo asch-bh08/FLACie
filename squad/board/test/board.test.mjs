@@ -45,7 +45,9 @@ subprocess.run(["git", "-C", r"C:\\FLACie", "push", "-q"], check=False)
 function handoff(dir, repo) {
   fs.mkdirSync(dir); const real = 'C:/FLACie-handoff', has = fs.existsSync(`${real}/log-ask.py`);
   const src = { 'log-ask.py': has ? fs.readFileSync(`${real}/log-ask.py`, 'utf8') : LOG, 'close-ask.py': has ? fs.readFileSync(`${real}/close-ask.py`, 'utf8') : CLOSE, 'board.py': fs.readFileSync(path.join(tools, 'board.py'), 'utf8') };
-  for (const [f, s] of Object.entries(src)) fs.writeFileSync(path.join(dir, f), s.replaceAll('C:/FLACie-handoff', dir.replaceAll('\\', '/')).replaceAll('C:\\FLACie', repo));
+  for (const [f, s] of Object.entries(src)) fs.writeFileSync(path.join(dir, f), s.replaceAll('C:/FLACie-handoff', dir.replaceAll('\\', '/')).replaceAll('C:\\FLACie', repo)
+    // (a backslash is no folder on Linux: seven of these tests could never pass on the NUC, 24 Dec)
+    .replaceAll(`${repo}\\docs\\`, path.sep === '/' ? `${repo}/docs/` : `${repo}\\docs\\`));
   fs.writeFileSync(path.join(dir, 'board-groups.py'), 'G = {"now": "1. Finishing now", "look": "2. Look"}\nA = {"3x1": ("now", "First thing"), "3x2": ("now", "Second thing"), "3x5": ("look", "Pretty")}\n');
 }
 const clone = (n) => { git(T, 'clone', '-q', '-b', BR, p('origin.git'), p(n)); git(p(n), 'config', 'user.name', 't'); git(p(n), 'config', 'user.email', 't@localhost'); };
@@ -93,7 +95,7 @@ test('edit changes the plain name only', async () => {
   assert.match(show('docs/BOARD.md'), /Better \[name\], really \(started\) {2}\[3x2,/); assert.match(show('docs/QUEUE-OPEN.md'), /"teh second"\. So: Two/);
   const b = JSON.parse((await node('board-read.mjs', [], { env: env1 })).out);
   assert.deepEqual([b.open, b.done], [5, 1]);
-  assert.deepEqual(b.groups.find((g) => g.name === 'Finishing now').items[0], { id: '3x2', name: 'Better [name], really', when: '21 Dec ~09:02', started: true });
+  assert.deepEqual(b.groups.find((g) => g.name === 'Finishing now').items[0], { id: '3x2', name: 'Better [name], really', when: '21 Dec ~09:02', started: true, far: 0 }); // far since 4h2: no checklist, so 0
 });
 test('reorder within a group only', async () => {
   const ids = () => [...show('docs/BOARD.md').matchAll(/\[(3x[12]),/g)].map((m) => m[1]);
@@ -191,4 +193,15 @@ test('a part says how far it is: finished asks whole, a half done one for half, 
   const groups = [{ name: 'New, not sorted yet' }, { name: 'What you see: the look, page by page' }, { name: 'Hub and the three accounts' }];
   const did = doneIn(groups, ['- [x] **3r8** [DONE: live] x', '- [x] **3y4** [DONE: live] x', '- [x] **4z9** [DONE: live] x', '- [x] **1z9** [DONE: live] old', '- [x] **3q3** [DONE: decision] x']);
   assert.deepEqual([...did].sort(), [['Hub and the three accounts', 1], ['New, not sorted yet', 1], ['What you see: the look, page by page', 1]]);
+});
+
+test('each open ask comes with its checklist and its percent, a guide with none (4h2)', async () => {
+  const { readBoard } = await import('../board-read.mjs'), repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tasks-')); fs.mkdirSync(path.join(repo, 'docs/tasks'), { recursive: true });
+  try {
+    const put = (f, t) => fs.writeFileSync(path.join(repo, 'docs', f), t);
+    put('BOARD.md', '## 1. Look (3)\n1. Half done (started)  [4h2, today]\n2. Not begun  [4h3, today]\n3. A guide  [3s3, today]\n'); put('QUEUE-OPEN.md', '- [~] **4h2** x\n- [ ] **4h3** x\n- [ ] **3s3** x\n'); put('QUEUE-DONE.md', '');
+    put('tasks/4h2.json', JSON.stringify({ parts: [{ name: 'Look', web: 'seen', phone: 'seen' }, { name: 'Offline', web: null, phone: null }] }));
+    const [half, none, guide] = readBoard(repo).groups[0].items;
+    assert.equal(half.far, 50); assert.deepEqual(half.list, [['Look', 1, 1], ['Offline', 0, 0]]); assert.equal(none.far, 0); assert.equal(none.list, undefined); assert.ok(!('far' in guide));
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); }
 });

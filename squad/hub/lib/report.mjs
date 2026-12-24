@@ -10,6 +10,18 @@ const DAY = 86400_000, KEEP = 14 * DAY, MOST = 300, BYTES = 150 << 20;
 const NOTED = ['done', 'dropped', 'problem', 'handover', 'watchdog', 'state', 'event'];
 const RELEASE = /\bb\d{2,4}(?:\.\d{1,4})?\b/gi;
 
+/** What change.mjs wrote into the picture (4h0): when it was taken and of which version, and its size. {} when there is nothing. */
+export function stampOf(img, now = Date.now()) {
+  const out = {};
+  for (let i = 2; i + 9 < img.length && img[0] === 0xff && img[1] === 0xd8 && img[i] === 0xff;) {
+    const kind = img[i + 1], n = img.readUInt16BE(i + 2); if (n < 2 || kind === 0xda) break;
+    if (kind >= 0xc0 && kind <= 0xc3) { const h = img.readUInt16BE(i + 5), w = img.readUInt16BE(i + 7); out.wide = w >= 1000 ? 'pc' : h > w ? 'phone' : null; }
+    if (kind === 0xfe && img.toString('latin1', i + 4, i + 11) === 'flacie:') try { const s = JSON.parse(img.toString('utf8', i + 11, i + 2 + n)); if (Number.isInteger(s.at) && s.at > now - 90 * DAY && s.at <= now + 60_000) out.taken = Math.min(s.at, now); if (typeof s.v === 'string' && /^[\w. ()-]{1,40}$/.test(s.v)) out.v = s.v; } catch { /* not ours */ }
+    i += 2 + n;
+  }
+  return out;
+}
+
 export class Report {
   constructor({ squad, dataDir, now = Date.now }) {
     Object.assign(this, { squad, now, dir: path.join(dataDir, 'changes') }); fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
@@ -21,7 +33,7 @@ export class Report {
     if (!/^[0-9][a-z][0-9][a-z]?$/.test(item ?? '') || !['web', 'phone'].includes(kind) || !/^[a-z0-9-]{1,40}$/.test(name ?? '') || !['before', 'after'].includes(side)) throw new Refused('Not a picture of a change.');
     const id = randomUUID(), same = (p) => p.item === item && p.kind === kind && p.name === name && p.side === side && p.account === account;
     writeAtomic(path.join(this.dir, id), img); const old = this.d.pics.filter(same);
-    this.d.pics = this.d.pics.filter((p) => !same(p)); this.d.pics.push({ id, at: this.now(), account, item, kind, name, side, type, size: img.length });
+    this.d.pics = this.d.pics.filter((p) => !same(p)); this.d.pics.push({ id, at: this.now(), account, item, kind, name, side, type, size: img.length, ...stampOf(img, this.now()) });
     for (let all = this.d.pics.reduce((s, p) => s + p.size, 0); this.d.pics.length > MOST || all > BYTES;) { const p = this.d.pics.shift(); all -= p.size; old.push(p); }
     for (const p of old) this.#rm(p); this.#changed();
   }

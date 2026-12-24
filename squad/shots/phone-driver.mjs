@@ -310,7 +310,8 @@ const go = {
         // on its side the header is a column beside the songs with buttons of its own: there Play is whole on the first screen (under a cover of nearly the full height it was below it, 23 Dec)
         if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen');
           // ...and so is Shuffle: the page's own buttons went half under the playing bar on a phone on its side (24 Dec)
-          const s = small.find((x) => /^Shuffle$/.test(label(x))); check(`${page}, ${what}: Shuffle is whole above the playing bar`, !!s && dp(s.h) >= 40, s ? `${dp(s.w)}x${dp(s.h)} dp at ${dp(s.y1)} of ${dp(h)}` : 'no Shuffle on the screen'); }
+          const s = small.find((x) => /^Shuffle$/.test(label(x))); check(`${page}, ${what}: Shuffle is whole above the playing bar`, !!s && dp(s.h) >= 40, s ? `${dp(s.w)}x${dp(s.h)} dp at ${dp(s.y1)} of ${dp(h)}` : 'no Shuffle on the screen');
+          if (page === 'album') check(`${page}, ${what}: Share and Keep offline are there too`, small.some((x) => /^Share$/.test(label(x))) && u.some((x) => /offline|on this phone|Keep/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 30).join(' | ').slice(0, 300)); }
         else {
           const says = `${play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${dp(play.x1)},${dp(play.y1)}` : 'no Play'}, small ${small.map((x) => `${dp(x.w)} at ${dp(x.x1)},${dp(x.y1)}`).join('; ')}`;
           // 4e9: Play is round on the corner of the cover, left of the name, and clear of the first song

@@ -103,6 +103,21 @@ public class LiveEarTests
         var after = (DateTime.UtcNow - opened!.Value).TotalSeconds; stop.Cancel(); try { await run; } catch (OperationCanceledException) { }
         Assert.True(tape.Secs > 20 && after < 4, $"sound again {after:0.0} s after the station answered");
     }
+    // away for longer than the old sound a station hands over: the place it stopped at can't be in it, and looking for it was a second and a half of silence more (24 Dec, 2c9)
+    [Fact]
+    public async Task A_station_away_for_long_is_heard_as_soon_as_it_sends()
+    {
+        var all = new byte[90_000]; new Random(5).NextBytes(all);
+        var tape = new LiveTape(1000, "audio/mpeg", _ => ""); using var stop = new CancellationTokenSource(); DateTime? opened = null;
+        var run = LiveFeed.RunAsync(tape, new(new Source(all, 20_000), "audio/mpeg", 0, new MemoryStream()), async ct =>
+        {
+            await Task.Delay(700, ct); opened ??= DateTime.UtcNow;
+            return new(new Steady(all[40_000..], 10_000), "audio/mpeg", 0, new MemoryStream());
+        }, (_, _) => { }, null, stop.Token, TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(1));
+        for (var i = 0; i < 300 && tape.Secs <= 20; i++) await Task.Delay(20);
+        var after = (DateTime.UtcNow - opened!.Value).TotalSeconds; stop.Cancel(); try { await run; } catch (OperationCanceledException) { }
+        Assert.True(tape.Secs > 20 && after < 1.2, $"sound again {after:0.0} s after the station answered");
+    }
     [Fact]
     public async Task A_station_that_freezes_is_taken_up_again_at_the_very_place()
     {

@@ -1,6 +1,7 @@
 // Picks: big, clear choices with the live mockup inside. One tap picks; notes save themselves and show on every device.
 import { $, EASE, ago, btn, calm, el, icon, iconBtn, text, title } from './ui.js';
 import { thumb, viewer } from './views.js';
+import { openPicks } from './links.js';
 
 const PLACES = ['Home', 'Now Playing', 'Search', 'Library', 'Playlists', 'Radio', 'The DJ', 'Settings', 'The phone app', 'The Hub'];
 const label = (p, c) => (c === 'none' ? 'None of these' : c === 'mix' ? 'A mix' : `${c}. ${p.options.find((o) => o.key === c)?.name ?? ''}`);
@@ -103,7 +104,7 @@ export function picks({ api, act, toast, covered }) {
   for (const b of document.querySelectorAll('[data-change]')) b.addEventListener('click', () => change());
   return {
     show(on) { shown = on; if (on) show(); }, change, waiting, badge() { if (list) badge(); },
-    take(v) { list = v; for (const p of list) for (const o of p.options) o.part ??= ''; badge(); show(); },
+    take(v) { list = openPicks(v); for (const p of list) for (const o of p.options) o.part ??= ''; badge(); show(); },
     clear() { list = null; typed.clear(); for (const c of cards.values()) c.root.remove(); cards.clear(); for (const b of document.querySelectorAll('.badge:not(.rvb)')) b.hidden = true; $('#yours').hidden = true; },
   };
 }

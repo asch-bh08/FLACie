@@ -1221,16 +1221,17 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     val homeRev = LocalLibRev.current
     val historyRev = app.userData.rev
     // (off the main thread: the ranking reads the whole library, as the web's HomeBuilder.TopArtists does)
-    val reps by androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeRev, historyRev) {
+    // (these lists by their value, not "by": a row that asked the newest list for a tile of the one before stopped the app, 24 Dec; FitLintTest keeps it)
+    val reps = androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeRev, historyRev) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }
-    }
+    }.value
     // a few covers from each mood's own songs, for its card
     // (off the main thread: a mood's songs come from the whole library, and doing that on the main thread froze Home once already)
     // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
     // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
-    val forYou by androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
+    val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.Recommender.mixes(lib, app.userData) } catch (_: Exception) { emptyList() } }
-    }
+    }.value
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
     }
@@ -2737,6 +2738,8 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
 
 /** The detail pages whose quiet actions are a row of kit slots (design I). */
 private val SLOT_ROW_KINDS = setOf("Album", "Artist", "Genre")
+/** Whether a page's label is of this kind: an album with a year is "Album · 1980", and beside its songs it had lost Share, Keep offline and the way to its artist (24 Dec). */
+internal fun isKind(label: String, kind: String) = label == kind || label.startsWith("$kind ·")
 
 @Composable
 private fun DetailHeader(art: String?, title: String, line1: String, line2: String, tracks: List<Track>, nav: PlayerNav, playlistId: String? = null, kind: String = "", djKey: String? = null, since: Long = 0L) {
@@ -2767,7 +2770,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         val words = @Composable { m: Modifier -> Column(m.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, big).let { if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) minOf(it, 26f) else it }, maxLines = 3)
             // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
-            val artistName = remember(tracks, kind) { if (kind == "Album") tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
+            val artistName = remember(tracks, kind) { if (isKind(kind, "Album")) tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
             if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
             KindFacts(kind, line2, Modifier.padding(top = 2.dp), size = 13f, upper = false, maxLines = 2)
@@ -2775,13 +2778,16 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // on a phone on its side the name stands beside the cover, as on the upright page: under it the buttons went half under the playing bar (24 Dec, 4e9)
         if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { picture(); words(Modifier.weight(1f)) }
         else { picture(); words(Modifier) }
+        // (a phone on its side has no room for a row more: Keep offline stands beside them)
+        val keepHere = isKind(kind, "Album") && DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
         // Shuffle and Share as quiet icons under the name (4e9); Shuffle is shuffled, whatever the shuffle switch was
         if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4).offset(x = (-13).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             BoxButton(Glyph.SHUFFLE, "Shuffle", { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
-            if (kind in SLOT_ROW_KINDS) BoxButton(Glyph.SHARE, "Share", { shareSongs(app, "playlist", title, tracks) })
+            if (SLOT_ROW_KINDS.any { isKind(kind, it) }) BoxButton(Glyph.SHARE, "Share", { shareSongs(app, "playlist", title, tracks) })
+            if (keepHere) KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f))
         }
         // what is not obvious keeps its words, on its own row (an album's Keep offline)
-        if (tracks.isNotEmpty() && kind == "Album") Row(Modifier.fillMaxWidth().entranceRise(since, 5)) { KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f)) }
+        if (tracks.isNotEmpty() && isKind(kind, "Album") && !keepHere) Row(Modifier.fillMaxWidth().entranceRise(since, 5)) { KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f)) }
     } else {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(art, Modifier.size(104.dp).albumHeaderCover(art, nav), corner = 12.dp)
@@ -2799,7 +2805,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
     }
     }
     // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date
-    if ((kind == "Album" && !LocalStyle.current.modern || kind == "Playlist") && tracks.isNotEmpty()) KeepOfflineChip(tracks, nav, if (kind == "Playlist") (playlistId ?: "folder:$title") else null, title)
+    if ((isKind(kind, "Album") && !LocalStyle.current.modern || kind == "Playlist") && tracks.isNotEmpty()) KeepOfflineChip(tracks, nav, if (kind == "Playlist") (playlistId ?: "folder:$title") else null, title)
     // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
     if (kind == "Liked songs" && tracks.isNotEmpty()) {
         val app = LocalApp.current
@@ -3545,12 +3551,13 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 if (only == "" && stationHits.isNotEmpty()) {
                     item(key = "stations-h") { SectionHeader("Radio stations") }
                     item(key = "stations") {
+                        val hits = stationHits   // (one list for the count and the cards: FitLintTest)
                         SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(stationHits.size, key = { "st-" + stationHits[it].id }) { i ->
-                                PopularStationCard(stationHits[i], snap, Modifier.width(140.dp)) {
+                            items(hits.size, key = { "st-" + hits[it].id }) { i ->
+                                PopularStationCard(hits[i], snap, Modifier.width(140.dp)) {
                                     searchFocus.clearFocus()
                                     val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
-                                    app.player.play(stationHits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "DAB radio")
+                                    app.player.play(hits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "DAB radio")
                                 }
                             }
                         }

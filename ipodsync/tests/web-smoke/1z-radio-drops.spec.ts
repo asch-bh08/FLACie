@@ -8,6 +8,8 @@ import { Station, Line, freePort, sl } from '../../tools/loadtest/radio-lab.mjs'
 // It runs a FLACie of its own (it is killed here) behind a line of its own (it is cut here), on the lane's mock library.
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, PUB = path.join(__dirname, '.pub-smoke');
 test.use({ trace: 'off', screenshot: 'off' });
+// (each lane has a station, a line, a FLACie and a browser of its own, so the cases run side by side: one after another they were a quarter of an hour)
+test.describe.configure({ mode: 'parallel' });
 let station: any, line: any, browser: Browser, page: Page, web: ChildProcess | null = null, webPort = 0, data = '', said: string[] = [];
 const up = async (u: string) => { for (let i = 0; i < 300; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sl(200); } throw new Error('did not start: ' + u); };
 async function startWeb() {

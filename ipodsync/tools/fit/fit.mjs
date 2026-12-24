@@ -255,6 +255,8 @@ async function go({ page }, route) {
 }
 function routeOf(win, p) { return p.route === ':album' ? win.album : p.route === ':playlist' ? playlistHref : p.route === ':playlist-edit' ? playlistHref + '/edit' : p.route; }
 async function tuck({ page }) { await page.locator('.player .bar-tuck-key').first().focus(); await page.keyboard.press('Enter'); await page.locator('.top-chip').first().waitFor({ timeout: 5000 }); await page.evaluate(() => document.activeElement?.blur()); }
+/** A page named as having no player bar really shows none: with one, its other states have to be looked at too. */
+async function noBar({ page }) { if (await page.locator('.player .bar-tuck-key').first().isVisible()) throw new Error('has a player bar, but pages.mjs says it has none'); }
 async function untuck({ page }) { await page.evaluate(() => window.flacie?.untuck?.()); await page.waitForFunction(() => !!document.querySelector('.player:not(.docked)'), null, { timeout: 5000 }); }
 async function openNp({ page }) {
   await page.evaluate(() => document.querySelector('.player .bar-song')?.click());
@@ -309,7 +311,7 @@ async function sweepSize(win, [size, w, h], found, shots) {
     if (!route) { say(p.id, '-', [['broke', 'no link to open it from']]); continue; }
     try {
       await go(win, route);
-      await look(p.id, '1-bar');
+      await look(p.id, '1-bar'); if (p.noBar) { await noBar(win); continue; }
       await tuck(win); await look(p.id, '2-chip');
       await untuck(win); await look(p.id, '3-bar-again');
     } catch (e) { say(p.id, '-', [['broke', String(e.message || e).split('\n')[0].slice(0, 140)]]); await page.evaluate(() => window.flacie?.untuck?.()).catch(() => { }); }
@@ -347,7 +349,7 @@ async function sweepEvery(win, { pages: ps, height: [hn, h] }, found) {
   const p = ps[0], route = routeOf(win, p);
   if (!route) return;
   await go(win, route);
-  await widths(p.id, '1-bar');
+  await widths(p.id, '1-bar'); if (p.noBar) return noBar(win);
   await tuck(win); await widths(p.id, '2-chip');
   await untuck(win); await widths(p.id, '3-bar-again');
 }

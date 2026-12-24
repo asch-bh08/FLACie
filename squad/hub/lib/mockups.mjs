@@ -27,7 +27,7 @@ export class Mockups {
       room -= size; seen.add(f.path);
       const id = randomUUID();
       fs.writeFileSync(path.join(this.dir, `${id}.html`), f.html, { mode: 0o600 });
-      files.push({ id, path: f.path, title: line(f.title, 160) || f.path.split('/').pop() });
+      files.push({ id, path: f.path, title: line(f.title, 160) || f.path.split('/').pop(), made: Number.isInteger(f.at) && f.at > 0 && f.at <= at ? f.at : null });
     }
     this.d = { at, left, files };
     writeAtomic(path.join(this.dir, 'index.json'), JSON.stringify(this.d));

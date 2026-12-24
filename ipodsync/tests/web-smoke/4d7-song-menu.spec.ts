@@ -20,7 +20,8 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     for (const name of SHORT) await expect(m.getByRole('menuitem', { name, exact: name === 'Share' })).toBeVisible();
     expect(await root.locator('> [role=menuitem]').count()).toBe(6);   // five rows and More, under the two big ones
     // the pointer off the rows first: the one under a mouse grows a few pixels (moves.js), and a phone has no mouse
-    const still = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(700); };
+    // (and until nothing in it moves any more: after a fixed 700 ms a busy machine was still 1 px away from the menu's place, 24 Dec)
+    const still = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(700); await expect.poll(() => m.first().evaluate((e) => [e, ...e.querySelectorAll('*')].flatMap((x) => x.getAnimations()).filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity).length)).toBe(0); };
     await still();
     // 4h8: Play next and Add to queue are big, side by side, over the rows, their words whole
     const big = await root.locator('.sm-two [role=menuitem]').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width), cut: e.scrollWidth > e.clientWidth }; }));

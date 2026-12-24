@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import com.ipodemu.player.BareScreen
 import com.ipodemu.App
 import com.ipodemu.ui.MainActivity
 import org.junit.Assert.assertTrue
@@ -20,6 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SignInAloneTest {
+    @get:Rule val screen = BareScreen()
     @get:Rule val rule = createEmptyComposeRule()
 
     @Test fun onlyTheSignInScreenIsThereUntilSomeoneIsIn() {

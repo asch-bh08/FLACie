@@ -4581,14 +4581,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   let at = null;
   const go = () => {
     const first = document.querySelector(".sr-best[data-tint]"); if (!first) return;
-    first.addEventListener("animationstart", (e) => { if (e.target === first && e.animationName === "sr-tint-in") at = document.timeline.currentTime; });
+    first.addEventListener("animationstart", (e) => { if (e.target === first && e.animationName === "sr-tint-in") at = first.getAnimations().find((a) => a.animationName === "sr-tint-in")?.startTime ?? document.timeline.currentTime; });   // (its own start: this word of it comes a frame or more later, and the copy stepped back by that much)
     const watch = new MutationObserver(() => {
       if (first.isConnected) return;
       const next = document.querySelector(".sr-best[data-tint]"); if (!next && !document.querySelector("main.content")) return;   // (still being put in)
       watch.disconnect();
       if (!next || !first.dataset.accent || next.dataset.tint !== first.dataset.tint) return;
       window.flacie.npAccent(next, next.dataset.tint);   // (known by now, so the card is in its colours before it is drawn)
-      for (const a of next.getAnimations()) if (at !== null && a.animationName === "sr-tint-in") a.currentTime = document.timeline.currentTime - at;
+      for (const a of next.getAnimations()) if (at !== null && a.animationName === "sr-tint-in") a.startTime = at;
     });
     watch.observe(document.body, { childList: true, subtree: true });
     setTimeout(() => watch.disconnect(), 15000);

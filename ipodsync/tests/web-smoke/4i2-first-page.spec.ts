@@ -22,8 +22,8 @@ test('4i2: the Top result is in its colours before the page is live, and does no
     };
     requestAnimationFrame(go);
   });
-  const song = await page.evaluate(async () => { const h = new DOMParser().parseFromString(await (await fetch('/songs')).text(), 'text/html'); return h.querySelector('.track .track-title, .track b, .track strong')?.textContent?.trim() ?? ''; });
-  await page.goto(`/search?q=${encodeURIComponent(song || 'song')}`);
+  // (a song by name: it was read from the server's drawing of Songs, whose rows are only put in by the live page, so it searched for a word nothing matches, 24 Dec)
+  await page.goto('/search?q=Velvet%209');
   await expect.poll(() => page.evaluate(() => (window as any).__cards.length), { message: 'the page is live: its card was put in anew' }).toBeGreaterThan(1);
   await expect.poll(() => page.evaluate(() => (window as any).__cards.at(-1).top)).toBe(1);
   const [first, next] = await page.evaluate(() => (window as any).__cards);

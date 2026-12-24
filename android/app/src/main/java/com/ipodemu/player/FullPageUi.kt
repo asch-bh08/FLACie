@@ -273,7 +273,7 @@ internal fun FullPageScaffold(
         val coverDp = heroDp + top   // the sticky bar comes in once the cover row has gone up under it
         val narrow = maxWidth.value <= 340f
         val column = maxWidth.value - 2 * FullPage.SIDE - heroDp - FullPage.PLAY_EDGE - FullPage.NAME_GAP
-        val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
+        val moreItems = actions.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more   // (all of them: once the bar is there the icons under the name are gone. Without the first three, Shuffle, Save offline and Edit were nowhere, 24 Dec, 4e9)
         val state = rememberLazyListState()
         // Liked songs: the first song's cover behind the top, its colour down the page (4e0, 4e1); its small buttons are every page's own, without a box (4h7)
         if (liked) PageCover(art, playFill) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }

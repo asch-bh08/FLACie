@@ -22,14 +22,14 @@ await fetch(`${MOCK}/__profile?name=fast`);
 if (DJ_PAGES.includes(PAGE)) await fetch(`${MOCK}/__dj?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
 const LIBRARY = ['library-page', 'library-long', 'library-speed'].includes(PAGE);
-if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || LIBRARY || PAGE === 'liked-page') {
+if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || PAGE === 'top-more' || LIBRARY || PAGE === 'liked-page') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
   // songs of just [k] albums, turn about, for the playlists whose covers are looked at (4a5)
   // (the made-up albums have only a few of these songs each: the fullest first, up to four from each)
   const byAlbum = Object.values(items.filter((x) => x.Album).reduce((m, x) => ((m[`${x.AlbumArtist} ${x.Album}`] ??= []).push(x), m), {})).sort((a, b) => b.length - a.length);
   const ofAlbums = (k) => byAlbum.slice(0, k).flatMap((a) => a.slice(0, 4)).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
-  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: LIBRARY || PAGE === 'liked-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-long' ? ['Songs For A Very Long Journey Through The Mountains At Night', 'Kitchen', 'Long runs'] : LIBRARY ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', /* (a name that rolls draws for ever: with it in sight "standing still" was never, 24 Dec) */ PAGE === 'library-speed' ? 'Mountains' : 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })).concat(PAGE === 'long-play' ? [['One record', 1], ['Two of a kind', 2], [LONG_LIST, 5]].map(([n, k], i) => ({ id: `albums${i}`, n, m: Date.now() - (i + 1) * 1000, jf: null, tracks: ofAlbums(k) })) : []) });
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: LIBRARY || PAGE === 'liked-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-long' ? ['Songs For A Very Long Journey Through The Mountains At Night', 'Kitchen', 'Long runs'] : LIBRARY ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', /* (a name that rolls draws for ever: with it in sight "standing still" was never, 24 Dec) */ PAGE === 'library-speed' ? 'Mountains' : 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })).concat(PAGE === 'top-more' ? [{ id: 'none', n: 'Nothing yet', m: Date.now() - 9000, jf: null, tracks: [] }] : []).concat(PAGE === 'long-play' ? [['One record', 1], ['Two of a kind', 2], [LONG_LIST, 5]].map(([n, k], i) => ({ id: `albums${i}`, n, m: Date.now() - (i + 1) * 1000, jf: null, tracks: ofAlbums(k) })) : []) });
 }
 requireEmulator(); await requireMock(MOCK);
 
@@ -286,6 +286,51 @@ const go = {
       if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
     }
     console.log(ok ? 'liked-page: all passed' : 'liked-page: FAILED'); process.exit(ok ? 0 : 1);
+  },
+  // what the page tops keep in More (4e9): every control the old top had, on the page and in the bar once it is scrolled; an empty playlist, a slow server and
+  // none at all; and how fast an album opens and a playlist scrolls. With --old both numbers come from one emulator; the old app stops after them.
+  'top-more': async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const { frames, touched, med } = clocks(), texts = () => (dump() || []).map(label).filter(Boolean), at = (re, u = dump() || []) => u.find((x) => re.test(label(x)) && x.w > 20);
+    const onPage = (t = 15000) => waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Shuffle$/.test(label(x)) && x.w > 20), t, 600);
+    const list = async (re) => { await library(); await tap(re, 300, 1e9, true); return onPage(); };
+    const leave = async () => { for (let i = 0; i < 5 && !(dump() || []).some((x) => /^(Library|Explore)$/.test(label(x)) && x.cy > 1800); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
+    // opening: from the touch to the first frame and to the last one, the first two rounds left out
+    await go.albums(); await sleep(4000); const tile = (await waitUi((n) => n.some((x) => /Album \d+/.test(label(x)) && x.cy > 600), 10000, 700))?.find((x) => /Album \d+/.test(label(x)) && x.cy > 600); if (!tile) fail('an album');
+    const first = [], still = [];
+    for (let i = 0; i < 9; i++) { sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(tile); await sleep(2200); const t = touched(), f = frames().filter((x) => x > t && x < t + 2000); if (i > 1 && f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } if (!i && !await onPage()) fail('the album page'); key('KEYCODE_BACK'); await sleep(1600); }
+    console.log(`MEASURE opening an album: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`); check('the opening was measured', first.length > 3);
+    if (!await list(/^Late night drive/)) fail('the playlist'); await sleep(2500); pic('phone');
+    const janky = [], p90 = [], count = [];
+    for (let k = 0; k < 5; k++) { sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); for (const [y1, y2] of [[1600, 700], [1600, 700], [700, 1600], [700, 1600]]) { sh(`input swipe 540 ${y1} 540 ${y2} 400`); await sleep(300); } await sleep(600); const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }), n = (re) => Number(re.exec(g)?.[1] ?? NaN); if (k) { count.push(n(/Total frames rendered: (\d+)/)); janky.push(n(/Janky frames: \d+ \(([\d.]+)%/)); p90.push(n(/90th percentile: (\d+)ms/)); } }
+    console.log(`MEASURE scrolling a playlist: janky ${med(janky)} % (${janky.join(', ')}), 90th ${med(p90)} ms (${p90.join(', ')}), frames ${count.join(', ')}`); check('the scrolling was measured', med(count) > 0);
+    { const p = at(/^Play$/), s = at(/^Shuffle$/); if (!p || !s || Math.abs(p.w - p.h) > 4 || p.y2 > s.y2 + 200) { console.log('the old top: only its numbers'); process.exit(ok ? 0 : 1); } }
+    // every row of the sheet, read down to its foot
+    const sheet = async () => { const all = new Set(); for (let i = 0; i < 4; i++) { const u = texts(), n = all.size; u.forEach((x) => all.add(x)); if (i && all.size === n) break; sh('input swipe 540 1900 540 1300 400'); await sleep(900); } return [...all]; };
+    const shut = async () => { for (let i = 0; i < 3 && (dump() || []).some((x) => /^(Play next|Add to queue)/.test(label(x))); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
+    const holds = (name, seen, want) => check(name, want.every((r) => seen.some((x) => r.test(x))), want.filter((r) => !seen.some((x) => r.test(x))).map((r) => `missing ${r}`).join(', ') || want.length + ' of ' + want.length);
+    const BOTH = [/^Play next/, /^Add to queue/, /^Start a radio/], KEEP = /^Save offline/, EDIT = /^Edit/;
+    const PAGES = [['playlist', async () => {}, [...BOTH, KEEP, EDIT]], ['album', async () => { await go.albums(); await tap(/Album \d+/, 600); await onPage(); }, [...BOTH, KEEP]], ['artist', async () => { await go.artists(); await tap(/Artist \d+/, 600); await onPage(); }, BOTH]];
+    for (const [page, open, want] of PAGES) {
+      await open(); await sleep(1500);
+      for (let i = 0; i < 3; i++) { sh('input swipe 540 900 540 1700 300'); await sleep(400); }
+      const m = at(/^More$/); if (!m) { check(`${page}: More is there`, false, texts().slice(0, 20).join(' | ')); await leave(); continue; }
+      tapNode(m); await sleep(1800); pic(`${page}-more`); holds(`${page}: More holds the rest`, await sheet(), want); await shut();
+      for (let i = 0; i < 3; i++) { sh('input swipe 540 1700 540 700 350'); await sleep(600); } await sleep(800); const u = dump() || [], bar = u.find((x) => /^More$/.test(label(x)) && x.cy < 420);
+      // an artist of a few songs is too short to scroll its cover away: its icons are still in sight then
+      if (!bar) { check(`${page}: scrolled, More is in the bar, or the icons still in sight`, page !== 'playlist' && u.some((x) => /^Shuffle$/.test(label(x)) && x.w > 20)); pic(`${page}-down`); await leave(); continue; }
+      pic(`${page}-down`); tapNode(bar); await sleep(1800); pic(`${page}-bar-more`); holds(`${page}: scrolled, the bar's More holds all of them, Shuffle and Share too`, await sheet(), [...want, /^Shuffle$/, /^Share$/]); await shut(); await leave();
+    }
+    // an empty playlist says what to do, with nothing to press that does nothing
+    await library(); await tap(/^Nothing yet/, 300, 1e9, true); const none = await waitUi((n) => n.some((x) => /^Nothing in this playlist yet/.test(label(x))), 12000, 700); pic('empty');
+    check('an empty playlist: its name and what to do are there', !!none && none.some((x) => /^Nothing yet$/.test(label(x))) && none.some((x) => /^Find songs to add$/.test(label(x))), texts().slice(0, 14).join(' | ')); await leave();
+    const whole = (u) => !!u && [/^Play$/, /^Shuffle$/, /^Share$/, /^More$/].every((r) => u.some((x) => r.test(label(x)) && x.w > 20));
+    await fetch(`${MOCK}/__profile?name=slow`); check('a slow server: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('slow'); await leave(); await fetch(`${MOCK}/__profile?name=fast`);
+    sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(3000);
+    try { check('no connection: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('offline'); tapNode(at(/^Play$/)); await sleep(4000); pic('offline-play'); console.log('no connection, Play pressed:', texts().slice(0, 30).join(' | ')); check('no connection: the page stands after Play', texts().includes('Shuffle')); }
+    finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
+    await sleep(6000); { const p = at(/^(Play|Pause)$/); if (p && label(p) === 'Play') tapNode(p); check('and once it is back the cover plays', !!await waitUi((n) => n.some((x) => /^Pause$/.test(label(x)) && x.cy < 1200), 25000, 900)); pic('back'); }
+    console.log(ok ? 'top-more: all passed' : 'top-more: FAILED'); process.exit(ok ? 0 : 1);
   },
   // the top of an album, an artist and a playlist. 4e9: the cover is Play; Shuffle, Share and More are icons under the name. 4a4, 4a5: where the
   // window is wide the header is bigger, the covers lie across the top, and the first song starts no lower (MEASURE lines, compared with a run before).

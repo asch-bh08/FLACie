@@ -1733,13 +1733,15 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                 val allSongs = remember(sort, libRev) { sortedSongs(lib, app.userData, sort) }
                 // Offline only: just the songs kept on this phone (they play without a connection)
                 var offlineOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-                val offlineRev = app.offline.rev
+                // (only while that filter is on: a download's progress moves this number many times a minute, and every move filtered the whole library again)
+                val offlineRev = if (offlineOnly) app.offline.rev else 0
                 var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
-                val songs = remember(allSongs, sourceFilter, offlineOnly, offlineRev, query) {
+                val finder = remember(allSongs, sourceFilter, offlineOnly, offlineRev) {
                     val bySource = sourceFilter?.let { f -> allSongs.filter { it.source == f } } ?: allSongs
                     val kept = if (offlineOnly) bySource.filter { app.offline.isDownloaded(it.path) } else bySource
-                    SongsFilter.match(kept, query)
+                    SongsFilter.Finder(kept)
                 }
+                val songs = remember(finder, query) { finder.match(query) }
                 // no letter rows between the songs (owner, 13 Dec, 1b7: "…"); the A-Z sort stays
                 SongList(songs, nav, snap, showArt = true, sections = 0,
                     header = {
@@ -1779,10 +1781,17 @@ private fun ShuffleHeader(tracks: List<Track>, nav: PlayerNav, sortLabel: String
 
 /** Songs' search box: every word must be in the title, artist or album, in any order, case ignored. Pure, unit-tested (SongsFilterTest). */
 object SongsFilter {
-    fun match(songs: List<Track>, query: String): List<Track> {
-        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (words.isEmpty()) return songs
-        return songs.filter { t -> val hay = (t.title + " " + t.artist + " " + t.album).lowercase(); words.all { it in hay } }
+    private val spaces = Regex("\\s+")
+    fun match(songs: List<Track>, query: String): List<Track> = Finder(songs).match(query)
+
+    /** One list, searched letter by letter: each song's text is made once, at the first letter, not again for every song at every letter. */
+    class Finder(private val songs: List<Track>) {
+        private val texts by lazy(LazyThreadSafetyMode.NONE) { songs.map { t -> (t.title + " " + t.artist + " " + t.album).lowercase() } }
+        fun match(query: String): List<Track> {
+            val words = query.trim().lowercase().split(spaces).filter { it.isNotEmpty() }
+            if (words.isEmpty()) return songs
+            return songs.filterIndexed { i, _ -> val text = texts[i]; words.all { it in text } }
+        }
     }
 }
 

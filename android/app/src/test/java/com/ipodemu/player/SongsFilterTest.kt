@@ -25,4 +25,10 @@ class SongsFilterTest {
         assertEquals(listOf("d", "c", "e", "a", "b", "none"), songsByArtist(l).map { it.title })
         assertEquals(l.sortedWith(compareBy({ com.ipodemu.library.sortKey(it.artist.ifEmpty { "~" }) }, { com.ipodemu.library.sortKey(it.album) }, { it.discNo }, { it.trackNo })), songsByArtist(l))
     }
+
+    @Test fun one_finder_answers_every_letter_as_a_fresh_search_does() {
+        val f = SongsFilter.Finder(songs)
+        for (q in listOf("", "p", "pr", "prodigy", "prodigy exp", "blitz", "zzz", "")) assertEquals(q, SongsFilter.match(songs, q), f.match(q))
+        assertEquals(listOf("Firestarter", "Charly"), f.match("prod").map { it.title })
+    }
 }

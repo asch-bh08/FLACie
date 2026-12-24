@@ -887,10 +887,10 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
     LaunchedEffect(Unit) { try { first.requestFocus() } catch (_: Exception) {} }
     // the scrim fades in and the sheet slides up; tapping outside slides it down again before it is removed
     val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
-    val scrim by androidx.compose.animation.core.animateFloatAsState(if (shown.targetState) 1f else 0f, androidx.compose.animation.core.tween(220), label = "scrim")
+    val scrim = androidx.compose.animation.core.animateFloatAsState(if (shown.targetState) 1f else 0f, androidx.compose.animation.core.tween(220), label = "scrim")
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun closeAnimated() { if (!shown.targetState) return; shown.targetState = false; scope.launch { kotlinx.coroutines.delay(230L); onDismiss() } }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000).copy(alpha = 0.6f * scrim)).pointerInput(Unit) { detectTapGestures { closeAnimated() } }) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * scrim.value)) }.pointerInput(Unit) { detectTapGestures { closeAnimated() } }) {
       androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().safeArea()) {
         androidx.compose.animation.AnimatedVisibility(
             shown, Modifier.align(Alignment.BottomCenter),

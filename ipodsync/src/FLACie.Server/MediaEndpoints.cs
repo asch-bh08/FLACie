@@ -434,6 +434,8 @@ public static class MediaEndpoints
             // a song downloaded from search: the cover it was found with, not the picture inside its file (the phone asks by the Jellyfin key; owner, 6 Nov)
             if (isJf && DownloadCovers.Current is { } dc && JellyfinSongOf(s, key) is { } song && dc.For(song) is { } chosenKey)
                 return Results.Redirect("/art/" + Uri.EscapeDataString(chosenKey) + ctx.Request.QueryString.Value);
+            // no song named at all: that is no cover, and nothing to ask Jellyfin (its answer to an address without an item is a page, which counts as "ask again")
+            if (isJf && key[2..].Split('~')[0].Length == 0) return Results.NotFound();
             var tagged = isJf && key.Contains('~');
             var external = Art.ExternalUrl(key);
             // a catalogue cover comes in two sizes too: 250 px for rows and cards, the big one only for the player

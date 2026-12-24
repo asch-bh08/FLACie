@@ -22,7 +22,8 @@ let failed = 0, passed = 0;
 const check = (name, ok, info = '') => { ok ? passed++ : failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const songs = (are) => fetch(`${MOCK}/__songs?are=${are}`), said = (n) => (n ?? []).map(label).filter(Boolean).slice(0, 10).join(' | ');
 const LOADING = /^Loading your music/, SLOW = /^Jellyfin is taking a long time to answer/, waits = (n) => n.some((x) => LOADING.test(label(x)) || SLOW.test(label(x)));
-const there = (n) => !waits(n) && n.some((x) => /^(Quick picks|Song \d+.*|Album \d+.*)$/.test(label(x)));
+// (the big cover says "Play Song 12", and Mixes for you is made of the library's own songs only: one swipe can go past the half circle, 24 Dec)
+const there = (n) => !waits(n) && n.some((x) => /^(Quick picks|(Play |Pause )?(Song|Album) \d+.*|Play Mixes for you)$/.test(label(x)));
 const words = (re, ms) => waitUi((n) => n.some((x) => re.test(label(x))), ms, 700);
 
 for (const are of ['held', 'failing']) {

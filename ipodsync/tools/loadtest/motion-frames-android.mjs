@@ -1,6 +1,8 @@
 // Is the phone's motion as smooth and as quick as before (3f7, 3f5, 3f3, 3e8)? Two or more builds in turn on one emulator, the same steps for each:
 // a song's menu and the account opened, the Songs list flung, the bar carried, the chip pulled, all with a song playing. Numbers from Android's own frame clock
 // (gfxinfo framestats), so what adb takes does not count. GitHub's emulators draw in software: only a PC's say anything about lag.
+//   on GitHub, the newest beta beside this branch, each order on an emulator of its own (the app thread's numbers compare there too):
+//   check.mjs --walk "motion-frames-android.mjs --rounds 1" "motion-frames-android.mjs --rounds 1 --first new"
 //   set MF_APKS=old.apk,new.apk (and MF_ROUNDS), then heavy.ps1 ... run-android.ps1 -Motion -Apk <old.apk> -Driver motion-frames-android.mjs
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -11,7 +13,7 @@ import { requireMock } from './require-mock.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : process.env['MF_' + k.toUpperCase()] ?? d; };
 const here = path.dirname(fileURLToPath(import.meta.url)), PKG = 'app.flacie', PORT = Number(arg('port', 8297)), SHOTS = arg('shots', '.');
-const APKS = String(process.env.MF_APKS ?? '').split(',').filter(Boolean), ROUNDS = Number(arg('rounds', 2)), OPENS = 9;
+const APKS = String(process.env.MF_APKS ?? '').split(',').filter(Boolean), ROUNDS = Number(arg('rounds', 2)), SWAP = arg('first', 'old') === 'new' ? 1 : 0, OPENS = 9;
 if (arg('adb')) setAdb(arg('adb')); requireEmulator();
 if (APKS.length < 2) { console.log('FAIL nothing to compare: set MF_APKS=old.apk,new.apk'); process.exit(2); }
 const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '2000', '--streamms', '1500'], { stdio: 'ignore', windowsHide: true });
@@ -53,7 +55,7 @@ async function openEach(name, what, btn, isOpen) {
   if (bad) throw new Error(`${what} did not open`);
 }
 
-for (let r = 0; r < ROUNDS; r++) for (const apk of (r % 2 ? [...APKS].reverse() : APKS)) {
+for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].reverse() : APKS)) {
   const name = path.basename(apk).replace(/\.apk$/, ''), t0 = Date.now();
   adb(['uninstall', PKG], { quiet: true }); adb(['install', '-r', apk], { timeout: 300000 });
   sh(`cmd package compile -m speed -f ${PKG}`, { quiet: true, timeout: 300000 });   // both builds compiled whole, so neither is measured half warm
@@ -86,4 +88,8 @@ for (const what of Object.keys(Object.values(all)[0])) for (const name of Object
   const f = all[name][what] ?? [], u = f.map((x) => x.ui), w = f.map((x) => x.whole), n = (v) => v.toFixed(1).padStart(5);
   console.log(`${what.padEnd(18)} ${name.padEnd(22)} ${String(f.length).padStart(5)} ${(100 * f.filter((x) => x.late).length / (f.length || 1)).toFixed(1).padStart(5)}%  ${n(q(u, .5))} /${n(q(u, .9))} /${n(q(u, .95))} /${n(Math.max(...u))}        ${n(q(w, .5))} /${n(q(w, .9))} /${n(q(w, .95))}`);
 }
+// (on GitHub the same, short, on the run's own page: a PC without gh can't read the log)
+if (process.env.GITHUB_ACTIONS) for (const what of Object.keys(Object.values(all)[0])) console.log(`::notice title=frames::${what}, app thread p50/p90/max, late: ` + Object.keys(all).map((name) => {
+  const f = all[name][what] ?? [], u = f.map((x) => x.ui); return `${name} ${q(u, .5).toFixed(1)}/${q(u, .9).toFixed(1)}/${Math.max(...u).toFixed(1)} ms ${Math.round(100 * f.filter((x) => x.late).length / (f.length || 1))}% of ${f.length}`;
+}).join(' | '));
 process.exit(0);

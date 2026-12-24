@@ -138,4 +138,5 @@ async function onThisPC() {
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
   }, 20 * 60000);
 }
+if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 10).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
 await cli(() => flag('here') ? onThisPC() : flag('walk') ? onEmulators() : onGitHub());

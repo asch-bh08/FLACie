@@ -449,7 +449,7 @@ const go = {
     // where the phone is now, in seconds: the session's last word plus the time since, by the phone's own clock
     const here = () => { const t = sh('dumpsys media_session; cat /proc/uptime', { quiet: true }), k = /package=app\.flacie[\s\S]{0,2500}/.exec(t)?.[0] ?? '', a = /state=(?:\w+\()?(\d+)[\s\S]{0,40}?position=(\d+)[\s\S]{0,200}?updated=(\d+)/.exec(k), up = Number(/([\d.]+) [\d.]+\s*$/.exec(t)?.[1]);
       return a && a[1] === '3' ? Number(a[2]) / 1000 + up - Number(a[3]) / 1000 : NaN; };
-    const press = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 500); if (!n) { pic('phone'); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.filter((y) => re.test(label(y))).pop()); };
+    const press = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 500); if (!n) { pic('phone'); const m = mediaSession(); console.log(`FAIL ${re} is not on the screen  (the phone ${m.state === 3 ? 'plays' : 'is silent'}: ${m.description}; the other: ${JSON.stringify(await other()).slice(0, 160)}; seen: ${(dump() || []).map(label).filter(Boolean).join(' | ').slice(0, 500)})`); fail(String(re)); } tapNode(n.filter((y) => re.test(label(y))).pop()); };
     const inLine = async (from) => { let off = NaN; const t0 = Date.now(); await until(() => !Number.isNaN(here())); await sleep(2500); off = here() - (from.at + (Date.now() - from.when) / 1000); return { off, took: Date.now() - t0 }; };
     // 1. it shows above the bar, and Play here
     await other('?play=song&at=60'); const strip = await waitUi((x) => x.some((y) => /^Listening on Chrome$/.test(label(y))), 60000, 800); check('the other device shows above the bar', !!strip); pic('phone'); pic('strip');
@@ -466,9 +466,12 @@ const go = {
     sh('input keyevent 127'); await sleep(1500); await other('?play=song&at=20'); await press(/^Pause Chrome$/);
     check('Pause on the strip turns into Play', !!await sees(/^Play on Chrome$/, 8000)); await sleep(5000); check('and stays so', !!await sees(/^Play on Chrome$/, 4000));
     // Home with the strip scrolls as well as without it: the middle frame of the same swipes, in the same run
-    const frames = async () => { await tap(/^Home$/, 1800); sh('dumpsys gfxinfo app.flacie reset', { quiet: true }); for (let i = 0; i < 4; i++) { sh('input swipe 540 1500 540 700 300'); sh('input swipe 540 700 540 1500 300'); } return Number(/50th percentile: (\d+)ms/.exec(sh('dumpsys gfxinfo app.flacie', { quiet: true }))?.[1]); };
-    await other('?play=song&at=20'); await sees(/^Pause Chrome$/); const withIt = await frames(); await other('?play=none'); await until(async () => !(dump() || []).some((y) => /^Listening on/.test(label(y)))); const without = await frames();
-    check('Home scrolls as fast with the strip', withIt > 0 && withIt <= without * 1.3 + 4, `${withIt} ms a frame with it, ${without} without`);
+    // (in turns, twice each and the better one counted: whichever came first was the slower one on GitHub's emulator, 450 against 300 ms)
+    const frames = async () => { sh('dumpsys gfxinfo app.flacie reset', { quiet: true }); for (let i = 0; i < 3; i++) { sh('input swipe 540 1500 540 700 300'); sh('input swipe 540 700 540 1500 300'); } return Number(/50th percentile: (\d+)ms/.exec(sh('dumpsys gfxinfo app.flacie', { quiet: true }))?.[1]); };
+    const strips = (yes) => waitUi((x) => x.length > 5 && x.some((y) => /^Listening on/.test(label(y))) === yes, 20000, 500); await tap(/^Home$/, 1800); const withIt = [], without = [];
+    for (let i = 0; i < 2; i++) { await other('?play=song&at=20'); await strips(true); withIt.push(await frames()); await other('?play=none'); await strips(false); without.push(await frames()); }
+    check('Home scrolls as fast with the strip', Math.min(...withIt) > 0 && Math.min(...withIt) <= Math.min(...without) * 1.3 + 4, `${withIt.join(' and ')} ms a frame with it, ${without.join(' and ')} without`);
+    check('and scrolling it started nothing', mediaSession().state !== 3, String(mediaSession().description));
     await other('?play=song&at=20&deaf=1'); await press(/^Pause Chrome$/); check('a device out of reach is said', !!await sees(/^Couldn't reach Chrome$/, 8000)); pic('out-of-reach');
     check('and the button is Pause again', !!await sees(/^Pause Chrome$/, 8000));
     await other('?play=song&at=20&silent=1'); check('without a word from the server the strip goes', await until(async () => { const u = dump(); return u?.length && !u.some((y) => /^Listening on/.test(label(y))); }, 55000)); pic('no-word');

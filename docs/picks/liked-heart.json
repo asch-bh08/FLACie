@@ -1,0 +1,39 @@
+{
+ "id": "liked-heart",
+ "item": "4i6",
+ "title": "Heart and Play on Liked songs",
+ "question": "The heart moves to the middle of the four covers. Where should Play go, and how should the heart look? Each picture shows a computer and a phone. Tap Play to try it.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Heart in the middle, Play beside it",
+   "what": "The heart sits where the four covers meet. On a computer Play comes first in the row of buttons. On a phone a small Play stays on the bottom right corner of the covers, well away from the heart.",
+   "mockup": "docs/mockups/liked-heart/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Nothing but the heart on the covers",
+   "what": "The same heart, but Play leaves the covers on the phone too. It stands first in the row under the name, so phone and computer work the same way.",
+   "mockup": "docs/mockups/liked-heart/b.html"
+  },
+  {
+   "key": "C",
+   "name": "A quiet heart, a wide Play",
+   "what": "The heart is smaller and see-through, so the covers show more. Play is a wide button with its word. On a phone it gets a line of its own under the covers, so the songs start a little lower.",
+   "mockup": "docs/mockups/liked-heart/c.html"
+  },
+  {
+   "key": "D",
+   "name": "The heart moves with the music",
+   "what": "While the liked songs play, the heart turns into moving bars. When the music stops, it is a heart again. Play has its own place: in the row on a computer, on the corner on a phone. Tap Play to see it change.",
+   "mockup": "docs/mockups/liked-heart/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Four covers with a gap",
+   "what": "The covers stand a little apart and make room for the heart in the middle. On a phone Play sits in the centre of the lower edge, half over the covers, straight under the heart.",
+   "mockup": "docs/mockups/liked-heart/e.html"
+  }
+ ],
+ "recommend": "A"
+}

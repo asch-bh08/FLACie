@@ -18,6 +18,9 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     const m = menu(page), root = m.locator('.sm-root'), narrow = w <= 760; await expect(root).toBeVisible(); await page.waitForTimeout(500);
     for (const name of SHORT) await expect(m.getByRole('menuitem', { name, exact: name === 'Share' })).toBeVisible();
     expect(await root.locator('> [role=menuitem]').count()).toBe(6);   // five rows and More, under the two big ones
+    // the pointer off the rows first: the one under a mouse grows a few pixels (moves.js), and a phone has no mouse
+    const still = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(700); };
+    await still();
     // 4h8: Play next and Add to queue are big, side by side, over the rows, their words whole
     const big = await root.locator('.sm-two [role=menuitem]').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width), cut: e.scrollWidth > e.clientWidth }; }));
     const row = (await m.getByRole('menuitem', { name: 'Go to artist' }).boundingBox())!;
@@ -25,9 +28,7 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
     for (const name of REST) await expect(m.getByRole('menuitem', { name })).toHaveCount(0);
     // every row, a link too, has its icon beside its words, not above them
     const beside = () => m.locator('.sm-r:visible').evaluateAll((l) => l.filter((e) => { const i = e.querySelector('svg')!.getBoundingClientRect(), r = e.getBoundingClientRect(); return Math.abs(i.top + i.height / 2 - r.top - r.height / 2) > 4; }).map((e) => e.textContent));
-    // the pointer off the rows first: the one under a mouse grows a few pixels (moves.js), and a phone has no mouse
-    const still = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(700); };
-    await still(); expect(await beside()).toEqual([]); expect(await inside(page)).toEqual([]);
+    expect(await beside()).toEqual([]); expect(await inside(page)).toEqual([]);
     if (narrow) expect(await m.getByRole('menuitem', { name: 'More for this song' }).evaluate((e) => Math.round(innerHeight - e.getBoundingClientRect().bottom))).toBeGreaterThanOrEqual(0);   // all of it in sight, on the smallest phone too
     expect(await root.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);   // nothing of the short menu is scrolled away, on a low window too
     const at = await root.boundingBox();

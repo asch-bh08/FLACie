@@ -48,7 +48,7 @@ public class AutoplaySpreadTests
     {
         var songs = new List<(string T, string A)> { ("Dreamer - Re-Original 7-inch Mix", "Livin' Joy"), ("What Is Love", "Haddaway"), ("Dreamer (Janice Robinson Vocal)", "Livin' Joy"),
             ("What Is Love - 7\" Mix", "Haddaway"), ("Rhythm Of The Night", "Corona") };
-        var next = AutoplaySpread.OneVersion(songs, s => s.T, s => s.A, [Matching.SongKey("Dreamer", "Livin' Joy")]);
+        var next = AutoplaySpread.OneVersion(songs, s => s.T, s => s.A, new SongVersions([new Track("p", "Dreamer", "Livin' Joy", "", "", 0, 0, 0, 0, null, 0, TrackSource.Jellyfin)]));
         Assert.Equal(["What Is Love", "Rhythm Of The Night"], next.Select(s => s.T));
     }
 

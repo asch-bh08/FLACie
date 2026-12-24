@@ -89,15 +89,15 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (session is not null) foreach (var h in session.History.Take(40)) seen.Add(Matching.MatchKey(h.Title, h.Artist));
         // another version of a song queued or heard is the same song (owner, 12 Nov: "Dreamer", its 7-inch Mix and its Janice Robinson Vocal in a row)
         var heardSongs = HeardSongs(cur);
-        bool Fresh(Track t) => t.DurationMs is 0 or > 40_000 && !seen.Contains(Matching.MatchKey(t)) && !heardSongs.Contains(Matching.SongKey(t.Title, t.Artist));
-        var res = new List<Track>(); var taken = new HashSet<string>();
+        bool Fresh(Track t) => t.DurationMs is 0 or > 40_000 && !seen.Contains(Matching.MatchKey(t)) && !heardSongs.Has(t);
+        var res = new List<Track>(); var taken = new SongVersions();
         void Take(IEnumerable<Track> src, int max)
         {
             var n = 0;
             foreach (var t in src)
             {
                 if (n >= max || res.Count >= 10) return;
-                if (!Fresh(t) || !taken.Add(Matching.SongKey(t.Title, t.Artist))) continue;
+                if (!Fresh(t) || !taken.Add(t)) continue;
                 res.Add(t); n++;
             }
         }
@@ -116,12 +116,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         autoplayWhy = why; autoplayNext = next;
     }
 
-    /// <summary>The songs (any version: <see cref="Matching.SongKey"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
-    HashSet<string> HeardSongs(Track cur)
+    /// <summary>The songs (any version: <see cref="SongVersions"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
+    SongVersions HeardSongs(Track cur)
     {
-        var keys = Queue.Select(t => Matching.SongKey(t.Title, t.Artist)).ToHashSet();
-        keys.Add(Matching.SongKey(cur.Title, cur.Artist));
-        if (session is not null) foreach (var h in session.History.Take(40)) keys.Add(Matching.SongKey(h.Title, h.Artist));
+        var keys = new SongVersions(Queue);
+        keys.Add(cur);
+        if (session is not null) foreach (var h in session.History.Take(40)) keys.Add(h.Title, h.Artist);
         return keys;
     }
 
@@ -195,7 +195,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         // songs fetched just now for this Autoplay stay at the front (they carry their "Recently downloaded" tag), the engine's picks follow
         var fetched = own.Where(t => fetchedKeys.ContainsKey(Matching.MatchKey(t))).ToList();
         fresh = fresh.Where(p => !fetched.Any(f => f.Path == p.Track.Path)).ToList();
-        return (SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, t => t.Artist, []), cur).Take(10).ToList(),
+        return (SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, t => t.Artist), cur).Take(10).ToList(),
             fresh.ToDictionary(p => p.Track.Path, p => p.Why, StringComparer.Ordinal));
     }
 

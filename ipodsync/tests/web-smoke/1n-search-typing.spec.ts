@@ -62,7 +62,7 @@ test.describe.serial('typing in search boxes', () => {
     test.setTimeout(120_000);
     await signIn(page);
     // the page arrives drawn by the server and goes live a moment later; hold the live part back so typing surely lands in that gap
-    await page.route('**/_framework/blazor.web.js', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
+    await page.route('**/_framework/blazor.web.*js', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
     await page.goto('/', { waitUntil: 'commit' });
     const box = page.locator('input[aria-label="Search"]');
     await expect(box).toBeVisible({ timeout: 20_000 });

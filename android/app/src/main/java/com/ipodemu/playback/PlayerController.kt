@@ -2653,7 +2653,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * its file (by the server address, songs already downloaded were fetched again over mobile data).
      */
     private var lastPrefetchAsk = ""
+    /** The stream cache has read its folder in. It does so on a thread of its own when the app opens, thousands of pieces after a few weeks, and any question to it
+     *  waits until that is done: the queue of last time asked one on the main thread, before the first frame (24 Dec, 4i2). */
+    private var cacheRead = false
+    private var cacheReading = false
     private fun schedulePrefetch() {
+        if (!cacheRead) {
+            // asked again as soon as it has, for the queue as it is then
+            if (!cacheReading) { cacheReading = true; browseExec.execute { StreamSupport.sizeBytes(ctx); handler.post { cacheRead = true; if (hasQueue) schedulePrefetch() } } }
+            return
+        }
         // the next song's original whole on a good line (lossless as usual), then 40 minutes banked as small Opus copies made by the server ([AheadPlan]):
         // a dead zone plays from the bank. It was two or three FLACs ahead (150 MB+), and on a weak line nothing at all (the Opus copy wasn't cached)
         val sig = signal()

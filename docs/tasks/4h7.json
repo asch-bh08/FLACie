@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Liked songs' top has the picked one's cover that plays, Shuffle and More, as albums and playlists",
+   "web": "4e0-liked-cover.spec and 4e9-cover-is-play.spec: the cover plays and pauses, Shuffle and More without boxes",
+   "phone": "liked-page walk, GitHub 51501535539: the cover is Play, Shuffle and More are small icons in one row under the name on all four screens"
+  },
+  {
+   "name": "New before and after pictures, web and phone",
+   "web": "before and after at 390 and 1440 sent to the report",
+   "phone": "upright and on its side, before and after sent to the report"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "same specs at phone and PC size; seen at 390 and 1440",
+   "phone": "liked-page walk, GitHub 51501535539: 320 dp with text 1.3, 412, tablet 720 and on its side, all whole"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "looked at both, 390 and 1440: as an album's top, nothing touches",
+   "phone": "looked at all four; on its side the wide Shuffle and the heart without words are gone"
+  }
+ ]
+}

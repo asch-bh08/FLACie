@@ -39,6 +39,8 @@ test('the mini player has the seek bar with times, shuffle, repeat, heart, DJ an
   await page.locator('.page-c .pb-play').click();
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('section.player')).not.toHaveAttribute('data-pip-next', '');
+  // stands still: the mock's songs last two seconds, and the heart was given to one song and looked for on the next (24 Dec)
+  await page.locator('section.player').getByRole('button', { name: 'Pause', exact: true }).first().click();
   const mp = await startMini(page, 340, 520);
   await expect(mp.locator('.mp-title')).not.toBeEmpty();
   await expect(mp.locator('.mp-frame canvas.mp-ring')).toBeVisible();   // Now Playing's dotted frame round the cover is the progress (29 Nov)

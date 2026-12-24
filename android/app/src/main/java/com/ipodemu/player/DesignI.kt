@@ -119,7 +119,7 @@ fun MonoLabel(text: String, modifier: Modifier = Modifier, size: Float = 11f, co
 /** The line of facts under a page's title, the page's kind as its icon first (3n5: no small words over a title), as the web's .kind-mark. */
 @Composable
 fun KindFacts(kind: String, facts: String, modifier: Modifier = Modifier, size: Float = 11f, upper: Boolean = true, maxLines: Int = 2, mono: Boolean = true) {
-    val words = PageKind.facts(kind, facts)
+    val words = PageKind.whole(PageKind.facts(kind, facts))
     if (kind.isEmpty() && words.isEmpty()) return
     // the icon's middle on the middle of the first line's letters, at any text size (23 Dec: it hung a little lower than the words): the letters stand on
     // the baseline and are .7 of the type size tall, so their middle is .35 above it, as the web's .kind-mark

@@ -35,8 +35,17 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
     const play = page.locator('.car-play');
     const box = await play.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(72);
+    // the page slides in a little smaller and lower; measured on its way (a slow machine, 24 Dec) every button was 6 px too low. So: once it stands
+    const at = () => page.locator('.car').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); });
+    await expect.poll(at, { message: 'car mode fills the window once it has come in', timeout: 10_000 }).toBe(`0,0,${size.width},${size.height}`);
     // every button inside the window, nothing runs off the side
-    expect(await page.evaluate(() => [...document.querySelectorAll('.car button')].every((b) => { const r = b.getBoundingClientRect(); return r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= -1; }))).toBe(true);
+    // (which one and where is said, with the song: "false" alone told nothing on 24 Dec)
+    expect(await page.evaluate(() => [...document.querySelectorAll('.car button')].filter((b) => { const r = b.getBoundingClientRect(); return !(r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= -1); }).map((b) => { const r = b.getBoundingClientRect(); return `${b.getAttribute('aria-label') ?? b.className} ${Math.round(r.left)},${Math.round(r.top)}-${Math.round(r.right)},${Math.round(r.bottom)} with "${document.querySelector('.car-title')?.textContent}"`; }))).toEqual([]);
+    // the longest name there is, also with the browser's own bars taking height: every button still inside (24 Dec: a name of two lines pushed the lowest row off)
+    await page.setViewportSize({ width: size.width, height: size.height < 500 ? size.height - 30 : size.height - 80 });
+    const out = await page.evaluate(() => { const t = document.querySelector('.car-title')!, was = t.textContent; t.textContent = 'The Boy Is Mine (Remastered 2022) [Live at the Apollo Theater with Orchestra]';
+      const bad = [...document.querySelectorAll('.car button, .car-title')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1; }).map((b) => `${b.getAttribute('aria-label') ?? b.className} to ${Math.round(b.getBoundingClientRect().bottom)} of ${innerHeight}`); t.textContent = was; return bad; });
+    expect(out).toEqual([]); await page.setViewportSize(size);
     // a click on the visualiser moves to the next one
     const viz = page.locator('.car-viz');
     await expect(viz).toHaveAttribute('aria-label', /Breathing cover/);

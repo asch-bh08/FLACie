@@ -388,3 +388,30 @@
   .desk-rack .spine { flex-basis: max(5.05cqh, 44px); }
   .desk-pop { min-height: 44px; }
 }
+
+/* ================================================================ 24 Dec, 4h4: the desk's metal, glaze and glass, as in the scenes (--brush-h, --grain, --spun: retro.css). Paint only */
+.desk { --desk-shadow: drop-shadow(.1cqh .2cqh .15cqh rgba(40,20,6,.55)) drop-shadow(.8cqh 1.5cqh 1.4cqh rgba(40,20,6,.3)); --desk-box: .1cqh .22cqh .2cqh rgba(40,20,6,.55), .8cqh 1.6cqh 1.6cqh rgba(40,20,6,.3); }
+/* the preamp: a brushed plate with a cut edge, a screw in each corner, turned knobs whose light stands still */
+.desk-preamp { background: linear-gradient(104deg, rgba(255,252,244,.6), rgba(255,252,244,0) 30%, rgba(60,50,40,.14) 54%, rgba(255,252,244,.3) 76%, rgba(60,50,40,.14)), var(--brush-h), linear-gradient(#cfcbc4, #b5b1aa);
+  box-shadow: inset .12cqh .15cqh 0 rgba(255,255,255,.95), inset -.12cqh -.18cqh 0 rgba(60,50,40,.55), 0 .35cqh 0 -.05cqh #6e6a64, var(--desk-box); }
+.pre-knob .knob, .pre-knob.big .knob { background: repeating-conic-gradient(#0d0c0c 0 3deg, #47464a 5deg 6deg, #0d0c0c 9deg); box-shadow: 0 0 0 .1cqh rgba(20,14,8,.7), 0 .1cqh .7cqh .25cqh rgba(40,24,10,.45); }
+.pre-knob.big .knob { background: repeating-conic-gradient(#4b4742 0 2.5deg, #d6d2ca 4.5deg 5.5deg, #4b4742 8deg); }
+.pre-knob .knob::before { content: ""; position: absolute; inset: 11%; border-radius: 50%; rotate: calc(-1 * var(--r, 0deg)); transition: rotate .12s ease; background: repeating-radial-gradient(circle, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,.06) 1px 2px), var(--spun-dark); box-shadow: inset .08cqh .1cqh .08cqh rgba(255,255,255,.35), inset -.08cqh -.12cqh .15cqh rgba(0,0,0,.6); }
+.pre-knob.big .knob::before { background: repeating-radial-gradient(circle, rgba(255,255,255,.12) 0 1px, rgba(40,30,20,.07) 1px 2px), var(--spun); box-shadow: inset .08cqh .1cqh .08cqh #fff, inset -.08cqh -.12cqh .15cqh rgba(60,50,40,.55); }
+.pre-knob small { color: #2f2b26; }
+/* the coffee: a glazed saucer with its well, the cup's wall and rim, crema gathered at the edge */
+.desk-coffee .saucer { background: radial-gradient(circle at 32% 24%, rgba(255,255,255,.75), transparent 30%), radial-gradient(circle closest-side, #d3cbbd 0 44%, #f4f0e8 50% 60%, #e4ddd0 76%, #f8f5ee 90%, #c9c0b0 97%, #a89f8f); }
+.desk-coffee .cup { background: radial-gradient(circle at 30% 22%, #fff, transparent 34%), radial-gradient(circle closest-side, #b9b09f 0 78%, #fffdf8 84% 92%, #cbc2b2); box-shadow: .3cqh .5cqh .5cqh rgba(50,28,10,.5), 1.1cqh 1.9cqh 1.8cqh rgba(50,28,10,.42); }
+.desk-coffee .cup::before { background: radial-gradient(circle closest-side, transparent 80%, rgba(196,138,78,.55) 92%, rgba(226,176,112,.7) 97%, rgba(90,48,20,.8)), radial-gradient(circle at 46% 42%, #5a3216 0, #3b200f 48%, #241208 80%); box-shadow: inset .7cqh 1cqh 1.2cqh rgba(10,4,0,.75); }
+.desk-coffee .handle { background: linear-gradient(#fffdf8, #e7e0d3 45%, #a89f8f); box-shadow: .3cqh .7cqh .7cqh rgba(50,28,10,.5); }
+/* the disc in its tray: a white fan facing the window, a rainbow beside it, both still (on the tray: only the disc turns) */
+.desk-open .tray { box-shadow: inset 0 0 0 .14cqh rgba(255,255,255,.4), inset .3cqh .5cqh .9cqh rgba(0,0,0,.8); background: linear-gradient(135deg, #26262a, #0d0d0f); }
+.desk-open .lid { box-shadow: inset .1cqh .12cqh 0 rgba(255,255,255,.95), inset -.1cqh -.12cqh 0 rgba(60,50,50,.5), inset 0 0 0 .3cqh rgba(255,255,255,.2); }
+.desk-open .tray::after { content: ""; position: absolute; left: 50%; top: 50%; width: 88%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from -58deg, rgba(255,255,255,.55), rgba(255,255,255,.1) 8deg, transparent 20deg 100deg, rgba(255,70,120,.26) 114deg, rgba(255,214,80,.3) 123deg, rgba(90,255,160,.3) 132deg, rgba(80,150,255,.32) 142deg, transparent 158deg, rgba(255,255,255,.34) 180deg, transparent 194deg 280deg, rgba(255,70,120,.2) 294deg, rgba(255,214,80,.22) 303deg, rgba(90,255,160,.22) 312deg, rgba(80,150,255,.24) 322deg, transparent 338deg, rgba(255,255,255,.55));
+  -webkit-mask: radial-gradient(circle closest-side, transparent 16%, #000 17%); mask: radial-gradient(circle closest-side, transparent 16%, #000 17%); }
+.desk-rack .rack-wood { box-shadow: inset .12cqh .16cqh 0 rgba(255,240,215,.6), inset -.12cqh -.2cqh 0 rgba(40,22,8,.5), inset 0 -.5cqh .6cqh rgba(40,22,8,.3); }
+.desk-rack .rack-wood::after { background: rgba(20,10,3,.72); box-shadow: inset .4cqh .9cqh 1.2cqh rgba(0,0,0,.8), .1cqh .14cqh 0 rgba(255,240,215,.4); }
+.desk-usb .plug { background: linear-gradient(#fff, #b7b4ae 22%, #e9e6e0 40%, #8b8882 78%, #c9c6c0); }
+.desk-pencil { background: linear-gradient(rgba(255,255,255,.1) 0 8%, rgba(255,255,255,.65) 20%, rgba(255,255,255,0) 34%, rgba(0,0,0,.07) 35% 66%, rgba(0,0,0,.38) 67%), linear-gradient(#f6d24a, #eab81f 60%, #dba61c); }
+@media (prefers-reduced-motion: reduce) { .pre-knob .knob::before { transition: none; } }

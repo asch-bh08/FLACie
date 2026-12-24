@@ -107,3 +107,16 @@ if (SHOTS) {
     });
   });
 }
+
+// 24 Dec: the iPod's letters came after its first picture, the line was measured in wider ones, and "Now Playing" went on scrolling on a mini although it fits
+test('letters that come late: a title that fits stands still', async ({ page }) => {
+  test.setTimeout(60_000); let go = () => { }; const held = new Promise<void>((ok) => { go = ok; });
+  await signIn(page); await openIpod(page, 'mini'); await shuffle(page); await page.locator('.lcd-hdr b').evaluate((e) => { (e as HTMLElement).style.fontFamily = 'Late Letters, monospace'; });
+  await page.route('**/late-letters.woff2', async (r) => { await held; await r.fulfill({ path: path.join(__dirname, '../../src/FLACie.Server/wwwroot/fonts/chicago-kare.woff2'), contentType: 'font/woff2' }); });
+  // a wide stand-in until the real ones are there
+  await page.addStyleTag({ content: `@font-face { font-family: "Late Letters"; src: url(/late-letters.woff2) format("woff2"); font-display: swap; }` });
+  await page.locator('.lcd-hdr b').evaluate((e) => { (e as HTMLElement).style.fontSize = '26px'; const t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT).nextNode()!; const v = t.nodeValue; t.nodeValue = ''; t.nodeValue = v; });
+  await expect(page.locator('.lcd-hdr b')).toHaveAttribute('data-mq', '');
+  await page.locator('.lcd-hdr b').evaluate((e) => { (e as HTMLElement).style.fontSize = ''; }); go();
+  await expect(page.locator('.lcd-hdr b')).not.toHaveAttribute('data-mq', '', { timeout: 10_000 });
+});

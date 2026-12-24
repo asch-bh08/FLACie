@@ -8,8 +8,13 @@
     <div class="dm-surface" aria-hidden="true"></div>
     <div class="dm-player" data-testid="retro-unit">
         <svg class="dm-wires" viewBox="0 0 400 400" aria-hidden="true">
+            <defs>
+                <radialGradient id="dm-bud" cx=".34" cy=".26" r=".8"><stop stop-color="#8b8a90" /><stop offset=".28" stop-color="#3a393e" /><stop offset="1" stop-color="#0c0c0e" /></radialGradient>
+                <pattern id="dm-mesh" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><rect width="2.6" height="2.6" fill="#8d8b88" /><circle cx="1.3" cy="1.3" r=".9" fill="#121113" /></pattern>
+            </defs>
             <path d="M10 170 C -60 175, -95 240, -80 300 S -120 380, -150 392" />
             <path d="M-80 300 C -60 340, -30 360, -28 410" />
+            <path class="shine" d="M10 170 C -60 175, -95 240, -80 300 S -120 380, -150 392 M-80 300 C -60 340, -30 360, -28 410" />
             <g transform="translate(-150 392) rotate(28)"><ellipse rx="17" ry="21" /><circle r="9" class="mesh" /></g>
             <g transform="translate(-28 410) rotate(-14)"><ellipse rx="17" ry="21" /><circle r="9" class="mesh" /></g>
         </svg>
@@ -37,7 +42,7 @@
                     <button type="button" data-ctl="bass" class="bass @(Mega ? "on" : "")" aria-pressed="@(Mega ? "true" : "false")" aria-label="Bass boost" @onclick="Bass">BASS<br />BOOST</button>
                 </div>
             </div>
-            <button type="button" class="dm-open" data-ctl="open" aria-pressed="@(open ? "true" : "false")" aria-label="@(open ? "Close the lid" : "Open the lid")" @onclick="() => open = !open">OPEN</button>
+            <button type="button" class="dm-open" data-ctl="open" aria-pressed="@(open ? "true" : "false")" aria-label="@(open ? "Close the lid" : "Open the lid")" @onclick="() => open = !open"><span>OPEN</span></button>
         </div>
     </div>
     @* the wired remote lying beside it: a small LCD with what the file is and the line being sung, MEGA BASS lit while it is on, and the volume keys *@

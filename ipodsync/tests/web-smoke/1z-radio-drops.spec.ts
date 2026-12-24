@@ -34,7 +34,13 @@ test.beforeEach(async () => {
   said = []; station.heldUntil = 0;
   const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', baseURL: `http://127.0.0.1:${line.port}` }); page = await own.newPage();
   // (the player's own audio element is not on the page: remember each one that is told to play)
-  await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; (window as any).__played = new Set(); HTMLMediaElement.prototype.play = function () { (window as any).__played.add(this); return play.call(this); }; });
+  await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; (window as any).__played = new Set(); HTMLMediaElement.prototype.play = function () { (window as any).__played.add(this); return play.call(this); };
+    // what the player and its connections did, second by second: a silence that is too long is explained by it (24 Dec: 1.2, 1.7, 1.8 and 2.4 s for the same thing)
+    const did: [number, string][] = (window as any).__did = [], say = (w: string) => { did.push([Date.now(), w]); if (did.length > 400) did.shift(); };
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!, muted = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted')!, seen = new WeakSet();
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', { ...src, set(this: HTMLMediaElement, v) { if (!seen.has(this)) { seen.add(this); for (const e of ['stalled', 'waiting', 'playing', 'loadedmetadata', 'error', 'ended']) this.addEventListener(e, () => say(e)); } say('asked for'); src.set!.call(this, v); } });
+    Object.defineProperty(HTMLMediaElement.prototype, 'muted', { ...muted, set(v) { say(v ? 'quiet' : 'sound on'); muted.set!.call(this, v); } });
+    const f = window.fetch; window.fetch = (...a) => { const h = /healthz/.test(String(a[0])); if (!h) return f(...a); say('line?'); return f(...a).then((r) => { say('line ok'); return r; }, (e) => { say('line dead'); throw e; }); }; });
   await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await sl(1500);
   await page.goto('/radio'); const play = page.getByRole('button', { name: 'Play Lab Drops FM' }).first(); await play.waitFor({ timeout: 20_000 }); await play.click();
@@ -56,9 +62,10 @@ async function listen(what: string, secs: number, wrong: () => unknown) {
     last = s;
   }
   if (since && Date.now() - since > 500) { gaps.push(`${((Date.now() - since) / 1000).toFixed(1)} s, never came back`); sum = Infinity; }
+  const did = gaps.length ? await page.evaluate((t) => ((window as any).__did as [number, string][]).filter((d) => d[0] > t).map((d) => `${((d[0] - t) / 1000).toFixed(1)} ${d[1]}`).join(', '), t0).catch(() => '') : '';
   const line = `${what}: ${(sum / 1000).toFixed(1)} s of silence [${gaps.join(', ')}], ${station.joins - joins} times joined again, ${last.ahead.toFixed(1)} s in hand at the end`;
-  console.log(line); test.info().annotations.push({ type: 'silence', description: line });
-  return { secs: sum / 1000, line: line + '\n' + said.join('\n') };
+  console.log(line); if (did) console.log(`  what the player did (s): ${did}`); test.info().annotations.push({ type: 'silence', description: line });
+  return { secs: sum / 1000, line: line + (did ? `\nWhat the player did (s): ${did}` : '') + '\n' + said.join('\n') };
 }
 const within = (r: { secs: number; line: string }, most: number) => expect(r.secs, r.line).toBeLessThanOrEqual(most);
 

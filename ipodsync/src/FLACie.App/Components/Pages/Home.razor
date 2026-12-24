@@ -33,6 +33,8 @@ else
         @foreach (var a in new[] { backWas, backNow }) { if (a is { Length: > 0 }) { <Cover @key="a" ArtKey="@a" Full="true" Class="@(a == backNow ? "in" : "out")" /> } }
     </div>
 }
+@* above the half circle: under it, with the songs of last time on screen, "Jellyfin is taking a long time" stood below a phone's edge (24 Dec, 3w6) *@
+<LibraryStatus ShowLoading="@(!Waiting)" />
 <header class="home-hero" @ref="heroEl">
     @* (3r4 and 3s7, 22 Dec: no greeting; the half circle starts right under the top bar) *@
     <h1 class="sr-only">Home</h1>
@@ -63,7 +65,11 @@ else
                 @* wide windows (4e8): what to do with the picked one stands under the half circle, and its column is its name and songs *@
                 @UnderDial(qItems, pItems)
             </div>
-            <section class="htri-col htri-mid" aria-label="Picked">@MidView(qItems, pItems)</section>
+            <section class="htri-col htri-mid" aria-label="Picked">
+                @* wide windows (4h5): the top right greets and says how the week went; the picked one starts under it. Which greeting is the browser's own clock's (flacie.js: data-day) *@
+                <div class="htri-hello" data-testid="home-hello"><p class="htri-hi"><span class="hi-m">Good <i>morning</i></span><span class="hi-a">Good <i>afternoon</i></span><span class="hi-e">Good <i>evening</i></span>@(Session.Kind != "nas" && Session.DisplayName is { Length: > 0 and <= 16 } who ? ", " + who : "")</p><small>@WeekLine()</small></div>
+                @MidView(qItems, pItems)
+            </section>
             <section class="htri-col htri-grid" aria-label="Random picks">
                 <div class="htri-grid-head"><h2>Random <i>picks</i></h2><button type="button" class="k-btn-sm" @onclick="() => BuildGrid(true)">New picks</button></div>
                 <div class="htri-tiles">
@@ -82,7 +88,6 @@ else
         </section>
     }
 </header>
-<LibraryStatus ShowLoading="@(!Waiting)" />
 <AdminGuide OnDone="StateHasChanged" />
 @if (Session.ProfileLoaded && !Session.Welcomed)
 {
@@ -821,6 +826,14 @@ else
         var k = (ForYouMixes.Day(DateTime.UtcNow), Lib.Songs.Count, Session.History.FirstOrDefault()?.At ?? 0, Session.ProfileRev);
         if (k != mixesFor) { mixesFor = k; try { mixes = ForYouMixes.For(Session, Lib, DateTime.UtcNow, AppHost.ListenLog(Session)); } catch (Exception) { mixes = []; } }
         return mixes;
+    }
+    // the week's listening, worked out again only when something more was heard
+    string week = ""; (long, long) weekFor = (-1, -1);
+    string WeekLine()
+    {
+        var k = (Session.History.FirstOrDefault()?.At ?? 0, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 600);
+        if (k != weekFor) { weekFor = k; try { week = ListeningWeek.Line(AppHost.ListenLog(Session), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); } catch (InvalidOperationException) { } }   // (the log grew while it was read: the last line stays)
+        return week;
     }
     sealed record Built((long, int, long, int, int, long) Key, List<Shelf> Shelves, List<string> Moods, List<(string Name, string? Art)> Repeat);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Built> built = new();

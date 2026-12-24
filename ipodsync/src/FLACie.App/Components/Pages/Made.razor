@@ -26,7 +26,7 @@ else
         <div class="detail-text">
             <h1 class="k-title">@Title(m.Name)</h1>
             @if (m.Id.StartsWith("foryou:") && m.Subtitle.Length > 0) { <p class="detail-artist made-sub">@m.Subtitle</p> }
-            <p class="detail-facts"><KindMark Kind="@(web is not null ? "Playlist" : m.Id.StartsWith("foryou:") ? "Mix" : "Made for you")" Mark="@(web is not null ? "playlists" : "note")" />@Facts(songs)@(web is not null ? " · " + From(web.Source) : "")</p>
+            <p class="detail-facts"><KindMark Kind="@(web is not null ? "Playlist" : m.Id.StartsWith("foryou:") ? "Mix" : "Made for you")" Mark="@(web is not null ? "playlists" : "note")" />@KindMark.Whole(Facts(songs))@(web is not null ? " · " + From(web.Source) : "")</p>
             @if (web is not null && web.Tracks.Count > songs.Count)
             {
                 @* F23: the songs the library lacks are fetched as you go (opening the list asks for them, in play order) *@

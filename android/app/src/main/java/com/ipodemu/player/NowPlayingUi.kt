@@ -127,7 +127,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Txt(t.title, size = 14f, weight = FontWeight.SemiBold)
                 DjCaptionOr(snap.djCaption) { Txt(t.artist.ifEmpty { t.album }, size = 12f, color = sc.onBgDim) }
-                if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 10.5f) else DownloadTagLine(t, size = 10.5f) }
+                if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f) else DownloadTagLine(t, size = 11f) }
             }
             // the round buttons stay small in the slim bar, but each takes a 48 dp touch
             snap.dj?.let { on ->
@@ -303,8 +303,8 @@ private fun NpInfo(snap: PlayerSnap, center: Boolean, titleSp: Float = 24f, albu
         if (live) LiveRadioLine(t, Modifier.padding(bottom = 4.dp))
         Txt(t.title, Modifier.fillMaxWidth(), size = titleSp, weight = FontWeight.Bold, align = a)
         Txt(t.artist.ifEmpty { "Unknown Artist" }, Modifier.fillMaxWidth().padding(top = 2.dp), size = 17f, color = sc.accentLight, align = a)
-        if (tag && !live) DownloadTagLine(t, Modifier.padding(top = 2.dp), size = 12.5f, align = a, showNew = false)
-        SignalLine(snap, Modifier.padding(top = 2.dp), size = 12.5f, align = a)
+        if (tag && !live) DownloadTagLine(t, Modifier.padding(top = 2.dp), size = 13f, align = a, showNew = false)
+        SignalLine(snap, Modifier.padding(top = 2.dp), size = 13f, align = a)
         if (album && t.album.isNotEmpty()) Txt(t.album, Modifier.fillMaxWidth(), size = 14f, color = sc.onBgDim, align = a)
     }
 }

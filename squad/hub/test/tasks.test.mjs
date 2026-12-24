@@ -37,3 +37,8 @@ test('one sum for Home and Tasks', () => {
   assert.equal(howFar({ done: 1, open: 3, far: 100 }), 50); assert.equal(howFar({ done: 0, open: 0 }), 0); assert.equal(howFar({ done: 2, open: 0 }), 100);
   const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'); assert.ok(!/const howFar/.test(app)); assert.match(app, /import \{ howFar/);
 });
+
+test('a part says how many of its asks are done, so its bar can be checked', async () => {
+  const { partWords } = await import('../public/tasks.js');
+  assert.equal(partWords({ done: 3, items: [1, 2] }, 70), '70% \u00b7 3 of 5 done, 2 open'); assert.equal(partWords({ items: [1] }, null), '1 open');
+});

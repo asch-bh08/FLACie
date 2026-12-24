@@ -44,6 +44,15 @@ class NowPlayingFitTest {
         assertFits(915f, 412f, Layout.SIDE, bottom = 0f)
     }
 
+    // the 50/50 view stayed on when a phone was turned: Play and the artist were below the screen (24 Dec, 4g9)
+    @Test fun aPhoneOnItsSideNeverGetsTheTwoColumnsOfAFold() {
+        for ((w, h) in listOf(640f to 360f, 800f to 360f, 915f to 412f, 932f to 430f)) for (fs in listOf(1f, 1.3f)) {
+            val p = NowPlayingFit.plan(w, h, fs, sideBySide = true)
+            assertEquals(Layout.SIDE, p.layout); assertEquals(NowPlayingFit.plan(w, h, fs), p)
+        }
+        assertEquals(Layout.WIDE, NowPlayingFit.plan(673f, 841f, sideBySide = true).layout)
+    }
+
     @Test fun tabletsAndTheFoldFit() {
         // upright, a tablet or the open Fold is one column with the cover as big as the height allows (owner, 28 Nov); on its side, two
         assertFits(800f, 1280f, Layout.STACKED)

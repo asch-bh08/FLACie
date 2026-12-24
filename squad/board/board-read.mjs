@@ -20,6 +20,8 @@ const PART = new Map(Object.entries({
   'Features and the back end': '3s6 3v3', 'Behind the scenes: checks, tools, private notes': '3q7', 'Hub and the three accounts': '4c5 4c7 4c8 4c9',
 }).flatMap(([g, ids]) => ids.split(' ').map((i) => [i, g])));
 /** How far an open ask is, 0 to 100: the proven parts of its checklist, web and phone. No checklist: 0, nothing is guessed. */
+/** A long ask shown short ends at a word, with a sign that there is more. */
+export const short = (t, most = 200) => (t.length <= most ? t : `${t.slice(0, most - 1).replace(/\s+\S*$/, '').replace(/[\s,;:.(]+$/, '')}\u2026`);
 export const farOf = (i) => (i.parts?.of ? Math.round((100 * (i.parts.web + i.parts.phone)) / (2 * i.parts.of)) : 0);
 /** Per part of the board: how many of its asks since 21 December are finished (4e4). */
 export const doneIn = (groups, closed) => {
@@ -44,14 +46,14 @@ export function readBoard(repo = REPO) {
   }
   const open = lines(docs('QUEUE-OPEN.md')).map((l) => /^- \[([ ~?])\] \*\*([0-9a-z]+)\*\*(.*)$/.exec(l)).filter(Boolean);
   // an open ask the board file doesn't show yet is listed, never hidden
-  const missing = open.filter((m) => !seen.has(m[2])).map((m) => ({ id: m[2], name: m[3].split('So:').at(-1).trim().slice(0, 200), when: '', started: m[1] === '~' }));
+  const missing = open.filter((m) => !seen.has(m[2])).map((m) => ({ id: m[2], name: short(m[3].split('So:').at(-1).trim()), when: '', started: m[1] === '~' }));
   if (missing.length) groups.push({ name: 'Not on the board yet', items: missing });
   for (const i of groups.flatMap((g) => g.items)) { const t = readTask(i.id, repo); if (t) { i.parts = count(t); i.list = t.parts.slice(0, 40).map((p) => [String(p.name).slice(0, 200), p.web ? 1 : 0, p.phone ? 1 : 0]); } if (!GUIDES.has(i.id)) i.far = farOf(i); }
   const closed = lines(docs('QUEUE-DONE.md')).filter((l) => /^- \[x\]/.test(l)), did = doneIn(groups, closed), far = new Map(groups.flatMap((g) => g.items).map((i) => [i.id, farOf(i)]));
   for (const g of groups) if (g.items.some((i) => !GUIDES.has(i.id))) { g.done = did.get(g.name) ?? 0; g.far = g.items.reduce((n, i) => n + farOf(i), 0); } // only guides and decisions: no percentage
   const recent = closed.slice(0, 20).map((l) => {
     const id = /^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1], d = /\[DONE: (?:by ([\w-]{1,20}), )?([^\]]*)\]/.exec(l);
-    return id && { id, name: l.split('So:').at(-1).replace(/\[DONE:[^\]]*\]/, '').trim().slice(0, 200), where: d?.[2].slice(0, 200) ?? null, by: d?.[1] ?? null };
+    return id && { id, name: short(l.split('So:').at(-1).replace(/\[DONE:[^\]]*\]/, '').trim()), where: d?.[2].slice(0, 200) ?? null, by: d?.[1] ?? null };
   }).filter(Boolean);
   return { groups, open: open.length, done: closed.length, goal: goalOf(open.map((m) => m[2]), closed, far), recent, picks: readPicks(repo), pages: readPages(repo), progress: readProgress(repo) };
 }

@@ -233,6 +233,8 @@ object PageKind {
         kind == "Genre" || kind == "Mix" || kind == "Made for you" -> Glyph.NOTE
         else -> Glyph.LIST
     }
+    /** A short fact stays on one line, "59 min" never as "59" and "min" (big text, 24 Dec): the line breaks between facts. A long one still wraps. */
+    fun whole(facts: String): String = facts.split(" · ").joinToString(" · ") { if (it.length <= 14) it.replace(' ', '\u00a0') else it }
     /** The facts with what the kind adds to them (where a playlist is from), once: an album's year is in its facts already. */
     fun facts(kind: String, facts: String): String {
         val more = kind.substringAfter(" · ", "")
@@ -935,13 +937,13 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // the iPod skins keep their list as it was: the four first (favourite last), then the rows, More… one tap further in
     val more = SheetItem("More…", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
     val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + extra.filter { it.group == G.MORE } + more
-    // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday rows, then More for this song with everything else, a step further
+    // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday actions, then More for this song with everything else, a step further
     val again = { openTrackSheet(app, nav, t, extra) }
     val liked = ud.isFavorite(t)
-    val rows = listOf(tiles[0], tiles[1], SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], t.artKey, again)) + SongMenuShort.everyday(items)
+    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], t.artKey, again)) + SongMenuShort.everyday(items)
     val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
-    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", classic = classic).also { s ->
+    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", tiles = tiles.take(2), classic = classic).also { s ->   // (Play next and Add to queue big, side by side: 4h8)
         s.bar = SongMenuShort.bar(extra)
         s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.what(rest)) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
     }
@@ -2451,6 +2453,74 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
 }
 
 
+/** Liked songs' Shuffle and what its More holds, the same upright and beside the songs (4h7): the playlist page without the playlist parts, so no Radio and no Share (3l5). */
+private fun likedActions(app: App, nav: PlayerNav, tracks: List<Track>, title: String, djKey: String?): List<PageAction> = buildList {
+    add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
+    if (app.offline.keepStatus(tracks).kind != com.ipodemu.library.offline.KeepStatus.Kind.UNAVAILABLE) add(PageAction("Save offline", Glyph.DOWNLOADED) {
+        askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
+    })
+    if (tracks.isEmpty()) return@buildList
+    add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
+    add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${tracks.size} songs to the queue") })
+    // asked first, with Undo, as the web's (1b7)
+    add(PageAction("Clear all", Glyph.CLOSE) {
+        nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
+            SheetItem("Clear all", Glyph.CLOSE) {
+                val was = app.userData.clearFavorites()
+                app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
+            },
+            SheetItem("Keep them", Glyph.CHECK) { },
+        ))
+    })
+}
+
+/** What a page can do: Shuffle, Share and the rest, and what is only in its More. The same upright and beside the songs (there the header had buttons of its own, 24 Dec). */
+@Composable
+private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, nav: PlayerNav, userId: String?, djKey: String?): Pair<List<PageAction>, List<SheetItem>> {
+    val app = LocalApp.current
+    val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
+    val listId = userId ?: "folder:$title"
+    val keep = app.offline.keepStatus(tracks)   // reads the downloads' revision: the download button follows them
+    val canKeep = keep.kind != com.ipodemu.library.offline.KeepStatus.Kind.UNAVAILABLE
+    // the import that made this playlist, when one did (FLACie Web knows)
+    val importId by androidx.compose.runtime.produceState<String?>(null, userId) {
+        val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+        value = if (kind != DetailKind.USER || userId == null || !web.available) null
+            else try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.jobs() }.sortedByDescending { it.createdMs }.firstOrNull { userId in it.playlists }?.id } catch (_: Exception) { null }
+    }
+    val actions = if (LikedPage.plain(kind)) likedActions(app, nav, tracks, title, djKey) else buildList {
+        // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
+        add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
+        // Radio is in ⋯ with what it does under it (owner, 21 Dec, 3m2: "…")
+        // a playlist's download options (owner, 6 Dec: "…"); an album's keep-offline button with its progress
+        if (isList && canKeep) add(PageAction("Save offline", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
+            nav.sheet = downloadOptions(app, nav, tracks, listId, title)
+        })
+        else if (kind == DetailKind.ALBUM && canKeep) add(PageAction("Save offline", Glyph.DOWNLOADED) {
+            askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
+        })
+        // its own page, so it is plain you are editing (owner, 26 Nov)
+        if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
+        // your own playlist: Make public and people (2d1); anything else: a link
+        add(PageAction("Share", Glyph.SHARE) { if (kind == DetailKind.USER && userId != null) app.ui.sharingPlaylist = userId else shareSongs(app, "playlist", title, tracks) })
+        // an imported playlist: what came in and what is still to come, as the web's button
+        importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
+        // in More, as the web's card: Play next and Add to queue for the whole page
+        if (tracks.isNotEmpty()) {
+            add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
+            add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${tracks.size} songs to the queue") })
+        }
+    }
+    val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
+    val dj = rememberPlaylistDj(djKey ?: "")
+    val more = listOfNotNull(
+        // the DJ on this playlist, its word says its state (in More as on the web, 3j9); keeping new songs is in Save offline
+        if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
+        if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, radioFrom, title) } else null,
+        if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
+    return actions to more
+}
+
 /**
  * 0z option C on the phone (owner, 13 Dec; FullPageUi.kt): the cover edge to edge, the name, one facts line (a playlist's four stat tiles are this
  * line now), then Play and the round buttons in one row; what does not fit is in the bar's ⋯. Every action the old header had is still here:
@@ -2466,57 +2536,7 @@ private fun DetailFullPage(
     val app = LocalApp.current
     val cols = rememberCoverColours(art)
     val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
-    val listId = userId ?: "folder:$title"
-    val keep = app.offline.keepStatus(tracks)   // reads the downloads' revision: the download button follows them
-    val canKeep = keep.kind != com.ipodemu.library.offline.KeepStatus.Kind.UNAVAILABLE
-    // the import that made this playlist, when one did (FLACie Web knows)
-    val importId by androidx.compose.runtime.produceState<String?>(null, userId) {
-        val web = com.ipodemu.library.FlacieWebClient(app.prefs)
-        value = if (kind != DetailKind.USER || userId == null || !web.available) null
-            else try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.jobs() }.sortedByDescending { it.createdMs }.firstOrNull { userId in it.playlists }?.id } catch (_: Exception) { null }
-    }
-    val actions = buildList {
-        // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
-        add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
-        // Liked songs is the playlist page without the playlist parts: no Radio, no Share (owner, 21 Dec, 3l5: the mockup, the web's Plain)
-        val plain = LikedPage.plain(kind)
-        // Radio is in ⋯ with what it does under it (owner, 21 Dec, 3m2: "…")
-        // a playlist's download options (owner, 6 Dec: "…"); an album's keep-offline button with its progress
-        if (isList && canKeep) add(PageAction("Save offline", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
-            nav.sheet = downloadOptions(app, nav, tracks, listId, title)
-        })
-        else if ((kind == DetailKind.ALBUM || plain) && canKeep) add(PageAction("Save offline", Glyph.DOWNLOADED) {
-            askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
-        })
-        // its own page, so it is plain you are editing (owner, 26 Nov)
-        if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
-        // your own playlist: Make public and people (2d1); anything else: a link
-        if (!plain) add(PageAction("Share", Glyph.SHARE) { if (kind == DetailKind.USER && userId != null) app.ui.sharingPlaylist = userId else shareSongs(app, "playlist", title, tracks) })
-        // an imported playlist: what came in and what is still to come, as the web's button
-        importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
-        // in More, as the web's card: Play next and Add to queue for the whole page
-        if (tracks.isNotEmpty()) {
-            add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
-            add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${tracks.size} songs to the queue") })
-        }
-        // favourites: Clear all, asked first, with Undo, as the old page and the web's ✕ (1b7: favourites as the new playlist page)
-        if (kind == DetailKind.FAVORITES && tracks.isNotEmpty()) add(PageAction("Clear all", Glyph.CLOSE) {
-            nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
-                SheetItem("Clear all", Glyph.CLOSE) {
-                    val was = app.userData.clearFavorites()
-                    app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
-                },
-                SheetItem("Keep them", Glyph.CHECK) { },
-            ))
-        })
-    }
-    val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
-    val dj = rememberPlaylistDj(djKey ?: "")
-    val more = listOfNotNull(
-        // the DJ on this playlist, its word says its state (in More as on the web, 3j9); keeping new songs is in Save offline
-        if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
-        if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, radioFrom, title) } else null,
-        if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
+    val (actions, more) = pageActions(kind, title, tracks, nav, userId, djKey)
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
@@ -2757,7 +2777,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         val cols = rememberCoverColours(art)
         // on its side the cover is small, so Play and Shuffle are on the first screen; the title stays under 50 sp as drawn (DetailFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+        val cap = DetailFit.sideCover(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
         // a tablet's side column has room for more (4a4)
         val big = FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat()) && kind != "Artist" && kind != "Liked songs"
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
@@ -2782,16 +2802,15 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // on a phone on its side the name stands beside the cover, as on the upright page: under it the buttons went half under the playing bar (24 Dec, 4e9)
         if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { picture(); words(Modifier.weight(1f)) }
         else { picture(); words(Modifier) }
-        // (a phone on its side has no room for a row more: Keep offline stands beside them)
-        val keepHere = isKind(kind, "Album") && DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+        // an album and an artist have the upright page's three icons, Shuffle, Share and More (Keep offline, Play next, Radio and the rest are in More)
+        val page = if (isKind(kind, "Album")) DetailKind.ALBUM else if (kind == "Artist") DetailKind.ARTIST else null
+        if (page != null && tracks.isNotEmpty()) { val (actions, more) = pageActions(page, title, tracks, nav, null, djKey)
+            PageIcons(title, kind, art, actions, more, nav, since, Modifier.fillMaxWidth().offset(x = (-13).dp)) }
         // Shuffle and Share as quiet icons under the name (4e9); Shuffle is shuffled, whatever the shuffle switch was
-        if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4).offset(x = (-13).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        else if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4).offset(x = (-13).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             BoxButton(Glyph.SHUFFLE, "Shuffle", { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
             if (SLOT_ROW_KINDS.any { isKind(kind, it) }) BoxButton(Glyph.SHARE, "Share", { shareSongs(app, "playlist", title, tracks) })
-            if (keepHere) KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f))
         }
-        // what is not obvious keeps its words, on its own row (an album's Keep offline)
-        if (tracks.isNotEmpty() && isKind(kind, "Album") && !keepHere) Row(Modifier.fillMaxWidth().entranceRise(since, 5)) { KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f)) }
     } else {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(art, Modifier.size(104.dp).albumHeaderCover(art, nav), corner = 12.dp)
@@ -2879,10 +2898,14 @@ private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistI
 private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, facts: String, tracks: List<Track>, nav: PlayerNav, playlistId: String?, kind: String, djKey: String?, since: Long) {
     val app = LocalApp.current
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+    val cap = DetailFit.sideCover(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
     val isList = kind == "Playlist"
     val listId = playlistId ?: "folder:$title"
     val newLook = Looks.on("playlist")
+    // Liked songs beside its songs has the upright page's top (4h7): the name, one line of facts, Shuffle and More without boxes; it had a wide Shuffle and a heart with no words
+    val liked = kind == "Liked songs" && newLook
+    // ...and so has a playlist (4e9): it kept a bold name, four boxes with words and four numbers, unlike every other page (24 Dec)
+    val plain = liked || (isList && newLook)
     PlaylistHeroCard(look, art) {
         // NEW LOOK "playlist" (owner, 3 Dec: "…", the web's): the cover (four of its albums' covers when it has four) big
         // in the middle, the name in the bold sans, four numbers, Play across the card and the rest under it. Off: the small cover beside the name
@@ -2894,7 +2917,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             val wide = cardW >= 520.dp
             // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
             val big = isList && FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())   // a tablet (4a4)
-            val side = when { big -> minOf(cardW - FullPage.PLAY_EDGE.dp, 240.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW - FullPage.PLAY_EDGE.dp, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
+            val side = when { big -> minOf(cardW - FullPage.PLAY_EDGE.dp, 240.dp, cap.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW - FullPage.PLAY_EDGE.dp, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
             // Shuffle alone (Favourites) is a whole row across the card under the cover, not a slot in the name's column (owner, 4 Dec)
             val onlyShuffle = !isList && !(playlistId != null && djKey != null && app.player.djAvailable)
@@ -2912,12 +2935,20 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                 }
                 // (on a phone on its side it stays beside the cover, however narrow: under it the buttons went half under the playing bar, 24 Dec)
                 Column(Modifier.widthIn(min = if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) 90.dp else 150.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (plain) {
+                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, cardW < 340.dp), maxLines = if (liked) 3 else 4)
+                        KindFacts(kind, FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }), size = 14f, upper = false, maxLines = 3, mono = false)
+                    } else {
                     KitTxt(title, KitStyle.BODY, ipod = if (big) (if (title.length > 24) 24f else 32f) else if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
                     KindFacts(kind, "")
+                    }
                 }
             }
+            // the page's three icons, under the cover and the name (beside a cover there is no room for three); Shuffle's drawing under the cover's edge
+            if (plain && tracks.isNotEmpty()) { val (actions, more) = pageActions(if (liked) DetailKind.FAVORITES else if (playlistId != null) DetailKind.USER else DetailKind.FOLDER, title, tracks, nav, playlistId, djKey)
+                PageIcons(title, kind, art, actions, more, nav, since, Modifier.offset(x = -((FullPage.ROUND - 22f) / 2).dp)) }
             // the quieter buttons across the whole card, each with its word under it (owner, 6 Dec: "…"); the Download one opens the download options
-            if (tracks.isNotEmpty() && !onlyShuffle) {
+            if (tracks.isNotEmpty() && !onlyShuffle && !plain) {
                 val toolBg = LocalScheme.current.onBg.copy(alpha = .12f); val toolFg = LocalScheme.current.onBg
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
@@ -2932,9 +2963,9 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     if (playlistId != null && djKey != null && app.player.djAvailable) PlTool("DJ") { PlaylistDjChip(djKey, slot = it, accent = look.accent) }
                 }
             }
-            if (tracks.isNotEmpty() && onlyShuffle) IconMain(Glyph.SHUFFLE, "Shuffle", LocalScheme.current.onBg.copy(alpha = .12f), LocalScheme.current.onBg,
+            if (tracks.isNotEmpty() && onlyShuffle && !plain) IconMain(Glyph.SHUFFLE, "Shuffle", LocalScheme.current.onBg.copy(alpha = .12f), LocalScheme.current.onBg,
                 { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.fillMaxWidth().heightIn(min = 48.dp))
-            if (tracks.isNotEmpty()) {
+            if (plain) { } else if (tracks.isNotEmpty()) {
                 val stats = remember(tracks) {
                     val ms = tracks.sumOf { it.durationMs }; val min = (ms / 60_000).toInt()
                     listOf("Songs" to "${tracks.size}", "Length" to (if (min >= 60) "${min / 60} h ${min % 60}" else "$min min"),
@@ -2982,10 +3013,12 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         Row(Modifier.entranceRise(since, 5), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date
             // no More: Rename, Remove duplicates and Delete are on the Edit page (owner, 26 Nov)
-            if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
+            // an empty playlist in the new look: the same quiet More as every other page, not a bar across the card (24 Dec, 4e9)
+            if (playlistId != null && plain && tracks.isEmpty()) BoxButton(Glyph.MORE, "More", { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = true) }, Modifier.offset(x = -((FullPage.ROUND - 22f) / 2).dp))
+            else if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
             // a quiet word, apart from the icons (owner, 30 Nov: Clear all looked like one of them); still asks first
-            if (kind == "Liked songs" && tracks.isNotEmpty()) Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
+            if (kind == "Liked songs" && !liked && tracks.isNotEmpty()) Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
                 nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()
@@ -2998,7 +3031,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             }
         }
         // "Download new songs added" is on the Edit page, with the playlist's other settings
-        if (isList && tracks.isNotEmpty() && playlistId == null) KeepNewSongsSwitch(tracks, listId)
+        if (isList && !plain && tracks.isNotEmpty() && playlistId == null) KeepNewSongsSwitch(tracks, listId)
     }
 }
 
@@ -4321,7 +4354,7 @@ fun TopAction(g: Glyph, label: String, onClick: () -> Unit) {
     else GlossButton(onClick, label = label, size = 40.dp) { GlyphIcon(g, Modifier.size(22.dp), Color.White) }
 }
 
-private fun greeting(): String = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+internal fun greeting(): String = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
     in 5..11 -> "Good morning"; in 12..17 -> "Good afternoon"; else -> "Good evening"
 }
 

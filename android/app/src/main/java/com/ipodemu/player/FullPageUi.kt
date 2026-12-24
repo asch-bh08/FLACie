@@ -38,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
@@ -72,7 +71,7 @@ object FullPage {
     const val PLAY_EDGE = PLAY_OUT + PLAY_RING
     /** From there to the name: Shuffle, whose 48 dp begin 13 before the name, starts where Play ends, so neither takes the other's tap. */
     const val NAME_GAP = 8f
-    /** Shuffle, Share and More under the name: icons without a box (Liked songs, on its picture, has a faint one of 40), 48 dp to tap (4e9). */
+    /** Shuffle, Share and More under the name: icons without a box, on every page (4h7: Liked songs still had one), 48 dp to tap (4e9). */
     const val BOX = 40f; const val BOX_CORNER = 12f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
     const val ROUND = 48f
@@ -197,14 +196,31 @@ fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier:
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(FullPage.ROW_ICON.dp), ink ?: sc.onBg) }
 }
 
-/** The header's small buttons: an icon, its 40 dp ground only where [fill] gives one or it is [on]; the whole 48 dp takes the tap (4a6, 4e9). */
+/** Shuffle, Share and More: three quiet icons under a page's name (4e9, as the web's PageButtons); what has no icon there is in More. Upright and beside the songs. */
 @Composable
-fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, fill: Color? = null) {
+internal fun PageIcons(title: String, kind: String, art: String?, actions: List<PageAction>, more: List<SheetItem>, nav: PlayerNav, since: Long, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
+        row.forEachIndexed { i, a ->
+            Box(Modifier.landsButton(since, i + 1)) {
+                if (a.custom != null) Box(Modifier.size(FullPage.ROUND.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
+                else BoxButton(a.glyph, a.label, a.onClick, on = a.on)
+            }
+        }
+        Box(Modifier.landsButton(since, row.size + 1)) {
+            BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
+        }
+    }
+}
+
+/** The header's small buttons: an icon, its 40 dp ground only while it is [on]; the whole 48 dp takes the tap (4a6, 4e9). */
+@Composable
+fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(FullPage.BOX_CORNER.dp)
     Box(modifier.lively().size(FullPage.ROUND.dp).semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }
         .clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).clickable(onClick = onClick).padding(((FullPage.ROUND - FullPage.BOX) / 2).dp)
-        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else fill ?: Color.Transparent).focusRing(shape),
+        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else Color.Transparent).focusRing(shape),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
 }
 
@@ -257,29 +273,12 @@ internal fun FullPageScaffold(
         val coverDp = heroDp + top   // the sticky bar comes in once the cover row has gone up under it
         val narrow = maxWidth.value <= 340f
         val column = maxWidth.value - 2 * FullPage.SIDE - heroDp - FullPage.PLAY_EDGE - FullPage.NAME_GAP
-        val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
+        val moreItems = actions.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more   // (all of them: once the bar is there the icons under the name are gone. Without the first three, Shuffle, Save offline and Edit were nowhere, 24 Dec, 4e9)
         val state = rememberLazyListState()
-        // Liked songs: the first song's cover behind the top, its colour down the page, and the small buttons on a ground with that colour in it (4e0, 4e1)
+        // Liked songs: the first song's cover behind the top, its colour down the page (4e0, 4e1); its small buttons are every page's own, without a box (4h7)
         if (liked) PageCover(art, playFill) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
         if (across.isNotEmpty()) CoverBand(across, FullPage.bandHeight(cfg.screenHeightDp.toFloat()).dp) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
-        val box = if (liked && art != null) playFill.copy(alpha = .24f).compositeOver(Palette.bg.copy(alpha = .78f)) else null
-        val buttons: @Composable (Modifier) -> Unit = { place ->
-                // Shuffle, Share and More: three quiet icons under the name (4e9, as the web's PageButtons)
-                Row(place.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val sq = FullPage.ROUND
-                    val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
-                    row.forEachIndexed { i, a ->
-                        Box(Modifier.landsButton(since, i + 1)) {
-                            if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
-                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on, fill = box)
-                        }
-                    }
-                    Box(Modifier.landsButton(since, row.size + 1)) {
-                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, fill = box)
-                    }
-                }
-        }
+        val buttons: @Composable (Modifier) -> Unit = { place -> PageIcons(title, kind, art, actions, more, nav, since, place.fillMaxWidth()) }
         val header: @Composable () -> Unit = {
             Column {
                 // room for the bar's Back and ⋯, which float over the top of the page
@@ -311,7 +310,7 @@ internal fun FullPageScaffold(
                             else under()
                         }
                         // (the first one's drawing under the name's first letter)
-                        buttons(Modifier.offset(x = -((FullPage.ROUND - if (box != null) FullPage.BOX else 22f) / 2).dp))
+                        buttons(Modifier.offset(x = -((FullPage.ROUND - 22f) / 2).dp))
                     }
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.height(FullPage.HEAD_AIR.dp))

@@ -53,7 +53,7 @@ export function picks({ api, act, toast, covered }) {
     const slide = (d) => row.scrollBy({ left: d * (row.firstChild.offsetWidth + 14), behavior: calm() ? 'auto' : 'smooth' });
     const again = btn('up', 'Send the new note', () => choose(p, p.answer.choice)); again.className = 'btn main again';
     const other = (c, words) => btn(null, words, () => choose(p, c), p.answer?.choice === c ? 'sel' : '');
-    return el('div', { className: 'full' }, p.question && el('p', { className: 'ask' }, p.question),
+    return el('div', { className: 'full' }, p.question && el('p', { className: 'ask' }, p.question), p.made && el('p', { className: 'soft' }, `Round ${p.round}, drawn ${new Date(p.made).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`),
       p.state === 'built' && el('p', { className: 'note' }, icon('info'), 'This is built already. If you change it, it goes back to the accounts.'),
       many && el('div', { className: 'slide' }, el('span', { className: 'cap' }, `${p.options.length} options`), iconBtn('back', 'The option before', () => slide(-1)), iconBtn('back', 'The next option', () => slide(1), 'flip')), row,
       el('div', { className: 'whole' }, box(p, '', 'What would you change?', saved), el('div', { className: 'row' }, other('none', 'None of these'), many && other('mix', 'Mix'), p.answer && again), saved));

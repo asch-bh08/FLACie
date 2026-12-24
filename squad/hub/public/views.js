@@ -62,7 +62,14 @@ export function screens({ api, zoom, accounts, name, colour }) {
 const src = (f) => `/hub/api/mockup/${encodeURIComponent(f.id)}${f.part ?? ''}`, frame = (f, more = {}) => el('iframe', { sandbox: 'allow-scripts', referrerPolicy: 'no-referrer', title: f.title, ...more });
 // A small live preview. It only runs while it is in view.
 const seen = new WeakMap();
-const eye = new IntersectionObserver((all) => { for (const e of all) { const f = seen.get(e.target); if (!e.isIntersecting) e.target.replaceChildren(); else if (!e.target.firstChild) e.target.append(frame(f, { src: src(f), tabIndex: -1, ariaHidden: 'true' })); } }, { rootMargin: '120px' });
+// It is made once the scrolling has passed it by, not while it flies past, and the last few stay: made and thrown away at every pass, the page stood still for up to
+// most of a second on a phone (fresh eyes, 24 Dec).
+const near = new Set(), kept = []; let later = 0;
+const settle = () => { for (const p of near) if (!p.isConnected) near.delete(p); else if (!p.firstChild) { p.append(frame(seen.get(p), { src: src(seen.get(p)), tabIndex: -1, ariaHidden: 'true' })); kept.push(p); }
+  for (let i = 0; i < kept.length && kept.length > 8;) { if (near.has(kept[i])) i++; else kept.splice(i, 1)[0].replaceChildren(); } };
+const soon = () => { clearTimeout(later); later = setTimeout(settle, 160); };
+const eye = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) near.add(e.target); else near.delete(e.target); soon(); }, { rootMargin: '120px' });
+addEventListener('scroll', () => { if (near.size) soon(); }, { passive: true, capture: true }); // (capture: the row of options scrolls by itself)
 const size = new ResizeObserver((all) => { for (const e of all) if (e.contentRect.width) e.target.style.setProperty('--z', e.contentRect.width / 1100); });
 export function thumb(f) { const p = el('div', { className: 'thumb' }); seen.set(p, f); eye.observe(p); size.observe(p); return p; }
 

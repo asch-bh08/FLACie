@@ -20,3 +20,9 @@ test('what the PC sends is cleaned, kept over a restart, and left alone when not
   p.set(undefined); p.set('x'); p.set({ versions: 'x' }); assert.equal(p.view().versions.length, 1); const n = told; p.set({ versions: v.versions, tools: v.tools }); assert.equal(told, n); // the same again tells nobody
   p.file.flush(); assert.equal(new Progress({ squad: w.s, dataDir: dir }).view().versions[0].name, '22 Dec');
 });
+
+test('what got worse stands on top with its version, and website and beta come in turns, newest first', async () => {
+  const { gotWorse, inTurns } = await import('../public/progress.js');
+  const v = (app, name, ...says) => ({ app, name, rows: says.map((s) => ({ what: `${name} ${s}`, says: s })) }), all = [v('web', '1', 'worse'), v('web', '2', 'better'), v('phone', 'b1', 'better', 'worse')];
+  assert.deepEqual(gotWorse(all).map((r) => r.from), ['Beta, b1', 'Website, 1']); assert.deepEqual(inTurns(all).map((x) => x.name), ['2', 'b1', '1']);
+});

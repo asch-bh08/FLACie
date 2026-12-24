@@ -25,7 +25,7 @@ class KindFactsRowTest {
     private fun check(size: Float, mono: Boolean) {
         rule.setContent { KindFacts("Playlist", "2026 · 24 songs", size = size, upper = false, maxLines = 2, mono = mono) }
         val icon = rule.onNodeWithContentDescription("Playlist").getUnclippedBoundsInRoot()
-        val words = rule.onNodeWithText("24 songs", substring = true)
+        val words = rule.onNodeWithText("24\u00a0songs", substring = true)
         val baseline = words.getUnclippedBoundsInRoot().top + words.getAlignmentLinePosition(FirstBaseline)
         val letters = baseline - (.35f * size).dp   // the middle of a capital letter
         assertEquals("icon ${icon.top}..${icon.bottom}, letters' middle $letters", 0f, abs(((icon.top + icon.bottom) / 2 - letters).value), 1f)

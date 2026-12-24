@@ -47,18 +47,18 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "Chromatic keeps a version list per picture; ours shows the newest with round and date, also on picks since 24 Dec, and one old round is never in the way",
+   "phone": "Chromatic keeps a version list per picture; ours shows the newest with round and date, also on picks since 24 Dec, and one old round is never in the way"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "Previews are made once the scrolling stops: frames over 25 ms on a slowed phone, Picks 59 to 7 of 238, Mockups 79 to 4",
+   "phone": "Previews are made once the scrolling stops: frames over 25 ms on a slowed phone, Picks 59 to 7 of 238, Mockups 79 to 4"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "Helper, 24 Dec: rounds said wrong for second questions, no date on picks, slow scrolling; all three fixed",
+   "phone": "Helper, 24 Dec: rounds said wrong for second questions, no date on picks, slow scrolling; all three fixed"
   }
  ]
 }

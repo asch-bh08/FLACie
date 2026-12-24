@@ -148,6 +148,8 @@ await cli(async () => {
       // never a picture with the first visit's guide, welcome or tip in it (4c0): a tip goes by itself, the rest is an error
       if (!/^\/(login|signin)\b/.test(page)) {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
+        // (on a busy PC the welcome came after the two seconds it was waited for above, 24 Dec: put away here as well)
+        { const w = p.locator('section.welcome').getByRole('button', { name: 'Got it' }); if (await w.isVisible().catch(() => false)) { await w.click(); await p.locator('section.welcome').waitFor({ state: 'detached', timeout: 8000 }).catch(() => { }); await p.waitForTimeout(800); } }
         for (const s of ['.admin-guide', 'section.welcome', '.djh-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
       }
       if (arg('css')) { await p.addStyleTag({ content: arg('css') }); await p.waitForTimeout(500); }

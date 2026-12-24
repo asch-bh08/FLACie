@@ -16,7 +16,7 @@ else
         <Cover ArtKey="@art" Class="detail-cover" />
         <div class="detail-text">
             <h1 class="k-title">@Title(name)</h1>
-            <p class="detail-facts"><KindMark Kind="Genre" Mark="note" />@Facts(songs)</p>
+            <p class="detail-facts"><KindMark Kind="Genre" Mark="note" />@KindMark.Whole(Facts(songs))</p>
             <PageButtons Changed="StateHasChanged" SaveWord="Save this genre" Songs="songs" Context="@name" RadioFrom="@name" Have="songs.Count" Of="songs.Count" />
         </div>
     </header>

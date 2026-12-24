@@ -76,8 +76,10 @@ export class Picks {
   }
   /** The mockups worth looking at: those of a question that still waits, and those that belong to no question, newest round only (4h0). */
   shown() {
+    // (a second question may use the first one's folder: its own name says the round)
+    const of = new Map(this.view().flatMap((p) => p.options.map((o) => [o.mock, round(p.id).n])));
     const live = new Set(this.view().filter((p) => p.state === 'waiting').flatMap((p) => p.options.map((o) => o.mock))), asked = new Set(this.d.list.flatMap((p) => p.options.map((o) => MOCK.exec(o.mockup ?? '')?.[1])));
-    const all = this.mockups.d.files, own = new Set(newestFiles(all.filter((f) => !asked.has(f.path)))), files = all.filter((f) => live.has(f.id) || own.has(f)).map((f) => ({ ...f, round: round(f.path.split('/').at(-2) ?? '').n }));
+    const all = this.mockups.d.files, own = new Set(newestFiles(all.filter((f) => !asked.has(f.path)))), files = all.filter((f) => live.has(f.id) || own.has(f)).map((f) => ({ ...f, round: Math.max(round(f.path.split('/').at(-2) ?? '').n, of.get(f.id) ?? 1) }));
     return { at: `${this.mockups.d.at} ${files.map((f) => f.id).join(' ')}`, left: this.mockups.d.left, old: all.length - files.length, files };
   }
   view() {
@@ -86,7 +88,8 @@ export class Picks {
     const said = (p) => this.d.mine[p.id] ?? p.answered, twin = (p) => { const o = p.with && !said(p) && this.d.list.find((x) => x.id === p.with), a = o && said(o); return !!a && a.choice !== 'none'; };
     return newestPicks(this.d.list).filter((p) => !twin(p)).map(({ answered, ...p }) => {
       const m = this.d.mine[p.id] ?? (answered && { ...answered, note: '' }); // said in a chat: picked just the same
-      return { ...p, options: p.options.map(({ mockup, ...o }) => { const [, file, part] = MOCK.exec(mockup ?? '') ?? []; return { ...o, ...(mock.has(file) && { mock: mock.get(file), part: part ?? '' }), ...(mockup && !mock.has(file) && { soon: true }) }; }),
+      const made = Math.max(0, ...p.options.map((o) => this.mockups.d.files.find((f) => f.path === MOCK.exec(o.mockup ?? '')?.[1])?.made ?? 0));
+      return { ...p, round: round(p.id).n, ...(made > 0 && { made }), options: p.options.map(({ mockup, ...o }) => { const [, file, part] = MOCK.exec(mockup ?? '') ?? []; return { ...o, ...(mock.has(file) && { mock: mock.get(file), part: part ?? '' }), ...(mockup && !mock.has(file) && { soon: true }) }; }),
         notes: { ...this.d.drafts[p.id]?.notes }, answer: m ? { choice: m.choice, note: m.note, at: m.at } : null, state: !m ? 'waiting' : p.built && p.built.at >= m.at ? 'built' : 'picked',
         ...(m && { sending: this.#sent(m) ? 'sent' : 'saved', again: !!p.built && p.built.at < m.at }) };
     });

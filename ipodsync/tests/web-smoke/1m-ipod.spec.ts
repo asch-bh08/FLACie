@@ -435,6 +435,8 @@ test.describe.serial('ipod mode', () => {
       await expect(stars).toHaveAttribute('data-stars', '3');
       await page.keyboard.press('ArrowUp'); await expect(stars).toHaveAttribute('data-stars', '2');
       // (the shuffle picks any song, and some of the stand-in's have words of their own: any two lines will do)
+      // (and once they are there: the middle passes over words still on their way, and a busy computer had them later than these presses, 24 Dec)
+      await expect(page.getByTestId('ipod-np')).toHaveAttribute('data-words', '1', { timeout: 30_000 });
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-lyrics')).toContainText(/\p{L}{3,}.*\s?.*\p{L}{3,}/u);
       await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod-volume')).toBeVisible();
     }

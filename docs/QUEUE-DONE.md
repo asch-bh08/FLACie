@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4d7** [DONE: by a2, f0173c61a on the shared branch; with the next web deploy and beta] (owner, 23 Dec ~01:19): So: The song menu gets a better design without losing any action: mockups to pick from by morning, web and phone, then build the picked one (follows 3m1)
 - [x] **4d8** [DONE: by a1, The iPod page's meters and earbuds always read the song that is playing; Home's speed is measured beside a plain page] (owner, 23 Dec ~09:51): So: iPod page, web: with the EQ on, the meters and earbuds must always read the song that is playing, never a second copy (sometimes red: 1o-ipod-desk-page 282). Find the cause and fix it; also find why Home's rows once took 1.0 s instead of 0.8 (1z-home-speed)
 - [x] **4e7** [DONE: Hub switched and checked: only the NUC and hs-1 work] (owner, 23 Dec ~15:02): So: Only the NUC and hs-1 work; the gaming and streaming PCs rest
 - [x] **4a2** [DONE: by a1, One row of Radio, Jam and Car mode in the profile menu, web and phone; each opens its page; whole at 320 with big text up to 2560 (1z-account-panel, phone walk 51335171450)] (owner, 22 Dec ~21:30): So: The profile menu gets its shortcuts back, but fewer and nicer, on web and phone: one row of Radio, Jam and Car mode; the ones with a tab or a place of their own stay out

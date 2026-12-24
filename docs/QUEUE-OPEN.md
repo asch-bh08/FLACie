@@ -28,7 +28,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4e1** (owner, 23 Dec ~10:50): So: Liked songs, web and phone: the covers' colours run into the page's background, and the row of buttons gets a better design (follows 3n5)
 - [ ] **4e0** (owner, 23 Dec ~10:50): So: Liked songs on wide windows: the space at the top is used by a big cover that fades out into the page; phone the same where there is room (follows 3m0)
 - [ ] **4d9** (owner, 23 Dec ~09:55): So: Accounts 2 and 3 use every 5-hour block fully: never idle while there is work on the list
-- [ ] **4d7** (owner, 23 Dec ~01:19): So: The song menu gets a better design without losing any action: mockups to pick from by morning, web and phone, then build the picked one (follows 3m1)
 - [ ] **4d6** (owner, 23 Dec ~01:19): So: Visualizer tab: the breathing cover becomes a small switch inside the tab instead of a big choice of its own, still on by default, web and phone (follows 3t1)
 - [ ] **4d4** (owner, 23 Dec ~01:08): So: Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything
 - [ ] **4d2** (owner, 23 Dec ~00:58): So: The Album page in Review was an old picture: pages with an open ask leave Review until they are built

@@ -74,6 +74,8 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   await all.click(); await page.locator('.htri-tile:visible').first().click(); await expect(all).not.toHaveText('Show less');
   // a playlist without songs: nothing to play, and Play and Shuffle say so (they opened the player on the song before, and left shuffle on)
   const empty = page.locator('.htri-dial .odial-item[aria-label*="Nothing Yet"], .htri-dial .odial-item[title*="Nothing Yet"]').first();
+  // (turned to, as a person would: playlists that tests before this one made stand in the half circle too, and it was round the back, 24 Dec)
+  for (let i = 0; i < 20 && !(await empty.isVisible()); i++) { await page.locator('.htri-dial [data-odial]').press('ArrowRight'); await page.waitForTimeout(400); }
   await empty.click(); await expect(page.locator('.htri-none')).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.htri-acts > .primary:visible')).toBeDisabled(); await expect(page.locator('.htri-acts button:visible', { hasText: 'Shuffle' })).toBeDisabled();
   await page.locator('.htri-dial .odial-item').nth(1).click(); await expect(page.locator('.htri-acts > :visible')).toHaveCount(6, { timeout: 10_000 });

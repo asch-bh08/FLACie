@@ -3,6 +3,7 @@ package com.ipodemu.fit
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import com.ipodemu.player.BareScreen
 import com.ipodemu.App
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
@@ -31,6 +32,7 @@ import java.io.File
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PhoneFitTest {
+    @get:Rule val screen = BareScreen()
     @get:Rule val rule = createEmptyComposeRule()
 
     // the sizes: the owner's dad's Galaxy S22, a small phone, the Fold7 closed and open, a big phone, a phone on its side, and big text

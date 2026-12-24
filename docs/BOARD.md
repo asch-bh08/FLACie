@@ -4,12 +4,12 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 
 ## 0. New, not sorted yet (30)
 
-1. The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory  [4i2, 24 Dec ~11:50]
-2. The song menu, web and phone: Add to playlist also becomes one of the large actions at its top  [4i1, 24 Dec ~11:44]
-3. Liked songs, web and phone: its cover shows real covers of the liked songs instead of only a heart, and the heart gets its own place at the top, as the play button has (follows 4e1 and 4h7)  [4i3, 24 Dec ~11:42]
-4. Home, wide windows and an opened fold: no Play sign on the big cover (Play is the button under it  [4i0, 24 Dec ~11:41]
-5. The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)  [4h9, 24 Dec ~11:24]
-6. Liked songs, web and phone: its top gets the same new buttons as playlists and albums (the cover plays and pauses, the new Shuffle and options)  [4h7, 24 Dec ~01:45]
+1. Radio becomes a main part of the app instead of a hidden one: a mockup first with five ways (own tab, on-air strip on Home, tuner, preset buttons, a mix of them), then the owner picks  [4i4, 24 Dec ~13:10]
+2. The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory  [4i2, 24 Dec ~11:50]
+3. The song menu, web and phone: Add to playlist also becomes one of the large actions at its top  [4i1, 24 Dec ~11:44]
+4. Liked songs, web and phone: its cover shows real covers of the liked songs instead of only a heart, and the heart gets its own place at the top, as the play button has (follows 4e1 and 4h7)  [4i3, 24 Dec ~11:42]
+5. Home, wide windows and an opened fold: no Play sign on the big cover (Play is the button under it  [4i0, 24 Dec ~11:41]
+6. The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)  [4h9, 24 Dec ~11:24]
 7. A Progress room in the Hub: measured numbers before and after per version (speed, memory, start, scrolling, tests), what improved and what got worse  [4h3, 24 Dec ~01:09]
 8. A room in the Hub with every task and how far it is in percent, the whole and per part, counted from its checklist  [4h2, 24 Dec ~01:09]
 9. Tools for making the app, in the Hub: start a build, a test, a size check, a picture of any page at any size, compare before and after, start a beta or web deploy  [4h1, 24 Dec ~01:09]

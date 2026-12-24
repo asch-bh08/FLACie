@@ -11,20 +11,14 @@ public sealed class StationCache
     public static readonly TimeSpan FreshFor = TimeSpan.FromHours(6), KeptFor = TimeSpan.FromDays(14);
     sealed record Entry(DateTime At, List<RadioStations.Station> List);
     readonly ConcurrentDictionary<string, Entry> map = new();
-    readonly string? file;
-    readonly object saving = new();
+    readonly KeptFile<Dictionary<string, Entry>> kept;
 
     public StationCache(string? file = null)
     {
-        this.file = file;
-        if (file is null || !File.Exists(file)) return;
-        try
-        {
-            var read = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(file));
-            if (read is not null) foreach (var (k, v) in read) map[k] = v;
-        }
-        catch (Exception e) when (e is JsonException or IOException) { }   // a damaged file: start empty, it is rewritten on the next station
+        kept = new(file, copy: false);   // made again by itself: a damaged file starts empty
+        kept.Load(Add);
     }
+    void Add(Dictionary<string, Entry> d) { foreach (var (k, v) in d) map.TryAdd(k, v); }
 
     public (IReadOnlyList<RadioStations.Station>? List, bool Fresh) Get(string key, DateTime now)
     {
@@ -36,15 +30,6 @@ public sealed class StationCache
     {
         if (list.Count == 0) return;
         map[key] = new Entry(now, [.. list]);
-        if (file is null) return;
-        lock (saving)
-        {
-            try
-            {
-                var keep = map.Where(kv => now - kv.Value.At <= KeptFor).ToDictionary(kv => kv.Key, kv => kv.Value);
-                SafeFile.Write(file, JsonSerializer.Serialize(keep));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // still in memory; written with the next one
-        }
+        kept.Save(() => map.Where(kv => now - kv.Value.At <= KeptFor).ToDictionary(kv => kv.Key, kv => kv.Value), adopt: Add);   // not written: still in memory, written with the next one
     }
 }

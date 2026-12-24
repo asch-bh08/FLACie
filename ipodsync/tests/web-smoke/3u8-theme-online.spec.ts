@@ -37,6 +37,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['wide window', 1440, 900]] as 
     const look = await pre.evaluate((e) => ({ play: getComputedStyle(e.querySelector('.detail-play')!).backgroundColor, light: getComputedStyle(e).backgroundImage, glow: getComputedStyle(document.documentElement).getPropertyValue('--glow').trim() }));
     expect(blue(look.play), `Play is ${look.play}`).toBe(true); expect(look.light).toContain('radial-gradient'); expect(look.glow).toMatch(/^rgba/);
     expect(await pre.locator('.detail-head').evaluate((e) => getComputedStyle(e).backgroundImage), 'one light, no second ground with an edge').toBe('none');
+    expect(await pre.locator('.detail-head').evaluate((e) => getComputedStyle(e).overflow), "the cover's shadow is whole").toBe('visible');
     if (process.env.SHOTS) await page.waitForTimeout(900);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/3u8-online-${w}.jpg`, type: 'jpeg', quality: 70 });
     await page.keyboard.press('Escape'); await expect(pre).toHaveCount(0); await expect.poll(gold).toBe(true);

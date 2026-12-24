@@ -26,7 +26,7 @@ public sealed class ListenLogStore(DataPaths paths)
         var res = new List<ListenEvent>();
         damaged = [];
         if (!File.Exists(file)) return res;
-        foreach (var line in File.ReadAllLines(file))
+        foreach (var line in SafeFile.Again(() => File.ReadAllLines(file)))
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             try { if (JsonSerializer.Deserialize<ListenEvent>(line, Json) is { } e) res.Add(e); else damaged.Add(line); }
@@ -110,8 +110,7 @@ public sealed class ListenLogStore(DataPaths paths)
         lock (Of(s).Gate)
         {
             var f = Path.ChangeExtension(FileOf(s), ".phrases.json");
-            try { return File.Exists(f) ? JsonSerializer.Deserialize<List<PhraseAsk>>(File.ReadAllText(f), Json) ?? [] : []; }
-            catch (JsonException) { return []; }
+            return SafeFile.ReadToChange<List<PhraseAsk>>(f, Json) ?? [];
         }
     }
 
@@ -123,8 +122,7 @@ public sealed class ListenLogStore(DataPaths paths)
         lock (Of(s).Gate)
         {
             var f = Path.ChangeExtension(FileOf(s), ".chosen.json");
-            try { return File.Exists(f) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(f), Json) ?? [] : []; }
-            catch (JsonException) { return new Dictionary<string, string>(); }
+            return SafeFile.ReadToChange<Dictionary<string, string>>(f, Json) ?? [];
         }
     }
 
@@ -135,8 +133,7 @@ public sealed class ListenLogStore(DataPaths paths)
         {
             var all = new Dictionary<string, string>(Chosen(s)) { [title] = song };
             var f = Path.ChangeExtension(FileOf(s), ".chosen.json");
-            File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(all, Json));
-            File.Move(f + ".tmp", f, true);
+            SafeFile.WriteKept(f, JsonSerializer.Serialize(all, Json));
         }
     }
 
@@ -146,8 +143,7 @@ public sealed class ListenLogStore(DataPaths paths)
         {
             var kept = Phrases(s).Append(p).TakeLast(MaxPhrases).ToList();
             var f = Path.ChangeExtension(FileOf(s), ".phrases.json");
-            File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(kept, Json));
-            File.Move(f + ".tmp", f, true);
+            SafeFile.WriteKept(f, JsonSerializer.Serialize(kept, Json));
         }
     }
 
@@ -183,8 +179,7 @@ public sealed class ListenLogStore(DataPaths paths)
             var kept = all.Except(old).Concat(folded).OrderBy(e => e.At).ToList();
             var file = FileOf(s);
             Backup(file, s.Id, utcNow);
-            File.WriteAllLines(file + ".tmp", damaged.Concat(kept.Select(e => JsonSerializer.Serialize(e, Json))));
-            File.Move(file + ".tmp", file, true);
+            SafeFile.Write(file, string.Concat(damaged.Concat(kept.Select(e => JsonSerializer.Serialize(e, Json))).Select(l => l + "\n")));
             log.Ids = kept.Select(e => e.Id).ToHashSet();
             log.Events = kept.ToArray();
         }

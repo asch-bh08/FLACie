@@ -24,6 +24,10 @@ object PlaySource {
     /** [weakOpus]: the line is weak and Streaming quality is Automatic ([StreamQuality.opusNow]); [opusPossible]: Jellyfin can make the Opus copy. A copy on the phone is never converted. */
     /** [bankedOpus]: the line is weak or gone, the song's small copy was banked ahead whole ([AheadPlan]) and its original was not: it plays from the
      *  bank whatever Streaming quality says (it is on the phone; the original would need the line). */
+    /** File kinds the phone's player has no reader for: these are played through the server's conversion. AIFF, DSD and Musepack were missing
+     *  and went silent; the decode-error fallback never sees them, as the file is turned down before any decoder (24 Dec, 3s4). */
+    private val UNREADABLE = setOf("wma", "asf", "ape", "wv", "tta", "aif", "aiff", "aifc", "dsf", "dff", "mpc")
+    fun cannotRead(path: String): Boolean = path.substringAfterLast('.', "").lowercase() in UNREADABLE
     fun choose(ownAlac: Boolean, local: Boolean, needsTranscode: Boolean, dataSaverPinned: Boolean, hlsPossible: Boolean, weakOpus: Boolean = false, opusPossible: Boolean = false, bankedOpus: Boolean = false): From = when {
         ownAlac -> From.OWN_ALAC
         // a copy on the phone is no use when the phone can't decode it

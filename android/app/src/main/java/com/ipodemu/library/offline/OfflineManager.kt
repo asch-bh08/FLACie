@@ -44,27 +44,30 @@ import java.net.URL
  * Jellyfin gate at background priority, so playback and the screen always go first. Only on Wi-Fi unless the person allows mobile data.
  * The rules (which answers can be appended, names, the plan for favourites) are in OfflineModel.kt and unit-tested; this class is the Android side.
  */
-class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
+/** [savedIndex]: the list of offline songs as it was saved, read in beside the main thread when the app opens (App.onCreate). */
+class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIndex: () -> OfflineIndex = { readIndex(ctx.filesDir) }) {
     private val dir: File = (ctx.getExternalFilesDir(null)?.let { File(it, "offline") } ?: File(ctx.filesDir, "offline")).also { it.mkdirs() }
-    private val indexFile = File(ctx.filesDir, "offline.json")
     // songs the server moved (a better copy got a new id): the old key -> the new path. Favourites and playlists still name the old path, so without this
     // each sync took the new copy off and put the dead one back, for ever (owner, 14 Dec: "…", the same songs 404 daily)
-    private val movedFile = File(ctx.filesDir, "offline-moved.tsv")
+    private val movedFile = com.ipodemu.library.KeptText(File(ctx.filesDir, "offline-moved.tsv"), { true })
     private val moved: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap<String, String>().also { m ->
-        try { if (movedFile.exists()) movedFile.readLines().forEach { l -> l.split('\t').takeIf { it.size == 2 }?.let { m[it[0]] = it[1] } } } catch (_: Exception) { }
+        try { movedFile.read()?.lines()?.forEach { l -> l.split('\t').takeIf { it.size == 2 }?.let { m[it[0]] = it[1] } } } catch (_: Exception) { }
     }
     private fun follow(ts: List<Track>): List<Track> = if (moved.isEmpty()) ts else ts.map { t -> moved[OfflineMath.keyOf(t.path)]?.let { t.copy(path = it) } ?: t }
     private fun followKey(k: String): String = moved[k]?.let { OfflineMath.keyOf(it) } ?: k
     private fun moveTo(oldKey: String, newPath: String) {
         moved[oldKey] = newPath
-        try { movedFile.writeText(moved.entries.joinToString("\n") { it.key + "\t" + it.value }) } catch (_: Exception) { }
+        try { movedFile.write(moved.entries.joinToString("\n") { it.key + "\t" + it.value }) } catch (_: Exception) { }
     }
     private val lock = Any()
-    private var index: OfflineIndex = OfflineIndex.decode(try { if (indexFile.exists()) indexFile.readText(Charsets.UTF_8) else null } catch (_: Exception) { null })
+    private var index: OfflineIndex = savedIndex()
+    private val keptIndex = index.file ?: keptIndex(ctx.filesDir)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var worker: Job? = null
     @Volatile private var currentKey: String? = null
     @Volatile private var cancelCurrent = false
+    /** The last write found the phone full (3s4). Looked at again at the next start of the worker. */
+    @Volatile private var full = false
 
     /** Changes on every state change; Compose reads it to redraw the lists. */
     var rev by mutableIntStateOf(0); private set
@@ -94,7 +97,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         // a crash can leave files no entry owns, and entries marked "downloading": clean up once, in the background
         scope.launch {
             try {
-                val files = dir.list()?.toList() ?: emptyList()
+                // (a list that could not be read owns nothing: every saved song would go as nobody's, 4k3)
+                val files = if (keptIndex.unreadable) emptyList() else dir.list()?.toList() ?: emptyList()
                 for (f in OfflineMath.orphans(files, snapshotIndex())) File(dir, f).delete()
             } catch (_: Exception) {}
             recheckAll()
@@ -162,6 +166,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         if (currentKey == key) cancelCurrent = true
         synchronized(lock) { index.remove(key)?.let { fileFor(it).delete(); partFor(it).delete() }; save() }
         changed()
+        if (full) kick()   // room was made: what was waiting for it carries on
     }
 
     fun removeAll() {
@@ -263,8 +268,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
 
     private fun save() {
         try {
-            val tmp = File(indexFile.path + ".tmp"); tmp.writeText(index.encode(), Charsets.UTF_8)
-            if (!tmp.renameTo(indexFile)) { indexFile.delete(); tmp.renameTo(indexFile) }
+            keptIndex.write(index.encode())
         } catch (_: Exception) {}
     }
 
@@ -282,12 +286,13 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     fun waitReason(): String? {
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        if (full && !prefs.offlinePaused) return OfflineMath.PHONE_FULL
         return OfflineMath.waitReason(prefs.offlinePaused, prefs.offlineWifiOnly && !dataOnce, connected, cm.isActiveNetworkMetered)
     }
 
     /** Starts the worker if there is something to do and it is not already running. */
     fun kick() {
-        synchronized(lock) { if (worker?.isActive == true || index.pendingCount == 0) return; worker = scope.launch { runWorker() } }
+        synchronized(lock) { if (worker?.isActive == true || index.pendingCount == 0) return; full = false; worker = scope.launch { runWorker() } }
     }
 
     private suspend fun runWorker() {
@@ -321,6 +326,14 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                 catch (ex: UserCancelled) { synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }; changed(); continue }
                 catch (ex: Exception) {
                     var lost: OfflineEntry? = null
+                    // the phone is full (3s4, 24 Dec): every song in line was marked failed with the system's own words, and the half song stayed,
+                    // taking the last of the room. It goes, the song stays in line, and the queue stops until something changes
+                    if (OfflineMath.phoneFull(ex.message)) {
+                        synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { partFor(e).delete(); e.state = OfflineState.QUEUED; e.bytes = 0; save() } }
+                        full = true
+                        com.ipodemu.playback.Diag.add("download", "the phone is full: downloads wait")
+                        break
+                    }
                     // a dropped connection or a server hiccup: the .part file stays, the song goes to the back of the line after a pause; three misses in a row = failed
                     // switching between Wi-Fi and mobile data, or the server not answering for a moment, is not the song's fault: it waits and goes again,
                     // never marked failed for it (owner, 14 Dec: "…"; the phone's log showed most were "network changed")
@@ -501,6 +514,10 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         const val WAIT_WIFI = "Waiting for Wi-Fi"
         /** MainActivity's extra: which screen to open ("downloads"). */
         const val EXTRA_OPEN = "open"
+        private const val INDEX_FILE = "offline.json"
+        fun keptIndex(files: File) = com.ipodemu.library.KeptText(File(files, INDEX_FILE), { org.json.JSONObject(it); true })
+        /** The saved list in the app's folder [files]; an empty one when there is none or it can't be read ([OfflineIndex.file] knows which). Safe off the main thread. */
+        fun readIndex(files: File): OfflineIndex = keptIndex(files).let { k -> OfflineIndex.decode(try { k.read() } catch (_: Exception) { null }).also { it.file = k } }
     }
 }
 

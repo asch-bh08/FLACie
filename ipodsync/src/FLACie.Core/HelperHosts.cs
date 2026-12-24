@@ -7,12 +7,17 @@ public sealed class HelperHosts(string? file)
 {
     readonly object gate = new();
     HashSet<string>? known;
+    /// <summary>The list was there but could not be read, now or for good: nobody's helpers are taken on trust until an administrator's are known again (4k3).</summary>
+    bool unsure, unread;
 
     HashSet<string> Known()
     {
-        if (known is not null) return known;
-        known = new(StringComparer.OrdinalIgnoreCase);
-        try { if (file is not null && File.Exists(file)) foreach (var l in File.ReadAllLines(file)) if (l.Trim().Length > 0) known.Add(l.Trim()); } catch (IOException) { }
+        if (known is not null && !unread) return known;
+        known ??= new(StringComparer.OrdinalIgnoreCase);
+        if (file is null) return known;
+        var (lines, state) = SafeFile.Load(file, s => s.Split('\n').Select(l => l.Trim('\0', ' ', '\r', '\t')).Where(l => l.Length > 0).ToList() is { Count: > 0 } l ? l : null);
+        known.UnionWith(lines ?? []);
+        unread = state == KeptState.Unreadable; unsure = lines is null && state != KeptState.New;
         return known;
     }
 
@@ -30,10 +35,10 @@ public sealed class HelperHosts(string? file)
             {
                 var added = false;
                 foreach (var u in new[] { s.FileMoverUrl, s.SlskdUrl, s.LidarrUrl }) if (u.Length > 0 && Origin(u) is { } o) added |= k.Add(o);
-                if (added && file is not null) try { File.WriteAllLines(file, k); } catch (IOException) { }
+                if (added && file is not null && !unread) try { SafeFile.WriteKept(file, string.Concat(k.Select(l => l + "\n"))); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 return s;
             }
-            if (k.Count == 0) return s;
+            if (k.Count == 0 && !unsure) return s;
             bool Ok(string u) => u.Length > 0 && Origin(u) is { } o && k.Contains(o);
             return s with
             {

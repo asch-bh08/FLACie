@@ -6,6 +6,13 @@ namespace FLACie.Core;
 /// </summary>
 public static class DownloadWords
 {
+    /// <summary>What a download says when the music disk has no room (24 Dec: it said the song was not found anywhere).</summary>
+    public const string DiskFull = "The music disk is full: no new songs until there is room";
+    /// <summary>The same for everybody else, who can't make room themselves.</summary>
+    public const string ServerFull = "The server has no room for new songs right now";
+    /// <summary>A helper's words for a full disk: the file mover's, the system's own, yt-dlp's.</summary>
+    public static bool IsFull(string? said) => said is not null && new[] { "no space left", "disk full", "disk is full", "not enough space", "disk quota exceeded" }.Any(w => said.Contains(w, StringComparison.OrdinalIgnoreCase));
+
     public static string For(DownloadStage stage, string message, bool admin)
     {
         message = (message ?? "").Trim().TrimEnd('…').TrimEnd('.', ' ').Trim();
@@ -18,7 +25,7 @@ public static class DownloadWords
             DownloadStage.Downloading => System.Text.RegularExpressions.Regex.Match(message, @"\d{1,3}\s?%") is { Success: true } m ? "Downloading " + m.Value.Replace(" ", "") : "Downloading",
             DownloadStage.Importing or DownloadStage.Scanning => "Adding it to your library",
             DownloadStage.Done => message.Length > 0 ? message : "Ready to play",
-            DownloadStage.Failed => "Couldn't get this song",
+            DownloadStage.Failed => message == DiskFull ? ServerFull : "Couldn't get this song",
             _ => message,
         };
     }

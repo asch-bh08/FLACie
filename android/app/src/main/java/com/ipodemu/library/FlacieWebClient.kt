@@ -73,6 +73,8 @@ class FlacieWebClient(private val prefs: Prefs) {
         val downloads: Boolean = true, val bulk: Boolean = true,
         // recommended songs fetched on their own (owner, 1 Dec); a server from before says nothing, read as on
         val forYouOn: Boolean = true, val forYouPerDay: Int = 10, val forYouNote: String = "",
+        /** What to know before downloads stop for want of room, in the server's words; empty with plenty of room (3s4, 24 Dec). */
+        val musicLow: String = "",
     )
 
     companion object {
@@ -85,7 +87,8 @@ class FlacieWebClient(private val prefs: Prefs) {
                 st.optLong("musicFree", -1), st.optLong("musicTotal", -1), st.optInt("nasSongs"), st.optLong("nasBytes"),
                 o.optBoolean("downloads", true), o.optBoolean("bulk", true),
                 o.optJSONObject("forYou")?.optBoolean("enabled", true) ?: true, o.optJSONObject("forYou")?.optInt("perDay", 10) ?: 10,
-                o.optJSONObject("forYou")?.optString("lastNote")?.takeIf { it != "null" } ?: "")
+                o.optJSONObject("forYou")?.optString("lastNote")?.takeIf { it != "null" } ?: "",
+                st.optString("low").takeIf { it != "null" } ?: "")
         }
         fun parseImportSongs(t: String): ImportSongs {
             val o = JSONObject(t); val a = o.optJSONArray("songs") ?: JSONArray()

@@ -26,17 +26,16 @@ public sealed class DownloadPolicy
         public bool EveryoneBulk { get; set; }
     }
 
-    readonly string file; readonly IConfiguration conf; readonly object gate = new();
+    readonly KeptFile<Saved> kept; readonly IConfiguration conf; readonly object gate = new();
     Saved saved;
 
     public DownloadPolicy(DataPaths paths, IConfiguration conf)
     {
         this.conf = conf;
-        file = Path.Combine(paths.Root, FileName);
-        Saved? s = null;
-        try { if (File.Exists(file)) s = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file)); } catch (Exception) { }
-        if (s is null) { s = new Saved { Allowed = HasDownloadedBefore(paths.Root) }; saved = s; Save(); }
-        saved = s;
+        kept = new(Path.Combine(paths.Root, FileName), new JsonSerializerOptions { WriteIndented = true });
+        saved = kept.Load() ?? new Saved { Allowed = HasDownloadedBefore(paths.Root) };
+        // only a first start writes its answer down: a guess never takes the place of a choice that can't be read
+        if (kept.State == KeptState.New) Save();
     }
 
     /// <summary>The server's download log has at least one entry: this install was downloading before the switch existed.</summary>
@@ -73,17 +72,8 @@ public sealed class DownloadPolicy
     /// <summary>This person may use "Download all" (a shared link, a playlist) and import playlist files: administrators always, others when the switch lets everyone.</summary>
     public bool MayBulk(UserSession s) => Allowed && (EveryoneBulk || AdminAccess.Is(s, conf));
 
-    public void SetAllowed(bool on) { lock (gate) { saved.Allowed = on; Save(); } }
-    public void SetEveryoneBulk(bool on) { lock (gate) { saved.EveryoneBulk = on; Save(); } }
+    public void SetAllowed(bool on) { lock (gate) { saved = kept.Late() ?? saved; saved.Allowed = on; Save(); } }
+    public void SetEveryoneBulk(bool on) { lock (gate) { saved = kept.Late() ?? saved; saved.EveryoneBulk = on; Save(); } }
 
-    void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!); var tmp = file + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(saved, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, file, true);
-        }
-        catch (Exception) { }
-    }
+    void Save() => kept.Save(() => saved);
 }

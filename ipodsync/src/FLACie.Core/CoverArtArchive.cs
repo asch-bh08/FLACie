@@ -100,21 +100,18 @@ public sealed class CoverOverrides
     /// <summary>Set at start-up so the places that draw covers (a Razor component, the player) can ask without being handed the store.</summary>
     public static CoverOverrides? Current { get; set; }
 
-    readonly string dir; readonly object lk = new();
+    readonly string dir; readonly object lk = new(); readonly KeptFile<Dictionary<string, Entry>> kept;
     Dictionary<string, Entry>? map;
     sealed record Entry(string Key, string Mime, string Source, DateTime ChosenUtc);
 
-    public CoverOverrides(string dir) { this.dir = dir; }
+    public CoverOverrides(string dir) { this.dir = dir; kept = new(Path.Combine(dir, "index.json")); }
 
     Dictionary<string, Entry> Load()
     {
-        if (map is not null) return map;
-        try { var f = Path.Combine(dir, "index.json"); map = File.Exists(f) ? JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(f)) ?? [] : []; }
-        catch (Exception) { map = []; }
-        return map;
+        return map ??= kept.Load() ?? [];
     }
 
-    void Save() { try { Directory.CreateDirectory(dir); var f = Path.Combine(dir, "index.json"); File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(map)); File.Move(f + ".tmp", f, true); } catch (Exception) { } }
+    void Save() => kept.Save(() => map!, adopt: d => { foreach (var (k, v) in d) map!.TryAdd(k, v); });
 
     /// <summary>The key to show for [artKey]: the replacement's key, or [artKey] itself when nobody replaced it (and null stays null).</summary>
     public static string? Map(string? artKey) => artKey is null ? null : Versioned(Current?.Replacement(artKey) ?? artKey);

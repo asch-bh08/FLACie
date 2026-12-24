@@ -98,6 +98,17 @@ public sealed class Library
     /// <summary>The library's results for [q]; two or more words are also tried joined, after them (owner, 30 Nov: "bubble gum" missed "Bubblegum Bitch").</summary>
     public (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) Search(string q, Func<Track, int>? boost = null)
     {
+        // one page asks for the same search again and again, and once more at every redraw: the answer is kept with who asked ([boost] is one and the same for as long
+        // as that person's hearts and ratings are, UserSession.SearchBoost; 4i2, 24 Dec)
+        lock (asked) { var at = asked.FindIndex(a => a.Q == q && a.Boost == boost); if (at >= 0) return asked[at].Answer; }
+        var now = SearchNow(q, boost);
+        lock (asked) { if (asked.Count >= FoundKept) asked.RemoveAt(0); asked.Add((q, boost, now)); }
+        return now;
+    }
+    readonly List<(string Q, Func<Track, int>? Boost, (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) Answer)> asked = [];
+
+    (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) SearchNow(string q, Func<Track, int>? boost)
+    {
         var r = SearchOnce(q, boost);
         var words = SearchRank.Words(q);
         if (words.Length < 2) return r;
@@ -117,6 +128,22 @@ public sealed class Library
             SearchRank.Best(artists, 12).Select(i => Artists[i]).ToList());
     }
 
+    /// <summary>When nothing matches: what is a couple of typos away, and what was probably meant. The whole library is read for it, so the last answer is kept
+    /// (it was read again at every redraw of the page, half a second for 30,000 songs; 4i2, 24 Dec).</summary>
+    public (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists, string Meant) SearchClose(IReadOnlyList<string> words)
+    {
+        var typed = string.Join(' ', words);
+        if (close is { } had && had.Typed == typed) return had.Answer;
+        var (songWords, albumWords, artistWords) = Docs();
+        var songs = Enumerable.Range(0, songWords.Length).AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Clamp(Environment.ProcessorCount, 1, 4)).Where(i => Matching.FuzzyHit(words, songWords[i])).Take(100).Select(i => Songs[i]).ToList();
+        var albums = Albums.Where((_, i) => Matching.FuzzyHit(words, albumWords[i])).Take(24).ToList();
+        var artists = Artists.Where((_, i) => Matching.FuzzyHit(words, artistWords[i])).Take(12).ToList();
+        var answer = (songs, albums, artists, Matching.Suggest(words, songs.Select(t => new[] { t.Title, t.Artist, t.Album }).Concat(artists.Select(g => new[] { g.Name }))));
+        close = new(typed, answer); return answer;
+    }
+    sealed record Close(string Typed, (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists, string Meant) Answer);
+    volatile Close? close;
+
     sealed record Found((int At, int Score)[] Songs, (int At, int Score)[] Albums, (int At, int Score)[] Artists)
     { public void Deconstruct(out (int At, int Score)[] songs, out (int At, int Score)[] albums, out (int At, int Score)[] artists) => (songs, albums, artists) = (Songs, Albums, Artists); }
     // the last searches' matches, the newest at the end: one search page asks for the same words three times, and again once it is live (3g1, 22 Dec)
@@ -126,6 +153,15 @@ public sealed class Library
     Found HitsOf(string typed)
     {
         lock (found) { var at = found.FindIndex(f => f.Typed == typed); if (at >= 0) { var had = found[at]; found.RemoveAt(at); found.Add(had); return had.Found; } }
+        Docs();
+        static (int, int)[] In(SearchRank.Doc[] docs, string typed) => SearchRank.Hits(docs, d => d, typed);
+        var now = new Found(In(songDocs, typed), In(albumDocs, typed), In(artistDocs, typed));
+        lock (found) { if (found.Count >= FoundKept) found.RemoveAt(0); found.Add((typed, now)); }
+        return now;
+    }
+    /// <summary>The words of every song, album and artist, in the library's order; made once.</summary>
+    (SearchRank.Doc[] Songs, SearchRank.Doc[] Albums, SearchRank.Doc[] Artists) Docs()
+    {
         if (songDocs is null)
         {
             var names = new Dictionary<string, (string[], string)>();
@@ -133,10 +169,7 @@ public sealed class Library
         }
         albumDocs ??= Albums.Select(g => new SearchRank.Doc(g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist, "")).ToArray();
         artistDocs ??= Artists.Select(g => new SearchRank.Doc(g.Name, "", "")).ToArray();
-        static (int, int)[] In(SearchRank.Doc[] docs, string typed) => SearchRank.Hits(docs, d => d, typed);
-        var now = new Found(In(songDocs, typed), In(albumDocs, typed), In(artistDocs, typed));
-        lock (found) { if (found.Count >= FoundKept) found.RemoveAt(0); found.Add((typed, now)); }
-        return now;
+        return (songDocs, albumDocs, artistDocs);
     }
     SearchRank.Doc[]? songDocs, albumDocs, artistDocs;
     // a song's words for searching stay with the song: a library built again after a sync, and another account with the same song, use them as they are
@@ -144,6 +177,22 @@ public sealed class Library
 
     /// <summary>Everything the first search would otherwise stop to work out (about a second for 13,000 songs on the server), done ahead in the background.</summary>
     public void WarmSearch() { if (Interlocked.Exchange(ref warmed, 1) == 1) return; _ = SearchOnce("a"); if (Songs.Count > 0) _ = OtherVersions(Songs[0]); }
+
+    /// <summary>The songs of a genre, or by an artist with [name] in theirs: what a radio station of that name starts from. Looked up once a library and name.</summary>
+    public IReadOnlyList<Track> Around(string name)
+    {
+        lock (around)
+        {
+            if (around.TryGetValue(name, out var had)) return had;
+            if (around.Count >= 24) around.Clear();
+            return around[name] = Songs.Where(t => t.Genre.Equals(name, StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+    }
+    readonly Dictionary<string, IReadOnlyList<Track>> around = [];
+
+    /// <summary>Every song with its key (<see cref="Matching.MatchKey(Track)"/>) and its lead artist, made once a library: the engine reads all of them for every pick.</summary>
+    internal (Track Song, string Key, string Artist)[] Keyed => keyed ??= Songs.Select(t => (t, Matching.MatchKey(t), Matching.PrimaryArtist(t.Artist))).ToArray();
+    (Track, string, string)[]? keyed;
 
     /// <summary>The genres and the artists with the most songs, the biggest first: Radio's mixes. Counted once a library (every draw of Radio counted all songs twice, 3g1, 22 Dec).</summary>
     public IReadOnlyList<string> TopGenres => topGenres ??= Biggest(Songs.Select(t => t.Genre));
@@ -157,8 +206,8 @@ public sealed class Library
     /// besides [t]: "…" and "Dreamer (Janice Robinson Vocal)" are versions of "Dreamer".</summary>
     public IReadOnlyList<Track> OtherVersions(Track t)
     {
-        copies ??= Songs.GroupBy(x => Matching.SongKey(x.Title, x.Artist)).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList());
-        return copies.TryGetValue(Matching.SongKey(t.Title, t.Artist), out var all) ? all.Where(x => x.Path != t.Path).ToList() : [];
+        copies ??= Songs.GroupBy(Matching.SongKey).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList());
+        return copies.TryGetValue(Matching.SongKey(t), out var all) ? all.Where(x => x.Path != t.Path).ToList() : [];
     }
     Dictionary<string, List<Track>>? copies;
 
@@ -188,11 +237,11 @@ public sealed class Library
     /// was; the others open under it (owner, 13 Nov: "…").</summary>
     static List<Track> OneVersion(List<Track> ranked)
     {
-        var groups = ranked.GroupBy(t => Matching.SongKey(t.Title, t.Artist)).ToDictionary(g => g.Key, g => g.ToList());
+        var keyed = ranked.Select(t => (Song: t, Key: Matching.SongKey(t.Title, t.Artist))).ToList();
+        var groups = keyed.GroupBy(x => x.Key, x => x.Song).ToDictionary(g => g.Key, g => g.ToList());
         var shown = new HashSet<string>(); var res = new List<Track>();
-        foreach (var t in ranked)
+        foreach (var (t, k) in keyed)
         {
-            var k = Matching.SongKey(t.Title, t.Artist);
             var g = groups[k];
             if (g.Count == 1) { res.Add(t); continue; }
             if (!shown.Add(k)) continue;
@@ -204,12 +253,12 @@ public sealed class Library
     /// <summary>A song that is both on its own album and on a compilation shows once, as the album copy, where the better ranked of the two was.</summary>
     List<Track> OneCopy(IEnumerable<Track> ranked)
     {
-        var list = ranked.ToList();
+        // (each hit's key once: it was worked out for every pair of a hundred hits, ten thousand times a search; 4i2, 24 Dec)
+        var list = ranked.Select(t => (Song: t, Key: Matching.MatchKey(t))).ToList(); var same = list.ToLookup(x => x.Key, x => x.Song);
         var shown = new HashSet<string>(); var res = new List<Track>();
-        foreach (var t in list)
+        foreach (var (t, k) in list)
         {
-            var k = Matching.MatchKey(t);
-            var copies = list.Where(x => Matching.MatchKey(x) == k).ToList();
+            var copies = same[k].ToList();
             if (copies.Count > 1 && copies.Any(c => !Matching.IsCompilation(c)) && copies.Any(Matching.IsCompilation))
             {
                 if (!shown.Add(k)) continue;

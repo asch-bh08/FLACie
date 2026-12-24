@@ -9,6 +9,11 @@ import org.junit.Test
 
 /** Driving through patchy signal (owner, 30 Oct): where each song plays from, how long a dead zone is waited out, and what is fetched ahead. */
 class WeakSignalTest {
+    @Test fun whatThePhoneCannotReadIsConverted() {
+        for (n in listOf("a.wma", "a.APE", "a.aiff", "a.aif", "a.dsf", "a.dff", "a.mpc", "a.wv")) org.junit.Assert.assertTrue(n, PlaySource.cannotRead("/music/$n"))
+        for (n in listOf("a.flac", "a.mp3", "a.m4a", "a.ogg", "a.opus", "a.wav", "noextension")) org.junit.Assert.assertFalse(n, PlaySource.cannotRead("/music/$n"))
+    }
+
     private fun choose(own: Boolean = false, local: Boolean = false, transcode: Boolean = false, pinned: Boolean = false, hls: Boolean = true) =
         PlaySource.choose(ownAlac = own, local = local, needsTranscode = transcode, dataSaverPinned = pinned, hlsPossible = hls)
 

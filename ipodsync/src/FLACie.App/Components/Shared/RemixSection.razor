@@ -69,7 +69,8 @@ else if (!Bare && found is { Count: > 0 } list)
         shownFor = q; found = null; more = false; next = 0; watched = -1;
         cts?.Cancel(); cts = new();
         var me = cts.Token;
-        if (q.Length < 2 || Services.GetService(typeof(IRemixSearch)) is not IRemixSearch rs) return;
+        // not for the page as the server draws it: that waited for the pause and the look-up below, 0.2 s and more, and the live page asks again (4i2, 24 Dec)
+        if (q.Length < 2 || !RendererInfo.IsInteractive || Services.GetService(typeof(IRemixSearch)) is not IRemixSearch rs) return;
         try
         {
             await Task.Delay(220, me);   // a short pause for typing, then at once

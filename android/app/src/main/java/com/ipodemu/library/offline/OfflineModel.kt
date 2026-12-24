@@ -49,6 +49,8 @@ class OfflineEntry(
  */
 class OfflineIndex {
     private val map = LinkedHashMap<String, OfflineEntry>()
+    /** The file it was read from, when it was: it knows whether the list could be read at all (4k3). */
+    var file: com.ipodemu.library.KeptText? = null
 
     val entries: List<OfflineEntry> get() = map.values.toList()
     val size: Int get() = map.size
@@ -169,6 +171,10 @@ object OfflineMath {
     /** A failure that passes on its own (the network changed, the server didn't answer for a moment): the song waits and tries again, never failed for it. */
     fun passing(message: String?): Boolean = message != null && (message.contains("network changed", true) || message.contains("not answering", true)
         || message.contains("timeout", true) || message.contains("timed out", true) || message.contains("Unable to resolve host", true))
+    /** What the Downloads page says while nothing more fits on the phone (24 Dec, 3s4). */
+    const val PHONE_FULL = "The phone is full"
+    /** A write that failed because no room is left. That is not the song's fault: it keeps its place in line and nothing else is tried until there is room. */
+    fun phoneFull(message: String?): Boolean = message != null && (message.contains("ENOSPC") || message.contains("EDQUOT") || message.contains("No space left", true))
     /** The same stable key the speed memory uses: the Jellyfin item id, so the key survives an address change of the server. */
     fun keyOf(path: String): String = com.ipodemu.playback.SpeedPolicy.keyOf(path)
 

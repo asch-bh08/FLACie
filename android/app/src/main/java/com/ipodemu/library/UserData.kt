@@ -27,7 +27,7 @@ class UserPlaylist(val id: String, var name: String, val paths: MutableList<Stri
 class UserData(dir: File) {
     constructor(ctx: Context) : this(ctx.filesDir)
     companion object { const val PLAY_LOG_MAX = 3000 }
-    private val file = File(dir, "userdata.json")
+    private val kept = KeptText(File(dir, "userdata.json"), { JSONObject(it); true })
     /** The playlists as the account held them when it was last read or saved ([PlaylistSync]). */
     val held = PlaylistSync.Held(File(dir, "account-lists.json"))
     val favorites = LinkedHashSet<String>()
@@ -344,8 +344,7 @@ class UserData(dir: File) {
 
     private fun load() {
         try {
-            if (!file.exists()) return
-            val o = JSONObject(file.readText())
+            val o = JSONObject(kept.read() ?: return)
             ratings.load(o.optJSONArray("ratings"))
             o.optJSONArray("fav")?.let { a -> for (i in 0 until a.length()) favorites.add(a.getString(i)) }
             o.optJSONObject("favat")?.let { m -> m.keys().forEach { k -> favAt[k] = m.optLong(k) } }
@@ -398,7 +397,7 @@ class UserData(dir: File) {
                     o.put("deljf", JSONArray(deletedPlaylistJf.toList()))
                 }
             } catch (_: Exception) { return@Runnable }
-            ioThread.execute { try { file.writeText(o.toString()) } catch (_: Exception) {} }
+            ioThread.execute { try { kept.write(o.toString()) } catch (_: Exception) {} }
         }
         main?.postDelayed(write, 800) ?: write.run()
     }

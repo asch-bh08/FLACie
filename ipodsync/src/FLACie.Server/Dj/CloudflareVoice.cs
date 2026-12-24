@@ -78,7 +78,7 @@ public sealed partial class CloudflareVoice
         "ophelia", "orion", "orpheus", "pandora", "phoebe", "pluto", "saturn", "thalia", "theia", "vesta", "zeus"];
     const int MaxAudioBytes = 8 * 1024 * 1024;
 
-    readonly string file, usageFile; readonly IHttpClientFactory hf; readonly IDataProtector protector; readonly ILogger<CloudflareVoice> log; readonly Func<DateTime> clock;
+    readonly KeptFile<DjVoiceConfig> kept; readonly KeptFile<DjUsage> keptUsage; readonly IHttpClientFactory hf; readonly IDataProtector protector; readonly ILogger<CloudflareVoice> log; readonly Func<DateTime> clock;
     readonly object gate = new();
     DjVoiceConfig cfg = new();
     DjUsage usage = new();
@@ -101,24 +101,22 @@ public sealed partial class CloudflareVoice
 
     public CloudflareVoice(DataPaths paths, IHttpClientFactory hf, IDataProtectionProvider dp, IConfiguration conf, ILogger<CloudflareVoice> log, Func<DateTime>? clock = null)
     {
-        file = Path.Combine(paths.Root, "dj.json"); usageFile = Path.Combine(paths.Root, "dj-usage.json");
+        kept = new(Path.Combine(paths.Root, "dj.json")); keptUsage = new(Path.Combine(paths.Root, "dj-usage.json"));
         this.hf = hf; protector = dp.CreateProtector("FLACie.Dj"); this.log = log; this.clock = clock ?? (() => DateTime.UtcNow);
         kokoroUrl = (conf["FLACIE_KOKORO_URL"] is { Length: > 0 } ku ? ku : DefaultKokoroUrl).TrimEnd('/');
-        try { if (File.Exists(file)) cfg = JsonSerializer.Deserialize<DjVoiceConfig>(File.ReadAllText(file)) ?? new(); } catch (Exception) { }
-        try { if (File.Exists(usageFile)) usage = JsonSerializer.Deserialize<DjUsage>(File.ReadAllText(usageFile)) ?? new(); } catch (Exception) { }
+        cfg = kept.Load() ?? new(); usage = keptUsage.Load() ?? new();
         // first start: take the account from the environment, so a Docker setup can hand it over
         if (cfg.AccountId.Length == 0 && conf["FLACIE_CLOUDFLARE_ACCOUNT"] is { Length: > 0 } a) cfg.AccountId = a.Trim();
         if (cfg.Token.Length == 0 && conf["FLACIE_CLOUDFLARE_TOKEN"] is { Length: > 0 } t) cfg.Token = Protect(t);
         // a file still saying "melotts" (the old default, or picked on purpose) moves once, as Cloudflare retires MeloTTS on 20 Nov 2026: to FLACie's own
         // voice when Kokoro answers on this server, else to the default Aura voice. The file is written so the disk, the memory and the clip ids all name
         // the same voice.
-        var migrate = File.Exists(file) && cfg.Version < ConfigVersion;
+        var migrate = kept.State is KeptState.Good or KeptState.FromCopy && cfg.Version < ConfigVersion;
         if (cfg.Version < ConfigVersion && IsRetired(cfg.Voice)) cfg.Voice = KokoroAnswers() ? KokoroDefault : DefaultVoice;
         cfg.Version = ConfigVersion;
         cfg.Voice = NormVoice(cfg.Voice); cfg.CapPercent = Math.Clamp(cfg.CapPercent, 0, 100);
         if (migrate)
-            try { SafeFile.Write(file, JsonSerializer.Serialize(cfg)); log.LogInformation("DJ voice settings moved to version {Version}: voice {Voice}", ConfigVersion, cfg.Voice); }
-            catch (Exception e) { log.LogWarning("Saving the DJ voice settings failed: {Kind}", e.GetType().Name); }
+            if (kept.Save(() => cfg)) log.LogInformation("DJ voice settings moved to version {Version}: voice {Voice}", ConfigVersion, cfg.Voice);
     }
 
     // the token goes into an Authorization header: a line break in a pasted token would start another header line, so control characters are dropped
@@ -163,12 +161,13 @@ public sealed partial class CloudflareVoice
     {
         lock (gate)
         {
+            if (kept.Late() is { } late) cfg = late;   // the token above all
             var token = newToken is null ? cfg.Token : newToken.Trim().Length == 0 ? "" : Protect(newToken.Trim());
             cfg = JsonSerializer.Deserialize<DjVoiceConfig>(JsonSerializer.Serialize(c))!;
             cfg.AccountId = new string(cfg.AccountId.Where(char.IsAsciiLetterOrDigit).ToArray());
             cfg.Voice = NormVoice(cfg.Voice); cfg.CapPercent = Math.Clamp(cfg.CapPercent, 0, 100); cfg.Token = token; cfg.Version = ConfigVersion;
             Interlocked.Exchange(ref failedTicks, 0); Volatile.Write(ref failedRun, 0);   // a new token or account is worth trying at once
-            try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); SafeFile.Write(file, JsonSerializer.Serialize(cfg)); } catch (Exception e) { log.LogWarning("Saving the DJ voice settings failed: {Kind}", e.GetType().Name); }
+            if (!kept.Save(() => cfg)) log.LogWarning("Saving the DJ voice settings failed");
         }
     }
 
@@ -190,7 +189,7 @@ public sealed partial class CloudflareVoice
     public (int Said, double Used) SoFar { get { lock (gate) { Roll(); return (usage.Said, usage.Neurons); } } }
 
     /// <summary>A line was handed out with a clip.</summary>
-    public void CountSaid() { lock (gate) { Roll(); usage.Said++; try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { } } }
+    public void CountSaid() { lock (gate) { Roll(); usage.Said++; keptUsage.Save(() => usage); } }
 
     /// <summary>A whole line costing [cost] leaves room for the pooled lines still to come today (<see cref="DjBudget.WholeAllowed"/>).</summary>
     public bool WholeAllowed(double cost, int? localHour) { lock (gate) { Roll(); return DjBudget.WholeAllowed(Cap, usage.Neurons, usage.Said, localHour, cost); } }
@@ -213,7 +212,7 @@ public sealed partial class CloudflareVoice
         {
             Roll();
             if (made) usage.Lines++; else usage.Neurons = Math.Max(0, usage.Neurons - n);
-            try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
+            keptUsage.Save(() => usage);
         }
     }
 
@@ -240,7 +239,7 @@ public sealed partial class CloudflareVoice
             Roll();
             if (usage.Checks + neurons > CheckCap || usage.Neurons + neurons > Cap) return false;
             usage.Checks += neurons;
-            try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
+            keptUsage.Save(() => usage);
             return true;
         }
     }
@@ -270,7 +269,7 @@ public sealed partial class CloudflareVoice
         finally
         {
             // a call that never reached Cloudflare costs nothing
-            lock (gate) { Roll(); if (!heard) usage.Neurons = Math.Max(0, usage.Neurons - cost); try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { } }
+            lock (gate) { Roll(); if (!heard) usage.Neurons = Math.Max(0, usage.Neurons - cost); keptUsage.Save(() => usage); }
         }
     }
 
@@ -432,7 +431,7 @@ public sealed partial class CloudflareVoice
             {
                 Roll();
                 usage.Neurons = Math.Max(0, usage.Neurons - cost + spent);
-                try { SafeFile.Write(usageFile, JsonSerializer.Serialize(usage)); } catch (Exception) { }
+                keptUsage.Save(() => usage);
             }
         }
     }

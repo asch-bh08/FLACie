@@ -61,6 +61,18 @@ public sealed class StorageService(DataPaths paths, StorageGuard guard, Jellyfin
         catch (Exception e) { return q with { Problem = "Jellyfin: " + e.Message }; }
     }
 
+    /// <summary>What to know about the music storage before a download fails on it (3s4, 24 Dec): that downloads by themselves have stopped below [minGb], or how many
+    /// songs (30 MB each, a lossless one) are left until they do. Null with plenty of room.</summary>
+    public static string? MusicLow(long free, int minGb)
+    {
+        var until = free - ((long)minGb << 30);
+        if (free < 100L << 20) return "The music storage is full: no song can be saved until there is room.";
+        if (until < 0) return $"Less than {minGb} GB free: songs are no longer downloaded by themselves. Make room, or lower the limit.";
+        return until < 3L << 30 ? $"Nearly full: room for about {(until / (30L << 20) is > 1 and var n ? $"{n} more songs" : "one more song")} before downloads stop." : null;
+    }
+    /// <summary>The same for the server's own disk, where playlists, settings and covers are kept.</summary>
+    public static string? DiskLow(long free, long total) => total > 0 && free < 1L << 30 ? $"Only {Bytes(free)} free: playlists, settings and covers may not be saved." : null;
+
     public static string Bytes(long b) =>
         b >= 1L << 40 ? $"{b / (double)(1L << 40):0.0} TB" : b >= 1L << 30 ? $"{b / (double)(1L << 30):0.0} GB" : b >= 1L << 20 ? $"{b / (double)(1L << 20):0} MB" : b >= 1L << 10 ? $"{b / 1024.0:0} KB" : $"{b} B";
 }

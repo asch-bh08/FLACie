@@ -237,7 +237,7 @@ object RadioStations {
     fun fromLibrary(query: String, songs: List<Track>, take: Int = 300): Station? {
         val q = words(query); if (q.isEmpty()) return null
         fun has(f: String) = words(f).let { fw -> q.all { it in fw } }
-        val hits = songs.filter { has(it.artist) || has(it.albumArtist) || has(it.genre) || has(it.album) }
+        val hits = songs.filter { !com.ipodemu.playback.SpeedPolicy.isLong(it.durationMs) }.filter { has(it.artist) || has(it.albumArtist) || has(it.genre) || has(it.album) }
         if (hits.isEmpty()) return null
         val groups = hits.groupBy { it.artist }.values.map { g -> g.sortedBy { (it.title.lowercase() + "|" + it.artist.lowercase()).hashCode().toUInt() } }.sortedByDescending { it.size }
         val res = ArrayList<Song>()

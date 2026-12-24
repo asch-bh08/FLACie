@@ -68,6 +68,8 @@ class LiveRadioTest {
         assertEquals(listOf("a", "c"), hh.songs.map { it.title }.sorted())
         assertEquals(listOf("a", "d"), RadioStations.fromLibrary("drake", lib)!!.songs.map { it.title }.sorted())
         assertEquals(null, RadioStations.fromLibrary("jazz", lib))
+        // 24 Dec (3w4): an hour of a station, recorded, stood in a mix as one song
+        assertEquals(listOf("a", "c"), RadioStations.fromLibrary("hip hop", lib + t("Whole show", "Somebody", "Hip-Hop").copy(durationMs = 3_600_000))!!.songs.map { it.title }.sorted())
         // Start a radio (4d7): what the library has, in the station's order, a song that is there twice only once
         val st = RadioStations.Station("radio:x", "X Radio", 0, listOf("b", "not here", "a", "b").map { RadioStations.Song(it, "Somebody", 1) })
         assertEquals(listOf("b", "a"), com.ipodemu.player.radioQueue(st) { t, _ -> lib.firstOrNull { it.title == t } }.map { it.title })

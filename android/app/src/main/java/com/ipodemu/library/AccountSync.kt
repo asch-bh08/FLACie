@@ -112,6 +112,8 @@ class AccountSync(private val app: App) {
         app.userData.clearPersonal(); app.forgetListens(); prefs.dataOwner = ""
         // the last profile pulled was this person's: its history must not go up with the next person's first push
         lastRemote = null
+        app.invites.signedOut()
+        com.ipodemu.player.SavedStations.forget(); com.ipodemu.player.FrequentStations.forget()
         signedIn = false; status = "Signed out"
         app.connect.refresh()
     }

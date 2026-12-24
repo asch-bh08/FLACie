@@ -61,20 +61,24 @@ class DownloadCoordinator(private val prefs: Prefs) {
             return
         }
         // the open finders (Internet Archive, Audius, Jamendo) look for the song while Soulseek searches; they only find, and nothing is downloaded from them unless Soulseek came up empty
-        coroutineScope {
-            val finders = if (openReady) OpenSources.start(this, artist, title, (durationMs / 1000).toInt(), prefs.openSources) else null
-            try {
-                if (soulseekReady) {
-                    if (trySoulseek(artist, title, album, (durationMs / 1000).toInt(), onUpdate)) return@coroutineScope
-                    onUpdate(DownloadStatus(DownloadStage.SEARCHING, "Soulseek had nothing it could finish", "soulseek", miss = true))
-                }
-                // Soulseek had nothing: the open sources in the user's order, then Lidarr
-                if (openReady && tryOpen(finders, artist, title, album, durationMs, onUpdate)) return@coroutineScope
-                if (!lidarrReady) { onUpdate(DownloadStatus(DownloadStage.FAILED, if (soulseekReady) "Not found on Soulseek or the open sources" else if (openReady) "Not found on the open sources" else "Downloads aren't set up (Settings > Lidarr)")); return@coroutineScope }
-                if (!tryLidarr(artist, title, album, onUpdate)) onUpdate(DownloadStatus(DownloadStage.FAILED, "Not found on Soulseek, the open sources or Lidarr"))
-            } finally { finders?.cancel() }
-        }
+        try {
+            coroutineScope {
+                val finders = if (openReady) OpenSources.start(this, artist, title, (durationMs / 1000).toInt(), prefs.openSources) else null
+                try {
+                    if (soulseekReady) {
+                        if (trySoulseek(artist, title, album, (durationMs / 1000).toInt(), onUpdate)) return@coroutineScope
+                        onUpdate(DownloadStatus(DownloadStage.SEARCHING, "Soulseek had nothing it could finish", "soulseek", miss = true))
+                    }
+                    // Soulseek had nothing: the open sources in the user's order, then Lidarr
+                    if (openReady && tryOpen(finders, artist, title, album, durationMs, onUpdate)) return@coroutineScope
+                    if (!lidarrReady) { onUpdate(DownloadStatus(DownloadStage.FAILED, if (soulseekReady) "Not found on Soulseek or the open sources" else if (openReady) "Not found on the open sources" else "Downloads aren't set up (Settings > Lidarr)")); return@coroutineScope }
+                    if (!tryLidarr(artist, title, album, onUpdate)) onUpdate(DownloadStatus(DownloadStage.FAILED, "Not found on Soulseek, the open sources or Lidarr"))
+                } finally { finders?.cancel() }
+            }
+        } catch (e: FileMoverClient.DiskFull) { onUpdate(noRoom(e)) }
     }
+
+    private fun noRoom(e: FileMoverClient.DiskFull) = DownloadStatus(DownloadStage.FAILED, e.message.orEmpty())
 
     /** The open sources in the user's order: a finder that already found the song (or finds it within a few seconds more; Soulseek's own search has
      * usually given them time) is downloaded from, yt-dlp runs its own search and download when its turn comes. False when none had it. */
@@ -92,12 +96,12 @@ class DownloadCoordinator(private val prefs: Prefs) {
             onUpdate(DownloadStatus(DownloadStage.DOWNLOADING, "Downloading from ${hit.label}…", hit.source))
             val dest = listOfNotNull(prefs.nasFolder.trim('/').ifBlank { null }, clean(artist)).joinToString("/") + "/${clean(artist)} - ${clean(WebCatalog.baseTitle(title))}.${hit.ext}"
             onUpdate(DownloadStatus(DownloadStage.IMPORTING, "Filing into the library…", hit.source))
-            try { fileMover.fetch(prefs.fileMoverUrl, prefs.fileMoverApiKey, hit.url, dest) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { onUpdate(DownloadStatus(DownloadStage.SEARCHING, OpenSourceNames.of(id) + " had it, but the download failed", id, miss = true)); continue }
+            try { fileMover.fetch(prefs.fileMoverUrl, prefs.fileMoverApiKey, hit.url, dest) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: FileMoverClient.DiskFull) { throw e } catch (_: Exception) { onUpdate(DownloadStatus(DownloadStage.SEARCHING, OpenSourceNames.of(id) + " had it, but the download failed", id, miss = true)); continue }
             finishWithJellyfinScan(artist, onUpdate, hit.source, title, openTrack(dest, artist, title, album, if (durationMs > 0) durationMs else hit.durationSec * 1000L))
             done = true; break
         }
         done
-    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: FileMoverClient.DiskFull) { throw e } catch (_: Exception) { false }
 
     private suspend fun openTrack(dest: String, artist: String, title: String, album: String, durationMs: Long): Track {
         val alb = album.ifBlank { withContext(Dispatchers.IO) { CoverLookup.song(artist, title) }?.album.orEmpty() }
@@ -126,12 +130,13 @@ class DownloadCoordinator(private val prefs: Prefs) {
                         finishWithJellyfinScan(artist, onUpdate, "ytdl", title, openTrack("$noExt.${r.first}", artist, title, album, if (durationMs > 0) durationMs else r.second * 1000L))
                         return true
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: FileMoverClient.DiskFull) { throw e }
                     catch (e: java.net.SocketTimeoutException) { why = "YouTube took too long" }
                     catch (e: Exception) { why = "YouTube failed: " + (e.message ?: "service unreachable") }
                     delay(3_000)
                 }
             }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: FileMoverClient.DiskFull) { throw e } catch (_: Exception) { }
         onUpdate(DownloadStatus(DownloadStage.SEARCHING, why, "ytdl", miss = true))
         return false
     }
@@ -142,7 +147,7 @@ class DownloadCoordinator(private val prefs: Prefs) {
         onUpdate(DownloadStatus(DownloadStage.REQUESTED, "Requested “$name”"))
         val list = withContext(Dispatchers.IO) { WebCatalog.tracks(album) }
         if (soulseekReady && list.isNotEmpty()) {
-            val tracks = trySoulseekAlbum(album, list, onUpdate)
+            val tracks = try { trySoulseekAlbum(album, list, onUpdate) } catch (e: FileMoverClient.DiskFull) { onUpdate(noRoom(e)); return }
             if (tracks.isNotEmpty()) {
                 val msg = if (tracks.size == list.size) "“$name” is ready to play" else "“$name”: ${tracks.size} of ${list.size} songs ready"
                 onUpdate(DownloadStatus(DownloadStage.DONE, msg, "soulseek", newTracks = tracks))
@@ -192,14 +197,15 @@ class DownloadCoordinator(private val prefs: Prefs) {
             val track = file(hit, artist, title, alb, 0, 0, durationSec * 1000L, "${clean(artist)} - ${clean(WebCatalog.baseTitle(title))}${if (hiRes) " [Hi-Res]" else ""}", null)
             if (track == null) false else { finishWithJellyfinScan(artist, onUpdate, "soulseek", title, track); true }
         }
-    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: FileMoverClient.DiskFull) { throw e } catch (_: Exception) { false }
 
     /** The explicit Hi-Res download of one song (administrators only, per song, never automatic): Soulseek is searched for a Hi-Res copy first and, when there is none,
      * the normal download runs instead (the same sources and order as a plain Download), so the song still arrives, just not in Hi-Res. */
     suspend fun downloadHiRes(artist: String, title: String, album: String, durationMs: Long = 0, fallbackToNormal: Boolean = true, onUpdate: (DownloadStatus) -> Unit) {
         onUpdate(DownloadStatus(DownloadStage.REQUESTED, "Requested “$title” in Hi-Res"))
         if (soulseekReady) {
-            if (trySoulseek(artist, title, album, (durationMs / 1000).toInt(), onUpdate, hiRes = true)) return
+            try { if (trySoulseek(artist, title, album, (durationMs / 1000).toInt(), onUpdate, hiRes = true)) return }
+            catch (e: FileMoverClient.DiskFull) { onUpdate(noRoom(e)); return }
             if (!fallbackToNormal) { onUpdate(DownloadStatus(DownloadStage.FAILED, "No Hi-Res copy of this song was found on Soulseek. Nothing was changed.")); return }
             onUpdate(DownloadStatus(DownloadStage.SEARCHING, "No Hi-Res copy was found, so the normal quality is downloaded instead", "soulseek", miss = true))
         } else onUpdate(DownloadStatus(DownloadStage.SEARCHING, "Hi-Res needs Soulseek, so the normal quality is downloaded instead", null, miss = true))
@@ -252,12 +258,17 @@ class DownloadCoordinator(private val prefs: Prefs) {
         if (got.all { it == null }) return emptyList()
         onUpdate(DownloadStatus(DownloadStage.IMPORTING, "Filing “$name” into the library…", "soulseek"))
         val multiDisc = list.any { it.discNo > 1 }
-        return list.indices.mapNotNull { i ->
+        var noRoom: FileMoverClient.DiskFull? = null
+        val filed = list.indices.mapNotNull { i ->
             val hit = got[i] ?: return@mapNotNull null
             val s = list[i]
             val no = (if (multiDisc) "${s.discNo}-" else "") + s.trackNo.toString().padStart(2, '0')
-            file(hit, album.artist, s.title, name, s.trackNo, s.discNo, s.durationMs, "$no - ${clean(s.title)}", clean(name), trackArtist = s.artist)
+            // what was filed before the disk ran full is kept
+            try { file(hit, album.artist, s.title, name, s.trackNo, s.discNo, s.durationMs, "$no - ${clean(s.title)}", clean(name), trackArtist = s.artist) }
+            catch (e: FileMoverClient.DiskFull) { noRoom = e; null }
         }
+        noRoom?.let { if (filed.isEmpty()) throw it }
+        return filed
     }
 
     /**
@@ -347,7 +358,7 @@ class DownloadCoordinator(private val prefs: Prefs) {
                 isMusic = true, artKey = CoverLookup.key(artist, album, if (albumFolder != null) "" else title),
                 mtime = System.currentTimeMillis(), size = hit.size, source = TrackSource.CLOUD,
             )
-        } catch (_: Exception) { null }
+        } catch (e: FileMoverClient.DiskFull) { throw e } catch (_: Exception) { null }
     }
 
     private suspend fun tryLidarr(artist: String, title: String, album: String, onUpdate: (DownloadStatus) -> Unit): Boolean {

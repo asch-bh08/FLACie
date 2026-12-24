@@ -190,6 +190,25 @@ public class RecommendApiTests : IDisposable
         Assert.Contains(row.GetProperty("tracks").EnumerateArray(), t => t.GetProperty("isNew").GetBoolean() && t.GetProperty("path").ValueKind == JsonValueKind.Null);
     }
 
+    [Fact] public async Task Home_is_kept_until_something_it_comes_from_changes()
+    {
+        var lib = Big(3_000); var events = Plays(lib, 100); IReadOnlyList<JfPlay> counts = [];
+        var found = Enumerable.Range(0, 30).Select(i => new CatalogSong($"Stranger {i}", $"Not owned {i}", "Elsewhere", null, 180_000, 1, 1)).ToList();
+        var related = Related((_, _, _) => Task.FromResult(found));
+        var i = new RecommendApi.Inputs(lib, [], [], [], counts, events, _ => null, related) { As = 1 };
+        var early = RecommendApi.Shelves(i, Now); await related.Pending;
+        var first = RecommendApi.Shelves(i, Now);
+        Assert.NotSame(early, first); Assert.NotEmpty(first.Single(s => s.Id == "discover").New);   // the songs that go with the last ones came in meanwhile
+        Assert.Same(first, RecommendApi.Shelves(i with { }, Now.AddMinutes(5)));
+        Assert.NotSame(first, RecommendApi.Shelves(i with { As = 2 }, Now));   // a heart, a playlist
+        var before = RecommendApi.Shelves(i, Now);
+        Assert.NotSame(before, RecommendApi.Shelves(i with { Events = [.. events, ListenEvent.Of(ListenKind.Play, lib.Songs[7], 200, 200)] }, Now));   // a play
+        before = RecommendApi.Shelves(i, Now);
+        Assert.NotSame(before, RecommendApi.Shelves(i, Now.AddHours(1)));   // the next hour
+        before = RecommendApi.Shelves(i with { As = null }, Now);
+        Assert.NotSame(before, RecommendApi.Shelves(i with { As = null }, Now));   // not known what they come from: nothing is kept
+    }
+
     [Fact] public void Discover_fills_from_the_library_while_nothing_is_cached()
     {
         var lib = Big(3_000); var events = Plays(lib, 100);

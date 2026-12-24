@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupDone } from './setup-done';
+import { menuUp } from './menu-up';
 
 // The sweep (docs/audit-sweep-list-2026-12-19.md, section 1, rows S10-S16): features that only a screen shows, and that no test looked at on the
 // screen before. Each test looks at the page itself (what is on it, where, and how it moves), not at the app's own flags.
@@ -47,6 +48,7 @@ test('S10: on live radio, Add to playlist puts in the song on air, not the stati
   await page.getByRole('button', { name: 'More options' }).first().click();
   const menu = page.getByRole('menu', { name: 'More for this song' });
   await expect(menu).toBeVisible();
+  await menuUp(page);
   await menu.getByRole('menuitem', { name: 'Add to playlist' }).click();
   // the choice: a new playlist by name, or one of the account's own
   const name = 'Sweep S10 ' + Date.now().toString(36);

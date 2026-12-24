@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -243,15 +245,16 @@ fun KitTxt(
 
 /** A tile at the top of a song's sheet: its icon on glass (no word: its name is its description), 60 dp tall; on (a favourite) in the accent. */
 @Composable
-private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, words: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButton)
     Column(
-        modifier.lively().heightIn(min = 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
-            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(onClick = onClick),
+        modifier.lively().heightIn(min = if (words) 76.dp else 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
+            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(onClick = onClick).then(if (words) Modifier.padding(6.dp) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        // icons only (owner, 28 Nov: "…"); the name is the tile's description
+        // four of them: icons only (owner, 28 Nov: "…"); the name is the tile's description
         GlyphIcon(item.glyph, Modifier.size(28.dp), if (item.selected) accent else colours.ink)
+        if (words) KitTxt(item.label, KitStyle.BODY, ipod = 14f, color = colours.ink, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Center)
     }
 }
 
@@ -544,14 +547,12 @@ fun plainSheetColours(): SheetColours {
 /**
  * Spotify's sheet (owner, 30 Nov, item 7): a long menu opens at about half the screen and rises as you scroll it, up to [full] of it (never the
  * whole page); scrolling down past its top pulls it down, and far enough (or a quick flick) closes it, like the handle. Put [connection] on the
- * sheet (its rows' scroll reports to it), its height under [capDp] and [pull] into its translationY. A short menu simply takes its own height.
+ * sheet (its rows' scroll reports to it), [room] is its height, and its [SheetPull] goes into its translationY. A short menu simply takes its own height.
  */
-class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, footPx: Float = 0f, private val onDismiss: () -> Unit) {
+class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val pull: SheetPull, private val density: androidx.compose.ui.unit.Density, footPx: Float = 0f) {
     // a long menu opens at about half the screen again and grows as it is scrolled up (owner, 20 Dec, 3c7: "…"; it had opened at full height since 13 Dec, plan B3); a short one takes its own height
     var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
-    var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
-    val capDp get() = with(density) { cap.toDp() }
-    /** The sheet's height under [cap], read as it is measured: read while composing ([capDp]), every row was composed again in each frame the finger raised it. */
+    /** The sheet's height under [cap], read as it is measured: read while composing, every row was composed again in each frame the finger raised it. */
     val room: Modifier = Modifier.layout { m, c ->
         val most = kotlin.math.round(cap).toInt().coerceIn(c.minHeight, c.maxHeight)
         val p = m.measure(c.copy(maxHeight = most)); layout(p.width, p.height) { p.place(0, 0) }
@@ -566,7 +567,7 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     private var moved = false
     private val ends = HashMap<Int, Float>()
     private fun fit() {
-        if (moved) return
+        if (moved || pull.touched) return   // (pulled by its handle too: a row that went away then moved the sheet from under the finger, 24 Dec, 3f7)
         cap = openingCap(ends.values, headPx, airPx + restPx, halfPx) ?: return
     }
     companion object {
@@ -591,7 +592,7 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
             val dy = available.y
             if (dy >= 0f) return Offset.Zero
             // a finger going up undoes a pull first, then raises the sheet, and only then scrolls the rows
-            if (pull > 0f) { moved = true; val used = maxOf(dy, -pull); pull += used; return Offset(0f, used) }
+            if (pull.y > 0f) { moved = true; val used = maxOf(dy, -pull.y); pull.move(used); return Offset(0f, used) }
             if (cap < fullPx) { moved = true; val used = maxOf(dy, cap - fullPx); cap -= used; return Offset(0f, used) }
             return Offset.Zero
         }
@@ -600,12 +601,11 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
             // only what is left once the rows are back at their top, and only from a finger (a fling's leftover never closes it)
             if (dy <= 0f || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) return Offset.Zero
             if (cap > halfPx) { val used = minOf(dy, cap - halfPx); cap -= used; return Offset(0f, used) }
-            moved = true; pull += dy; return Offset(0f, dy)
+            moved = true; pull.move(dy); return Offset(0f, dy)
         }
         override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-            if (pull <= 0f) return androidx.compose.ui.unit.Velocity.Zero
-            if (pull > closeAt || available.y > 2400f) onDismiss()
-            else androidx.compose.animation.core.animate(pull, 0f, animationSpec = spring(.8f, 500f)) { v, _ -> pull = v }
+            if (pull.y <= 0f) return androidx.compose.ui.unit.Velocity.Zero
+            pull.letGo(available.y)
             return available
         }
     }
@@ -613,12 +613,11 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
 
 /** A [SheetRise] for a sheet in a box [maxHeight] tall, fresh for each [key] (each menu opens at half height again). */
 @Composable
-fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, onDismiss: () -> Unit, open: Float = .55f): SheetRise {
+fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, pull: SheetPull, open: Float = .55f): SheetRise {
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
     val foot = WindowInsets.navigationBars.getBottom(density).toFloat()
-    return remember(key, maxHeight, density, foot) {
-        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density, foot) { dismiss() } }
+    return remember(key, maxHeight, density, foot, pull) {
+        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), pull, density, foot) }
     }
 }
 
@@ -656,11 +655,10 @@ fun Sheet(
     if (open) BackHandler { stepBack() }
     // whether there is a dim at all is all that is composed: its value read here, the sheet and every row were composed again in each frame it opened (3f7)
     val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
-    if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
-    val drag = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    val pull = rememberSheetPull(onDismiss)
+    if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value * pull.dim())) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
     val first = remember { FocusRequester() }
-    LaunchedEffect(spec) { if (spec != null) drag.snapTo(0f) }
+    LaunchedEffect(spec) { if (spec != null) pull.reset() }
     AnimatedVisibility(
         shown, Modifier.fillMaxSize(),
         // unrolls from the ⋯ button's side (owner, 16 Dec, pick B), its rows coming in close behind the edge (cascadeIn), and rolls back up as it
@@ -681,12 +679,12 @@ fun Sheet(
             s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare || s.more != null || s.back != null) .9f else .55f)   // (its own controls, and the short song menu with its steps, all in sight at once: at half the screen More was under the edge, 4d7)
+            val rise = rememberSheetRise(s, maxHeight, .9f, pull, open = if (s.bare || s.more != null || s.back != null) .9f else .55f)   // (its own controls, and the short song menu with its steps, all in sight at once: at half the screen More was under the edge, 4d7)
             Column(
                 // (its limit was ignored behind fillMaxWidth: on a tablet the stars and arrows stood a whole screen from their words, 23 Dec)
                 Modifier.cappedWidth(1f, 640.dp).then(rise.room)
                     .unfold(s, unfolded)
-                    .graphicsLayer { translationY = drag.value + rise.pull }
+                    .graphicsLayer { translationY = pull.y }
                     .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(colours.top(), colours.bottom()), endY = 360.dp.toPx())) }
                     .border(1.dp, if (djLook) accent.copy(alpha = .24f) else colours.line, shape)
@@ -696,12 +694,7 @@ fun Sheet(
                 Box(Modifier.fillMaxWidth()) {
                     CloseX(onDismiss, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp), tint = colours.ink)
                 Box(
-                    Modifier.lively().fillMaxWidth().height(28.dp).semantics { contentDescription = "Drag to close"; role = Role.Button }.clickable(onClick = onDismiss)
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = { scope.launch { if (drag.value > 120.dp.toPx()) onDismiss() else drag.animateTo(0f, spring(.8f, 500f)) } },
-                            ) { c, dy -> c.consume(); scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }
-                        },
+                    Modifier.lively().fillMaxWidth().height(28.dp).semantics { contentDescription = "Drag to close"; role = Role.Button }.clickable(onClick = onDismiss).pullToClose(pull),
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(colours.faint)) }
                 }
@@ -727,8 +720,8 @@ fun Sheet(
                                 if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 1)
                             }
                         }
-                        if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
+                        if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).fillMaxHeight().then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier), words = s.tiles.size <= 2) { onPick(item) } }
                         }
                     } else if (s.back != null) Row(rise.row(-3).cascadeIn(0, s).fillMaxWidth().padding(start = 12.dp, end = 64.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconAction(Glyph.BACK, "Back", stepBack, tint = colours.ink)

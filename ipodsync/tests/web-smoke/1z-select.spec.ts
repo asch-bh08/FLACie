@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // Several songs at once: Select in a song's menu starts choosing (a tap then ticks a row), and the bar acts on all of them.
 
@@ -25,6 +26,7 @@ test('select three songs and add them to the queue in one go', async ({ page }) 
   await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
 
   await page.getByRole('button', { name: 'More for Lab 3' }).click();
+  await menuUp(page);
   await page.getByRole('menuitem', { name: 'More for this song' }).click();
   await page.getByRole('menuitem', { name: 'Select songs' }).click();
   const bar = page.getByRole('region', { name: 'Selected songs' });
@@ -46,6 +48,7 @@ test('Select all ticks every song, then Select none clears them', async ({ page 
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: 'More for Lab 3' }).click();
+  await menuUp(page);
   await page.getByRole('menuitem', { name: 'More for this song' }).click();
   await page.getByRole('menuitem', { name: 'Select songs' }).click();
   const bar = page.getByRole('region', { name: 'Selected songs' });

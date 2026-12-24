@@ -1,5 +1,6 @@
 import { test, expect, Page, BrowserContext, request as pwRequest } from '@playwright/test';
 import http from 'node:http';
+import { menuUp } from './menu-up';
 
 // Timing- and load-sensitive (stream counts, skips, clocks): late in a 45-minute run the same server is still busy with earlier specs' prefetches and
 // downloads, which can tip one measurement over. One retry; a real failure fails twice.
@@ -380,6 +381,7 @@ test.describe.serial('download tags', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await openAlbum();
     await page.getByRole('button', { name: 'More for Lantern 12' }).click();
+    await menuUp(page);
     await page.getByRole('menuitem', { name: 'More for this song' }).click();
     await page.getByRole('menuitem', { name: /Hi-Res version/ }).click();
     await page.getByRole('button', { name: 'Get Hi-Res' }).click();

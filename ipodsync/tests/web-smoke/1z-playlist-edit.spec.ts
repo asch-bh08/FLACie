@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // A playlist's Edit page (owner, 26 Nov: its own page, as on the phone): rename, remove duplicates, delete, and every song with Remove (and Undo)
 // and a ≡ handle that moves it by dragging or by the Up and Down keys. The new order is the playlist's own, so it is there after a reload.
@@ -43,6 +44,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
     for (const s of ['Lab 1', 'Lab 2', 'Lab 3']) {
       await page.getByRole('button', { name: `More for ${s}` }).click();
+      await menuUp(page);
       await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
       await page.getByRole('menuitem', { name: `Add to ${list}` }).click();
       await expect(page.locator('.toast')).toContainText('Added');

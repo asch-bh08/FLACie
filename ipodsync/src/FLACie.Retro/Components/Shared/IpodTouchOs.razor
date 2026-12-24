@@ -14,7 +14,7 @@
    to 12, a big "Library" title, For You, Browse, Radio, Now Playing as a card), with the mini player above the tab bar; "nano7" is the 2012 nano's system (round
    icons, six to a page, white lists without tabs, a black Now Playing); "nano6" the 2010 square nano's (four icons to a page on a wallpaper the colour of the
    iPod, white lists under a grey bar, the cover filling the screen with the controls over it on a tap). Styles: ipod.css (classic) and ipod-touch.css (the others). *@
-<div class="ios os-@Os m-@Model @(Model == "touch7" ? "big-titles" : "") @(Os == "classic" && Compact ? "compact" : "") @(Os == "classic" && H < 300 ? "short" : "")" style="width:@(W)px;height:@(H)px;@TintStyle" @ref="root" data-testid="ios" data-app="@app" data-os="@Os">
+<div class="ios os-@Os m-@Model @(Model == "touch7" ? "big-titles" : "") @(Os == "classic" && Compact ? "compact" : "") @(Os == "classic" && H < 300 ? "short" : "")" style="width:@(W)px;height:@(H)px;@TintStyle" @ref="root" @onkeydown="() => tookKey = true" data-testid="ios" data-app="@app" data-os="@Os">
     <div class="ios-status" data-testid="ios-status">
         <span class="ios-carrier">@if (Os == "nano6" || Os == "nano7") { @if (Player.Current is not null) { <i class="ios-st-play @(Player.Playing ? "" : "paused")"></i> } } else { @("iPod") }</span>
         @if (Os != "nano6") { <span class="ios-time">@ClockText</span> }
@@ -32,13 +32,13 @@
                 @foreach (var a in Apps())
                 {
                     var id = a.Id;
-                    <button type="button" class="ios-app" data-app="@id" tabindex="-1" @onclick="() => Launch(id)">
+                    <button type="button" class="ios-app" data-app="@id" @onclick="() => Launch(id)">
                         <span class="ios-icon ios-icon-@id">@AppGlyph(id)</span>
                         <span class="ios-label">@a.Label</span>
                     </button>
                 }
             </div>
-            <div class="ios-dots"><i class="on"></i><i></i></div>
+            <div class="ios-dots"><i class="on"></i></div>
             <div class="ios-dock" data-testid="ios-dock">
                 @AppButton("music", "Music") @AppButton("videos", "Videos") @AppButton("photos", "Photos") @AppButton("settings", "Settings")
             </div>
@@ -196,14 +196,16 @@
 
     int Tab => tab >= 0 ? tab : (tab = Math.Max(0, Array.FindIndex(TabSet, x => x.Label is "Songs" or "Library")));
 
+    /// <summary>The last key was pressed on one of the buttons in here (asked once).</summary>
+    public bool TookKey() { var t = tookKey; tookKey = false; return t; }
+    bool tookKey;
+
     IEnumerable<AppDef> Apps()
     {
-        yield return new("music", "Music");
         if (Player.Current is not null) yield return new("now", "Now Playing");
         yield return new("clock", "Clock");
         yield return new("stopwatch", "Stopwatch");
-        yield return new("settings", "Settings");
-        yield return new("flacie", "FLACie");
+        yield return new("flacie", "FLACie");   // (Music and Settings stand in the dock, once, as theirs did)
     }
 
     // the nanos' home screens in the order they came with: the nano 7 six round icons to a page, the nano 6 four,
@@ -222,7 +224,7 @@
 
     static string AppName(string id) => id switch { "music" => "Music", "now" => "Now Playing", "clock" => "Clock", "stopwatch" => "Stopwatch", "settings" => "Settings", "photos" => "Photos", "radio" => "Radio", "videos" => "Videos", "podcasts" => "Podcasts", "fitness" => "Fitness", _ => "FLACie" };
 
-    RenderFragment AppButton(string id, string label) => @<button type="button" class="ios-app" data-app="@id" tabindex="-1" @onclick="() => Launch(id)">
+    RenderFragment AppButton(string id, string label) => @<button type="button" class="ios-app" data-app="@id" @onclick="() => Launch(id)">
         <span class="ios-icon ios-icon-@id">@AppGlyph(id)</span>
         <span class="ios-label">@label</span>
     </button>;
@@ -299,7 +301,7 @@
                     </div>
                 }
                 @if (cur.Rows.Count > from + limit) { <div class="ios-more" @ref="sentinel">Loading…</div> }
-                @if (cur.Rows.Count == 0) { <div class="ios-empty">@(Lib.Songs.Count == 0 ? "Loading…" : "Nothing here")</div> }
+                @if (cur.Rows.Count == 0) { <div class="ios-empty">@(Session.Loading ? "Loading…" : Lib.Songs.Count == 0 ? "No Songs" : "Nothing here")</div> }
             }
         </div>
         @if (lv.View == "list") { @LetterStrip(cur) }
@@ -451,7 +453,7 @@
             }
             <div class="ios-np-bar">
                 @Controls(30)
-                @Volume(W - 66)
+                @Volume(W - 78)
             </div>
         </div>
         </text>;

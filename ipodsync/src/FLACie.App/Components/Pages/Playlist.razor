@@ -55,7 +55,7 @@ else
             {
                 var (head, last) = SplitTitle(p.Name); <h1>@head<i>@last</i></h1>
             }
-            <p class="sub pl-facts"><KindMark Kind="Playlist" Mark="playlists" />@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")@(tracks.Count < p.Entries.Count ? $" ({p.Entries.Count - tracks.Count} not in this library)" : "")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")</p>
+            <p class="sub pl-facts"><KindMark Kind="Playlist" Mark="playlists" />@KindMark.Whole($"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")}{(Length(tracks) is { Length: > 0 } len ? " · " + len : "")}")@(tracks.Count < p.Entries.Count ? $" ({p.Entries.Count - tracks.Count} not in this library)" : "")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")</p>
             @{
                 var pbMissing = imp is not null || Session.Loading || Lib.Songs.Count == 0 ? [] : p.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList();
                 var pageItems = new List<PageButtons.Item>();

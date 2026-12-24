@@ -4,4 +4,6 @@
 @code {
     [Parameter, EditorRequired] public string Kind { get; set; } = "";
     [Parameter, EditorRequired] public string Mark { get; set; } = "";
+    /// <summary>A short fact stays on one line, "59 min" never as "59" and "min": the line breaks between facts (4e9, 24 Dec; the phone's PageKind.whole).</summary>
+    public static string Whole(string facts) => string.Join(" · ", facts.Split(" · ").Select(f => f.Length <= 14 ? f.Replace(' ', '\u00a0') : f));
 }

@@ -25,7 +25,7 @@
                     </div>
                     <i class="hf-arm-base"></i>
                     <div class="hf-arm" data-testid="hifi-arm" style="--arm:@ArmDeg"><i class="rod"></i><i class="head"></i></div>
-                    <button type="button" class="hf-start" data-ctl="play" aria-label="@(Playing ? "Stop" : "Start")" @onclick="Toggle">START · STOP</button>
+                    <button type="button" class="hf-start" data-ctl="play" aria-label="@(Playing ? "Stop" : "Start")" @onclick="Toggle">START <i>·</i> STOP</button>
                     <label class="hf-pitch">PITCH
                         <input type="range" data-testid="hifi-pitch" data-ctl="pitch" min="0.92" max="1.08" step="0.01" value="@Inv(Player.Speed)" aria-valuetext="@PitchText" @onchange="PitchChange" />
                     </label>

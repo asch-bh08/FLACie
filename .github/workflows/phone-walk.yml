@@ -101,14 +101,17 @@ jobs:
           A=$ANDROID_HOME/platform-tools/adb
           for i in $(seq 1 150); do [ "$(timeout 10 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
           [ "$(timeout 10 $A shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -5 /tmp/emu.log; exit 1; }
-          M=0; [[ "$WALK" =~ ^(moves|motion|lively|dial|dial-shots|dock|viz|lyrics-look)-android ]] && M=1   # as -Motion in run-android.ps1: the app follows the phone's setting
+          M=0; [[ "$WALK" =~ ^(moves|motion|motion-frames|lively|dial|dial-shots|dock|viz|lyrics-look)-android ]] && M=1   # as -Motion in run-android.ps1: the app follows the phone's setting
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do $A shell settings put global $s $M; done
           $A shell settings put system screen_off_timeout 2147483647; $A shell svc power stayon true; $A shell input keyevent KEYCODE_WAKEUP; $A shell wm dismiss-keyguard
           for t in 1 2 3; do $A shell 'ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1' && break; $A shell svc wifi disable; sleep 3; $A shell svc wifi enable; sleep 12; done
           $A install -r /tmp/apk/*.apk | tail -1; sleep 15
       - name: Walk
         run: |
-          A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0   # (this shell stops at the first error: a failed walk said nothing)
+          A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0
+          # two builds on one emulator: the newest beta beside this branch (3f7)
+          if [ "${W[0]}" = motion-frames-android.mjs ]; then mkdir -p /tmp/two; curl -sfL -o /tmp/two/beta.apk "$(curl -sf -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=5" | grep -oE 'https://[^"]+\.apk' | head -1)"; cp /tmp/apk/*.apk /tmp/two/new.apk; ls -l /tmp/two; export MF_APKS=/tmp/two/beta.apk,/tmp/two/new.apk; fi
+           # (this shell stops at the first error: a failed walk said nothing)
           timeout -k 20 1800 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1 || code=$?
           cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300   # (first: an emulator that no longer answers held the next line for ever, and what the walk said was lost)
           timeout 20 $A get-state > /dev/null 2>&1 || { echo '::warning title=phone walk::the emulator itself stopped, its last words are in emulator.txt'; { tail -60 /tmp/emu.log; sudo dmesg | grep -iE 'out of memory|oom|segfault|traps:|qemu|swiftshader' | tail -8; free -m; } > /tmp/shots/emulator.txt 2>&1 || true; tail -15 /tmp/shots/emulator.txt | cut -c1-240; }

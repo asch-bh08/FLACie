@@ -34,7 +34,13 @@ test.beforeEach(async () => {
   said = []; station.heldUntil = 0;
   const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', baseURL: `http://127.0.0.1:${line.port}` }); page = await own.newPage();
   // (the player's own audio element is not on the page: remember each one that is told to play)
-  await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; (window as any).__played = new Set(); HTMLMediaElement.prototype.play = function () { (window as any).__played.add(this); return play.call(this); }; });
+  await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; (window as any).__played = new Set(); HTMLMediaElement.prototype.play = function () { (window as any).__played.add(this); return play.call(this); };
+    // what the player and its connections did, second by second: a silence that is too long is explained by it (24 Dec: 1.2, 1.7, 1.8 and 2.4 s for the same thing)
+    const did: [number, string][] = (window as any).__did = [], say = (w: string) => { did.push([Date.now(), w]); if (did.length > 400) did.shift(); };
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!, muted = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted')!, seen = new WeakSet();
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', { ...src, set(this: HTMLMediaElement, v) { if (!seen.has(this)) { seen.add(this); for (const e of ['stalled', 'waiting', 'playing', 'loadedmetadata', 'error', 'ended']) this.addEventListener(e, () => say(e)); } say('asked for'); src.set!.call(this, v); } });
+    Object.defineProperty(HTMLMediaElement.prototype, 'muted', { ...muted, set(v) { say(v ? 'quiet' : 'sound on'); muted.set!.call(this, v); } });
+    const f = window.fetch; window.fetch = (...a) => { const h = /healthz/.test(String(a[0])); if (!h) return f(...a); say('line?'); return f(...a).then((r) => { say('line ok'); return r; }, (e) => { say('line dead'); throw e; }); }; });
   await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await sl(1500);
   await page.goto('/radio'); const play = page.getByRole('button', { name: 'Play Lab Drops FM' }).first(); await play.waitFor({ timeout: 20_000 }); await play.click();
@@ -48,19 +54,27 @@ const look = (): Promise<Look> => page.evaluate(() => { const a = [...((window a
 async function listen(what: string, secs: number, wrong: () => unknown) {
   await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 1; }, { timeout: 40_000 }).toBe(true);
   await sl(5000);
-  const t0 = Date.now(), gaps: string[] = []; let last = await look(), since = 0, sum = 0, begun = false; const joins = station.joins;
+  const t0 = Date.now(), gaps: string[] = []; let last = await look(), since = 0, sum = 0, begun = false, from = 0, over = 0, dry = 0, dryAt = 0, back = 0; let heard = last.at; const joins = station.joins;
   while (Date.now() - t0 < secs * 1000) {
-    if (!begun && Date.now() - t0 > 2000) { begun = true; void wrong(); }
+    if (!begun && Date.now() - t0 > 2000) { begun = true; from = Date.now(); void Promise.resolve(wrong()).then(() => { over = Date.now(); }); }
     await sl(100); const s = await Promise.race([look(), sl(1000).then(() => ({ at: -1, quiet: true, ahead: 0 }))]), now = Date.now();
-    if (s.quiet || s.at === last.at) since ||= now; else if (since) { if (now - since > 500) { gaps.push(`${((now - since) / 1000).toFixed(1)} s at ${((since - t0) / 1000).toFixed(0)}`); sum += now - since; } since = 0; }
+    if (s.quiet || s.at === last.at) since ||= now; else if (since) { if (now - since > 500) { gaps.push(`${((now - since) / 1000).toFixed(1)} s at ${((since - t0) / 1000).toFixed(0)}`); sum += now - since; if (!dry) { dry = since; dryAt = heard; } back = now; } since = 0; }
+    if (s.at > 0 && !s.quiet) heard = s.at;
     last = s;
   }
   if (since && Date.now() - since > 500) { gaps.push(`${((Date.now() - since) / 1000).toFixed(1)} s, never came back`); sum = Infinity; }
-  const line = `${what}: ${(sum / 1000).toFixed(1)} s of silence [${gaps.join(', ')}], ${station.joins - joins} times joined again, ${last.ahead.toFixed(1)} s in hand at the end`;
-  console.log(line); test.info().annotations.push({ type: 'silence', description: line });
-  return { secs: sum / 1000, line: line + '\n' + said.join('\n') };
+  const did = gaps.length ? await page.evaluate((t) => ((window as any).__did as [number, string][]).filter((d) => d[0] > t).map((d) => `${((d[0] - t) / 1000).toFixed(1)} ${d[1]}`).join(', '), t0).catch(() => '') : '';
+  const line = `${what}: ${(sum / 1000).toFixed(1)} s of silence [${gaps.join(', ')}], ${station.joins - joins} times joined again, ${last.ahead.toFixed(1)} s in hand at the end`
+    + (dry ? `; ran dry ${((dry - from) / 1000).toFixed(1)} s after it began, at second ${dryAt.toFixed(2)} of the sound (${(dryAt * 16000 / 32768).toFixed(2)} blocks), back ${((back - over) / 1000).toFixed(1)} s after it was over` : '');
+  console.log(line); if (did) console.log(`  what the player did (s): ${did}`); test.info().annotations.push({ type: 'silence', description: line }); if (process.env.DROPS_LOG) fs.appendFileSync(process.env.DROPS_LOG, `${line}\n  ${did}\n`);
+  return { secs: sum / 1000, hand: dry ? (dry - from) / 1000 : Infinity, late: dry ? (since ? Infinity : (back - over) / 1000) : 0, line: line + (did ? `\nWhat the player did (s): ${did}` : '') + '\n' + said.join('\n') };
 }
 const within = (r: { secs: number; line: string }, most: number) => expect(r.secs, r.line).toBeLessThanOrEqual(most);
+/** Away for longer than what is in hand: some silence there must be, and how much was luck. Chrome plays whole blocks of 32 kB only, 2.05 s of this station, so of the
+ *  ten seconds in hand 8 to 10 are heard, by where the block falls (24 Dec: it always ran dry at 8.9 blocks, one look before the ninth, or at the eighth). What counts
+ *  is measured by itself: the sound in hand is played to its end, and it is back [late] seconds after the trouble is over. */
+const soonBack = (r: { hand: number; late: number; line: string }, late: number) => { expect(r.hand, `what was in hand is played: ${r.line}`).toBeGreaterThanOrEqual(7.5); expect(r.late, `back soon: ${r.line}`).toBeLessThanOrEqual(late); };
+const held = async (secs: number) => { station.hold(secs); await sl(secs * 1000); };
 
 // 1w7: the station's own burst is 10 s, all of it kept as the cushion; what the browser adds before its first sound is counted here
 test('how far behind the station the sound is', async () => {
@@ -68,15 +82,15 @@ test('how far behind the station the sound is', async () => {
   const s = await look(), behind = (Date.now() - station.joinedAt) / 1000 + 10 - s.at;
   console.log(`behind the station's own sound: ${behind.toFixed(1)} s, 10 s of it the cushion`); expect(behind).toBeLessThan(15);
 });
-for (const [secs, most] of [[5, 0], [10, 1.5], [20, 11.5]] as const)
-  test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); within(await listen(`station held ${secs} s`, secs + 25, () => station.hold(secs)), most); });
+for (const secs of [5, 10, 20])
+  test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`station held ${secs} s`, secs + 25, () => held(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); });
 test('the station freezes on this listener and answers a new one', async () => { test.setTimeout(150_000); within(await listen('station frozen', 25, () => station.freeze()), 0); });
 test('the station hangs up', async () => { test.setTimeout(150_000); within(await listen('station hung up', 25, () => station.hangUp()), 0); });
-for (const [secs, most] of [[5, 0], [10, 1.5], [20, 11.5]] as const)
-  test(`the line to FLACie is held back for ${secs} s`, async () => { test.setTimeout(150_000); within(await listen(`line held ${secs} s`, secs + 25, () => line.hold(secs)), most); });
+for (const secs of [5, 10, 20])
+  test(`the line to FLACie is held back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`line held ${secs} s`, secs + 25, () => line.hold(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); });
 test('the line dies without a word, a new one works (another network)', async () => { test.setTimeout(150_000); within(await listen('line dead', 30, () => line.die()), 1.5); });
-for (const [secs, most] of [[1, 1], [5, 1], [20, 13]] as const)
-  test(`the line is cut for ${secs} s and comes back as another`, async () => { test.setTimeout(150_000); within(await listen(`line cut ${secs} s`, secs + 30, () => line.lose(secs)), most); });
+for (const secs of [1, 5, 20])
+  test(`the line is cut for ${secs} s and comes back as another`, async () => { test.setTimeout(150_000); const r = await listen(`line cut ${secs} s`, secs + 30, () => line.lose(secs)); if (secs < 8) within(r, 1); else soonBack(r, 2.5); });   // (tried again every 1.5 s)
 // several tries wait in a held line and arrive together: the place was counted from the newest of them, so nothing was left in hand for the next drop (23 Dec, found on the phone)
 test('the line is held for 20 s, and cut for 5 s a little later', async () => {
   test.setTimeout(200_000); await listen('line held 20 s', 40, () => line.hold(20)); within(await listen('then cut 5 s', 30, () => line.lose(5)), 1);

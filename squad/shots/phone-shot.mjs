@@ -10,7 +10,7 @@ import { Refused, cli, sleep } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), tools = path.join(root, 'ipodsync', 'tools', 'loadtest');
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
-const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'devices', 'settings', 'menu', 'playing', 'albumplaying', 'audiotest', 'says-chip', 'says-bar', 'says-done', 'make-version', 'hand-over', 'one-cover', 'visuals', 'song-menu', 'long-play', 'liked-page', 'library-page', 'library-empty', 'library-long', 'library-speed', 'signin'];
+const PAGES = ['home', 'home-speed', 'songs', 'albums', 'album', 'artists', 'artist', 'shelves', 'playlist', 'liked', 'library', 'search', 'devices', 'settings', 'menu', 'playing', 'albumplaying', 'audiotest', 'says-chip', 'says-bar', 'says-done', 'make-version', 'hand-over', 'one-cover', 'visuals', 'song-menu', 'long-play', 'liked-page', 'library-page', 'library-empty', 'library-long', 'library-speed', 'signin'];
 
 /** No emulator here: the runner asks the PC that has one, through the hub, and puts the picture in the shot folder. */
 async function ask(page, out) {

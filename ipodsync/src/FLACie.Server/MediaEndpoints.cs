@@ -429,6 +429,7 @@ public static class MediaEndpoints
                 ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
                 return Results.File(chosen.File, chosen.Mime);
             }
+            if (key == "jf") return Results.NotFound();   // no item in it: nothing to ask Jellyfin, and a busy one made it a 503 (24 Dec)
             var isJf = key.StartsWith("jf");
             // a song downloaded from search: the cover it was found with, not the picture inside its file (the phone asks by the Jellyfin key; owner, 6 Nov)
             if (isJf && DownloadCovers.Current is { } dc && JellyfinSongOf(s, key) is { } song && dc.For(song) is { } chosenKey)

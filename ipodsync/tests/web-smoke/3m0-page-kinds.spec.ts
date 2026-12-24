@@ -60,14 +60,14 @@ test('the profile menu and a page\'s More grow from their button', async ({ page
   const av = page.locator('.account-btn, .avatar-btn, [aria-label^="Account"]').first();
   await av.click();
   const menu = page.locator('.account-menu').first();
-  await expect(menu).toHaveClass(/grow-from-tap/);
+  await expect(menu).toHaveAttribute('data-grown', '1');
   const o = await menu.evaluate((el) => el.style.transformOrigin);
   expect(o).toMatch(/px/);
   await page.keyboard.press('Escape');
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.locator('.pb-more > button').click();
-  await expect(page.locator('.pb-menu')).toHaveClass(/grow-from-tap/);
+  await expect(page.locator('.pb-menu')).toHaveAttribute('data-grown', '1');
 });
 
 // Owner, 21 Dec (3m4): the Library holds Radio (live vs made from your music, each saying which), Jams, Devices and Mixes

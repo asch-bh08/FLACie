@@ -61,7 +61,7 @@ test.describe.serial('the click-wheel iPods have their real controls', () => {
     await expect(page.locator('[data-testid=ipod-wheel] .wl')).toHaveCount(0);
     await expect(page.locator('[data-testid=ipod-wheel] [data-testid^=ipod-]:not([data-testid=ipod-center])')).toHaveCount(0);
 
-    // MENU goes back; held, it goes home
+    // MENU goes back, a list at a time
     await page.getByTestId('ipod-keys').focus();
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect(title(page)).toHaveText('Browse');
     await page.keyboard.press('Enter'); await expect(title(page)).toHaveText('Artists');
@@ -70,7 +70,8 @@ test.describe.serial('the click-wheel iPods have their real controls', () => {
     await page.keyboard.press('Enter'); await expect(title(page)).toHaveText('Artists');
     const m = mid(await box(page, '[data-testid=ipod-keyrow] [data-testid=ipod-menu]'));
     await page.mouse.move(m.x, m.y); await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up();
-    await expect(title(page)).toHaveText('FLACie');
+    await expect(title(page)).toHaveText('Artists');   // (held it is the backlight on a black-and-white one, 3t9; the page stays)
+    for (const t of ['Browse', 'FLACie']) { await page.locator('[data-testid=ipod-keyrow] [data-testid=ipod-menu]').click(); await expect(title(page)).toHaveText(t); }
     // the wheel only scrolls (a tap on its ring is not a button: the buttons are the row); its middle still selects
     await page.keyboard.press('Enter'); await expect(title(page)).toHaveText('Browse');                // (home keeps the highlight on Browse)
     const c = mid(wheel), r = wheel.width / 2;

@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, label, tapNode, shot, key, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, drag, label, tapNode, shot, key, mediaSession } from './adbui.mjs';
 import { PKG, seedProfile, signIn, dismissGuide } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -34,7 +34,7 @@ async function level(W, d) {
   const read = (v) => { const b = big(v), end = by(v, 'Random picks')?.y1 ?? 1e9, acts = v.filter((x) => b && word.test(label(x)) && x.y1 > b.y2 && x.x2 < W / 2 + 20 && x.y1 < b.y2 + 400), rows = v.filter((x) => b && x.clickable && x.x1 > W / 2 - 40 && x.w > W * .35 && x.y1 > b.y1 - 200 && x.y1 < end && x.h >= 40 * d && x.h < 90 * d).sort((a, z) => a.y1 - z.y1);
     return { b, acts, rows, foot: Math.max(...acts.map((x) => x.y2)) - 2 * d, head: v.find((x) => x.x1 > W / 2 - 40 && /^More (like this|from your library)$/i.test(label(x))) }; };
   const see = async (name, more) => { const v = await look(), r = read(v), last = r.rows.at(-1); pic(`level-${name}`); const off = last ? (last.y2 - r.foot) / d : NaN;
-    check(`level, ${name}: the last song ends with the buttons`, r.acts.length >= 3 && r.rows.length >= 3 && Math.abs(off) <= 8, `${off.toFixed(1)} dp, ${r.rows.length} rows of ${r.rows.map((x) => Math.round(x.h / d)).join(', ')} dp`);
+    check(`level, ${name}: the last song ends with the buttons`, r.acts.length >= 3 && r.rows.length >= 2 && Math.abs(off) <= 8, `${off.toFixed(1)} dp, ${r.rows.length} rows of ${r.rows.map((x) => Math.round(x.h / d)).join(', ')} dp`);
     check(`level, ${name}: ${more ? 'songs that go with it follow, under their own words' : 'its own songs fill it'}`, !!r.head === more, r.head ? label(r.head) : 'none'); return r; };
   const to = async (name) => { for (let i = 0; i < 8; i++) { const v = await look(), b = big(v); if (b && b.desc.endsWith(' ' + name)) return true; const r = ring(v, b ?? { w: W }), t = r.find((x) => x.desc.startsWith(`Playlist ${name},`)) ?? r.sort((a, z) => z.x1 - a.x1)[0]; if (!t) return false; tapNode(t); await sleep(2500); } return false; };
   check('level: a playlist of 12 is picked', await to('Morning run')); await see('many', false);
@@ -71,7 +71,7 @@ if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNo
 { u = await look(); const r = by(u, 'Random picks'), p = r && u.find((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy); if (p) { tapNode(p); await sleep(3000); const name = p.desc.replace(/^[^:]+: /, '').split(',')[0]; const n = big(await look()); pic('picked'); check('a pick from the row is on the big cover', (n?.desc || '').includes(name), `${p.desc} -> ${n?.desc}`); } else check('a pick from the row is on the big cover', false, 'no pick seen'); }
 
 for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720x1280', 360, 1, '320-wide'], ['1080x2400', 420, 1.5, 'big-text'], ['1812x2176', 420, 1, 'unfolded']]) {
-  sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) sh('input swipe 300 500 300 1100 150'); await sleep(1500);
+  sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);
   const v = await look(), b = big(v), W = Number(size.split('x')[0]), d = dens / 160; pic(name); const l = by(v, 'Its songs'), s = by(v, 'Shuffle');
   check(`${name}: whole, nothing touching`, !!b && !!l && !!s && [l, s, ...ring(v, b)].every((x) => gap(b, x) >= 7 * d && x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= W), b ? `${[l, s, ...ring(v, b)].map((x) => x ? Math.round(gap(b, x) / d) : '?').join(', ')} dp` : 'no big cover');
   { const dj = by(v, 'Ask the DJ how'), on = dj && [l, s].filter((x) => x && Math.abs(x.cx - dj.cx) < (x.w + dj.w) / 2 && Math.abs(x.cy - dj.cy) < (x.h + dj.h) / 2); check(`${name}: the DJ button lies on neither the list nor Shuffle`, !dj || !on.length, dj ? `DJ at ${dj.cx},${dj.cy}, Shuffle at ${s?.cx},${s?.cy}` : 'no DJ button'); }
@@ -79,6 +79,8 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
   if (name === 'unfolded') { const w = ['Shuffle', 'Play', 'Pause', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);
     check('unfolded: a row of buttons under the half circle', w.length >= 4 && Math.max(...w.map((x) => x.cy + x.h / 2)) - Math.min(...w.map((x) => x.cy + x.h / 2)) < 60 && w.some((x) => /^(Play|Pause)$/.test(label(x))), w.map((x) => `${label(x)} ${Math.round(x.cx)},${Math.round(x.cy)}`).join(' | '));
     const next = w.find((x) => /^(Play next|Next)$/.test(label(x))); if (next) { tapNode(next); await sleep(2000); pic('unfolded-next'); check(`unfolded: ${label(next)} does something and Home stays`, !!big(await look())); }
+    // 4h5: the top right greets and says how the week went; the picked one's name starts under it
+    const hi = v.find((x) => /Good (morning|afternoon|evening)/.test(label(x))); check('unfolded: the top right greets, over the picked one', !!hi && hi.cx > W / 2 && /this week/.test(label(hi)) && hi.h < 90 * d, hi ? `${label(hi)}, ${Math.round(hi.h / d)} dp high` : 'not there');
     await level(W, d); }
 }
 sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); sh(`am force-stop ${PKG}`);

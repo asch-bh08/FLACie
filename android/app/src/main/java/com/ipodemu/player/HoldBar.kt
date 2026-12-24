@@ -92,9 +92,8 @@ internal fun HoldBarPanel(open: Boolean, snap: PlayerSnap, main: Color, tone: Co
         else { if (Tweaks.motion) u.animateTo(0f, unfoldClose()) else u.snapTo(0f); shown = false }
     }
     if (!shown) return
-    val drag = remember { Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(open) { if (open) drag.snapTo(0f) }
+    val pull = rememberSheetPull(onClose, 60.dp)
+    LaunchedEffect(open) { if (open) pull.reset() }
     // the popup fills its window from the top; the bar's top, in the same window, is where the panel's foot goes
     var barTop by remember { mutableStateOf(0) }
     val at = remember {
@@ -110,7 +109,7 @@ internal fun HoldBarPanel(open: Boolean, snap: PlayerSnap, main: Color, tone: Co
         val view = androidx.compose.ui.platform.LocalView.current
         var popTop by remember { mutableStateOf(0) }
         val tiles = HoldBar.tiles(snap.shuffle, snap.repeat, app.stations.on)
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value * pull.dim())) }.pointerInput(Unit) { detectTapGestures { onClose() } }
             .onGloballyPositioned { val xy = IntArray(2); view.getLocationOnScreen(xy); popTop = xy[1] }) {
             val shape = RoundedCornerShape(22.dp)
             // from the popup's foot up to the bar's top, both measured in the popup's own window
@@ -118,14 +117,10 @@ internal fun HoldBarPanel(open: Boolean, snap: PlayerSnap, main: Color, tone: Co
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = foot)
                     .unfold("holdbar", u.asState(), up = true)
-                    .graphicsLayer { translationY = drag.value }
+                    .graphicsLayer { translationY = pull.y }
                     .clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tone, Palette.surface))).border(1.dp, Line, shape)
                     .pointerInput(Unit) { detectTapGestures { } }
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = { scope.launch { if (drag.value > 60.dp.toPx()) onClose() else drag.animateTo(0f) } },
-                        ) { ch, d -> ch.consume(); scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) } }
-                    }
+                    .pullToClose(pull)
                     .padding(12.dp),
             ) {
                 KitTxt("Playing", KitStyle.SMALL, ipod = 12f, color = LocalScheme.current.onBgDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))

@@ -27,8 +27,8 @@ else
     @* the app's one close X (item 29/30, owner 30 Nov): back to the page Retro was opened from *@
     <a class="ipod-exit k-x" href="/" onclick="if (history.length > 1) { history.back(); return false; }" aria-label="Close Retro" title="Close Retro" data-testid="ipod-exit"><Icon Name="x" Size="20" /></a>
     @* "Options" opens the panel; while it is open the same corner is the panel's one close X (no "Done" word: item 30) *@
-    <button class="ipod-gear @(panel ? "k-x" : "")" type="button" tabindex="-1" aria-label="@(panel ? "Hide the panel" : "Show the panel")" title="@(panel ? "Close the panel" : "Panel: pick a model, a scene, colour and look")" data-testid="ipod-gear" @onclick="TogglePanel">@if (panel) { <Icon Name="x" Size="20" /> } else { <Icon Name="settings" Size="18" /><span>Options</span> }</button>
-    <aside class="ipod-dock ipod-panel @(panel ? "open" : "")" data-testid="ipod-panel" aria-label="Retro panel" tabindex="0">
+    <button class="ipod-gear @(panel ? "k-x" : "")" type="button" aria-label="@(panel ? "Hide the panel" : "Show the panel")" title="@(panel ? "Close the panel" : "Panel: pick a model, a scene, colour and look")" data-testid="ipod-gear" @onclick="TogglePanel">@if (panel) { <Icon Name="x" Size="20" /> } else { <Icon Name="settings" Size="18" /><span>Options</span> }</button>
+    <aside class="ipod-dock ipod-panel @(panel ? "open" : "")" data-testid="ipod-panel" inert="@(!panel)" aria-label="Retro panel" tabindex="0">
         <h2>Retro</h2>
         <section class="dock-np" data-testid="ipod-dock-np">
             @* nothing playing: says so first, then where to start, in the words of what is on screen (a scene has discs and tapes to click; the iPod has its menus) *@
@@ -39,9 +39,9 @@ else
                 <div class="dock-bar"><i style="width:@Pct()%"></i></div>
                 <div class="dock-times"><span>@Fmt(Player.Position)</span><span>-@Fmt(Math.Max(0, Player.Duration - Player.Position))</span></div>
                 <div class="dock-ctl">
-                    <button type="button" aria-label="Previous" @onclick="() => Player.Prev()" tabindex="-1"><Icon Name="prev" Size="18" /></button>
-                    <button type="button" class="big" aria-label="@(Player.Playing ? "Pause" : "Play")" @onclick="() => Player.Toggle()" tabindex="-1"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="22" /></button>
-                    <button type="button" aria-label="Next" @onclick="() => Player.Next()" tabindex="-1"><Icon Name="next" Size="18" /></button>
+                    <button type="button" aria-label="Previous" @onclick="() => Player.Prev()"><Icon Name="prev" Size="18" /></button>
+                    <button type="button" class="big" aria-label="@(Player.Playing ? "Pause" : "Play")" @onclick="() => Player.Toggle()"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="22" /></button>
+                    <button type="button" aria-label="Next" @onclick="() => Player.Next()"><Icon Name="next" Size="18" /></button>
                 </div>
             }
             else if (retro) { <p class="dock-empty"><b>Nothing is playing.</b> Press play and your music starts, or choose something in FLACie (the cross at the top left).</p> }
@@ -53,7 +53,7 @@ else
                 @for (var i = 0; i < IpodPrefs.SceneNames.Length; i++)
                 {
                     var k = i;
-                    <button type="button" class="ipod-chip @(prefs.Scene == k ? "on" : "")" data-scene="@IpodPrefs.SceneKeys[k]" aria-pressed="@(prefs.Scene == k ? "true" : "false")" tabindex="-1" @onclick="() => PickScene(k)">@IpodPrefs.SceneNames[k]</button>
+                    <button type="button" class="ipod-chip @(prefs.Scene == k ? "on" : "")" data-scene="@IpodPrefs.SceneKeys[k]" aria-pressed="@(prefs.Scene == k ? "true" : "false")" @onclick="() => PickScene(k)">@IpodPrefs.SceneNames[k]</button>
                 }
             </div>
         </section>
@@ -65,13 +65,13 @@ else
                 @foreach (var g in IpodModels.Groups)
                 {
                     var gg = g;
-                    <button type="button" role="tab" aria-selected="@(gg == pickGroup ? "true" : "false")" class="@(gg == pickGroup ? "on" : "")" data-group="@gg" tabindex="-1" @onclick="() => pickGroup = gg">@GroupShort(gg)</button>
+                    <button type="button" role="tab" aria-selected="@(gg == pickGroup ? "true" : "false")" class="@(gg == pickGroup ? "on" : "")" data-group="@gg" @onclick="() => pickGroup = gg">@GroupShort(gg)</button>
                 }
             </div>
             <div class="dock-models" role="group" aria-label="Models" tabindex="0">
                 @foreach (var m in IpodModels.InGroup(pickGroup))
                 {
-                    <button type="button" class="ipod-chip @(m.Id == model.Id ? "on" : "")" data-model="@m.Id" tabindex="-1" @onclick="() => PickModel(m.Id)" title="@m.Blurb"><span>@m.Name</span><small>@m.Year</small></button>
+                    <button type="button" class="ipod-chip @(m.Id == model.Id ? "on" : "")" data-model="@m.Id" @onclick="() => PickModel(m.Id)" title="@m.Blurb"><span>@m.Name</span><small>@m.Year</small></button>
                 }
             </div>
         </section>
@@ -81,16 +81,16 @@ else
                 @for (var i = 0; i < model.Colors.Count; i++)
                 {
                     var ci = i;
-                    <button type="button" class="ipod-chip swatch @(ci == prefs.Color ? "on" : "")" data-color="@model.Colors[ci].Name" tabindex="-1" @onclick="() => PickColor(ci)" title="@model.Colors[ci].Name" aria-label="@model.Colors[ci].Name" style="--sw1:@model.Colors[ci].Top;--sw2:@model.Colors[ci].Bottom"></button>
+                    <button type="button" class="ipod-chip swatch @(ci == prefs.Color ? "on" : "")" data-color="@model.Colors[ci].Name" @onclick="() => PickColor(ci)" title="@model.Colors[ci].Name" aria-label="@model.Colors[ci].Name" style="--sw1:@model.Colors[ci].Top;--sw2:@model.Colors[ci].Bottom"></button>
                 }
             </div>
         </section>
         <section>
             <h3>Look</h3>
             <div class="dock-seg">
-                <button type="button" class="ipod-chip @(!flat && !desk ? "on" : "")" data-look="device" tabindex="-1" @onclick="() => PickLook(IpodPrefs.LookDevice)">Device</button>
-                @if (!model.Touch) { <button type="button" class="ipod-chip @(flat ? "on" : "")" data-look="wheel" tabindex="-1" @onclick="() => PickLook(IpodPrefs.LookWheelOnly)">Wheel only</button> }
-                <button type="button" class="ipod-chip @(desk ? "on" : "")" data-look="desk" tabindex="-1" @onclick="() => PickLook(IpodPrefs.LookDesk)">Desk</button>
+                <button type="button" class="ipod-chip @(!flat && !desk ? "on" : "")" data-look="device" @onclick="() => PickLook(IpodPrefs.LookDevice)">Device</button>
+                @if (!model.Touch) { <button type="button" class="ipod-chip @(flat ? "on" : "")" data-look="wheel" @onclick="() => PickLook(IpodPrefs.LookWheelOnly)">Wheel only</button> }
+                <button type="button" class="ipod-chip @(desk ? "on" : "")" data-look="desk" @onclick="() => PickLook(IpodPrefs.LookDesk)">Desk</button>
             </div>
         </section>
         @if (desk)
@@ -101,7 +101,7 @@ else
                     @for (var i = 0; i < DeskOptions.PhonesNames.Length; i++)
                     {
                         var k = i;
-                        <button type="button" class="ipod-chip @(prefs.Desk.Phones == k ? "on" : "")" data-desk-phones="@k" tabindex="-1" @onclick="() => DeskSet(d => d.Phones = k)">@DeskOptions.PhonesNames[k]</button>
+                        <button type="button" class="ipod-chip @(prefs.Desk.Phones == k ? "on" : "")" data-desk-phones="@k" @onclick="() => DeskSet(d => d.Phones = k)">@DeskOptions.PhonesNames[k]</button>
                     }
                 </div>
                 <div class="desk-opts">
@@ -161,8 +161,10 @@ else
 
     RenderFragment Area() => @<text>
     <div class="ipod-area" @ref="stage" tabindex="0" @onkeydown="Key" @onwheel="OnMouseWheel" @onwheel:preventDefault="@(!model.Touch)" @onclick="FocusStage" data-testid="ipod-keys" aria-label="iPod: arrow keys scroll, Enter selects, Escape goes back">
+      @* (the row the wheel stands on is said, as the real ones' spoken menus did: only its colour told it, 24 Dec) *@
+      @if (!model.Touch) { <span class="ipod-sr" aria-live="polite">@(tool == "" && !showNow && nav.Current is { } said ? (said.Label + " " + said.Value).Trim() : "")</span> }
       <div class="ipod-fit" @ref="fitEl">
-        <div class="ipod fam-@FamClass @(model.Touch ? "touch m-" + model.Id : "click ctl-" + ControlsKey) @(model.Touch && color.LightFace ? "light-face" : "") @(model.Buttons ? "btns" : "")" @ref="device" data-testid="ipod-device" data-controls="@(model.Touch ? null : ControlsKey)" data-px="@(Mono && !desk ? K(Sw / Lcd.W) : null)" data-w="@F(Bw)" data-h="@F(Bh)" style="@DeviceStyle">
+        <div class="ipod fam-@FamClass @(model.Touch ? "touch m-" + model.Id : "click m-" + model.Id + " ctl-" + ControlsKey) @(model.Touch && color.LightFace ? "light-face" : "") @(model.Buttons ? "btns" : "")" @ref="device" data-testid="ipod-device" data-controls="@(model.Touch ? null : ControlsKey)" data-px="@(Mono && !desk ? K(Sw / Lcd.W) : null)" data-w="@F(Bw)" data-h="@F(Bh)" style="@DeviceStyle">
         @if (model.Touch)
         {
             <div class="ipod-face" style="@FaceStyle"></div>
@@ -185,31 +187,31 @@ else
             {
                 @* the 3rd generation's four touch buttons, lit red-orange, in a row between the screen and the wheel (flacie.js presses them by their data-zone, as the ring's zones) *@
                 <div class="ipod-keyrow" data-testid="ipod-keyrow" style="@KeyRowStyle">
-                    <div class="ipod-key" style="left:21%" data-zone="prev" data-testid="ipod-prev" aria-label="Previous song" title="Previous (left arrow); hold to rewind"><Icon Name="prev" Size="15" /></div>
-                    <div class="ipod-key" style="left:40.33%" data-zone="menu" data-testid="ipod-menu" aria-label="Menu" title="Menu (Esc); hold to go home"><span>MENU</span></div>
-                    <div class="ipod-key" style="left:59.67%" data-zone="play" data-testid="ipod-play" aria-label="Play or pause" title="Play / pause (Space)"><Icon Name="play" Size="12" /><Icon Name="pause" Size="12" /></div>
-                    <div class="ipod-key" style="left:79%" data-zone="next" data-testid="ipod-next" aria-label="Next song" title="Next (right arrow); hold to fast-forward"><Icon Name="next" Size="15" /></div>
+                    <div class="ipod-key" role="button" style="left:21%" data-zone="prev" data-testid="ipod-prev" aria-label="Previous song" title="Previous (left arrow); hold to rewind">@Skip("prev", 15)</div>
+                    <div class="ipod-key" role="button" style="left:40.33%" data-zone="menu" data-testid="ipod-menu" aria-label="Menu" title="Menu (Esc); hold for the backlight"><span>MENU</span></div>
+                    <div class="ipod-key" role="button" style="left:59.67%" data-zone="play" data-testid="ipod-play" aria-label="Play or pause" title="Play / pause (Space)"><Icon Name="play" Size="12" /><Icon Name="pause" Size="12" /></div>
+                    <div class="ipod-key" role="button" style="left:79%" data-zone="next" data-testid="ipod-next" aria-label="Next song" title="Next (right arrow); hold to fast-forward">@Skip("next", 15)</div>
                 </div>
             }
-            <div class="ipod-wheel" @ref="wheel" data-testid="ipod-wheel" style="@WheelStyle" title="@(model.KeyRow ? "Drag around the wheel to scroll; press the middle to select. The buttons above it are MENU, previous, next and play/pause." : "Drag around the scroll wheel to scroll. Tap MENU, the arrows, play/pause or the middle. Hold the arrows to seek, hold MENU to go home.")">
+            <div class="ipod-wheel" @ref="wheel" data-testid="ipod-wheel" style="@WheelStyle" title="@(model.KeyRow ? "Drag around the wheel to scroll; press the middle to select. The buttons above it are MENU, previous, next and play/pause." : "Drag around the scroll wheel to scroll. Tap MENU, the arrows, play/pause or the middle. Hold the arrows to seek, hold MENU " + (Mono ? "for the backlight." : "to go home."))">
                 @* (the 3rd generation's wheel has nothing printed on it: only the middle button) *@
                 @if (model.Buttons)
                 {
                     @* the 1st and 2nd generations: four buttons on a ring (MENU top, previous left, next right, play/pause bottom) round the scroll wheel *@
                     <div class="wscroll"></div>
-                    <span class="wl wl-menu" data-testid="ipod-menu" role="img" aria-label="Menu" title="Menu (Esc)">MENU</span>
-                    <span class="wl wl-next" data-testid="ipod-next" role="img" aria-label="Next song" title="Next (right arrow)"><Icon Name="next" Size="11" /></span>
-                    <span class="wl wl-prev" data-testid="ipod-prev" role="img" aria-label="Previous song" title="Previous (left arrow)"><Icon Name="prev" Size="11" /></span>
-                    <span class="wl wl-play" data-testid="ipod-play" role="img" aria-label="Play or pause" title="Play / pause (Space)"><Icon Name="play" Size="9" /><Icon Name="pause" Size="9" /></span>
+                    <span class="wl wl-menu" data-testid="ipod-menu" role="button" aria-label="Menu" title="Menu (Esc)">MENU</span>
+                    <span class="wl wl-next" data-testid="ipod-next" role="button" aria-label="Next song" title="Next (right arrow)">@Skip("next", 11)</span>
+                    <span class="wl wl-prev" data-testid="ipod-prev" role="button" aria-label="Previous song" title="Previous (left arrow)">@Skip("prev", 11)</span>
+                    <span class="wl wl-play" data-testid="ipod-play" role="button" aria-label="Play or pause" title="Play / pause (Space)"><Icon Name="play" Size="9" /><Icon Name="pause" Size="9" /></span>
                 }
                 else if (!model.KeyRow)
                 {
-                    <span class="wl wl-menu" data-testid="ipod-menu" role="img" aria-label="Menu" title="Menu (Esc)">MENU</span>
-                    <span class="wl wl-next" data-testid="ipod-next" role="img" aria-label="Next song" title="Next (right arrow)"><Icon Name="next" Size="16" /></span>
-                    <span class="wl wl-prev" data-testid="ipod-prev" role="img" aria-label="Previous song" title="Previous (left arrow)"><Icon Name="prev" Size="16" /></span>
-                    <span class="wl wl-play" data-testid="ipod-play" role="img" aria-label="Play or pause" title="Play / pause (Space)"><Icon Name="play" Size="12" /><Icon Name="pause" Size="12" /></span>
+                    <span class="wl wl-menu" data-testid="ipod-menu" role="button" aria-label="Menu" title="Menu (Esc)">MENU</span>
+                    <span class="wl wl-next" data-testid="ipod-next" role="button" aria-label="Next song" title="Next (right arrow)">@Skip("next", 16)</span>
+                    <span class="wl wl-prev" data-testid="ipod-prev" role="button" aria-label="Previous song" title="Previous (left arrow)">@Skip("prev", 16)</span>
+                    <span class="wl wl-play" data-testid="ipod-play" role="button" aria-label="Play or pause" title="Play / pause (Space)"><Icon Name="play" Size="12" /><Icon Name="pause" Size="12" /></span>
                 }
-                <div class="ipod-center" data-testid="ipod-center" role="img" aria-label="Select" title="Select (Enter)"></div>
+                <div class="ipod-center" data-testid="ipod-center" role="button" aria-label="Select" title="Select (Enter)"></div>
             </div>
         }
         </div>
@@ -218,6 +220,9 @@ else
     </text>;
 
     // ---------------------------------------------------------------- screens (RenderFragments)
+
+    /// <summary>The sign every real wheel has for the next and previous song: a bar and two triangles (24 Dec, 4h4; the app's own icon has one triangle).</summary>
+    static RenderFragment Skip(string way, int size) => @<svg class="ic" viewBox="0 0 26 24" width="@size" height="@size" aria-hidden="true"><g transform="@(way == "prev" ? "matrix(-1 0 0 1 26 0)" : null)"><path d="M1 5.5 12 12 1 18.5ZM12 5.5 23 12 12 18.5ZM22.6 5.5H25V18.5H22.6Z" /></g></svg>;
 
     RenderFragment Header(string title, bool song = false) => tall ? TallHeader(title, song) : @<div class="lcd-hdr" data-testid="ipod-header">
         <span class="lcd-play">@if (Player.Current is not null) { @if (Fam != IpodFamily.Touch) { @IpodPixels.Get(Player.Playing ? "play" : "pause")<span class="ipod-sr">@(Player.Playing ? "▶" : "❚❚")</span> } @if (song && Player.Shuffle) { @IpodPixels.Get("shuffle") }@if (song && Player.Repeat != 0) { @IpodPixels.Get(RepeatSign) } }</span>
@@ -237,23 +242,23 @@ else
         @Header(nav.Title)
         <div class="lcd-body @(nav.Thumb is not null ? "has-bar" : "")" style="@(bottom ? $"flex:none;height:{nav.VisibleRows * RowH}px" : null)">
             <div class="lcd-list-wrap">
-                <ul class="lcd-list @(nav.LastMove > 0 ? "slide-in" : nav.LastMove < 0 ? "slide-back" : "")" @key="nav.Depth + nav.Title" data-testid="ipod-list">
+                <ul role="listbox" aria-label="@nav.Title" class="lcd-list @(nav.LastMove > 0 ? "slide-in" : nav.LastMove < 0 ? "slide-back" : "")" @key="nav.Depth + nav.Title" data-testid="ipod-list">
                     @foreach (var (r, i) in nav.Visible.Select((r, i) => (r, i + nav.Top)))
                     {
                         var idx = i; var two = TwoLines(nav.Kind);
-                        <li @key="idx" class="@(i == nav.Selected ? "sel" : "") @(two ? "two" : "")" data-testid="ipod-row" @onclick="() => RowClick(idx)">
+                        <li @key="idx" role="option" aria-selected="@(i == nav.Selected ? "true" : "false")" class="@(i == nav.Selected ? "sel" : "") @(two ? "two" : "")" data-testid="ipod-row" @onclick="() => RowClick(idx)">
                             @if (r.Checked is not null) { <i class="lcd-tick">@if (r.Checked == true) { @IpodPixels.Get("tick") }</i> }
                             @if (two)
                             {
                                 <span class="lcd-thumb"><Cover ArtKey="@(r.ArtKey)" Class="lcd-art" /></span>
                                 <span class="lcd-two"><span class="lcd-label">@r.Label</span><small>@(string.IsNullOrEmpty(r.Sub) ? r.Detail : r.Sub)</small></span>
                             }
-                            else { <span class="lcd-label">@r.Label</span> }
+                            else { <span class="lcd-label">@(Session.Loading && r.Id == "m:none" && LibraryLevel ? "Loading…" : r.Label)</span> }
                             @if (r.Value is not null) { <span class="lcd-val">@r.Value</span> }
                             @if (r.Id.StartsWith("t:") && IsPlaying(i)) { <em data-testid="ipod-row-playing">@IpodPixels.Get("loud")</em> } else if (r.Opens) { <em>@IpodPixels.Get("arrow")</em> }
                         </li>
                     }
-                    @if (nav.Rows.Count == 0) { <li class="empty">@(Lib.Songs.Count == 0 ? "Loading…" : "Nothing here")</li> }
+                    @if (nav.Rows.Count == 0) { <li class="empty">@(Session.Loading ? "Loading…" : Lib.Songs.Count == 0 ? "No Songs" : "Nothing here")</li> }
                 </ul>
                 @if (letter is { } big) { <div class="lcd-letter" data-testid="ipod-letter" aria-hidden="true">@big</div> }
                 @ScrollBar(nav.Rows.Count, nav.Top, nav.VisibleRows, bottom ? nav.VisibleRows * RowH : 0)
@@ -349,7 +354,7 @@ else
     /// the stars, then the song's words as those iPods showed any text: plain lines, a scroll bar, and a small arrow at the line being sung.</summary>
     RenderFragment NowPlayingMono(Track t) => @<text>
             @Header("Now Playing")
-            <div class="lcd-body mnp" data-testid="ipod-np">
+            <div class="lcd-body mnp" data-testid="ipod-np" data-words="@(HasLyrics ? 1 : 0)">
                 <div class="mnp-line"><span data-testid="ipod-np-count">@(Player.Index + 1) of @Player.Queue.Count</span><i>@if (Player.Shuffle) { @IpodPixels.Get("shuffle") }@if (Player.Repeat != 0) { @IpodPixels.Get(RepeatSign) }</i></div>
                 <div class="lnp-meta"><b data-testid="ipod-np-title">@t.Title</b><span>@t.Artist</span><span class="lnp-album">@t.Album</span></div>
                 @if (hudOn && npMode == 2)
@@ -400,7 +405,7 @@ else
         var five = Lcd.H > 340;
         return @<text>
         @Header(five && clock.Length > 0 ? clock : "Now Playing", true)
-        <div class="tnp @(five ? "five" : "")" data-testid="ipod-np">
+        <div class="tnp @(five ? "five" : "")" data-testid="ipod-np" data-words="@(HasLyrics ? 1 : 0)">
             <div class="tnp-art"><Cover ArtKey="@(t.ArtKey)" Full="true" Class="lcd-art" /></div>
             @if (five) { <div class="tnp-top"><span>@t.Artist</span><b data-testid="ipod-np-title">@t.Title</b><span class="lnp-album">@t.Album</span></div> }
             <div class="tnp-foot">
@@ -432,7 +437,7 @@ else
 
     RenderFragment NowPlaying(Track t) => lyricsOn && deskLyrics is { } words ? WordsPage(t, words) : Mono ? NowPlayingMono(t) : tall ? NowPlayingTall(t) : npMode == 5 ? BigCover(t) : @<text>
         @Header("Now Playing", true)
-        <div class="lnp" data-testid="ipod-np">
+        <div class="lnp" data-testid="ipod-np" data-words="@(HasLyrics ? 1 : 0)">
             <div class="lnp-art"><Cover ArtKey="@(t.ArtKey)" Full="true" Class="lcd-art" /></div>
             <div class="lnp-meta">
                 <b data-testid="ipod-np-title">@t.Title</b><span>@t.Artist</span><span class="lnp-album">@t.Album</span>
@@ -566,7 +571,7 @@ else
 
     // the desk's options (iPod panel › Desk)
     RenderFragment DeskOpt(string key, string name, bool on, Action<DeskOptions> flip) =>
-        @<button type="button" class="ipod-chip @(on ? "on" : "")" data-desk-opt="@key" aria-pressed="@(on ? "true" : "false")" tabindex="-1" @onclick="() => DeskSet(flip)">@name</button>;
+        @<button type="button" class="ipod-chip @(on ? "on" : "")" data-desk-opt="@key" aria-pressed="@(on ? "true" : "false")" @onclick="() => DeskSet(flip)">@name</button>;
     void DeskSet(Action<DeskOptions> change) { change(prefs.Desk); Save(); }
 
     // the keepsakes: a ticket stub for the artist playing, a USB stick and a paperclip
@@ -691,7 +696,7 @@ else
     }
     static string GlyphFor(string label) => label switch
     {
-        "Music" or "Browse" => "note", "Playlists" => "playlists", "Artists" => "artists", "Albums" or "Covers" or "Genres" => "albums", "Songs" => "songs", "Settings" => "settings",
+        "Music" or "Browse" => "note", "Playlists" => "playlists", "Artists" => "artists", "Albums" or "Cover Flow" or "Genres" => "albums", "Songs" => "songs", "Settings" => "settings",
         "Shuffle Songs" => "shuffle", "Now Playing" => "play", "Videos" => "film", "Photos" => "albums", "Podcasts" or "Radio" => "wave", "Voice Memos" or "Extras" => "wave", _ => "note",
     };
 
@@ -788,6 +793,16 @@ else
     IReadOnlyList<IpodRow> RootRows() => IpodMenus.Root(model, Hidden, Player.Current is not null);
     /// <summary>The main menu lists "Now Playing" only while something is queued and follows Settings &gt; Main Menu: refreshed whenever it is shown again.</summary>
     void RefreshRoot() => nav.ReplaceAt(0, RootRows());
+
+    // a list opened before the library was there ("None", no songs) is made again once it is; it said so until MENU was pressed (24 Dec, 3t9)
+    bool LibraryLevel => levelId is "m:songs" or "m:artists" or "m:albums" or "m:genres" or "m:pl" or "m:cover" or "m:radio";
+    protected override bool ShouldRender()
+    {
+        if (Session is null || nav.Depth < 2 || !LibraryLevel || Lib.Songs.Count == 0 || nav.Rows is not ([] or [{ Id: "m:none" }])) return true;
+        var id = levelId; if ((id == "m:radio" ? IpodContent.Radio(Lib) : IpodContent.Level(id, Lib, PlaylistGroups)) is not { Rows: { Count: > 0 } rows } lv || rows[0].Id == "m:none") return true;
+        nav.Back(); TrimStacks(); Open(lv.Title, rows, lv.Kind, id, lv.Tracks, lv.Groups);
+        return true;
+    }
 
     void PushLevel(string title, IReadOnlyList<IpodRow> rows, IpodKind kind, IReadOnlyList<Track>? ts = null, IReadOnlyList<Group>? gs = null)
     {
@@ -892,6 +907,8 @@ else
     [JSInvokable] public async Task Hold(string zone)
     {
         if (zone == "center") HoldCentre();
+        // the black-and-white ones: MENU held is the backlight, as on theirs; from the colour ones on it goes to the main menu
+        else if (zone == "menu" && Mono) { prefs.Light = !prefs.Light; Save(); Feedback("press"); }
         else if (zone == "menu") { held = null; showNow = false; tool = ""; StopRender(); nav.ToRoot(); TrimStacks(); RefreshRoot(); Feedback("press"); }
         else { await Player.SkipByAsync(zone == "next" ? 4 : -4); Hud(); }
         StateHasChanged();
@@ -974,7 +991,7 @@ else
         if (model.Touch)
         {
             if (e.Key is "Escape" or "Backspace") { touchOs?.Back(); }
-            else if (e.Key == " ") await PlayKey();
+            else if (e.Key == " ") { if (touchOs?.TookKey() != true) await PlayKey(); }   // (Space on one of its buttons presses that button)
             else if (e.Key == "ArrowRight") await Player.Next();
             else if (e.Key == "ArrowLeft") await Player.Prev();
             return;

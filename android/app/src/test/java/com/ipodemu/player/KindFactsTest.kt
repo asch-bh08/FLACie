@@ -12,6 +12,11 @@ class KindFactsTest {
     @Test fun aPlainKindAddsNothing() = assertEquals("3 albums", PageKind.facts("Artist", "3 albums"))
     @Test fun withNoFactsYetWhatTheKindAddsStands() = assertEquals("from Files", PageKind.facts("Playlist · from Files", ""))
 
+    @Test fun aNumberStaysWithItsWord() {
+        assertEquals("16\u00a0songs · 1\u00a0h\u00a09\u00a0min", PageKind.whole("16 songs · 1 h 9 min"))
+        assertEquals("from a folder with a long name", PageKind.whole("from a folder with a long name"))
+    }
+
     @Test fun eachKindHasItsOwnIcon() {
         assertEquals(listOf(Glyph.ALBUM, Glyph.ARTIST, Glyph.LIST, Glyph.HEART_FILLED, Glyph.CLOCK),
             listOf("Album · 2017", "Artist", "Playlist · from Files", "Liked songs", "History").map { PageKind.glyph(it) })

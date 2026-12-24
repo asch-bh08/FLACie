@@ -48,3 +48,25 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await page.locator(ACC).first().click(); await expect(page.locator(`${ACCOUNT}:not(.m-ghost)`)).toBeVisible({ timeout: 10_000 });
   });
 }
+
+// 24 Dec: only how far the finger went counted, so a quick short flick down did nothing (the phone app's sheets have the same rule: SheetPull.kt)
+test.describe('a finger on an open menu', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('a quick short flick down closes it, a short slow pull does not', async ({ page }) => {
+    await album(page);
+    const c = await page.context().newCDPSession(page);
+    const pull = async (px: number, ms: number) => {
+      const b = (await page.locator(`${SHEET}:not(.m-ghost)`).first().boundingBox())!, x = b.x + b.width / 2, y = b.y + 24, t0 = Date.now() / 1000;
+      // the times are given with the touches: a slow machine would make a flick slow
+      await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }], timestamp: t0 });
+      for (let i = 1; i <= 4; i++) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (px * i) / 4 }], timestamp: t0 + (ms * i) / 4000 });
+      await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: t0 + ms / 1000 });
+    };
+    await page.locator(SONG).first().click(); await expect(page.locator(`${SHEET}:not(.m-ghost)`)).toBeVisible();
+    await page.waitForTimeout(600);   // (it has come in: its place is read next)
+    await pull(50, 400); await page.waitForTimeout(500);
+    await expect(page.locator(`${SHEET}:not(.m-ghost)`), 'a short slow pull leaves it open').toBeVisible();
+    await pull(50, 40);
+    await expect(page.locator(SHEET), 'a flick closes it').toHaveCount(0);
+  });
+});

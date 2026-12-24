@@ -289,7 +289,9 @@ window.flacie = (() => {
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
   // [livePos]: the second the last connection that gave sound had reached; [liveCame], [liveCameAt]: how much sound has come, and when more last did
   let livePos = 0, liveOf = "", liveCame = 0, liveCameAt = 0, liveJoined = false;
-  const LIVE_DEAD = 3000;
+  // Chrome hands on whole blocks of 32 kB, so new sound shows every 2.05 s at 128 kbps, and never later than that before it runs dry: 2.3 s without any is a
+  // dead line. It was 3 s, of which the last 0.7 to 0.9 were heard as silence (24 Dec, 2c9)
+  const LIVE_DEAD = 2300;
   const liveComing = () => {
     if (!isLive(audio.src)) return;
     const b = audio.buffered, end = b.length ? b.end(b.length - 1) : 0;
@@ -303,12 +305,12 @@ window.flacie = (() => {
   // comes through the tunnel in uneven bursts, and a player started with nothing banked ran dry, came back on each scrap and ran dry again. It
   // plays silently at the slowest speed the browser allows (a paused live stream stops loading) until a few seconds are banked, then at its
   // own speed with the sound on; the play button shows it as playing, with the buffering spinner.
-  let liveHolding = false, liveHoldTimer = 0, liveConnectAt = 0, liveRateWas = 1, liveSlowAt = 0;
+  let liveHolding = false, liveHoldTimer = 0, liveCheck = null, liveConnectAt = 0, liveRateWas = 1, liveSlowAt = 0;
   const LIVE_CUSHION = 4;
   const liveAhead = () => { const b = audio.buffered; return b.length ? b.end(b.length - 1) - audio.currentTime : 0; };
   const liveHoldOff = () => {
     if (!liveHolding) return;
-    liveHolding = false; clearTimeout(liveHoldTimer); liveHoldTimer = 0;
+    liveHolding = false; liveCheck = null; clearTimeout(liveHoldTimer); liveHoldTimer = 0;
     audio.defaultPlaybackRate = liveRateWas; audio.playbackRate = liveRateWas; audio.muted = false; buffering(false);
   };
   const liveHold = () => {
@@ -323,6 +325,7 @@ window.flacie = (() => {
     const src = audio.src, t0 = performance.now();
     let most = 0, mostAt = t0;
     const check = () => {
+      clearTimeout(liveHoldTimer);
       if (!liveHolding) return;
       if (audio.src !== src) { liveHoldOff(); return; }
       // the cushion banked, or as much as the browser will hold ahead (it stops loading once it thinks it has enough)
@@ -342,12 +345,15 @@ window.flacie = (() => {
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
         const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
       }
-      liveHoldTimer = setTimeout(check, 250);
+      liveHoldTimer = setTimeout(check, 100);
     };
-    liveHoldTimer = setTimeout(check, 250);
+    // looked at now, not a quarter of a second later, and ten times a second after that: when the sound runs dry on a line that has been silent for
+    // seconds, the new one is asked for at that moment (24 Dec, 2c9: 1.8 s of silence, of which a third was waiting to look)
+    liveCheck = check; check();
   };
   // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
-  audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });
+  // (all of the look, not only "four seconds are banked": Chrome never says more than 2.2 of some stations, and with timers of a second the sound came 3 s late, 24 Dec)
+  for (const e of ["progress", "timeupdate", "canplaythrough"]) audio.addEventListener(e, () => liveCheck?.());
   // Nothing has come for three seconds while the sound in hand still plays. A line that died without a word (another network) took every connection the browser
   // keeps open with it, and the next tries went over those one after another: 12 s of silence (24 Dec, 2c9). A few small questions at once use them all: one
   // without an answer within a second is closed, so by the time the sound runs out the next try gets a new connection at once.
@@ -356,12 +362,15 @@ window.flacie = (() => {
   // back in between waited for the next try (24 Dec).
   let liveAsking = false, liveUp = 0;
   const livePatience = () => liveUp ? (liveConnectAt > liveUp ? 6000 : 1200) : audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD;
-  const liveClear = () => {
+  // Asked once, all five could go over dead connections: nobody had an answer, and the next try waited two seconds on another dead one (24 Dec). So they are
+  // asked again, a few times, until one is answered or sound comes in.
+  const liveClear = (more) => {
     if (liveAsking || !isLive(audio.src) || !liveJoined) return;
-    liveAsking = true;
-    Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1000) }))).then((all) => { liveAsking = false; liveUp = all.some((x) => x.status === "fulfilled" && x.value.ok) ? performance.now() : 0; });
+    liveAsking = true; const asked = performance.now(), left = typeof more === "number" ? more : 5;
+    Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1000) }))).then((all) => { liveAsking = false; liveUp = all.some((x) => x.status === "fulfilled" && x.value.ok) ? performance.now() : 0;
+      if (!liveUp && left && !audio.paused && !(liveCameAt > asked)) setTimeout(() => { if (!audio.paused && !(liveCameAt > asked)) liveClear(left - 1); }, Math.max(0, 1000 - (performance.now() - asked))); });
   };
-  audio.addEventListener("stalled", liveClear);
+  audio.addEventListener("stalled", () => liveClear());
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
@@ -1262,7 +1271,7 @@ window.flacie = (() => {
   // the iPod screens' long text (as on a real iPod): a line too long (the title bar, the highlighted row, Now Playing) for the screen scrolls inside itself, pausing at both ends (ipod.css: .mq, from how far,
   // --mq, and how long, --mqt; still, with an ellipsis, when motion is reduced). A line is measured again only when its text changes, the highlighted row
   // moves, or the screen's size changes, so the clock and the progress bar ticking never restart it
-  const MQ = ".lcd-hdr b, .lcd-pane b, .lcd-pane span, .lcd-pane small, .ios-nav b, .lcd-list li.sel .lcd-label, .lnp-meta b, .lnp-meta span, .cf-cap b, .cf-cap span, .ios-np-meta b, .ios-np-meta span, .ios-np-meta small, .ios-mini-t b";
+  const MQ = ".lcd-hdr b, .lcd-pane b, .lcd-pane span, .lcd-pane small, .ios-nav b, .lcd-list li.sel .lcd-label, .lnp-meta b, .lnp-meta span, .cf-cap b, .cf-cap span, .ios-np-meta b, .ios-np-meta span, .ios-np-meta small, .ios-mini-t b, .strip-song b, .strip-song span, .tnp-top b, .tnp-top span, .tnp-foot > b, .tnp-foot > span, .tnp-foot > small";
   const marquee = (root, sel = MQ) => {
     // (a line that scrolls is marked data-mq, an attribute the page never writes: a class would be wiped whenever the screen is drawn again, every second on
     // the touch iPods, and the scroll started over each time, a shake and half a second of movement. A line whose text and width are as they were keeps scrolling)
@@ -1299,7 +1308,9 @@ window.flacie = (() => {
     let w = root.clientWidth, h = root.clientHeight;
     const ro = new ResizeObserver(() => { if (root.clientWidth !== w || root.clientHeight !== h) { w = root.clientWidth; h = root.clientHeight; all(); } });
     ro.observe(root); all();
-    return { stop() { mo.disconnect(); ro.disconnect(); if (frame) cancelAnimationFrame(frame); } };
+    // the iPod's own letters come a moment after its first picture: a line measured in the wider ones before them went on scrolling though it fits (24 Dec)
+    document.fonts?.addEventListener?.("loadingdone", all);
+    return { stop() { document.fonts?.removeEventListener?.("loadingdone", all); mo.disconnect(); ro.disconnect(); if (frame) cancelAnimationFrame(frame); } };
   };
   let npRef = null, npPushed = false;
   let micLevelNow = null;   // F26.5: the mic's loudness while the recorder listens (null with the browser's recogniser, which gives none)
@@ -3177,19 +3188,20 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   }, { passive: true });
 })();
 
-// ONE APP 1k, sheets (menus, More, pickers): a swipe down on a sheet that is scrolled to its top closes it, the same as Escape or a tap outside
+// ONE APP 1k, sheets (menus, More, pickers): a swipe down on a sheet that is scrolled to its top closes it, the same as Escape or a tap outside.
+// A long one, or a quick short flick, as on the phone (3f7, 24 Dec: only how far it went counted)
 (() => {
   const SHEETS = ".menu:not(.np-menu):not(.bar-menu), .account-menu, .dd-menu, .dl-menu";
-  let sheet = null, sy = 0, sx = 0;
+  let sheet = null, sy = 0, sx = 0, st = 0;
   addEventListener("touchstart", (e) => {
     sheet = e.target.closest?.(SHEETS) ?? null;
     if (sheet && sheet.scrollTop > 0) sheet = null;
-    if (sheet) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; }
+    if (sheet) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; st = e.timeStamp; }
   }, { passive: true });
   addEventListener("touchend", (e) => {
     if (!sheet) return;
     const t = e.changedTouches[0], dy = t.clientY - sy, dx = t.clientX - sx; sheet = null;
-    if (dy < 80 || Math.abs(dx) > dy / 2) return;
+    if (dy < (dy > 0.7 * (e.timeStamp - st) ? 30 : 80) || Math.abs(dx) > dy / 2) return;
     document.querySelector(".top-account .scrim")?.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   }, { passive: true });
@@ -3896,12 +3908,14 @@ window.flacie.recogniseLive = async (net, tab) => {
   const dress = (el, bar) => {
     const art = bar.querySelector(".cover"), [pic, name] = el.children; name.textContent = said(bar); pic.replaceChildren();
     if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
+    // the name takes the room there is while the shape is still wide; as the chip it has the chip's own (24 Dec: a word fell off halfway, beside an empty half)
+    if (el.isConnected) { name.style.flexBasis = ""; name.style.whiteSpace = "nowrap"; name.style.flexBasis = Math.max(parseFloat(getComputedStyle(name).flexBasis) || 0, Math.ceil(name.scrollWidth) + 1) + "px"; name.style.whiteSpace = ""; }
   };
   const ghostOf = (bar) => {
     const el = document.createElement("div"); el.className = "bar-ghost"; el.setAttribute("aria-hidden", "true"); el.inert = true;
-    el.append(document.createElement("span"), document.createElement("b")); dress(el, bar);
+    el.append(document.createElement("span"), document.createElement("b"));
     el.style.cssText = getComputedStyle(bar).getPropertyValue("--np-accent") ? "--np-accent:" + getComputedStyle(bar).getPropertyValue("--np-accent") : "";
-    document.body.append(el); return el;
+    document.body.append(el); dress(el, bar); return el;
   };
   const put = (s, dx, dy) => {
     const k = morph(dx, dy), { r, cw, ch } = s, w = r.width + (cw - r.width) * k, h = r.height + (ch - r.height) * k;
@@ -3936,7 +3950,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     }, 1500);
   };
   addEventListener("pointerdown", (e) => {
-    if (!e.isPrimary || e.button > 0 || !ref) return;
+    if (!e.isPrimary || e.button > 0) return;   // (also before the server has said hello: the pull was a tap then, and opened Now Playing, 24 Dec)
     const bar = e.target.closest?.(".player");
     if (!bar || bar.classList.contains("docked") || e.target.closest(SKIP)) return;
     g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, on: false, pts: [[e.timeStamp, e.clientX, e.clientY]] };
@@ -3975,7 +3989,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
     const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
     // up needs a real pull: 140 px, or a quick flick that has gone 60 px; a short or slow lift springs back (owner, 20 Dec 3e0: "…")
-    const away = e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
+    const away = !!ref && e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
     delete s.bar.dataset.swiping;
     if (away) {
       ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });
@@ -4121,7 +4135,7 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const panels = m.classList.contains("song-sheet"), root = panels && m.querySelector(".sm-root"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
     const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = m._at;
     const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
-    if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
+    if (panels) { m.dataset.down = down ? "1" : "0"; m.toggleAttribute("data-up", !down); }   // (a taller panel beside it never makes the menu change sides)
     const h = Math.min(full, vh - 2 * pad, root ? full : Math.max(down ? below : above, 320));
     m.style.maxHeight = h + "px";
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
@@ -4398,10 +4412,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
     level(t);
+    // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
+    // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
+    const list = t.querySelector(".htri-sel > ol.tracks"); if (list !== sized) { sized = list; room.disconnect(); if (list) room.observe(list); }
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
-  let watched = null, fitted = "", extra = 0;
+  let watched = null, fitted = "", extra = 0, sized = null;
+  const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
     const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
@@ -4483,16 +4501,25 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 
+// morning, afternoon or evening by this device's own clock, for Home's greeting (4h5; the phone's greeting() has the same hours)
+{
+  const day = () => { const h = new Date().getHours(), d = h >= 5 && h < 12 ? "m" : h >= 12 && h < 18 ? "a" : "e"; if (document.documentElement.dataset.day !== d) document.documentElement.dataset.day = d; };
+  day(); setInterval(day, 60_000); document.addEventListener("visibilitychange", day);
+}
+
 // (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)
 (() => {
-  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .mood-cards";
+  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll > .card, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
-  const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); }, { rootMargin: "200px" });
+  const mark = es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); };
+  const io = new IntersectionObserver(mark, { rootMargin: "200px" });
+  // a card in a row: the same 200 px, beside its row too. One watcher for both would add the two margins up, and rows 400 px off the screen kept moving (24 Dec)
+  const cards = new IntersectionObserver(mark, { scrollMargin: "200px" });
   const watched = new WeakSet();
   let timer = 0;
-  const scan = () => { timer = 0; for (const el of document.querySelectorAll(SEL)) if (!watched.has(el)) { watched.add(el); io.observe(el); } };
+  const scan = () => { timer = 0; for (const el of document.querySelectorAll(SEL)) if (!watched.has(el)) { watched.add(el); (el.matches(".row-scroll > .card") ? cards : io).observe(el); } };
   const soon = () => { if (!timer) timer = setTimeout(scan, 300); };
   const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);

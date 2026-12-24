@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import http from 'node:http';
 import path from 'node:path';
+import { menuUp } from './menu-up';
 
 // owner, 25 Nov: "…". So: the song the library has is the Top result, first and big, marked "…"; then Songs, Artists, Albums,
 // Playlists; the catalog ("More music to download") comes last, and its copies of the song we have are folded under "Other copies to download".
@@ -59,6 +60,7 @@ async function playlistWithTheSong(page: Page) {
   const top = page.getByRole('region', { name: 'Top result' });
   await expect(top.locator('.sr-hero-title')).toHaveText('Heads Will Roll', { timeout: 45_000 });
   await top.getByRole('button', { name: 'More for Heads Will Roll' }).click();
+  await menuUp(page);
   await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
   await page.getByRole('menuitem', { name: `Add to ${name}` }).click();
   await expect(page.locator('.toast')).toContainText('Added');

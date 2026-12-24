@@ -264,6 +264,8 @@
     return el;
   };
   const barUntuck = me => { const el = me.tucked; if (el) for (const k of ["transition", "transform-origin", "scale", "translate", "opacity"]) el.style.removeProperty(k); };
+  // out for good: held in place until its own class says so. Let go after a fixed 0.7 s, a slower server let it shrink into the chip and grow again (24 Dec)
+  const barStays = (el, then) => { window.flacie?.untuck?.(); until(() => !el.isConnected || !el.classList.contains("docked"), 6000).then(() => { barUntuck({ tucked: el }); then?.(); }); };
   const pullClear = () => {
     const { np } = pull; barUntuck(pull); pull = null;
     np.dataset.pulled = "1";   // it is open already: its opening must not play again as the pull lets go (a press then went to the page behind, 17 Dec)
@@ -309,7 +311,7 @@
       root.classList.add("np-gone"); setTimeout(() => root.classList.remove("np-gone"), 900);
       root.classList.remove("np-unsink"); pull = null;
       // (the bar it landed in is out for good; its own class catches up before the pull's hold on it goes)
-      if (me.tucked) { window.flacie?.untuck?.(); setTimeout(() => barUntuck(me), 700); }
+      if (me.tucked) barStays(me.tucked);
       window.flacie?.npBack?.();
     };
     requestAnimationFrame(step);
@@ -327,27 +329,33 @@
   const dragPlace = (dx, dy) => {
     const { ghost, bar, way } = drag, p = drag.p = Math.max(0, Math.min(1, dy / way));
     ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + p * .25})`;
+    // around where letting go makes it the bar, it is the bar: solid at once, and the chip gives way wherever it lies over it (24 Dec: a see-through bar and
+    // the chip stood through each other, over the page's words). Off to the side, on a wide window, the chip stays under the pointer
+    const q = Math.max(0, Math.min(1, (p - .22) / .16)), half = bar.offsetWidth * (.1 + p * .75) / 2, off = Math.abs(drag.r.left + drag.r.width / 2 + dx - innerWidth / 2);
+    ghost.style.opacity = String(1 - q * Math.max(0, Math.min(1, (half - off) / 60)));
     // it grows from straight above its own middle, so it comes down under the finger (its fold into the chip grows from the top right corner, and
     // from there it came in from one side: owner, 15 Dec, 1k5 "…")
-    Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(p * .8) });
+    Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(q) });
   };
-  const dragEnd = () => {
-    const me = drag; drag = null; if (!me?.live) return;
+  // flung down it lands too, as on the phone (LivelyRules.chipLands): only the last tenth of a second counts, so held still and let go is no throw
+  const flung = (d, at) => { const l = d.pts.filter(p => at - p[0] <= 100); return l.length > 1 && (l.at(-1)[1] - l[0][1]) / Math.max(1, l.at(-1)[0] - l[0][0]) > 1.4; };
+  const dragEnd = e => {
+    const me = drag; if (me && e.pointerId !== me.id) return; drag = null; if (!me?.live) return;
     const eat = c => { c.stopPropagation(); c.preventDefault(); };
     addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
-    const { ghost, bar, chip } = me, down = me.p > 1 / 3, ms = on() ? 380 : 0, b = me.foot, r = me.r;
+    const { ghost, bar, chip } = me, down = e.type === "pointerup" && (me.p > 1 / 3 || (me.p > .06 && flung(me, e.timeStamp))), ms = on() ? 380 : 0, b = me.foot, r = me.r;
     const there = down ? `translate(${b.x - r.left - r.width / 2}px, ${b.y - r.top - r.height / 2}px) scale(2.4, 1.6)` : "none";
-    ghost.animate([{ transform: ghost.style.transform, opacity: 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
+    ghost.animate([{ transform: ghost.style.transform, opacity: ghost.style.opacity || 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
     Object.assign(bar.style, { transition: ms ? `scale ${ms}ms ${down ? spring : ease}, translate ${ms}ms ${ease}, opacity ${ms}ms` : "none", scale: down ? "1" : ".1", translate: down ? "0 0" : "0 48px", opacity: down ? "1" : "0" });
     setTimeout(() => {
       ghost.remove();
-      if (down) { window.flacie?.untuck?.(); setTimeout(() => { barUntuck({ tucked: bar }); chip.style.visibility = ""; }, 700); }
+      if (down) barStays(bar, () => { chip.style.visibility = ""; });
       else { barUntuck({ tucked: bar }); chip.style.visibility = ""; }
     }, ms);
   };
   addEventListener("pointerdown", e => {
     const chip = e.button === 0 && e.target.closest?.(".top-chip"); if (!chip || drag) return;
-    drag = { chip, x: e.clientX, y: e.clientY, id: e.pointerId, p: 0, live: false };
+    drag = { chip, x: e.clientX, y: e.clientY, id: e.pointerId, p: 0, live: false, pts: [] };
   });
   addEventListener("pointermove", e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -361,9 +369,19 @@
       document.body.append(ghost); chip.style.visibility = "hidden";
       Object.assign(drag, { live: true, r, ghost, bar, way: (foot - r.top) * .9, foot: { x: innerWidth / 2, y: foot } });
     }
-    dragPlace(dx, dy);
+    // the next song began while it was pulled: the copy says so too
+    const real = document.querySelector(".topbar .top-chip"), says = c => c?.querySelector(".tc-name")?.textContent;
+    if (real && says(real) !== says(drag.ghost)) drag.ghost.replaceChildren(...[...real.childNodes].map(n => n.cloneNode(true)));
+    dragPlace(dx, dy); drag.pts.push([e.timeStamp, dy]); if (drag.pts.length > 30) drag.pts.shift();
   });
   addEventListener("pointerup", dragEnd); addEventListener("pointercancel", dragEnd);
+  // Escape while it is pulled: back up it goes, and letting go afterwards presses nothing (the carried bar does the same, 3f5)
+  addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !drag?.live) return;
+    e.preventDefault(); e.stopPropagation(); dragEnd({ type: "pointercancel", pointerId: drag.id });
+    const eat = c => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener("pointerup", () => { addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60); }, { capture: true, once: true });
+  }, true);
   addEventListener("dragstart", e => { if (e.target.closest?.(".top-chip")) e.preventDefault(); });
 
   M.npClosing = () => {
@@ -379,7 +397,7 @@
 
   // ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change ----
   // (3e8: the Sound pop-up and the DJ panel too, so they grow out of the button pressed like the song menu)
-  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop:not(.shr)";   // (the last three just vanished when they closed: 3f7, 22 Dec)
+  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop:not(.shr), .kb-help, .x-panel";   // (the last three just vanished when they closed: 3f7, 22 Dec)
   const LIST = ".upnext, .tracks:not(.virtual), .grid, .row-scroll, .pl-list, .pe-list, .imp-dl-list, .dl-sec";
   let pressed = null, pressedAt = 0, snap = null;
   // (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new row and faded in again)
@@ -429,13 +447,13 @@
       const x = Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)), y = Math.max(0, Math.min(r.height, o.top + o.height / 2 - r.top));
       p.style.setProperty("--m-o", `${Math.round(x)}px ${Math.round(y)}px`);
       // it unrolls from the button's side: upwards when the button is under it, and for a sheet at the foot of the screen
-      p.classList.toggle("m-up", o.top + o.height / 2 > r.top + r.height / 2 || innerWidth <= 760 && r.bottom > innerHeight - 24);
+      p.toggleAttribute("data-up", o.top + o.height / 2 > r.top + r.height / 2 || innerWidth <= 760 && r.bottom > innerHeight - 24);
     }
   };
   // how far a menu's opening out of its button has come (popOut turns it back from there)
   const growing = n => {
-    const gr = n.__grow = { from: null, over: false }, mine = e => e.target === n && e.animationName === "k-from-tap";
-    n.addEventListener("animationstart", e => { if (!mine(e)) return; gr.over = false; const a = n.getAnimations().find(x => x.animationName === "k-from-tap"); a?.ready.then(() => { gr.from = a.startTime; }, () => { }); });
+    const gr = n.__grow = { from: null, over: false, tap: false }, mine = e => e.target === n && e.animationName === "k-from-tap";
+    n.addEventListener("animationstart", e => { if (!mine(e)) return; gr.over = false; gr.tap = true; const a = n.getAnimations().find(x => x.animationName === "k-from-tap"); a?.ready.then(() => { gr.from = a.startTime; }, () => { }); });
     n.addEventListener("animationend", e => { if (mine(e)) gr.over = true; });
   };
   // a pop-up taken out of the page: a copy stays a moment in its place and fades (inert, hidden from screen readers, no ids or test ids)
@@ -446,14 +464,20 @@
     // closed while it still grows, it turns back from where it is: it jumped to its full size and folded up from there (3f7, 23 Dec)
     // (counted from the opening's own start, on the page's own clock: on a slow PC the opening starts well after the menu is put in, and a menu that had
     // finished was taken for one still growing)
-    const gr = node.__grow, back = !!gr && !gr.over && g.classList.contains("grow-from-tap"), grown = back && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from) : 0;
-    if (!back) g.classList.remove("grow-from-tap");   // (its opening, which would play once more over the closing)
+    // open or not, one that grew out of its button goes back into it (24 Dec): it rolled up, faded or slid off the screen, each menu its own way
+    const gr = node.__grow, back = !!gr && (gr.tap || g.hasAttribute("data-grown")), grown = back && !gr.over && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from) : 0;
+    g.toggleAttribute("data-grown", back);
     g.classList.add("m-ghost"); g.setAttribute("aria-hidden", "true"); g.inert = true;
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();
     const a = back && g.getAnimations().find(x => x.animationName === "k-from-tap");
-    if (a) { a.currentTime = grown; a.playbackRate = -1.5; a.finished.then(done, done); }
-    else g.addEventListener("animationend", done, { once: true });
+    // the opening itself, backwards and half as quick again. In CSS, so nothing here has to hold on to the
+    // running animation (24 Dec)
+    if (a) {
+      const t = a.effect.getComputedTiming(), ms = t.duration / 1.5, left = gr.over ? 1 : Math.min(1, grown / t.duration);
+      g.style.setProperty("animation", `k-from-tap ${ms}ms var(--m-ease) ${(left - 1) * ms}ms reverse both`, "important");
+    }
+    g.addEventListener("animationend", e => { if (e.target === g) done(); });
     setTimeout(done, 260);
   };
 
@@ -593,14 +617,13 @@
   const MENUS = '.account-menu, .menu, .dd-menu, .dl-menu, .pb-menu, .song-menu, .k-sheet, .inv-pop:not(.shr)';
   const grow = (el) => {
     if (!tap || performance.now() - tap.at > 1500 || el.dataset.grown) return;
-    el.dataset.grown = '1';
     // (measured where it will rest: at the first moment of its own opening a panel is still off the screen, and the point came out beside the button)
     el.style.setProperty('animation', 'none', 'important');
     const r = el.getBoundingClientRect(); el.style.removeProperty('animation'); if (!r.width) return;
     const m = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
     // transform-origin is in the menu's own box, before its placement transform (the centred menus' translate(-50%, -50%))
     el.style.transformOrigin = `${tap.x - (r.left - m.e)}px ${tap.y - (r.top - m.f)}px`;
-    el.classList.add('grow-from-tap');
+    el.dataset.grown = '1';   // (an attribute: the page writes the class itself, and wiped it)
   };
   // a page's More stays whole inside the window (3f7: a small phone with big text, a button far down the page): as tall as the room under its button and
   // its rows scroll, or above the button when there is hardly any room under it and more above
@@ -615,7 +638,7 @@
   };
   new MutationObserver((list) => {
     for (const rec of list) for (const n of rec.addedNodes) {
-      if (!(n instanceof Element)) continue;
+      if (!(n instanceof Element) || n.classList.contains('m-ghost')) continue;   // (a closing copy keeps its place and its way back: fitted again, it lost both and opened once more, 24 Dec)
       if (n.matches('.pb-menu')) fit(n);
       if (n.matches(MENUS)) grow(n); else n.querySelectorAll?.(MENUS).forEach(grow);
     }

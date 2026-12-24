@@ -3,52 +3,52 @@
   {
    "name": "Playlist, album and artist pages open with the picked top: the cover is Play, three quiet icons beside the name",
    "web": "4e9-cover-is-play.spec and 1z-page-buttons.spec: playlist, album, artist, liked, recent, genre, made; seen at 390 and 1440 wide",
-   "phone": null
+   "phone": "page-android.mjs --page long-play on GitHub (run 51493627580), all passed: album, artist and playlist: a round Play on the cover, three icons in one row, a tap plays and says Pause"
   },
   {
    "name": "Every control the old top had is still there, in its place or in More",
    "web": "1z-page-buttons.spec: Shuffle, Share and More on every page, the rest in More as before; 2e5-save-all and 1z-share pass",
-   "phone": null
+   "phone": "walk 51535940901 (24 Dec), beta 111 beside this build on one emulator: More holds the rest on playlist, album and artist, and in the bar once scrolled, Shuffle and Share too"
   },
   {
    "name": "Long names, no cover, empty, one song",
    "web": "4e9-cover-is-play.spec: a name of many words, one song, an empty playlist (Play off), at seven sizes",
-   "phone": null
+   "phone": "page-android.mjs --page long-play on GitHub (run 51493627580): a long name, an artist with one album and with two; PageKindTest"
   },
   {
    "name": "On a phone on its side the first song shows",
    "web": "4e9-cover-is-play.spec at 844x390: the first song is on the first screen",
-   "phone": null
+   "phone": "page-android.mjs --page long-play on GitHub (run 51493627580): on its side Play and Shuffle are whole above the playing bar; buttons went half under it, fixed 24 Dec"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "4e9-cover-is-play.spec: opened while Jellyfin is away it keeps its cover, name and icons and plays once Jellyfin answers; an empty playlist has Play off; names of many words",
-   "phone": null
+   "phone": "walk 51535940901: empty playlist, slow server and no connection open with their whole top, the cover plays once the server is back; many-word names fit in 25 long-play pictures"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "4e9-cover-is-play.spec: 320, 390 (also 130% text), 844x390, 1024, 1440 and 1920 wide, nothing beside the screen, 48 px to press",
-   "phone": null
+   "phone": "page-android.mjs --page long-play on GitHub (run 51493627580): 320 dp at text 1.3, 412, a tablet of 720 upright and on its side"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
-   "phone": null
+   "web": "home-scroll.mjs --page album, live beside this build in turns: opening 196 against 199 ms of work, 1.16 against 1.25 ms a frame, no late frames on either",
+   "phone": "walk 51535940901 (24 Dec), beta 111 beside this build on one emulator: an album answers in 172 ms (was 176) and stands still at 358 (was 365); a playlist scrolls the same, 90th frame 550 ms on both"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Spotify: its users asked years for Play and Shuffle as two buttons. Here both, the whole cover is Play and pauses, and the bar keeps Play when scrolled (PageCBar)",
-   "phone": null
+   "phone": "Spotify again: the whole cover plays and pauses, one small Shuffle beside it, both kept in the bar and its More when scrolled (same walk)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "The cover pauses and goes on too, also from the top bar; the button says whose Play it is; Escape in More goes back to More",
-   "phone": null
+   "phone": "the cover pauses and goes on too, says whose Play it is; same walk"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
    "web": "A helper who had not built it used the pages: Shuffle under Play, words over covers, Escape in More, the spoken name: all fixed in ec8f8cd62, in 4e9-cover-is-play.spec",
-   "phone": null
+   "phone": "Sonnet helper, 9 findings: odd font for the facts, two albums without four covers, little shade under songs, broken facts: fixed (acb115508, 2675997b9), seen in walk 51535940901"
   }
  ]
 }

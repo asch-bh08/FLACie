@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // Sharing: Share makes a link (/s/...) to the songs. Whoever opens it signs in to FLACie as themselves (and comes back to the link after signing in),
 // sees who shared it, plays the songs from their own library and can save them as one of their playlists.
@@ -58,6 +59,7 @@ test('a song shared from its menu opens on its own', async ({ page, context }) =
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
   await page.evaluate(() => { (navigator as any).share = undefined; });
   await page.getByRole('button', { name: 'More for Lab 4' }).click();
+  await menuUp(page);
   await page.getByRole('menuitem', { name: 'Share' }).click();
   await expect(page.locator('.toast')).toContainText('Link copied');
   const link = await page.evaluate(() => navigator.clipboard.readText());

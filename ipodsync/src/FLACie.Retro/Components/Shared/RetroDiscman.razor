@@ -1,6 +1,6 @@
 @inherits RetroBase
-@* The Discman scene: a portable CD player in brushed silver, seen straight down on a plain surface, black earbud wires snaking out of the 3.5 mm jack on its
-   side. Its lid opens (OPEN) to show the disc spinning while the music plays: the disc carries a print of the album's cover (desk.js discInto, the same
+@* The Discman scene: a portable CD player in brushed silver, seen straight down on a plain surface, its remote on its one cable and the earphones plugged
+   into that remote, their wire lying under the player (as with the real ones). Its lid opens (OPEN) to show the disc spinning while the music plays: the disc carries a print of the album's cover (desk.js discInto, the same
    print as the iPod desk's CD). Beside it a wired remote shows what the file is and the line being sung (and MEGA BASS while it is on) and has the volume keys. Along its front edge, a backlit segment LCD with the song (CD-Text, scrolling when long), the track and the time, and the keys: previous, play/pause, next, stop
    (pause, back to the song's start), and MEGA BASS (the player's own bass shelf, flacie.js bass()). Beside it, the CDs coming up: a click plays one.
    Styles: retro.css. *@
@@ -8,12 +8,16 @@
     <div class="dm-surface" aria-hidden="true"></div>
     <div class="dm-player" data-testid="retro-unit">
         <svg class="dm-wires" viewBox="0 0 400 400" aria-hidden="true">
-            <path d="M10 170 C -60 175, -95 240, -80 300 S -120 380, -150 392" />
+            <defs>
+                <radialGradient id="dm-bud" cx=".34" cy=".26" r=".8"><stop stop-color="#8b8a90" /><stop offset=".28" stop-color="#3a393e" /><stop offset="1" stop-color="#0c0c0e" /></radialGradient>
+                <pattern id="dm-mesh" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><rect width="2.6" height="2.6" fill="#8d8b88" /><circle cx="1.3" cy="1.3" r=".9" fill="#121113" /></pattern>
+            </defs>
+            <path d="M90 236 C -30 226, -95 240, -80 300 S -120 380, -150 392" />
             <path d="M-80 300 C -60 340, -30 360, -28 410" />
+            <path class="shine" d="M90 236 C -30 226, -95 240, -80 300 S -120 380, -150 392 M-80 300 C -60 340, -30 360, -28 410" />
             <g transform="translate(-150 392) rotate(28)"><ellipse rx="17" ry="21" /><circle r="9" class="mesh" /></g>
             <g transform="translate(-28 410) rotate(-14)"><ellipse rx="17" ry="21" /><circle r="9" class="mesh" /></g>
         </svg>
-        <i class="dm-jack" aria-hidden="true"></i>
         <div class="dm-body">
             <div class="dm-well" aria-hidden="@(open ? "false" : "true")">
                 <div class="dm-disc @(Playing ? "" : "paused")" data-testid="dm-disc" data-spin="327" @ref="disc"><i class="hole"></i></div>
@@ -37,12 +41,12 @@
                     <button type="button" data-ctl="bass" class="bass @(Mega ? "on" : "")" aria-pressed="@(Mega ? "true" : "false")" aria-label="Bass boost" @onclick="Bass">BASS<br />BOOST</button>
                 </div>
             </div>
-            <button type="button" class="dm-open" data-ctl="open" aria-pressed="@(open ? "true" : "false")" aria-label="@(open ? "Close the lid" : "Open the lid")" @onclick="() => open = !open">OPEN</button>
+            <button type="button" class="dm-open" data-ctl="open" aria-pressed="@(open ? "true" : "false")" aria-label="@(open ? "Close the lid" : "Open the lid")" @onclick="() => open = !open"><span>OPEN</span></button>
         </div>
     </div>
     @* the wired remote lying beside it: a small LCD with what the file is and the line being sung, MEGA BASS lit while it is on, and the volume keys *@
     <div class="dm-remote" data-testid="dm-remote">
-        <svg class="dm-rcable" viewBox="0 0 100 80" aria-hidden="true"><path d="M98 78 C 94 40, 60 56, 44 28 S 10 6, 0 2" /><path class="under" d="M0 2 C -30 -8, -120 -14, -210 -20" /></svg>
+        <svg class="dm-rcable" viewBox="0 0 100 80" aria-hidden="true"><path d="M98 78 C 94 40, 60 56, 44 28 S 10 6, 0 2" /><path class="ear" d="M69 104 C 42 116, 16 108, -14 88 S -90 40, -150 26" /><path class="under" d="M0 2 C -30 -8, -120 -14, -210 -20" /></svg>
         <div class="rm-in">
         <div class="rm-lcd">
             <div class="rm-l0"><span class="rt-mq" data-testid="retro-format">@(Now is null ? "NO DISC" : Format)</span><small class="@(Mega ? "on" : "")" data-testid="dm-remote-bass">BASS BOOST</small></div>

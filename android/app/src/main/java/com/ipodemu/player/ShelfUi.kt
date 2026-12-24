@@ -35,8 +35,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ShelfLine(title: String, sub: String = "", playing: Boolean = false, onOpen: (() -> Unit)? = null, onPlay: (() -> Unit)? = null) {
     val sc = LocalScheme.current
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = if (onOpen == null) 12.dp else 2.dp, end = 12.dp, top = 18.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val open = if (onOpen == null) Modifier else Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClickLabel = "See all", role = Role.Button, onClick = onOpen)
+            .padding(start = 10.dp)   // (its round corner cut the foot of the lower line's first letter, 24 Dec)
         Column(Modifier.weight(1f).then(open).heightIn(min = 48.dp).semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Section(title, Modifier.weight(1f, fill = false))

@@ -66,7 +66,10 @@ test('the wheel spun fast through Songs goes letter by letter, and row by row ag
   const fast = await seen(); await page.mouse.up();
   // the longest run of steps that each landed on another first letter: rows by themselves give one or two in a list like this
   const run = (l: { row: string }[]) => { let best = 0, now = 0; for (let i = 1; i < l.length; i++) { now = l[i].row[0].toUpperCase() !== l[i - 1].row[0].toUpperCase() ? now + 1 : 0; best = Math.max(best, now); } return best; };
-  expect(run(fast), JSON.stringify(fast)).toBeGreaterThanOrEqual(6);
+  // (on a busy computer the wheel's news comes in bigger lots: L N P Q W Z was the whole way to the end in five steps, 24 Dec. So: with the letter up each step is
+  // another letter, and it goes on for six of them or to the end of the list)
+  const big = fast.filter((x) => x.letter); expect(big.length, JSON.stringify(fast)).toBeGreaterThanOrEqual(4); expect(run(big), JSON.stringify(fast)).toBe(big.length - 1);
+  if (run(fast) < 6) expect(big.at(-1)!.letter, JSON.stringify(fast)).toBe('Z');
   // slowly back: the names under one letter come one after the other again
   const from = fast.length; await to(); await page.mouse.down(); for (let i = 0; i < 70; i++) { a -= Math.PI / 45; await to(); await page.waitForTimeout(35); } await page.mouse.up();
   const slow = (await seen()).slice(from); expect(slow.length, JSON.stringify(slow)).toBeGreaterThan(4); expect(run(slow), JSON.stringify(slow)).toBeLessThan(5);

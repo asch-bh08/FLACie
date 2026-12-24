@@ -52,6 +52,7 @@ import com.ipodemu.library.HomeShelf
 import com.ipodemu.library.RadioStations
 import com.ipodemu.library.Track
 import com.ipodemu.library.UserPlaylist
+import com.ipodemu.library.matchKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -131,7 +132,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = WIDE_TOP.dp)) {
                 val w = maxWidth.value.toInt()
                 androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
-                    LevelColumn { held?.let { (cur, spins) -> words(cur, spins) } }
+                    LevelColumn { Hello(snap.track?.path); held?.let { (cur, spins) -> words(cur, spins) } }
                 }
             }
         }
@@ -310,7 +311,7 @@ private fun NowActions(t: Track, nav: PlayerNav, snap: PlayerSnap) {
         if (!com.ipodemu.library.LiveRadio.isLive(t)) Act(Glyph.SHUFFLE, "Shuffle", on = inPlayer && snap.shuffle) { if (inPlayer) app.player.pressShuffle() else albumOf(app, t).let { if (it.isNotEmpty()) app.player.shuffleAll(it) } }
         if (inPlayer) Act(Glyph.PREV, "Previous") { app.player.prev() }
         Act(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", primary = true) { if (inPlayer) app.player.toggle() else playFrom(app, t) }
-        if (inPlayer) { Act(Glyph.NEXT, "Next") { app.player.next() }; Act(Glyph.CHEVRON, "Open player") { nav.openFromCover("home") } }
+        if (inPlayer) { Act(Glyph.NEXT, "Next") { app.player.next() }; Act(Glyph.CHEVRON, "Player", says = "Open player") { nav.openFromCover("home") } }
         else if (t.album.isNotBlank()) Act(Glyph.ALBUM, "Album") { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
     }
 }
@@ -327,6 +328,27 @@ private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: Stri
             GlyphIcon(g, Modifier.size(if (primary) 24.dp else 20.dp), tint = if (lit) Color(0xFF111111) else sc.onBg)
         }
         KitTxt(word, KitStyle.SMALL, ipod = 11.5f, weight = FontWeight.SemiBold, color = if (lit) sc.onBg else sc.onBgDim, maxLines = 2, align = TextAlign.Center, modifier = if (says != word) Modifier.clearAndSetSemantics { contentDescription = says } else Modifier)
+    }
+}
+
+/** The top right of a wide Home, as the web's (4h5, 24 Dec): a greeting and the week's listening; the picked one starts under it. [playing] changes as a play ends. */
+@Composable
+private fun Hello(playing: String?) {
+    val app = LocalApp.current; val sc = LocalScheme.current; val lib = app.library
+    var line by remember { mutableStateOf("") }
+    LaunchedEffect(playing, lib) {
+        line = withContext(Dispatchers.Default) {
+            val ud = app.userData; val log = synchronized(ud.playLog) { ud.playLog.toList() }; val now = System.currentTimeMillis()
+            val keys = log.filter { it.at > now - 7 * 86_400_000L }.mapTo(HashSet()) { it.key }
+            val who = HashMap<String, String>(); if (keys.isNotEmpty()) for (t in lib.songs()) { val k = t.matchKey; if (k in keys) who.putIfAbsent(k, t.artist) }
+            com.ipodemu.library.ListeningWeek.line(log, now) { who[it] }
+        }
+    }
+    val name = if (app.prefs.accountKind == "nas") "" else app.prefs.accountUserName
+    val hi = greeting() + if (name.length in 1..16) ", $name" else ""
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp).clearAndSetSemantics { contentDescription = "$hi. $line" }) {
+        SerifTitle(hi, size = 22f, maxLines = 2, align = TextAlign.Start, italicWords = 0)
+        KitTxt(line.ifEmpty { " " }, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2)
     }
 }
 

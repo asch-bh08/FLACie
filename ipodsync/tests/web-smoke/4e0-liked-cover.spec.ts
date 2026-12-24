@@ -44,20 +44,20 @@ test('the first song\'s cover fades out behind the top, at every size', async ({
   await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
 });
 
-test('its words read on a white cover too', async ({ page }) => {
+test('its words and small buttons read on a white cover too', async ({ page }) => {
   test.setTimeout(90_000);
   // the whitest cover there is, drawn by the browser itself, so the picture under the words is as bright as it gets
   await page.goto('/login'); const white = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 400; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 400); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
   await signIn(page, () => white); await none(page); await like(page, 3);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 }); await page.goto('/favorites'); await expect(page.locator('.page-cover img').last()).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1500);
-    for (const sel of ['.liked-hero h1', '.liked-hero .pl-facts']) {
+    for (const sel of ['.liked-hero h1', '.liked-hero .pl-facts', '.liked-hero .pb-sq svg']) {
       const el = page.locator(sel).first(), ink = await el.evaluate((e) => { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d')!; x.fillStyle = getComputedStyle(e).color; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
       const b = (await el.boundingBox())!; await el.evaluate((e) => { (e as HTMLElement).style.visibility = 'hidden'; });
       const png = await page.screenshot({ clip: { x: b.x, y: b.y, width: Math.min(b.width, 120), height: b.height } }); await el.evaluate((e) => { (e as HTMLElement).style.visibility = ''; });
       const ground = await page.evaluate(async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d')!; x.drawImage(i, 0, 0); const p = x.getImageData(0, 0, c.width, c.height).data; let top = [0, 0, 0]; for (let k = 0; k < p.length; k += 4) if (p[k] + p[k + 1] + p[k + 2] > top[0] + top[1] + top[2]) top = [p[k], p[k + 1], p[k + 2]]; return top; }, png.toString('base64'));
       const lum = (c: number[]) => { const [r, g, l] = c.map((v) => { const s = v / 255; return s <= .03928 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * l; };
-      const [hi, lo] = [lum(ink), lum(ground)].sort((a, z) => z - a); expect((hi + .05) / (lo + .05), `${sel} at ${width}: ${ink} on ${ground}`).toBeGreaterThan(sel.includes('h1') ? 3 : 4.5);
+      const [hi, lo] = [lum(ink), lum(ground)].sort((a, z) => z - a); expect((hi + .05) / (lo + .05), `${sel} at ${width}: ${ink} on ${ground}`).toBeGreaterThan(/h1|svg/.test(sel) ? 3 : 4.5);
     }
   }
 });

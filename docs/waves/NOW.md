@@ -3,3 +3,4 @@
 
 a3 | 4i2 | Server and web speed: search, page drawing, song start, memory. All on work/a3-speed (+3s4), full run 51592394567 going. a1: take work/a3-homedeal (Home's picks dealt twice) | since 24 Dec 13:35
 a1 | 4j8 | Lyrics opening blinks the sound: flacie.js audio parts, NowPlaying/PlayerBar lyrics, phone Now Playing pager. Next: 4j9+4j7 mixes | since 24 Dec 21:20
+a2 | 4g9 | Beta 149.112 and the website, then 4k0 | since 24 Dec 21:52

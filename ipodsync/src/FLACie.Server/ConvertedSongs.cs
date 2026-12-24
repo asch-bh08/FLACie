@@ -10,13 +10,43 @@ namespace FLACie.Server;
 public sealed class ConvertedSongs : IDisposable
 {
     readonly ConcurrentDictionary<string, Job> jobs = new();
-    readonly string dir = Directory.CreateTempSubdirectory("flacie-converted-").FullName;
+    const string Prefix = "flacie-converted-", InUse = "in-use";
+    readonly string dir;
+    readonly FileStream? mark;
     long clock;
     /// <summary>What the finished files may take together, and how long a conversion nobody waits for goes on.</summary>
     public long MaxBytes { get; init; } = 600L << 20;
     public TimeSpan Unwanted { get; init; } = TimeSpan.FromSeconds(10);
     /// <summary>How long Jellyfin may send nothing in the middle of a conversion before it is given up, so the next try starts a new one.</summary>
     public TimeSpan Stalled { get; init; } = TimeSpan.FromSeconds(30);
+
+    public ConvertedSongs(string? root = null)
+    {
+        root ??= System.IO.Path.GetTempPath();
+        ClearLeft(root);
+        dir = System.IO.Path.Combine(root, Prefix + Guid.NewGuid().ToString("n"));
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(dir); else Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        // held open as long as this server runs, however it ends: that tells its folder from one left behind
+        try { mark = new FileStream(System.IO.Path.Combine(dir, InUse), FileMode.CreateNew, FileAccess.Write, FileShare.None); } catch (IOException) { }
+    }
+
+    /// <summary>A server that was killed or crashed left its folder of converted songs (up to <see cref="MaxBytes"/>). A folder without a mark is from before there was one, or being made just now.</summary>
+    static void ClearLeft(string root)
+    {
+        try
+        {
+            foreach (var old in Directory.GetDirectories(root, Prefix + "*"))
+                try
+                {
+                    var held = System.IO.Path.Combine(old, InUse);
+                    if (File.Exists(held)) new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();   // throws while its server runs
+                    else if (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(old) < TimeSpan.FromHours(1)) continue;
+                    Directory.Delete(old, true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     public sealed class Job(string path)
     {
@@ -140,5 +170,5 @@ public sealed class ConvertedSongs : IDisposable
 
     static void Delete(Job job) { try { File.Delete(job.Path); } catch (Exception) { } }
 
-    public void Dispose() { foreach (var j in jobs.Values) j.Stop.Cancel(); try { Directory.Delete(dir, true); } catch (Exception) { } }
+    public void Dispose() { foreach (var j in jobs.Values) j.Stop.Cancel(); mark?.Dispose(); try { Directory.Delete(dir, true); } catch (Exception) { } }
 }

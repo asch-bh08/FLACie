@@ -57,6 +57,21 @@ class SheetPullTest {
         rule.waitForIdle(); assertEquals(0, closed); assertEquals(0f, pull.y, .5f)
     }
 
+    @Test fun aRowThatGoesAwayDoesNotMoveASheetAFingerHasPulled() {
+        val rows = androidx.compose.runtime.mutableStateOf(true); lateinit var rise: SheetRise
+        rule.setContent {
+            pull = rememberSheetPull({ closed++ }); rise = rememberSheetRise(Unit, 600.dp, .9f, pull)
+            androidx.compose.foundation.layout.Column(Modifier.testTag("sheet").then(rise.room).pullToClose(pull)) {
+                if (rows.value) Box(rise.row(0).size(300.dp, 35.dp))
+                for (i in 1..12) Box(rise.row(i).size(300.dp, 56.dp))
+            }
+        }
+        rule.waitForIdle(); val before = rise.cap
+        rule.onNodeWithTag("sheet").performTouchInput { down(Offset(100f, 20f)); repeat(12) { moveBy(Offset(0f, px(6)), 60) }; advanceEventTime(300); up() }
+        rule.waitForIdle(); rows.value = false; rule.waitForIdle()
+        assertEquals(0f, pull.y, .5f); assertEquals(before, rise.cap, .5f)
+    }
+
     @Test fun aPullTheSystemTakesOverGoesHomeToo() {
         sheet()
         rule.onNodeWithTag("sheet").performTouchInput { down(Offset(100f, 20f)); repeat(10) { moveBy(Offset(0f, px(8)), 16) } }

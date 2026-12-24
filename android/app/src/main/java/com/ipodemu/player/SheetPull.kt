@@ -29,10 +29,12 @@ class SheetPull internal constructor(private val density: Float, private val far
     /** How far down it is, px. Read it while drawing, never while composing. */
     var y by mutableFloatStateOf(0f); private set
     private var home: Job? = null
+    /** A finger has moved it since it opened: from then on its height is the finger's, not its rows' ([SheetRise]). */
+    var touched = false; private set
 
     /** The finger moves it, also while it is still springing home. */
-    fun move(dy: Float) { home?.cancel(); y = (y + dy).coerceAtLeast(0f) }
-    fun reset() { home?.cancel(); y = 0f }
+    fun move(dy: Float) { touched = true; home?.cancel(); y = (y + dy).coerceAtLeast(0f) }
+    fun reset() { home?.cancel(); y = 0f; touched = false }
     /** The finger lets go at [speed] px a second (down is more than 0). */
     fun letGo(speed: Float) { if (closes(y / density, speed / density, farDp)) onClose() else home(speed) }
     fun home(speed: Float = 0f) {

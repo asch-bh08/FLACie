@@ -567,7 +567,7 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     private var moved = false
     private val ends = HashMap<Int, Float>()
     private fun fit() {
-        if (moved) return
+        if (moved || pull.touched) return   // (pulled by its handle too: a row that went away then moved the sheet from under the finger, 24 Dec, 3f7)
         cap = openingCap(ends.values, headPx, airPx + restPx, halfPx) ?: return
     }
     companion object {

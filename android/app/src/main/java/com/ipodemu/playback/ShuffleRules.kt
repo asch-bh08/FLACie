@@ -18,15 +18,20 @@ data class ShuffleRules(val spreadArtists: Boolean = false, val favouritesFirst:
     }
 
     private fun <T> spread(items: List<T>, artist: (T) -> String): List<T> {
-        val key = { t: T -> primaryArtist(artist(t)).lowercase() }
-        val left = items.toMutableList()
+        // each artist's songs in their order, each name read once: going through every song left for every pick took minutes on thousands (24 Dec, 3s4)
+        val left = LinkedHashMap<String, ArrayDeque<Int>>()
+        items.forEachIndexed { i, t -> left.getOrPut(primaryArtist(artist(t)).lowercase()) { ArrayDeque() }.add(i) }
         val out = ArrayList<T>(items.size)
-        while (left.isNotEmpty()) {
-            val last = out.lastOrNull()?.let(key)
-            // the artist with the most songs still to place goes first among the others, so no run is left over at the end
-            val pool = left.filter { key(it) != last }.groupBy(key).maxByOrNull { it.value.size }?.value
-            val pick = pool?.first() ?: left.first()
-            left.remove(pick); out.add(pick)
+        var last: String? = null
+        while (out.size < items.size) {
+            // the artist with the most songs still to place goes first among the others, so no run is left over at the end; of equals, the one next in the shuffle
+            var best: String? = null; var most: ArrayDeque<Int>? = null
+            for ((k, q) in left) if (k != last && (most == null || q.size > most.size || q.size == most.size && q.first() < most.first())) { best = k; most = q }
+            val key = best ?: last!!
+            val q = most ?: left.getValue(key)
+            out.add(items[q.removeFirst()])
+            if (q.isEmpty()) left.remove(key)
+            last = key
         }
         return out
     }

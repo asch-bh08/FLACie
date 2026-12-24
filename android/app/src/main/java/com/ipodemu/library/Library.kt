@@ -452,7 +452,9 @@ class Library(ctx: Context, val art: ArtCache) {
         val key = songKey(artist, title)
         // what to do with the song once it is here (the car's "Download and play"), on the main thread
         if (then != null) thenPlay[key] = then
-        if (downloads[key]?.stage.let { it != null && it != DownloadStage.DONE && it != DownloadStage.FAILED }) return
+        // asked twice is fetched once: the first status can be seconds away (FLACie Web is asked before anything is reported), so the running
+        // download is what counts (3s4, 24 Dec)
+        if (runningDownloads.containsKey(key)) return
         val label = "${title.ifBlank { album }} · $artist${if (hiRes) " (Hi-Res)" else ""}"
         if (title.isNotBlank()) asked[key] = WebCatalog.Song(artist, title, album, artUrl, durationMs, 0, 0)
         runningDownloads[key] = RunningDownload(java.util.UUID.randomUUID().toString(), label, "Search", CoverLookup.key(artist, album, title))
@@ -490,7 +492,7 @@ class Library(ctx: Context, val art: ArtCache) {
     /** A whole album or EP from search. */
     fun requestAlbum(a: WebCatalog.Album) {
         val key = albumKey(a)
-        if (downloads[key]?.stage.let { it != null && it != DownloadStage.DONE && it != DownloadStage.FAILED }) return
+        if (runningDownloads.containsKey(key)) return
         runningDownloads[key] = RunningDownload(java.util.UUID.randomUUID().toString(), "${a.cleanTitle} · ${a.artist}", "Search", null)
         // the entry's empty path makes Recently Added list the album's songs
         scope.launch { DownloadGuard.run(report = { status -> onStatus(key, status, DownloadEntry(a.artist, a.cleanTitle, a.cleanTitle, "", 0, "")) }) { r -> downloader.downloadAlbum(a, r) } }

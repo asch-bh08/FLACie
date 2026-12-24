@@ -2310,7 +2310,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         return if (alac || forcedUnknown) Uri.parse("$web/api/alac?id=$id") else null
     }
 
-    private fun needsTranscode(t: Track) = t.filePath.substringAfterLast('.', "").lowercase() in setOf("wma", "asf", "ape", "wv", "tta") || t.path in forceHls ||
+    private fun needsTranscode(t: Track) = PlaySource.cannotRead(t.filePath) || t.path in forceHls ||
         (AudioFacts.of(t)?.codec.equals("alac", true) && !hasAlacDecoder)   // Apple lossless: only where the phone has no decoder for it (many have none and stay silent)
 
     /** Songs that failed to decode here and are played through the server's conversion from now on. */

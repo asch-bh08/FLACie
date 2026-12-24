@@ -49,7 +49,18 @@ internal object SavedStations {
     var list by mutableStateOf<List<LiveRadio.Station>>(emptyList()); private set
     private var loaded = false
 
-    private fun file(app: com.ipodemu.App) = java.io.File(app.filesDir, "radio-saved.json")
+    /** Each account has its own stars: they are not shown to, or sent for, the next one signing in here (3s4, 24 Dec). */
+    private fun of(app: com.ipodemu.App) = app.prefs.accountUserId.let { if (it.isBlank()) "" else "-$it" }
+    private fun file(app: com.ipodemu.App): java.io.File {
+        val own = java.io.File(app.filesDir, "radio-saved${of(app)}.json")
+        // the list kept before this was per account is the signed-in account's
+        val old = java.io.File(app.filesDir, "radio-saved.json")
+        if (own != old && !own.exists() && old.exists()) old.renameTo(own)
+        return own
+    }
+
+    /** Signed out: nothing of that account's list stays on screen. */
+    fun forget() { list = emptyList(); loaded = false }
 
     fun isSaved(id: String) = list.any { it.id == id }
 
@@ -57,7 +68,13 @@ internal object SavedStations {
      * Stars the server has not been told of yet (no signal, a restart), by station: saved or taken off. They are sent again each time the list is
      * read, and stay on the list until then: the server's list used to put a station saved with no signal straight back off (22 Dec, 3v2).
      */
-    private fun waiting(app: com.ipodemu.App) = app.getSharedPreferences("radio-waiting", 0)
+    private fun waiting(app: com.ipodemu.App): android.content.SharedPreferences {
+        val own = app.getSharedPreferences("radio-waiting${of(app)}", 0)
+        if (of(app).isNotEmpty()) app.getSharedPreferences("radio-waiting", 0).let { old ->
+            if (old.all.isNotEmpty()) { own.edit().apply { for ((id, on) in old.all) putBoolean(id, on == true) }.apply(); old.edit().clear().apply() }
+        }
+        return own
+    }
 
     private fun send(app: com.ipodemu.App, web: FlacieWebClient, id: String, on: Boolean) {
         try { web.setRadioSaved(id, on) } catch (_: Exception) { return }
@@ -89,12 +106,13 @@ internal object SavedStations {
     /** Saves [st] or takes it off: shown at once, kept on the phone, sent to the server behind it. */
     fun toggle(app: com.ipodemu.App, st: LiveRadio.Station) {
         val on = !isSaved(st.id)
+        val kept = file(app)
         list = if (on) list + st else list.filter { it.id != st.id }
         LiveRadio.remember(listOf(st))
         val copy = list
         synchronized(this) { waiting(app).edit().putBoolean(st.id, on).apply() }
         Thread({
-            try { file(app).writeText(LiveRadio.toJson(copy)) } catch (_: Exception) { }
+            try { kept.writeText(LiveRadio.toJson(copy)) } catch (_: Exception) { }
             val web = FlacieWebClient(app.prefs)
             if (web.available) send(app, web, st.id, on)
         }, "radio-save").apply { isDaemon = true }.start()
@@ -105,6 +123,7 @@ internal object SavedStations {
 /** The account's most played live stations (owner, 14 Dec: "…"): the server counts each listen. */
 internal object FrequentStations {
     var list by mutableStateOf<List<LiveRadio.Station>>(emptyList()); private set
+    fun forget() { list = emptyList() }
     suspend fun load(app: com.ipodemu.App) {
         val web = FlacieWebClient(app.prefs)
         if (!web.available) return

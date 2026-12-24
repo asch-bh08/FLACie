@@ -85,6 +85,8 @@ test('halfway it already says the song, and the next one when that begins meanwh
   expect(Number(await ghost.evaluate((e) => e.style.getPropertyValue('--in')))).toBeGreaterThan(.8);
   await page.locator('.player .bar-text b').first().evaluate((e) => { e.textContent = 'The next one'; });
   await page.mouse.move(x + 14, y - 116, { steps: 2 }); await expect(ghost.locator('b')).toContainText('The next one');
+  // still wide, it has room for every word: none falls off (24 Dec)
+  expect(await ghost.locator('b').evaluate((e) => e.scrollHeight <= e.clientHeight + 2), 'the whole name is there halfway').toBe(true);
   await page.mouse.move(x, y - 8, { steps: 4 }); await page.mouse.up(); await expect(ghost).toHaveCount(0);
 });
 
@@ -117,9 +119,23 @@ test('the chip is as even under the pointer as the bar, and Escape sends it back
   expect(seen.frames).toBeGreaterThan(10);
   expect(seen.off, 'pixels between the pointer and the pulled chip, in the worst frame').toBeLessThanOrEqual(1);
   expect(seen.mid, 'ms of work for a move').toBeLessThan(4);
+  // the next song begins meanwhile: the copy under the pointer says it
+  await page.locator('.topbar .top-chip .tc-name').evaluate((e) => { e.firstElementChild!.textContent = 'The next one'; });
+  await page.mouse.move(210, 505, { steps: 3 }); await expect(page.locator('.chip-drag .tc-name')).toContainText('The next one');
   // far enough to land, but Escape: it is the chip again, and letting go opens nothing
   await page.keyboard.press('Escape'); await page.mouse.up(); await expect(page.locator('.chip-drag')).toHaveCount(0);
   await expect(page.locator('.top-chip')).toBeVisible(); await expect(page.locator('.player')).toHaveClass(/docked/); await expect(page.locator('.np')).toHaveCount(0);
+});
+
+test('a slow server: the chip that became the bar stays the bar, it never shrinks away and grows again', async ({ page }) => {
+  test.setTimeout(90_000);
+  const at = await chipHeld(page);
+  // the server's answer 1.6 s late
+  await page.evaluate(() => { const f = (window as any).flacie, u = f.untuck; f.untuck = () => setTimeout(() => u.call(f), 1600); });
+  await page.mouse.move(at.x, at.y + 420, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(500);
+  const least = await page.evaluate(() => new Promise<number>((ok) => { let m = 1e9; const end = performance.now() + 2600, f = () => { m = Math.min(m, document.querySelector('.player')!.getBoundingClientRect().width); performance.now() < end ? requestAnimationFrame(f) : ok(m); }; f(); }));
+  expect(least).toBeGreaterThan(330);
+  await expect(page.locator('.player')).not.toHaveClass(/docked/); await expect(page.locator('.top-chip')).toHaveCount(0);
 });
 
 test('the chip flung down is the bar again; pulled as far and held still it goes back up', async ({ page }) => {

@@ -264,6 +264,8 @@
     return el;
   };
   const barUntuck = me => { const el = me.tucked; if (el) for (const k of ["transition", "transform-origin", "scale", "translate", "opacity"]) el.style.removeProperty(k); };
+  // out for good: held in place until its own class says so. Let go after a fixed 0.7 s, a slower server let it shrink into the chip and grow again (24 Dec)
+  const barStays = (el, then) => { window.flacie?.untuck?.(); until(() => !el.isConnected || !el.classList.contains("docked"), 6000).then(() => { barUntuck({ tucked: el }); then?.(); }); };
   const pullClear = () => {
     const { np } = pull; barUntuck(pull); pull = null;
     np.dataset.pulled = "1";   // it is open already: its opening must not play again as the pull lets go (a press then went to the page behind, 17 Dec)
@@ -309,7 +311,7 @@
       root.classList.add("np-gone"); setTimeout(() => root.classList.remove("np-gone"), 900);
       root.classList.remove("np-unsink"); pull = null;
       // (the bar it landed in is out for good; its own class catches up before the pull's hold on it goes)
-      if (me.tucked) { window.flacie?.untuck?.(); setTimeout(() => barUntuck(me), 700); }
+      if (me.tucked) barStays(me.tucked);
       window.flacie?.npBack?.();
     };
     requestAnimationFrame(step);
@@ -343,7 +345,7 @@
     Object.assign(bar.style, { transition: ms ? `scale ${ms}ms ${down ? spring : ease}, translate ${ms}ms ${ease}, opacity ${ms}ms` : "none", scale: down ? "1" : ".1", translate: down ? "0 0" : "0 48px", opacity: down ? "1" : "0" });
     setTimeout(() => {
       ghost.remove();
-      if (down) { window.flacie?.untuck?.(); setTimeout(() => { barUntuck({ tucked: bar }); chip.style.visibility = ""; }, 700); }
+      if (down) barStays(bar, () => { chip.style.visibility = ""; });
       else { barUntuck({ tucked: bar }); chip.style.visibility = ""; }
     }, ms);
   };
@@ -363,6 +365,9 @@
       document.body.append(ghost); chip.style.visibility = "hidden";
       Object.assign(drag, { live: true, r, ghost, bar, way: (foot - r.top) * .9, foot: { x: innerWidth / 2, y: foot } });
     }
+    // the next song began while it was pulled: the copy says so too
+    const real = document.querySelector(".topbar .top-chip"), says = c => c?.querySelector(".tc-name")?.textContent;
+    if (real && says(real) !== says(drag.ghost)) drag.ghost.replaceChildren(...[...real.childNodes].map(n => n.cloneNode(true)));
     dragPlace(dx, dy); drag.pts.push([e.timeStamp, dy]); if (drag.pts.length > 30) drag.pts.shift();
   });
   addEventListener("pointerup", dragEnd); addEventListener("pointercancel", dragEnd);

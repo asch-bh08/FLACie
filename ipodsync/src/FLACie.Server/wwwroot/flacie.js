@@ -3902,12 +3902,14 @@ window.flacie.recogniseLive = async (net, tab) => {
   const dress = (el, bar) => {
     const art = bar.querySelector(".cover"), [pic, name] = el.children; name.textContent = said(bar); pic.replaceChildren();
     if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
+    // the name takes the room there is while the shape is still wide; as the chip it has the chip's own (24 Dec: a word fell off halfway, beside an empty half)
+    if (el.isConnected) { name.style.flexBasis = ""; name.style.whiteSpace = "nowrap"; name.style.flexBasis = Math.max(parseFloat(getComputedStyle(name).flexBasis) || 0, Math.ceil(name.scrollWidth) + 1) + "px"; name.style.whiteSpace = ""; }
   };
   const ghostOf = (bar) => {
     const el = document.createElement("div"); el.className = "bar-ghost"; el.setAttribute("aria-hidden", "true"); el.inert = true;
-    el.append(document.createElement("span"), document.createElement("b")); dress(el, bar);
+    el.append(document.createElement("span"), document.createElement("b"));
     el.style.cssText = getComputedStyle(bar).getPropertyValue("--np-accent") ? "--np-accent:" + getComputedStyle(bar).getPropertyValue("--np-accent") : "";
-    document.body.append(el); return el;
+    document.body.append(el); dress(el, bar); return el;
   };
   const put = (s, dx, dy) => {
     const k = morph(dx, dy), { r, cw, ch } = s, w = r.width + (cw - r.width) * k, h = r.height + (ch - r.height) * k;

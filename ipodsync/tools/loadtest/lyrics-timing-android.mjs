@@ -31,7 +31,7 @@ const look = async () => { for (let i = 0; i < 5; i++) { const u = dump(); if (u
 const at = (n, re) => (n || []).filter((x) => (re.test(x.text) || re.test(x.desc)) && x.w > 4 && x.h > 4).pop();
 // a button and the word in it can both carry the name: the button is the larger (the word alone, 13 dp high, was measured as the button, 24 Dec)
 const whole1 = (n, re) => (n || []).filter((x) => (re.test(x.text) || re.test(x.desc)) && x.w > 4 && x.h > 4).sort((a, b) => a.w * a.h - b.w * b.h).pop();
-const LINE = /city lights|heartbeat|almost home|night begin|good as this|never let it go|burning bright|in my head|neon sky|starts again|Supercali/i;
+const LINED = /^Lined up with this recording$/, LINE = /city lights|heartbeat|almost home|night begin|good as this|never let it go|burning bright|in my head|neon sky|starts again|Supercali/i;
 const EARLY = /^Lyrics early/, LATE = /^Lyrics late/, CLOSE = /^Close lyrics timing/, RESET = /^Reset/, ROW = /^Lyrics timing/, MORE = /^More( options)?$/, NONE = /^No lyrics for this song/;
 const shown = (n) => label(at(n, /^Shown .* s (later|earlier)$/) ?? { text: '' });
 const pause = async () => { for (let i = 0; i < 5 && mediaSession().state === 3; i++) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } };
@@ -51,9 +51,13 @@ const openTiming = async () => { for (let i = 0; i < 3; i++) { if (at(await look
 const nextSong = async (how) => { await server(how); key('KEYCODE_MEDIA_NEXT'); await sleep(2500); await pause(); await sleep(800); };
 /** A tap on a line: at which moment of the song it is. */
 const lineAt = async (re) => {
+  let last = '';
   for (let i = 0; i < 9; i++) {
     const n = await look(), h = Math.max(...n.map((x) => x.y2)), l = n.find((x) => re.test(label(x)) && x.cy > h * .12 && x.cy < h * .5 && x.h > 40);
     if (l) { await sleep(700); const m = (await look()).find((x) => label(x) === label(l)); if (!m || Math.abs(m.cy - l.cy) > 4) continue;   /* the lines were still on their way: the one above was pressed (23 Dec) */ tapNode(m); await sleep(1500); await pause(); await sleep(500); return mediaSession().position; }
+    // the lowest line in sight is pressed: the song goes there and the page with it. (A swipe only: by the time a slow emulator was read, the words had gone back to the line being sung, 24 Dec)
+    const low = i < 5 && n.filter((x) => LINE.test(label(x)) && x.cy > h * .12 && x.cy < h * .5 && x.h > 40).sort((x, y) => y.cy - x.cy)[0];
+    if (low && label(low) !== last) { last = label(low); tapNode(low); await sleep(1500); await pause(); await sleep(700); continue; }
     const [a, b] = i < 5 ? [.45, .28] : [.28, .45]; sh(`input swipe 400 ${Math.round(h * a)} 400 ${Math.round(h * b)} 300`); await sleep(900);
   }
   return `no such line: ${said(await look())}`;
@@ -83,7 +87,9 @@ if (PART === 'usual') {
   { const v = await menu(); check('More says how far it is moved', v.some((x) => /^\d\.\d s earlier$/.test(label(x)) || /Lyrics timing.*\d\.\d s earlier/.test(label(x))), said(v)); pic('more'); key('KEYCODE_BACK'); await sleep(1200); }
   { const r = at(await look(), RESET); if (r) tapNode(r); await sleep(800); check('Reset takes it back', !!r && shown(await look()) === ''); }
   tapNode(at(await look(), EARLY)); await sleep(700); const before = shown(await look());
-  await server(`&moved=${Date.now()}`); n = await again(); check('put right by ear: the nudge from before goes, and it says so', before === 'Shown 0.1 s later' && shown(n) === '' && !!at(n, /^Lined up with this recording$/), `${before} / ${shown(n)}`); pic('lined-up');
+  await server(`&moved=${Date.now()}`); n = await again();
+  /* the words kept on the phone are there first, the server's answer comes after them: seconds later on GitHub's emulator (24 Dec) */ for (let i = 0; i < 3 && !at(n, LINED); i++) n = await waitUi((x) => !!at(x, LINED), 12000, 700) || await again();
+  check('put right by ear: the nudge from before goes, and it says so', before === 'Shown 0.1 s later' && shown(n) === '' && !!at(n, LINED), `${before} / ${shown(n)}`); pic('lined-up');
   { const ms = await lineAt(/^Hold on hold on/); check('every line 1.2 s later, as it was heard', near(ms, 6700), `${ms}`); }
   tapNode(at(await look(), LATE)); await sleep(700); n = await again(); check('a nudge set afterwards stays', shown(n) === 'Shown 0.1 s earlier', shown(n));
   { const x = at(await look(), CLOSE); if (x) tapNode(x); await sleep(900); n = await look(); check('the cross closes it, the words stay', !!x && !at(n, EARLY) && wordsOn(n)); pic('closed'); }

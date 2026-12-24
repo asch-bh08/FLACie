@@ -4467,7 +4467,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (!last || !line) return;
     const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;
     // every row a little higher or lower, so the last one's words are there and the rows stay even
-    let row = at; for (let i = 0; i < 3; i++) { const d = line - low(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), at + 14); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
+    let row = at; for (let i = 0; i < 3; i++) { const d = line - low(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
     const mid = t.querySelector(".htri-mid"), over = low(last) - low(mid); if (over > 0) t.style.setProperty("--sink", over + "px");
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)

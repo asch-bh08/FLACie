@@ -74,7 +74,7 @@ test('very long names keep inside their column, every size', async ({ page }) =>
         const last = rows.length ? b(rows.at(-1)!).bottom : 0, tri = b(document.querySelector('.home-tri')!), next = document.querySelector('.home-hero ~ .shelf');
         return { side: document.documentElement.scrollWidth - innerWidth, title: b(document.querySelector('.htri-title')!).right - mid.right, rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
       });
-      if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || Math.round(m.foot) > 14) bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
+      if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || Math.round(m.foot) > 20)   /* (4i0: the last song's words end on the line, its row hangs under it) */ bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
       if (w === 1280 || w === 1440 || w === 320) await page.screenshot({ path: `test-results/shots/4a1-long-${name.slice(0, 5).trim()}-${w}.png` });
     }
   }
@@ -101,7 +101,7 @@ test('a song is dealt once, never as a quick pick and a random song at the same 
     expect(songs.length).toBeGreaterThan(1); expect(new Set(songs).size, songs.join(' ')).toBe(songs.length);
     const was = await page.locator('.htri-tiles').innerText(); await page.getByRole('button', { name: 'New picks' }).click(); await expect.poll(() => page.locator('.htri-tiles').innerText()).not.toBe(was);
   }
-  const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-dial').bottom - b('.htri-acts.under').bottom };   // (4e8: with its buttons under it, the two together)
+  const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-acts.under').top - b('.odial-stage').bottom };   // (4i0: its buttons stand on the columns' last line, it is in the middle of what is left)
     });
   expect(room.over).toBeGreaterThanOrEqual(0); expect(room.under).toBeGreaterThanOrEqual(-1); expect(Math.abs(room.over - room.under), JSON.stringify(room)).toBeLessThan(24);
 });

@@ -57,7 +57,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     expect(Math.max(...off)).toBeLessThan(3);
     await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
     if (w >= 1280 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
-    if (w >= 1280 && (Math.abs(a.songs - a.tri) > 14 || Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
+    if (w >= 1280 && (Math.abs(a.songs - a.tri) > 20 || /* (4i0: the last song's words are on the line, the foot of its row hangs under it; 4i0-home-one-line reads the words) */ Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
     if (w >= 1280 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
     if (a.spread > 1 || a.high < 53 || a.high > 70 || a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);
     if (a.actRows !== 1 || a.actsOver || !a.under || a.uneven > 1) bad.push(`${w}: buttons`);

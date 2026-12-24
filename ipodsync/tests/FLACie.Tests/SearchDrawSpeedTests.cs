@@ -55,4 +55,17 @@ public class SearchDrawSpeedTests(ITestOutputHelper output)
         Assert.NotEmpty(a.Songs); Assert.Contains("song", a.Meant); Assert.Same(a.Songs, Lib.SearchClose(Matching.SearchWords("sonng 123")).Songs);
         Best("close matches, nothing found", () => { Lib.SearchClose(["other"]); Lib.SearchClose(["zzqqy"]); });
     }
+
+    [Theory]
+    [InlineData("song 57")]
+    [InlineData("artist 3")]
+    [InlineData("artsit 31")]   // (a typo: the second, forgiving round)
+    public void Read_in_pieces_the_matches_and_their_order_are_the_same(string typed)
+    {
+        var docs = Lib.Songs.Select(t => new SearchRank.Doc(t.Title, t.Artist, t.Album)).ToList(); var q = new SearchRank.Query(typed);
+        List<(int, int)> One(bool fuzzy) => docs.Select((d, i) => (i, SearchRank.Score(q, d, fuzzy))).Where(x => x.Item2 > 0).ToList();
+        var want = One(false); if (want.Count < 4) want = One(true);
+        Assert.NotEmpty(want); Assert.Equal(want, SearchRank.Hits(docs, d => d, typed));
+        var n = 0; Best("other words, " + typed, () => Lib.Search(typed + n++));
+    }
 }

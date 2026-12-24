@@ -262,4 +262,17 @@ public class LiveRadioTests
         Assert.False(LiveRadio.BreakOver(started: cover, previous: station, cover: cover, station: station));    // the cover itself starting
         Assert.False(LiveRadio.BreakOver(started: autoplay, previous: cover, cover: null, station: station));    // no break on
     }
+
+    /// <summary>1g2, 24 Dec: the web took the outside look-up's cover first and your own only when that found none.</summary>
+    [Fact]
+    public void The_song_on_air_shows_your_own_copys_cover_first()
+    {
+        var mine = new Track("/music/choice.flac", "Choice", "MK", "Choice", "MK", 1, 1, 1000, 0, "own", 0, TrackSource.Nas); var bare = new Track("/music/bare.flac", "Bare", "MK", "Bare", "MK", 1, 1, 1000, 0, null, 0, TrackSource.Nas);
+        var lib = new Library([mine, bare]);
+        Assert.Equal("own", LiveRadio.CoverOf(("MK", "Choice"), "outside", lib, t => t.ArtKey));
+        Assert.Equal("own", LiveRadio.CoverOf(("MK", "Choice"), null, lib, t => t.ArtKey));
+        Assert.Equal("outside", LiveRadio.CoverOf(("MK", "Another"), "outside", lib, t => t.ArtKey));
+        Assert.Equal("outside", LiveRadio.CoverOf(("MK", "Bare"), "outside", lib, t => t.ArtKey));   // in the library, with no cover of its own
+        Assert.Null(LiveRadio.CoverOf(("MK", "Another"), null, lib, t => t.ArtKey)); Assert.Null(LiveRadio.CoverOf(null, null, lib, t => t.ArtKey));
+    }
 }

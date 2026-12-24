@@ -229,6 +229,10 @@ public static class LiveRadio
         : onAir is { Artist.Length: > 0, Title.Length: > 0 } a
             ? lib.Find(a.Title, a.Artist) ?? new Track("catalog:" + Matching.MatchKey(a.Title, a.Artist), a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud)
             : null;
+    /// <summary>The cover of the song on air: your own copy's when the library has the song, as on the phone; else the one <paramref name="found"/> outside
+    /// (1g2, 24 Dec: the outside one came first and could be another release's).</summary>
+    public static string? CoverOf((string Artist, string Title)? onAir, string? found, Library lib, Func<Track, string?> keyFor) =>
+        (onAir is { Title.Length: > 0 } on && lib.Find(on.Title, on.Artist) is { } mine ? keyFor(mine) : null) ?? found;
     /// <summary>The song on air as a song, for its lyrics (no file, no length: its words are shown plain).</summary>
     public static Track OnAirSong((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
     /// <summary>Whose lyrics Now Playing shows: on live radio the song on air's (once its artist is known), else the track's own. Compared with the

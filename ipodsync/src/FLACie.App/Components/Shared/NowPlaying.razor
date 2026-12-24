@@ -624,9 +624,7 @@
     {
             var cur = Player.Current;
             heard = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.Heard(Session, Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]), Player.LiveKey, Player.Position, tab == "lyrics") : null;
-            var now = heard?.Song; var art = heard?.Art;
-            // no cover found for the song on air: your own copy's, when the library has it (owner, 14 Dec: "…", queue 1g2)
-            if (art is null && now is { } on && on.Title.Length > 0 && Lib.Find(on.Title, on.Artist) is { } mine) art = Art.KeyFor(mine);
+            var now = heard?.Song; var art = LiveRadio.CoverOf(now, heard?.Art, Lib, Art.KeyFor);
             if (now != onAir || art != onAirArt || heard?.Says != onAirSays)
             {
                 var songChanged = now != onAir;

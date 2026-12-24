@@ -3,6 +3,7 @@
 // modes: installed = as the phone has it right after an update (nothing compiled); profile = after Android's own overnight compile of what the profile names.
 // --stacks 12: as many more starts with the main thread sampled every 100 ms, kept in <build>-<mode>-stacks.txt (names are the build's: read back with its mapping.txt).
 // --trace 3: as many starts with Android's own sampler on (every 1 ms, all threads), kept as <build>-<mode>-<n>.trace; read with cold-trace.mjs.
+// --lived: the app as someone who uses it has it: a queue of 1000 songs left behind (shuffled), 400 favourites, 40 playlists of 100 and a play history of 3000.
 // The app's own processor time is counted from outside, so any build can be measured: up to the first frame, and up to 6 s after it (main thread, whole app).
 // Prints the middle one of --starts per build and mode: Android's TotalTime, and when each of the app's own marks (Boot.kt) came. All of it: cold-start.json.
 import { spawn } from 'node:child_process';
@@ -28,11 +29,30 @@ const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i
 const START = `am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, STAT = 'cat /proc/$p/stat /proc/$p/task/$p/stat';
 // user + system time of a /proc stat line, in ms (the kernel counts in steps of 10)
 const cpu = (l) => { const f = l.slice(l.lastIndexOf(')') + 2).split(' '); return (Number(f[11]) + Number(f[12])) * 10; };
+/** A queue, favourites, playlists and a history put in the app's own files, made of the songs it has just saved. */
+async function live() {
+  adb(['root'], { quiet: true }); await sleep(4000); adb(['wait-for-device'], { quiet: true }); sh(`am force-stop ${PKG}`, { quiet: true });
+  const dir = `/data/data/${PKG}/files`, read = (f) => { try { return JSON.parse(sh(`cat ${dir}/${f}`, { quiet: true }) || '{}'); } catch { return {}; } };
+  const songs = (read('remote.json').jf ?? []); if (songs.length < 4000) throw new Error(`the saved library has ${songs.length} songs: nothing to live with`);
+  const q = songs.slice(0, 1000), order = q.map((_, i) => (i * 7) % 1000), day = 86400000, now = Date.now(), u = read('userdata.json'), at = (i) => songs[(i * 13) % 4000];
+  u.fav = Array.from({ length: 400 }, (_, i) => at(i).p); u.favat = Object.fromEntries(u.fav.map((p, i) => [p, now - i * day]));
+  u.plays = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [at(i).p, 1 + i % 9])); u.recent = Array.from({ length: 200 }, (_, i) => at(i).p); u.recentat = Object.fromEntries(u.recent.map((p, i) => [p, now - i * 600000]));
+  u.playlog = Array.from({ length: 3000 }, (_, i) => [`${at(i).ti}|${at(i).ar}`.toLowerCase(), 180, 200, now - (3000 - i) * 900000]); u.meta = Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [at(i).p, [at(i).ti, at(i).ar]]));
+  u.lists = Array.from({ length: 40 }, (_, k) => ({ id: `lived-${k}`, n: `List ${k + 1}`, p: Array.from({ length: 100 }, (_, i) => songs[(k * 97 + i) % 4000].p), m: now - k * day, jf: '' }));
+  for (const [f, o] of [['queue.json', { v: 1, i: 300, pos: 61000, t: q, so: order }], ['userdata.json', u]]) {
+    const mine = path.join(SHOTS, f); fs.writeFileSync(mine, JSON.stringify(o)); adb(['push', mine, `/data/local/tmp/${f}`], { quiet: true }); fs.unlinkSync(mine);
+    sh(`cp /data/local/tmp/${f} ${dir}/${f} && chown $(stat -c %u:%g ${dir}) ${dir}/${f} && restorecon ${dir}/${f}`, { quiet: true });
+  }
+  // two starts of their own: Home's shelves are made from this and saved for the next
+  for (let i = 0; i < 2; i++) { sh(START, { quiet: true }); await sleep(20000); sh(`am force-stop ${PKG}`, { quiet: true }); }
+  console.log(`   lived in: queue.json ${sh(`stat -c %s ${dir}/queue.json`).trim()} bytes, userdata.json ${sh(`stat -c %s ${dir}/userdata.json`).trim()} bytes`);
+}
 const all = []; let last = '', trace = 0;
 try {
   for (const [name, apk] of builds) {
     if (apk && apk !== last) { if (last) adb(['uninstall', PKG], { quiet: true }); const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
     await signIn(DEVICE_MOCK); await sleep(20000);   // the library is in and saved
+    if (process.argv.includes('--lived')) await live();
     for (const mode of MODES) {
       sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
       // the reset throws the app's own profile away too: put back the way the app does it itself in its first minute, then compiled

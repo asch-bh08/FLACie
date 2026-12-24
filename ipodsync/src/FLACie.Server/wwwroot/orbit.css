@@ -1209,7 +1209,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-tile-line { font-size: 12px; line-height: 1.3; color: var(--dim); overflow-wrap: anywhere; }
 .htri-tile-title { font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 /* the last row's words end on one line: where both do not fit on it, whose it is stays and what it is goes (4i0; a screen reader hears both) */
-.htri-tile[data-short] .htri-tile-kind { display: none; }
+.htri-tile[data-short] :is(.htri-tile-kind, .htri-tile-dot) { display: none; }
+@media (min-width: 1280px) { .htri-tile-line { margin-top: auto; } }   /* (beside a name of two lines, too) */
 /* a wide window's grid shows as many whole rows as fit (flacie.js marks the rest); until it has measured, and on a phone, twelve */
 .htri-tiles:not([data-fit]) .htri-tile:nth-child(n+13), .htri-tile[data-over] { display: none; }
 

@@ -10,7 +10,8 @@ const ends = (page: Page) => page.evaluate(() => {
   const foot = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().bottom; }, last = (l: HTMLElement[]) => l.length ? Math.max(...l.map(foot)) : null;
   const lines = seen('.htri-tile-line'), rows = seen('.htri-mid li.track'), row = rows.at(-1), sub = row ? [...row.querySelectorAll('.track-title, .track-sub, .dl-tag')].filter((e) => (e as HTMLElement).offsetParent).at(-1) : null, mid = document.querySelector('.htri-mid')!;
   const shelf = document.querySelector('.home-hero ~ .shelf .shelf-head')?.getBoundingClientRect().top ?? 1e6;
-  return { picks: innerWidth >= 1280 ? last(lines) : null, buttons: last(seen('.htri-acts.under .ocap-act > span')), song: sub ? foot(sub) : null,
+  const top = Math.max(...lines.map((l) => l.closest('.htri-tile')!.getBoundingClientRect().top)), low = lines.filter((l) => l.closest('.htri-tile')!.getBoundingClientRect().top > top - 4).map(foot);
+  return { uneven: innerWidth >= 1280 ? Math.max(...low) - Math.min(...low) : 0, picks: innerWidth >= 1280 ? last(lines) : null, buttons: last(seen('.htri-acts.under .ocap-act > span')), song: sub ? foot(sub) : null,
     rows: rows.length, high: rows.map((r) => Math.round(r.getBoundingClientRect().height)), over: row && innerWidth >= 1280 ? row.getBoundingClientRect().bottom - shelf : -1, spill: mid.scrollHeight - mid.clientHeight, mark: seen('.odial-play-mark').length };
 });
 test('4i0: the three columns of a wide Home end on one line, and Play is there once', async ({ page }) => {
@@ -21,10 +22,10 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
   for (let deal = 0; deal < 3; deal++) {
     if (deal) { await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-grid-head button').click(); }
     for (const [w, h] of [[2560, 1440], [1920, 1080], [1680, 1050], [1440, 900], [1366, 768], [1280, 800], [1280, 720], [1024, 768], [820, 1180]]) {
-      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
       let a = await ends(page); for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); const b = await ends(page), same = JSON.stringify(a) === JSON.stringify(b); a = b; if (same) break; }
       const all = [a.picks, a.buttons, a.song].filter((x): x is number => x !== null);
-      if (all.length < (w >= 1280 ? 3 : 2) || Math.max(...all) - Math.min(...all) > 3 || Math.min(...a.high) < 52 || a.spill > 2 || a.over > 0 || a.mark) bad.push(`deal ${deal} ${w}x${h}: ${JSON.stringify(a)}`);
+      if (all.length < (w >= 1280 ? 3 : 2) || Math.max(...all) - Math.min(...all) > 3 || Math.min(...a.high) < 52 || a.spill > 2 || a.uneven > 1 || a.over > 0 || a.mark) bad.push(`deal ${deal} ${w}x${h}: ${JSON.stringify(a)}`);
     }
   }
   expect(bad.join('\n')).toBe('');

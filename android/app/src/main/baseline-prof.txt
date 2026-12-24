@@ -4,11 +4,9 @@ HSPLandroidx/compose/runtime/**;->**(**)**
 HSPLandroidx/compose/ui/**;->**(**)**
 HSPLandroidx/compose/foundation/**;->**(**)**
 HSPLandroidx/compose/animation/**;->**(**)**
-HSPLcom/ipodemu/player/**;->**(**)**
-HSPLcom/ipodemu/library/**;->**(**)**
+HSPLcom/ipodemu/**;->**(**)**
 Landroidx/compose/runtime/**;
 Landroidx/compose/ui/**;
 Landroidx/compose/foundation/**;
 Landroidx/compose/animation/**;
-Lcom/ipodemu/player/**;
-Lcom/ipodemu/library/**;
+Lcom/ipodemu/**;

@@ -903,7 +903,14 @@ window.flacie = (() => {
     labelFont(f); g.textAlign = "left"; g.fillText("10 S AGO", 7 * dpr, h - 4 * dpr); g.textAlign = "right"; g.fillText("NOW", w - 7 * dpr, h - 4 * dpr);
   };
 
-  // ---- stereo: a phase scope (what left and right do together) in a soft disc, beside a capsule meter for each side ----
+  // ---- stereo: a phase scope (what left and right do together) in a soft disc, a capsule meter for each side on its own side of it, and a line that says
+  // how wide the sound is (24 Dec, 4i8: it fills its room; before, both meters were two thin columns at the right). Upright: the meters lie under the disc ----
+  const stereoFit = (w, h, u, small) => {
+    const foot = small ? 0 : 24 * u, wide = w >= h * 1.15, gap = (small ? 6 : 14) * u, under = small ? 26 * u : 68 * u;
+    const s = Math.max(20, Math.floor(wide ? Math.min(h - foot - 4 * u, w * .5) : Math.min(w - 8 * u, h - foot - under)));
+    const lab = small || (w - s) / 2 - gap < 56 * u ? 0 : 30 * u;   // (no numbers where they would leave the meters no room)
+    return { foot, wide, lab, gap, s, cx: w / 2, cy: wide ? (h - foot) / 2 : s / 2 + 2 * u, mw: Math.max(6 * u, Math.min(s * .8, (w - s) / 2 - gap - lab - 2 * u)), under };
+  };
   const drawStereo = (f) => {
     const { g, w, h, dpr, c } = f, bl = vs.l || (vs.l = new Float32Array(2048)), br = vs.rr || (vs.rr = new Float32Array(2048));
     anL.getFloatTimeDomainData(bl); anR.getFloatTimeDomainData(br);
@@ -913,7 +920,7 @@ window.flacie = (() => {
     vs.sm = vs.sm || [rl, rr, pl, pr]; const near = 1 - Math.pow(.75, vk); vs.sm[0] += (rl - vs.sm[0]) * near; vs.sm[1] += (rr - vs.sm[1]) * near;
     vs.pk = vs.pk || [-90, -90]; vs.pk[0] = Math.max(db(pl), vs.pk[0] - 0.4 * vk); vs.pk[1] = Math.max(db(pr), vs.pk[1] - 0.4 * vk);
     vs.cor = vs.cor === undefined ? corr : vs.cor + (corr - vs.cor) * (1 - Math.pow(.9, vk));
-    const s = Math.min(h - 6 * dpr, Math.floor(w * 0.52)), cx = s / 2, cy = h / 2, R = s / 2 - 6 * dpr;
+    const fit = stereoFit(w, h, dpr, f.small), { s, cx, cy } = fit, R = s / 2 - 6 * dpr;
     if (!vs.sc || vs.sc.width !== s || vs.sc.height !== s) { vs.sc = document.createElement("canvas"); vs.sc.width = s; vs.sc.height = s; }
     const sg = vs.sc.getContext("2d"), gx = s / 2;
     // the trail fades slowly, so the cloud reads as a shape, not a flicker
@@ -934,18 +941,23 @@ window.flacie = (() => {
     g.fillStyle = disc; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
     g.lineWidth = dpr; g.strokeStyle = rgba(c.ink, .14); g.setLineDash([3 * dpr, 4 * dpr]);
     g.beginPath(); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx - R * .7071, cy - R * .7071); g.lineTo(cx + R * .7071, cy + R * .7071); g.moveTo(cx + R * .7071, cy - R * .7071); g.lineTo(cx - R * .7071, cy + R * .7071); g.stroke(); g.setLineDash([]);
-    g.drawImage(vs.sc, 0, (h - s) / 2);
-    labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; g.fillText("L", cx - R * .7071 - 8 * dpr, cy - R * .7071 - 2 * dpr); g.fillText("R", cx + R * .7071 + 8 * dpr, cy - R * .7071 - 2 * dpr);
-    // the two level meters: stacks of capsules
-    const mx = s + 20 * dpr, mw = Math.max(14 * dpr, Math.min(30 * dpr, (w - mx - 70 * dpr) / 2)), mt = 6 * dpr, mb = h - 22 * dpr, mhh = mb - mt, X = (d) => Math.max(0, Math.min(1, (d + 60) / 60));
-    const rows = Math.max(10, Math.floor(mhh / (7 * dpr))), rh = mhh / rows;
-    [[vs.sm[0], vs.pk[0], "L", c.accent], [vs.sm[1], vs.pk[1], "R", c.ink]].forEach(([v, p, name, col], i) => {
-      const x = mx + i * (mw + 12 * dpr), lit = X(v) * rows, pr = Math.min(rows - 1, Math.floor(X(p) * rows));
-      for (let r = 0; r < rows; r++) { const y = mb - (r + 1) * rh; g.fillStyle = r === pr ? c.ink : r < lit ? col : rgba(c.ink, .07); g.beginPath(); g.roundRect(x, y + dpr, mw, rh - 2.5 * dpr, 3 * dpr); g.fill(); }
-      labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; g.fillText(name, x + mw / 2, h - 6 * dpr);
+    g.drawImage(vs.sc, cx - s / 2, cy - s / 2);
+    labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; if (fit.wide) g.fillText("L", cx - R * .7071 - 8 * dpr, cy - R * .7071 - 2 * dpr); if (fit.wide) g.fillText("R", cx + R * .7071 + 8 * dpr, cy - R * .7071 - 2 * dpr);
+    // the two level meters: capsules, stacked on either side of the disc, or in two rows under it
+    const X = (d) => Math.max(0, Math.min(1, (d + 60) / 60)), sides = [[vs.sm[0], vs.pk[0], "L", c.accent], [vs.sm[1], vs.pk[1], "R", c.ink]];
+    const len = fit.wide ? h - fit.foot - 22 * dpr : w - 30 * dpr, rows = Math.max(10, Math.floor(len / (7 * dpr))), step = len / rows, mb = 4 * dpr + len, rowH = (fit.under - 14 * dpr) / 2;
+    sides.forEach(([v, p, name, col], i) => {
+      const x = i ? cx + s / 2 + fit.gap + fit.lab : cx - s / 2 - fit.gap - fit.lab - fit.mw, y0 = s + 10 * dpr + i * (rowH + 4 * dpr), lit = X(v) * rows, top = Math.min(rows - 1, Math.floor(X(p) * rows));
+      for (let r = 0; r < rows; r++) { g.fillStyle = r === top ? c.ink : r < lit ? col : rgba(c.ink, .07); g.beginPath();
+        if (fit.wide) g.roundRect(x, mb - (r + 1) * step + dpr, fit.mw, step - 2.5 * dpr, 3 * dpr); else g.roundRect(22 * dpr + r * step + dpr, y0, step - 2.5 * dpr, rowH, 3 * dpr); g.fill(); }
+      labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; if (fit.wide) g.fillText(name, x + fit.mw / 2, mb + 14 * dpr); else g.fillText(name, 10 * dpr, y0 + rowH / 2 + 4 * dpr);
+      if (fit.wide && fit.lab) { labelFont(f); g.textAlign = i ? "right" : "left"; for (const d of [0, -12, -24, -36, -48]) g.fillText(d + "", i ? x - 6 * dpr : x + fit.mw + 6 * dpr, Math.max(12 * dpr, mb - X(d) * len + 4 * dpr)); }
     });
-    const tx = mx + 2 * (mw + 12 * dpr) + 2 * dpr; labelFont(f); g.textAlign = "left";
-    for (const d of [0, -12, -24, -36, -48]) { const y = mb - X(d) * mhh; g.fillText(d + "", tx, y + 4 * dpr); }
+    // how wide: the same sound in both is mono, two different ones are wide
+    if (!f.small) { const y = h - 9 * dpr, half = Math.min(w * .28, 170 * dpr), at = Math.max(0, Math.min(1, 1 - vs.cor));
+      g.lineCap = "round"; g.lineWidth = 3 * dpr; g.strokeStyle = rgba(c.ink, .16); g.beginPath(); g.moveTo(cx - half, y); g.lineTo(cx + half, y); g.stroke();
+      g.fillStyle = c.accent; g.beginPath(); g.arc(cx - half + at * 2 * half, y, 5.5 * dpr, 0, 7); g.fill();
+      labelFont(f); g.textAlign = "right"; g.fillText("MONO", cx - half - 12 * dpr, y + 4 * dpr); g.textAlign = "left"; g.fillText("WIDE", cx + half + 12 * dpr, y + 4 * dpr); }
   };
 
   // ---- circle (owner, 11 Nov: "…"): bars radiating from a ring that swells with the bass, mirrored left and right ----

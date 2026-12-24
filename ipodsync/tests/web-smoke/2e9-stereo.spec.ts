@@ -31,4 +31,18 @@ test('the Stereo graph fills its disc, even with the volume low', async ({ page 
   expect(v).toBeGreaterThan(0.45);
   expect(v).toBeLessThanOrEqual(1.01);
   await page.screenshot({ path: 'test-results/2e9-stereo.png' });
+  // 4i8 (24 Dec): it fills its room at every size, in the panel and on the whole screen, and the arrows stay where they are whatever the name is
+  const bad: string[] = [];
+  for (const [w, h] of [[1440, 900], [1920, 1080], [820, 1180], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(900);
+    const r = await page.evaluate(() => { const c = document.querySelector('#viz') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, x1 = 0, y0 = c.height, y1 = 0;
+      for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3] > 12) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      return { across: +((x1 - x0) / c.width).toFixed(2), down: +((y1 - y0) / c.height).toFixed(2), middle: +(((x0 + x1) / 2) / c.width).toFixed(2), size: [c.clientWidth, c.clientHeight] }; });
+    if (r.across < .7 || r.down < .8 || Math.abs(r.middle - .5) > .06) bad.push(`${w}x${h}: ${JSON.stringify(r)}`);
+    await page.screenshot({ path: `test-results/4i8-${w}.png` });
+    const spots = new Set<string>(); for (let i = 0; i < 6; i++) { const [p, n] = await page.evaluate(() => ['prev', 'next'].map((q) => { const e = document.querySelector('.gs-step.' + q) as HTMLElement; return { x: e.offsetLeft, y: e.offsetTop, width: e.offsetWidth }; })); spots.add([n.x, n.y, p.x, p.y].map(Math.round).join(',')); if (n.width < 44 || Math.abs(n.y - p.y) > 1 || n.x + n.width > w) bad.push(`${w}: arrow ${JSON.stringify([p, n])}`); await page.locator('.gs-step.next').click(); await page.waitForTimeout(120); }
+    if (spots.size > 1) bad.push(`${w}: the arrows moved: ${[...spots].join(' | ')}`);
+    for (let i = 0; i < 6; i++) { await page.locator('.gs-step.prev').click(); await page.waitForTimeout(80); } await expect(page.locator('.gs-name h4')).toHaveText('Stereo'); await expect(page.locator('#viz.stereo')).toBeVisible();
+  }
+  expect(bad.join('\n')).toBe('');
 });

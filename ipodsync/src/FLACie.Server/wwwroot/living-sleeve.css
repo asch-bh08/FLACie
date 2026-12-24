@@ -1378,13 +1378,16 @@ body.np-open .dj-bar { display: none; }
 /* ---- The graphs page, a whole new design (owner, 10 Dec night: "…"). The graph fills the panel; its name is big with ‹ › either side; a quiet
    strip of every graph's name under it, the one shown in the middle and bright; ←/→ and a swipe across the graph step too. ---- */
 .graph-box.gs .graph-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; row-gap: 6px; }
-.graph-box.gs .gs-name { display: flex; flex-direction: column; align-items: center; min-width: 7.5em; padding: 0 4px; }
+.graph-box.gs .gs-name { display: flex; flex-direction: column; align-items: center; width: clamp(150px, 15vw, 224px); padding: 0; }   /* one width for every name, so the arrows never move from under the finger (4i8) */
+@media (max-width: 760px) { .graph-box.gs .gs-name { flex: 1 1 96px; width: auto; min-width: 0; } .graph-box.gs .graph-head:not(:has(.graph-full-btn)) { padding-right: 48px; } }   /* (Bit rate has no full-screen button: its room stays) */
+@media (max-width: 360px) { .graph-box.gs .graph-head { gap: 2px; } .graph-box.gs .graph-head:not(:has(.graph-full-btn)) { padding-right: 46px; } .graph-box.gs .gs-step { width: 44px; } .graph-box.gs .gs-name { flex-basis: 72px; } .graph-box.gs .gs-name h4 { font-size: 20px; } .graph-box.gs .gs-all { margin-right: 0; } }
+.graph-box.gs .gs-graph > .viz.stereo { -webkit-mask-image: none !important; mask-image: none !important; }   /* its meters stand at the sides: no fade there (4i8) */
 .graph-box.gs .gs-name h4 { margin: 0; font-family: var(--ls-display, "Instrument Serif", Georgia, serif); font-weight: 400; font-size: clamp(24px, 2.3vw, 34px);
   letter-spacing: 0; text-transform: none; color: #fff; line-height: 1.05; white-space: nowrap; }
 .graph-box.gs .gs-count { font: 500 11px/1.4 var(--ls-mono, "DM Mono", ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); }
-.graph-box.gs .gs-step { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; color: rgba(255,255,255,.72);
+.graph-box.gs .gs-step { flex: none; width: 48px; height: 48px; border-radius: 14px; border: 0; background: rgba(255,255,255,.1); color: #fff;
   display: grid; place-items: center; cursor: pointer; transition: background .2s, color .2s; }
-.graph-box.gs .gs-step:hover, .graph-box.gs .gs-step:focus-visible { background: rgba(255,255,255,.08); color: #fff; }
+.graph-box.gs .gs-step:hover, .graph-box.gs .gs-step:focus-visible { background: rgba(255,255,255,.2); color: #fff; }
 .graph-box.gs .graph-head .tag { margin-left: auto; }
 /* on a phone the full-screen button fell onto a row of its own: "Live" gives it the room (the phone app has no such word here either) */
 @media (max-width: 760px) { .graph-box.gs .graph-head .tag.live { display: none; } .graph-box.gs .graph-head .graph-full-btn { margin-left: auto; } }

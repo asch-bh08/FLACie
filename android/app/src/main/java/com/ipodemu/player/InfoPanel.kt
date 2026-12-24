@@ -345,6 +345,18 @@ internal class VizPick(graph: String?, val behind: Boolean) {
 }
 internal val LocalVizPick = androidx.compose.runtime.compositionLocalOf<VizPick?> { null }
 
+/** Where Stereo's parts lie in [w] x [h] pixels, [u] pixels to a dp (4i8; the web's stereoFit has the same numbers): the disc in the middle with a meter on each side, or upright with both under it. */
+internal class StereoFit(val foot: Float, val wide: Boolean, val lab: Float, val gap: Float, val under: Float, val s: Float, val cx: Float, val cy: Float, val mw: Float) {
+    companion object {
+        fun of(w: Float, h: Float, u: Float, small: Boolean): StereoFit {
+            val foot = if (small) 0f else 24 * u; val wide = w >= h * 1.15f; val gap = (if (small) 6 else 14) * u; val under = (if (small) 26 else 68) * u
+            val s = max(20f, if (wide) min(h - foot - 4 * u, w * .5f) else min(w - 8 * u, h - foot - under))
+            val lab = if (small || (w - s) / 2 - gap < 56 * u) 0f else 30 * u   // (no numbers where they would leave the meters no room)
+            return StereoFit(foot, wide, lab, gap, under, s, w / 2, if (wide) (h - foot) / 2 else s / 2 + 2 * u, max(6 * u, min(s * .8f, (w - s) / 2 - gap - lab - 2 * u)))
+        }
+    }
+}
+
 /** The graph [by] steps on from [mode], round from the last to the first. */
 internal fun stepGraph(graphs: List<String>, mode: String, by: Int): String = if (graphs.isEmpty()) mode else graphs[Math.floorMod(graphs.indexOf(mode).coerceAtLeast(0) + by, graphs.size)]
 
@@ -370,6 +382,16 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
             // the graphs with numbers get room at both sides so none is cut by the screen's edge (owner, 18 Dec, 2h5: Loudness "…"); Dust and Aura are pictures and stay edge to edge
             .padding(top = under)
             .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { CoveredGraph(mode, analysis, playing, h - under, accent, tone, ground) }
+    }
+}
+
+/** To the one before and the next, at one place whatever the name is, as the web's arrows (4i8): a swipe was the only way, and nothing showed it. */
+@Composable
+private fun GraphStep(graphs: List<Pair<String, String>>, mode: String, onMode: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (by in intArrayOf(-1, 1)) Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f))
+            .semantics { contentDescription = if (by < 0) "Previous graph" else "Next graph"; role = androidx.compose.ui.semantics.Role.Button }
+            .clickable { onMode(stepGraph(graphs.map { it.first }, mode, by)) }, contentAlignment = Alignment.Center) { GlyphIcon(if (by < 0) Glyph.BACK else Glyph.CHEVRON, Modifier.size(22.dp), InfoInk) }
     }
 }
 
@@ -418,6 +440,8 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
         else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = GRAPH_SIDE.dp, end = GRAPH_SIDE.dp, top = 52.dp, bottom = 28.dp)) { CoveredGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
+            GraphStep(graphs, mode) { pick.graph = it }
+            Spacer(Modifier.width(8.dp))
             if (mode != "rate") Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
                 .clickable(onClick = onFull), contentAlignment = Alignment.Center) { ExpandIcon(InfoInk) }
         }
@@ -440,7 +464,9 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
         Column(Modifier.fillMaxSize().unfold("graph", pop.u).background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
-                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 11f, color = accent) }
+                // ("Live" only where there is room beside the arrows)
+                if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 560) { Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 11f, color = accent) }; Spacer(Modifier.width(12.dp)) }
+                GraphStep(graphs, mode, onMode)
                 Spacer(Modifier.width(12.dp))
                 // the ✕ alone in a round button, as Car mode's and Song info's close (owner, 29 Nov: one close everywhere, no word on the obvious)
                 Box(
@@ -800,7 +826,7 @@ internal class GraphState {
     // loudness
     var avg = Float.NaN; var peakHold = -90f; val hist = FloatArray(300); var histN = 0; var lastHist = 0L
     // stereo
-    val trail = ArrayList<FloatArray>(); val smoothLR = floatArrayOf(Float.NaN, Float.NaN); val holdLR = floatArrayOf(-90f, -90f)
+    val trail = ArrayList<FloatArray>(); val smoothLR = floatArrayOf(Float.NaN, Float.NaN); val holdLR = floatArrayOf(-90f, -90f); var alike = Float.NaN
 }
 
 /** The spectrogram's colours: the ground (darkened), through the tone and the cover's colour, to near white, as the web's lutFor. */
@@ -1258,8 +1284,11 @@ internal class Gfx(
         val n = a.fftSize; var sl = 0f; var sr = 0f; var pl = 0f; var pr = 0f
         for (i in 0 until n) { val l = a.left[i]; val r = a.right[i]; sl += l * l; sr += r * r; pl = max(pl, kotlin.math.abs(l)); pr = max(pr, kotlin.math.abs(r)) }
         val rl = a.db(sqrt(sl / n)); val rr = a.db(sqrt(sr / n))
+        // how alike left and right are: 1 = the same sound, 0 = nothing in common
+        var both = 0f; for (i in 0 until n) both += a.left[i] * a.right[i]
+        val alike = if (sl + sr > 1e-9f) both / sqrt(max(1e-12f, sl * sr)) else 0f; st.alike = if (st.alike.isNaN()) alike else st.alike + (alike - st.alike) * VizMotion.share(.9f, k)
         for (i in 0..1) { val v = if (i == 0) rl else rr; st.smoothLR[i] = if (st.smoothLR[i].isNaN()) v else st.smoothLR[i] + (v - st.smoothLR[i]) * VizMotion.share(.75f, k); st.holdLR[i] = max(a.db(if (i == 0) pl else pr), st.holdLR[i] - 0.4f * k) }
-        val s = min(h - 6 * dp, w * 0.52f); val cx = s / 2; val cy = h / 2; val rad = s / 2 - 6 * dp
+        val fit = StereoFit.of(w, h, dp, small); val s = fit.s; val cx = fit.cx; val cy = fit.cy; val rad = s / 2 - 6 * dp
         if (playing) {
             // the tapped sound is after the player's and the phone's volume (so the meters read what the speaker plays); at a low volume the dots all
             // sat in one pixel at the centre and the scope looked empty. The scope shows the stereo SHAPE, so it is scaled to its own peak (up to 40x)
@@ -1275,21 +1304,26 @@ internal class Gfx(
         d.drawLine(grid, Offset(cx + rad * .7071f, cy - rad * .7071f), Offset(cx - rad * .7071f, cy + rad * .7071f), dp, pathEffect = dash)
         val alphas = floatArrayOf(.75f, .45f, .28f, .16f, .08f)
         st.trail.forEachIndexed { ti, pts -> var i = 0; while (i < pts.size) { d.drawCircle(accent.copy(alpha = alphas[ti]), dp, Offset(pts[i], pts[i + 1])); i += 2 } }
-        text("L", cx - rad * .7071f - 8 * dp, cy - rad * .7071f - 2 * dp, ink, align = Paint.Align.CENTER); text("R", cx + rad * .7071f + 8 * dp, cy - rad * .7071f - 2 * dp, ink, align = Paint.Align.CENTER)
-        // the two level meters: stacks of capsules
-        val mx = s + 20 * dp; val mw = max(14 * dp, min(30 * dp, (w - mx - 70 * dp) / 2)); val mt = 6 * dp; val mb = h - 22 * dp; val mhh = mb - mt
-        val rows = max(10, (mhh / (7 * dp)).toInt()); val rh = mhh / rows
+        if (fit.wide) text("L", cx - rad * .7071f - 8 * dp, cy - rad * .7071f - 2 * dp, ink, align = Paint.Align.CENTER); if (fit.wide) text("R", cx + rad * .7071f + 8 * dp, cy - rad * .7071f - 2 * dp, ink, align = Paint.Align.CENTER)
+        // the two level meters: capsules, stacked on either side of the disc, or in two rows under it (4i8, the web's drawStereo)
+        val len = if (fit.wide) h - fit.foot - 22 * dp else w - 30 * dp; val rows = max(10, (len / (7 * dp)).toInt()); val step = len / rows; val mb = 4 * dp + len; val rowH = (fit.under - 14 * dp) / 2
         for (i in 0..1) {
-            val x = mx + i * (mw + 12 * dp); val col = if (i == 0) accent else ink
+            val x = if (i == 1) cx + s / 2 + fit.gap + fit.lab else cx - s / 2 - fit.gap - fit.lab - fit.mw; val y0 = s + 10 * dp + i * (rowH + 4 * dp); val col = if (i == 0) accent else ink
             val lit = X(st.smoothLR[i]) * rows; val pk = min(rows - 1, (X(st.holdLR[i]) * rows).toInt())
             for (r in 0 until rows) {
-                val y = mb - (r + 1) * rh
-                d.drawRoundRect(if (r == pk) ink else if (r < lit) col else ink.copy(alpha = .07f), Offset(x, y + dp), Size(mw, rh - 2.5f * dp), CornerRadius(3 * dp))
+                val c = if (r == pk) ink else if (r < lit) col else ink.copy(alpha = .07f)
+                if (fit.wide) d.drawRoundRect(c, Offset(x, mb - (r + 1) * step + dp), Size(fit.mw, step - 2.5f * dp), CornerRadius(3 * dp)) else d.drawRoundRect(c, Offset(22 * dp + r * step + dp, y0), Size(step - 2.5f * dp, rowH), CornerRadius(3 * dp))
             }
-            text(if (i == 0) "L" else "R", x + mw / 2, h - 6 * dp, ink, align = Paint.Align.CENTER)
+            if (fit.wide) text(if (i == 0) "L" else "R", x + fit.mw / 2, mb + 14 * dp, ink, align = Paint.Align.CENTER) else text(if (i == 0) "L" else "R", 10 * dp, y0 + rowH / 2 + 4 * dp, ink, align = Paint.Align.CENTER)
+            if (fit.wide) for (db in intArrayOf(0, -12, -24, -36, -48)) text("$db", if (i == 1) x - 6 * dp else x + fit.mw + 6 * dp, max(12 * dp, mb - X(db.toFloat()) * len + 4 * dp), align = if (i == 1) Paint.Align.RIGHT else Paint.Align.LEFT)
         }
-        val tx = mx + 2 * (mw + 12 * dp) + 2 * dp
-        for (db in intArrayOf(0, -12, -24, -36, -48)) text("$db", tx, mb - X(db.toFloat()) * mhh + 4 * dp)
+        // how wide: the same sound in both is mono, two different ones are wide
+        if (!small) {
+            val y = h - 9 * dp; val half = min(w * .28f, 170 * dp)
+            d.drawLine(ink.copy(alpha = .16f), Offset(cx - half, y), Offset(cx + half, y), 3 * dp, androidx.compose.ui.graphics.StrokeCap.Round)
+            d.drawCircle(accent, 5.5f * dp, Offset(cx - half + (1 - st.alike).coerceIn(0f, 1f) * 2 * half, y))
+            text("MONO", cx - half - 12 * dp, y + 4 * dp, align = Paint.Align.RIGHT); text("WIDE", cx + half + 12 * dp, y + 4 * dp)
+        }
     }
 }
 

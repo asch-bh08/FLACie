@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4e0** [DONE: by a2, bbd27c90a, in beta 112] (owner, 23 Dec ~10:50): So: Liked songs on wide windows: the space at the top is used by a big cover that fades out into the page; phone the same where there is room (follows 3m0)
 - [x] **4a3** [DONE: by a2, 0a4241e1d, in beta 112] (owner, 22 Dec ~21:30): So: The Library page is ugly and repetitive (rows of identical boxes that repeat the side menu): new mockups for web and phone to pick from, with the playlists as big covers
 - [x] **4a6** [DONE: by a2, ec8f8cd62, in beta 112] (owner, 22 Dec ~21:33): So: Album and playlist buttons: keep the new small look, but give shuffle, share and more a small faint box each, and make Play slightly bigger with space still left round it (phone and web)
 - [x] **4d7** [DONE: by a2, f0173c61a on the shared branch; with the next web deploy and beta] (owner, 23 Dec ~01:19): So: The song menu gets a better design without losing any action: mockups to pick from by morning, web and phone, then build the picked one (follows 3m1)

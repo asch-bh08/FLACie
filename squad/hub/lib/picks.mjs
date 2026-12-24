@@ -28,7 +28,7 @@ export class Picks {
       }
       if (!options.length) continue;
       seen.add(p.id); const built = when(p.built?.at), a = p.answered, told = when(a?.at);
-      out.push({ id: p.id, item: line(p.item, 12) || null, title: line(p.title, 160) || p.id, question: line(p.question, 500), options, recommend: keys.has(p.recommend) ? p.recommend : null,
+      out.push({ id: p.id, ...(ID.test(p.with ?? '') && p.with !== p.id && { with: p.with }), item: line(p.item, 12) || null, title: line(p.title, 160) || p.id, question: line(p.question, 500), options, recommend: keys.has(p.recommend) ? p.recommend : null,
         built: built && { at: built, commit: /^[0-9a-f]{7,40}$/.test(p.built.commit ?? '') ? p.built.commit : null },
         answered: told && (keys.has(a.choice) || a.choice === 'none' || a.choice === 'mix') ? { choice: a.choice, at: told } : null });
     }
@@ -75,7 +75,9 @@ export class Picks {
   }
   view() {
     const mock = new Map(this.mockups.d.files.map((f) => [f.path, f.id]));
-    return this.d.list.map(({ answered, ...p }) => {
+    // two picks that ask the same thing: an answer to one, other than none of these, is enough (4e5)
+    const said = (p) => this.d.mine[p.id] ?? p.answered, twin = (p) => { const o = p.with && !said(p) && this.d.list.find((x) => x.id === p.with), a = o && said(o); return !!a && a.choice !== 'none'; };
+    return this.d.list.filter((p) => !twin(p)).map(({ answered, ...p }) => {
       const m = this.d.mine[p.id] ?? (answered && { ...answered, note: '' }); // said in a chat: picked just the same
       return { ...p, options: p.options.map(({ mockup, ...o }) => { const [, file, part] = MOCK.exec(mockup ?? '') ?? []; return { ...o, ...(mock.has(file) && { mock: mock.get(file), part: part ?? '' }), ...(mockup && !mock.has(file) && { soon: true }) }; }),
         notes: { ...this.d.drafts[p.id]?.notes }, answer: m ? { choice: m.choice, note: m.note, at: m.at } : null, state: !m ? 'waiting' : p.built && p.built.at >= m.at ? 'built' : 'picked',

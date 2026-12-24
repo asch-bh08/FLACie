@@ -5,6 +5,7 @@
 //   pick.mjs mark <mockup.html> ...    puts the labels and arrows in: data-diff="Two or three words" on each thing that differs (a page drawn by a script: window.DIFFS = {'.css': 'Two or three words'}), and this draws them (4c2)
 //   pick.mjs answered <id> <choice>    the owner answered it in a chat: it leaves the pick page (their words go in with said.mjs, never in here)
 //   pick.mjs built <id> <commit>    the picked one is built (writes "built" into the question file in this folder: commit and land it)
+//   Two files that ask the same thing name each other in "with": an answer to one takes the other off the page (4e5)
 // {"id":"song-menu","item":"3u4","title":"Song menu","question":"Which menu?","options":[{"key":"A","name":"Sheet","what":"how it differs, one line","mockup":"docs/mockups/song-menu/a.html"}],"recommend":"A"}
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,8 @@ export function checkPick(p) {
   if (new Set(options.map((o) => o.key)).size !== options.length) throw new Refused('two options share a key');
   if (p.recommend != null && !options.some((o) => o.key === p.recommend)) throw new Refused('recommend is not an option');
   const said = p.answered && !isNaN(Date.parse(p.answered.at)) && (options.some((o) => o.key === p.answered.choice) || ['none', 'mix'].includes(p.answered.choice)) ? { choice: p.answered.choice, at: p.answered.at } : null;
-  return { id: p.id, ...(said ? { answered: said } : {}), ...(p.item ? { item: p.item } : {}), title: clean(p.title, 80), question: clean(p.question, 300), options, ...(p.recommend ? { recommend: p.recommend } : {}) };
+  if (p.with != null && (!PICK.test(p.with) || p.with === p.id)) throw new Refused('with names another pick');
+  return { id: p.id, ...(p.with ? { with: p.with } : {}), ...(said ? { answered: said } : {}), ...(p.item ? { item: p.item } : {}), title: clean(p.title, 80), question: clean(p.question, 300), options, ...(p.recommend ? { recommend: p.recommend } : {}) };
 }
 /** names + read(name) + answers {id: {choice, note, at}} -> the list the Hub shows. A broken file is left out, never fatal. */
 export function picksFrom(names, read, answers = {}) {

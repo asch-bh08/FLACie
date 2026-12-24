@@ -534,6 +534,8 @@ public static class MediaEndpoints
                 catch (JellyfinUnavailableException) { transient = true; }   // the gate's breaker is open: Jellyfin has been failing
                 catch (HttpRequestException) { transient = true; }   // a connection that failed says nothing about whether the cover exists
                 catch (FormatException) { }   // a key that is not valid base64 is just a cover that does not exist
+                // a page or nothing with a 200 (Jellyfin starting up, a proxy before it): not the cover, and not "there is none" either
+                if (bytes is not null && !CoverStore.IsPicture(bytes)) { bytes = null; transient = true; }
                 if (bytes is null)
                 {
                     // a cover Jellyfin could not give right now (a 5xx, a timeout, an open breaker) is not remembered as missing: the next view asks again

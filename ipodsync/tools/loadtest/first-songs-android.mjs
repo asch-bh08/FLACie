@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, label, shot, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, label, shot, tapNode, waitUi } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { signIn, dumpSure } from './signin-android.mjs';
 
@@ -36,6 +36,12 @@ for (const are of ['held', 'failing']) {
     check(`${name}: the words are whole`, !!x && /still trying\.$/.test(label(x)) && x.x1 >= 0 && x.x2 <= w && x.y1 >= 0 && x.y2 <= h && x.y2 > x.y1, x ? `${x.x1},${x.y1} to ${x.x2},${x.y2}` : said(await dumpSure()));
   }
   for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true });
+  if (are === 'held') {
+    // Try again: asked at once (Home says that it is loading), and when that hangs as well it says so once more
+    const b = (await words(/^Try again$/, 8000))?.find((x) => /^Try again$/.test(label(x))); check('held: Try again is there', !!b); if (b) tapNode(b);
+    n = await words(LOADING, 8000); check('held: Try again asks at once', !!n, n ? '' : said(await dumpSure()));
+    n = await words(SLOW, 25_000); check('held: and says again that it is slow', !!n, n ? '' : said(await dumpSure()));
+  }
   await sleep(are === 'held' ? 3000 : 500);
   // nobody touches the phone from here on
   await songs('there'); const t0 = Date.now(); n = await waitUi(there, 45_000, 700);

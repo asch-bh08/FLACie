@@ -33,6 +33,8 @@ else
         @foreach (var a in new[] { backWas, backNow }) { if (a is { Length: > 0 }) { <Cover @key="a" ArtKey="@a" Full="true" Class="@(a == backNow ? "in" : "out")" /> } }
     </div>
 }
+@* above the half circle: under it, with the songs of last time on screen, "Jellyfin is taking a long time" stood below a phone's edge (24 Dec, 3w6) *@
+<LibraryStatus ShowLoading="@(!Waiting)" />
 <header class="home-hero" @ref="heroEl">
     @* (3r4 and 3s7, 22 Dec: no greeting; the half circle starts right under the top bar) *@
     <h1 class="sr-only">Home</h1>
@@ -86,7 +88,6 @@ else
         </section>
     }
 </header>
-<LibraryStatus ShowLoading="@(!Waiting)" />
 <AdminGuide OnDone="StateHasChanged" />
 @if (Session.ProfileLoaded && !Session.Welcomed)
 {

@@ -23,7 +23,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "1z-devices 22 Dec: every button on the screen at 320, 390, 820 and 1920 px",
-   "phone": null
+   "phone": "PhoneFitTest 'other-device' at every phone, fold and tablet size with a long device and song name; only StateNewsOnMainTest was red in that phone run (51538988435)"
   },
   {
    "name": "Not slower than before, opening and scrolling",
@@ -33,12 +33,12 @@
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "The strip stays one line high with a long device name; it was 133 px at 390 px wide (1z-devices, 22 Dec)",
-   "phone": null
+   "phone": "Pause on the strip answers at the press and stays so; Where you were says Now and the second it is at (walk 51543951779, looked at)"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Spotify Connect answers at the press, but its users report the queue starting over after a switch. Here pause shows within 450 ms and Play here keeps the queue's place (1z-devices, 24 Dec)",
-   "phone": null
+   "phone": "Spotify Connect: one press moves the music. Same here: Play here and Carry on 0.77 and 0.44 s off, and the other one stops (walk 51543951779)"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

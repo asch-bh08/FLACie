@@ -2,6 +2,8 @@
 //   run-android.ps1 -Apk <apk> -Driver cold-start.mjs [-Extra "--apks before=<a.apk>,after=<b.apk>,before=<a.apk>,after=<b.apk> --starts 8 --modes installed,profile"]
 // modes: installed = as the phone has it right after an update (nothing compiled); profile = after Android's own overnight compile of what the profile names.
 // --stacks 12: as many more starts with the main thread sampled every 100 ms, kept in <build>-<mode>-stacks.txt (names are the build's: read back with its mapping.txt).
+// --trace 3: as many starts with Android's own sampler on (every 1 ms, all threads), kept as <build>-<mode>-<n>.trace; read with cold-trace.mjs.
+// The app's own processor time is counted from outside, so any build can be measured: up to the first frame, and up to 6 s after it (main thread, whole app).
 // Prints the middle one of --starts per build and mode: Android's TotalTime, and when each of the app's own marks (Boot.kt) came. All of it: cold-start.json.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,10 +25,13 @@ await fetch(`${MOCK}/__profile?name=fast`); requireEmulator(); await requireMock
 
 const mid = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }) : [['run', '']];
-const all = []; let last = '';
+const START = `am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, STAT = 'cat /proc/$p/stat /proc/$p/task/$p/stat';
+// user + system time of a /proc stat line, in ms (the kernel counts in steps of 10)
+const cpu = (l) => { const f = l.slice(l.lastIndexOf(')') + 2).split(' '); return (Number(f[11]) + Number(f[12])) * 10; };
+const all = []; let last = '', trace = 0;
 try {
   for (const [name, apk] of builds) {
-    if (apk && apk !== last) { const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
+    if (apk && apk !== last) { if (last) adb(['uninstall', PKG], { quiet: true }); const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
     await signIn(DEVICE_MOCK); await sleep(20000);   // the library is in and saved
     for (const mode of MODES) {
       sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
@@ -35,18 +40,30 @@ try {
       const runs = [];
       for (let k = 0; k < STARTS + 1; k++) {
         sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh('logcat -c', { quiet: true });
-        const w = sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(4000);
+        // one command: the numbers are read on the phone itself, right after the first frame and 6 s later
+        const w = sh(`${START}; p=$(pidof ${PKG}); ${STAT}; sleep 6; ${STAT}; for t in /proc/$p/task/*; do cat $t/stat; done`, { quiet: true });
+        const st = w.split('\n').filter((l) => /^\d+ \(/.test(l)), c = st.slice(0, 4).map(cpu), by = {};
+        for (const l of st.slice(4)) { const n = /\((.*)\)/.exec(l)[1].replace(/[-_ #:]*\d+$/, ''); by[n] = (by[n] ?? 0) + cpu(l); }
         const marks = {}; for (const m of sh('logcat -d -s FLACieBoot', { quiet: true }).matchAll(/(\d+) ms {2}(.+?)\s*$/gm)) marks[m[2].replace(/ took (\d+) ms$/, '')] ??= { at: Number(m[1]), took: Number(/took (\d+) ms/.exec(m[2])?.[1] ?? 0) };
-        if (k) runs.push({ total: Number(/TotalTime: (\d+)/.exec(w)?.[1] ?? NaN) || null, marks });   // the first start after an install or a compile is its own story
+        if (k) runs.push({ total: Number(/TotalTime: (\d+)/.exec(w)?.[1] ?? NaN) || null, marks, cpu: { first: c[0], firstMain: c[1], late: c[2], lateMain: c[3] }, by });   // the first start after an install or a compile is its own story
       }
       all.push({ name, mode, runs });
       console.log(`${name} ${mode}: opens in ${mid(runs.map((r) => r.total))} ms (${runs.map((r) => r.total).join(' ')})`);
+      const c = (k) => `${mid(runs.map((r) => r.cpu[k]))} ms`;
+      console.log(`   processor: ${c('first')} to the first frame (main thread ${c('firstMain')}), ${c('late')} six seconds later (main thread ${c('lateMain')})`);
+      console.log('   by thread: ' + [...new Set(runs.flatMap((r) => Object.keys(r.by)))].map((k) => [k, mid(runs.map((r) => r.by[k] ?? 0))]).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${v}`).join(', '));
       const keys = [...new Set(runs.flatMap((r) => Object.keys(r.marks)))].map((k) => [k, mid(runs.map((r) => r.marks[k]?.at)), mid(runs.map((r) => r.marks[k]?.took))]).sort((a, b) => a[1] - b[1]);
       for (const [k, at, took] of keys) console.log(`   ${String(at).padStart(5)} ms  ${k}${took ? ` (${took} ms)` : ''}`);
       console.log('   compiled: ' + [...new Set(sh(`dumpsys package ${PKG}`, { quiet: true }).match(/\[status=[^\]]+\][^\n]*/g) ?? ['?'])].join(' | ').slice(0, 300));
       let st = ''; for (let k = 0; k < Number(arg('stacks', 0)); k++) {
         sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh('logcat -c', { quiet: true });
         sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(3000); st += sh('logcat -d -s FLACieStack FLACieBoot', { quiet: true });
+      }
+      for (let k = 0; k < Number(arg('trace', 0)); k++) {
+        sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); const f = '/data/local/tmp/cold.trace'; sh(`rm -f ${f}`, { quiet: true });
+        sh(`am start -W --start-profiler ${f} --sampling 1000 -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(5000);
+        sh(`am profile stop ${PKG}`, { quiet: true }); await sleep(4000); const to = path.join(SHOTS, `${name}-${mode}-${++trace}.trace`);
+        adb(['pull', f, to], { quiet: true }); console.log(`   trace ${path.basename(to)}: ${fs.existsSync(to) ? fs.statSync(to).size : 'none'}`);
       }
       if (st) fs.writeFileSync(path.join(SHOTS, `${name}-${mode}-stacks.txt`), st);
       fs.writeFileSync(path.join(SHOTS, 'cold-start.json'), JSON.stringify(all, null, 1));

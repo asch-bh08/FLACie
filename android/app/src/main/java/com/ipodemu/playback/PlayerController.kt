@@ -2196,7 +2196,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.replaceMediaItem(idx, item(to))
     }
     private fun liveError(error: androidx.media3.common.PlaybackException) {
-        val t = current ?: return
+        val t = current ?: return; var toServer = false
         val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
         // the station's own address, when the phone has it: at once if the server forgot the station (it restarted and nobody listed it since),
         // after a few tries in a row if the server can't be reached or fails (owner, 13 Dec: "…")
@@ -2212,15 +2212,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }
         } else liveServer?.let { s ->
             // its own address dropped too: the server's again, with the song names and the ad breaks (before, it stayed without them until the station was picked again)
-            if (LiveRadio.idOf(s.path)?.let { LiveRadio.known[it]?.url } == t.path) { Diag.add("radio", "\"${s.title}\" through the server again"); liveServer = null; liveSwap(t, s) }
+            if (LiveRadio.idOf(s.path)?.let { LiveRadio.known[it]?.url } == t.path) { Diag.add("radio", "\"${s.title}\" through the server again"); liveServer = null; liveSwap(t, s); toServer = true }
         }
-        liveReconnect("${error.errorCodeName}${if (code > 0) " http $code" else ""}")
+        liveReconnect("${error.errorCodeName}${if (code > 0) " http $code" else ""}", toServer = toServer)
     }
 
     /** Opens the live station at [index] (the one playing) afresh after the next wait; Play or Pause stays as the person left it. */
-    private fun liveReconnect(why: String, index: Int = exo.currentMediaItemIndex, dead: Boolean = false) {
+    private fun liveReconnect(why: String, index: Int = exo.currentMediaItemIndex, dead: Boolean = false, toServer: Boolean = false) {
         val path = trackAt(index)?.path ?: return
-        val wait = if (dead) liveRetry.died() else liveRetry.failed()
+        val wait = if (toServer) liveRetry.ownFailed() else if (dead) liveRetry.died() else liveRetry.failed()
         Diag.add("radio", "\"${trackAt(index)?.title}\" $why: again in $wait ms")
         liveRejoin?.let(handler::removeCallbacks)
         val r = Runnable { liveRejoin = null; if (exo.currentMediaItemIndex == index && trackAt(index)?.path == path) rejoinLive(index, if (livePosOf == path) livePosMs else 0L) }

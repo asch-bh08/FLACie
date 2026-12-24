@@ -7,8 +7,9 @@ import org.junit.Test
 
 /** Live radio never cuts out (owner, 13 Dec: "…"): the same station again, at once, then a little later each time (23 Dec, 2c9). */
 class LiveReconnectTest {
-    @Test fun the_first_try_is_at_once_and_no_wait_is_longer_than_three_seconds() {
-        assertEquals(listOf(0L, 500L, 1000L, 2000L, 3000L, 3000L), (1..6).map { LiveReconnect.delayMs(it) })
+    @Test fun the_first_try_is_at_once_and_for_most_of_a_minute_no_wait_is_longer_than_a_second_and_a_half() {
+        assertEquals(listOf(0L, 500L, 1000L, 1500L, 1500L, 1500L), (1..6).map { LiveReconnect.delayMs(it) })
+        assertTrue((1..29).sumOf { LiveReconnect.delayMs(it) } in 38_000L..60_000L); assertEquals(1500L, LiveReconnect.delayMs(29)); assertEquals(3000L, LiveReconnect.delayMs(30))
         assertEquals(3000L, LiveReconnect.delayMs(500))
         assertEquals(0L, LiveReconnect.delayMs(0))
     }
@@ -74,6 +75,11 @@ class LiveReconnectTest {
         assertFalse(LiveReconnect.stalled(bufferingSinceMs = 0L, nowMs = 7_999L))
         assertTrue(LiveReconnect.stalled(bufferingSinceMs = 0L, nowMs = 8_000L))
         assertFalse(LiveReconnect.stalled(bufferingSinceMs = -1L, nowMs = 100_000L))   // not buffering
+    }
+
+    @Test fun when_the_stations_own_address_fails_too_the_server_is_asked_at_once() {
+        val r = LiveReconnect(); repeat(4) { r.failed() }
+        assertEquals(0L, r.ownFailed()); assertEquals(1500L, r.failed())
     }
 
     @Test fun the_count_starts_over_once_sound_comes_back() {

@@ -511,6 +511,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
+            if (card == null && !cramped && h >= 640.dp) PlayerTuner(snap, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
@@ -1089,7 +1090,7 @@ private fun CoverFrame(
         ArtImage(
             artKey,
             // the cover that opened the player (the mini player's, or a row's) flies into this one and back (SharedCover.kt)
-            Modifier.size(cover).coverFlightEnd(artKey, home = false, into = CoverFlights.PLAYER).then(if (shared) Modifier.sharedCover(LocalPlayerNav.current?.npPulling != true) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            Modifier.size(cover).coverFlightEnd(artKey, home = false, into = CoverFlights.PLAYER).then(if (shared) Modifier.sharedCover(corner) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )

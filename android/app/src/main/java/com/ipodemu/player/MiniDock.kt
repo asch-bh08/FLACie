@@ -267,7 +267,7 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier, bo
                 val dur = app.player.durationMs; val frac = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f
                 if (frac > 0f) drawArc(main, -90f, 360f * frac, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }, contentAlignment = Alignment.Center) {
-                ArtImage(t.artKey, Modifier.size(26.dp).then(if (nav != null) Modifier.sharedCoverFrom("chip", nav) else Modifier), thumb = true, circle = true)
+                ArtImage(t.artKey, Modifier.size(26.dp).then(if (nav != null) Modifier.sharedCoverFrom("chip", nav, 13.dp) else Modifier), thumb = true, circle = true)
                 if (!words) PlayingBars(snap.playing, main, Modifier.align(Alignment.BottomEnd).size(10.dp))
             }
             if (words) {

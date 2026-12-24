@@ -563,7 +563,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     ) {
         Row(Modifier.fillMaxSize().graphicsLayer { alpha = BarDrag.barWords(BarDrag.morph(at.value.x, at.value.y, density)) }.padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // (no ✕: owner, 7 Dec and again 14 Dec "…"; TalkBack gets "…" as an action of the bar instead)
-            ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null && !nav.npPulling).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
+            ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCoverFrom(null, nav, 10.dp).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             // a short message is said here, on the second line; a longer one has the title's line too (3s5 A). Not under Now Playing: its own chip says it there
             val said = app.ui.snack?.takeIf { it.fitsBar }; val long = said != null && said.text.length > 30
             SayingSpot(!nav.nowPlaying, Snack.BAR)
@@ -576,7 +576,10 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     if (said != null) SaysLine(said.text, said.glyph, if (said.warn) Kit.amber else main, Modifier.weight(1f))
                     else DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) {
                         if (away != null) SaysLine((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(away), Glyph.RADIO, main)
-                        else Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim)
+                        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            if (com.ipodemu.library.LiveRadio.isLive(t)) AirWord("ON AIR", dot = true, size = 11f)
+                            Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim)
+                        }
                     }
                     // a weak line's chip takes the format's place: on a line of its own it hung over the bar's edge (22 Dec)
                     if (said == null && away == null) { if (signalShown(snap)) { if (fit.chip || fit.tag) SignalLine(snap, size = 11f) } else if (fit.chip) FormatChip(remember(t.path) { trackExt(t) }) }

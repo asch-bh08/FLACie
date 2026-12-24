@@ -1,0 +1,31 @@
+package com.ipodemu.player
+
+import com.ipodemu.library.LiveRadio
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The dial's own rules (4i4, 24 Dec); how it moves under a finger is walked on the emulator. */
+class RadioTunerTest {
+    private fun st(id: String) = LiveRadio.Station(id, "Station $id", "http://x/$id", "", emptyList(), "", "", "", "", 0, 0)
+
+    @Test fun aFaceSaysTheStationInTwoOrThreeLetters() {
+        for ((name, face) in listOf("Capital FM" to "CF", "Radio 1" to "R1", "Heart 80s" to "H80", "Kiss" to "KI", "Radio 100.7" to "R10", "(Jazz) FM" to "JF", "!!!" to "FM", "" to "FM")) assertEquals(name, face, Dial.short(name))
+    }
+
+    @Test fun theNearestOneIsUnderTheNeedle() {
+        assertEquals(1, Dial.nearest(listOf(Triple(0, 0, 100), Triple(1, 100, 100), Triple(2, 200, 100)), 160))
+        assertEquals(null, Dial.nearest(emptyList(), 160))
+    }
+
+    @Test fun theOneUnderTheNeedleIsTheBiggest() {
+        assertEquals(1f, Dial.zoom(0f, 100f), .001f); assertEquals(.7f, Dial.zoom(1000f, 100f), .001f); assertTrue(Dial.zoom(60f, 100f) in .7f..1f)
+    }
+
+    @Test fun stationsKeepTheirPlaceWhenMoreComeIn() {
+        val places = HashMap<String, Int>()
+        assertEquals(listOf("a", "b"), Dial.keepPlaces(listOf(st("a"), st("b")), places).map { it.id })
+        // a star puts it first in the list, and local ones come in between: what is on the dial stays where it is
+        assertEquals(listOf("a", "b", "c"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
+    }
+}

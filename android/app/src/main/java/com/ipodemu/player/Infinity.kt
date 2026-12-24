@@ -300,7 +300,8 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val round = (side * .15f).dp
     // (Home's picture behind the top hangs on this cover: HomeCover.kt)
-    Box(modifier.onPlaced { HomeCoverSpot.placed(it) }.lively(sparks = true).size(side.dp).coverShadow(round, 16.dp).clip(RoundedCornerShape(round))
+    // (no picture, no shadow: its tile is see-through, and the shadow's inside showed in it as a second, crooked square; 24 Dec, 4i5)
+    Box(modifier.onPlaced { HomeCoverSpot.placed(it) }.lively(sparks = true).size(side.dp).coverShadow(round, if (item.artKey == null) 0.dp else 16.dp).clip(RoundedCornerShape(round))
         .semantics { contentDescription = (if (playing) "Pause " else "Play ") + item.title }
         .coverTaps(if (playing) "Pause" else "Play", "Spin to a random one",
             onFirst = { if (!playing) scope.launch(kotlinx.coroutines.Dispatchers.Default) { try { item.first()?.let { app.player.warmStart(it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the tap fetches it as before */ } } },

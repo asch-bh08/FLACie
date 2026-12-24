@@ -289,7 +289,9 @@ window.flacie = (() => {
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
   // [livePos]: the second the last connection that gave sound had reached; [liveCame], [liveCameAt]: how much sound has come, and when more last did
   let livePos = 0, liveOf = "", liveCame = 0, liveCameAt = 0, liveJoined = false;
-  const LIVE_DEAD = 3000;
+  // Chrome hands on whole blocks of 32 kB, so new sound shows every 2.05 s at 128 kbps, and never later than that before it runs dry: 2.3 s without any is a
+  // dead line. It was 3 s, of which the last 0.7 to 0.9 were heard as silence (24 Dec, 2c9)
+  const LIVE_DEAD = 2300;
   const liveComing = () => {
     if (!isLive(audio.src)) return;
     const b = audio.buffered, end = b.length ? b.end(b.length - 1) : 0;
@@ -4128,7 +4130,7 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const panels = m.classList.contains("song-sheet"), root = panels && m.querySelector(".sm-root"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
     const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = m._at;
     const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
-    if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
+    if (panels) { m.dataset.down = down ? "1" : "0"; m.toggleAttribute("data-up", !down); }   // (a taller panel beside it never makes the menu change sides)
     const h = Math.min(full, vh - 2 * pad, root ? full : Math.max(down ? below : above, 320));
     m.style.maxHeight = h + "px";
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);

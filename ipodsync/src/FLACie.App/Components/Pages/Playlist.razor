@@ -28,16 +28,16 @@ else
     <PageTitle>@p.Name · FLACie</PageTitle>
     @* design I: the first song's cover in its own colours (flacie.npAccent), a serif title with the last word in italics, mono facts, a big Play in the accent and a tinted Shuffle.
        The colours are set on the whole page, not only the hero, so the playing row and the recommendations' buttons take them too (as Now Playing's queue does) *@
-    <Frame Title="@p.Name" Hero="true"><Actions><PageCBar ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
+    <Frame Title="@p.Name" Hero="true"><Actions><PageCBar Songs="tracks" Context="@p.Name" ContextId="@DjSwitches.KeyOf(p)" ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
     @* option C (queue 1b1, as the phone's FullPageUi): no card, the cover big, facts as one line, the phone's button set (page-c.css) *@
     var band = PageBand.Covers(tracks);
     <PageBand Arts="band" />
     <div class="pl-page page-c page-playlist" @ref="heroEl">
     <header class="pl-hero @PageBand.Of(band.Count, p.Name)">
-        @* NEW LOOK "playlist" (owner, 3 Dec: "…"): four of its albums' covers as one square when it has four, else the cover;
+        @* NEW LOOK "playlist" (owner, 3 Dec: "…"): four of its albums' covers as one square (two or three go round again, 23 Dec), else the cover;
            the old look shows the one cover (html.old-playlist hides the mosaic) *@
         @* (one from each album, as the covers across the top: songs with their own picture made one album's cover show four times, 4a5) *@
-        @{ var mosaic = band; }
+        @{ var mosaic = PageBand.Square(band); }
         @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" /> }</div> }
         <Cover ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
         @* the cover blurred behind the card, as each Devices card has its song's (after the cover, so the cover stays the first picture here) *@

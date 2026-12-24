@@ -85,12 +85,28 @@ export async function openSongs() {
   return !!chip;
 }
 export const tapAt = (x, y) => sh(`input tap ${x} ${y}`);
+/**
+ * A finger over the screen that always moves on its way. `input swipe` waits for the app to take the finger down, and once that takes longer than the swipe it lifts it at the
+ * other end without one move in between: the app sees a tap, which closed the open graph instead of turning to the next (GitHub's slow emulator, 23 Dec).
+ */
+export const drag = (x1, y1, x2, y2, steps = 6) => sh(`input motionevent DOWN ${Math.round(x1)} ${Math.round(y1)}; ` + Array.from({ length: steps }, (_, i) => `input motionevent MOVE ${Math.round(x1 + (x2 - x1) * (i + 1) / steps)} ${Math.round(y1 + (y2 - y1) * (i + 1) / steps)}; `).join('') + `input motionevent UP ${Math.round(x2)} ${Math.round(y2)}`);
 export function tapNode(n) { tapAt(n.cx, n.cy); }
 export function tapText(s, opts) { const n = find(dump(), s, opts); if (!n) return false; tapNode(n); return true; }
 export function typeText(s) {
   sh(`input text '${s.replace(/ /g, '%s')}'`);
-  // a slow emulator still types when the command is back: an address cut short is another server (22 Dec), so it is waited for
-  if (/^https?:/.test(s)) for (let i = 0; i < 12; i++) { if ((dump() || []).some((n) => (n.text || label(n) || '').includes(s))) return; sh('sleep 0.4'); }
+  // a slow emulator still types when the command is back, so an address is waited for (22 Dec); and it can lose the end for good ("http://10.0.2.2:",
+  // 23 Dec, the viz and devices walks, then "Can't reach the server"): once the field stands still, what is missing is typed after it
+  let was = null;
+  if (/^https?:/.test(s)) for (let i = 0; i < 14; i++) {
+    const rest = missing(s, (dump() ?? []).map((n) => n.text || label(n) || '')); if (rest === '') return;
+    if (rest && rest === was) { sh(`input text '${rest}'`); was = null; } else was = rest;
+    sh('sleep 0.4');
+  }
+}
+/** What is still to be typed of [s]: '' when a field has all of it, null when no field holds a beginning of it (nothing to go on from). */
+export function missing(s, fields) {
+  if (fields.some((t) => t.includes(s))) return '';
+  const part = fields.filter((t) => t.length >= 4 && s.startsWith(t)).sort((a, b) => b.length - a.length)[0]; return part ? s.slice(part.length) : null;
 }
 export const key = (k) => sh(`input keyevent ${k}`);
 export function shot(file) {

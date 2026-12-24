@@ -94,7 +94,9 @@ public sealed class AppSession(IJSRuntime js)
     }
 
     sealed record AppList(string n, string[] p);
-    sealed record AppLists(AppList[]? pl, string[]? fav);
+    sealed record AppStars(string p, int r);
+    sealed record AppPlay(string p, long w);
+    sealed record AppLists(AppList[]? pl, string[]? fav, AppStars[]? stars = null, AppPlay[]? hist = null);
 
     /// <summary>The app's playlists and favourites, so the iPods' Playlists menu lists them.</summary>
     void LoadLists()
@@ -112,6 +114,11 @@ public sealed class AppSession(IJSRuntime js)
         var fav = new System.Text.Json.Nodes.JsonArray();
         foreach (var t in (l.fav ?? []).Select(Session.FindByPath).OfType<Track>()) fav.Add(new System.Text.Json.Nodes.JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist });
         Session.Profile["favorites"] = fav;
+        // the stars and the last played songs, newest first, as the app keeps them (3t9)
+        var stars = new System.Text.Json.Nodes.JsonArray(); var hist = new System.Text.Json.Nodes.JsonArray();
+        foreach (var x in l.stars ?? []) if (Session.FindByPath(x.p) is { } t) stars.Add(new System.Text.Json.Nodes.JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["r"] = x.r, ["w"] = 0L });
+        foreach (var x in l.hist ?? []) if (Session.FindByPath(x.p) is { } t) hist.Add(new System.Text.Json.Nodes.JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["w"] = x.w });
+        Session.Profile["ratings"] = stars; Session.Profile["history"] = hist;
     }
 
     public static Track ToTrack(AppTrack x) =>
@@ -203,7 +210,7 @@ public sealed class AppOutput(IJSRuntime js) : IPlayerOutput
         }
     }
 
-    sealed record AppState(string? p, bool pl, long pos, long dur, string[]? q, int i, bool? sh = null, int? rp = null, int? qr = null);
+    sealed record AppState(string? p, bool pl, long pos, long dur, string[]? q, int i, bool? sh = null, int? rp = null, int? qr = null, string? sm = null, long? sl = null);
 
     // the app's queue as Retro last took it (its revision): when the app's changes (Play next from a notification, Autoplay adding songs, an edit in
     // the app's Up next), Retro takes it again, in the app's order. Taking it never sends a different queue back (the app keeps its own when the song
@@ -228,6 +235,26 @@ public sealed class AppOutput(IJSRuntime js) : IPlayerOutput
         if (appSh != player.Shuffle) player.ToggleShuffle();
         for (var n = 0; n < 3 && player.Repeat != appRp; n++) player.CycleRepeat();
         agreedShuffle = player.Shuffle; agreedRepeat = player.Repeat;
+    }
+
+    // the sleep timer as last agreed with the app, which is the one that stops the music (this page may sleep itself): its kind, and when it ends
+    SleepMode? agreedSleep; DateTime? agreedEnds;
+    static readonly (string Name, SleepMode Mode)[] Sleeps = [("off", SleepMode.Off), ("min", SleepMode.Minutes), ("song", SleepMode.EndOfTrack), ("album", SleepMode.EndOfAlbum)];
+
+    async Task SyncSleep(AppState s)
+    {
+        if (player is null || s.sm is not { } sm || Array.FindIndex(Sleeps, x => x.Name == sm) is not (>= 0 and var at)) return;
+        var app = Sleeps[at].Mode;
+        if (agreedSleep is { } had && (player.SleepMode != had || player.SleepEndsUtc != agreedEnds))
+        {
+            // set on an iPod: the app's timer
+            agreedSleep = player.SleepMode; agreedEnds = player.SleepEndsUtc;
+            Call("sleep", player.SleepMode == SleepMode.Minutes ? Math.Max(1, (int)Math.Round((player.SleepRemainingMs() ?? 0) / 60_000.0)).ToString(CultureInfo.InvariantCulture) : Sleeps.First(x => x.Mode == player.SleepMode).Name);
+            return;
+        }
+        // set, made longer or run out in the app: Retro follows (a second or two apart is the same timer)
+        if (app != player.SleepMode || app == SleepMode.Minutes && Math.Abs((player.SleepRemainingMs() ?? 0) - (s.sl ?? 0)) > 3000) await player.FollowSleepAsync(app, s.sl ?? 0);
+        agreedSleep = player.SleepMode; agreedEnds = player.SleepEndsUtc;
     }
 
     async Task Sync()
@@ -259,6 +286,7 @@ public sealed class AppOutput(IJSRuntime js) : IPlayerOutput
             else { adopted = false; return; }
         }
         SyncModes(s);
+        await SyncSleep(s);
         if (player.Current is null) return;
         player.OnTime(s.pos / 1000.0, s.dur / 1000.0);
         if (player.Playing != s.pl) player.OnState(s.pl);

@@ -2,6 +2,7 @@
 //   node squad/test/check.mjs            what this branch changes: on GitHub's machines (nothing runs here), waits for the answer
 //   node squad/test/check.mjs --full     every test there (web, unit, phone unit): before a deploy or a beta
 //   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
+//     --only="part of a test's name"   just those tests of the specs, while repairing one: the whole spec still has to pass before it lands
 //   node squad/test/check.mjs --walk "smoke-android.mjs" "moves-android.mjs --only 1A"   phone walks on GitHub's machines: up to 6 at once, an emulator each
 //   --replace   kill your run that is still going and start this one: only when its commit is known to be broken
 //   --no-wait   start it and come back later: the same command again picks the running one up
@@ -15,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
-const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), names = args.filter((a) => !a.startsWith('--')).map((a) => a.trim());
+const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), only = args.find((a) => a.startsWith('--only='))?.slice(7), names = args.filter((a) => !a.startsWith('--')).map((a) => a.trim());
 const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'me', run = path.join(here, '.run', account);
 const SLUG = 'asch-bh08/FLACie', AREAS = ['ipodsync', 'android', '.github/workflows'];
 const text = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
@@ -86,11 +87,13 @@ async function onEmulators() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
   if (!names.length || names.length > 6 || names.some((n) => !/^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/.test(n) || !fs.existsSync(path.join(root, 'ipodsync/tools/loadtest', n.split(' ')[0])))) throw new Refused('name 1 to 6 walks from ipodsync/tools/loadtest, for example "smoke-android.mjs --only core"', 2);
   const tree = git(['rev-parse', 'HEAD^{tree}']).out.trim(), f = path.join(run, 'walks.json'), id = createHash('sha256').update([tree, ...names].join('\n')).digest('hex').slice(0, 24);
-  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = flag('replace') ? null : old[id], r = null;
+  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = old[id], r = null;   // the same walks on the same code are never started twice, --replace or not: change something, or read that run
   if (!sha) {
     sha = git(['commit-tree', tree, '-p', 'HEAD', '-m', ['WALK', ...names].join('\n')]).out.trim();
     git(['push', '-q', '--force', 'origin', `${sha}:refs/heads/walk/${account}`]);   // earlier walks go on: nothing cancels them
     fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...old, [id]: sha }));
+    // the push starts it; looking it up first cost a question, and with none left it said "no more questions" as if nothing had started, so it was started twice (23 Dec)
+    if (flag('no-wait')) { console.log(`walking: commit ${sha.slice(0, 9)}, https://github.com/${SLUG}/actions/workflows/phone-walk.yml`); return 0; }
   }
   for (let i = 0; i < 20 && !r; i++) { r = await find(`walk/${account}`, sha, 'phone-walk.yml').catch((e) => { if (/404/.test(e.message)) return null; throw e; }); if (!r) await sleep(4000); }
   if (!r) throw new Refused('GitHub did not start the walk', 2);
@@ -116,14 +119,17 @@ async function onThisPC() {
   if (specs.length > 6) throw new Refused(`${specs.length} specs: too many for this PC. Commit and run check.mjs without --here`, 2);
   for (const s of specs) if (!/^[\w.-]+$/.test(s) || !fs.existsSync(path.join(smoke, s))) throw new Refused(`no such spec: ${s}`, 2);
   return withLock(path.join(git(['rev-parse', '--absolute-git-dir']).out.trim(), 'squad-check.lock'), async () => {
-    const stamp = path.join(smoke, '.pub-smoke', '.code-hash'), code = codeHash(), t0 = Date.now();
+    // a server left behind by an older run keeps its files open, and nothing could be built over them (23 Dec): then the second folder is used
+    const held = (d) => { try { fs.closeSync(fs.openSync(path.join(smoke, d, 'FLACie.Server.dll'), 'r+')); return false; } catch (e) { return e.code !== 'ENOENT'; } };
+    const pub = ['.pub-smoke', '.pub-smoke-2'].find((d) => !held(d)); if (!pub) throw new Refused('both build folders are held by a server that still runs', 2);
+    const stamp = path.join(smoke, pub, '.code-hash'), code = codeHash(), t0 = Date.now();
     if (!fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== code) {
-      fs.rmSync(stamp, { force: true }); const b = spawnSync('dotnet', ['publish', '../../src/FLACie.Server', '-c', 'Release', '-o', '.pub-smoke', '--nologo', '-v', 'q'], { cwd: smoke, encoding: 'utf8', windowsHide: true });
+      fs.rmSync(stamp, { force: true }); const b = spawnSync('dotnet', ['publish', '../../src/FLACie.Server', '-c', 'Release', '-o', pub, '--nologo', '-v', 'q'], { cwd: smoke, encoding: 'utf8', windowsHide: true });
       if (b.status !== 0) { console.log('FAILED to build:'); for (const l of [...new Set(b.stdout.split('\n').filter((l) => /error/.test(l)).map((l) => text(l).replace(/ \[.*$/, '')))].slice(0, 8)) console.log(`- ${l.slice(0, 260)}`); return 1; }
       fs.writeFileSync(stamp, code);
     }
-    const built = Date.now() - t0, env = { ...process.env, SMOKE_PREBUILT: '1', MOCK_PORT: String(await port()), WEB_PORT: String(await port()), PLAYWRIGHT_JSON_OUTPUT_NAME: '', FORCE_COLOR: '0' };
-    const p = spawn(process.execPath, [path.join(smoke, 'node_modules/@playwright/test/cli.js'), 'test', ...specs, '--reporter=json', '--retries=0'], { cwd: smoke, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const built = Date.now() - t0, env = { ...process.env, SMOKE_PREBUILT: '1', SMOKE_PUB: pub, MOCK_PORT: String(await port()), WEB_PORT: String(await port()), PLAYWRIGHT_JSON_OUTPUT_NAME: '', FORCE_COLOR: '0' };
+    const p = spawn(process.execPath, [path.join(smoke, 'node_modules/@playwright/test/cli.js'), 'test', ...specs, ...(only ? ['--grep', only] : []), '--reporter=json', '--retries=0'], { cwd: smoke, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = ''; p.stdout.setEncoding('utf8').on('data', (d) => out += d); p.stderr.setEncoding('utf8').on('data', (d) => err += d); await new Promise((ok) => p.on('close', ok));
     let j; try { j = JSON.parse(out.slice(out.indexOf('{'))); } catch { throw new Refused(`the tests did not start: ${text(err || out).slice(-400)}`, 2); }
     const bad = []; const walk = (s, f) => { for (const q of s.specs ?? []) if (!q.ok) bad.push(`${q.file}:${q.line} ${q.title}: ${text(q.tests[0]?.results.at(-1)?.error?.message).slice(0, 260)}`); for (const c of s.suites ?? []) walk(c, f); }; for (const s of j.suites ?? []) walk(s);

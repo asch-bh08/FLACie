@@ -1,7 +1,7 @@
 @page "/artist/{Name}"
 @attribute [Authorize]
 @inherits UserComponent
-@{ var a = Lib.Artists.FirstOrDefault(x => string.Equals(x.Name, Uri.UnescapeDataString(Name), StringComparison.OrdinalIgnoreCase)); }
+@{ var a = Lib.ArtistNamed(Uri.UnescapeDataString(Name)); }
 @if (a is null)
 {
     @if (Session.Loading) { <Skeleton Label="Loading…" /> } else { <EmptyState Glyph="songs" Line="This artist isn't in your library."><a class="btn" href="/artists">All artists</a></EmptyState> }
@@ -12,9 +12,9 @@ else
     var keys = a.Tracks.Select(t => t.AlbumKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var albums = Lib.Albums.Where(g => keys.Contains(g.Tracks[0].AlbumKey)).ToList();
     <PageTitle>@a.Name · FLACie</PageTitle>
-<Frame Title="@a.Name" Hero="true"><Actions><PageCBar ArtKey="@a.ArtKey" /></Actions></Frame>
+<Frame Title="@a.Name" Hero="true"><Actions><PageCBar Songs="a.Tracks" Context="@a.Name" ArtKey="@a.ArtKey" /></Actions></Frame>
 @* option C (queue 1b1, as the phone's FullPageUi; page-c.css) *@
-<header class="detail-head page-c page-artist" @ref="headEl">
+<header class="detail-head page-c page-artist @PageBand.Of(0, a.Name)" @ref="headEl">
         <Cover ArtKey="@(a.ArtKey)" Class="detail-cover round" />
         <div class="detail-text">
             <h1 class="k-title">@Title(a.Name)</h1>
@@ -55,7 +55,7 @@ else
     static string Facts(IReadOnlyList<Track> ts, int albums) => string.Join(" · ", new[] { $"{albums} {(albums == 1 ? "album" : "albums")}", $"{ts.Count} {(ts.Count == 1 ? "song" : "songs")}", Length(ts) }.Where(x => x.Length > 0));
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var a = Lib.Artists.FirstOrDefault(x => string.Equals(x.Name, Uri.UnescapeDataString(Name), StringComparison.OrdinalIgnoreCase));
+        var a = Lib.ArtistNamed(Uri.UnescapeDataString(Name));
         if (a is not null) await Tint(a.ArtKey);
     }
 }

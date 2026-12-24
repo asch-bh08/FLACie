@@ -5,11 +5,13 @@
 @{ var tracks = Session.Resolve(Session.Favorites); }
 @* design I: like a playlist, a hero with the first song's cover in its own colours, a serif title with the last word in italics, mono facts, a big Play and a tinted Shuffle *@
 @* the colours are set on the whole page, so the playing row takes them too (as on a playlist) *@
-<Frame Title="Liked songs" Hero="true"><Actions><PageCBar ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
+<Frame Title="Liked songs" Hero="true"><Actions><PageCBar Songs="tracks" Context="Liked songs" ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
 @* the same page as a playlist (owner, 7 Dec: "…"): the card across the top with four covers, the name, Play, the
    buttons and the four numbers, the songs under it *@
 @* the new playlist page (owner, 13 Dec, 1b7: "…"): option C, page-c.css *@
 <div class="pl-page page-c page-favourites" @ref="heroEl">
+@* the first liked song's cover behind the top of the page, going out into the page, its colour running on under the songs (23 Dec, 4e0 4e1); the heart stays the page's own cover *@
+@if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } backKey) { <div class="home-cover page-cover" aria-hidden="true"><Cover @key="backKey" ArtKey="@backKey" Full="true" Class="in" /></div> }
 <header class="pl-hero liked-hero">
     @{ var mosaic = tracks.Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(4).ToList(); }
     @* Liked songs has the heart for a cover, not other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0) *@

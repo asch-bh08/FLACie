@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "A long Play on album, playlist and artist pages, in the room that was empty",
+   "web": "1z-page-buttons and 2e4 header specs; full run 51393731937 green; the redesign of this top goes on as 4e9",
+   "phone": "walk long-play in run 51455100437: Play 226x56 dp in one row on a phone, 134 at 320 dp with text 1.3, 360 on a tablet; album, artist, playlist"
+  },
+  {
+   "name": "Shuffle, share and more keep their small faint boxes",
+   "web": "1z-page-buttons; full run 51393731937 green",
+   "phone": "walk long-play in run 51455100437: shuffle, share and more stay 48 dp and whole on every screen"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "2e4 header specs on phone and PC widths; full run 51393731937 green",
+   "phone": "walk long-play in run 51455100437: 412, 320 with text 1.3, 720 dp, a phone and a tablet on their side; a very long name too; looked at"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "before and after pictures of album, artist and playlist, phone size and PC, sent to the report",
+   "phone": null
+  }
+ ]
+}

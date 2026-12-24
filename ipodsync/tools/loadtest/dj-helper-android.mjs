@@ -127,6 +127,20 @@ async function main() {
     for (let i = 0; i < 6 && !songs; i++) { v = dump() ?? []; songs = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (!songs) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
     if (songs) { tapNode(songs); await sleep(2500); }
     v = dump() ?? []; const more = v.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800); if (more) { tapNode(more); await sleep(2000); }
+    // 4d7 (23 Dec): the menu is short, the rest is behind More for this song, and the phone's Back goes one step, not all the way out
+    const opened = async () => { const w = texts(); return { w, has: (re) => w.some((y) => re.test(y)) }; };
+    let m = await opened(); step('4-song-menu');
+    check('4d7: the short menu has its seven rows and More', [/^Play next$/, /^Add to queue$/, /^Liked?$/, /^Add to playlist$/, /^Go to artist$/, /^Go to album$/, /^Share$/, /^More for this song$/].every((re) => m.has(re)), m.w.slice(0, 20).join(' | '));
+    check('4d7: the rarer ones are not in it', !m.has(/^Song info$|^Make a version|^Not for me/));
+    check('4d7: More opens', await tapWord(/^More for this song$/)); await sleep(1500); m = await opened(); step('4-song-menu-more');
+    check('4d7: the rest is there', [/^Start a radio/, /^Rate$/, /^Not for me$/, /^Song info$/].every((re) => m.has(re)), m.w.slice(0, 24).join(' | '));
+    { const s4 = (dump() ?? []).find((y) => y.desc === '4 stars'); check('4d7: the stars are in the row', !!s4); if (s4) { tapNode(s4); await sleep(700); } }
+    check('4d7: Song info opens', await tapWord(/^Song info$/)); await sleep(1500); step('4-song-menu-info'); m = await opened(); check('4d7: Song info has the values, not only their names', m.has(/^Length$/) && m.has(/^\d+:\d\d$/), m.w.slice(0, 14).join(' | '));
+    key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | '));
+    key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back again returns to the short menu', m.has(/^More for this song$/) && m.has(/^Play next$/), m.w.slice(0, 12).join(' | '));
+    await tapWord(/^More for this song$/); await sleep(1500);
+    // Fix the match looks something up first: Back while it does, or after, is still one step (23 Dec)
+    if (m && await tapWord(/^Fix the match$/)) { await sleep(2500); step('4-song-menu-match'); key('KEYCODE_BACK'); await sleep(1500); m = await opened(); check('4d7: Back from Fix the match returns to More', m.has(/^Start a radio/), m.w.slice(0, 12).join(' | ')); }
     let mk = null;
     for (let i = 0; i < 5 && !mk; i++) { v = dump() ?? []; mk = v.find((x) => /^Make a version/.test(label(x))); if (!mk) { sh('input swipe 540 1900 540 900 400'); await sleep(900); } }
     check('1o9: a song\'s menu has Make a version', !!mk);
@@ -143,6 +157,12 @@ async function main() {
     check('3z5: the DJ says it, More is lit', !!lit && u2.some((y) => /^Lyrics timing is in Now Playing's More/.test(label(y))), u2.map(label).filter(Boolean).slice(0, 20).join(' | '));
     if (lit) { tapAt(lit.cx, lit.cy); await sleep(2000); } step('6-lyrics-timing-more');
     check('3z5: the menu has Lyrics timing, nothing over it', texts().includes('Lyrics timing') && away(), texts().slice(0, 25).join(' | ')); }
+  // the shortest screens have no row of buttons: More is beside the heart, and it is lit there (FLACie closed while the size changes: GitHub's emulator stops otherwise)
+  const usual = () => { sh('wm size reset; wm density reset', { quiet: true }); }; process.on('exit', usual);
+  sh(`am force-stop ${PKG}`); sh('wm size 720x1000'); sh('wm density 320'); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000);
+  { check('3z5: 360 x 500 dp, asked where the lyrics timing is', await ask('where is the lyrics timing'), texts().slice(0, 20).join(' | ')); await sleep(4000); step('7-short');
+    const v = dump() ?? [], lit = v.find((y) => label(y) === 'Shown here: More: Lyrics timing'), more = v.find((y) => label(y) === 'More options'); check('3z5: 360 x 500 dp, More beside the heart is lit', !!lit && !!more && Math.abs(lit.cx - more.cx) < 12 && Math.abs(lit.cy - more.cy) < 12, v.map(label).filter(Boolean).slice(0, 25).join(' | ')); }
+  sh(`am force-stop ${PKG}`); usual();
   const failed = results.filter((x) => !x).length; console.log(`dj-helper: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);
 }

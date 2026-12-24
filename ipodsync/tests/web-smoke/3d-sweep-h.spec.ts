@@ -86,7 +86,7 @@ test('S11: left during the song over an ad break, Carry on on Home is the statio
   await expect(mid.locator('.htri-title')).toContainText('Lab Break UK');
   await expect(mid.locator('.htri-title')).not.toContainText(song);
   await mid.screenshot({ path: SHOTS + '/s11-carry-on-station.png' });
-  await mid.locator('.htri-acts button', { hasText: 'Play' }).first().click();
+  await page.locator('.htri-acts > .primary:visible').click();
   await expect(page.locator('.player .bar-live').first()).toBeVisible({ timeout: 20_000 });
 });
 
@@ -121,9 +121,11 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     test.setTimeout(150_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
+    // the cover grows in when it changes, and a station's comes a moment after its name: measured by its place in the page, not as drawn mid-way (51 of 52 px)
     const measure = () => page.evaluate(() => {
       const bar = document.querySelector('.player .bar')!.getBoundingClientRect();
-      const cover = document.querySelector('.player .bar-song .cover, .player .bar-song img, .player .bar-song [class*=cover]')?.getBoundingClientRect();
+      const el = document.querySelector<HTMLElement>('.player .bar-song .cover, .player .bar-song img, .player .bar-song [class*=cover]');
+      const cover = el && { width: el.offsetWidth, height: el.offsetHeight };
       const b = document.querySelector('.player .bar-text b') as HTMLElement; const lh = parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.3;
       const small = document.querySelector('.player .bar-text small') as HTMLElement; const slh = parseFloat(getComputedStyle(small).lineHeight) || parseFloat(getComputedStyle(small).fontSize) * 1.3;
       return { h: Math.round(bar.height), cw: Math.round(cover?.width ?? 0), ch: Math.round(cover?.height ?? 0), bLines: Math.round(b.getBoundingClientRect().height / lh), sLines: Math.round(small.getBoundingClientRect().height / slh),

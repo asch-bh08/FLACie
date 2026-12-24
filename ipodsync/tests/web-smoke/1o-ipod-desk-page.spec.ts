@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { toRow } from './ipod-helpers';
 
 // The iPod desk on the real /ipod page (Look › Desk), against the mock Jellyfin: the emulator lying on the desk still works exactly as on the stage,
 // the journal, the CDs and the note follow the song, every iPod family fits its place, and the desk holds still when motion is reduced.
@@ -23,9 +24,20 @@ const consoleErrors = (page: Page) => { const e: string[] = []; page.on('console
 /** Starts playing from the iPod: the last main-menu row is "Shuffle Songs" on the click-wheel iPods. */
 async function shuffle(page: Page) {
   await page.getByTestId('ipod-keys').focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  await toRow(page, 'Shuffle Songs');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
+}
+/** On to a song whose file and album are known. The test library holds back the facts of one song on purpose (s1, "Velvet 1") and has two with no tags;
+ *  Shuffle now and then starts on one, and then the card and the preamp rightly say less (both seen on GitHub, 23 Dec). */
+async function knownSong(page: Page) {
+  const card = page.getByTestId('desk-np'), title = card.locator('[data-np=title]');
+  for (let i = 0; i < 6; i++) {
+    const facts = await expect(card.locator('[data-np=format]')).toHaveText(/\d+\s*kbps/i, { timeout: 2_500 }).then(() => true, () => false);
+    if (facts && (await card.locator('[data-np=album]').textContent())?.trim()) return;
+    const was = await title.textContent(); await page.getByTestId('ipod-keys').focus(); await page.keyboard.press('ArrowRight');
+    await expect(title).not.toHaveText(was!, { timeout: 10_000 });
+  }
 }
 async function dragWheel(page: Page, degrees: number) {
   const b = (await page.getByTestId('ipod-wheel').boundingBox())!;
@@ -171,6 +183,7 @@ test.describe.serial('desk look on /ipod', () => {
     const card = page.getByTestId('desk-np');
     await expect(card).toContainText(/nothing playing/i);
     await shuffle(page);
+    await knownSong(page);
     await page.getByTestId('desk-open-cd').click();   // (paused, so the song stays put)
     await expect(card.locator('[data-np=title]')).toHaveText((await page.getByTestId('ipod-np-title').textContent())!.trim());
     await expect(card.locator('[data-np=album]')).toContainText((await page.locator('.lnp-album').textContent())!.trim());
@@ -244,6 +257,7 @@ test.describe.serial('desk look on /ipod', () => {
     await signIn(page); await page.setViewportSize({ width: 1600, height: 900 });
     await openDesk(page, { model: 'classic6', look: 2 });
     await shuffle(page);
+    await knownSong(page);
     await page.getByTestId('desk-open-cd').click();   // (paused, so the song and its facts stay put)
     const amp = page.getByTestId('desk-preamp');
     await expect(amp).toHaveAttribute('data-meter-mode', 'vu');
@@ -294,6 +308,11 @@ test.describe.serial('desk look on /ipod', () => {
     await page.waitForTimeout(1200);
     expect(await page.evaluate(() => (window as any).flacie.vizSource())).toBe('playback');
     expect(await page.evaluate(() => !!(window as any).flacie.vizFrame())).toBe(true);
+    // a hi-res song after it (4d8): its rate is above the graph's, and the meters still read the music, not a second copy opened for the higher rate.
+    // Behind this test's chance failures: Shuffle now and then went on to one of the 96 or 192 kHz lab songs
+    await page.evaluate(() => (window as any).flacie.toneRate(192000));
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => { (window as any).flacie.vizFrame(); return (window as any).flacie.vizSource(); })).toBe('playback');
     await page.evaluate(() => (window as any).flacie.eq([0, 0, 0, 0, 0]));
   });
 

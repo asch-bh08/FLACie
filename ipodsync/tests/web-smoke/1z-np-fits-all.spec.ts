@@ -102,6 +102,9 @@ for (const [name, w, h, dpr] of sizes) {
 
       // the player bar along the bottom of every page (its thin progress line along the edge has a taller invisible strip to grab, which may reach
       // over the buttons by a hair)
+      // (measured once it stands: on a busy machine it was still springing in after the second above, its edge line a hair wider than the window)
+      const place = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.player, .player .bar, .bar-progress')].map((e) => e.getBoundingClientRect())));
+      let stood = ''; await expect.poll(async () => { const now = await place(), same = now === stood; stood = now; return same; }, { intervals: [250], timeout: 10_000 }).toBe(true);
       const bar = await check(page, ['.player button', '.player input', '.player a'], 0, [['.bar-progress', '*']]);
       problems.push(...bar.problems.map((p) => 'bar: ' + p));
       expect(bar.n, 'the bar has its buttons').toBeGreaterThan(2);

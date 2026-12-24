@@ -13,9 +13,13 @@ public static class LiveFeed
     /// <summary>Stations send a piece every 0.4 to 1.6 s; the listener has at least 5 s banked.</summary>
     public static readonly TimeSpan Silence = TimeSpan.FromSeconds(2.6);
 
+    /// <summary>A station hands over its last ten seconds or so. Away for longer than this, the place it stopped at is not in them any more: it is looked for only
+    /// briefly, not for the second and a half a first listener waits, all of it silence as the bank of sound ran out long before (24 Dec, 2c9).</summary>
+    public static readonly TimeSpan Beyond = TimeSpan.FromSeconds(15);
+
     /// <summary>Takes [first] into [tape] until [ct] ends it or the station can't be had again for a minute. [again] asks the station once more.</summary>
     public static async Task RunAsync(LiveTape tape, IcyStream.Opened first, Func<CancellationToken, Task<IcyStream.Opened?>> again, Action<string, string> onTitle, Action<string>? log, CancellationToken ct,
-        TimeSpan? silence = null)
+        TimeSpan? silence = null, TimeSpan? beyond = null)
     {
         tape.OnName = t => onTitle(t, "");
         var ogg = tape.ContentType.Contains("ogg", StringComparison.OrdinalIgnoreCase); var over = false;
@@ -34,6 +38,7 @@ public static class LiveFeed
             using (now.Owner)
             {
                 IcyMetaReader? body = null; List<(long At, string Meta)>? early = lost is null ? null : []; var held = new MemoryStream(); DateTime? since = null;
+                var (longest, quiet) = (LiveEdge.Longest, LiveEdge.Quiet);
                 body = new IcyMetaReader(now.Body, now.MetaInt, t => onTitle(t, body!.LastUrl), m => { if (early is not null) early.Add((body!.AudioBytes, m)); else tape.Say(m); });
                 try
                 {
@@ -42,8 +47,8 @@ public static class LiveFeed
                         var read = body.ReadAsync(buf, ct).AsTask();
                         // while the old stretch comes in, a short pause says it is all here, or the time a first listener waits for it: a station that
                         // sends its pieces close together never pauses, and the sound stayed away for 15 s with 10 in hand (22 Dec, 2c9)
-                        var left = since is { } s0 ? s0 + LiveEdge.Longest - DateTime.UtcNow : TimeSpan.Zero;
-                        if (await Task.WhenAny(read, Task.Delay(early is null || held.Length == 0 ? limit : left < TimeSpan.Zero ? TimeSpan.Zero : left < LiveEdge.Quiet ? left : LiveEdge.Quiet, ct)) != read)
+                        var left = since is { } s0 ? s0 + longest - DateTime.UtcNow : TimeSpan.Zero;
+                        if (await Task.WhenAny(read, Task.Delay(early is null || held.Length == 0 ? limit : left < TimeSpan.Zero ? TimeSpan.Zero : left < quiet ? left : quiet, ct)) != read)
                         {
                             _ = read.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
                             ct.ThrowIfCancellationRequested();
@@ -55,7 +60,8 @@ public static class LiveFeed
                         var n = await read;
                         if (n <= 0) break;
                         if (early is null) { tape.Add(buf.AsSpan(0, n)); continue; }
-                        held.Write(buf, 0, n); since ??= DateTime.UtcNow;
+                        held.Write(buf, 0, n);
+                        if (since is null) { since = DateTime.UtcNow; if (since - lost + limit > (beyond ?? Beyond)) (longest, quiet) = (TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(200)); }
                         // the very place is in it already: on from there at once
                         if (held.Length > 25 * tape.PerSec || tape.Follows(held.ToArray()) is not null) { Join(held, early); early = null; if (over) return; }
                     }

@@ -13,6 +13,10 @@ object LyricsTiming {
     /** Timed (a moving highlight) only when the song follows them: FLACie Web heard it and found hardly a line in time = plain words (3k3 / 3k6). */
     fun showTimed(synced: Boolean, serverSaysWrong: Boolean): Boolean = synced && !serverSaysWrong
 
+    /** Whether these words have times that can be moved by hand: not plain ones, and not lines the song was heard not to follow (they show as plain words, and
+     *  the web's menu has no "Lyrics timing" for them either; 23 Dec, 3z5). */
+    fun movable(l: Lyrics?, x: LyricsProvider.ServerTiming?): Boolean = l?.synced == true && (x?.lines != null || showTimed(true, x?.wrong == true))
+
     /** One press of "Lyrics early" / "Lyrics late". */
     const val NUDGE_STEP_MS = 100L
     /** The furthest a nudge goes either way. */

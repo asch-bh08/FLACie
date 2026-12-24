@@ -65,13 +65,13 @@ fun PlexSetupScreen() {
             KitTxt("Server URL (e.g. http://your-server:32400)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 url, { url = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             KitTxt("Plex token (Settings > … in a Plex web session's network tab, or plex.tv/claim)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 token, { token = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             GlossPill(if (lib.plexConnecting) "Connecting…" else "Connect", {

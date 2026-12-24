@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// The header of a playlist, an album and an artist (3j9, mockup A, 22 Dec): a small cover beside the name, facts on one line, one row of icon buttons
-// with Play at the right end on a phone, then straight into the songs. A playlist's cover is four of its albums', an artist's a circle.
+// The header of a playlist, an album and an artist (4e9, mockup A, 23 Dec): the cover, which is Play, beside it the name, facts and three icons, then
+// straight into the songs. A playlist's cover is four of its albums', an artist's a circle.
 test.use({ locale: 'en-GB' });
 
 async function signIn(page: Page) {
@@ -22,7 +22,7 @@ async function live(page: Page, url: string) {
 }
 
 for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['PC', 1440, 900]] as const) {
-  test(`the header: small cover beside the name, one row of buttons, then the songs (${name})`, async ({ page }) => {
+  test(`the header: the cover beside the name, three icons under it, then the songs (${name})`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -52,20 +52,22 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
     const check = async (head: string, art: string, firstRow: string) => {
       const a = await box(`${head} ${art}`), t = await box(`${head} h1`), play = await box(`${head} .pb-play`), more = await box(`${head} .pb-more > button`), list = await box(firstRow);
-      const side = w >= 1100 ? 192 : w > 760 ? 176 : w > 340 ? 112 : 96;
+      const side = w >= 1100 ? 192 : w > 760 ? 176 : w > 340 ? 150 : 120;
       expect(Math.abs(a.width - side)).toBeLessThanOrEqual(1); expect(Math.abs(a.height - side)).toBeLessThanOrEqual(1);
       expect(t.x).toBeGreaterThanOrEqual(a.x + a.width + 8);
       // a wide window's big name, its lines and the big Play are a little taller than the cover and stand on its middle (4a4)
-      const over = across ? 9 : 1;
-      expect(t.y).toBeGreaterThanOrEqual(a.y - over); expect(t.y + t.height).toBeLessThanOrEqual(a.y + a.height + 1);
-      if (w < 760) { expect(play.y).toBeGreaterThanOrEqual(a.y + a.height); expect(play.x).toBeGreaterThan(more.x + more.width); expect(play.x + play.width).toBeGreaterThan(w - 24); }
-      else { expect(play.x).toBeGreaterThan(a.x + a.width); expect(play.x).toBeLessThan(more.x); expect(play.y + play.height).toBeLessThanOrEqual(a.y + a.height + over); }
-      expect(Math.abs(play.y + play.height / 2 - more.y - more.height / 2)).toBeLessThanOrEqual(1);   // one row
+      // (on the narrowest phone a two-line name, its lines and the icons are taller than the cover, and stand on its middle too)
+      const over = across ? 9 : w <= 340 ? 28 : 1;
+      expect(t.y).toBeGreaterThanOrEqual(a.y - over); expect(t.y + t.height).toBeLessThanOrEqual(more.y + 1);
+      // Play is round and sticks 8 px out of the cover's corner; the icons are beside the cover, under the name
+      expect(Math.abs(play.width - play.height)).toBeLessThanOrEqual(1); expect(play.width).toBeGreaterThanOrEqual(w <= 340 ? 52 : 60);
+      expect(Math.abs(play.x + play.width - a.x - a.width - 8)).toBeLessThanOrEqual(1); expect(Math.abs(play.y + play.height - a.y - a.height - 8)).toBeLessThanOrEqual(1);
+      expect(more.x).toBeGreaterThan(t.x); expect(more.y).toBeGreaterThanOrEqual(t.y + t.height); expect(more.y + more.height).toBeLessThanOrEqual(a.y + a.height + over);
       expect(list.y).toBeLessThan(w < 760 ? 300 : w >= 1100 ? 326 : 310);   // the first song on the top third of a phone; a wide PC window's cover is 16 px bigger (4d3)
       await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     };
-    if (!across) await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
+    await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
     await expect(page.locator(across ? '.pg-band .cover' : '.pl-hero .pl-mosaic .cover')).toHaveCount(4);
     // More opens inside the window
     await hero.locator('.pb-more > button').click();

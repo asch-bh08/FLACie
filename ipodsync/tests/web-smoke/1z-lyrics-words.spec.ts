@@ -55,9 +55,9 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
       expect(told.words).toHaveLength(lines.length); expect(told.words[2].t).toBe(1200); expect(told.words[2].w.slice(0, 3)).toEqual([1200, 1280, 1280]);
     }
     const words = lines[2].trim().split(/\s+/).length;
-    const at = async (s: number) => {
+    const at = async (s: number, stands = /cur/) => {
       await page.evaluate((s) => { (window as any).heard.currentTime = s; }, s);
-      await expect(page.locator('#lyrics li').nth(2)).toHaveClass(/cur/);
+      await expect(page.locator('#lyrics li').nth(2)).toHaveClass(stands);
       await page.waitForTimeout(400);   // (four looks a second while paused)
       return page.locator('#lyrics li').nth(2).locator('.lw').evaluateAll((l) => l.map((w) => parseFloat(getComputedStyle(w).backgroundPositionX)));
     };
@@ -66,7 +66,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     expect(half).toHaveLength(words);
     expect(half[0]).toBe(0); expect(half.at(-1)).toBe(100); expect([...half].sort((a, b) => a - b)).toEqual(half);
     await page.screenshot({ path: `test-results/shots/lyrics-words-${size.width}.png` });
-    expect((await at(1.2 + 0.41)).every((x) => x === 0)).toBe(true);
+    // (its last word ends at 1.6 s and the next line is lit from then on: this waited for the line to be the lit one, true only until the page's next look, 24 Dec)
+    expect((await at(1.2 + 0.41, /past/)).every((x) => x === 0)).toBe(true);
     // the line above is full, the one to come empty, neither blurred
     const pos = (n: number) => page.locator('#lyrics li').nth(n).locator('.lw').first().evaluate((w) => parseFloat(getComputedStyle(w).backgroundPositionX));
     expect(await pos(1)).toBe(0); expect(await pos(3)).toBe(100);

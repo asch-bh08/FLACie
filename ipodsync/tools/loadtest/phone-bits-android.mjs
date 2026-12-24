@@ -18,7 +18,7 @@ requireEmulator(); await requireMock(MOCK);
 const anim = (v) => { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} ${v}`, { quiet: true }); };
 anim(1); process.on('exit', () => { try { anim(0); if (process.argv.join(' ').includes('menu')) sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); } catch { } });
 
-// --parts profile,search,device,cover: only these
+// --parts profile,search,device,cover: only these; 'new' by itself or first: it wants an account that has played nothing
 const PKG = 'app.flacie';
 const PARTS = arg('parts', 'profile,search,device,cover').split(',');
 let bad = 0;
@@ -39,6 +39,12 @@ try {
   if (flag('density')) sh(`wm density ${Number(flag('density'))}`); if (flag('font')) sh(`settings put system font_scale ${Number(flag('font'))}`);
   await signIn(`http://10.0.2.2:${PORT}`);
   await tab('Home'); const got = find(dump(), 'Got it'); if (got) { tapNode(got); await sleep(700); }
+
+  // 3r4: an account with no playlists that has played nothing still has the big cover on Home, one tap from playing
+  if (PARTS.includes('new')) {
+    const big = await waitUi((n) => n.some((x) => /^Play /.test(x.desc || '') && x.w > 200), 20000, 2000);
+    check('3r4 a new account has the big cover', !!big); S('new-home');
+  }
 
   // 4a2: one row of shortcuts in the profile menu, whole on the smallest phone with big text too, and each opens its own page
   if (PARTS.includes('menu')) {
@@ -97,6 +103,17 @@ try {
   check('3t5 the search key hides the keyboard', !keyboard());
   check('3t5 the results stay', has(dump(), 'Song 12'));
   S('search-entered');
+  // the same from the box at the top of Home
+  await tab('Home'); const home = dump()?.find((n) => label(n) === 'Search' && n.cy < 500);
+  if (!home) check('3t5 Home has its search box', false);
+  else {
+    tapNode(home); await sleep(1200); typeText('song'); await sleep(900); typeText(' 12'); await sleep(2500); S('home-search-typing');
+    check('3t5 Home: the top result shows above the keyboard', keyboard() && (dump() ?? []).some((n) => /Song 12\b/.test(label(n)) && !/EditText/.test(n.cls) && n.cy > 200 && n.cy < 1400));
+    key('KEYCODE_ENTER'); await sleep(1500);
+    check('3t5 Home: the search key hides the keyboard', !keyboard());
+    check('3t5 Home: and the results stay', has(dump(), 'Song 12')); S('home-search-entered');
+    key('KEYCODE_BACK'); await sleep(1500);
+  }
   }
 
   // 3t7: a film on another device is not music; a song there is
@@ -119,8 +136,13 @@ try {
   tapNode(songs); await sleep(1500);
   const rows = await waitUi((n) => find(n, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(rows, /^Song \d+$/, { minY: 500 })); await sleep(2500);
   const bar = await waitUi((n) => find(n, /^Song \d+$/, { minY: 1930 }), 15000, 1000); tapNode(find(bar, /^Song \d+$/, { minY: 1930 })); await sleep(2000); S('np');
-  for (const p of ['Visuals', 'Info']) {
-    const pill = dump()?.find((n) => new RegExp(`^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n)));
+  // 3t2: the quality's chip is on a line of its own under the artist, and no source word is beside them
+  { const n = dump() ?? [], chip = n.find((x) => /kHz|kbps|^(Hi-Res|FLAC|MP3|AAC|ALAC|OPUS)\b/i.test(label(x)));
+    const beside = chip ? n.filter((x) => x !== chip && label(x) && Math.abs(x.cy - chip.cy) < 25 && !/kHz|kbps|Streaming|liked songs/i.test(label(x))) : [];
+    check('3t2 the quality has its own line', !!chip && beside.length === 0, chip ? beside.map(label).join(' | ') : 'no quality chip');
+    check('3t2 no source word on Now Playing', !n.some((x) => /^(Jellyfin|SoundCloud)$/i.test(label(x)))); }
+  for (const p of ['Visuals', 'Info', 'Lyrics']) {
+    const pill = dump()?.find((n) => new RegExp(p === 'Lyrics' ? '^Lyrics$' : `^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n)));
     if (!pill) { check(`3t4 ${p} page`, false, `no button: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 40).join(' | ')}`); continue; }
     tapNode(pill); await sleep(1800); S(`np-${p.toLowerCase()}`);
     const back = find(dump(), 'Back to the cover'); if (!back) { check(`3t4 ${p}: the small cover is a button`, false); continue; }
@@ -149,14 +171,16 @@ try {
     const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').filter((l) => /input_interaction/.test(l))[0] ?? '')?.[1] ?? NaN) * 1000;
     const timed = async (name, btn, open) => {
       const first = [], still = []; let missed = 0, unclocked = 0;
+      // (the screen sometimes can't be read while it still moves: read again. One of eight openings counted as missed that way, though all seven had their frames, 23 Dec)
+      const look = async (which) => { let u = []; for (let k = 0; k < 3; k++) { u = dump() ?? []; if (open(u)) return; await sleep(700); } missed++; console.log(`  ${name}, ${which}: not open; on screen: ${u.map(label).filter(Boolean).slice(0, 10).join(' | ') || 'nothing readable'}`); };
       // Android notes a touch in its events log only when it lands in another window than the last one did: open and close it once first, so that the
       // last touch was the menu's own each time (23 Dec: the first of the seven had no clock and was counted as a menu that did not open)
-      { const b = btn(); if (b) { tapAt(b.cx, b.cy); await sleep(1300); if (!open(dump() ?? [])) missed++; key('KEYCODE_BACK'); await sleep(900); } }
+      { const b = btn(); if (b) { tapAt(b.cx, b.cy); await sleep(1300); await look('the first, not timed'); key('KEYCODE_BACK'); await sleep(900); } }
       for (let i = 0; i < 7; i++) {
         const b = btn(); if (!b) { missed++; await sleep(800); continue; }
         await sleep(600); sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapAt(b.cx, b.cy); await sleep(1300);
         const t = touched(), f = frames().filter((x) => x > t && x < t + 1200); if (f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } else unclocked++;
-        if (!open(dump() ?? [])) missed++;
+        await look(`time ${i + 1}`);
         if (i === 6) S(`opens-${name.replace(/\W+/g, '-')}`);
         key('KEYCODE_BACK'); await sleep(900);
       }

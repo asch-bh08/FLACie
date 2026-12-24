@@ -364,10 +364,12 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
     var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Box(modifier.onGloballyPositioned { top = it.positionInRoot().y }) {
         val h = with(androidx.compose.ui.platform.LocalDensity.current) { (pick.foot - top).toDp() }
+        // (with the breathing cover they begin under the name as the others do: their cover was bigger and stood behind the album's line at the top, 23 Dec, 4d6)
+        val under = VizCover.top(mode, VizCover.on(LocalApp.current.prefs)).dp
         if (h > 80.dp) Box(Modifier.fillMaxWidth().height(h).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .72f) / .28f).coerceIn(0f, 1f) }
             // the graphs with numbers get room at both sides so none is cut by the screen's edge (owner, 18 Dec, 2h5: Loudness "…"); Dust and Aura are pictures and stay edge to edge
-            .padding(top = if (mode == "dust" || mode == "aura") 0.dp else 120.dp)
-            .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { CoveredGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
+            .padding(top = under)
+            .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { CoveredGraph(mode, analysis, playing, h - under, accent, tone, ground) }
     }
 }
 

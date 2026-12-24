@@ -33,7 +33,8 @@ if (EVERY) for (let dp = 320; dp <= 900; dp += 30) CONFIGS.push([`${dp}dp`, `${M
 const problems = [];
 const say = (cfg, screen, kind, what) => { const l = `fit-android: ${cfg} ${screen}: ${kind}: ${what}`; if (!problems.includes(l)) { problems.push(l); console.log(l); } };
 const reset = () => { sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); sh('settings put system font_scale 1.0', { quiet: true }); };
-const finish = (code) => { try { reset(); } catch { } console.log(`fit-android: ${problems.length} problems (${Math.round((Date.now() - t0) / 1000)} s)`); process.exit(code); };
+// (FAIL and PASS are what GitHub's run page shows of a walk; without them it said only that something was wrong)
+const finish = (code) => { try { reset(); } catch { } for (const l of problems.slice(0, 12)) console.log('FAIL ' + l); if (!problems.length) console.log('PASS every screen fits'); console.log(`fit-android: ${problems.length} problems (${Math.round((Date.now() - t0) / 1000)} s)`); process.exit(code); };
 process.on('uncaughtException', (e) => { console.log('fit-android: broke: ' + (e?.message || e)); problems.push('broke'); finish(1); });
 process.on('SIGINT', () => finish(130));
 

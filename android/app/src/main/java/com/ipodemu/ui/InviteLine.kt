@@ -9,6 +9,7 @@ import com.ipodemu.App
 import com.ipodemu.R
 import com.ipodemu.library.FlacieWebClient
 import com.ipodemu.library.Invite
+import com.ipodemu.library.InvitePace
 import com.ipodemu.library.InviteSeen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,28 +35,38 @@ class InviteLine(private val app: App) {
     @Volatile private var last: List<Invite> = emptyList()
     fun byId(id: String?): Invite? = last.firstOrNull { it.id == id }
 
+    private val opened = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    /** The request the server is holding, when it was made in the pocket (held long). */
+    @Volatile private var held: java.net.HttpURLConnection? = null
+    /** The app came on the screen, or the phone is on another network: a wait after a failure is over at once, and a line held for the pocket (or lost on the way) is made anew. */
+    fun front() { opened.trySend(Unit); val c = held ?: return; held = null; scope.launch { try { c.disconnect() } catch (_: Exception) {} } }
+
+    // from Wi-Fi to mobile the held request dies without a word: it was noticed only when its time was up
+    private var net: com.ipodemu.playback.NetworkWatch? = null
+
     fun start() {
         if (job?.isActive == true) return
+        if (net == null) net = com.ipodemu.playback.NetworkWatch(app, onUp = { front() })
         job = scope.launch {
+            var failed = 0
             while (isActive) {
                 try {
                     // not signed in yet, or FLACie Web's address not known yet (it comes with the account): looked at again soon
                     if (!app.prefs.signedIn) { delay(5_000); continue }
                     val web = FlacieWebClient(app.prefs)
                     if (!web.available) { delay(5_000); continue }
-                    val list = web.waitInvites(seen.seen); last = list
+                    val list = onScreen().let { on -> web.waitInvites(seen.seen, InvitePace.hold(on)) { c -> held = if (on) null else c } }; held = null; last = list; failed = 0
                     withContext(Dispatchers.Main) { waiting = list.size }
                     seen.news(list, startedAt)?.let { inv -> withContext(Dispatchers.Main) { app.ui.invite = inv; notify(inv) } }
                     if (list.isEmpty()) withContext(Dispatchers.Main) { app.ui.invite = null }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: FlacieWebClient.NoWait) { delay(60_000) }
-                catch (_: Exception) { delay(5_000) }
+                catch (_: Exception) { kotlinx.coroutines.withTimeoutOrNull(InvitePace.retryMs(++failed, onScreen())) { opened.receive() } }
             }
         }
     }
 
-    private fun onScreen() = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }.importance ==
-        android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    private fun onScreen() = com.ipodemu.library.appOnScreen()
 
     private fun notify(inv: Invite) {
         val nm = app.getSystemService(NotificationManager::class.java)

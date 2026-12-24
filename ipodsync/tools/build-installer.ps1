@@ -26,7 +26,7 @@ if (Test-Path $publish) { Remove-Item -Recurse -Force $publish }
     -p:WindowsAppSDKSelfContained=true -p:SelfContained=true -p:DebugType=none -p:DebugSymbols=false -o $publish
 if ($LASTEXITCODE -ne 0) { throw "Windows publish failed" }
 # the FLACie music player (the FLACie Web server) goes beside the app; see FlacieHost.cs
-& dotnet publish (Join-Path $repo "src\FLACie.Server\FLACie.Server.csproj") -c Release -r win-x64 --self-contained -p:DebugType=none -p:DebugSymbols=false -o (Join-Path $publish "flacie-web")
+& dotnet publish (Join-Path $repo "src\FLACie.Server\FLACie.Server.csproj") -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:DebugType=none -p:DebugSymbols=false -o (Join-Path $publish "flacie-web")
 if ($LASTEXITCODE -ne 0) { throw "FLACie player publish failed" }
 
 # no debug symbols / build-path leftovers in the shipped tree

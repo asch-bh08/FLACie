@@ -28,6 +28,35 @@ public class LiveTapeTests
         Assert.Contains(said, x => x.Item1.Contains("B - Two") && x.Item2 < 1);
     }
 
+    // 2c9 (23 Dec): the listener's line dropped and is back; the station went on being taken in
+    [Theory]
+    [InlineData(94, 94)]   // on from the very second the sound stopped
+    [InlineData(60, 90)]   // away for longer: the last ten seconds, not half a minute behind
+    [InlineData(100, 99)]   // heard to the end, as while the station itself is silent: nothing but what comes next
+    [InlineData(500, 99)]
+    public async Task A_dropped_line_goes_on_from_where_the_sound_stopped(double heard, int first)
+    {
+        var t = Station(100, (0, "A - One"), (70, "B - Two")); var said = new List<(string, double)>();
+        using var r = t.Rejoin((m, s) => said.Add((m, s)), heard)!;
+        t.Add(Second(100)); var got = new MemoryStream(); var buf = new byte[4170];
+        while (got.Length < (long)(101 * PerSec) - (long)(r.Began * PerSec)) got.Write(buf, 0, await r.ReadAsync(buf));
+        var b = got.ToArray(); Assert.InRange(SecondOf(b), first - 2, first); Assert.Equal(100, SecondOf(b[^4170..]));
+        // what is on air is still known, and that it began in second 70: its lyrics go on where they were
+        var on = new LiveTimeline(); foreach (var (m, s) in said) on.Add(m, s);
+        Assert.Equal("B - Two", on.Heard(0)!.Raw); Assert.Equal(70 - r.Began, on.Heard(0)!.Start!.Value, 1);
+    }
+    [Fact]
+    public void The_place_is_counted_in_the_connection_that_was_heard_not_in_the_newest()
+    {
+        // heard 40 s of the first; the second and third were tried while the line was held and arrive together
+        var t = Station(60, (0, "A - One")); t.Given("a", 12);
+        Assert.Equal(52, t.HeardAt("a", 40)); using var second = t.Rejoin((_, _) => { }, t.HeardAt("a", 40)!.Value)!; t.Given("b", second.Began);
+        using var third = t.Rejoin((_, _) => { }, t.HeardAt("a", 40)!.Value)!;
+        Assert.InRange(third.Began, 50, 52); Assert.Null(t.HeardAt("another recording's", 40));
+    }
+    [Fact]
+    public void A_recording_that_has_ended_is_not_come_back_to() { var t = Station(20, (0, "A - One")); t.Finish(); Assert.Null(t.Rejoin((_, _) => { }, 15)); }
+
     [Fact]
     public void Adverts_still_on_are_not_the_end_of_the_break()
     {

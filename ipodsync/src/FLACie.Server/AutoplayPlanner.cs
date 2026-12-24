@@ -19,6 +19,9 @@ public sealed class AutoplayPlanner(WebCatalog catalog, DownloadManager download
         if (cache.TryGetValue(key, out var c) && Clock() - c.At < c.Keep) return c.Songs;
         List<CatalogSong> songs;
         try { songs = await catalog.RelatedAsync(seed.Artist, seed.Title, 24, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { songs = []; }
+        // a lookup called off half way (the song started twice, or the next one came) ends with nothing as well: that says nothing about the song. Kept, it left
+        // Autoplay without suggestions for a minute, as the lookup that took over found it (23 Dec)
+        ct.ThrowIfCancellationRequested();
         // nothing found is as a rule a lookup that failed (offline, refused: the catalog answers those with nothing, not with an error), so it is asked again
         // a minute later, not after half an hour
         var keep = songs.Count == 0 ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(30);

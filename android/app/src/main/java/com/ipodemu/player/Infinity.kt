@@ -1,11 +1,12 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,17 +39,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlinx.coroutines.launch
@@ -81,22 +81,30 @@ object DialLayout {
     /** The half circle in a box [width] dp wide: a cover, the arc's radius and centre (to the covers' centres), the big cover and its top, the box's
      *  height. The web's orbitDial lay() is the same. */
     data class Arc(val cover: Float, val radius: Float, val cx: Float, val cy: Float, val middle: Float, val middleTop: Float, val height: Float)
+    /** The clear space round the big cover: nothing touches it (4b1). */
+    const val CLEAR = 10f
     fun arc(width: Float): Arc {
         val cover = (width * .155f).coerceIn(48f, 96f); val radius = width / 2 - cover * .6f
-        return Arc(cover, radius, width / 2, radius + cover * .62f, width * .37f, cover * 1.3f, width * .6f)
+        // (the picked cover at the top is 1.12 of a cover, its middle .62 down)
+        val middle = width * .29f; val top = cover * 1.18f + CLEAR
+        // the end covers hang as low as the big one's foot: the words under the arc start below both
+        val ends = radius * (1f - kotlin.math.cos(2 * STEP).toFloat()) + cover * (.62f + scale(2f) / 2)
+        return Arc(cover, radius, width / 2, radius + cover * .62f, middle, top, maxOf(top + middle, ends) + CLEAR)
     }
 }
 
 /** One choice on the [InfinityPair]: a quick pick (a song) or a playlist; [rows] are what is in it (its album's songs, or the playlist's). */
 data class InfinityItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val rows: () -> List<Track>, val open: () -> Unit, val now: Boolean = false,
     /** Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "…") */
-    val shuffle: () -> Unit = play)
+    val shuffle: () -> Unit = play,
+    /** the song a tap on the big cover starts, so its first bytes are fetched on the first tap; null: nothing to fetch (it is in the player already) */
+    val first: () -> Track? = { rows().firstOrNull() })
 
 /**
  * Home's half circle (3r4, 22 Dec, mockup E): the covers in an arc over one big cover, five out at a time, the rest waiting off its ends. It holds ONE
  * set, Playlists or Quick picks; the switch above swaps them (a sideways swipe on it does too). A sideways drag anywhere on it slides the covers round,
  * flings, and settles on a cover with a tick for each one it passes; up and down stay the page's scroll. It never moves on its own. A tap on a cover
- * brings it to the middle; one tap on the big cover plays. The web's Home has the same (OrbitDial.razor).
+ * brings it to the middle; one tap on the big cover plays, two spin it to a random one (4b1). The web's Home has the same (OrbitDial.razor).
  */
 @Composable
 fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen: (String?) -> Unit = {},
@@ -106,8 +114,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                  playing: Boolean = false,
                  /** the person picked one: a tap, a slide, a Spin or a tab switch (not where it starts) */
                  onPick: (InfinityItem) -> Unit = {},
-                 /** the name, buttons and songs under it; [spin] turns it to a random one (null with one cover) */
-                 below: @Composable (cur: InfinityItem, spin: (() -> Unit)?, spinning: Boolean) -> Unit) {
+                 /** the name, buttons and songs under it; [spins]: there is more than one cover, so two taps on the big one spin it */
+                 below: @Composable (cur: InfinityItem, spins: Boolean) -> Unit) {
     if (picks.isEmpty() && lists.isEmpty()) return
     val sc = LocalScheme.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -132,7 +140,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     val swap = remember { androidx.compose.animation.core.Animatable(1f) }
     val cur = all[pick]
     val mid = centre ?: cur
-    LaunchedEffect(mid.key) { onChosen(mid.artKey) }
+    LaunchedEffect(mid.key, mid.artKey) { onChosen(mid.artKey) }   // (a live station stays the same one while its songs change)
     val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .82f, stiffness = 380f)
     // the newest lists: the ring's touch handler lives across recompositions, and Quick picks are rebuilt when the song changes (same count, other songs)
     val allNow = androidx.compose.runtime.rememberUpdatedState(all)
@@ -157,6 +165,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     // Spin (owner, 8 Dec: "…"): the ring whirls round two to three
     // times, slowing, and lands on a cover chosen at random (never the one it started on), ticking past each one
     var spinning by remember { mutableStateOf(false) }
+    // a finger down while it whirls stops it: that touch only stops, it doesn't play what it stopped on
+    val stopped = remember { booleanArrayOf(false) }
     fun spin() {
         if (n < 2 || spinning) return
         val start = DialLayout.index(pos.value, n)
@@ -165,11 +175,13 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         val target = kotlin.math.round(pos.value) + turns + DialLayout.offset(to, kotlin.math.round(pos.value), n)
         spinning = true; firm()
         scope.launch {
-            var lt = start
-            pos.animateTo(target, androidx.compose.animation.core.tween(1700 + 120 * minOf(n, 10), easing = androidx.compose.animation.core.CubicBezierEasing(.15f, .7f, .2f, 1f))) {
-                val t = DialLayout.index(value, n); if (t != lt) { lt = t; tick() }
-            }
-            setPick(DialLayout.index(pos.value, n)); firm(); spinning = false
+            try {
+                var lt = start
+                pos.animateTo(target, androidx.compose.animation.core.tween(1700 + 120 * minOf(n, 10), easing = androidx.compose.animation.core.CubicBezierEasing(.15f, .7f, .2f, 1f))) {
+                    val t = DialLayout.index(value, n); if (t != lt) { lt = t; tick() }
+                }
+                setPick(DialLayout.index(pos.value, n)); firm()
+            } finally { spinning = false }
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = if (onList) "Your playlists" else "Quick picks" }) {
@@ -197,6 +209,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     var lastTop = DialLayout.index(pos.value, n)
                     // recent (time, position) for the fling, in covers a second
                     val hist = ArrayDeque<Pair<Long, Float>>()
+                    stopped[0] = spinning
                     scope.launch { pos.stop() }
                     var upAt = down.uptimeMillis
                     while (true) {
@@ -218,7 +231,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         // the middle follows the cover at the top as it passes, with a tick
                         if (top != lastTop) { lastTop = top; tick(); setPick(top) }
                     }
-                    if (!turning) { if (pos.value != kotlin.math.round(pos.value)) scope.launch { pos.animateTo(kotlin.math.round(pos.value), spring) }; return@awaitEachGesture }
+                    // (stopped between two covers: it settles on the nearest, and that is the pick)
+                    if (!turning) { if (pos.value != kotlin.math.round(pos.value)) { setPick(DialLayout.index(pos.value, n)); scope.launch { pos.animateTo(kotlin.math.round(pos.value), spring) } }; return@awaitEachGesture }
                     // only the moves of the last 100 ms count: dragged, held still, then let go, it settles where it is
                     while (hist.isNotEmpty() && upAt - hist.first().first > 100) hist.removeFirst()
                     scope.launch {
@@ -252,23 +266,47 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         .semantics { contentDescription = (if (onList) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
                         thumb = true, corner = (d * .2f).dp)
                 }
-                // the chosen one, big in the middle, a rounded square; one tap plays it (its name is under it, never cut on the cover)
-                BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp))
+                // the chosen one, big in the middle, a rounded square; one tap plays it, two spin (its name is under it, never cut on the cover)
+                BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
+                    onSpin = if (n > 1) ({ spin() }) else null, stops = { stopped[0].also { stopped[0] = false } })
             }
-            below(cur, if (n > 1) ({ spin() }) else null, spinning)
+            below(cur, n > 1)
         }
     }
 }
 
-/** The big cover under the half circle: one tap plays it, or pauses it. */
+/**
+ * One tap or two on the same cover, never mixed up (4b1). The first tap is answered at once: the cover gives under the finger (lively) and [onFirst] readies
+ * the song; [onTap] follows when no second tap came within the phone's own double tap time (longer when someone set that), [onTwice] when one did. A slide that
+ * starts on it is neither. With nothing to do for two taps ([onTwice] null) one tap acts at once. Both are named actions for a screen reader.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier) {
+internal fun Modifier.coverTaps(tapName: String, twiceName: String, onFirst: () -> Unit, onTap: () -> Unit, onTwice: (() -> Unit)?): Modifier {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val first by androidx.compose.runtime.rememberUpdatedState(onFirst)
+    LaunchedEffect(src) { src.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Release) first() } }
+    return this.combinedClickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClickLabel = tapName,
+        onDoubleClick = onTwice, onClick = onTap)
+        .semantics { if (onTwice != null) customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(tapName) { onTap(); true }, androidx.compose.ui.semantics.CustomAccessibilityAction(twiceName) { onTwice(); true }) }
+}
+
+/** The big cover under the half circle: one tap plays it, or pauses it; two spin the half circle ([onSpin]). [stops]: this touch stopped a spin, so it is no tap. */
+@Composable
+internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier, onSpin: (() -> Unit)? = null, stops: () -> Boolean = { false }) {
+    val app = LocalApp.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val round = (side * .15f).dp
-    Box(modifier.lively(sparks = true).size(side.dp).coverShadow(round, 16.dp).clip(RoundedCornerShape(round))
-        .clickable(onClick = item.play).semantics { contentDescription = (if (playing) "Pause " else "Play ") + item.title; role = Role.Button }, contentAlignment = Alignment.Center) {
+    // (Home's picture behind the top hangs on this cover: HomeCover.kt)
+    Box(modifier.onPlaced { HomeCoverSpot.placed(it) }.lively(sparks = true).size(side.dp).coverShadow(round, 16.dp).clip(RoundedCornerShape(round))
+        .semantics { contentDescription = (if (playing) "Pause " else "Play ") + item.title }
+        .coverTaps(if (playing) "Pause" else "Play", "Spin to a random one",
+            onFirst = { if (!playing) scope.launch(kotlinx.coroutines.Dispatchers.Default) { try { item.first()?.let { app.player.warmStart(it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the tap fetches it as before */ } } },
+            onTap = { if (!stops()) item.play() }, onTwice = onSpin?.let { spin -> { app.prefs.spinKnown = true; spin() } }), contentAlignment = Alignment.BottomEnd) {
         ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
-        Box(Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
-            GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(26.dp), tint = Color(0xFF111111))
+        // quiet, in the cover's corner: the picture stays the thing you see
+        Box(Modifier.padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x8C000000)), contentAlignment = Alignment.Center) {
+            GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(14.dp), tint = Color.White)
         }
     }
 }
@@ -279,24 +317,6 @@ internal fun LoneCover(item: InfinityItem, playing: Boolean, below: @Composable 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val arc = DialLayout.arc(minOf(maxWidth.value, 440f))
         Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { BigCover(item, playing, arc.middle, Modifier); below() }
-    }
-}
-
-/** Home's buttons under the dial (owner, 14 Dec, the Home mockup: "…"): a rounded square with its word under it, all in one row. */
-@Composable
-internal fun SquareAction(g: Glyph, word: String, primary: Boolean = false, onClick: () -> Unit) {
-    val sc = LocalScheme.current
-    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) .9f else 1f, androidx.compose.animation.core.spring(.45f, 700f), label = "press")
-    Column(Modifier.lively(sparks = primary || g == Glyph.SHUFFLE).width(66.dp).clip(RoundedCornerShape(16.dp))
-        .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
-        .semantics { role = Role.Button; contentDescription = word }.padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) sc.accent else Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
-            GlyphIcon(g, Modifier.size(20.dp), tint = if (primary) Color(0xFF111111) else Color(0xFFF4EFE6))
-        }
-        KitTxt(word, KitStyle.SMALL, ipod = 11.5f, weight = FontWeight.SemiBold, color = Color(0xFFF4EFE6), maxLines = 2, align = TextAlign.Center)
     }
 }
 

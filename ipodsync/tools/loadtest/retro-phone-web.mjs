@@ -1,7 +1,7 @@
 // The phone's Retro page (FLACie.RetroWasm, packed into the APK) in this computer's browser, with a stand-in for the app: no emulator, about 20 seconds.
 //   dotnet publish ipodsync/src/FLACie.RetroWasm -c Release -o <dir>    (or the phone build's android/app/build/retro-publish)
 //   node ipodsync/tools/loadtest/retro-phone-web.mjs --dir <dir>/wwwroot --shots <folder> [--name after]
-// Checks: the page starts, nothing at the top is cut off, the iPod's fourth stop shows the lyrics the app gave, the panel opens. Pictures: <name>-<what>.jpg.
+// Checks: the page starts, nothing at the top is cut off, the iPod's fourth stop shows the lyrics the app gave, stars, EQ, sleep timer and last played are the app's, the panel opens. Pictures: <name>-<what>.jpg.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -27,13 +27,15 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 // the app: RetroBridge's answers for a small library, the third song playing
 const app = () => {
   const songs = Array.from({ length: 60 }, (_, i) => ({ p: `/s/${i}`, t: `Song ${i}`, a: `Artist ${i % 7}`, al: `Album ${i % 11}`, aa: `Artist ${i % 7}`, g: 'Rock', n: i, d: 1, ms: 200000, y: 2001, art: null, add: 1700000000000 + i, sz: 1000, f: `/s/${i}.flac` }));
-  const got = {}; let id = 0; const t0 = Date.now(); window.__asked = [];
+  const got = {}; let id = 0; const t0 = Date.now(); window.__asked = []; window.__sleep = ['off', 0]; window.__eq = '0,0,0,0,0';
   window.FLACieAndroid = { call: (n, a) => {
     if (n !== 'frame' && n !== 'state' && n !== 'fetched') window.__asked.push(`${n} ${a}`.slice(0, 80));
     if (n === 'version') return '1.0 test';
     if (n === 'library') return JSON.stringify(songs);
-    if (n === 'lists') return JSON.stringify({ pl: [{ n: 'Morning', p: ['/s/1', '/s/2'] }], fav: ['/s/3'] });
-    if (n === 'state') return JSON.stringify({ p: '/s/3', pl: true, pos: 20000 + Date.now() - t0, dur: 200000, i: 3, sh: false, rp: 0, qr: 1, ...(a === 'queue' ? { q: songs.map((s) => s.p) } : {}) });
+    if (n === 'lists') return JSON.stringify({ pl: [{ n: 'Morning', p: ['/s/1', '/s/2'] }], fav: ['/s/3'], stars: [{ p: '/s/3', r: 4 }], hist: [{ p: '/s/9', w: 1700000000900 }, { p: '/s/8', w: 1700000000800 }] });
+    if (n === 'state') return JSON.stringify({ p: '/s/3', pl: true, pos: 20000 + Date.now() - t0, dur: 200000, i: 3, sh: false, rp: 0, qr: 1, sm: window.__sleep[0], sl: Math.max(0, window.__sleep[1] - Date.now()), ...(a === 'queue' ? { q: songs.map((s) => s.p) } : {}) });
+    if (n === 'eq') return a ? (window.__eq = a) : window.__eq;
+    if (n === 'sleep') { window.__sleep = +a > 0 ? ['min', Date.now() + a * 60000] : a === 'song' || a === 'album' ? [a, 0] : ['off', 0]; return ''; }
     if (n === 'ready') return '1'; if (n === 'volume') return a || '0.5';
     if (n === 'facts') return JSON.stringify({ codec: 'FLAC', rate: 44100, bits: 16, kbps: 900 });
     if (n === 'lyrics') { const k = String(++id); setTimeout(() => { got[k] = '200\n' + JSON.stringify({ src: 'Jellyfin', synced: true, lines: Array.from({ length: 40 }, (_, i) => ({ ms: i * 5000, t: `the app's line ${i}` })) }); }, 300); return k; }
@@ -55,9 +57,29 @@ try {
   check('the page wears FLACie\'s own letters', /Archivo/.test(await page.getByTestId('ipod-gear').evaluate((e) => getComputedStyle(e).fontFamily)));
   await page.getByTestId('ipod-keys').focus();
   if (!await page.getByTestId('ipod-np').count()) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200); await page.keyboard.press('Enter'); await page.waitForTimeout(800); }
-  const ly = page.getByTestId('ipod-lyrics'); for (let i = 0; i < 4 && !await ly.count(); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(700); }
+  const ly = page.getByTestId('ipod-lyrics'); for (let i = 0; i < 9 && !await ly.count(); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(700); }
   check('the lyrics are the app\'s own', await ly.count() > 0 && /the app's line/.test(await ly.textContent()), (await page.evaluate(() => window.__asked)).filter((x) => /lyrics|fetch/.test(x)).slice(0, 4).join('; '));
   await S('lyrics');
+  // what is set on an iPod is the app's own, both ways (3t9): the stars, the EQ, the sleep timer, the last played songs, On-The-Go
+  const key = async (k, ms = 350) => { await page.keyboard.press(k); await page.waitForTimeout(ms); };
+  const asked = (re) => page.evaluate((x) => window.__asked.filter((q) => new RegExp(x).test(q)), re.source);
+  const at = async () => ((await page.locator('[data-testid=ipod-row].sel .lcd-label').first().textContent()) ?? '').trim();
+  const step = async (k) => { const was = await at(); await page.keyboard.press(k); for (let i = 0; i < 6 && (await at()) === was; i++) await page.waitForTimeout(50); return (await at()) !== was; };
+  const toRow = async (name) => { if ((await at()).startsWith(name)) return; for (const k of ['ArrowUp', 'ArrowDown']) while (await step(k)) if ((await at()).startsWith(name)) return; throw new Error(`no row "${name}"`); };
+  const open = async (...names) => { for (const n of names) { await toRow(n); await key('Enter', 500); } };
+  const home = async () => { for (let i = 0; i < 6 && !(await page.getByTestId('ipod-row').filter({ hasText: /^Settings/ }).count() && await page.getByTestId('ipod-row').filter({ hasText: /^Extras/ }).count()); i++) await key('Escape', 450); };
+  const ticked = async () => (await page.getByTestId('ipod-row').filter({ has: page.locator('.lcd-tick > *') }).locator('.lcd-label').allTextContents()).map((x) => x.trim()).join();
+  for (let i = 0; i < 5 && !await page.getByTestId('ipod-rating').count(); i++) await key('Enter', 500);
+  const stars = page.getByTestId('ipod-rating'); check('the stars given in the app are on the iPod', await stars.count() > 0 && await stars.getAttribute('data-stars') === '4');
+  if (await stars.count()) { await key('ArrowDown'); check('a star given on the iPod is the app\'s', (await asked(/^rate /)).some((x) => x === 'rate 5\n/s/3'), JSON.stringify(await asked(/^rate /))); }
+  await home(); await open('Settings', 'EQ', 'Rock'); check('the EQ picked on the iPod is the app\'s', await page.evaluate(() => window.__eq) === '5,2,-2,2,5' && await ticked() === 'Rock', await ticked());
+  await home(); await page.evaluate(() => { window.__eq = '8,3,0,0,0'; }); await open('Settings'); check('an EQ set in the app shows on the iPod', /Bass boost/.test(await page.getByTestId('ipod-row').filter({ hasText: /^EQ/ }).first().textContent()));
+  await home(); await open('Extras', 'Sleep Timer', '30 Minutes'); await page.waitForTimeout(700); check('the sleep timer set on the iPod is the app\'s', (await asked(/^sleep /)).join() === 'sleep 30', (await asked(/^sleep /)).join());
+  await page.evaluate(() => { window.__sleep = ['off', 0]; }); await page.waitForTimeout(900); check('switched off in the app it is off on the iPod', await ticked() === 'Off' && (await asked(/^sleep /)).length === 1, await ticked());
+  await home(); const lists = page.getByTestId('ipod-row'); if (!await lists.filter({ hasText: /^Playlists/ }).count()) await open('Music'); await open('Playlists', 'Recently played');
+  check('the last played songs are the app\'s', /^Song 9/.test((await lists.filter({ hasNotText: /^\s*Shuffle/ }).first().textContent()).trim()), (await lists.allTextContents()).slice(0, 3).join(' | ')); await S('played'); await toRow('Song 9');
+  { const b = await page.getByTestId('ipod-center').boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(1200); await page.mouse.up(); await page.waitForTimeout(500); }
+  if (await lists.filter({ hasText: /^Add to On-The-Go/ }).count()) await open('Add to On-The-Go'); check('a song held on the iPod goes on the app\'s On-The-Go list', (await asked(/^onthego /)).join() === 'onthego /s/9', (await asked(/^onthego /)).join());
   await page.getByTestId('ipod-gear').click(); await page.waitForTimeout(1200); await S('panel');
   const out = await page.getByTestId('ipod-panel').evaluate((p) => [...p.querySelectorAll('button, h2, h3, p, a, input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => (e.textContent || e.tagName).trim().slice(0, 30)));
   check('nothing in the panel is outside the screen', out.length === 0, out.slice(0, 6).join(', '));

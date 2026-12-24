@@ -7,6 +7,7 @@
 @inject HitsService Hits
 @inject IDownloads Downloads
 @inject IConfiguration Conf
+@inject Toasts Toast
 <Frame Title="@(AllId is { Length: > 0 } ? SeeAllTitle() : null)" />
 <PageTitle>@(AllId is { Length: > 0 } ? SeeAllTitle() + " · " : "")@(HomeQ is { Length: > 0 } ? HomeQ.Trim() + " · " : "")FLACie</PageTitle>
 @* typing in the top bar's box on Home turns Home into the search results, still on Home (owner, 3 Dec: "…");
@@ -23,8 +24,17 @@ else
 {
 @* a slow glow in the cover's colours behind the whole of Home (owner, 12 Nov: "aliveness, vibeyness") *@
 <div class="home-aura" aria-hidden="true"><i></i><i></i><i></i></div>
+@* the cover itself behind the top of Home, fading out into the page (22 Dec, 3z7): the song playing, else the one played last, else the dial's pick, as on
+   the phone (PlayerUi.kt HomeCover). The one before stays under it until the new one has faded in *@
+@if (Backdrop() is { } shownArt)
+{
+    if (shownArt != backNow) { backWas = backNow; backNow = shownArt; }
+    <div class="home-cover" aria-hidden="true">
+        @foreach (var a in new[] { backWas, backNow }) { if (a is { Length: > 0 }) { <Cover @key="a" ArtKey="@a" Full="true" Class="@(a == backNow ? "in" : "out")" /> } }
+    </div>
+}
 <header class="home-hero" @ref="heroEl">
-    @* (3r4 and 3s7, 22 Dec: no greeting and no picture behind it; the half circle starts right under the top bar) *@
+    @* (3r4 and 3s7, 22 Dec: no greeting; the half circle starts right under the top bar) *@
     <h1 class="sr-only">Home</h1>
     @* not while the setup guide is up (owner, 6 Dec: "…") *@
     @if (!(Waiting || (shelves.Count == 0 && building)) && Lib.Songs.Count > 0 && !AdminGuide.Open(Session, Conf))
@@ -35,8 +45,8 @@ else
         var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
         var qItems = qp is null ? new List<Orbit.Item>() : QuickItems(qp); var pItems = PlaylistItems();
         var lists = pItems.Count > 0 && (tab == "lists" || qItems.Count == 0);
-        var dialItems = lists ? pItems : qItems; listsShown = lists;
-        <section class="home-tri" aria-label="Pick something to play">
+        var dialItems = lists ? pItems : qItems; listsShown = lists; dialMany = dialItems.Count > 1;
+        <section class="home-tri @(wholeList ? "whole" : "")" aria-label="Pick something to play">
             <div class="htri-col htri-dial" @onpointerdown="SwipeStart" @onpointerup="SwipeEnd">
                 <div class="htri-tabs" role="tablist" aria-label="Show">
                     <button type="button" role="tab" class="@(lists ? "on" : "")" aria-selected="@(lists ? "true" : "false")" disabled="@(pItems.Count == 0)" @onclick='() => Tab("lists")'>Playlists</button>
@@ -50,6 +60,8 @@ else
                         <OrbitDial @ref="dial" Picks="@(lists ? [] : qItems)" Lists="@(lists ? pItems : [])" Text="false" Centre="Middle(dialItems.Count == 0)" CentreStation="@(MiddleTrack() is { } mt ? LiveRadio.NameOf(Shown(mt)) : null)" Playing="@(MiddleTrack() is not null && Player.Playing)" OnItem="DialItem" OnChosen="Chosen" />
                     </div>
                 }
+                @* wide windows (4e8): what to do with the picked one stands under the half circle, and its column is its name and songs *@
+                @UnderDial(qItems, pItems)
             </div>
             <section class="htri-col htri-mid" aria-label="Picked">@MidView(qItems, pItems)</section>
             <section class="htri-col htri-grid" aria-label="Random picks">
@@ -58,12 +70,11 @@ else
                     @foreach (var g in grid)
                     {
                         var p = g;
-                        <button type="button" class="htri-tile @(sel?.Key == p.Key ? "on" : "")" @key="p.Key" aria-pressed="@(sel?.Key == p.Key ? "true" : "false")" @onclick="() => Select(p)"
+                        <button type="button" class="htri-tile @(sel?.Key == p.Key ? "on" : "")" @key="p.Key" aria-pressed="@(sel?.Key == p.Key ? "true" : "false")" title="Click to see it, double-click to play" @onclick="() => Select(p)" @ondblclick="p.Play"
                                 data-warm="@p.Warm" aria-label="@(p.Kind + ": " + p.Title + (p.Sub.Length > 0 ? ", " + p.Sub : ""))">
                             <Cover ArtKey="@p.ArtKey" Class="square" />
-                            <span class="htri-tile-kind">@p.Kind</span>
                             <span class="htri-tile-title">@p.Title</span>
-                            @if (p.Sub.Length > 0) { <span class="htri-tile-sub">@p.Sub</span> }
+                            <span class="htri-tile-line"><span class="htri-tile-kind">@p.Kind</span>@if (p.Sub.Length > 0) { <span class="htri-tile-sub"> · @p.Sub</span> }</span>
                         </button>
                     }
                 </div>
@@ -371,7 +382,7 @@ else
     // reach the button now in that place, and the owner's Price Tag (4th) started I Gotta Feeling (1st, after the shelf changed)
     // the song's address, for flacie.js to fetch its start when the pointer rests on it (so it starts at once when pressed, not after the server's first byte)
     static string Warm(Track t) => "/stream?p=" + Uri.EscapeDataString(t.Path);
-    async Task PlayFull(IReadOnlyList<Track> list, int index, string? context) { await Player.Play(list, index, context, listenContext: "home"); Player.RequestFullScreen(); }
+    async Task PlayFull(IReadOnlyList<Track> list, int index, string? context) { if (list.Count == 0) return; await Player.Play(list, index, context, listenContext: "home"); Player.RequestFullScreen(); }
     // a shelf's one round Play (3u2): the whole row, one after another; pressed again while it plays, it pauses
     bool ShelfOn(string name) => Player.Playing && Player.Context == name;
     async Task PlayShelf(IEnumerable<Track> songs, string name)
@@ -394,7 +405,7 @@ else
     static string StationName(string s) => (s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s) + " Radio";
     IReadOnlyList<Track> StationSongs(string s) => AppHost.Radio?.Peek(s) is { Count: > 0 } st && RadioStations.Queue(st[0].Songs.Take(40), (a, b) => Lib.Find(a, b), false) is { Count: > 0 } q ? q
         : Lib.Songs.Where(t => t.Genre.Equals(s, StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(s, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => Random.Shared.Next()).Take(40).ToList();
-    async Task ShuffleFull(IReadOnlyList<Track> list, string? context) { await Player.ShuffleAll(list, context, listenContext: "home"); Player.RequestFullScreen(); }
+    async Task ShuffleFull(IReadOnlyList<Track> list, string? context) { if (list.Count == 0) return; await Player.ShuffleAll(list, context, listenContext: "home"); Player.RequestFullScreen(); }
 
     // a title in the serif with its last word in italics ("Listen <i>again</i>")
     static RenderFragment Serif(string title) => b =>
@@ -462,6 +473,7 @@ else
         string? Href = null, string? Warm = null, bool FromDial = false);
     // the dial's tab (Playlists first: owner, "playlists default"); a switch spins the new dial in from the side it came from
     string tab = "lists"; bool spinLeft, dialFirst = true, pickOnFirst;
+    bool dialMany;   // more than one cover in it: there is something to spin to
     bool listsShown;   // which set the half circle holds (the other one when the tab asked for is empty)
     OrbitDial? dial;
     void Tab(string t)
@@ -502,7 +514,35 @@ else
         return midSongs;
     }
 
+    // a pick of a few songs ended its column halfway down (4f0, 23 Dec): the column runs on, level with the random picks, with songs that go with it:
+    // the same artist's first, then the same kind of music. flacie.js shows as many as fit, and none where the pick's own songs fill it
+    const int FullColumn = 14;
+    string? restFor; IReadOnlyList<Track> restSongs = []; string restHead = "";
+    IReadOnlyList<Track> RestOf(string key, Track? like, IReadOnlyList<Track> has)
+    {
+        if (has.Count >= FullColumn) return [];
+        var id = $"{key}|{like?.Path}|{has.Count}|{Lib.Songs.Count}";
+        if (restFor == id) return restSongs;
+        restFor = id;
+        var not = has.Select(t => t.Path).ToHashSet();
+        int Mix(Track t) => HashCode.Combine(t.Path, key);   // the same order each time it is drawn, another for the next pick
+        var by = like is { Artist.Length: > 0 } ? Lib.Songs.Where(t => t.Artist.Equals(like.Artist, StringComparison.OrdinalIgnoreCase) && !not.Contains(t.Path)).OrderBy(Mix).Take(5).ToList() : [];
+        not.UnionWith(by.Select(t => t.Path));
+        var kin = like is { Genre.Length: > 0 } ? by.Concat(Lib.Songs.Where(t => t.Genre.Equals(like.Genre, StringComparison.OrdinalIgnoreCase) && !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn)).Take(FullColumn).ToList() : by;
+        not.UnionWith(kin.Select(t => t.Path));
+        restHead = kin.Count >= Math.Max(1, 8 - has.Count) ? "More like this" : "More from your library";   // (eight rows are what most windows have room for)
+        return restSongs = kin.Count >= FullColumn - 2 ? kin : [.. kin, .. Lib.Songs.Where(t => !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn - kin.Count)];
+    }
+    RenderFragment Rest(string key, Track? like, IReadOnlyList<Track> has) => @<text>
+        @if (RestOf(key, like, has) is { Count: > 0 } rest) { <div class="htri-rest"><h3 class="htri-list-head">@restHead</h3><TrackList Tracks="@rest" PlayContext="@restHead" ThumbSize="40" /></div> }
+    </text>;
+
     // the song in the middle when nothing is picked: the one in the player, or played last
+    string? backNow, backWas;
+    /// <summary>The cover behind the top of Home (3z7). A live station's logo is no cover: the song it plays, else nothing.</summary>
+    string? Backdrop() => (Player.Current is { } p && !(LiveRadio.IsLive(p) && ReferenceEquals(Shown(p), p)) ? Shown(p).ArtKey : null) is { Length: > 0 } now ? now
+        : LastPlayed?.ArtKey ?? chosenArt;
+
     Track? MiddleTrack() => sel is null ? Player.Current ?? LastPlayed : null;
     // what the half circle's big cover shows when it isn't its own pick: a random pick, or that song; one tap plays or pauses it
     Orbit.Item? Middle(bool bare) => sel is { FromDial: false } s ? new Orbit.Item(s.Key, s.ArtKey, s.Title, s.Sub, s.Play, Warm: s.Warm)
@@ -512,9 +552,50 @@ else
     RenderFragment MidView(List<Orbit.Item> qItems, List<Orbit.Item> pItems) => b =>
     {
         var nowT = Player.Current ?? LastPlayed;
+        var at = sel?.Key ?? dialSel?.Key; if (at != wholeFor) { wholeFor = at; wholeList = false; }
         var m = sel ?? (nowT is null ? dialSel ?? grid.FirstOrDefault() : null);
-        b.AddContent(0, m is null && nowT is not null ? NowView(nowT) : m is not null ? SelView(m, (tab == "lists" ? pItems : qItems).Count > 1) : null);
+        b.AddContent(0, m is null && nowT is not null ? NowView(nowT) : m is not null ? SelView(m, (listsShown ? pItems : qItems).Count > 1) : null);
     };
+    /// <summary>The buttons under the half circle on a wide window (4e8): Play in the middle, the others either side of it. A narrow window has its own two beside the name.</summary>
+    RenderFragment? UnderDial(List<Orbit.Item> qItems, List<Orbit.Item> pItems)
+    {
+        var nowT = Player.Current ?? LastPlayed; var m = sel ?? (nowT is null ? dialSel ?? grid.FirstOrDefault() : null);
+        return m is not null ? SelUnder(m, (listsShown ? pItems : qItems).Count > 1) : nowT is not null ? NowUnder(nowT) : null;
+    }
+    RenderFragment SelUnder(Sel m, bool canSpin) => @<div class="htri-acts under" role="group" aria-label="@("Buttons for " + m.Title)">
+        @{ var songs = SongsOf(m); var none = songs.Count == 0; }
+        <button type="button" class="ocap-act htri-shuf" data-np @onclick="m.Shuffle" title="Shuffle" disabled="@none"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+        <button type="button" class="ocap-act" @onclick="() => AfterThis(m)" title="Plays it after the song that is on" disabled="@none"><Icon Name="queue" Size="18" /><span>Play next</span></button>
+        <button type="button" class="ocap-act primary" data-np data-warm="@m.Warm" @onclick="m.Play" title="Play" disabled="@none"><Icon Name="play" Size="24" /><span>Play</span></button>
+        @if (canSpin && dial is not null) { <button type="button" class="ocap-act htri-more" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
+        @if (m.Href is { } href) { <a class="ocap-act htri-more" href="@href" title="Open it, with all its songs"><Icon Name="chevron-right" Size="18" /><span>See all</span></a> }
+        else if (SongOf(m, songs) is { Album.Length: > 0 } one) { @AlbumLink(one) }
+        @if (Player.Current is not null) { <button type="button" class="ocap-act htri-more htri-back-now" @onclick="() => sel = null" aria-label="Playing now" title="Back to what is playing"><Icon Name="wave" Size="18" /><span>Playing<small> now</small></span></button> }
+    </div>;
+    RenderFragment AlbumLink(Track t) => @<a class="ocap-act htri-more" href="/album/@Uri.EscapeDataString(t.AlbumKey)" title="@("Open its album, " + t.Album)"><Icon Name="albums" Size="18" /><span>Album</span></a>;
+    /// <summary>The one song a pick is about; null for a playlist, a mix or an artist.</summary>
+    static Track? SongOf(Sel m, IReadOnlyList<Track> l) => l.FirstOrDefault(t => m.Key == t.Path || m.Key.EndsWith(":" + t.Path, StringComparison.Ordinal));
+    RenderFragment NowUnder(Track t) => @<div class="htri-acts under" role="group" aria-label="Buttons for the song that is on">
+        @{ var inPlayer = Player.Current is not null; }
+        @if (!LiveRadio.IsLive(t)) { <button type="button" class="ocap-act htri-shuf @(Player.Shuffle ? "on" : "")" aria-pressed="@(Player.Shuffle ? "true" : "false")" @onclick="() => { Player.PressShuffle(); }" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button> }
+        @if (inPlayer) { <button type="button" class="ocap-act" @onclick="() => Player.Prev()" title="Previous song"><Icon Name="prev" Size="18" /><span>Previous</span></button> }
+        <button type="button" class="ocap-act primary" @onclick="() => CarryOn(t)" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="24" /><span>@(Player.Playing ? "Pause" : "Play")</span></button>
+        @if (inPlayer)
+        {
+            <button type="button" class="ocap-act" @onclick="() => Player.Next()" title="Next song"><Icon Name="next" Size="18" /><span>Next</span></button>
+            <button type="button" class="ocap-act htri-more" data-np @onclick="OpenPlayer" title="Open Now Playing"><Icon Name="expand" Size="18" /><span>Open player</span></button>
+        }
+        else if (!LiveRadio.IsLive(t) && t.Album.Length > 0) { @AlbumLink(t) }
+        @if (!inPlayer && dial is not null && dialMany) { <button type="button" class="ocap-act htri-more" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
+    </div>;
+    // a picked song: that song next; a playlist or a mix: all of it, in order
+    void AfterThis(Sel m)
+    {
+        var l = SongsOf(m); if (l.Count == 0) return;
+        IReadOnlyList<Track> add = SongOf(m, l) is { } one ? [one] : l;
+        Player.Together(() => { foreach (var t in add.Reverse()) Player.PlayNext(t); });
+        Toast.Show($"“{m.Title}” plays next");
+    }
     // what's playing (owner: "…"); paused or played last, Play
     // carries on with it
     RenderFragment NowView(Track t) => @<div class="htri-sel now" @key="@("now")">
@@ -524,19 +605,21 @@ else
                 <h2 class="htri-title">@Lib.DisplayTitle(Shown(t))</h2>
                 <small><span class="htri-kind">@(Player.Playing ? "Playing now" : inPlayer ? "Paused" : "Played last")</span> · @NowLine(t)</small>
                 <div class="htri-acts">
+                    <button type="button" class="ocap-act htri-queue-btn" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList" title="@(wholeList ? "Fewer songs" : "All its songs")"><Icon Name="queue" Size="18" /><span>@(wholeList ? "Fewer songs" : "Up next")</span></button>
                     <button type="button" class="ocap-act primary" @onclick="() => CarryOn(t)"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="18" /><span>@(Player.Playing ? "Pause" : "Play")</span></button>
-                    @if (inPlayer) { <button type="button" class="ocap-act" data-np @onclick="OpenPlayer"><Icon Name="expand" Size="18" /><span>Open player</span></button> }
+                    <button type="button" class="ocap-act htri-shuf @(Player.Shuffle ? "on" : "")" aria-pressed="@(Player.Shuffle ? "true" : "false")" @onclick="() => { Player.PressShuffle(); }" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+                    @if (inPlayer) { <button type="button" class="ocap-act htri-more" data-np @onclick="OpenPlayer"><Icon Name="expand" Size="18" /><span>Open player</span></button> }
                 </div>
             </div>
         </div>
         @if (inPlayer)
         {
-            var up = Player.UpNext(40).ToList();
-            @* every song, the card scrolls (owner, 15 Dec: "…"); nothing queued after this song (one from
+            var up = Player.UpNext(41).ToList(); var longer = up.Count > 40; if (longer) up.RemoveAt(40);
+            @* the songs that fit, every one behind Show all (4a1, 22 Dec); nothing queued after this song (one from
                Search, an album's last), then what Autoplay plays next, as Now Playing lists it ("…") *@
             @if (up.Count > 0)
             {
-                <h3 class="htri-list-head">Up next · @up.Count</h3>
+                @ListBar(longer ? "Up next · the first 40" : $"Up next · {up.Count}")
                 <ol class="tracks htri-queue">
                     @foreach (var (qi, u) in up)
                     {
@@ -547,7 +630,7 @@ else
             }
             else if (Player.Autoplay && Player.AutoplayNext.Count > 0)
             {
-                <h3 class="htri-list-head">Autoplay · up next after this</h3>
+                @ListBar("Autoplay · up next after this")
                 <ol class="tracks htri-queue">
                     @foreach (var u in Player.AutoplayNext)
                     {
@@ -556,17 +639,23 @@ else
                 </ol>
             }
         }
-        else if (Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey) is { } al && t.Album.Length > 0)
+        else if (Lib.AlbumOf(t.AlbumKey) is { } al && t.Album.Length > 0)
         {
-            <h3 class="htri-list-head">From @al.Name</h3>
+            @ListBar("From " + al.Name)
             <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" />
         }
+        @Rest("now", Shown(t), [t, .. !inPlayer ? (t.Album.Length > 0 ? Lib.AlbumOf(t.AlbumKey) : null)?.Tracks ?? []
+            : Player.UpNext(FullColumn).Select(x => x.Track).ToList() is { Count: > 0 } next ? next : Player.Autoplay ? Player.AutoplayNext : []])
     </div>;
     // on live radio the song on air is what is playing, with its cover, and the station under it; until one is named (or its cover is found), the station
     // with its logo (owner, 17 Dec, 2a2)
     Track Shown(Track t) => LiveRadio.IsLive(t) && Player.Current?.Path == t.Path && Player.Air is { ArtKey: not null } a ? a : t;
     string NowLine(Track t) => LiveRadio.IsLive(t) ? Shown(t) is { } s && s.Path != t.Path ? (s.Artist.Length > 0 ? s.Artist + " · " : "") + LiveRadio.SpokenName(t.Title) + ", live" : t.Artist
         : Player.BreakOn is { } st && Player.Current?.Path == t.Path ? $"{t.Artist} · {LiveRadio.SpokenName(st.Title)} is on an ad break" : t.Artist + (t.Album.Length > 0 ? " · " + t.Album : "");
+    // the line over the songs: what they are, and Show all when more are there than fit (flacie.js: data-cut); it goes back to a few for the next pick
+    bool wholeList; string? wholeFor;
+    RenderFragment ListBar(string text) => @<div class="htri-list-bar"><h3 class="htri-list-head">@text</h3>
+        <button type="button" class="htri-all" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList">@(wholeList ? "Show less" : "Show all")</button></div>;
     Task OpenPlayer() { Player.RequestFullScreen(); return Task.CompletedTask; }
 
     RenderFragment SelView(Sel m, bool canSpin) => @<div class="htri-sel" @key="m.Key">
@@ -574,17 +663,22 @@ else
         <div class="htri-sel-head">
             <div class="htri-sel-text">
                 <h2 class="htri-title">@m.Title</h2>
-                <small><span class="htri-kind">@m.Kind</span>@(m.Sub.Length > 0 ? " · " + m.Sub : "")</small>
+                <small><span class="htri-kind">@m.Kind</span>@(m.Sub.Length > 0 && !(songs.Count > 0 && m.Sub == $"{songs.Count} songs") ? " · " + m.Sub : "")</small>
                 <div class="htri-acts">
-                    <button type="button" class="ocap-act primary" data-np data-warm="@m.Warm" @onclick="m.Play"><Icon Name="play" Size="18" /><span>Play</span></button>
-                    <button type="button" class="ocap-act" data-np @onclick="m.Shuffle"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
-                    @if (m.FromDial && canSpin && dial is not null) { <button type="button" class="ocap-act" @onclick="dial.Spin" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
-                    @if (m.Href is { } href) { <a class="ocap-act" href="@href"><Icon Name="chevron-right" Size="18" /><span>See all</span></a> }
-                    @if (Player.Current is not null) { <button type="button" class="ocap-act htri-back-now" @onclick="() => sel = null"><Icon Name="wave" Size="18" /><span>Playing now</span></button> }
+                    @* a narrow window (4a1, 23 Dec), as the phone's Home: Play is on the big cover, its songs and Shuffle stand either side of the name, and the
+                       other ways come with the whole list (orbit.css) *@
+                    <button type="button" class="ocap-act htri-queue-btn" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList" title="@(wholeList ? "Fewer songs" : "All its songs")" disabled="@(songs.Count == 0)"><Icon Name="queue" Size="18" /><span>@(wholeList ? "Fewer songs" : "All songs")</span></button>
+                    <button type="button" class="ocap-act primary" data-np data-warm="@m.Warm" @onclick="m.Play" title="Play" disabled="@(songs.Count == 0)"><Icon Name="play" Size="18" /><span>Play</span></button>
+                    <button type="button" class="ocap-act htri-shuf" data-np @onclick="m.Shuffle" title="Shuffle" disabled="@(songs.Count == 0)"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+                    @if (m.FromDial && canSpin && dial is not null) { <button type="button" class="ocap-act htri-more" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="18" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button> }
+                    @if (m.Href is { } href) { <a class="ocap-act htri-more" href="@href" title="Open it, with all its songs"><Icon Name="chevron-right" Size="18" /><span>See all</span></a> }
+                    @if (Player.Current is not null) { <button type="button" class="ocap-act htri-more htri-back-now" @onclick="() => sel = null" title="Back to what is playing"><Icon Name="wave" Size="18" /><span>Playing now</span></button> }
                 </div>
             </div>
         </div>
-        @if (songs.Count > 0) { <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
+        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
+        else { <p class="htri-none">No songs in it yet</p> }
+        @Rest(m.Key, SongOf(m, songs) ?? songs.FirstOrDefault(), songs)
     </div>;
 
     // ---- the grid: random picks of every kind, labelled (owner, 12 Dec: "…") ----
@@ -597,7 +691,7 @@ else
         gridFor = stamp;
         var rnd = Random.Shared; var picks = new List<Sel>();
         T? OneOf<T>(IReadOnlyList<T> l) => l.Count == 0 ? default : l[rnd.Next(l.Count)];
-        IReadOnlyList<Track> AlbumOf(Track t) => Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t];
+        IReadOnlyList<Track> AlbumOf(Track t) => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t];
         Sel Song(Track t, string kind)
         {
             Func<IReadOnlyList<Track>> songs = () => AlbumOf(t);
@@ -612,11 +706,11 @@ else
                 () => PlayFull(songs(), 0, title), () => ShuffleFull(songs(), title), href);
         }
         var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
-        foreach (var t in (qp?.Tracks ?? []).OrderBy(_ => rnd.Next()).Take(2)) picks.Add(Song(t, "Quick pick"));
-        for (var i = 0; i < 2; i++) if (OneOf(Lib.Songs) is { } t) picks.Add(Song(t, "Random song"));
-        foreach (var g in Lib.Albums.OrderBy(_ => rnd.Next()).Take(2))
+        foreach (var t in (qp?.Tracks ?? []).OrderBy(_ => rnd.Next()).Take(4)) picks.Add(Song(t, "Quick pick"));
+        for (var i = 0; i < 4; i++) if (OneOf(Lib.Songs) is { } t) picks.Add(Song(t, "Random song"));
+        foreach (var g in Lib.Albums.OrderBy(_ => rnd.Next()).Take(4))
             picks.Add(Many("album:" + g.Tracks[0].AlbumKey, "Album", g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist, g.Tracks, AlbumLink(g)) with { ArtKey = g.ArtKey ?? g.Tracks[0].ArtKey });
-        foreach (var p in Session.Playlists.OrderBy(_ => rnd.Next()).Take(2))
+        foreach (var p in Session.Playlists.OrderBy(_ => rnd.Next()).Take(3))
         {
             var pl = p; var l = Session.Resolve(pl.Entries).ToList();
             if (l.Count > 0) picks.Add(Many("pl:" + pl.Id, "Playlist", pl.Name, $"{l.Count} {(l.Count == 1 ? "song" : "songs")}", l, $"/playlist/{pl.Id}"));
@@ -629,7 +723,7 @@ else
             var name = (s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s) + " Radio";
             if (mine.Count > 0 || AppHost.Radio?.Peek(s) is { Count: > 0 }) picks.Add(Many("radio:" + s, "Radio station", name, "Endless station", mine, "/radio/station/" + Uri.EscapeDataString(s), Station));
         }
-        foreach (var (name, art) in RepeatArtists.OrderBy(_ => rnd.Next()).Take(2))
+        foreach (var (name, art) in RepeatArtists.OrderBy(_ => rnd.Next()).Take(3))
         {
             var n = name; var l = Lib.Songs.Where(t => t.Artist.Contains(n, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => rnd.Next()).Take(40).ToList();
             if (l.Count > 0) picks.Add(Many("artist:" + n, "Artist mix", n + " mix", $"{l.Count} songs", l, "/artist/" + Uri.EscapeDataString(n)) with { ArtKey = art ?? l[0].ArtKey });
@@ -641,10 +735,11 @@ else
             var mm = md; var l = HomeBuilder.MoodTracks(Lib, mm, DateTime.UtcNow, events: AppHost.ListenLog(Session));
             if (l.Count > 0) picks.Add(Many("mood:" + mm, "Mood", mm, $"{l.Count} songs", l));
         }
-        // twelve, every kind there is first, then the rest at random
+        // one tile per song (Warm is its address: a quick pick could be dealt again as a random song, 23 Dec); twelve with every kind there is, then up to twelve more for a wide window (flacie.js shows as many whole rows as fit, 3z8)
         var byKind = picks.GroupBy(p => p.Kind).Select(g => g.First()).ToList();
         grid = [.. byKind, .. picks.Except(byKind).OrderBy(_ => rnd.Next())];
-        grid = grid.DistinctBy(p => p.Key).Take(12).OrderBy(_ => rnd.Next()).ToList();
+        var dealt = grid.DistinctBy(p => p.Warm ?? p.Key).Take(24).ToList();
+        grid = [.. dealt.Take(12).OrderBy(_ => rnd.Next()), .. dealt.Skip(12)];
     }
 
     string? chosenArt;
@@ -660,10 +755,11 @@ else
     {
         // the radio row's stations are made ahead, so they open at once and their covers fill in (owner, 13 Dec: "…")
         if (firstRender) try { AppHost.Radio?.Warm(Session, Lib, RadioSeeds()); } catch (Exception) { }
+        try { await Js.InvokeVoidAsync("flacie.homeLevel"); } catch (Exception) { }   // the top block's columns end level (4a1)
         if (!below && shelves.Count > 0) { await Task.Delay(120); below = true; StateHasChanged(); return; }
         if (Session is null) return;
         // the hero takes its colours from that cover, once per cover
-        var art = (chosenArt ?? LastPlayed?.ArtKey) is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;
+        var art = Backdrop() is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;
         if (art != heroFor) { heroFor = art; try { await Js.InvokeVoidAsync("flacie.npAccent", heroEl, art); } catch (Exception) { } }
         var slot = HomeBuilder.Slot(DateTime.UtcNow);
         if (slot != tasteSlot && Lib.Songs.Count > 0) { tasteSlot = slot; _ = LoadTasteAsync(); }
@@ -738,7 +834,7 @@ else
     // a pick plays from itself on through the dial's picks; Shuffle shuffles every Quick pick
     List<Orbit.Item> QuickItems(Shelf qp) { var dial = qp.ForDial(); return dial.Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
         () => PlayFull(dial, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t), Shuffle: () => ShuffleFull(qp.Tracks, qp.Title),
-        Songs: () => Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList(); }
+        Songs: () => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList(); }
     // every playlist (no fixed ten: the full ring takes them all, as the phone's, owner 7 Dec)
     List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(40).Select(p =>
     {

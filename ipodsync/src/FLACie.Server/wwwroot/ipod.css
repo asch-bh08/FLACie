@@ -28,7 +28,8 @@
 .lcd-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; display: flex; flex-direction: column; font-size: 15px; }
 .lcd-hdr { flex: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0 7px; z-index: 3; }
 .lcd-hdr b { position: absolute; left: 22%; right: 22%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.lcd-play { font-size: 10px; min-width: 14px; z-index: 1; }
+.lcd-play { display: flex; align-items: center; gap: 5px; min-width: 14px; z-index: 1; }
+.ipod-lcd .px { display: block; flex: none; }
 .lcd-right { display: flex; align-items: center; gap: 5px; z-index: 1; font-size: 12px; }
 .lcd-batt { position: relative; width: 20px; height: 9px; border: 1px solid currentColor; border-radius: 2px; box-sizing: border-box; background: linear-gradient(90deg, currentColor var(--lvl, 100%), transparent var(--lvl, 100%)); }
 .lcd-batt::after { content: ""; position: absolute; right: -3px; top: 2px; width: 2px; height: 3px; background: currentColor; }
@@ -37,7 +38,6 @@
 @keyframes lcd-fade { from { opacity: 0 } to { opacity: 1 } }
 .lcd-body { position: relative; flex: 1; display: flex; min-height: 0; }
 .lcd-list-wrap { position: relative; flex: 1; overflow: hidden; min-width: 0; }
-.lcd-body.split .lcd-list-wrap { flex: 0 0 55%; }
 .lcd-list { list-style: none; margin: 0; padding: 0; }
 .lcd-list.slide-in { animation: lcd-in .24s ease backwards; } .lcd-list.slide-back { animation: lcd-back .24s ease backwards; }
 @keyframes lcd-in { from { transform: translateX(100%) } to { transform: none } }
@@ -55,12 +55,18 @@
 .lcd-thumb { width: 20px; height: 20px; flex: none; overflow: hidden; }
 .lcd-art, .lcd-in .cover { width: 100%; height: 100%; border-radius: 0; }
 .lcd-list li.empty { justify-content: center; opacity: .6; }
-.lcd-scroll { position: absolute; top: 0; bottom: 0; right: 1px; width: 5px; }
-.lcd-scroll i { position: absolute; left: 0; right: 0; min-height: 8px; }
-.lcd-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 10px 6px 0; text-align: center; overflow: hidden; }
-.lcd-pane b, .lcd-pane span, .lcd-pane small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pane-art { width: 92%; aspect-ratio: 1; flex: none; overflow: hidden; margin-bottom: 6px; }
-.pane-tile { width: 96px; height: 96px; border-radius: 12px; display: grid; place-items: center; color: #fff; margin-top: 18px; background: linear-gradient(#7fb6ff, #1f63c6); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset; -webkit-box-reflect: below 4px linear-gradient(transparent 60%, rgba(255,255,255,.25)); }
+.lcd-scroll { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; }
+.lcd-scroll i { position: absolute; left: 2px; right: 2px; }
+/* the 2007 system's menus: the list in the left half, a picture the full height of the right (23 Dec, 3t9) */
+.lcd-in.half > .lcd-hdr, .lcd-in.half > .lcd-body { width: 50%; box-sizing: border-box; }
+.lcd-in.half > .lcd-hdr b { position: static; flex: 1; order: -1; text-align: left; min-width: 0; } .lcd-in.half > .lcd-hdr .lcd-play { margin: 0 6px 0 4px; min-width: 0; }
+.lcd-pane { position: absolute; left: 50%; right: 0; top: 0; bottom: 0; overflow: hidden; z-index: 4; background: #1b1d22; color: #fff; }
+.lcd-pane::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 7px; background: linear-gradient(90deg, rgba(0,0,0,.45), transparent); pointer-events: none; }
+.pane-art { width: 160px; height: 160px; overflow: hidden; }
+.pane-song b, .pane-song span { display: block; padding: 0 8px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pane-song b { margin-top: 14px; font-size: 14px; } .pane-song span { margin-top: 4px; font-size: 13px; color: #b9bdc6; }
+.pane-tile { position: absolute; inset: 0; display: grid; place-items: center; color: #5b616c; background: linear-gradient(#f4f5f7, #c3c7ce); }
+.pane-drift { position: absolute; left: 0; top: 0; width: 300px; height: 300px; animation: pane-drift 20s linear both, lcd-fade .6s ease; }
+@keyframes pane-drift { from { transform: translate(-10px, -6px); } to { transform: translate(-130px, -54px); } }
 
 /* now playing */
 .lnp { position: absolute; inset: 0; }   /* tops below are measured from the top of the screen; the title bar sits above (z-index) */
@@ -69,23 +75,13 @@
 .lnp-meta { display: flex; flex-direction: column; min-width: 0; }
 .lnp-meta b, .lnp-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lnp-hud { left: 0; right: 0; }
-/* the lyrics on Now Playing (the middle button's fourth stop), under the title bar */
-.lnp-ly { position: absolute; inset: 26px 0 0; padding: 8px 12px 0; overflow: hidden; text-align: center; font-size: 14px; line-height: 1.3; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
-.lnp-ly p { margin: 0 0 8px; opacity: .55; overflow-wrap: anywhere; }
-.lnp-ly p.on { opacity: 1; font-weight: 700; }
-.fam-mono .lnp-ly { inset: 19px 0 0; padding: 0 4px; font-size: 16px; line-height: 16px; max-height: 96px; -webkit-mask-image: none; mask-image: none; }
-.fam-mono .lnp-ly p { margin: 0; opacity: 1; }
-.fam-mono .lnp-ly p.on { font-weight: 400; background: var(--ink); color: var(--lcd); }
 /* the big letter while the wheel runs through a long list */
-.lcd-letter { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; display: grid; place-items: center; border-radius: 10px; background: rgba(20,22,28,.78); color: #fff; font-size: 40px; font-weight: 700; z-index: 3; }
+.lcd-letter { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; display: grid; place-items: center; border-radius: 6px; background: rgba(20,22,28,.82); color: #fff; font-size: 40px; font-weight: 700; z-index: 3; }
 .fam-mono .lcd-letter { width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 0; background: var(--ink); color: var(--lcd); font-size: 32px; font-weight: 400; }
-.lnp-bar { position: relative; height: 10px; overflow: hidden; }
+.lnp-bar { position: relative; box-sizing: border-box; height: 10px; }
 .lnp-bar i { display: block; height: 100%; }
-.lnp-bar .knob, .lnp-bar u.knob { position: absolute; }
+.lnp-bar u { position: absolute; top: 50%; margin: -4.5px 0 0 -4.5px; text-decoration: none; }
 .lnp-times { display: flex; justify-content: space-between; font-size: 11px; margin-top: 5px; }
-.lnp-hud.vol { display: flex; align-items: center; gap: 6px; padding: 0 12px; }
-.lnp-hud.vol .lnp-bar { flex: 1; }
-.lnp-hud u.knob { top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; text-decoration: none; background: #fff; box-shadow: 0 0 0 3px #1f6adb; }
 
 /* Cover Flow: real 3D, the middle cover flat, the others turned and fading, with a reflection */
 .cf { position: relative; flex: 1; background: linear-gradient(#000, #22252b); color: #fff; perspective: 520px; perspective-origin: 50% 40%; overflow: hidden; }
@@ -97,99 +93,101 @@
 .lcd-hdr:has(~ .cf), .cf { }
 
 /* ---------------- mono (160x128): the 1st to 4th generations and the minis */
-.fam-mono { --ink: #15190f; --lcd: #cfd6be; }
+/* every size is a pixel of the real screen: a 20 px title bar with its line, six rows of 18 px, Chicago 12 (16px, one weight), one ink on lit glass; the signs are IpodPixels (23 Dec, 3t9) */
+.fam-mono { --ink: #171b22; --lcd: #dfe6e8; }
+.fam-mono.unlit { --ink: #23281d; --lcd: #b6bda5; }   /* (Backlight off: the bare grey-green glass) */
 .ipod-lcd.fam-mono { background: var(--lcd); border-radius: 2px; }
-.fam-mono .lcd-in { background: var(--lcd); color: var(--ink); font: 400 16px/1 "iPod Chicago", "Lucida Console", Consolas, monospace; -webkit-font-smoothing: none; font-smooth: never; }   /* (the 1st-4th gen and mini screens: a bold bitmap sans, as Chicago was) */
+.ipod-lcd.fam-mono::after { content: none; }
+.fam-mono .px { display: block; flex: none; }
+.fam-mono .lcd-in { background: var(--lcd); color: var(--ink); font: 400 16px/1 "iPod Chicago", "Lucida Console", Consolas, monospace; -webkit-font-smoothing: none; font-smooth: never; }
 .fam-mono .lcd-in b, .fam-mono .lcd-in em, .fam-mono .lcd-in strong { font-weight: 400; }   /* (Chicago has one weight: a faked bold would smear its pixels) */
-.fam-mono .lcd-hdr { height: 18px; border-bottom: 1px solid var(--ink); padding: 0 3px; }
-.fam-mono .lcd-hdr b { left: 22px; right: 28px; font-size: 16px; line-height: 16px; padding-top: 1px; }
-.fam-mono .lcd-right { font-size: 16px; }
-.fam-mono .lcd-batt { width: 14px; height: 7px; border-color: var(--ink); background: linear-gradient(90deg, var(--ink) var(--lvl, 100%), transparent var(--lvl, 100%)); }
-.fam-mono .lcd-list li { height: 16px; padding: 0 10px 0 3px; margin-right: 6px; font-size: 16px; line-height: 16px; }   /* (Chicago 12 is 16px tall: a row of its own height, so lines never overlap or scroll) */
+.fam-mono .lcd-hdr { height: 20px; box-sizing: border-box; border-bottom: 1px solid var(--ink); padding: 0 4px; }
+.fam-mono .lcd-hdr b { left: 24px; right: 30px; font-size: 16px; line-height: 19px; }
+.fam-mono .lcd-right { font-size: 16px; line-height: 19px; }
+.fam-mono .lcd-batt { width: 20px; height: 10px; margin-right: 2px; border-radius: 0; display: grid; place-items: center; background: linear-gradient(90deg, var(--ink) var(--lvl, 100%), transparent var(--lvl, 100%)) 2px 2px / 14px 4px no-repeat; background-origin: border-box; background-size: 16px 6px; }
+.fam-mono .lcd-batt::after { right: -3px; top: 2px; width: 2px; height: 4px; }
+.fam-mono .lcd-batt.chg { background: none; }
+.fam-mono .lcd-fade { animation: none; }
+.fam-mono .lcd-list.slide-in, .fam-mono .lcd-list.slide-back { animation-timing-function: steps(10); }
+.fam-mono .lcd-list li { height: 18px; padding: 0 5px 0 4px; gap: 5px; font-size: 16px; line-height: 18px; }
+.fam-mono .has-bar .lcd-list { margin-right: 8px; }
 .fam-mono .lcd-list li.sel { background: var(--ink); color: var(--lcd); }
-.fam-mono .lcd-val { font-size: 16px; }
-.fam-mono .lcd-scroll { width: 4px; right: 1px; background: #9ea68f; top: 1px; bottom: 1px; }
-.fam-mono .lcd-scroll i { background: var(--ink); }
-.fam-mono .lnp-art { display: none; }
-.fam-mono .lnp-meta { left: 4px; right: 4px; top: 19px; text-align: center; align-items: center; font-size: 16px; line-height: 16px; }
-.fam-mono .lnp-meta small { order: -1; font-size: 16px; }
-.fam-mono .lnp-meta .lnp-album { display: block; }
-.fam-mono .lnp-meta b, .fam-mono .lnp-meta span { max-width: 100%; align-self: stretch; }   /* (centred lines grow to their text: held to the screen's width, a long one scrolls instead of running off it) */
-.fam-mono .lnp-hud { top: 86px; }
-.fam-mono .lnp-bar { height: 5px; margin: 0 8px; border: 1px solid var(--ink); }
-.fam-mono .lnp-bar i { background: var(--ink); }
-.fam-mono .lnp-bar.blocks { display: flex; gap: 0; border: 0; height: 8px; margin: 0; align-items: flex-end; }
-.fam-mono .lnp-bar.blocks i { flex: 1; height: 2px; margin: 0 1px; background: var(--ink); }
-.fam-mono .lnp-bar.blocks i.on { height: 8px; }
-.fam-mono .lnp-hud.vol { padding: 0 8px; }
-.fam-mono .lnp-times { padding: 0 8px; font-size: 16px; margin-top: 4px; }
-.fam-mono .lnp-hud u.knob { box-shadow: none; background: var(--ink); width: 7px; height: 11px; border-radius: 0; margin: -5px 0 0 -3px; }
+.fam-mono .lcd-list li.empty { opacity: 1; }
+.fam-mono .lcd-val { font-size: 16px; opacity: 1; max-width: 58%; }
+.fam-mono .lcd-tick { width: 9px; }
+.fam-mono .lcd-scroll { width: 7px; right: 0; top: 0; bottom: 0; box-sizing: border-box; border: 1px solid var(--ink); border-top: 0; }
+.fam-mono .lcd-scroll i { left: 1px; right: 1px; background: var(--ink); }
+.fam-mono .mnp { display: block; }
+.mnp-line { display: flex; align-items: center; justify-content: space-between; height: 16px; margin: 3px 6px 0; line-height: 16px; } .mnp-line i { display: flex; gap: 6px; }
+.fam-mono .lnp-meta { margin-top: 1px; padding: 0 6px; text-align: center; font-size: 16px; line-height: 17px; }
+.fam-mono .lnp-meta b, .fam-mono .lnp-meta span { height: 17px; }
+.mnp-hud { position: absolute; left: 8px; right: 8px; top: 74px; }
+.mnp-bar { position: relative; box-sizing: border-box; height: 9px; border: 1px solid var(--ink); } .mnp-bar i { display: block; height: 100%; background: var(--ink); }
+.mnp-bar u { position: absolute; top: -1px; margin-left: -4px; text-decoration: none; }
+.mnp-times { display: flex; justify-content: space-between; margin-top: 3px; line-height: 16px; }
+.mnp-hud.vol { display: flex; align-items: center; gap: 5px; } .mnp-hud.vol .mnp-bar { flex: 1; } .mnp-hud.vol .px { margin-top: 1px; }
+.mnp-hud.rate { display: flex; justify-content: center; gap: 8px; }
+/* the words: plain text as those iPods showed a note; the small arrow in the margin is the line being sung */
+.lnp-text { box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; padding: 0 0 0 9px; }
+.fam-mono .has-bar .lnp-text { margin-right: 9px; }
+.lnp-text p { position: relative; margin: 0; min-height: 18px; line-height: 18px; overflow-wrap: anywhere; }
+.lnp-text p .px { position: absolute; left: -7px; top: 5px; }
 .fam-mono .cf { background: var(--lcd); color: var(--ink); }
 
-/* ---------------- video (320x240): the colour iPod video and the first nanos */
+/* ---------------- video (320x240): the 2005 colour system of the iPod video and the first nanos: a white page, a pale title bar, a blue bar on the chosen row, every list the full width */
 .fam-video .lcd-in { background: #fff; color: #000; font-family: "iPod Myriad", "Myriad Pro", "Segoe UI", sans-serif; font-weight: 600; }   /* (menus semibold, as on the real screen) */
-.fam-video .lcd-in b { font-weight: 700; } .fam-video .lcd-in small { font-weight: 400; }
-.fam-video .lcd-hdr { height: 22px; background: linear-gradient(#fff, #cfd2d8); border-bottom: 1px solid #8e9299; padding: 0 6px; }
-.fam-video .lcd-hdr b { font-size: 13px; }
-.fam-video .lcd-list li { height: 24px; padding: 0 10px 0 8px; font-size: 15px; }
-.fam-video .lcd-list li.sel { background: linear-gradient(#4c90ec, #1b55cc); color: #fff; }
-.fam-video .lcd-scroll { background: rgba(0,0,0,.08); top: 2px; bottom: 2px; border-radius: 2px; }
-.fam-video .lcd-scroll i { background: linear-gradient(90deg, #9ba3ad, #59616b); border-radius: 2px; }
-.fam-video .lcd-body.split .lcd-list-wrap { flex-basis: 55%; }
-.fam-video .lcd-pane { background: linear-gradient(#f4f5f8, #d8dbe1); border-left: 1px solid #8e9299; color: #000; }
-.fam-video .pane-acc { color: #1f5ed0; font-size: 11.5px; } .fam-video .lcd-pane small { color: #5a5a5f; font-size: 10.5px; }
-.fam-video .lcd-pane b { font-size: 13.5px; }
-.fam-video .lnp-art { left: 12px; top: 36px; width: 134px; height: 134px; border: 1px solid #9a9aa0; background: #e7e7ea; }
-.fam-video .lnp-meta { left: 158px; right: 8px; top: 36px; }
-.fam-video .lnp-meta small { color: #6a6a70; font-size: 12px; margin-bottom: 14px; }
-.fam-video .lnp-meta b { font-size: 15px; margin-bottom: 7px; } .fam-video .lnp-meta span { font-size: 14px; margin-bottom: 6px; }
-.fam-video .lnp-hud { top: 197px; }
-.fam-video .lnp-bar { height: 10px; margin: 0 14px; background: #fff; border: 1.2px solid #000; }
-.fam-video .lnp-bar i { background: linear-gradient(#5c9cf0, #1f5ed0); }
-.fam-video .lnp-times { padding: 0 14px; }
-.fam-video .lnp-hud u.knob { left: 0; }
+.fam-video .lcd-in b { font-weight: 700; } .fam-video .lcd-in small { font-weight: 600; }
+.fam-video .lcd-hdr { height: 24px; box-sizing: border-box; background: linear-gradient(#fdfdfe, #c9cdd4); border-bottom: 1px solid #878c95; padding: 0 7px; color: #1c1f25; }
+.fam-video .lcd-hdr b { font-size: 16px; }
+.fam-video .lcd-list li { height: 24px; padding: 0 9px; font-size: 17px; }
+.fam-video .has-bar .lcd-list { margin-right: 11px; }
+.fam-video .lcd-list li.sel { background: linear-gradient(#5b9df2, #1f5fd3); color: #fff; }
+.fam-video .lcd-scroll { width: 11px; box-sizing: border-box; border-left: 1px solid #a9adb5; background: #f1f2f4; }
+.fam-video .lcd-scroll i { left: 1px; right: 1px; background: linear-gradient(90deg, #79b0f5, #2a68d8); }
+.fam-video .lnp-art { left: 14px; top: 40px; width: 132px; height: 132px; box-shadow: 0 0 0 1px #8e9299; background: #e7e7ea; }
+.fam-video .lnp-meta { left: 160px; right: 10px; top: 40px; }
+.fam-video .lnp-meta small { order: -1; font-size: 15px; margin-bottom: 15px; }
+.fam-video .lnp-meta b { font-size: 18px; margin-bottom: 6px; } .fam-video .lnp-meta span { font-size: 16px; margin-bottom: 6px; }
+.fam-video .lnp-hud { top: 192px; }
+.fam-video .lnp-bar { height: 11px; margin: 0 14px; background: #fff; border: 1px solid #22252b; }
+.fam-video .lnp-bar i { background: linear-gradient(#7db3f7, #2463d6); }
+.fam-video .lnp-bar u { color: #2463d6; }
+.fam-video .lnp-times { padding: 0 14px; font-size: 15px; }
+.big-art { background: #fff; justify-content: center; } .big-art .lcd-art { width: 216px; height: 216px; }
 .fam-video .cf { background: linear-gradient(#000, #22252b); }
 
-/* ---------------- nano / classic (320x240 and 240x320): the modern menus with a preview pane */
+/* ---------------- nano / classic (320x240 and 240x320): the 2007 system: menus in the left half with a picture beside them, lists the full width, albums in two lines */
 .pal-light { --bg: #fff; --hdr1: #f7f8fa; --hdr2: #b9bec8; --hdrline: #7b808a; --hdrink: #1c1e23; --ink: #000; --sub: #858a94; --line: #e1e4ea; --sel1: #5da6f5; --sel2: #1d6bdb; --selink: #fff; --selsub: #dce8fb; --chev: #8c919b;
-  --pane1: #2b2e36; --pane2: #07080a; --paneink: #fff; --paneacc: #63a9ff; --panedim: #9ba1ae; --np1: #fff; --np2: #e8ebf0; --nptitle: #000; --npartist: #3d4048; --npalbum: #7a7f89; --npdim: #7f848e; --artframe: #c9cdd4; --artbg: #e3e6eb; --bar1: #a9aeb8; --bar2: #e6e9ee; --baredge: #8a8f99; }
-.pal-dark { --bg: #111215; --hdr1: #3c3f47; --hdr2: #1a1c21; --hdrline: #000; --hdrink: #f2f3f5; --ink: #f2f3f5; --sub: #8b909b; --line: #23252b; --sel1: #4a9bff; --sel2: #1f62d6; --selink: #fff; --selsub: #d7e6ff; --chev: #6c717c;
-  --pane1: #22242c; --pane2: #040405; --paneink: #fff; --paneacc: #63a9ff; --panedim: #9ba1ae; --np1: #1c1e23; --np2: #0a0b0d; --nptitle: #fff; --npartist: #c7cad1; --npalbum: #8b909b; --npdim: #8b909b; --artframe: #3a3d45; --artbg: #2a2d34; --bar1: #2a2d34; --bar2: #3d4048; --baredge: #555a66; }
+  --np1: #fff; --np2: #e8ebf0; --nptitle: #000; --npartist: #3d4048; --npalbum: #7a7f89; --npdim: #7f848e; --artframe: #c9cdd4; --artbg: #e3e6eb; --bar1: #a9aeb8; --bar2: #e6e9ee; --baredge: #8a8f99; }
 .fam-nano .lcd-in, .fam-touch .lcd-in { background: var(--bg); color: var(--ink); }
 .fam-nano .lcd-in { font-family: "iPod Helvetica", "Helvetica Neue", Arial, sans-serif; font-weight: 700; }   /* (the classic and the 3rd-5th nanos set everything in Helvetica Bold) */
 .fam-nano .lcd-in small { font-weight: 400; }
-.fam-nano .lcd-hdr { height: 26px; background: linear-gradient(var(--hdr1), var(--hdr2)); border-bottom: 1px solid var(--hdrline); color: var(--hdrink); padding: 0 7px; }
+.fam-nano .lcd-hdr { height: 24px; box-sizing: border-box; background: linear-gradient(var(--hdr1), var(--hdr2)); border-bottom: 1px solid var(--hdrline); color: var(--hdrink); padding: 0 8px; }
 .fam-nano .lcd-hdr b { font-size: 14px; }
-.fam-nano .lcd-list li { height: 27px; padding: 0 10px; font-size: 15px; font-weight: 700; border-bottom: 1px solid var(--line); box-sizing: border-box; }
-.fam-nano.tall .lcd-list li { height: 38px; font-size: 21px; }
-.fam-nano .lcd-list li.sel { background: linear-gradient(var(--sel1), var(--sel2)); color: var(--selink); border-bottom-color: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.fam-nano .lcd-list li { height: 27px; padding: 0 9px; font-size: 15px; font-weight: 700; box-sizing: border-box; }
+.fam-nano.tall .lcd-list li { height: var(--row); font-size: 19px; }
+.fam-nano .lcd-list li.two, .fam-nano.tall .lcd-list li.two { height: 43px; padding-left: 2px; gap: 9px; font-size: 15px; border-bottom: 1px solid var(--line); }
+.fam-nano .lcd-list li.sel { background: linear-gradient(var(--sel1), var(--sel2)); color: var(--selink); border-bottom-color: transparent; }
 .fam-nano .lcd-list li em { color: var(--chev); } .fam-nano .lcd-list li.sel em { color: var(--selink); }
 .fam-nano .lcd-val { color: var(--sub); } .fam-nano .lcd-list li.sel .lcd-val { color: var(--selsub); }
-.fam-nano .lcd-thumb { width: 28px; height: 28px; margin-left: -4px; }
-.fam-nano .lcd-scroll { right: 2px; width: 3px; border-radius: 2px; background: transparent; }
-.fam-nano .lcd-scroll i { background: rgba(85,90,102,.55); border-radius: 2px; }
-.fam-nano .lcd-pane { background: linear-gradient(var(--pane1), var(--pane2)); border-left: 1px solid #000; color: var(--paneink); }
-.fam-nano .pane-acc { color: var(--paneacc); font-weight: 700; font-size: 11.5px; } .fam-nano .lcd-pane small { color: var(--panedim); font-size: 10.5px; }
-.fam-nano .lcd-pane b { font-size: 13.5px; } .fam-nano .pane-art { box-shadow: 0 0 0 1px rgba(255,255,255,.27); background: #3a3e47; }
-.fam-nano .lnp-art { left: 16px; top: 38px; width: 126px; height: 126px; background: var(--artbg); box-shadow: 0 0 0 1px var(--artframe); -webkit-box-reflect: below 2px linear-gradient(transparent 82%, rgba(255,255,255,.2)); }
-.fam-nano .lnp-meta { left: 156px; right: 10px; top: 38px; }
-.fam-nano .lnp-meta small { order: 9; color: var(--npdim); font-size: 12px; margin-top: 8px; }
-.fam-nano .lnp-meta b { color: var(--nptitle); font-size: 16px; margin-bottom: 8px; } .fam-nano .lnp-meta span { color: var(--npartist); font-size: 14px; margin-bottom: 6px; } .fam-nano .lnp-meta .lnp-album { color: var(--npalbum); }
-.fam-nano .lnp-hud { top: 196px; }
-.fam-nano .lnp-bar { height: 8px; margin: 0 16px; border-radius: 4px; background: linear-gradient(var(--bar1), var(--bar2)); box-shadow: 0 0 0 1px var(--baredge); }
-.fam-nano .lnp-bar i { background: linear-gradient(#63aaf7, #1f6adb); border-radius: 4px 0 0 4px; }
-.fam-nano .lnp-times { padding: 0 16px; color: var(--npdim); }
-.fam-nano .lnp-hud.vol { padding: 0 16px; color: var(--npdim); }
+.fam-nano .lcd-thumb { width: 40px; height: 40px; background: var(--artbg); }
+.lcd-two { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .lcd-two .lcd-label { flex: none; }
+.lcd-two small { font-size: 12px; font-weight: 700; color: var(--sub); overflow: hidden; text-overflow: ellipsis; } li.sel .lcd-two small { color: var(--selsub); }
+.fam-nano .has-bar .lcd-list { margin-right: 9px; }
+.fam-nano .lcd-scroll { background: var(--line); }
+.fam-nano .lcd-scroll i { background: linear-gradient(90deg, var(--sel1), var(--sel2)); border-radius: 3px; }
+/* (the cover stands a little turned, with its reflection under it, as that system drew it) */
+.fam-nano .lnp-art { left: 18px; top: 42px; width: 132px; height: 132px; background: var(--artbg); transform: perspective(420px) rotateY(16deg); transform-origin: 0 50%; -webkit-box-reflect: below 1px linear-gradient(transparent 80%, rgba(255,255,255,.28)); }
+.fam-nano .lnp-meta { left: 164px; right: 10px; top: 58px; }
+.fam-nano .lnp-meta small { color: var(--npdim); font-size: 13px; margin-top: 6px; font-weight: 700; }
+.fam-nano .lnp-meta b { color: var(--nptitle); font-size: 16px; margin-bottom: 8px; } .fam-nano .lnp-meta span { color: var(--npartist); font-size: 14px; margin-bottom: 8px; } .fam-nano .lnp-meta .lnp-album { color: var(--npalbum); }
+.lnp-stars { display: flex; gap: 3px; margin: 0 0 4px; color: var(--npartist); }
+.fam-nano .lnp-hud { top: 200px; }
+.fam-nano .lnp-bar { height: 9px; margin: 0 16px; background: linear-gradient(var(--bar1), var(--bar2)); box-shadow: 0 0 0 1px var(--baredge); }
+.fam-nano .lnp-bar i { background: linear-gradient(#7fbafa, #1f6adb); }
+.fam-nano .lnp-bar u { color: var(--nptitle); }
+.fam-nano .lnp-times { padding: 0 16px; color: var(--npartist); font-size: 12px; }
 .fam-nano .lnp { background: linear-gradient(var(--np1), var(--np2)); }
-.fam-nano.tall .lnp-art { left: 33px; top: 32px; width: 174px; height: 174px; }
-/* the tall screen has room for the title and one line for artist and album (as on the real iPod), the bar sits under them */
-.fam-nano.tall .lnp-meta { left: 10px; right: 10px; top: 214px; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; text-align: center; column-gap: 0; }
-.fam-nano.tall .lnp-meta b { flex: 0 0 100%; font-size: 19px; margin: 0 0 3px; }
-.fam-nano.tall .lnp-meta span { font-size: 13px; margin: 0; max-width: 100%; }
-.fam-nano.tall .lnp-meta span:not(.lnp-album)::after { content: "  -  "; white-space: pre; }
-.fam-nano.tall .lnp-meta span:last-of-type::after { content: none; }
-.fam-nano.tall .lnp-meta small { display: none; }
-.fam-nano.tall .lnp-hud { top: 272px; }
 .fam-nano .cf { background: linear-gradient(#000, #22252b); }
 
 /* ---------------- the wheel */
@@ -273,7 +271,7 @@
   .ipod-dock.open { transform: none; }
   .ipod-dock h2 { margin-right: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .lcd-list.slide-in, .lcd-list.slide-back, .lcd-fade, .cf-item { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lcd-list.slide-in, .lcd-list.slide-back, .lcd-fade, .pane-drift, .cf-item { animation: none; transition: none; } }
 .ipod-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ipod.touch::after { background: linear-gradient(rgba(255,255,255,.10), transparent 30%); }
 
@@ -373,12 +371,23 @@
 /* the iPod OS tools (Extras): clock and stopwatch */
 .tool { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 .tool-time { font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.tool-sub { font-size: 12px; opacity: .75; }
-.fam-mono .tool-time { font-size: 32px; } .fam-mono .tool-sub { font-size: 16px; }
+.tool-sub { font-size: 12px; opacity: .75; text-wrap: balance; }   /* (a date of two lines breaks after its weekday, not before the number) */
+/* the clock's face (the 2007 system on): white by day, black from six to six; and the stopwatch's last laps (23 Dec, 3t9) */
+.tool-face { width: 96px; height: 96px; } .tool-face circle { fill: #fdfdfd; stroke: #8e939b; stroke-width: 3; } .tool-face path { fill: none; stroke: #23262b; stroke-width: 2; stroke-linecap: round; }
+.tool-face .hand { stroke-width: 5; } .tool-face .long { stroke-width: 3.5; } .tool-face .pin { fill: #c3272b; stroke: none; } .tool-face.night circle:first-child { fill: #17191d; } .tool-face.night path { stroke: #f4f5f7; }
+.tool-face + .tool-time { font-size: 28px; }
+.tool-laps { width: 70%; font-size: 14px; font-variant-numeric: tabular-nums; } .tool-laps > div { display: flex; justify-content: space-between; line-height: 18px; }
+.fam-mono .tool-time { font-size: 32px; } .fam-mono .tool-sub { font-size: 16px; opacity: 1; }
 .fam-video .tool { background: #fff; } .fam-nano .tool { background: linear-gradient(var(--np1), var(--np2)); }
-.fam-nano .tool-time { color: var(--nptitle); } .fam-nano .tool-sub { color: var(--npdim); }
-.lnp-hud.rate { text-align: center; } .lnp-hud.rate .stars { font-size: 26px; letter-spacing: .12em; color: #f5a623; }
-.fam-mono .lnp-hud.rate .stars { color: var(--ink); font-size: 16px; } .fam-nano .lnp-hud.rate .stars { color: #f5a623; }
+.fam-nano .tool-time { color: var(--nptitle); } .fam-nano :is(.tool-sub, .tool-laps) { color: color-mix(in srgb, var(--nptitle) 72%, var(--np2)); opacity: 1; }
+.lnp-hud.rate { display: flex; justify-content: center; gap: 9px; } .lnp-hud.rate .px { width: 16.5px; height: 15px; }
+.fam-video .lnp-hud.rate { color: #2463d6; } .fam-nano .lnp-hud.rate { color: var(--nptitle); }
+.lnp-hud.vol, .lnp-hud.slide { display: flex; align-items: center; gap: 8px; padding: 0 16px; } .lnp-hud.vol .lnp-bar { flex: 1; margin: 0; } .fam-nano .lnp-hud.vol, .fam-nano .lnp-hud.slide { color: var(--npartist); }
+.lnp-slide { flex: 1; display: flex; height: 18px; box-shadow: 0 0 0 1px var(--baredge); background: linear-gradient(var(--bar1), var(--bar2)); }
+.lnp-slide span { flex: 1; display: grid; place-items: center; font-size: 12px; color: var(--npartist); } .lnp-slide span.on { background: linear-gradient(var(--sel1), var(--sel2)); color: var(--selink); }
+.fam-video .lnp-text, .fam-nano .lnp-text { padding: 6px 12px 0; font-size: 15px; text-align: center; }
+.fam-video .lnp-text p, .fam-nano .lnp-text p { min-height: 20px; line-height: 20px; color: #8a8e97; } .fam-nano .lnp-text p { color: var(--sub); }
+.fam-video .lnp-text p.on, .fam-video .lnp-text.plain p { color: #000; } .fam-nano .lnp-text p.on, .fam-nano .lnp-text.plain p { color: var(--ink); }
 /* the screen's own text never picks anything up from the site's styles */
 .ipod-lcd *, .ios * { text-shadow: none; }
 .ipod-lcd { line-height: normal; }
@@ -390,3 +399,59 @@
 .ios.short .ios-scrub { margin-top: 2px; } .ios.short .ios-ctl { gap: 18px; margin: 0; } .ios.short .ios-ctl button { width: 34px; height: 34px; } .ios.short .ios-ctl button.big { width: 42px; height: 42px; }
 .ios.short .ios-tabs { height: 40px; }
 .ios.compact .ios-nav b { font-size: 14px; max-width: 42%; } .ios.compact .ios-back, .ios.compact .ios-now { max-width: 31%; padding: 0 6px 0 16px; font-size: 12px; } .ios.compact .ios-back::before { left: 5px; }
+
+/* ---------------- the upright nanos (240x320 and 240x376), measured on the pictures in their user guides (23 Dec, 3t9): a 20 px status bar, the menu, three covers passing by under it;
+   Now Playing: the cover as wide as the screen, a dark foot that mirrors it with the bar between its two times */
+.fam-nano.tall .lcd-hdr { height: 20px; padding: 0 5px 0 7px; background: linear-gradient(#f4f4f4, #a9abae); border-bottom: 1px solid #7e8186; color: #111; gap: 6px; }
+.fam-nano.tall .lcd-hdr b { position: static; flex: 1; min-width: 0; text-align: left; font-size: 13px; line-height: 19px; }
+.fam-nano.tall .lcd-play { min-width: 0; color: #2f6fce; } .fam-nano.tall .lcd-batt { width: 22px; height: 10px; margin-right: 3px; border-color: #5b5e63; background: linear-gradient(rgba(255,255,255,.55), transparent 60%), linear-gradient(90deg, #6fbf3a var(--lvl, 100%), #eee var(--lvl, 100%)); }
+.fam-nano.tall .lcd-batt::after { background: #5b5e63; }
+.fam-nano.tall .lcd-hdr.np { background: linear-gradient(#4a4b4e, #1c1c1e); border-bottom-color: #000; color: #d6d7da; }
+.fam-nano.tall .lcd-hdr.np b { position: absolute; left: 52px; right: 52px; text-align: center; }
+.fam-nano.tall .lcd-hdr.np .lcd-modes { display: flex; gap: 6px; } .fam-nano.tall .lcd-hdr.np .lcd-right { margin-left: auto; } .fam-nano.tall .lcd-hdr.np .lcd-play { color: #d6d7da; }
+.fam-nano.tall .lcd-hdr.np .lcd-batt { border-color: #b9bbc0; background: linear-gradient(90deg, #d6d7da var(--lvl, 100%), transparent var(--lvl, 100%)) 1px 1px / 18px 6px no-repeat; } .fam-nano.tall .lcd-hdr.np .lcd-batt::after { background: #b9bbc0; }
+.lcd-strip { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1b1d22; color: #fff; }
+.strip-run { display: flex; height: 100%; width: max-content; animation: strip-run calc(var(--n) * 6s) linear infinite; } .strip-run .lcd-art { flex: none; width: 80px; height: 100%; object-fit: cover; }
+@keyframes strip-run { to { transform: translateX(calc(var(--n) * -80px)); } }
+.strip-song { display: flex; align-items: center; gap: 10px; height: 100%; } .strip-art { flex: none; height: 100%; aspect-ratio: 1; overflow: hidden; } .strip-song > div:last-child { min-width: 0; padding-right: 8px; }
+.strip-song b, .strip-song span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; } .strip-song span { font-weight: 400; color: #c3c6cd; }
+.tnp { position: absolute; inset: var(--hd) 0 0; background: #000; color: #fff; }
+.tnp-art { position: absolute; left: 0; top: 0; width: 240px; height: 240px; overflow: hidden; background: #2a2c31; }
+.tnp.five .tnp-art { top: 60px; }
+.tnp-top { position: absolute; left: 6px; right: 6px; top: 3px; text-align: center; font-weight: 400; } .tnp-top b, .tnp-top span { display: block; height: 18px; line-height: 18px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d9dbdf; } .tnp-top b { font-size: 15px; color: #fff; }
+.tnp-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; overflow: hidden; text-align: center; } .tnp.five .tnp-foot { height: 56px; }
+.tnp-mirror { position: absolute; left: 0; top: 0; width: 240px; height: 240px; transform: scaleY(-1); transform-origin: 0 50%; opacity: .28; }
+.tnp-foot > b, .tnp-foot > span, .tnp-foot > small, .tnp-hud { position: absolute; left: 8px; right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnp-foot > b { top: 4px; font-size: 15px; line-height: 18px; } .tnp-foot > span { top: 21px; font-size: 13px; line-height: 17px; font-weight: 400; }
+.tnp-hud { top: 40px; height: 14px; display: flex; align-items: center; gap: 9px; font-size: 12px; } .tnp.five .tnp-hud { top: 16px; } .tnp-foot > small { top: 34px; font-size: 13px; line-height: 16px; font-weight: 400; }
+.tnp-hud em { font-style: normal; min-width: 26px; } .tnp-hud em:first-child { text-align: left; } .tnp-hud .lnp-bar { flex: 1; margin: 0; height: 8px; box-shadow: none; background: linear-gradient(#fff, #cfd3da); } .tnp-hud .lnp-bar i { background: linear-gradient(#9cc4f5, #3f74cf); } .tnp-hud .lnp-bar u { color: #1d4fa8; }
+.tnp-hud.rate { justify-content: center; } .tnp-hud .lnp-slide { height: 14px; } .tnp-hud .lnp-slide span { font-size: 11px; }
+/* the words over the darkened cover */
+.tnp-art.words { top: 0; width: 100%; height: 100%; } .tnp-art.words .lcd-art { object-fit: cover; opacity: .22; } .lcd-in:has(> .tnp-art.words) { background: #000; }
+.fam-nano.tall .over .lnp-text { position: relative; } .fam-nano.tall .over .lnp-text p { color: #a9adb6; } .fam-nano.tall .over .lnp-text p.on, .fam-nano.tall .over .lnp-text.plain p { color: #fff; }
+.fam-nano.tall .over .lcd-scroll { background: rgba(255,255,255,.18); }
+
+/* ---------------- the first two nanos (176x132): the 2005 system with small letters: an 18 px title bar and six rows of 19 */
+.fam-video.small .lcd-hdr { height: 18px; padding: 0 4px; } .fam-video.small .lcd-hdr b { font-size: 13px; line-height: 17px; }
+.fam-video.small .lcd-right { font-size: 11px; } .fam-video.small .lcd-batt { width: 17px; height: 8px; margin-right: 2px; } .fam-video.small .lcd-batt::after { top: 1px; height: 4px; }
+.fam-video.small .lcd-list li { height: var(--row); padding: 0 5px; font-size: 14px; } .fam-video.small .has-bar .lcd-list { margin-right: 8px; } .fam-video.small .lcd-scroll { width: 8px; }
+.fam-video.small .lnp-art { left: 7px; top: 27px; width: 66px; height: 66px; } .fam-video.small .lnp-meta { left: 81px; right: 5px; top: 25px; }
+.fam-video.small .lnp-meta small { font-size: 12px; margin-bottom: 5px; } .fam-video.small .lnp-meta b { font-size: 14px; margin-bottom: 2px; } .fam-video.small .lnp-meta span { font-size: 13px; margin-bottom: 2px; }
+.fam-video.small .lnp-hud { top: 101px; } .fam-video.small .lnp-bar { height: 8px; margin: 0 7px; } .fam-video.small .lnp-times { padding: 0 7px; margin-top: 2px; font-size: 12px; } .fam-video.small .lnp-hud.vol { padding: 0 7px; } .fam-video.small .lnp-hud.vol .lnp-bar { margin: 0; }
+.fam-video.small .big-art .lcd-art { width: 114px; height: 114px; }
+.fam-video.small .lnp-text { padding: 3px 6px 0; font-size: 13px; } .fam-video.small .lnp-text p { min-height: 17px; line-height: 17px; }
+.fam-video.small .cf-cap b { font-size: 13px; } .fam-video.small .cf-cap span { font-size: 11px; } .fam-video.small .cf-cap { bottom: 3%; gap: 0; }
+.fam-video.small .tool-time { font-size: 28px; } .fam-video.small .tool { gap: 3px; padding-top: 18px; } .fam-video.small .tool-face { width: 52px; height: 52px; } .fam-video.small .tool-face + .tool-time { font-size: 20px; } .fam-video.small .tool-laps { font-size: 11px; } .fam-video.small .tool-laps > div { line-height: 13px; } .fam-video.small .lcd-letter { width: 44px; height: 44px; margin: -22px 0 0 -22px; font-size: 28px; }
+
+/* ---------------- the minis (138x110): the black-and-white system with five rows */
+.fam-mono.small .mnp-line { margin: 0 4px; height: 15px; } .fam-mono.small .lnp-meta { margin-top: 0; padding: 0 3px; line-height: 16px; } .fam-mono.small .lnp-meta b, .fam-mono.small .lnp-meta span { height: 16px; }
+.fam-mono.small .mnp-hud { left: 5px; right: 5px; top: 65px; } .fam-mono.small .mnp-times { margin-top: 0; }
+.fam-mono.small .tool-time { font-size: 32px; } .fam-mono .tool { gap: 0; padding-top: 20px; } .fam-mono .tool-time { line-height: 34px; } .fam-mono .tool-sub { line-height: 16px; padding: 0 6px; } .fam-mono .tool-laps { width: 90%; font-size: 16px; } .fam-mono .tool-laps > div { line-height: 16px; } .fam-mono .tool-laps > div:nth-child(n+3), .fam-mono.small .tool-laps > div:nth-child(n+2) { display: none; }
+
+/* the small menu of a held middle button (2007 on), and the blink of a song added to On-The-Go */
+.lcd-held { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+.lcd-held ul { list-style: none; margin: 0; padding: 0; width: 200px; background: #fff; color: #000; border: 2px solid #6d727b; box-sizing: border-box; }
+.lcd-held li { height: 28px; padding: 0 10px; display: flex; align-items: center; font-size: 15px; } .lcd-held li.sel { background: linear-gradient(var(--sel1), var(--sel2)); color: #fff; }
+.lcd-in.flash li.sel, .lcd-in.flash .lnp-meta b, .lcd-in.flash .tnp b { animation: lcd-flash .23s steps(1) 3; }
+@keyframes lcd-flash { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .strip-run, .lcd-in.flash * { animation: none !important; } }

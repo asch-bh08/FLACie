@@ -148,7 +148,8 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         return found;
     }
 
-    static string Key(Track t) => Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(Matching.MatchKey(t))));
+    // (.NET has no MD5 in a browser, where the phone's Retro runs: asking a song's nudge threw there and the iPods had no lyrics, 22 to 23 Dec, 3t9)
+    static string Key(Track t) => System.Text.Encoding.UTF8.GetBytes(Matching.MatchKey(t)) is var b && OperatingSystem.IsBrowser() ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(b)) : Convert.ToHexString(System.Security.Cryptography.MD5.HashData(b));
     /// <summary>The name a song's lyrics are saved under (without ".lrc").</summary>
     public static string CacheKey(Track t) => Key(t);
 

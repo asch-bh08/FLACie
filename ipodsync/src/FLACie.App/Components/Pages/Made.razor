@@ -20,8 +20,8 @@
 else
 {
     <PageTitle>@m.Name · FLACie</PageTitle>
-    <Frame Title="@m.Name" Hero="true"><Actions><PageCBar ArtKey="@m.ArtKey" /></Actions></Frame>
-    <header class="detail-head page-c page-album" @ref="headEl">
+    <Frame Title="@m.Name" Hero="true"><Actions><PageCBar Songs="songs" Context="@m.Name" ArtKey="@m.ArtKey" /></Actions></Frame>
+    <header class="detail-head page-c page-album @PageBand.Of(0, m.Name)" @ref="headEl">
         <Cover ArtKey="@m.ArtKey" Class="detail-cover" />
         <div class="detail-text">
             <h1 class="k-title">@Title(m.Name)</h1>

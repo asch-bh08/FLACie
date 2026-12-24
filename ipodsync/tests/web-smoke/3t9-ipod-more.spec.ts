@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openRow } from './ipod-helpers';
 
 // What the iPods could not reach (3t9): the liked, newest and last played songs at the top of Playlists, the lyrics on Now Playing (the middle button's fourth
 // stop), and the big letter while the wheel runs through a long list, as the last classics had it.
@@ -19,12 +20,11 @@ for (const model of ['ipod4', 'classic6', 'nano4']) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
     await open(page, model);
-    // Playlists: first in the mono iPods' main menu, first under Music on the others
-    if (model !== 'ipod4') { await press(page, 'Enter'); await expect(title(page)).toHaveText('Music'); }
-    await press(page, 'Enter'); await expect(title(page)).toHaveText('Playlists');
+    // Playlists: first under Music
+    await press(page, 'Enter'); await expect(title(page)).toHaveText('Music');
+    await openRow(page, 'Playlists'); await expect(title(page)).toHaveText('Playlists');
     await expect(page.getByTestId('ipod-row').filter({ hasText: 'Recently added' })).toBeVisible();
     await press(page, 'Escape');
-    if (model === 'ipod4') await press(page, 'ArrowDown', 'Enter');
     // the letter: a fast run down Songs
     const songs = page.getByTestId('ipod-row').filter({ hasText: /^Songs/ }); for (let i = 0; i < 6 && !(await songs.getAttribute('class'))?.includes('sel'); i++) await press(page, 'ArrowDown');
     await press(page, 'Enter'); await expect(title(page)).toHaveText('Songs');
@@ -34,8 +34,8 @@ for (const model of ['ipod4', 'classic6', 'nano4']) {
     await expect(page.getByTestId('ipod-letter')).toHaveCount(0, { timeout: 5000 });
     // Now Playing: volume, place, stars, lyrics, and round again
     await press(page, 'Enter'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1200);
-    await press(page, 'Enter', 'Enter', 'Enter');
-    const ly = page.getByTestId('ipod-lyrics'); await expect(ly).toContainText('mock lyric');
+    const ly = page.getByTestId('ipod-lyrics'); await expect(async () => { if (!(await ly.count())) await press(page, 'Enter'); expect(await ly.count()).toBe(1); }).toPass({ timeout: 40_000 });   // (round again until the words have come: on a busy computer five presses were over before that)
+    await expect(ly).toContainText('mock lyric');
     const b = (await ly.boundingBox())!, l = (await page.getByTestId('ipod-lcd').boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(l.x - 1); expect(b.x + b.width).toBeLessThanOrEqual(l.x + l.width + 1); expect(b.y + b.height).toBeLessThanOrEqual(l.y + l.height + 1);
     await press(page, 'Enter'); await expect(ly).toHaveCount(0); await expect(page.getByTestId('ipod-np')).toBeVisible();

@@ -95,6 +95,36 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
             return new(this, at, lead, onMeta);
         }
     }
+    /// <summary>The listener's line dropped and is back (2c9, 23 Dec): on from second [from] of this recording, where their sound stopped, or from the last
+    /// [LiveEdge.KeepSecs] when they missed more than that. The station isn't asked again, so it doesn't matter whether it answers just now. Null when this kind of
+    /// sound can't be begun there.</summary>
+    public Reader? Rejoin(Action<string, double> onMeta, double from)
+    {
+        lock (gate)
+        {
+            if (done || sound.Count == 0) return null;
+            var at = Math.Clamp((long)(Math.Max(from, end / perSec - LiveEdge.KeepSecs) * perSec), sound[0].At, end); var lead = head;
+            if (ogg is not null) { if (ogg.From(at) is not { } o) return null; (at, lead) = o; }
+            else if (head.Length > 0) at = Math.Max(44, at - (at - 44) % 4);
+            else
+            {
+                // a whole frame is looked for from a little before the place (there may be nothing after it yet): at most a third of a second is heard twice
+                var b = Math.Max(sound[0].At, at - 6000);
+                if (LiveEdge.FrameFrom(Slice(b, 16384)) is >= 0 and var skip) at = b + skip; else return null;
+            }
+            seen++;
+            // what was said before this place, at the seconds it was said (below 0): the song on air began then, not now, and its lyrics go by that
+            foreach (var (when, m) in metas.Where(m => m.At < at).TakeLast(60).ToList()) onMeta(m, (when - at) / perSec);
+            return new(this, at, lead, onMeta, again: true);
+        }
+    }
+    readonly List<(string Line, double Began)> lines = [];
+    /// <summary>[line], one of the player's connections, was given this recording from second [began] on.</summary>
+    public void Given(string line, double began) { lock (gate) { lines.RemoveAll(x => x.Line == line); lines.Add((line, began)); if (lines.Count > 60) lines.RemoveAt(0); } }
+    /// <summary>The second of this recording that was heard: [at] seconds into [line], the connection that last gave the listener sound. That is not always the newest
+    /// one: while a line is held several tries wait in it and all arrive at once, and counted from the newest, the place was too far on and nothing was left in hand
+    /// (23 Dec, 5 s of silence at the next drop). Null when that connection had none of this recording.</summary>
+    public double? HeardAt(string line, double at) { lock (gate) { var i = lines.FindLastIndex(x => x.Line == line); return i < 0 ? null : lines[i].Began + Math.Max(0, at); } }
     byte[] Slice(long at, int n)
     {
         var o = new MemoryStream();
@@ -110,11 +140,11 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         public double Began => from / tape.PerSec;
         public long AudioBytes => at - from;
         internal long At => at;
-        internal Reader(LiveTape t, long from, byte[] head, Action<string, double> say)
+        internal Reader(LiveTape t, long from, byte[] head, Action<string, double> say, bool again = false)
         {
             (tape, this.from, at, lead, onMeta) = (t, from, from, head, say); lastMeta = from; t.readers.Add(this);
             // come back to: nothing is named until the station's own name for the song, so its start is known
-            if (from > 0) say("StreamTitle='';", 0);
+            if (from > 0 && !again) say("StreamTitle='';", 0);
         }
         public override async ValueTask<int> ReadAsync(Memory<byte> to, CancellationToken ct = default)
         {
@@ -149,8 +179,10 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
+    /// <summary>How long a station is taken in after its listener's line went, for them to come back to (a tunnel, Wi-Fi to mobile data).</summary>
+    public static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
     /// <summary>Nobody is listening, and nobody will come back to it.</summary>
-    public bool Unwanted(DateTime now) { lock (gate) return seen <= 0 && now - Idle > (LeftAt is null ? TimeSpan.FromSeconds(3) : TimeSpan.FromMinutes(20)); }
+    public bool Unwanted(DateTime now) { lock (gate) return seen <= 0 && now - Idle > (LeftAt is null ? Grace : TimeSpan.FromMinutes(20)); }
 }
 
 /// <summary>

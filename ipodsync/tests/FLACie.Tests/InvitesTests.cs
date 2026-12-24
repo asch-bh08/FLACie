@@ -85,4 +85,7 @@ public class InvitesTests
         OnNow.Clear(me, "station", "y2k"); Assert.Equal("backroads", OnNow.Of(me, 2)?.What);
         OnNow.Clear(me, "station", "backroads"); Assert.Null(OnNow.Of(me, 2));
     }
+
+    [Fact] public void The_line_is_held_as_long_as_the_phone_asks_within_reason()
+        => Assert.Equal([25, 80, 80, 5], new int?[] { null, 80, 4000, -1 }.Select(h => (int)FLACie.Server.InvitesApi.Hold(h).TotalSeconds));
 }

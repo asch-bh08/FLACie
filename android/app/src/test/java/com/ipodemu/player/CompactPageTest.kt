@@ -8,12 +8,13 @@ import org.junit.Test
  *  sits beside the name on the plain background, the buttons are one row of squares and Play, and more songs show without scrolling. */
 class CompactPageTest {
     @Test fun theCoverSitsBesideTheNameWithRoomForIt() {
-        assertEquals(112f, FullPage.heroCover(390f), 0f)
-        assertEquals(96f, FullPage.heroCover(320f), 0f)
+        assertEquals(150f, FullPage.heroCover(390f), 0f)   // (4e9: the cover is Play)
+        assertEquals(120f, FullPage.heroCover(320f), 0f)
         for (w in listOf(300f, 320f, 360f, 390f, 411f)) {
             val c = FullPage.heroCover(w)
             assertTrue("$w: cover $c", c >= 96f)
-            assertTrue("$w: name gets ${w - 2 * FullPage.SIDE - FullPage.GAP - c} dp", w - 2 * FullPage.SIDE - FullPage.GAP - c >= 140f)
+            val name = w - 2 * FullPage.SIDE - c - FullPage.PLAY_EDGE - 5f
+            assertTrue("$w: name gets $name dp, room for three icons", name >= 3 * FullPage.ROUND + 4f)
         }
     }
 

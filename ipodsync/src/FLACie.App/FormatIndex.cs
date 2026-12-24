@@ -27,6 +27,9 @@ public sealed class FormatIndex
     readonly string file, missFile;
     int dirty, missDirty;
     public int Count => facts.Count;
+    /// <summary>Another number after every fact that came in: what was made of them before is old.</summary>
+    public int Version => Volatile.Read(ref version);
+    int version;
     public int MissCount => misses.Count;
 
     public FormatIndex(DataPaths paths)
@@ -65,6 +68,7 @@ public sealed class FormatIndex
         if (!f.Known) return;   // the source could not tell: leave it unprobed so it is tried again later
         // a worse partial read never replaces a more complete fact
         facts.AddOrUpdate(Key(t), f, (_, old) => Score(f) >= Score(old) ? f : old);
+        Interlocked.Increment(ref version);
         MarkDirty();
         if (misses.TryRemove(Key(t), out _)) Interlocked.Exchange(ref missDirty, 1);
     }

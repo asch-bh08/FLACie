@@ -32,6 +32,75 @@ from what only the live server has: not found yet (3u5).
 **Found, 22 Dec 13:00 (3u5):** rebuilding the song recognition index packed all of it in memory. In a copy with 14,400 songs: 0.19 to 4.0 GB, and it stayed. Now
 it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server a day after the next web deploy.
 
+## The server itself, 23 Dec (3y8)
+`server-bench.mjs --quick` on the NUC, a library of 30,000 songs, no browser. One run each, so small gaps mean nothing.
+
+| What | 16 Dec | 23 Dec |
+|---|---|---|
+| First sync, whole library in | 14.9 s | **4.8 s** |
+| Its processor time | 41 s | **12 s** |
+| Memory, first sync | 697 MB | **365 MB** |
+| Memory after every page was opened | 837 MB | **494 MB** |
+| Home | 226 ms | **84 ms** |
+| Songs / Albums / Artists | 26 / 24 / 25 ms | **17 / 6 / 5 ms** |
+| Library / Radio | 16 / 236 ms | **7 / 4 ms** |
+| Search, results | 435 ms | **319 ms** |
+| Settings / Playlists | 3 / 3 ms | 7 / 3 ms |
+| What the phone's Home is made of | 334 ms | 280 ms |
+| The phone's next songs | 105 ms | 172 ms: slower |
+| What every song's file is (phone, each start) | 84 ms, 1.8 MB | 151 ms, 1.8 MB: slower |
+| The library's fixes (phone, each start) | 36 ms | 76 ms: slower |
+
+- Why the last three are slower (both versions up together, asked in turns: 95 to 120 ms, 82 to 145, 36 to 72): since 16 Dec the server cleans up its memory in small
+  steps instead of holding on to it. A first bucket of 32 MB gives the old speed back (fixes 33 ms) for 80 MB more memory, 64 MB for 120 more: not taken, nobody waits for these.
+- The last two were sent whole at every start of the phone app. Now they carry a mark of what is in them: the phone is told "still the same" and is sent, reads and
+  draws nothing; a new one is sent packed.
+
+## A server that has just started, 23 Dec (3y8)
+The server compiled ahead for the machine it runs on (Docker image and the Windows app). NUC, 2,000 songs already known, both builds in turns, 5 starts each, middle (lowest to highest).
+
+| What | Before | Now |
+|---|---|---|
+| Started, ready to answer | 1.50 s (1.47 to 1.67) | **1.41 s** (1.37 to 1.45) |
+| The first Home | 732 ms (631 to 813) | **535 ms** (470 to 555) |
+| Start, sign-in and four pages | 2.58 s (2.49 to 2.69) | **2.26 s** (2.17 to 2.30) |
+| Processor time for that | 3.3 s | **2.8 s** |
+
+- What it costs: 12 MB on disk; with 30,000 songs (2 runs each) 13 to 22 MB more memory after the first sync, 26 to 46 MB more after every page was opened, and the first sync 5.1 to 5.4 s
+  instead of 4.6 to 4.8. Pages asked for again are as fast as before.
+
+## "Still playing", 23 Dec (3y8)
+Counted from what is sent, a queue of 200 songs and 17 songs an hour; not measured on a real phone's battery.
+
+| While music plays, an hour | Before | Now |
+|---|---|---|
+| Messages to Jellyfin, phone in the pocket | about 380 | **about 90** |
+| Sent to Jellyfin, phone in the pocket | 4.8 MB | **0.2 MB** |
+| Songs Jellyfin looks up again each second for the queue it was told | 200, all the time | 200 in a song's first 10 seconds, then **none** |
+
+- Jellyfin keeps the queue it was told and counts the seconds on by itself, but repeats the last message to itself every second, queue and all. So the queue goes along
+  once a song, and again when it changed or did not arrive. The web says the same, still every 10 seconds.
+- A pause, another song and a jump in the song are told at once, as before; the phone did not tell a jump until the next message, up to 10 seconds later.
+- No server in reach, in the pocket: tried again after 5 seconds, then less and less, at most every 2 minutes (it was every 5 seconds, all the time).
+
+## Web, what you do on a phone, 23 Dec (3y8)
+`every-page.mjs --sizes phone --part actions` on the NUC (no graphics card), 13,000 songs, from the press to what it is for. The middle of 3 to 5 presses in one round.
+
+| Action | 16 Dec | 23 Dec |
+|---|---|---|
+| Open Now Playing | 843 ms | **141 ms** |
+| Go to Library, its own top on the screen | 555 ms | **231 ms** |
+| Type a search, last letter to results | 202 ms | **108 ms** |
+| Tap a song to sound | 210 ms | **148 ms** |
+| Open an album | 138 ms | 129 ms |
+| Open a song's menu | 36 ms | 35 ms |
+| Next to sound | 115 ms | 144 ms: slower, one round |
+| Go to Settings, its own top on the screen | 111 ms | 233 ms: slower |
+
+- An artist or album is looked up in one index per library now, not by going through all of them. Search at 30,000 songs, "more around the hits", worked out at every draw: 2.4 ms before, **0.2 ms** now (`SearchDrawSpeedTests`, best of 5 on the NUC).
+- "Go to" used to be timed to the new address, which comes while the old page is still on the screen. It now waits for the new page's own top; Library and Settings above are timed that way.
+- Settings, taken apart over 5 goes: the page is in after 40 to 144 ms, on the screen after 99 to 245. Most of the rest is the browser's picture of the old page for the slide (72 to 109 ms without a graphics card).
+
 ## Web, later on 22 Dec: what was slower (3g1, 3u5)
 The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Compare the columns, not the numbers above: another machine.
 

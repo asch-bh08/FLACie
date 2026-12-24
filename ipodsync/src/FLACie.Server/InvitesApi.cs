@@ -69,12 +69,16 @@ public static class InvitesApi
             await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? (book.Dismiss(s.Id, id) ? Results.NoContent() : Results.NotFound()) : Results.Unauthorized());
 
         // the open line: answered at once when the newest invite is not [seen], else held until one arrives (up to 25 s)
-        app.MapGet("/api/invites/wait", async (HttpContext ctx, string? seen, SessionStore store, JellyfinClient jf) =>
+        app.MapGet("/api/invites/wait", async (HttpContext ctx, string? seen, int? hold, SessionStore store, JellyfinClient jf) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             ctx.Response.Headers.CacheControl = "no-store";
-            var list = await book.WaitAsync(s.Id, seen ?? "", Now, TimeSpan.FromSeconds(25), ctx.RequestAborted);
+            var list = await book.WaitAsync(s.Id, seen ?? "", Now, Hold(hold), ctx.RequestAborted);
             return Results.Json(new { invites = list.Select(Shape) });
         });
     }
+
+    /// <summary>How long a line is held when nobody invites: 25 s, or what the phone asks for in the pocket (each new one wakes its radio), never so long that a
+    /// proxy in between (100 s at Cloudflare) cuts it (3y8, 23 Dec).</summary>
+    public static TimeSpan Hold(int? asked) => TimeSpan.FromSeconds(Math.Clamp(asked ?? 25, 5, 80));
 }

@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+// songs of 45 s: with the usual 3 s ones a busy PC measured while the next song had no quality yet (23 Dec)
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+test.beforeAll(async () => { await fetch(`${MOCK}/__tunes?on=1`); });
+test.afterAll(async () => { await fetch(`${MOCK}/__tunes?on=0`); });
+
 // 3t2 (21 Dec): on Now Playing the artist has a line of its own; the quality is one chip with the sound-wave mark under it, and no source word
 test('the artist has its own line, the quality its own chip under it', async ({ page }) => {
   test.setTimeout(120_000);
@@ -27,14 +32,20 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(500);
-    const at = `${width}x${height}`, chips = page.locator('.ls-chips .ls-chip:visible');
-    await expect(page.locator('.ls-from'), at).toHaveCount(0);
+    const at = `${width}x${height}`, chips = page.locator('.ls-chips .ls-chip:not(.ls-from):visible'), from = page.locator('.ls-chips .ls-from');
+    // 23 Dec (4d2): where it plays from is Jellyfin's own mark beside the quality, on the same line and on the screen, never the word
+    await expect(from, at).toBeVisible(); await expect(from, at).toHaveText(''); await expect(from, at).toHaveAccessibleName('Playing from Jellyfin');
     await expect(chips, at).toHaveCount(1);
     await expect(chips.locator('svg'), at).toBeVisible();
-    const artist = (await page.locator('.ls-names .ls-artist').boundingBox())!, chip = (await chips.boundingBox())!, heart = await page.locator('.ls-title .ls-heart').boundingBox();   // (on a PC the heart is in the bottom bar)
+    const artist = (await page.locator('.ls-names .ls-artist').boundingBox())!, chip = (await chips.boundingBox())!, mark = (await from.boundingBox())!, heart = await page.locator('.ls-title .ls-heart').boundingBox();   // (on a PC the heart is in the bottom bar)
+    expect(Math.abs(mark.y + mark.height / 2 - chip.y - chip.height / 2), `${at}: the mark is level with the quality`).toBeLessThanOrEqual(2);
+    expect(Math.abs(mark.height - chip.height), `${at}: as tall as the quality`).toBeLessThanOrEqual(3);
+    expect(mark.x + mark.width, `${at}: the mark is on the screen`).toBeLessThanOrEqual(width);
     expect(chip.y, `${at}: the chip is under the artist`).toBeGreaterThanOrEqual(artist.y + artist.height - 1);
     expect(chip.x + chip.width, `${at}: on the screen`).toBeLessThanOrEqual(width);
     if (heart && chip.y < heart.y + heart.height && heart.y < chip.y + chip.height) expect(chip.x + chip.width, `${at}: clear of the heart`).toBeLessThanOrEqual(heart.x + 1);
     expect(await chips.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${at}: whole`).toBe(true);
+    // and still whole where letters are drawn a little wider (this computer's are the narrowest): 3 % more
+    expect(await chips.evaluate((e) => { const f = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${f * 1.03}px`; const ok = e.scrollWidth <= e.clientWidth + 1; e.style.fontSize = ''; return ok; }), `${at}: whole with wider letters`).toBe(true);
   }
 });

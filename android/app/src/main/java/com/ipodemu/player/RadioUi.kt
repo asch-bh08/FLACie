@@ -227,8 +227,8 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.onBgDim)
                     Box(Modifier.weight(1f)) {
                         if (find.isEmpty()) RText("Find a station or make a mix", color = sc.onBgDim, size = 15f, maxLines = 2)
-                        BasicTextField(find, { find = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Find a station or make one" }, singleLine = true,
-                            textStyle = TextStyle(color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent),
+                        BasicTextField(find, { find = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Find a station or make a mix" }, singleLine = true,
+                            textStyle = TextStyle(fontFamily = LocalStyle.current.font, color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = {
                                 val l = live
                                 if (l != null && l.isNotEmpty()) playStation(l, l[0]) else if (find.isNotBlank()) nav.push(Screen.RadioStation(find.trim()))
@@ -241,7 +241,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 // while searching, only the results: the live stations called that, then a mix made from it (owner, 13 Dec: "…")
                 head("found-h", "Stations for “${find.trim()}”")
                 if (l == null) item("busy") { BusyLine("Finding stations", sc.onBgDim) }
-                else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No live stations called “${find.trim()}”" + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
+                else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No DAB stations called “${find.trim()}”" + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
                 else cards("found-", l.take(shown), l)
                 head("make-h", "Make a mix")
                 item("make") {
@@ -269,7 +269,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             }
             val saved = SavedStations.list
             if (saved.isNotEmpty()) {
-                head("saved-h", "Your stations", "Live stations you saved. Next and Previous change between them.")
+                head("saved-h", "Your stations", "DAB stations you saved. Next and Previous change between them.")
                 cards("saved-", saved, saved)
             }
             if (frequent.isNotEmpty()) {
@@ -325,7 +325,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     if (pair.size == 1) Box(Modifier.weight(1f))
                 }
             }
-            head("live-h", "Browse all", "Real stations, on air now" + if (country.isNotEmpty()) ", near you first." else ".")
+            head("live-h", "Browse all", "DAB radio: the real stations, on air now" + if (country.isNotEmpty()) ", near you first." else ".")
             item("country") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val list = if (countries.any { it.first == country }) countries else listOf(country to country) + countries
@@ -385,6 +385,31 @@ private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -
     }
 }
 
+/** The songs of [st] the library has, in the station's order, each once. */
+internal fun radioQueue(st: RadioStations.Station?, find: (String, String) -> Track?): List<Track> = st?.songs.orEmpty().mapNotNull { find(it.title, it.artist) }.distinctBy { it.path }
+
+private var radioAsk: kotlinx.coroutines.Job? = null
+
+/** "Start a radio" plays at once, as on the web (it opened the station's page, 23 Dec, 4d7): the station kept on the phone, else the server's, else one made
+ *  from the library, so it also works without a connection. The songs are the library's own; the Radio page offers the rest. A second tap replaces the first. */
+internal fun startRadio(app: com.ipodemu.App, from: String, name: String) {
+    app.ui.say("Starting a radio from “$name”…")
+    radioAsk?.cancel()
+    radioAsk = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
+        val (st, queue) = withContext(Dispatchers.IO) {
+            val cache = radioCache(app); val web = FlacieWebClient(app.prefs)
+            fun songs(s: RadioStations.Station?) = s to radioQueue(s) { t, a -> app.library.findSong(t, a) }
+            val kept = cache.get(from)
+            val fresh = if (kept != null && cache.fresh(kept)) kept.stations
+                else (if (web.available) try { web.radioStations(from) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() } else emptyList())
+                    .also { if (it.isNotEmpty()) cache.put(from, it) }.ifEmpty { kept?.stations.orEmpty() }
+            songs(fresh.firstOrNull()).takeIf { it.second.isNotEmpty() } ?: songs(RadioStations.fromLibrary(from, app.library.tracks))
+        }
+        if (queue.isEmpty()) app.ui.say("No radio for “$name” yet", warn = true)
+        else { app.player.play(queue, 0, context = st!!.name); app.ui.say("Radio from “$name”") }
+    }
+}
+
 /** One themed station, the web's /radio/station/{search} (canvas page 3): cover, Play, Save as playlist, Only songs I have, Coming up. */
 @Composable
 fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: PlayerSnap) {
@@ -410,11 +435,11 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
             // the very first open: the page's shape while the station is made
             Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
                 Box(Modifier.padding(horizontal = 16.dp).size(220.dp).clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .09f)))
-                LoadingRows("Making the station…")
+                LoadingRows("Making the mix…")
             }
             return@FramePage
         }
-        if (st == null) { Box(Modifier.fillMaxSize().padding(24.dp)) { KitTxt("No station for “${screen.query}” yet. Nothing in your library matches it and no playlists were found for it.", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 4) }; return@FramePage }
+        if (st == null) { Box(Modifier.fillMaxSize().padding(24.dp)) { KitTxt("No mix for “${screen.query}” yet. Nothing in your library matches it and no playlists were found for it.", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 4) }; return@FramePage }
         fun pairs(onlyMine: Boolean): List<Pair<RadioStations.Song, Track>> = st.songs.mapNotNull { s ->
             (app.library.findSong(s.title, s.artist) ?: if (onlyMine || !web.available) null else TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs))?.let { s to it }
         }
@@ -440,7 +465,7 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true, covers = headCovers)
                     SerifTitle(st.name, maxLines = 3)
-                    KitTxt((if (st.lists > 0) "From ${st.lists} playlists" else "From your library") + ", ${st.songs.size} songs. Every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
+                    KitTxt((if (st.lists > 0) "From ${st.lists} playlists" else "From your library") + ", ${st.songs.size} songs. A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SmallButton(if (playing) "Playing" else "Play", { queue(false).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, selected = true, icon = if (playing) Glyph.WAVE else Glyph.PLAY)
                         if (have > 0) SmallButton("Only songs I have", { queue(true).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, icon = Glyph.CHECK)
@@ -467,4 +492,4 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
 
 @Composable
 private fun RText(text: String, modifier: Modifier = Modifier, color: Color, size: Float, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1) =
-    androidx.compose.foundation.text.BasicText(text, modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight), maxLines = maxLines)
+    androidx.compose.foundation.text.BasicText(text, modifier, style = TextStyle(fontFamily = LocalStyle.current.font, color = color, fontSize = size.sp, fontWeight = weight), maxLines = maxLines)

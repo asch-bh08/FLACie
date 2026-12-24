@@ -83,7 +83,7 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
             ServerUrl.under(uriStr, plexUrl) -> http.setRequestProperty("X-Plex-Token", prefs.plexToken)
             ServerUrl.under(uriStr, moverUrl) -> http.setRequestProperty("X-Api-Key", prefs.fileMoverApiKey)
         }
-        if (!jellyfin) return http.open(dataSpec)
+        if (!jellyfin) return http.open(if (LiveRadio.idOf(uriStr) == null) dataSpec else dataSpec.buildUpon().setUri(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs, StreamSupport.nextLine(), StreamSupport.liveOf)).build())
         return com.ipodemu.library.JellyfinNet.gate.withPermitBlocking(priority, "stream", { e ->
             (e as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         }) { http.open(dataSpec) }
@@ -195,6 +195,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** Resolving a browse id (a car or a voice request asks to play an album, a playlist, a song of a list) reads the library: off the main thread. */
     private val browseExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "browse-play").also { it.isDaemon = true } }
+    /** What was tapped in the car has threads of its own: it stood behind every playlist's cover being fetched as the car connected, and one slow radio (3r9). */
+    private val carExec = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "car-play").also { it.isDaemon = true } }
+    private val picks = CarPicks()
     private fun isBrowseId(id: String) = BrowseTree.isPlayId(id) || BrowseTree.parseAsk(id) != null
     /** A controller (Android Auto, a head unit, a voice command) asked to play browse items: the songs of the list they come from are queued here with the normal player, so the queue, history and everything else behave as if it was played in the app. */
     /** [done]: called once the new queue is in the player (or nothing will be), so the car is told about the new queue only when it is there. */
@@ -202,14 +205,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val id = items.firstOrNull()?.mediaId ?: return false.also { done() }
         // a car pick still loading when something else is picked (or after a long wait with no signal) is dropped, not played out of nowhere minutes
         // later over the song that was picked since (owner, 14 Dec: "…")
-        val asked = plays; val askedAt = android.os.SystemClock.elapsedRealtime()
-        fun stillWanted() = plays == asked && android.os.SystemClock.elapsedRealtime() - askedAt < 45_000
+        // (and of two taps the newest one plays, whichever loads first)
+        val asked = plays; val askedAt = android.os.SystemClock.elapsedRealtime(); val pick = picks.begin()
+        fun stillWanted() = picks.newest(pick) && plays == asked && android.os.SystemClock.elapsedRealtime() - askedAt < 45_000
         // the queue of last time, put back paused; the play that follows carries on with it
-        if (id == BrowseTree.RESUME) { restoreQueue(); done(); return true }
+        if (id == BrowseTree.RESUME) { restoreQueue(); if (!hasQueue) carNote("Nothing to carry on with yet"); done(); return true }
         // a car voice request: the DJ understands it; when FLACie Web can't be reached, the first song that matches, as before
         BrowseTree.parseAsk(id)?.let { q ->
             askDj(BrowseTree.askWords(q)) { a ->
-                if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") browseExec.execute {
+                if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") carExec.execute {
                     val r = try { BrowseTree.searchPlay(q, AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
                     if (r != null) handler.post { if (stillWanted()) play(r.tracks, r.index) }
                 }
@@ -228,10 +232,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             return true
         }
         if (!isBrowseId(id)) return false.also { done() }
-        browseExec.execute {
+        carExec.execute {
             // a car that started FLACie cold: wait for the library (as its lists do) before turning a playlist into songs. Asked at once, only the
             // songs a playlist had saved enough about survived: Shuffle on a 54-song playlist queued 20 (owner, 2 Nov)
-            CoverWait.until({ App.of(ctx).library.loaded }, 20_000)
+            CoverWait.until({ App.of(ctx).library.loaded || !picks.newest(pick) }, 20_000)
+            if (!picks.newest(pick)) { handler.post { done() }; return@execute }
             val src = AppBrowseSource(App.of(ctx))
             val r = try { BrowseTree.resolve(id, src) } catch (_: Exception) { null }
             // the list's name, so the DJ can say "Shuffling Pop" over its first song as it does for a list started on the phone
@@ -240,10 +245,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val key = BrowseTree.playlistOf(id)?.let { pl -> try { App.of(ctx).userData.playlists.toList().firstOrNull { it.id == pl }?.let { it.jfId ?: it.id } } catch (_: Exception) { null } }
             Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "NOT loaded"})")
             handler.post {
-                if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked) carNote("That took too long to load, so it didn't start") }
+                if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked && picks.newest(pick)) carNote("That took too long to load, so it didn't start") }
                 else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key)
                 // nothing to play: said on the car's screen, not silence (owner, 25 Nov: the car's buttons "…")
-                else carNote(if (!online()) "No signal, and nothing there is downloaded" else "Nothing to play there yet")
+                else if (picks.newest(pick)) carNote(if (!online()) "No signal, and nothing there is downloaded" else "Nothing to play there yet")
                 done()
             }
         }
@@ -446,7 +451,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         set(v) { if (field != v) { val first = field == 0 && v > 0; field = v; if (v > 0) refreshDjSettingsSoon(); if (first) warmCarCovers(); djAsk(); fire() } }
     /** A car connected: the playlist tiles' covers are fetched now, so they are on the phone before the car asks (it waits 5 s for a picture, then keeps a
      *  placeholder, and the owner's playlists showed as grey squares). */
-    private fun warmCarCovers() = browseExec.execute {
+    private fun warmCarCovers() = kotlin.concurrent.thread(name = "car-covers", isDaemon = true, priority = Thread.MIN_PRIORITY) {
         try {
             val app = App.of(ctx); val src = AppBrowseSource(app)
             for ((id, _) in src.playlists()) src.playlistSummary(id).second?.let { k -> kotlinx.coroutines.runBlocking { app.art.load(k, priority = com.ipodemu.library.Priority.BACKGROUND) } }
@@ -1108,7 +1113,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // looked at once the change is complete: this runs inside setMediaItems, before play() puts in the shuffle order, and the player's own
                 // order then often looked nearly over, so Autoplay added its songs to a playlist that had just started (owner, 6 Nov)
                 handler.post { checkQueueLow() }
-                (mediaItem?.localConfiguration?.tag as? Track)?.let { StreamSupport.live = LiveRadio.isLive(it); if (!LiveRadio.isLive(it)) playedAt[com.ipodemu.library.matchKey(it.title, it.artist)] = System.currentTimeMillis()
+                (mediaItem?.localConfiguration?.tag as? Track)?.let { StreamSupport.live = LiveRadio.isLive(it); if (it.path != livePosOf) StreamSupport.liveAtMs = 0L; if (!LiveRadio.isLive(it)) playedAt[com.ipodemu.library.matchKey(it.title, it.artist)] = System.currentTimeMillis()
                     startedItem(it); if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) breakStarted(it)
                     // a station read ahead is ready already, so no READY comes to start asking what is on
                     if (LiveRadio.isLive(it)) handler.post(onAirPoll) }
@@ -1127,6 +1132,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // gave up at the sixth)
                 if (state == Player.STATE_READY) { seeking = false; retries = 0 }
                 liveState(state)
+                logEnd(state)
                 watchStart(state)
                 lastState = state
             }
@@ -1390,7 +1396,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun addNext(t: Track) {
         if (interceptor?.enqueue(t, true) == true) return
         if (!hasQueue) { play(listOf(t), 0, shuffle = false); return }
-        exo.addMediaItem(exo.currentMediaItemIndex + 1, item(t)); queueChanged()
+        val before = if (exo.shuffleModeEnabled) playOrderNow() else null; val cur = exo.currentMediaItemIndex
+        exo.addMediaItem(cur + 1, item(t))
+        if (before != null) setShuffleOrderQuiet(QueueEdit.nextOrder(before, cur, cur + 1))   // on shuffle too it is the next one, not somewhere among the rest
+        queueChanged()
     }
 
     /** The songs Autoplay put in this queue, so the log can tell them from the playlist's own (owner, 6 Nov: "…"). */
@@ -1419,7 +1428,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun addToQueue(t: Track) {
         if (interceptor?.enqueue(t, false) == true) return
         if (!hasQueue) { play(listOf(t), 0, shuffle = false); return }
-        exo.addMediaItem(item(t)); queueChanged()
+        val before = if (exo.shuffleModeEnabled) playOrderNow() else null
+        exo.addMediaItem(item(t))
+        if (before != null) setShuffleOrderQuiet(QueueEdit.appendOrder(before, 1))   // on shuffle too it plays after everything already there
+        queueChanged()
     }
 
     // the song that comes next may be another one now: the DJ asks about that one instead
@@ -1547,16 +1559,22 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     // Each play is measured by the time it was really heard (seeks and pauses add nothing) and reported once, when the next song starts, the
     // queue is cleared or the song is thumbed down; a repeat is a new play. What is done with it (the listening log) never touches playback.
     private val meter = com.ipodemu.library.PlayMeter()
-    private var metered: Track? = null
     /** A play is over: the song and the seconds heard. */
     var onPlayEnded: ((Track, Double) -> Unit)? = null
-    private fun endPlay() {
-        val t = metered ?: return
-        metered = null
-        val heard = meter.end(android.os.SystemClock.elapsedRealtime())
+    private val playLog = com.ipodemu.library.PlayLog<Track>(meter) { t, heard ->
         try { onPlayEnded?.invoke(t, heard) } catch (e: Exception) { android.util.Log.w("FLACie", "play log failed: ${e.message}") }
     }
-    private fun beginPlay(t: Track) { endPlay(); metered = t; meter.start(android.os.SystemClock.elapsedRealtime(), exo.isPlaying, speed) }
+    private fun now() = android.os.SystemClock.elapsedRealtime()
+    private fun endPlay() = playLog.end(now())
+    private fun beginPlay(t: Track) = playLog.begin(t, now(), exo.isPlaying, speed)
+    /** The app is swiped away: what was heard of the song counts, as when the web's tab closes (3w8). */
+    fun playOver() = endPlay()
+    // the queue's last song has no next one to end it: it counts as it ends (a live station's stream ending is only a reconnect)
+    private fun logEnd(state: Int) {
+        val cur = trackAt(exo.currentMediaItemIndex)
+        if (state == Player.STATE_ENDED) { if (cur != null && !com.ipodemu.library.LiveRadio.isLive(cur)) playLog.ranOut(now()) }
+        else if (state == Player.STATE_READY) playLog.ready(cur, now(), exo.isPlaying, speed)
+    }
 
     /**
      * Thumbs down: the song leaves the queue wherever it is. If it is the one playing, the next song starts; with nothing after it the
@@ -1928,13 +1946,33 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     // ---- live radio (owner, 13 Dec: "…") ---------------------------------------
-    // A station never cuts out: a drop, an end or 8 s with no sound opens the same station afresh after 1, 2, 4, then 8 s, for ever ([LiveReconnect]).
+    // A station never cuts out: a drop, an end or a line with nothing more coming opens the same station again, at once and then every few seconds, for ever ([LiveReconnect]),
+    // from the second it was heard to (the server keeps the station coming in meanwhile).
     // Play after a pause joins the station where it is now (as a radio does, the same on every device), not where it was paused. No seeking.
 
     /** The playing item is a live station. */
     val liveNow: Boolean get() = current?.let(LiveRadio::isLive) == true
     private val liveRetry = LiveReconnect()
     private var liveRejoin: Runnable? = null
+    // how much sound this connection has brought, when more last came, and how far it was heard: for a line that is dead without saying so (2c9)
+    private var liveHeard = false
+    private var liveCame = 0L
+    private var liveCameAt = 0L
+    private var livePosMs = 0L
+    private var livePosOf: String? = null
+    private val liveWatch = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            if (!liveNow || !exo.playWhenReady) return
+            handler.postDelayed(this, 500L)
+            if (exo.playbackState != Player.STATE_READY && exo.playbackState != Player.STATE_BUFFERING) return
+            val now = android.os.SystemClock.elapsedRealtime(); val pos = exo.currentPosition; val came = exo.bufferedPosition
+            if (livePosOf != current?.path) { livePosOf = current?.path; livePosMs = 0L; liveHeard = false; liveCame = 0L; liveCameAt = now }
+            if (pos > 500 && exo.playbackState == Player.STATE_READY) { livePosMs = pos; liveHeard = true; StreamSupport.liveOf = StreamSupport.liveLine }
+            if (came != liveCame) { liveCame = came; liveCameAt = now }
+            if (liveRejoin == null && LiveReconnect.dead(liveHeard, liveCame > 0, now - liveCameAt, came - pos)) liveReconnect("nothing more comes")
+        }
+    }
     private var liveBufferingSince = -1L
     private val liveStall = object : Runnable {
         override fun run() {
@@ -2112,7 +2150,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private fun liveState(state: Int) {
         if (!liveNow) { liveBufferingSince = -1L; handler.removeCallbacks(liveStall); return }
         when (state) {
-            Player.STATE_READY -> { liveRetry.playing(); liveServerFails = 0; liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
+            Player.STATE_READY -> { liveRetry.playing(); liveServerFails = 0; handler.post(liveWatch); liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
             Player.STATE_BUFFERING -> if (exo.playWhenReady) {
                 if (liveBufferingSince < 0) liveBufferingSince = android.os.SystemClock.elapsedRealtime()
                 handler.removeCallbacks(liveStall); handler.postDelayed(liveStall, 1_000L)
@@ -2123,19 +2161,32 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private var liveServerFails = 0
+    private var liveFailedAt = 0L
+    /** The station as played through the server, while its own address stands in for it. */
+    private var liveServer: Track? = null
+    private fun liveSwap(from: Track, to: Track) {
+        val idx = exo.currentMediaItemIndex
+        queue = queue.map { if (it.path == from.path) to else it }; queueRev++; liveServerFails = 0
+        exo.replaceMediaItem(idx, item(to))
+    }
     private fun liveError(error: androidx.media3.common.PlaybackException) {
         val t = current ?: return
         val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
         // the station's own address, when the phone has it: at once if the server forgot the station (it restarted and nobody listed it since),
-        // after two tries in a row if the server can't be reached or fails (owner, 13 Dec: "…")
+        // after a few tries in a row if the server can't be reached or fails (owner, 13 Dec: "…")
         if (LiveRadio.idOf(t.path) != null) {
+            val now = android.os.SystemClock.elapsedRealtime()
             liveServerFails = if (code == 0 || code >= 500) liveServerFails + 1 else 0
-            if (code == 404 || liveServerFails >= 2) LiveRadio.stationOf(t)?.let { st ->
-                val own = LiveRadio.asTrack(st); val idx = exo.currentMediaItemIndex
+            if (liveServerFails <= 1) liveFailedAt = now
+            if (code == 404 || LiveReconnect.ownAddress(liveServerFails, now - liveFailedAt, netWatch.online)) LiveRadio.stationOf(t)?.let { st ->
+                val own = LiveRadio.asTrack(st)
                 Diag.add("radio", "\"${st.name}\" ${if (code == 404) "not known to the server" else "the server didn't answer"}: its own address")
-                queue = queue.map { if (it.path == t.path) own else it }; queueRev++; liveServerFails = 0
-                exo.replaceMediaItem(idx, item(own))
+                liveServer = if (code == 404) null else t
+                liveSwap(t, own)
             }
+        } else liveServer?.let { s ->
+            // its own address dropped too: the server's again, with the song names and the ad breaks (before, it stayed without them until the station was picked again)
+            if (LiveRadio.idOf(s.path)?.let { LiveRadio.known[it]?.url } == t.path) { Diag.add("radio", "\"${s.title}\" through the server again"); liveServer = null; liveSwap(t, s) }
         }
         liveReconnect("${error.errorCodeName}${if (code > 0) " http $code" else ""}")
     }
@@ -2144,16 +2195,18 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private fun liveReconnect(why: String, index: Int = exo.currentMediaItemIndex) {
         val path = trackAt(index)?.path ?: return
         val wait = liveRetry.failed()
-        Diag.add("radio", "\"${trackAt(index)?.title}\" $why: again in ${wait / 1000} s")
+        Diag.add("radio", "\"${trackAt(index)?.title}\" $why: again in $wait ms")
         liveRejoin?.let(handler::removeCallbacks)
-        val r = Runnable { if (exo.currentMediaItemIndex == index && trackAt(index)?.path == path) rejoinLive(index) }
+        val r = Runnable { liveRejoin = null; if (exo.currentMediaItemIndex == index && trackAt(index)?.path == path) rejoinLive(index, if (livePosOf == path) livePosMs else 0L) }
         liveRejoin = r
         handler.postDelayed(r, wait)
     }
 
-    /** The station from where it is now: a fresh connection (stop, then prepare again) instead of the buffered past. */
-    private fun rejoinLive(index: Int) {
-        liveBufferingSince = -1L
+    /** The station from where it is now, or on from [heardMs] of the connection that dropped: a fresh connection (stop, then prepare again) instead of the buffered past. */
+    private fun rejoinLive(index: Int, heardMs: Long = 0L) {
+        liveBufferingSince = -1L; liveCame = 0L; liveCameAt = android.os.SystemClock.elapsedRealtime(); StreamSupport.liveAtMs = heardMs
+        if (heardMs == 0L) { liveRejoin?.let(handler::removeCallbacks); liveRejoin = null; livePosMs = 0L }
+        handler.postDelayed(liveWatch, 500L)
         exo.stop(); selfSeekTo(index, 0L); exo.prepare()
     }
 
@@ -2608,6 +2661,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The connection came back: an interrupted stream is restarted at once instead of after its timeout. */
     private fun nudge() {
+        liveRejoin?.let { r -> handler.removeCallbacks(r); r.run(); return }
         if (exo.playbackState == Player.STATE_IDLE && exo.playerError != null && exo.playWhenReady) exo.prepare()
     }
 
@@ -2652,6 +2706,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The queue item of [t]. Every queue is built through here (a list played on the phone, the car's lists and voice requests, Autoplay, a queue
      *  restored at start-up), so a downloaded song always plays from the phone. */
+    /** The first bytes of [t] into the player's cache ahead of a likely play (Home's big cover, its first tap: 4b1). Nothing for a song on the phone or a live station. */
+    suspend fun warmStart(t: Track) {
+        if (LiveRadio.isLive(t)) return
+        val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { if (onPhone(t)) null else when (sourceOf(t)) { PlaySource.From.STREAM, PlaySource.From.OPUS -> item(t).localConfiguration?.uri?.toString(); else -> null } }
+        if (url != null && url.startsWith("http")) com.ipodemu.library.TapToEar.warm?.invoke(url)
+    }
+
     private fun item(t: Track): MediaItem {
         // (a song saved under the server's older address plays from the server in use: from the old one it went without the sign-in and never started)
         val uri = if (t.path.startsWith("content:") || t.path.startsWith("file:") || t.path.startsWith("http:") ||

@@ -98,7 +98,7 @@
                 {
                 <label class="switch-row viz-cover @(cover ? "" : "off")">
                     <span class="viz-cover-pic" data-viz="breathe" data-rest="@(cover ? "" : "1")"><canvas aria-hidden="true"></canvas></span>
-                    <span class="viz-cover-words"><b>Breathing cover</b><small>Behind the open one</small></span>
+                    <span class="viz-cover-words"><b>Breathing cover</b><small>With the open one</small></span>
                     <input type="checkbox" role="switch" aria-label="Breathing cover" checked="@cover" @onchange="ToggleCover" /><i class="switch" aria-hidden="true"></i>
                 </label>
                 }
@@ -273,7 +273,7 @@
 
     // curve = live spectrum, leds = bars, wall = scrolling spectrogram, loud = loudness meter, stereo = phase scope and L/R meters, rate = bit rate
     string mode = "ribbons";
-    // the breathing cover behind the open graph (4d6): kept on this device, as the phone keeps its own (Prefs.vizCover). Nothing saved = on. Round bars has the cover in its middle already
+    // the breathing cover with the open graph, in a place of its own (4d6): kept on this device, as the phone keeps its own (Prefs.vizCover). Nothing saved = on. Round bars has the cover in its middle already
     bool cover = true, coverRead;
     async Task ToggleCover() { cover = !cover; await Safe(() => Js.InvokeVoidAsync("localStorage.setItem", "flacie.vizCover", cover ? "1" : "0").AsTask()); }
     bool wall = true; int n;

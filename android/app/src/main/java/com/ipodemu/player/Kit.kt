@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -81,7 +82,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
@@ -543,21 +546,28 @@ fun plainSheetColours(): SheetColours {
  * whole page); scrolling down past its top pulls it down, and far enough (or a quick flick) closes it, like the handle. Put [connection] on the
  * sheet (its rows' scroll reports to it), its height under [capDp] and [pull] into its translationY. A short menu simply takes its own height.
  */
-class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, private val onDismiss: () -> Unit) {
+class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, footPx: Float = 0f, private val onDismiss: () -> Unit) {
     // a long menu opens at about half the screen again and grows as it is scrolled up (owner, 20 Dec, 3c7: "…"; it had opened at full height since 13 Dec, plan B3); a short one takes its own height
     var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
     var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
     val capDp get() = with(density) { cap.toDp() }
+    /** The sheet's height under [cap], read as it is measured: read while composing ([capDp]), every row was composed again in each frame the finger raised it. */
+    val room: Modifier = Modifier.layout { m, c ->
+        val most = kotlin.math.round(cap).toInt().coerceIn(c.minHeight, c.maxHeight)
+        val p = m.measure(c.copy(maxHeight = most)); layout(p.width, p.height) { p.place(0, 0) }
+    }
 
-    // where each row ends (in the scrolling rows, below the 28 dp handle): the opening height stops at the last row that fits whole, never
+    // where each row ends (in the scrolling rows, below the handle and the close button beside it: 12 + 44 dp, it was taken for 28 and the last row was cut, 23 Dec): the opening height stops at the last row that fits whole, never
     // through the middle of one (owner, 1 Dec: "…"); once the person moves the sheet it is theirs
-    private val headPx = with(density) { 28.dp.toPx() }
-    private val gapPx = with(density) { 6.dp.toPx() }
+    private val headPx = with(density) { 56.dp.toPx() }
+    // (and the phone's own bar at the foot: the last row stood half behind it, 23 Dec)
+    private val airPx = with(density) { 6.dp.toPx() }
+    private var restPx = footPx
     private var moved = false
     private val ends = HashMap<Int, Float>()
     private fun fit() {
         if (moved) return
-        cap = openingCap(ends.values, headPx, gapPx, halfPx) ?: return
+        cap = openingCap(ends.values, headPx, airPx + restPx, halfPx) ?: return
     }
     companion object {
         /** How tall a menu opens: down to the foot of the last row that fits whole in [halfPx] (so no row is cut in half), plus a small gap.
@@ -574,6 +584,8 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
         val end = c.positionInParent().y + c.size.height
         if (ends[key] != end) { ends[key] = end; fit() }
     }
+    /** On what stands still under the scrolling rows (with the phone's own bar in it): the rows get what it leaves. */
+    val foot: Modifier = Modifier.onSizeChanged { if (restPx != it.height.toFloat()) { restPx = it.height.toFloat(); fit() } }
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
             val dy = available.y
@@ -604,8 +616,9 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
 fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, onDismiss: () -> Unit, open: Float = .55f): SheetRise {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
-    return remember(key, maxHeight, density) {
-        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density) { dismiss() } }
+    val foot = WindowInsets.navigationBars.getBottom(density).toFloat()
+    return remember(key, maxHeight, density, foot) {
+        with(density) { SheetRise((maxHeight * open).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density, foot) { dismiss() } }
     }
 }
 
@@ -638,8 +651,12 @@ fun Sheet(
     LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(Moves.ms(if (open) 260 else Moves.EXIT_MS, Tweaks.motion), easing = MoveEase)) }
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = open
-    if (open) BackHandler { onDismiss() }
-    if (scrim.value > 0f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
+    // one step back where the sheet came from another (4d7), else closed. [onPick] closes this one at once, so the one it goes to is not closed after it
+    val stepBack: () -> Unit = { val b = last?.back; if (b != null) onPick(SheetItem("Back", Glyph.BACK) { b() }) else onDismiss() }
+    if (open) BackHandler { stepBack() }
+    // whether there is a dim at all is all that is composed: its value read here, the sheet and every row were composed again in each frame it opened (3f7)
+    val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
+    if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -664,9 +681,10 @@ fun Sheet(
             s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare) .9f else .55f)   // (its own controls, all in sight at once)
+            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss, open = if (s.bare || s.more != null || s.back != null) .9f else .55f)   // (its own controls, and the short song menu with its steps, all in sight at once: at half the screen More was under the edge, 4d7)
             Column(
-                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                // (its limit was ignored behind fillMaxWidth: on a tablet the stars and arrows stood a whole screen from their words, 23 Dec)
+                Modifier.cappedWidth(1f, 640.dp).then(rise.room)
                     .unfold(s, unfolded)
                     .graphicsLayer { translationY = drag.value + rise.pull }
                     .nestedScroll(rise.connection)
@@ -689,7 +707,8 @@ fun Sheet(
                 }
                 // the title and the subtitle scroll with the rows (a long subtitle was cut, and on a phone on its side at big text a fixed header
                 // left the rows no room)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
+                val rows = rememberScrollState()
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rows).then(if (s.more != null) Modifier.padding(bottom = 6.dp) else Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp))) {
                     if (s.bare) Box(Modifier.height(8.dp))
                     else if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
@@ -710,6 +729,12 @@ fun Sheet(
                         }
                         if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
+                        }
+                    } else if (s.back != null) Row(rise.row(-3).cascadeIn(0, s).fillMaxWidth().padding(start = 12.dp, end = 64.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconAction(Glyph.BACK, "Back", stepBack, tint = colours.ink)
+                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+                            PopTitle(s.title, null, colours.ink)
+                            if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                         }
                     } else if (djLook) Column(rise.row(-3).cascadeIn(0, s).padding(start = 24.dp, end = 64.dp, bottom = 6.dp)) {
                         // the web's DJ pop-up: the icon and the name in the bold sans
@@ -733,7 +758,13 @@ fun Sheet(
                             else Label(item.group, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp).semantics { heading() }, color = colours.dim)
                         }
                         val on = item.selected
-                        if (item.tile) SheetTileRow(item, colours, rise.row(i).cascadeIn(i + 2, s).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
+                        if (item.fact) Row(rise.row(i).cascadeIn(i + 2, s).fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 24.dp, vertical = 8.dp).semantics(mergeDescendants = true) { },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Body(item.label, Modifier.widthIn(min = 72.dp), color = colours.dim, maxLines = 1)
+                            Body(item.detail.orEmpty(), Modifier.weight(1f), color = colours.ink, weight = FontWeight.Medium, maxLines = 6)
+                        }
+                        else if (item.stars >= 0) SheetStars(item, colours, accent, rise.row(i).cascadeIn(i + 2, s))
+                        else if (item.tile) SheetTileRow(item, colours, rise.row(i).cascadeIn(i + 2, s).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
                         else Row(
                             rise.row(i).cascadeIn(i + 2, s).lively().fillMaxWidth()
                                 .heightIn(min = 56.dp)
@@ -747,11 +778,60 @@ fun Sheet(
                             GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else colours.ink)
                             Body(item.label, Modifier.weight(1f), color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
                             if (on) GlyphIcon(Glyph.CHECK, Modifier.size(20.dp), accent)
+                            else if (item.opens) GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), colours.dim)
                         }
+                    }
+                    if (s.bar.isNotEmpty()) SheetBar(s.bar, colours, rise.row(s.items.size).cascadeIn(s.items.size + 2, s), onPick)
+                }
+                // the way to the rest stands still under the rows: at big text on a small phone it was below the edge, with nothing to say so (4d7). A line where rows go on under it
+                s.more?.let { m ->
+                    Column(rise.foot.fillMaxWidth().drawBehind { if (rows.canScrollForward) drawRect(colours.line, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 6.dp)) {
+                        SheetMore(m, colours, Modifier.cascadeIn(s.items.size + 3, s)) { onPick(m) }
                     }
                 }
             }
         }
+    }
+}
+
+/** The song's stars in a row of their own, tapped where they are; the same star again takes them off (4d7, the web's .sm-rate). */
+@Composable
+private fun SheetStars(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier) {
+    var now by remember(item) { mutableStateOf(item.stars) }
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(item.glyph, Modifier.size(24.dp), if (now > 0) accent else colours.ink)
+        Body(item.label, Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), color = colours.ink, weight = FontWeight.Bold, maxLines = 1)
+        for (n in 1..5) Box(Modifier.lively().size(40.dp, 48.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (n == 1) "1 star" else "$n stars"; role = Role.Button; if (n == now) stateDescription = "Selected" }
+            .clickable { now = if (now == n) 0 else n; item.stars = now; item.onStars(now) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), if (n <= now) accent else colours.ink.copy(alpha = .32f)) }
+    }
+}
+
+/** A playlist's To top, Up, Down and Remove, side by side (4d7, the web's .sm-bar). */
+@Composable
+private fun SheetBar(items: List<SheetItem>, colours: SheetColours, modifier: Modifier, onPick: (SheetItem) -> Unit) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (b in items) Column(Modifier.weight(1f).lively().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(colours.ink.copy(alpha = .09f))
+            .semantics { contentDescription = b.label; role = Role.Button }.clickable(enabled = b.enabled) { onPick(b) }.graphicsLayer { alpha = if (b.enabled) 1f else .38f }.padding(horizontal = 2.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+            val ink = if (b.label.startsWith("Remove")) Color(0xFFFF9AA6) else colours.ink
+            GlyphIcon(b.glyph, Modifier.size(20.dp).graphicsLayer { rotationZ = when { b.glyph != Glyph.CHEVRON -> 0f; b.label == "Move down" -> 90f; else -> -90f } }, ink)
+            KitTxt(SongMenuShort.BAR[b.label] ?: b.label, KitStyle.SMALL, ipod = 13f, modifier = Modifier.clearAndSetSemantics { }, color = ink, weight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+/** The filled last row that holds the rest: its name, what is in it, and a › (4d7, the web's .sm-last). */
+@Composable
+private fun SheetMore(item: SheetItem, colours: SheetColours, modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.padding(horizontal = 12.dp, vertical = 6.dp).lively().fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp)).background(colours.ink.copy(alpha = .09f))
+        .semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        GlyphIcon(item.glyph, Modifier.size(24.dp), colours.ink)
+        Column(Modifier.weight(1f)) {
+            Body(item.label, color = colours.ink, weight = FontWeight.Bold, maxLines = 2)
+            if (!item.detail.isNullOrEmpty()) Small(item.detail, color = colours.dim, maxLines = 2)
+        }
+        GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), colours.dim)
     }
 }
 

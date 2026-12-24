@@ -15,9 +15,10 @@ object LibraryFixes {
     @Volatile var version = 0; private set
     private val jfItem = Regex("/Audio/([0-9a-fA-F]{32})/")
 
-    fun load(file: File) { try { if (file.exists()) parse(file.readText()) } catch (_: Exception) { } }
+    @Volatile private var loaded = false
+    fun load(file: File) { try { if (file.exists()) { parse(file.readText()); loaded = true } } catch (_: Exception) { } }
     fun refresh(web: FlacieWebClient, file: File) {
-        try { if (!web.available) return; val raw = web.libraryFixesRaw(); parse(raw); file.writeText(raw) } catch (_: Exception) { }
+        try { if (web.available) KeptTable(file).refresh(loaded, web::libraryFixes) { parse(it); loaded = true } } catch (_: Exception) { }
     }
 
     fun parse(raw: String) {

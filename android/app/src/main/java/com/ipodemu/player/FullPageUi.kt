@@ -5,6 +5,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,8 +35,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -44,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ipodemu.library.Track
 import kotlin.math.max
 import kotlin.math.min
 
@@ -56,10 +64,16 @@ object FullPage {
     /** The page buttons shown as squares beside Play; the rest go in More (1p1). Share fills the fourth square, the room that sat empty after More
      *  (owner, 18 Dec, 2e4: "…") */
     val ROW_ACTIONS = setOf("Shuffle", "Radio", "Share")
-    /** Play: a rounded square at the row's right end, where the thumb is (3j9, mockup A). */
-    const val PLAY = 64f; const val PLAY_CORNER = 20f
-    /** Shuffle, Share and More in that row: a small faint box, drawn 40 in a 48 dp tap (4a6). */
-    const val BOX = 40f; const val BOX_CORNER = 12f; const val BOX_FILL = .08f
+    /** Play: the page's cover is the button, and this round one on its corner says so (4e9, 23 Dec; the web's .pb-play). It stands [PLAY_OUT] out of the
+     *  corner in a ring of the page's own colour; smaller on a small cover. */
+    const val PLAY = 60f; const val PLAY_OUT = 8f; const val PLAY_RING = 5f
+    fun disc(cover: Float): Float = if (cover < 140f) 52f else PLAY
+    /** What the button takes beside and under the cover. */
+    const val PLAY_EDGE = PLAY_OUT + PLAY_RING
+    /** From there to the name: Shuffle, whose 48 dp begin 13 before the name, starts where Play ends, so neither takes the other's tap. */
+    const val NAME_GAP = 8f
+    /** Shuffle, Share and More under the name: icons without a box (Liked songs, on its picture, has a faint one of 40), 48 dp to tap (4e9). */
+    const val BOX = 40f; const val BOX_CORNER = 12f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
     const val ROUND = 48f
     /** The header buttons are FLACie's rounded square, not circles (owner, 13 Dec, 1c0: "…"). */
@@ -78,22 +92,44 @@ object FullPage {
         "play" to Shape(PLAY, PLAY, PLAY), "round" to Shape(ROUND, ROUND, ROUND), "chip" to Shape(0f, CHIP_H, 48f), "row" to Shape(ROW_ICON, ROW_ICON, ROW_TAP),
     )
 
-    /** The list pages' cover beside the name (owner, 20 Dec, 3k2 / 3k4: SoundCloud-like, more songs on the first screen): the web's 112 dp,
-     *  96 on a narrow phone (3j9, mockup A). */
-    fun heroCover(width: Float): Float = if (width <= 340f) 96f else 112f
+    /** The list pages' cover beside the name (owner, 20 Dec, 3k2 / 3k4: SoundCloud-like, more songs on the first screen): the web's
+     *  sizes, 150, and 120 on a narrow phone (4e9, mockup A): beside it stay 150 dp for the name and the three icons. */
+    fun heroCover(width: Float): Float = if (width < 320f) 96f else if (width <= 340f) 120f else 150f
 
     /** The name beside the cover: smaller than the old full-width title (42 / 34 sp), held to 40 sp at the biggest font scale. */
-    fun heroTitleSp(long: Boolean, fontScale: Float = 1f): Float {
-        var sp = if (long) 26f else 32f
+    fun heroTitleSp(long: Boolean, fontScale: Float = 1f, narrow: Boolean = false): Float {
+        var sp = if (narrow) (if (long) 20f else 26f) else if (long) 26f else 32f
         while (sp > 20f && sp * fontScale > 40f) sp -= 2f
         return sp
     }
 
-    /** The header's height: room for the bar's Back and ⋯ over it, the cover row, and the one row of buttons. */
-    fun headerHeight(width: Float): Float = BAR_H + heroCover(width) + PLAY + 12f
+    /** The header's height: room for the bar's Back and ⋯ over it, the cover with its Play, and the air under them. */
+    fun headerHeight(width: Float): Float = BAR_H + heroCover(width) + PLAY_EDGE + HEAD_AIR
+    const val HEAD_AIR = 5f
 
     /** The bar comes in once the cover has scrolled up under it. [scrolled]: dp the header has gone up by (its item still first). */
     fun barShown(firstIndex: Int, scrolled: Float, cover: Float): Boolean = firstIndex > 0 || scrolled >= cover - BAR_H
+
+    /** Where there is room for the covers across the top: an unfolded phone, a tablet, a phone on its side. A phone upright and a small window have
+     *  none (4a5, 23 Dec). */
+    fun roomy(width: Float): Boolean = width >= 600f
+
+    /** Room for a bigger header too (4a4): not a phone on its side, where Play would go off the screen. */
+    fun big(width: Float, height: Float): Boolean = width >= 600f && height >= 600f
+
+    /** The bigger header: its cover, and where it starts (under Back and the playing song's chip, a little higher than the compact one's). */
+    const val BIG_COVER = 168f; const val BIG_TOP = 56f
+
+    /** The bigger header's name: the largest size whose lines, as estimated, keep the name, its facts and the buttons about as high as the cover,
+     *  so the songs start no lower. [column]: the name's width in dp. */
+    fun bigTitleSp(chars: Int, column: Float, fontScale: Float = 1f): Float {
+        val fs = fontScale.coerceAtLeast(.85f)
+        fun height(sp: Float) = kotlin.math.ceil(chars * sp * fs * .45f / column.coerceAtLeast(1f)) * sp * fs * 1.2f
+        return floatArrayOf(52f, 44f, 36f, 30f).firstOrNull { it * fs <= 68f && height(it) <= 80f } ?: 26f
+    }
+
+    /** The covers across the top: under the bar and the header, never more than six tenths of a low screen. */
+    fun bandHeight(screenHeight: Float): Float = min(300f, screenHeight * .6f)
 
     class CoverMove(val shift: Float, val scale: Float, val alpha: Float)
     /** The cover drifts down slower than the page, grows a little and fades as it scrolls away (the mockup's numbers); still with motion off. */
@@ -123,12 +159,32 @@ val LocalFullPage = compositionLocalOf { false }
 /** One of the page's round actions; [custom] draws it itself (an album's download button, which shows its progress). */
 class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, val custom: (@Composable () -> Unit)? = null, val onClick: () -> Unit)
 
-/** Play, the set's one coloured button: 56 dp in the cover's colour. */
+/**
+ * A page's cover that is its Play (4e9): a tap anywhere on it plays the page's songs, and while those are on it pauses and goes on. The round button on its
+ * corner shows which, and is what a screen reader (told [what] it plays) and the D-pad find. [play] null: nothing to play, only the cover. The button's room is part of the size.
+ */
 @Composable
-fun PlaySquare(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(FullPage.PLAY_CORNER.dp)
-    Box(modifier.lively(sparks = true).size(FullPage.PLAY.dp).clip(shape).background(fill).focusRing(shape)
-        .semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onClick), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(26.dp), ink) }
+fun PlayCover(what: String, fill: Color, ink: Color, playing: Boolean, play: (() -> Unit)?, disc: Float, modifier: Modifier = Modifier, land: Modifier = Modifier, cover: @Composable () -> Unit) {
+    val ring = LocalScheme.current.bottom
+    Box(modifier) {
+        Box(Modifier.padding(end = FullPage.PLAY_EDGE.dp, bottom = FullPage.PLAY_EDGE.dp).then(if (play == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = play))) { cover() }
+        if (play != null) Box(Modifier.align(Alignment.BottomEnd).then(land).lively(sparks = true).size((disc + 2 * FullPage.PLAY_RING).dp).clip(CircleShape).background(ring).padding(FullPage.PLAY_RING.dp)
+            .clip(CircleShape).background(fill).focusRing(CircleShape).semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }.clickable(onClickLabel = (if (playing) "pause " else "play ") + what, onClick = play),
+            contentAlignment = Alignment.Center) { GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size((disc * .47f).dp), ink) }
+    }
+}
+
+/** What a page's Play does (4e9): starts [tracks], or, while they are on from this page, pauses and goes on. [on]: they are playing now. */
+class PagePlay(val on: Boolean, val press: () -> Unit)
+
+@Composable
+internal fun rememberPagePlay(tracks: List<Track>, title: String, djKey: String?, snap: PlayerSnap): PagePlay {
+    val app = LocalApp.current
+    // by the song as well as the name: two albums can both be called "Greatest Hits"
+    val holds = remember(tracks, snap.track?.path) { snap.track?.path?.let { p -> tracks.any { it.path == p } } ?: false }
+    val here = holds && app.player.contextName == title && app.player.contextId == djKey
+    return PagePlay(here && snap.playing) { if (here) app.player.toggle() else app.player.play(tracks, 0, false, title, djKey) }
 }
 
 /** The set's round button: 48 dp, a 24 dp icon; [on] lit in the accent. */
@@ -141,15 +197,22 @@ fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier:
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(FullPage.ROW_ICON.dp), ink ?: sc.onBg) }
 }
 
-/** The header row's small buttons: a faint 40 dp box with no outline, the whole 48 dp takes the tap (4a6). */
+/** The header's small buttons: an icon, its 40 dp ground only where [fill] gives one or it is [on]; the whole 48 dp takes the tap (4a6, 4e9). */
 @Composable
-fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
+fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, fill: Color? = null) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(FullPage.BOX_CORNER.dp)
     Box(modifier.lively().size(FullPage.ROUND.dp).semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }
         .clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).clickable(onClick = onClick).padding(((FullPage.ROUND - FullPage.BOX) / 2).dp)
-        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = FullPage.BOX_FILL)).focusRing(shape),
+        .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else fill ?: Color.Transparent).focusRing(shape),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
+}
+
+/** Liked songs has the heart for a cover, never its songs' covers, so it never looks like a playlist (3m0; the web's .liked-cover). */
+@Composable
+internal fun LikedHeart(modifier: Modifier) {
+    val accent = LocalScheme.current.accent
+    Box(modifier.background(accent), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f), Color(DesignColour.readableOn(accent.toArgb()))) }
 }
 
 /** The set's chip: 32 dp high, as wide as its word (it wraps rather than cut), in a 48 dp tap. */
@@ -174,9 +237,10 @@ fun PageChip(text: String, on: Boolean, onClick: () -> Unit, icon: Glyph? = null
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FullPageScaffold(
-    art: String?, title: String, kind: String, nav: PlayerNav, since: Long, playFill: Color, playInk: Color, onPlay: () -> Unit,
-    actions: List<PageAction>, more: List<SheetItem>, coverMod: Modifier = Modifier, mosaic: List<String> = emptyList(), round: Boolean = false,
+    art: String?, title: String, kind: String, nav: PlayerNav, since: Long, playFill: Color, playInk: Color, play: PagePlay,
+    actions: List<PageAction>, more: List<SheetItem>, coverMod: Modifier = Modifier, mosaic: List<String> = emptyList(), round: Boolean = false, liked: Boolean = false,
     under: @Composable ColumnScope.() -> Unit, after: (@Composable () -> Unit)? = null,
+    band: List<String> = emptyList(), roomier: Boolean = false,
     list: @Composable (header: @Composable () -> Unit, state: LazyListState) -> Unit,
 ) {
     val sc = LocalScheme.current
@@ -184,16 +248,43 @@ internal fun FullPageScaffold(
     val cfg = LocalConfiguration.current
     val motion = Tweaks.motion
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // the cover beside the name on the plain page, then one row of buttons (owner, 20 Dec, 3k2 / 3k4: "…"; "…"): about six songs on the first screen of a 390 x 844 phone, not two
-        val heroDp = FullPage.heroCover(maxWidth.value)
-        val coverDp = heroDp + FullPage.BAR_H   // the sticky bar comes in once the cover row has gone up under it
+        // the cover beside the name on the plain page, with the buttons on it and under the name (owner, 20 Dec, 3k2 / 3k4: "…"; "…"): about six songs on the first screen of a 390 x 844 phone, not two
+        // where there is room the covers lie across the top (4a5) and an album's or playlist's header is bigger (4a4)
+        val across = if (FullPage.roomy(cfg.screenWidthDp.toFloat())) band else emptyList()
+        val big = roomier && FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+        val heroDp = if (big) FullPage.BIG_COVER else FullPage.heroCover(maxWidth.value)
+        val top = if (big) FullPage.BIG_TOP else FullPage.BAR_H
+        val coverDp = heroDp + top   // the sticky bar comes in once the cover row has gone up under it
+        val narrow = maxWidth.value <= 340f
+        val column = maxWidth.value - 2 * FullPage.SIDE - heroDp - FullPage.PLAY_EDGE - FullPage.NAME_GAP
         val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
         val state = rememberLazyListState()
+        // Liked songs: the first song's cover behind the top, its colour down the page, and the small buttons on a ground with that colour in it (4e0, 4e1)
+        if (liked) PageCover(art, playFill) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
+        if (across.isNotEmpty()) CoverBand(across, FullPage.bandHeight(cfg.screenHeightDp.toFloat()).dp) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
+        val box = if (liked && art != null) playFill.copy(alpha = .24f).compositeOver(Palette.bg.copy(alpha = .78f)) else null
+        val buttons: @Composable (Modifier) -> Unit = { place ->
+                // Shuffle, Share and More: three quiet icons under the name (4e9, as the web's PageButtons)
+                Row(place.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val sq = FullPage.ROUND
+                    val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
+                    row.forEachIndexed { i, a ->
+                        Box(Modifier.landsButton(since, i + 1)) {
+                            if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
+                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on, fill = box)
+                        }
+                    }
+                    Box(Modifier.landsButton(since, row.size + 1)) {
+                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, fill = box)
+                    }
+                }
+        }
         val header: @Composable () -> Unit = {
             Column {
                 // room for the bar's Back and ⋯, which float over the top of the page
-                androidx.compose.foundation.layout.Spacer(Modifier.height(FullPage.BAR_H.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = FullPage.SIDE.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                androidx.compose.foundation.layout.Spacer(Modifier.height(top.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = FullPage.SIDE.dp), horizontalArrangement = Arrangement.spacedBy(FullPage.NAME_GAP.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     // the cover grows a little and fades as it leaves (read while drawing: scrolling redraws, it does not recompose)
                     val fade = Modifier.graphicsLayer {
@@ -201,48 +292,41 @@ internal fun FullPageScaffold(
                         val m = FullPage.coverMotion(y, heroDp, motion)
                         scaleX = m.scale; scaleY = m.scale; alpha = m.alpha
                     }
-                    Box(fade.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
+                    // (on a wide screen its covers lie across the top as well, 4a5: this one is the button)
+                    PlayCover(title, playFill, playInk, play.on, play.press, FullPage.disc(heroDp), fade, Modifier.landsButton(since, 0)) { Box(Modifier.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
                         // a playlist of many albums: four of their covers, as the web's mosaic
                         // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
-                        if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
+                        if (liked) LikedHeart(Modifier.fillMaxSize())
+                        else if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
                             for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
                         } else ArtImage(art, Modifier.fillMaxSize().then(coverMod), corner = 0.dp, full = true)
-                    }
-                    Column(Modifier.weight(1f).landsName(since), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    } }
+                    // (its middle on the cover's, not on the button's foot)
+                    Column(Modifier.weight(1f).padding(bottom = FullPage.PLAY_EDGE.dp).landsName(since), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         // wraps to four lines, never "…" (NoCutText shrinks a little last)
-                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 4)
-                        Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
-                    }
-                }
-                // one row: Shuffle, Share and More each in a small faint box on the left, Play in the cover's colour at the right end (3j9, 4a6, as the web's PageButtons)
-                Row(Modifier.fillMaxWidth().padding(start = (FullPage.SIDE - (FullPage.ROUND - FullPage.BOX) / 2).dp, end = FullPage.SIDE.dp, top = 6.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val sq = FullPage.ROUND
-                    val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
-                    row.forEachIndexed { i, a ->
-                        Box(Modifier.landsButton(since, i)) {
-                            if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
-                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on)
+                        SerifTitle(title, size = if (big) FullPage.bigTitleSp(title.length, column, cfg.fontScale) else FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, narrow), maxLines = 4)
+                        Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // on the cover the quiet words need nearly the full ink: 70 % white went under 4.5 to 1 on a white cover (4e0, as the web's --dim there)
+                            if (liked) androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides remember(sc) { Scheme(sc.top, sc.bottom, sc.accent, sc.onBg, sc.onBg.copy(alpha = .96f), sc.card, sc.cardBorder, sc.dark) }) { under() }
+                            else under()
                         }
+                        // (the first one's drawing under the name's first letter)
+                        buttons(Modifier.offset(x = -((FullPage.ROUND - if (box != null) FullPage.BOX else 22f) / 2).dp))
                     }
-                    Box(Modifier.landsButton(since, row.size)) {
-                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
-                    }
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    PlaySquare(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1))
                 }
+                androidx.compose.foundation.layout.Spacer(Modifier.height(FullPage.HEAD_AIR.dp))
                 if (after != null) Box(Modifier.padding(horizontal = FullPage.SIDE.dp)) { after() }
             }
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalFullPage provides true) { list(header, state) }
-        StickyBar(state, coverDp, art, title, nav, onPlay, playFill, playInk, moreItems, kind, motion, mini = FullPage.barMini(maxWidth.value, cfg.fontScale))
+        StickyBar(state, coverDp, art, title, nav, play, playFill, playInk, moreItems, kind, motion, mini = FullPage.barMini(maxWidth.value, cfg.fontScale))
     }
 }
 
 /** The bar over the page: only Back at first; once the cover is under it the bar turns solid and the small cover, the name, Play and ⋯
  *  come in (sliding and growing; at once with motion off). The playing song's chip sits in it as in every top bar. */
 @Composable
-private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title: String, nav: PlayerNav, onPlay: () -> Unit, playFill: Color, playInk: Color,
+private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title: String, nav: PlayerNav, play: PagePlay, playFill: Color, playInk: Color,
                       more: List<SheetItem>, kind: String, motion: Boolean, mini: Boolean) {
     val sc = LocalScheme.current
     val density = LocalDensity.current
@@ -250,7 +334,7 @@ private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title:
     val p by animateFloatAsState(if (shown) 1f else 0f, if (motion) tween(Moves.EASE_MS, easing = MoveEase) else snap(), label = "bar")
     Box(Modifier.fillMaxWidth().height(FullPage.BAR_H.dp)) {
         // the solid ground slides down from the top edge as it comes in
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -(1f - p) * size.height; alpha = p }.background(sc.bottom.copy(alpha = .96f)))
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -(1f - p) * size.height; alpha = p }.background(sc.bottom))
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (nav.stack.size > 1) IconAction(Glyph.BACK, "Back", { nav.pop() }, size = FullPage.ROUND.dp)
             HeaderWithChip(Modifier.weight(1f), title = true) {
@@ -262,8 +346,8 @@ private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title:
             }
             // Play grows in with the bar; it takes no taps while hidden
             Box(Modifier.size(FullPage.ROUND.dp).graphicsLayer { val s = .5f + .5f * p; scaleX = s; scaleY = s; alpha = p }.clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).background(playFill)
-                .then(if (shown) Modifier.lively(sparks = true).semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onPlay) else Modifier.clearAndSetSemantics { }),
-                contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(FullPage.ROW_ICON.dp), playInk) }
+                .then(if (shown) Modifier.lively(sparks = true).semantics { role = Role.Button; contentDescription = if (play.on) "Pause" else "Play" }.clickable(onClickLabel = (if (play.on) "pause " else "play ") + title, onClick = play.press) else Modifier.clearAndSetSemantics { }),
+                contentAlignment = Alignment.Center) { GlyphIcon(if (play.on) Glyph.PAUSE else Glyph.PLAY, Modifier.size(FullPage.ROW_ICON.dp), playInk) }
             // (the header has its own while it is on screen)
             if (more.isNotEmpty() && shown) Box(Modifier.graphicsLayer { alpha = p }) { IconAction(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, size = FullPage.ROUND.dp) }
         }

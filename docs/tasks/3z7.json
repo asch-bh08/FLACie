@@ -1,0 +1,59 @@
+{
+ "parts": [
+  {
+   "name": "The cover itself shows behind the top of Home",
+   "web": "3z7-home-cover at phone and PC size; full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "It fades out into the page's own colour, no line at its foot, sides or top",
+   "web": "3z7-home-cover 'the cover fades into the page behind Home'; full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "It is the song playing, else the one played last; a new song's cover fades in over the old one",
+   "web": "3z7-home-cover 'it is the song playing, and the next song takes over'; full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "Words and buttons on it stay readable, light and dark",
+   "web": "4a1-home-hard: words readable on a white, a black and a loud cover; full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "It scrolls away with the page",
+   "web": "3z7-home-cover scrolls the page 300 px: the cover goes with it; full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "4a1-home-hard: covers that never come, long names; full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "3z7-home-cover at phone and PC size, 4a1-home-hard at every width; full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "1z-home-speed green in full run 51393731937 green",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

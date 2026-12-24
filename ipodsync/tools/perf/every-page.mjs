@@ -67,7 +67,9 @@ async function round(which, n, size) {
     const at = (u) => async () => { await page.goto(WEB + u); await sleep(2200); };
     const sound = "([...window.__p].some(a => !a.paused && !a.muted && a.currentTime > 0.02 && a.readyState > 2) && [...window.__p].filter(a => !a.paused).map(a => a.src).join())";
     for (const [name, to, on] of [['Library', '/library', '/'], ['Search', '/search', '/'], ['Settings', '/settings', '/'], ['Devices', '/devices', '/'], ['Home', '/', '/settings']])
-      await act(`go to ${name} (ms)`, 3, at(on), `document.querySelector('.rail a[href="${to}"]').click()`, `location.pathname === '${to}' && !!document.querySelector('.rail a[href="${to}"].active') && (document.querySelector('main')?.innerText.length ?? 0) > 20`);
+      await act(`go to ${name} (ms)`, 3, at(on), `window.__top = () => (document.querySelector('main')?.innerText ?? '').trim().slice(0, 40); window.__old = window.__top(); document.querySelector('.rail a[href="${to}"]').click()`,
+        // (the new page's own top, not only its address: the old page is still on the screen while the address already is the new one, which made a build that swaps them later look quicker)
+        `location.pathname === '${to}' && window.__top().length > 5 && window.__top() !== window.__old`);
     await act('open an album from Albums (ms)', 3, at('/albums'), `document.querySelectorAll('main a[href*="album/"]')[i + 2].click()`, `location.pathname.startsWith('/album/') && !!document.querySelector('main .track')`);
     await act('tap a song to sound (ms)', 3, at('/songs'), `document.querySelectorAll('.track button.track-main')[i + 2].click()`, sound);
     await act('Next to sound (ms)', 5, async () => { }, `document.querySelector('.player button[aria-label^="Next"]').click()`, sound);

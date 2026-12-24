@@ -24,6 +24,11 @@
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at the wall and the open Ribbons, before and after; pictures sent",
    "phone": "looked at both phone pictures, usual size; web looked at earlier; both pairs sent"
+  },
+  {
+   "name": "The visualiser is never drawn over the album art (23 Dec), and the phone looks as good as the web",
+   "web": "4d6-viz-cover: graph and cover never overlap, at 320, 390 and 1440 wide; full run 51393731937 green",
+   "phone": null
   }
  ]
 }

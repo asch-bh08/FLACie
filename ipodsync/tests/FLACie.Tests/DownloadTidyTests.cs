@@ -19,7 +19,9 @@ public class DownloadTidyTests : IDisposable
     readonly string dir = Directory.CreateTempSubdirectory("flacie-tidy").FullName;
     readonly int tapGap = SearchPace.TapGapMs;
     public DownloadTidyTests() => SearchPace.TapGapMs = 0;
-    public void Dispose() { SearchPace.TapGapMs = tapGap; try { Directory.Delete(dir, true); } catch (Exception) { } }
+    readonly List<YouTube> nets = [];
+    // (whatever a test left at YouTube is let go: its three places are shared, and one test that failed took the next three with it, 23 Dec)
+    public void Dispose() { foreach (var n in nets) n.Go.Release(1000); SearchPace.TapGapMs = tapGap; try { Directory.Delete(dir, true); } catch (Exception) { } }
 
     static HttpResponseMessage Json(string body, HttpStatusCode code = HttpStatusCode.OK) => new(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
     static string Quoted(string s) => JsonValue.Create(s)!.ToJsonString();
@@ -46,6 +48,7 @@ public class DownloadTidyTests : IDisposable
 
     (DownloadManager M, UserSession S) Rig(HttpMessageHandler net)
     {
+        if (net is YouTube y) nets.Add(y);
         var m = new DownloadManager(new Factory(net), new WebCatalog(new HttpClient(net, false)), new DownloadLog(new DataPaths(dir)), new JellyfinClient(new HttpClient(net, false), "dev"), new DownloadDigest((_, _) => { }));
         var s = new UserSession("nas", null, null) { Id = "u1" };
         new DownloadServices("", "", "", $"http://fm{Guid.NewGuid():N}.test", "k", "", "", "", new OpenSourceSettings(false, false, false, "", [], Ytdl: true)).WriteTo(s.Profile);
@@ -83,7 +86,9 @@ public class DownloadTidyTests : IDisposable
         for (var i = 1; i <= 12; i++) m.Song(s, Song($"List {i}"), kind: "Playlist");
         await Until(() => net.Now == 2 && Waiting(m, s) == 9, "three running (two at YouTube, one place kept free), nine waiting");
         Assert.Equal(12, m.JobsOf(s).Count);                 // all are shown at once
-        m.Song(s, Song("List 12"));                          // tapped: it is on the list, and does not wait for it
+        // tapped: it is on the list, and does not wait for it. (One that still waits: the twelve start in no fixed order, so "List 12" was now and then under way already)
+        var tapped = m.JobsOf(s).First(j => j.Message == DownloadManager.WaitingTurn).Title.Split(" · ")[0];
+        m.Song(s, Song(tapped));
         await Until(() => Waiting(m, s) == 8 && net.Now == 3, "the tapped song started");   // really asked for, though the list holds every place it may
         Assert.Equal(12, m.JobsOf(s).Count);
         net.Go.Release(100);
@@ -91,7 +96,7 @@ public class DownloadTidyTests : IDisposable
         Assert.All(m.JobsOf(s), j => Assert.Equal(DownloadStage.Done, j.Stage));
         Assert.Equal(12, net.Asked.Count);
         Assert.Equal(12, net.Asked.Distinct().Count());
-        Assert.Equal("List 12", net.Asked.ElementAt(2));
+        Assert.Equal(tapped, net.Asked.ElementAt(2));
     }
 
     [Fact]

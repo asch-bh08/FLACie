@@ -42,8 +42,8 @@
   },
   {
    "name": "The server",
-   "web": null,
-   "phone": null
+   "web": "server-bench.mjs, 30,000 songs, 16 Dec against 23 Dec: first sync 14.9 to 4.8 s, memory 837 to 494 MB; start.mjs, 5 starts: first Home 732 to 535 ms (docs/BENCHMARKS.md)",
+   "phone": "none: the same server; what the phone asks of it is in the same table, and unchanged tables are no longer sent again"
   },
   {
    "name": "Before and after numbers in docs/BENCHMARKS.md",

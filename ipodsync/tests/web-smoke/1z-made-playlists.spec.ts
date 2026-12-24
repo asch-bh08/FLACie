@@ -58,7 +58,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     expect(await noSideScroll(page)).toBe(true);
     await page.screenshot({ path: `test-results/shots/made-${name}.png` });
 
-    await expect(head.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await expect(head.locator('.pb-play')).toBeVisible();
     await expect(head.getByRole('button', { name: 'Shuffle' })).toBeVisible();
 
     await head.getByRole('button', { name: 'Add to my playlists' }).click();

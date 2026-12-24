@@ -43,6 +43,9 @@ public static class RetroHost
     public static Action<string, double, double>? LiveDry { get; set; }
     /// <summary>The codec a song is known to be ("alac"...), when the host has read it; null when unknown.</summary>
     public static Func<Track, string?>? KnownCodec { get; set; }
+    /// <summary>Stars given on an iPod, and songs put on its On-The-Go list: a host that keeps these itself (the phone app) takes them (3t9).</summary>
+    public static Action<Track, int>? Rated { get; set; }
+    public static Action<IReadOnlyList<Track>>? OnTheGo { get; set; }
     /// <summary>This build's version, for the iPods' About screens.</summary>
     public static string Version { get; set; } = "";
     /// <summary>Called on every tick of the song playing (the server holds back background work while music plays).</summary>

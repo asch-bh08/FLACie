@@ -1,10 +1,16 @@
 @* Option C's sticky bar (queue 0z/1a7, owner 13 Dec: "…"; the phone's FullPageUi StickyBar): once the page's own Play
    has scrolled away, a small cover and a round Play come into the top bar beside the title. Play here presses the page's own Play, so both do
    the same. Hidden (and out of the tab order) until then: flacie.js puts "pc-past" on the page while the big Play is out of sight. *@
+@inherits UserComponent
+@{ var word = Player.Playing && Player.PlaysFrom(Songs, Context, ContextId) ? "Pause" : "Play"; }
 <span class="pc-bar">
     <Cover ArtKey="@ArtKey" Size="64" Class="pc-mini" />
-    <button type="button" class="pc-bar-play" aria-label="Play" title="Play" onclick="document.querySelector('.page-c .pb-play, .page-c .pl-play, .page-c .detail-play')?.click()"><Icon Name="play" Size="22" /></button>
+    <button type="button" class="pc-bar-play" aria-label="@($"{word} {Context}".Trim())" title="@word" onclick="document.querySelector('.page-c .pb-play')?.click()"><Icon Name="@(word == "Pause" ? "pause" : "play")" Size="22" /></button>
 </span>
 @code {
     [Parameter] public string? ArtKey { get; set; }
+    /// <summary>The page's songs and name, as its buttons have them: what its own Play would pause (4e9).</summary>
+    [Parameter] public IReadOnlyList<Track> Songs { get; set; } = [];
+    [Parameter] public string Context { get; set; } = "";
+    [Parameter] public string? ContextId { get; set; }
 }

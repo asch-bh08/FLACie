@@ -82,10 +82,56 @@ object HomeTop {
         else -> null
     }
 
-    /** The grid's columns: two on a phone, three from 560 dp (a Fold open, a tablet). */
-    /** The random picks across, as the web's .htri-tiles (owner, 19 Dec, 2i7): three on a phone; from 761 wide (the Fold open, a tablet) as many
-     *  as fit at 130 wide with 12 between them. */
-    fun columns(widthDp: Float): Int = if (widthDp < 761f) 3 else ((widthDp + 12f) / 142f).toInt().coerceAtLeast(3)
+    /** How wide one of the random picks is, in dp: more fit on the screen this small; bigger letters get a little more room for the name. */
+    fun pickWidth(fontScale: Float): Float = 84f * fontScale.coerceIn(1f, 1.4f)
+
+    /** The two songs under the big cover: the one a tap starts ([from]) and the one after it. */
+    fun firstTwo(count: Int, from: Int): List<Int> = firstOf(count, from, 2)
+    /** On a wide screen more of them stand beside the half circle (4e8): [most] from the one a tap starts; where fewer come after it, the ones before it too. */
+    fun firstOf(count: Int, from: Int, most: Int): List<Int> { val a = if (most > 2) minOf(from, maxOf(0, count - most)) else from; return (a until minOf(count, a + most)).toList() }
+
+    /** Songs that go with a pick of only a few (4f0, 23 Dec), and the words over them. */
+    class Rest(val head: String, val songs: List<Track>)
+    /** How many of them there are to choose from: more than any column shows, and what plays on after the one tapped. */
+    const val REST = 14
+    /**
+     * What a short pick's column runs on with, as the web's RestOf: songs by [like]'s artist first (five at most), then its genre, then the rest of [library];
+     * none of [has], none twice, in the same order each time for one pick ([key]) and another for the next.
+     */
+    fun rest(key: String, like: Track?, has: List<Track>, library: List<Track>, most: Int = REST): Rest {
+        val seen = has.mapTo(HashSet()) { it.path }; val out = ArrayList<Track>(most); val salt = key.hashCode()
+        fun mix(t: Track): Int { var h = t.path.hashCode() xor salt; h *= -0x61c88647; h = h xor (h ushr 15); h *= -0x3d4d51cb; return h xor (h ushr 13) }
+        fun add(n: Int, fits: (Track) -> Boolean) {
+            if (n <= 0) return
+            for (t in library.filter { it.path !in seen && fits(it) }.map { mix(it) to it }.sortedBy { it.first }) { if (out.size >= n) break; if (seen.add(t.second.path)) out += t.second }
+        }
+        if (!like?.artist.isNullOrBlank()) add(minOf(5, most)) { it.artist.equals(like!!.artist, ignoreCase = true) }
+        if (!like?.genre.isNullOrBlank()) add(most) { it.genre.equals(like!!.genre, ignoreCase = true) }
+        val kin = out.size >= most - 2
+        if (!kin) add(most) { true }
+        return Rest(if (kin) "More like this" else "More from your library", out)
+    }
+
+    /** Which rows stand beside the half circle: the pick's own from [first], [own] of them, then [more] that go with it, [gap] between them all. */
+    data class Fit(val first: Int, val own: Int, val more: Int, val gap: Int)
+    /**
+     * Whole rows that end level with the half circle's buttons (4f0): [own] and [more] are the rows' heights, [head] the line's between them, [high] the room,
+     * [from] the pick's row a tap starts, which is always one of them. What is left over is shared between the rows, [widest] at most.
+     */
+    fun fit(own: List<Int>, from: Int, head: Int, more: List<Int>, high: Int, widest: Int): Fit {
+        var n = own.size
+        fun first() = minOf(from, own.size - n).coerceAtLeast(0)
+        fun tall() = (first() until first() + n).sumOf { own[it] }
+        while (n > 2 && tall() > high) n--
+        var used = tall(); var m = 0
+        if (n == own.size && more.isNotEmpty() && used + head + more[0] <= high) { used += head; while (m < more.size && used + more[m] <= high) used += more[m++] }
+        val gaps = n + (if (m > 0) m + 1 else 0) - 1
+        return Fit(first(), n, m, if (gaps > 0) ((high - used) / gaps).coerceIn(0, widest) else 0)
+    }
+
+    /** What Play next adds (4e8): a song's card or the half circle's song, that one song; a playlist, an album or a mix, all of it. */
+    fun playsNext(tile: Tile, songs: List<Track>): List<Track> =
+        (if (tile.start != null) songs.getOrNull(startIndex(tile, songs)) else songs.firstOrNull { tile.key == it.path || tile.key.endsWith(":" + it.path) })?.let { listOf(it) } ?: songs
 
     /** Where a song tile's songs start: its own song in its album. */
     fun startIndex(tile: Tile, songs: List<Track>): Int = tile.start?.let { p -> songs.indexOfFirst { it.path == p } }?.coerceAtLeast(0) ?: 0

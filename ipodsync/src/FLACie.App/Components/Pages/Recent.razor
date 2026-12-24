@@ -6,7 +6,7 @@
 @* the phone's Recently Played as a web page (parity list 263, 15 Dec): the Favourites page with the songs you played, each once, the last first *@
 @* design I: like a playlist, a hero with the first song's cover in its own colours, a serif title with the last word in italics, mono facts, a big Play and a tinted Shuffle *@
 @* the colours are set on the whole page, so the playing row takes them too (as on a playlist) *@
-<Frame Title="Recently played" Hero="true"><Actions><PageCBar ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
+<Frame Title="Recently played" Hero="true"><Actions><PageCBar Songs="tracks" Context="Recently played" ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
 @* the same page as a playlist (owner, 7 Dec: "…"): the card across the top with four covers, the name, Play, the
    buttons and the four numbers, the songs under it *@
 @* the new playlist page (owner, 13 Dec, 1b7: "…"): option C, page-c.css *@

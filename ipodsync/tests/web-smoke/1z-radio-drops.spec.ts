@@ -1,0 +1,94 @@
+import { test, expect, chromium, type Browser, type Page } from '@playwright/test';
+import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { Station, Line, freePort, sl } from '../../tools/loadtest/radio-lab.mjs';
+
+// Live radio through everything that goes wrong on the way (2c9, 1z8, 23 Dec): the station holds its sound back, freezes one listener, hangs up; the line between
+// the browser and FLACie is held back or cut; FLACie is restarted; the tab is in the background. Each case counts the seconds without sound.
+// It runs a FLACie of its own (it is killed here) behind a line of its own (it is cut here), on the lane's mock library.
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, PUB = path.join(__dirname, '.pub-smoke');
+test.use({ trace: 'off', screenshot: 'off' });
+// (each lane has a station, a line, a FLACie and a browser of its own, so the cases run side by side: one after another they were a quarter of an hour)
+test.describe.configure({ mode: 'parallel' });
+let station: any, line: any, browser: Browser, page: Page, web: ChildProcess | null = null, webPort = 0, data = '', said: string[] = [];
+const up = async (u: string) => { for (let i = 0; i < 300; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sl(200); } throw new Error('did not start: ' + u); };
+async function startWeb() {
+  web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: PUB, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${webPort}`, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK,
+    FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off', FLACIE_HUM_URL: 'off', FLACIE_RATE_SCALE: '50', FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${station.port}` } });
+  web.stdout!.on('data', (d) => { for (const l of String(d).split('\n')) if (/^\s+Radio:/.test(l)) said.push(l.trim()); });
+  await up(`http://127.0.0.1:${webPort}/healthz`);
+}
+const stopWeb = async () => { const w = web; web = null; if (!w || w.exitCode !== null) return; const gone = new Promise((r) => w.once('exit', r)); w.kill('SIGKILL'); await gone; };
+
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-drops-')); station = new Station(); await station.open(); webPort = await freePort(); await startWeb();
+  line = new Line(); await line.open(() => webPort);
+  // a real browser's own rules: a tab in the background is slowed down, and sound needs a press first
+  browser = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'], ignoreDefaultArgs: ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'],
+    ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
+});
+test.afterAll(async () => { await browser?.close(); line?.close(); station?.close(); await stopWeb(); fs.rmSync(data, { recursive: true, force: true }); });
+
+test.beforeEach(async () => {
+  said = []; station.heldUntil = 0;
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', baseURL: `http://127.0.0.1:${line.port}` }); page = await own.newPage();
+  // (the player's own audio element is not on the page: remember each one that is told to play)
+  await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; (window as any).__played = new Set(); HTMLMediaElement.prototype.play = function () { (window as any).__played.add(this); return play.call(this); }; });
+  await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await sl(1500);
+  await page.goto('/radio'); const play = page.getByRole('button', { name: 'Play Lab Drops FM' }).first(); await play.waitFor({ timeout: 20_000 }); await play.click();
+});
+test.afterEach(async () => { await page.context().close(); await sl(500); });
+
+type Look = { at: number; quiet: boolean; ahead: number };
+const look = (): Promise<Look> => page.evaluate(() => { const a = [...((window as any).__played ?? [])].filter((x: HTMLAudioElement) => /\/api\/radio\/live\//.test(x.currentSrc)).pop() as HTMLAudioElement | undefined;
+  return { at: a?.currentTime ?? -1, quiet: !a || a.paused || a.muted || a.playbackRate < 0.5, ahead: a && a.buffered.length ? a.buffered.end(a.buffered.length - 1) - a.currentTime : 0 }; }).catch(() => ({ at: -1, quiet: true, ahead: 0 }));
+/** Listens for [secs] while [wrong] happens after two seconds, and says how long there was no sound, stretch by stretch. */
+async function listen(what: string, secs: number, wrong: () => unknown) {
+  await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 1; }, { timeout: 40_000 }).toBe(true);
+  await sl(5000);
+  const t0 = Date.now(), gaps: string[] = []; let last = await look(), since = 0, sum = 0, begun = false; const joins = station.joins;
+  while (Date.now() - t0 < secs * 1000) {
+    if (!begun && Date.now() - t0 > 2000) { begun = true; void wrong(); }
+    await sl(100); const s = await Promise.race([look(), sl(1000).then(() => ({ at: -1, quiet: true, ahead: 0 }))]), now = Date.now();
+    if (s.quiet || s.at === last.at) since ||= now; else if (since) { if (now - since > 500) { gaps.push(`${((now - since) / 1000).toFixed(1)} s at ${((since - t0) / 1000).toFixed(0)}`); sum += now - since; } since = 0; }
+    last = s;
+  }
+  if (since && Date.now() - since > 500) { gaps.push(`${((Date.now() - since) / 1000).toFixed(1)} s, never came back`); sum = Infinity; }
+  const line = `${what}: ${(sum / 1000).toFixed(1)} s of silence [${gaps.join(', ')}], ${station.joins - joins} times joined again, ${last.ahead.toFixed(1)} s in hand at the end`;
+  console.log(line); test.info().annotations.push({ type: 'silence', description: line });
+  return { secs: sum / 1000, line: line + '\n' + said.join('\n') };
+}
+const within = (r: { secs: number; line: string }, most: number) => expect(r.secs, r.line).toBeLessThanOrEqual(most);
+
+// 1w7: the station's own burst is 10 s, all of it kept as the cushion; what the browser adds before its first sound is counted here
+test('how far behind the station the sound is', async () => {
+  await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 5; }, { timeout: 40_000 }).toBe(true);
+  const s = await look(), behind = (Date.now() - station.joinedAt) / 1000 + 10 - s.at;
+  console.log(`behind the station's own sound: ${behind.toFixed(1)} s, 10 s of it the cushion`); expect(behind).toBeLessThan(15);
+});
+for (const [secs, most] of [[5, 0], [10, 1.5], [20, 11.5]] as const)
+  test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); within(await listen(`station held ${secs} s`, secs + 25, () => station.hold(secs)), most); });
+test('the station freezes on this listener and answers a new one', async () => { test.setTimeout(150_000); within(await listen('station frozen', 25, () => station.freeze()), 0); });
+test('the station hangs up', async () => { test.setTimeout(150_000); within(await listen('station hung up', 25, () => station.hangUp()), 0); });
+for (const [secs, most] of [[5, 0], [10, 1.5], [20, 11.5]] as const)
+  test(`the line to FLACie is held back for ${secs} s`, async () => { test.setTimeout(150_000); within(await listen(`line held ${secs} s`, secs + 25, () => line.hold(secs)), most); });
+test('the line dies without a word, a new one works (another network)', async () => { test.setTimeout(150_000); within(await listen('line dead', 30, () => line.die()), 1.5); });
+for (const [secs, most] of [[1, 1], [5, 1], [20, 13]] as const)
+  test(`the line is cut for ${secs} s and comes back as another`, async () => { test.setTimeout(150_000); within(await listen(`line cut ${secs} s`, secs + 30, () => line.lose(secs)), most); });
+// several tries wait in a held line and arrive together: the place was counted from the newest of them, so nothing was left in hand for the next drop (23 Dec, found on the phone)
+test('the line is held for 20 s, and cut for 5 s a little later', async () => {
+  test.setTimeout(200_000); await listen('line held 20 s', 40, () => line.hold(20)); within(await listen('then cut 5 s', 30, () => line.lose(5)), 1);
+});
+test('FLACie is restarted while listening', async () => {
+  test.setTimeout(200_000); let away = 0;
+  const r = await listen('FLACie restarted', 60, async () => { const t = Date.now(); await stopWeb(); await sl(4000); await startWeb(); away = (Date.now() - t) / 1000; });
+  console.log(`FLACie was away for ${away.toFixed(1)} s`); within(r, Math.max(0, away - 10) + 6);
+});
+test('in the background: hung up on, the line cut, all of it as in front', async () => {
+  test.setTimeout(200_000);
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false }); const other = await page.context().newPage(); await other.goto('about:blank'); await other.bringToFront();
+  console.log('the tab is', await page.evaluate(() => document.visibilityState));
+  within(await listen('background: hung up, then cut for 5 s', 45, async () => { station.hangUp(); await sl(12_000); await line.lose(5); }), 1.5); await other.close();
+});

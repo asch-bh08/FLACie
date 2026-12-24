@@ -19,19 +19,18 @@ class ScrollAheadTest {
         assertEquals(emptyList<Int>(), ScrollAhead.wanted(0, -1, 0, forward = true))
     }
 
-    /** A tapped tile brings the dial back: the dial is the item above the grid's heading, whichever row is on screen. */
-    @Test fun theDialIsFoundFromAnyRowOfTheGrid() {
+    /** A tapped pick brings the dial back: it is the item above the heading, whichever of the two is on screen. */
+    @Test fun theDialIsFoundFromTheRowOfPicks() {
         assertEquals(1, HomePicks.dialIndex(HomePicks.KEY, 2))
-        assertEquals(1, HomePicks.dialIndex(HomePicks.rowKey(0), 3))
-        assertEquals(1, HomePicks.dialIndex(HomePicks.rowKey(4), 7))
+        assertEquals(1, HomePicks.dialIndex(HomePicks.ROW, 3))
         assertNull(HomePicks.dialIndex("mix-row", 9))
         assertNull(HomePicks.dialIndex(12, 9))
     }
 
-    /** The grid is not one item again: a dozen covers built in a single frame was the worst stutter. */
-    @Test fun theGridIsARowAnItem() {
+    /** The picks build only the covers in view: a dozen built in a single frame was the worst stutter. */
+    @Test fun thePicksAreALazyRow() {
         val top = File("src/main/java/com/ipodemu/player/HomeTopUi.kt").readText()
-        assertTrue(top.contains("items(rows.size, key = { HomePicks.rowKey(it) }"))
+        assertTrue(top.contains("items(grid.size, key = { grid[it].key })"))
         assertTrue(File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText().contains("rememberAheadListState()"))
     }
 }

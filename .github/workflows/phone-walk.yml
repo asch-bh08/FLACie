@@ -29,7 +29,11 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { cache-read-only: false }
-      - run: cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -q && ls -l app/build/outputs/apk/release/
+      # (what the compiler said stands on the run's own page: a PC without gh could only read "exit code 1", 23 Dec)
+      - run: |
+          cd android && chmod +x gradlew
+          ./gradlew :app:assembleRelease -q > /tmp/build.txt 2>&1 || { tail -80 /tmp/build.txt; grep -E '^e: |: error |What went wrong|Execution failed' /tmp/build.txt | sort -u | head -8 | cut -c1-500 | sed 's/^/::error title=the phone app does not build::/'; exit 1; }
+          ls -l app/build/outputs/apk/release/
       # the playlists walk also plays a car, with a test app that only a debug build can carry
       - if: contains(steps.pick.outputs.walks, 'playlists-android')
         run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -q
@@ -90,7 +94,10 @@ jobs:
           mkdir -p $ANDROID_AVD_HOME; B=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $B/sdkmanager --licenses > /dev/null || true
           $B/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
           echo no | $B/avdmanager create avd -n walk -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
-          nohup $ANDROID_HOME/emulator/emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/emu.log 2>&1 < /dev/null &
+          # (how it ended is written down: it stopped by itself seven times on 23 Dec without a word, also in walks without a single graph; 139 = it crashed, 137 = it was killed)
+          # swiftshader_indirect crashed (139) in walk after walk, swangle_indirect in none (23 Dec): that one unless --gpu-swiftshader asks for the other
+          G=swangle_indirect; if [[ "$WALK" == *"-gpu-swiftshader"* ]]; then G=swiftshader_indirect; fi
+          nohup bash -c "$ANDROID_HOME/emulator/emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot -gpu $G -memory 4096 -cores 4; echo \"the emulator ended with code \$?\"" > /tmp/emu.log 2>&1 < /dev/null &
           A=$ANDROID_HOME/platform-tools/adb
           for i in $(seq 1 150); do [ "$(timeout 10 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
           [ "$(timeout 10 $A shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -5 /tmp/emu.log; exit 1; }
@@ -102,9 +109,10 @@ jobs:
       - name: Walk
         run: |
           A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0   # (this shell stops at the first error: a failed walk said nothing)
-          timeout 2100 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1 || code=$?
-          $A logcat -b crash -d | node ipodsync/tools/loadtest/crash-lines.mjs > /tmp/shots/crash.txt
-          cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300
+          timeout -k 20 1800 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1 || code=$?
+          cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300   # (first: an emulator that no longer answers held the next line for ever, and what the walk said was lost)
+          timeout 20 $A get-state > /dev/null 2>&1 || { echo '::warning title=phone walk::the emulator itself stopped, its last words are in emulator.txt'; { tail -60 /tmp/emu.log; sudo dmesg | grep -iE 'out of memory|oom|segfault|traps:|qemu|swiftshader' | tail -8; free -m; } > /tmp/shots/emulator.txt 2>&1 || true; tail -15 /tmp/shots/emulator.txt | cut -c1-240; }
+          timeout 60 $A logcat -b crash -d | node ipodsync/tools/loadtest/crash-lines.mjs > /tmp/shots/crash.txt || echo '::warning title=phone walk::the emulator no longer answered at the end'
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
           grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-900 | sed 's/^/::error title=phone walk::/' || true
           if [ -s /tmp/shots/crash.txt ]; then echo "::error title=phone walk::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi

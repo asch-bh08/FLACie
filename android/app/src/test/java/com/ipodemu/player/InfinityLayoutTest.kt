@@ -31,6 +31,9 @@ class InfinityLayoutTest {
             for (b in boxes) assertTrue("$w: a cover runs out of the box ${b.toList()}", b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= a.height)
             val mid = floatArrayOf(a.cx - a.middle / 2, a.middleTop, a.cx + a.middle / 2, a.middleTop + a.middle)
             assertTrue("$w: the big cover is cut", mid[3] <= a.height)
+            // nothing touches the big cover: clear space to every cover round it, the words under the arc start below it (4b1)
+            for (b in boxes) { val dx = maxOf(b[0] - mid[2], mid[0] - b[2]); val dy = maxOf(b[1] - mid[3], mid[1] - b[3]); assertTrue("$w: only ${maxOf(dx, dy)} dp to the big cover", maxOf(dx, dy) >= 8f) }
+            assertTrue("$w: the words touch it", a.height - mid[3] >= 8f)
             fun meet(p: FloatArray, q: FloatArray) = minOf(p[2], q[2]) - maxOf(p[0], q[0]) > 4f && minOf(p[3], q[3]) - maxOf(p[1], q[1]) > 4f
             for (i in boxes.indices) { assertTrue("$w: cover $i under the big one", !meet(boxes[i], mid)); if (i > 0) assertTrue("$w: covers $i meet", !meet(boxes[i], boxes[i - 1])) }
         }

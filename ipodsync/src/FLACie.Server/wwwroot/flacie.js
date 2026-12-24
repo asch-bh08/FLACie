@@ -16,12 +16,14 @@ window.flacie = (() => {
   {
     let past = false;
     const check = () => {
-      const play = document.querySelector('.page-c .pb-play, .page-c .pl-play, .page-c .detail-play');
+      const play = document.querySelector('.page-c .pb-play');
       const now = !!play && play.getBoundingClientRect().top < ((document.querySelector('.topbar')?.getBoundingClientRect().bottom) ?? 64);
       if (now !== past) { past = now; document.documentElement.classList.toggle('pc-past', now); }
     };
     document.addEventListener('scroll', () => requestAnimationFrame(check), { capture: true, passive: true });
     setInterval(check, 1000);
+    // the cover is Play (4e9): its button covers it all, but gets smaller for a moment as it is pressed, so a quick second press near the edge met the cover itself
+    document.addEventListener('click', (e) => { const c = e.target instanceof Element && e.target.closest('.page-c :is(.detail-cover, .pl-cover, .pl-mosaic)'); if (c) c.closest('header')?.querySelector('.pb-play:not(:disabled)')?.click(); });
   }
   // "bar-shown" on the page while the player bar is there and not folded away: the page keeps the bar's room free (orbit.css, --bar). Run before
   // anything is drawn, so the page never jumps; the bar itself is the only element whose class is followed
@@ -282,9 +284,20 @@ window.flacie = (() => {
   audio.addEventListener("play", () => send("OnState", true));
   audio.addEventListener("pause", () => send("OnState", false));
   // live radio (owner, 13 Dec: "…", "…"): a live stream has no end
-  // and no earlier second to go back to. A drop, an end or a long stall reconnects to what is on air now (1 s, 2 s, 4 s ... up to 8 s apart, never
-  // skipped); playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
+  // and no earlier second to go back to. A drop, an end or a long stall reconnects at once, then 0.5 s, 1 s, 2 s, 3 s apart, never skipped (23 Dec, 2c9: it
+  // was 1 s, then up to 8, all of it silence), telling the server how far the sound had come, which goes on from there; playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
+  // [livePos]: the second the last connection that gave sound had reached; [liveCame], [liveCameAt]: how much sound has come, and when more last did
+  let livePos = 0, liveOf = "", liveCame = 0, liveCameAt = 0, liveJoined = false;
+  const LIVE_DEAD = 3000;
+  const liveComing = () => {
+    if (!isLive(audio.src)) return;
+    const b = audio.buffered, end = b.length ? b.end(b.length - 1) : 0;
+    if (end !== liveCame) { liveCame = end; liveCameAt = performance.now(); }
+    if (audio.currentTime > 0.5) { livePos = audio.currentTime; liveOf = new URL(audio.src, location.href).searchParams.get("r") ?? ""; }
+    if (!liveHolding && livePlayed && audio.currentTime > 3) liveTries = 0;   // it plays: the next drop is taken up at once again
+  };
+  for (const e of ["progress", "timeupdate", "waiting"]) audio.addEventListener(e, liveComing);
   let liveTries = 0, liveTimer = 0, livePausedAt = 0, liveStall = 0, livePlayed = false;
   // a cushion of sound before a station plays, and again after any gap (owner, 14 Dec: "…"): the stream
   // comes through the tunnel in uneven bursts, and a player started with nothing banked ran dry, came back on each scrap and ran dry again. It
@@ -317,9 +330,15 @@ window.flacie = (() => {
       // Edge and Chrome never say more than about 2.2 s of an AAC station (KISS) is banked, however much has come: waiting for 4 was 15 s of silence at every
       // start, every way back from an ad break and every small gap (owner, 17 Dec, 1z8 + 1z9: "…", "…"). So once what it says stops growing, that is all it will ever say, and the sound goes on
       if (liveAhead() > most + 0.15) { most = liveAhead(); mostAt = performance.now(); }
-      if (most >= 1 && performance.now() - mostAt > 700) { liveHoldOff(); return; }
+      // (at about 2.2 s it is at that most already: a third of a second without growth will do, 24 Dec)
+      if (most >= 1 && performance.now() - mostAt > (most >= 1.9 ? 300 : 700)) { liveHoldOff(); return; }
       // not started after 25 s (some stations take a while), or started but nothing more for 15 s: open it again; some, but slowly: play what there is
       const waited = performance.now() - t0;
+      liveComing();
+      // it had played, and now nothing at all comes: the line is dead without having said so (another network), so it is asked for afresh (2c9)
+      // a new connection gets longer to answer, but the first few after a dead line less: the browser asks over other lines it still had open, which died with it, one
+      // after another, and at 6 s each the station stayed away for half a minute (23 Dec). FLACie has the sound at hand and answers at once
+      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > livePatience()) { liveHoldOff(); liveClear(); liveReconnect("dead"); return; }
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
         const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
       }
@@ -327,23 +346,46 @@ window.flacie = (() => {
     };
     liveHoldTimer = setTimeout(check, 250);
   };
-  const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); return u; };
+  // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
+  audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });
+  // Nothing has come for three seconds while the sound in hand still plays. A line that died without a word (another network) took every connection the browser
+  // keeps open with it, and the next tries went over those one after another: 12 s of silence (24 Dec, 2c9). A few small questions at once use them all: one
+  // without an answer within a second is closed, so by the time the sound runs out the next try gets a new connection at once.
+  // [liveUp]: when they were last answered, 0 when they were not. A connection opened after that is good, so silence on it is the station's own: it is left
+  // open longer, and what follows it comes at once. With the line in doubt it was closed and opened again further and further apart, and a station that came
+  // back in between waited for the next try (24 Dec).
+  let liveAsking = false, liveUp = 0;
+  const livePatience = () => liveUp ? (liveConnectAt > liveUp ? 6000 : 1200) : audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD;
+  const liveClear = () => {
+    if (liveAsking || !isLive(audio.src) || !liveJoined) return;
+    liveAsking = true;
+    Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1000) }))).then((all) => { liveAsking = false; liveUp = all.some((x) => x.status === "fulfilled" && x.value.ok) ? performance.now() : 0; });
+  };
+  audio.addEventListener("stalled", liveClear);
+  const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
     if (!isLive(src) || liveTimer) return;
-    const wait = Math.min(8000, 1000 * Math.pow(2, liveTries++));
+    const wait = why === "resume" ? 0 : why === "dead" ? (liveTries++ ? 250 : 0) : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
     root.classList.add("live-reconnecting");
-    liveTimer = setTimeout(() => {
+    const go = () => {
       liveTimer = 0;
       if (audio.src !== src) return;
-      livePlayed = false; liveHoldOff();
+      liveComing(); livePlayed = false; liveHoldOff(); liveCame = 0;
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
+      // Play after a pause joins it live; a dropped line goes on from where the sound stopped
+      // (at: the second it was heard to; of: the connection that second is counted in, which is not always the last one tried)
+      if (why !== "resume" && livePos > 0) { u.searchParams.set("at", livePos.toFixed(2)); u.searchParams.set("of", liveOf); }
       audio.src = u.toString(); liveConnectAt = performance.now(); liveHold();
-    }, why === "resume" ? 0 : wait);
+    };
+    // (not through a timer when it is to happen now: a silent tab in the background gets its timers late)
+    if (wait) liveTimer = setTimeout(go, wait); else go();
   };
+  // the network is back: at once, whatever wait was left
+  addEventListener("online", () => { if (liveTimer) { clearTimeout(liveTimer); liveTimer = 0; liveTries = 0; liveReconnect("online"); } });
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
-  audio.addEventListener("playing", () => { liveTries = 0; livePlayed = true; clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
+  audio.addEventListener("playing", () => { if (!liveHolding) liveTries = 0; livePlayed = true; liveJoined = isLive(audio.src); clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
   audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveHoldOff(); livePausedAt = performance.now(); } });
   audio.addEventListener("play", () => {
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
@@ -646,6 +688,7 @@ window.flacie = (() => {
     if (ios || !AC) return false;
     const key = String(rate || 0);
     if (actx && ctxKey === key) return true;
+    if (twin && flacie.metered()) return true;   // on mobile data they stay as they were opened: another rate is a new copy, the same song downloaded again (1p, 23 Dec)
     closeGraph();
     try {
       try { actx = rate >= 8000 && rate <= 192000 ? new AC({ sampleRate: rate, latencyHint: "interactive" }) : new AC(); } catch { actx = new AC(); }
@@ -1126,17 +1169,19 @@ window.flacie = (() => {
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     vizStep(vizF); views[vizStyle]?.(vizF);
-    // the breathing cover behind it (4d6), on its own canvas with its own memory; soft and dimmed there, so it needs no more than 1.25 pixels a point
+    // the breathing cover over or beside it (4d6), on its own canvas with its own memory and size: the graph is never drawn across it
     const back = document.getElementById("viz-behind");
     if (back && views.breathe) {
-      const s = Math.min(dpr, 1.25), bw = Math.round(vizBox[0] * s), bh = Math.round(vizBox[1] * s), mine = vs;
+      if (backCv !== back || nowMs - backAt > 100) { backBox = [back.clientWidth, back.clientHeight]; backAt = nowMs; }
+      const s = Math.min(window.devicePixelRatio || 1, 2), bw = Math.round(backBox[0] * s), bh = Math.round(backBox[1] * s), mine = vs;
+      if (!bw || !bh) return;
       if (back.width !== bw || back.height !== bh) { back.width = bw; back.height = bh; backMem = {}; }
       if (backCv !== back) { backCv = back; backF.g = back.getContext("2d"); }
       backF.w = bw; backF.h = bh; backF.dpr = s; backF.ts = ts; backF.playing = vizF.playing; backF.c = vizCol;
       vs = backMem; vizStep(backF); views.breathe(backF); vs = mine;
     }
   };
-  let backCv = null, backMem = {};
+  let backCv = null, backMem = {}, backBox = [0, 0], backAt = 0;
   const backF = {};
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
@@ -1202,6 +1247,17 @@ window.flacie = (() => {
   // a device lying turned (the Desk look tilts it a few degrees): its angle, from the CSS rotate of it and what holds it; and the zoom it is drawn at (the page's fit)
   const tiltOf = el => { let a = 0; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const m = /^(-?[\d.]+)deg$/.exec(getComputedStyle(n).rotate || ""); if (m) a += +m[1]; } return a; };
   const zoomOf = el => { let z = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0) z *= v; } return z; };
+  // an element's box in screen pixels, where touches are. Browsers before Chromium 128 (the WebView of many Android phones among them) report a box inside a zoomed
+  // element unzoomed, so a press on the wheel, the letters, the song bar or the volume of an enlarged iPod landed beside it (24 Dec for the touch iPods). Asked once
+  let zoomInRect;
+  const onScreen = el => {
+    if (zoomInRect === undefined) {
+      const p = document.createElement("div"); p.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;zoom:2"; p.innerHTML = '<div style="width:100px;height:0"></div>';
+      document.body.appendChild(p); zoomInRect = p.firstChild.getBoundingClientRect().width > 150; p.remove();
+    }
+    const r = el.getBoundingClientRect(), k = zoomInRect ? 1 : zoomOf(el);
+    return k === 1 ? r : { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k };
+  };
   // the iPod screens' long text (as on a real iPod): a line too long (the title bar, the highlighted row, Now Playing) for the screen scrolls inside itself, pausing at both ends (ipod.css: .mq, from how far,
   // --mq, and how long, --mqt; still, with an ellipsis, when motion is reduced). A line is measured again only when its text changes, the highlighted row
   // moves, or the screen's size changes, so the clock and the progress bar ticking never restart it
@@ -1594,7 +1650,7 @@ window.flacie = (() => {
       document.title = title ? `${title} · ${artist}` : "FLACie";
       const open = () => {
         pendingLoad = 0;
-        livePlayed = false; liveHoldOff();
+        livePlayed = false; liveHoldOff(); livePos = 0; liveCame = 0; liveJoined = false; clearTimeout(liveTimer); liveTimer = 0; liveTries = 0;
         audio.src = url;
         liveConnectAt = isLive(url) ? performance.now() : 0;
         autoplay = pendingPlay;
@@ -1653,7 +1709,9 @@ window.flacie = (() => {
     // Called every frame: the same buffer each time, and the silent twin is put back in step twice a second (play, pause and seek do it at once anyway).
     vizFrame() {
       // (opened at the file's own rate when it is known, so the spectrum reaches half of it: 48 kHz for a 96 kHz file)
-      if (!buildGraph(toneRateHint) || !an) return null;
+      // ... unless the music itself goes through Web Audio (the EQ): then always that, whatever the file's rate (4d8, 23 Dec: a hi-res song coming
+      // after the EQ was turned on opened a second copy for the meters). Only the Info tab's own graphs, while they are open, keep their full-rate copy
+      if (!buildGraph(eqF && !vizOn && !wallOn ? 0 : toneRateHint) || !an) return null;
       // a context opened before any click (a reload in the Desk look) stays suspended: ask again once the song plays, which a click started
       if (!audio.paused) wake(actx);
       const now = performance.now(); if (now - deskSync > 500) { deskSync = now; syncTwin(); }
@@ -2228,33 +2286,25 @@ window.flacie = (() => {
       // the device is zoomed to fill the free area (the window less the panel); the zoom sits on a wrapper the page never re-renders, so a change of model or look cannot wipe it
       const fit = () => {
         const w = +device.dataset.w || 300, h = +device.dataset.h || 500;
-        const s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
-        fitEl.style.zoom = String(s);
+        let s = Math.max(0.3, Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 3));
+        // a black-and-white screen (data-px: how big one of its pixels is at zoom 1) is crisp when each of its pixels is a whole number of the display's: a size a
+        // little smaller is taken for that, where one is near, and the screen starts on a whole pixel
+        const px = +device.dataset.px * (devicePixelRatio || 1), n = Math.floor(px * s + 0.001), whole = px > 0 && n > 0 && n / px >= s * 0.88;
+        if (whole) s = n / px;
+        fitEl.style.zoom = String(s); fitEl.style.position = "relative"; fitEl.style.left = fitEl.style.top = "0";
+        const lcd = whole && device.querySelector(".ipod-lcd");
+        if (lcd) { const r = lcd.getBoundingClientRect(), d = devicePixelRatio || 1, off = v => (Math.round(v * d) / d - v) / s; fitEl.style.left = off(r.left) + "px"; fitEl.style.top = off(r.top) + "px"; }
       };
       fit(); addEventListener("resize", fit); stage.focus();
       const ro = new ResizeObserver(fit); ro.observe(stage);
-      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h"] });
+      const mo = new MutationObserver(fit); mo.observe(device, { attributes: true, attributeFilter: ["data-w", "data-h", "data-px"] });
       const cleanup = { ro, mo, mq: marquee(stage) };
       // the keys the device uses are the device's alone: a focused button must not also click on Enter or Space, and the page-wide shortcuts (Space, arrows) must not act as well
       const keys = e => { if (["Enter", " ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) e.preventDefault(); };
       stage.addEventListener("keydown", keys);
       if (!wheel) { ipod = { fit, wheel: null, stage, keys, ...cleanup }; return innerWidth >= 860; }   // touch models: no wheel, the screen is the FLACie player
       const st = ipod = { ...cleanup, fit, wheel, stage, keys, cfg: cfg || { deg: 34 }, last: null, acc: 0, moved: 0, rotating: false, zone: null, held: false, timer: null, hold: null, samples: [], coast: 0, ctx: null };
-      // the wheel's box on screen. The device is scaled with CSS zoom; browsers before Chromium 128 (older Android WebViews among them) report boxes inside a
-      // zoomed element unzoomed while touches come in screen pixels, so taps missed the ring there. A plain 100px probe in the zoomed wrapper tells which it is.
-      const box = () => {
-        const r = wheel.getBoundingClientRect(), z = parseFloat(fitEl && fitEl.style.zoom) || 1;
-        if (Math.abs(z - 1) < 0.01) return r;
-        // added and taken away again at once (the wrapper's children are the page's), and read once per zoom
-        if (st.zoomK === undefined || st.zoomAt !== z) {
-          const p = document.createElement("div");
-          p.style.cssText = "position:absolute;left:0;top:0;width:100px;height:0;visibility:hidden;pointer-events:none";
-          fitEl.appendChild(p); const w = p.getBoundingClientRect().width; p.remove();
-          st.zoomAt = z; st.zoomK = Math.abs(w - 100) < 1 ? z : 1;
-        }
-        const k = st.zoomK;
-        return k === 1 ? r : { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k };
-      };
+      const box = () => onScreen(wheel);
       // a device lying turned (the Desk look tilts it a few degrees): its own angle, from the CSS rotate of the wheel and what holds it. The box on screen is then
       // bigger than the wheel (by |cos| + |sin|), and the zones turn with the device; read at each press (the look can change between presses)
       const ang = e => { const r = box(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI - (st.tilt || 0); };
@@ -2277,9 +2327,9 @@ window.flacie = (() => {
       // a press held on next/previous seeks (again and again while held), held on MENU goes home: the ring's zones and the 3rd generation's buttons alike
       const holdLater = () => {
         st.hold = setTimeout(() => {
-          if (st.rotating || st.last === null || (!st.key && ringless())) return;
+          if (st.rotating || st.last === null || (!st.key && st.zone !== "center" && ringless())) return;
           if (st.zone === "next" || st.zone === "prev") { st.held = true; const go = () => { if (st.last === null) return; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); st.hold = setTimeout(go, 130); }; go(); }
-          else if (st.zone === "menu") { st.held = true; ref.invokeMethodAsync("Hold", "menu").catch(() => { }); }
+          else if (st.zone === "menu" || st.zone === "center") { st.held = true; ref.invokeMethodAsync("Hold", st.zone).catch(() => { }); }
         }, 500);
       };
       const down = e => {
@@ -2346,6 +2396,7 @@ window.flacie = (() => {
         o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.035);
       } catch { }
     },
+    ipodBox(el) { const r = onScreen(el); return [r.left, r.top, r.width, r.height]; },
     ipodClock() { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); },
     // room for the panel beside the stage (what ipodInit answers for the iPod; the other scenes ask this)
     wideScreen() { return innerWidth >= 860; },
@@ -2405,7 +2456,7 @@ window.flacie = (() => {
     ipodDate() { return new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); },
     // the touch iPods' scrolling: a mouse can drag a list like a finger does (touch screens scroll by themselves); a drag is not a tap; the end of a long list asks for more rows.
     // A quick sideways swipe (a finger or a mouse, at least 40 points of the screen, mostly sideways) is told to the system (Swipe: +1 to the left, -1 to the right),
-    // which pages the nanos' home screens and goes back; a swipe is not a tap either
+    // which pages the nanos' home screens and goes back; a swipe is not a tap either. Quick by the finger's own clock (timeStamp), not by when a busy device got round to it (23 Dec)
     iosInit(root, ref) {
       window.flacie.iosDispose();
       let sc = null, x0 = 0, y0 = 0, top0 = 0, dragged = false, k = 1, t = 0, sw = null;
@@ -2413,7 +2464,7 @@ window.flacie = (() => {
         if (e.button !== 0 && e.pointerType === "mouse") return;
         // the screen's own points per screen pixel (the fit's zoom and the screen's scale), and the way the device lies (a drag is measured along it)
         t = tiltOf(root) * Math.PI / 180;
-        sw = { x: e.clientX, y: e.clientY, at: performance.now(), s: (root.getBoundingClientRect().width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
+        sw = { x: e.clientX, y: e.clientY, at: e.timeStamp, s: (onScreen(root).width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
         if (e.pointerType !== "mouse") return;
         sc = e.target.closest(".ios-scroll"); if (!sc) return;
         k = zoomOf(root) || 1;
@@ -2423,7 +2474,7 @@ window.flacie = (() => {
       const up = e => {
         if (sw && e && e.clientX !== undefined && ref) {
           const ddx = e.clientX - sw.x, ddy = e.clientY - sw.y, dx = (ddx * Math.cos(t) + ddy * Math.sin(t)) / sw.s, dy = (-ddx * Math.sin(t) + ddy * Math.cos(t)) / sw.s;
-          if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - sw.at < 900) { dragged = true; ref.invokeMethodAsync("Swipe", dx < 0 ? 1 : -1).catch(() => { }); }
+          if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && e.timeStamp - sw.at < 900) { dragged = true; ref.invokeMethodAsync("Swipe", dx < 0 ? 1 : -1).catch(() => { }); }
         }
         sw = null; sc = null; setTimeout(() => { dragged = false; }, 0);
       };
@@ -2456,8 +2507,21 @@ window.flacie = (() => {
       touchOs.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { touchOs.io.disconnect(); ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "300px" });
       touchOs.io.observe(el);
     },
+    // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near (Safari does not hold the place by itself)
+    iosTo(list, index) { const row = list && list.querySelectorAll(".ios-row")[index]; if (row) list.scrollTop = row.offsetTop - list.offsetTop; },
+    /** How far down [el] a press at [y] is, 0 to 1 (-1: not there). */
+    iosDown(el, y) { const r = el && onScreen(el); return r?.height ? Math.min(1, Math.max(0, (y - r.top) / r.height)) : -1; },
+    /** How far along the bar [id] a press at [x] is, 0 to 1 (-1: not there). */
+    iosAcross(id, x) { const e = touchOs?.root.querySelector(`[data-testid="${id}"]`), r = e && onScreen(e); return r?.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : -1; },
+    iosUp(el, ref) {
+      if (!touchOs || !el) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
+      const io = touchOs.up1 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); const l = el.parentElement, h = l.scrollHeight; ref.invokeMethodAsync("Earlier").then(() => requestAnimationFrame(() => { if (!CSS.supports("overflow-anchor", "auto")) l.scrollTop += l.scrollHeight - h; })).catch(() => { }); } }, { root: el.parentElement, rootMargin: "300px 0px 0px 0px" });
+      io.observe(el);
+    },
     iosDispose() {
       if (!touchOs) return;
+      if (touchOs.up1) touchOs.up1.disconnect();
       touchOs.root.removeEventListener("pointerdown", touchOs.down); removeEventListener("pointermove", touchOs.move); removeEventListener("pointerup", touchOs.up); touchOs.root.removeEventListener("click", touchOs.click, true);
       if (touchOs.io) touchOs.io.disconnect(); touchOs = null;
     },
@@ -3172,8 +3236,15 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
     const o = !!open(); if (ignore || o && !withMenu) return false;
     pushed = o; passed = Date.now(); return true;   // (one still open is closed as its entry goes, below)
   };
+  // the song menu's steps on a phone (4d7): Back goes one step back in it, as its ‹ does, and only the first one closes it (not one opened straight
+  // on a step by the row's +: that one closes)
+  const stepBack = () => {
+    const b = [...document.querySelectorAll(".song-sheet:not(.m-ghost):not([data-direct]) .sm-back")].filter((x) => x.offsetParent).pop(); if (!b) return false;
+    b.click(); history.pushState({ sheet: 1 }, "", location.href); return pushed = true;
+  };
   addEventListener("popstate", () => {
     if (ignore) { ignore = false; return; }
+    if (pushed && stepBack()) return;
     if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } return; }
   });
 })();
@@ -3575,12 +3646,15 @@ addEventListener("dragstart", (e) => {
     stage.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") d.over = true; });
     stage.addEventListener("pointerleave", () => { d.over = false; d.idle = performance.now(); clearTimeout(d.hoverT); if (d.hovered != null && !d.drag) { goTo(d, d.hovered); } d.hovered = null; });
     // a mouse resting on a cover makes it the big one (the ring holds still under the pointer; it turns that cover to the top on leaving)
-    stage.addEventListener("pointerover", (e) => {
+    // (not the cover a click's own turn slides under a mouse that stays where it was: that one took the place of the cover clicked, 23 Dec)
+    const rest = (e) => {
       if (e.pointerType !== "mouse" || d.drag || st) return;
+      if (d.clicked) { if (Math.hypot(e.clientX - d.clicked[0], e.clientY - d.clicked[1]) < 8) return; d.clicked = null; }
       const it = e.target.closest && e.target.closest(".odial-item"); clearTimeout(d.hoverT);
       if (!it) return;
       d.hoverT = setTimeout(() => { d.hovered = +it.dataset.i; net.invokeMethodAsync("Hovered", d.hovered).catch(() => { }); }, 120);
-    });
+    };
+    stage.addEventListener("pointerover", rest); stage.addEventListener("pointermove", (e) => { if (d.clicked) rest(e); });
     stage.addEventListener("pointerdown", (e) => {
       if (e.button > 0 || !d.n) return;
       clearTimeout(d.hoverT); d.hovered = null;
@@ -3623,7 +3697,7 @@ addEventListener("dragstart", (e) => {
     stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
     // a drag is not a click: the cover under the pointer at its end is not picked
     stage.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; }
-      const it = e.target.closest(".odial-item"); if (it) goTo(d, +it.dataset.i); }, true);
+      const it = e.target.closest(".odial-item"); if (it) { if (e.detail) d.clicked = [e.clientX, e.clientY]; goTo(d, +it.dataset.i); } }, true);
     stage.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight" || e.key === "ArrowDown") { goTo(d, idx(d) + 1); d.tell = true; e.preventDefault(); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { goTo(d, idx(d) - 1); d.tell = true; e.preventDefault(); }
@@ -4032,33 +4106,59 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const host = m.parentElement; if (!host || m.closest(".np, .ls") || innerWidth <= 760) return;   // Now Playing places its own; a phone width gets a sheet
     const btn = [...host.querySelectorAll(':scope > [aria-expanded="true"], :scope > .k-plus')].pop() || host.querySelector('[aria-expanded="true"]');
     if (!btn) return;
-    const b = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 8;
+    // (the button by its own size: under the mouse it is drawn a few pixels bigger and higher (moves.js), and the menu jumped by those when it was placed again)
+    const g = btn.getBoundingClientRect(), lift = getComputedStyle(btn).translate.split(" ").map(parseFloat), bx = g.left + g.width / 2 - (lift[0] || 0), by = g.top + g.height / 2 - (lift[1] || 0), bw = btn.offsetWidth || g.width, bh = btn.offsetHeight || g.height;
+    const b = { left: bx - bw / 2, right: bx + bw / 2, top: by - bh / 2, bottom: by + bh / 2, width: bw }, vw = innerWidth, vh = innerHeight, pad = 8;
     m.style.position = "fixed"; m.style.right = "auto"; m.style.bottom = "auto"; m.style.zIndex = "300";
     // its full height first; then as tall as the room on the side it opens to, and its rows scroll (it neither covers its button nor runs off the screen).
     // (its own size, not the size on screen: it is still growing out of the button)
     m.style.maxHeight = (vh - 2 * pad) + "px";
-    const w = m.offsetWidth, full = m.offsetHeight, was = [parseFloat(m.style.left), parseFloat(m.style.top)];
-    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = below >= full || below >= above;
-    const h = Math.min(full, vh - 2 * pad, Math.max(down ? below : above, 320));
+    // (the song menu, 4d7: its own rows are always all in sight, over its button where the window is too low; a longer panel beside it moves up or down by itself)
+    const panels = m.classList.contains("song-sheet"), root = panels && m.querySelector(".sm-root"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
+    const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = m._at;
+    const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
+    if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
+    const h = Math.min(full, vh - 2 * pad, root ? full : Math.max(down ? below : above, 320));
     m.style.maxHeight = h + "px";
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
+    if (panels) for (const p of m.querySelectorAll(".sm-p:not(.sm-root)")) {
+      const off = down ? vh - pad - top - p.offsetHeight : top + h - pad - p.offsetHeight, by = Math.min(0, off) + "px";
+      p.style.marginTop = down ? by : ""; p.style.marginBottom = down ? "" : by;
+      if (!sized.has(p)) { sized.add(p); grew.observe(p); }
+    }
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
     m.style.left = left + "px"; m.style.top = top + "px";
     // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference
     // (where its corner would be without the growing: that scales it round its origin)
     const c = getComputedStyle(m), k = c.scale === "none" ? 1 : parseFloat(c.scale), t = new DOMMatrix(c.transform === "none" ? undefined : c.transform), [ox, oy] = c.transformOrigin.split(" ").map(parseFloat);
     const box = m.getBoundingClientRect(), got = { left: box.left - ox - k * (t.e - ox * t.a), top: box.top - oy - k * (t.f - oy * t.d) };
-    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) { m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px"; }
+    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) {
+      m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px";
+      // (a list still sliding in, a slow moment: when that row stands still "fixed" counts from the window again, and the menu flew off the top of the screen, 23 Dec;
+      // one that is over but keeps its last state is still listed and says so at once: waited for, it placed the menu for ever and the page froze)
+      for (let e = host; e && e !== document.body; e = e.parentElement) for (const a of e.getAnimations()) if (a.playState !== "finished" && !waits.has(a)) { waits.add(a); a.finished.catch(() => { }).then(() => { waits.delete(a); if (m.isConnected) place(m); }); }
+    }
+    m._at = [left, top];
     // it grows out of the tap (motion.js): moved while it does, that point stays where it was on the screen
-    const o = m.dataset.grown && was.every(Number.isFinite) && m.style.transformOrigin.split(" ").map(parseFloat);
-    m.style.transformOrigin = o ? `${o[0] + was[0] - parseFloat(m.style.left)}px ${o[1] + was[1] - parseFloat(m.style.top)}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
+    const o = m.dataset.grown && was && m.style.transformOrigin.split(" ").map(parseFloat);
+    m.style.transformOrigin = o ? `${o[0] + was[0] - left}px ${o[1] + was[1] - top}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
     if (!sized.has(m)) { sized.add(m); grew.observe(m); }
+    if (root && !sized.has(root)) { sized.add(root); grew.observe(root); }   // (the menu round it keeps its size when its own rows grow)
   };
   // some of its rows come a moment after it opens: placed again when it gets longer, or its last rows were under the screen's edge
-  const sized = new WeakSet(), size = new WeakMap();
-  const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m); } });
-  const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
-  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
+  const sized = new WeakSet(), size = new WeakMap(), waits = new WeakSet();
+  const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m.closest(".menu.nps") || m); } });
+  // the keyboard goes along into a panel that opens (4d7), and back to the row that opened it when that one goes again. No on-screen keyboard: a finger's focus never lands in a field
+  const from = new WeakMap(), shown = (e) => e.isConnected && e.offsetParent;
+  const into = (p) => {
+    const m = p.closest(".song-sheet:not(.m-ghost)"); if (!m) return; if (innerWidth > 760) place(m);
+    from.set(p, [...m.querySelectorAll('.sm-r[aria-expanded="true"]')].filter((r) => !p.contains(r)).pop());
+    const to = [...p.querySelectorAll("button:not(:disabled), a[href], input")].find((e) => shown(e) && !(e.matches("input") && matchMedia("(pointer: coarse)").matches));
+    if (!to) p.tabIndex = -1; (to || p).focus({ preventScroll: true });
+  };
+  const outOf = (p, m) => { const r = from.get(p); if (r && shown(r) && m.isConnected && !m.contains(document.activeElement)) r.focus({ preventScroll: true }); };
+  const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".sm-p")) into(root); if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
+  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.removedNodes) if (from.has(n)) outOf(n, m.target); for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
   addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));
 })();
 
@@ -4132,27 +4232,42 @@ addEventListener("input", (e) => {
 // weak signal) did nothing, so the profile button "sometimes doesn't work" (3t8). The last such press is kept and done as soon as the page is live
 // (MainLayout says so), on the same button, once, and only on the page it was pressed on. Links and forms work without the connection and are left alone.
 (() => {
-  let live = false, early = null;
+  let live = false, early = null, down = null, wait = 0;
   const name = (b) => (b.getAttribute("aria-label") || b.textContent || "").replace(/\s+/g, " ").trim();
   const same = (n) => [...document.querySelectorAll("button")].filter((b) => name(b) === n);
-  addEventListener("click", (e) => {
-    if (live || !e.isTrusted) return;
-    const b = e.target.closest?.("button"); early = null;
-    if (!b || b.disabled || b.hasAttribute("onclick") || b.type === "submit" && b.form || !name(b)) return;
-    early = { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href };
-  }, true);
-  window.flacie.live = () => {
-    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
-    const p = early, until = performance.now() + 3000; early = null;
+  const kept = (e) => {
+    const b = e.target.closest?.("button");
+    if (!b || b.disabled || b.hasAttribute("onclick") || b.type === "submit" && b.form || !name(b)) return null;
+    return { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href, el: b };
+  };
+  const again = (p) => {
     if (!p || performance.now() - p.when > 15000) return;
     // (the page's own part can come a moment after the frame round it)
-    let done = false; addEventListener("pointerdown", () => { done = true; }, { capture: true, once: true });
+    const until = performance.now() + 3000; let done = false; addEventListener("pointerdown", () => { done = true; }, { capture: true, once: true });
     const press = () => {
       if (done || location.href !== p.page) return;
       const b = same(p.name)[p.at];
       if (b && !b.disabled) b.click(); else if (performance.now() < until) setTimeout(press, 100);
     };
     press();
+  };
+  addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    if (e.target.closest?.("button")) clearTimeout(wait);
+    if (!live) early = kept(e);
+  }, true);
+  // Pressed before, let go after: the live page has put another button in its place meanwhile, and a mouse makes no click of that (23 Dec). A finger mostly
+  // does, on the new one, so a click that still comes is the press.
+  addEventListener("pointerdown", (e) => { clearTimeout(wait); down = live || !e.isTrusted || e.button ? null : kept(e); }, true);
+  addEventListener("pointercancel", () => { down = null; }, true);
+  addEventListener("pointerup", (e) => {
+    const p = down; down = null;
+    if (!p || p.el.isConnected || !same(p.name)[p.at]?.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+    wait = setTimeout(() => { if (live) again(p); else early = p; }, 80);
+  }, true);
+  window.flacie.live = () => {
+    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
+    const p = early; early = null; again(p);
   };
 })();
 
@@ -4186,13 +4301,23 @@ flacie.djBtn = (() => {
     // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
     let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
     const spot = (e) => e.target.closest?.("[data-dj-hold]");
-    on(document, "pointerdown", (e) => { gone(); asked = false; if (!spot(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); tell("Asked"); }, 450); }, { capture: true });
+    // on a wide window the box opens by what was held: beside the menu's Search, under the search box (23 Dec: it came up in the far corner). Search in the bar at
+    // the foot of a phone keeps it above the DJ button
+    const beside = (s) => {
+      const r = s.getBoundingClientRect(), box = s.dataset.djHold === "box", x = box ? r.left : r.right + 16;
+      if (innerWidth < 761 || r.bottom > innerHeight / 2) { delete el.dataset.at; return; }
+      el.dataset.at = box ? "box" : "menu"; el.style.setProperty("--at-x", Math.max(12, Math.min(innerWidth - 352, x)) + "px"); el.style.setProperty("--at-y", (box ? r.bottom + 8 : r.top) + "px");
+    };
+    on(el, "click", (e) => { if (btn(e) && !el.classList.contains("open")) delete el.dataset.at; }, { capture: true });
+    // the search box (23 Dec) only while it is empty, not on its own buttons; a finger held in the field itself stays the browser's (paste)
+    const holds = (e) => { const s = spot(e); return s && (s.dataset.djHold !== "box" || !(s.querySelector("input")?.value || e.target.closest("button") || (e.pointerType === "touch" && e.target.closest("input")))); };
+    on(document, "pointerdown", (e) => { gone(); asked = false; if (!holds(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; const s = spot(e); wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); beside(s); tell("Asked"); }, 450); }, { capture: true });
     on(document, "pointermove", (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) gone(); }, { capture: true, passive: true });
     for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
-    on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.querySelector(".djh-menu")) tell("Shut"); }, { capture: true });
+    on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
     on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
     on(document, "dj-done", () => { if (el.classList.contains("open") && !el.querySelector(".djh-menu")) tell("Closed"); });
     bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();
@@ -4267,10 +4392,90 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
+    if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
+    level(t);
+  };
+  // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
+  // number of columns that fills the height best with whole rows
+  let watched = null, fitted = "", extra = 0;
+  const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
+  const level = t => {
+    const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
+    const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
+    const more = t.querySelector(".htri-rest > ol.tracks");
+    t.style.removeProperty("--grow"); t.removeAttribute("data-rest");
+    let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
+    if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
+    if (tiles?.children.length) {
+      if (three) grow += cover(tiles, tiles.clientHeight + grow);
+      else {
+        fitted = ""; const c = wide ? Math.min(tiles.children.length, Math.max(4, Math.floor((tiles.clientWidth + 12) / 146))) : 3;
+        tiles.setAttribute("data-fit", ""); tiles.style.setProperty("--cols", c);
+        [...tiles.children].forEach((x, i) => x.toggleAttribute("data-over", i >= (wide ? c : 12)));
+      }
+    }
+    if (grow > 0) t.style.setProperty("--grow", Math.ceil(grow) + "px");
+    // a short pick (4f0): under its own songs a line of 44 px and as many that go with it as fill the column; where that has no room for one, its own rows share it
+    const fill = (high, own) => {
+      const head = 44 + (more ? parseFloat(getComputedStyle(more.closest(".htri-sel")).rowGap) || 0 : 0), n = more ? Math.min(more.children.length, Math.floor((high - head) / 54) - own) : 0; if (n < 1) return 0;
+      const r = Math.min(68, Math.floor((high - head) / (own + n) * 100) / 100);
+      more.style.setProperty("--row", r + "px"); [...more.children].forEach((x, i) => x.toggleAttribute("data-over", i >= n));
+      t.setAttribute("data-rest", ""); return r;
+    };
+    if (!ol) { t.removeAttribute("data-cut"); if (wide && more) { const box = more.closest(".htri-sel"), above = more.parentElement.previousElementSibling; fill(box.clientHeight - (above ? above.offsetTop + above.offsetHeight - (above.offsetParent === box ? 0 : box.offsetTop) : 0), 0); } return; }   // (an empty list, or a song with nothing after it)
+    if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); row = songs >= rows ? Math.min(68, Math.floor(high / rows * 100) / 100) : fill(high, songs) || Math.min(84, Math.floor(high / songs * 100) / 100); }
+    ol.style.setProperty("--row", row + "px");
+    [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
+    t.toggleAttribute("data-cut", songs > rows);
+  };
+  // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
+  const cover = (tiles, h) => {
+    const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
+    if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
+    fitted = key; tiles.setAttribute("data-fit", "");
+    // a pick with a very long name made the whole block taller and pushed the rows below off a small laptop (23 Dec): it waits for the next deal
+    // while enough others were dealt. The same when such a name leaves one row only, with a hole under it
+    const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
+    let all = every, over = layout(tiles, all, h);
+    for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
+      // (the row after the last one shown counts too: a long name just there is what kept that row out, and taking a shown one away left the hole, 23 Dec)
+      const near = all.slice(0, shown.n + shown.c), tallest = near.reduce((a, b) => shown.tall.get(b) > shown.tall.get(a) ? b : a);
+      all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
+      for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
+    }
+    return extra = over;
+  };
+  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
+  const layout = (tiles, all, h) => {
+    const w = tiles.clientWidth;
+    for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
+    tiles.style.removeProperty("--tile");
+    let best = null; const gap = 14;
+    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
+      tiles.style.setProperty("--cols", c);
+      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
+      for (let r = 1, used = 0; r * c <= all.length; r++) {
+        used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
+        // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
+        const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
+        const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        if (spare < 0) break;
+      }
+    }
+    shown = best; tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
+    tiles.style.setProperty("--tile", best.side + "px");
+    tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
+    // (a smaller cover can wrap its name onto one more line)
+    // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
+    const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
+    return Math.max(0, end - first - h);
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
+  window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);
+  document.fonts?.ready.then(() => { fitted = ""; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 

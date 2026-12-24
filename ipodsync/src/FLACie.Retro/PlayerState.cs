@@ -46,6 +46,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public Task ToggleMaxAsync() { var (v, before) = FLACie.Core.VolumeMax.Toggle(Volume, beforeMax); beforeMax = before; return SetUserVolumeAsync(v); }
     /// <summary>Where the queue came from ("Pop", an album, "Favourites"), shown as "Playing from".</summary>
     public string? Context { get; private set; }
+    /// <summary>What is on was started from this list (an album's page, a playlist's): its Play pauses and goes on instead of starting again (4e9). By the
+    /// song as well as the name: two albums can both be called "Greatest Hits".</summary>
+    public bool PlaysFrom(IReadOnlyList<Track> list, string context, string? contextId = null) =>
+        Current is { } now && Context == context && ContextId == contextId && list.Any(t => t.Path == now.Path);
     public bool Autoplay { get; private set; } = true;
     /// <summary>Songs that will be added when the queue runs out (similar to what is playing), and where the added ones start.</summary>
     public IReadOnlyList<Track> AutoplayNext => autoplayNext;
@@ -352,6 +356,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
                 paused = !rd.RootElement.GetProperty("playing").GetBoolean();
                 if (rd.RootElement.GetProperty("t").GetDouble() is var t0 && t0 > 0) at = t0;
             }
+            // a station has no second to go back to: it is joined where it is now (asked for its 300th second, the browser waited for it in silence; 2c9)
+            if (tracks[Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1)] is var was && LiveRadio.IsLive(was)) at = 0;
             var contextId = r.TryGetProperty("x", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.String ? x.GetString() : null;
             await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, Context, contextId, keepOrder: true);
         }
@@ -917,9 +923,21 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task SetSleepAsync(SleepMode mode, int minutes = 0)
     {
         SleepMode = mode; sleepArmedPath = mode == SleepMode.EndOfTrack ? Current?.Path : null;
-        if (mode == SleepMode.Minutes) sleepEndsUtc = DateTime.UtcNow.AddMinutes(minutes);
+        if (mode == SleepMode.Minutes) { sleepEndsUtc = DateTime.UtcNow.AddMinutes(minutes); SleepSetMinutes = Math.Max(1, minutes); }
         if (mode == SleepMode.Off) await SetFadeAsync(1);
         Changed?.Invoke();
+    }
+
+    /// <summary>What a minutes timer was set to, for the lists that tick it.</summary>
+    public int SleepSetMinutes { get; private set; }
+    /// <summary>When a minutes timer ends; null without one.</summary>
+    public DateTime? SleepEndsUtc => SleepMode == SleepMode.Minutes ? sleepEndsUtc : null;
+
+    /// <summary>Takes over the timer of the player that really plays (the phone app's, 3t9): its kind and what is left of it.</summary>
+    public async Task FollowSleepAsync(SleepMode mode, long leftMs)
+    {
+        await SetSleepAsync(mode, (int)Math.Ceiling((leftMs - 3000) / 60_000.0));
+        if (mode == SleepMode.Minutes) { sleepEndsUtc = DateTime.UtcNow.AddMilliseconds(leftMs); Changed?.Invoke(); }
     }
 
     /// <summary>Adds the extend minutes to what is left (a song or album timer becomes a minutes timer).</summary>

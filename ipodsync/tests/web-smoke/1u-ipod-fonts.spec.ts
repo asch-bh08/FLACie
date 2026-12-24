@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { toRow } from './ipod-helpers';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -26,7 +27,7 @@ async function openIpod(page: Page, model: string) {
 }
 async function shuffle(page: Page) {
   await page.getByTestId('ipod-keys').focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  await toRow(page, 'Shuffle Songs');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(500);

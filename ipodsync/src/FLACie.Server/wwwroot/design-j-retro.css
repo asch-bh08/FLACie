@@ -68,8 +68,8 @@
 /* the four iPod families share the row evenly, so the row is one tidy line */
 .ipod-dock .dock-seg[role=tablist] button { flex: 1 1 0; min-width: 0; padding: 0 10px; }
 /* the models: one pill a row, the name on the left and its year as a small number on the right */
-.dock-models { gap: 6px; margin-top: 10px; max-height: 236px; padding: 2px; overscroll-behavior: contain; }
-.ipod-dock .dock-models .ipod-chip { justify-content: space-between; flex: none; }
+.dock-models { gap: 6px; margin-top: 10px; max-height: 248px; padding: 2px; overscroll-behavior: contain; scroll-snap-type: y proximity; scroll-padding: 2px; }   /* (five whole rows: the list cut one in half, 24 Dec) */
+.ipod-dock .dock-models .ipod-chip { justify-content: space-between; flex: none; scroll-snap-align: start; }
 .ipod-dock .ipod-chip small { font: 500 12px/1 var(--mono); color: var(--dim); }
 .ipod-dock .ipod-chip.on small { color: var(--bg); opacity: .75; }
 /* the colours: round swatches, a ring in the ink colour round the chosen one */
@@ -125,7 +125,15 @@
   /* a scene or the desk keeps its size (its knobs and words stay readable) and slides up, so its middle, where the player is, shows above the sheet */
   .ipod-stage.dock-open > :is(.retro, .desk) { transform: translateY(-30dvh); }
   /* models: a little shorter list, so the colours below it show without much scrolling */
-  .dock-models { max-height: 200px; }
+  .dock-models { max-height: 198px; }   /* (four whole rows) */
+  /* one X at a time: the panel's own. Retro's stood in the other corner, the same to look at (24 Dec) */
+  .ipod-stage.dock-open > .ipod-exit { visibility: hidden; }
+}
+/* a short phone: the cover small beside the words, so the buttons are in sight as the panel opens (24 Dec) */
+@media (max-width: 859px) and (max-height: 700px) {
+  .dock-np:has(.dock-cover) { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .dock-np > .dock-cover { width: 64px; margin: 0; border-radius: 12px; } .dock-np > .dock-meta { margin: 0; }
+  .dock-np > :is(.dock-bar, .dock-times, .dock-ctl) { grid-column: 1 / -1; }
 }
 /* a short, wide phone (turned on its side): the sheet covers most of it, so the picture shrinks to the top left instead */
 @media (max-width: 859px) and (max-height: 500px) {

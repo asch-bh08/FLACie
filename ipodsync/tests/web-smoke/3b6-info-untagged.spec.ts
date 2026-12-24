@@ -43,7 +43,7 @@ async function playUntagged(page: Page, title: string) {
   await expect(row).toBeVisible({ timeout: 20_000 });
   await row.click();
   await expect(page.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Pause' }).first().click();
+  await page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().click();
 }
 
 async function openInfo(page: Page, title: string) {

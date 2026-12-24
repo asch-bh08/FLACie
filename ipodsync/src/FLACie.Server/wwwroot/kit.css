@@ -107,7 +107,11 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-fmt.hires, .badge.fmt.hires, .ls-chip.hires { background: #ffc857; color: var(--k-amber-fg); }
 .k-fmt-dim { opacity: .8; font-variant-numeric: tabular-nums; }
 .badge.cloud.ls-chip, .ls-chip.cloud { background: #12233bcc; color: #6db3ff; }
-.ls-chip.ls-from { background: #0000003d; color: var(--ink); }
+/* Jellyfin's mark: as tall as the quality beside it, never taller (the row's height is the cover's), and on its line on the narrowest phone too (4d2) */
+.badge.ls-chip.ls-from { background: #0b1226e6; padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
+.jf-mark { display: block; flex: none; }
+/* beside the mark in the smallest windows the letters stand closer, so the quality is whole (its last letter ran out of its chip, 23 Dec) */
+@media (max-width: 360px), (max-height: 430px) { .ls-chips:has(> .ls-from) > .badge.ls-chip.fmt { letter-spacing: 0; } }
 
 /* ---------------------------------------------------------------- card and list row */
 .k-card { border: 1px solid var(--k-rim); border-radius: var(--k-r-card); background: var(--k-glass); }
@@ -397,10 +401,6 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 .pl-hero .pl-cover.liked-cover { display: flex !important; align-items: center; justify-content: center; background: var(--accent); color: color-mix(in srgb, var(--accent) 20%, #000); border-radius: 16px; aspect-ratio: 1; }
 .pl-hero .pl-cover.liked-cover svg { width: 40% !important; height: 40% !important; }
 .liked-hero h1, .liked-hero h1 i { color: var(--accent-text, var(--accent)); }   /* (the light theme has a deeper accent for words) */
-/* on a wide screen the title stands on the foot of the cover: there the accent has gone before the title begins (it was orange on orange, 1.4 to 1) */
-@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  html:not(.old-playlist) body .pl-page.page-c .pl-hero.liked-hero .pl-cover.liked-cover { background: linear-gradient(var(--accent) 42%, transparent 64%) !important; align-items: flex-start; padding-top: 14px; -webkit-mask-image: none; mask-image: none; }
-}
 
 /* menus grow out of the button that opened them (3m1; motion.js sets the transform-origin at the tap) */
 @keyframes k-from-tap { from { scale: .08; opacity: 0; } }

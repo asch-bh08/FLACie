@@ -17,23 +17,18 @@ public static class SearchMore
     {
         allows ??= _ => true;
         var lead = hits.Take(20).ToList();
-        // first one wins: a library can hold one artist spelled two ways ("Ace Of Base" and "Ace of Base"), and ToDictionary threw on that, which
-        // crashed the Search page's live connection for every search reaching here (owner, 2 Dec: "…")
-        var byName = new Dictionary<string, Group>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in lib.Artists) byName.TryAdd(g.Name, g);
-        var byAlbum = new Dictionary<string, Group>();
-        foreach (var g in lib.Albums) byAlbum.TryAdd(g.Tracks[0].AlbumKey, g);
-
+        // (looked up in the library's own index, made once: at every draw of the page it was made again from all artists and albums, 3y8, 23 Dec. Of an artist
+        // spelled two ways, "Ace Of Base" and "Ace of Base", the first one counts: that once crashed the page's live connection, 2 Dec)
         var artists = lead.Select(ArtistName).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(n => byName.GetValueOrDefault(n)).OfType<Group>().Where(g => !artistsShown.Contains(g) && g.Tracks.Any(allows)).Take(MaxArtists).ToList();
-        var albums = lead.Select(t => byAlbum.GetValueOrDefault(t.AlbumKey)).OfType<Group>().Distinct()
+            .Select(n => lib.ArtistNamed(n)).OfType<Group>().Where(g => !artistsShown.Contains(g) && g.Tracks.Any(allows)).Take(MaxArtists).ToList();
+        var albums = lead.Select(t => lib.AlbumOf(t.AlbumKey)).OfType<Group>().Distinct()
             .Where(g => !albumsShown.Contains(g) && g.Tracks.Any(allows)).Take(MaxAlbums).ToList();
 
         // songs by the artists of the hits, a few from each in turn so one artist does not fill the row
         var seen = hits.Select(t => t.Path).ToHashSet();
         var seenSong = hits.Select(t => Matching.SongKey(t.Title, t.Artist)).ToHashSet();
         bool Fresh(Track t) => allows(t) && !lib.IsDuplicate(t) && !seen.Contains(t.Path) && seenSong.Add(Matching.SongKey(t.Title, t.Artist)) && seen.Add(t.Path);
-        var queues = lead.Select(ArtistName).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => byName.GetValueOrDefault(n)).OfType<Group>()
+        var queues = lead.Select(ArtistName).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => lib.ArtistNamed(n)).OfType<Group>()
             .Select(g => new Queue<Track>(g.Tracks)).ToList();
         var songs = new List<Track>();
         for (var round = 0; round < PerArtist && songs.Count < MaxSongs; round++)

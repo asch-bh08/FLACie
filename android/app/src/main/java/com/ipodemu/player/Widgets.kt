@@ -357,12 +357,7 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             }
             drawPath(p, c)
         }
-        Glyph.JELLYFIN -> {
-            drawCircle(c, s * .16f, Offset(x(.28f), y(.56f)))
-            drawCircle(c, s * .22f, Offset(x(.5f), y(.42f)))
-            drawCircle(c, s * .17f, Offset(x(.72f), y(.56f)))
-            drawRoundRect(c, Offset(x(.16f), y(.56f)), Size(s * .68f, s * .22f), androidx.compose.ui.geometry.CornerRadius(s * .11f))
-        }
+        Glyph.JELLYFIN -> JellyfinMark.draw(this, c)
         Glyph.PLEX -> {
             // Plex's own mark: an arc wrapped around a play triangle.
             drawArc(c, -50f, 280f, false, Offset(x(.14f), y(.14f)), Size(s * .72f, s * .72f), style = line)
@@ -601,7 +596,8 @@ fun IpodRow(
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalRowHi provides hi) {
         if (leading != null) { leading(); Box(Modifier.width(14.dp)) }
-        Box(Modifier.weight(1f)) { content(hi) }
+        // (air over and under: a name of three lines filled the row to its edges and stood on the next song's, 23 Dec)
+        Box(Modifier.weight(1f).padding(vertical = 3.dp)) { content(hi) }
         if (trailing != null) { Box(Modifier.width(10.dp)); trailing() }
         }
     }
@@ -859,7 +855,16 @@ fun SeekBar(fraction: Float, onSeek: (Float) -> Unit, onNudge: (Float) -> Unit, 
 class SheetItem(
     val label: String, val glyph: Glyph, val selected: Boolean = false, val group: String? = null,
     val tile: Boolean = false, val art: String? = null, val detail: String? = null, val onClick: () -> Unit,
-)
+) {
+    /** It opens a next step: a › at the row's end (4d7). */
+    var opens: Boolean = false
+    /** Not possible just now: drawn dim and not tappable, so the buttons beside it keep their places (a playlist's first song has no Up, 4d7). */
+    var enabled: Boolean = true
+    /** Only to read: [label] and beside it [detail], not a button (Song info, 4d7). */
+    var fact: Boolean = false
+    /** The row is the song's stars, tapped where they are; how many now, -1: an ordinary row (4d7). */
+    var stars: Int = -1; var onStars: (Int) -> Unit = {}
+}
 
 @Composable
 fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: SheetSpec? = null, onDismiss: () -> Unit) {
@@ -938,7 +943,7 @@ fun Color.mix(other: Color, t: Float) = Color(
 @Composable
 fun SetupTextField(
     value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = true,
-    cursorBrush: Brush = SolidColor(Color.White), textStyle: TextStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+    cursorBrush: Brush = SolidColor(Color.White), textStyle: TextStyle = TextStyle(fontFamily = LocalStyle.current.font, color = Color.White, fontSize = 16.sp),
     secret: Boolean = false, last: Boolean = false,
 ) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current

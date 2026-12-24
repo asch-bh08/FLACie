@@ -74,7 +74,7 @@ private val StreamingInk = Color(0xFF6DB3FF)
  */
 @Composable
 fun DownloadTagLine(
-    key: String, addedMs: Long?, modifier: Modifier = Modifier, hi: Boolean = false, size: Float = 11.5f, align: TextAlign = TextAlign.Start,
+    key: String, addedMs: Long?, modifier: Modifier = Modifier, hi: Boolean = false, size: Float = KitTokens.TYPE_LABEL, align: TextAlign = TextAlign.Start,
     cloud: Boolean = false, compact: Boolean = false, showNew: Boolean = true, pill: Boolean = false,
 ) {
     val store = LocalApp.current.library.tags
@@ -110,7 +110,7 @@ fun DownloadTagLine(
 
 @Composable
 fun DownloadTagLine(
-    t: Track, modifier: Modifier = Modifier, hi: Boolean = false, size: Float = 11.5f, align: TextAlign = TextAlign.Start,
+    t: Track, modifier: Modifier = Modifier, hi: Boolean = false, size: Float = KitTokens.TYPE_LABEL, align: TextAlign = TextAlign.Start,
     compact: Boolean = false, showNew: Boolean = true, pill: Boolean = false,
 ) = DownloadTagLine(t.matchKey, DownloadTags.cloudAdded(t), modifier, hi, size, align, DownloadTags.isCloud(t), compact, showNew, pill)
 

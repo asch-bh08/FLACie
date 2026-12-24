@@ -33,6 +33,7 @@ class DownloadLogViewTest {
     @Test fun nonAdminsReadTheSongsStateInWholeWords() {
         assertEquals("Ready to play", DownloadLogView.message(rec(true, "soulseek", "Got it"), admin = false))
         assertEquals("Couldn't get this song", DownloadLogView.message(rec(false, null, "Nothing found"), admin = false))
+        assertEquals(DownloadLogView.SERVER_FULL, DownloadLogView.message(rec(false, null, "The music disk is full: no new songs until there is room"), admin = false))
         assertEquals("Downloading 45%", DownloadLogView.runningMessage("Downloading 45 % from Soulseek…", admin = false))
         assertEquals("Looking for it", DownloadLogView.runningMessage("Searching Soulseek…", admin = false))
         assertEquals("Adding it to your library", DownloadLogView.runningMessage("Importing", admin = false))

@@ -55,7 +55,11 @@ class InviteLine(private val app: App) {
                     if (!app.prefs.signedIn) { delay(5_000); continue }
                     val web = FlacieWebClient(app.prefs)
                     if (!web.available) { delay(5_000); continue }
-                    val list = onScreen().let { on -> web.waitInvites(seen.seen, InvitePace.hold(on)) { c -> held = if (on) null else c } }; held = null; last = list; failed = 0
+                    val who = app.prefs.accountUserId
+                    val list = onScreen().let { on -> web.waitInvites(seen.seen, InvitePace.hold(on)) { c -> held = if (on) null else c } }; held = null; failed = 0
+                    // signed out, or someone else signed in, while the line was held: the answer is not theirs
+                    if (who != app.prefs.accountUserId) continue
+                    last = list
                     withContext(Dispatchers.Main) { waiting = list.size }
                     seen.news(list, startedAt)?.let { inv -> withContext(Dispatchers.Main) { app.ui.invite = inv; notify(inv) } }
                     if (list.isEmpty()) withContext(Dispatchers.Main) { app.ui.invite = null }
@@ -64,6 +68,13 @@ class InviteLine(private val app: App) {
                 catch (_: Exception) { kotlinx.coroutines.withTimeoutOrNull(InvitePace.retryMs(++failed, onScreen())) { opened.receive() } }
             }
         }
+    }
+
+    /** Signed out: that account's invites leave the screen, the notifications and Library's dot, and its open line is dropped (3s4, 24 Dec). */
+    fun signedOut() {
+        app.ui.invite = null; waiting = 0; last = emptyList()
+        app.getSystemService(NotificationManager::class.java).cancel(ID)
+        front()
     }
 
     private fun onScreen() = com.ipodemu.library.appOnScreen()

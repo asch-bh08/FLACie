@@ -169,16 +169,30 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
     }
     // the playing song's colour as the accent on every page, not only in Now Playing (owner, 13 Dec, queue 1b4: "…"): the same colour Now Playing reads (CoverColourMemo), worked out
     // off the main thread once per song, so the screen recomposes once when it changes, not every frame of the fade
-    // 3u8 (22 Dec): a page with a cover of its own wears that cover's; the others the song's, or with nothing playing what Home shows
+    // 3u8, 3u9 (22 Dec): a page with a cover of its own wears that cover's, the others by ThemeColour.wear; a cover further down the list is only read when the ones before it have nothing
     val worn = ui.dynamicColor && modern
-    val songArt = snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } ?: ui.homePickArt
-    val songLook = coverColoursOrNull(if (worn) songArt else null, "song")
-    val pageLook = coverColoursOrNull(if (worn) nav.overrideArt else null, "page")
-    androidx.compose.runtime.SideEffect { nav.pageLook = pageLook }
-    val look = (if (nav.nowPlaying) null else pageLook) ?: songLook
-    val coverAccent = look?.let { androidx.compose.ui.graphics.Color(it.main) }
+    val asPlayed = nav.nowPlaying || nav.top == Screen.Home
+    val missed = HashSet<String>(); var waiting = false
+    @Composable fun lookOf(key: String?, place: String? = null): ThemeColour.Look? { val r = rememberCoverRead(key); if (place != null) ColourSignal.Of(place, key, r.cols != null, if (Tweaks.motion) 400 else 0); if (r.missed && key != null) missed += key else if (key != null && r.cols == null) waiting = true; return r.cols?.let { ThemeColour.Look(key!!, it) } }
+    fun short(l: ThemeColour.Look?, key: String?) = worn && (key == null || key in missed || l != null && !asPlayed && !l.cols.leads)
+    val pageLook = lookOf(if (worn) nav.overrideArt else null, "page")?.takeIf { it.cols.leads }
+    val songArt = snap.track?.artKey
+    val songLook = lookOf(if (worn) songArt else null, "song")
+    val seenArt = if (short(songLook, songArt) && !asPlayed) ui.seenArt else null
+    val seenLook = lookOf(seenArt)
+    val lastArt = if (short(songLook, songArt) && short(seenLook, seenArt)) app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } else null
+    val lastLook = lookOf(lastArt)
+    val pickLook = lookOf(if (short(songLook, songArt) && short(seenLook, seenArt) && short(lastLook, lastArt)) ui.homePickArt else null)
+    val look = ThemeColour.wear(if (nav.nowPlaying) null else pageLook, asPlayed, songLook, seenLook, lastLook, pickLook)
+        ?: if (waiting) nav.worn else null   // the next song's cover is still coming: the colour there now stays, not a flash of the fixed one
+    androidx.compose.runtime.SideEffect {
+        nav.pageLook = pageLook?.cols
+        if (nav.worn?.art != look?.art || nav.worn?.cols != look?.cols) nav.worn = look
+        if (pageLook != null) ui.seenArt = pageLook.art
+    }
+    val coverAccent = look?.let { androidx.compose.ui.graphics.Color(it.cols.main) }
     val glow = androidx.compose.animation.animateColorAsState(
-        if (look == null || nav.nowPlaying || nav.top == Screen.Home) androidx.compose.ui.graphics.Color.Transparent else androidx.compose.ui.graphics.Color(look.glow).copy(alpha = .75f),
+        if (look == null || nav.nowPlaying || nav.top == Screen.Home) androidx.compose.ui.graphics.Color.Transparent else androidx.compose.ui.graphics.Color(look.cols.glow).copy(alpha = .75f),
         androidx.compose.animation.core.tween(if (Tweaks.motion) 400 else 0), label = "pageGlow")
     val dark = when (app.prefs.appearance) { 0 -> true; 1 -> false; else -> isSystemInDarkTheme() }
     val scheme = animatedScheme(if (modern) buildModernScheme(if (ui.dynamicColor && nav.nowPlaying) artColors else null, coverAccent) else buildScheme(style, artColors, if (style.mono) false else dark, ui.dynamicColor))

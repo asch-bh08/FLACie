@@ -109,13 +109,14 @@ const wavAll = arg('audio', '') && !audioFor ? fs.readFileSync(arg('audio', ''))
 // --cover FILE sends that picture instead, for screenshots that need a real cover
 // --covers: every item a made-up album cover that looks like a real one (covers.mjs).
 // --colours: every item a picture of its own (a disc on a plain ground, the hue from its id), for pictures of pages that wear their cover's colour.
+// --grey 3,5: with --colours, those songs' pictures (Song 3, Song 5) are greys: a cover with no colour of its own
 // (the 1x1 picture below is half see-through, which the apps rightly read as no colour at all)
 let remixAt = 0;
-const covers = new Map();
+const covers = new Map(), greys = new Set(arg('grey', '').split(',').filter(Boolean).map((n) => songs[Number(n) - 1]?.Id));
 function colourCover(id) {
   if (covers.has(id)) return covers.get(id);
   let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const hue = (h % 12) * 30 + 8, N = 160, rgb = (l, s) => [0, 8, 4].map((n) => { const k = (n + hue / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+  const hue = (h % 12) * 30 + 8, N = 160, rgb = (l, s0, s = greys.has(id) ? 0 : s0) => [0, 8, 4].map((n) => { const k = (n + hue / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
   const ground = rgb(.3, .75), disc = rgb(.58, .8), raw = Buffer.alloc(N * (1 + N * 3));
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = Math.hypot(x - 95, y - 70) < 46 ? disc : ground; raw.set(p, y * (1 + N * 3) + 1 + x * 3); }
   const crc = (b) => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; };

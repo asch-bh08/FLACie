@@ -65,7 +65,10 @@ window.flacie = (() => {
     // the page and the bar follow one rule (theme, below); everything else wears the cover it asked for
     if (el === document.documentElement) { theme.song = v; themePaint(true); return; }
     if (el.matches('.player')) { theme.bar = { el, v }; v = barLook(v); }
-    else if (el.matches(PAGE_HEAD) && el.closest('main.content')) { theme.page = v && v.from === 'cover' ? { el, v } : null; themePaint(false); }
+    else if (el.matches(PAGE_HEAD) && el.closest('main.content')) {
+      theme.head = { el, v }; theme.page = v?.leads ? { el, v } : null; if (theme.page) theme.seen = v;
+      themePaint(false); return;
+    }
     else if (el.matches('.home-hero')) { theme.home = v; if (!theme.song) themePaint(false); }
     accentWear(el, v);
   };
@@ -74,20 +77,29 @@ window.flacie = (() => {
     const st = el.style;
     st.setProperty('--np-accent', v.a); st.setProperty('--np-accent-2', v.b); st.setProperty('--ground', v.ground); st.setProperty('--tone', v.tone); st.setProperty('--tonefg', v.tonefg); el.dataset.accent = v.from;
     // text on the accent: dark on a light accent, white on a dark one, so it always reads (WCAG AA)
-    const fg = accentFg(v.a); st.setProperty('--np-accent-fg', fg);
+    const fg = v.fg || accentFg(v.a); st.setProperty('--np-accent-fg', fg);
     if (el === document.documentElement && v.from === 'cover') { st.setProperty('--accent', v.a); st.setProperty('--accent-2', v.a); st.setProperty('--accent-fg', fg); }
     // every colour of the cover, for the background visualiser (owner, 10 Dec: "…"); with no cover the glows use the two above
     for (let k = 1; k <= 6; k++) if (v.pal) st.setProperty(`--pal-${k}`, v.pal[k - 1]); else st.removeProperty(`--pal-${k}`);
   };
   // The theme colour (3u8, pick B, 22 Dec): a page with a cover of its own wears that cover's colour, menus and all, with a glow of it at the top; Home and
   // the pages without one wear the song's (nothing playing: what Home shows). The bar and the chip keep the song's, unless the two are nearly the same:
-  // then they are one. The phone does the same.
+  // then they are one. A cover with no colour that leads (a grey, a bit of everything) is worn by no page: that page, its buttons too, and the plain ones
+  // wear the first that has one of the song, the cover seen last and what Home shows, else the fixed colour (3u9). Home shows the song as it is. The phone
+  // does the same (ThemeColour.wear).
+  // (the least share of a cover's colour that is of one hue and its neighbours, for it to lead; every hue alike is an eighth)
+  const LEAD = .2;
   const PAGE_HEAD = '.detail-head, .pl-page, .radio-station-head', NEAR = 25;
-  const theme = { song: null, page: null, home: null, bar: null, plain: null };
+  const theme = { song: null, page: null, head: null, seen: null, home: null, bar: null, plain: null, atHome: null };
+  const atHome = () => location.pathname === '/';
+  const themeWorn = () => theme.page?.v || (theme.atHome ? theme.song || theme.home : [theme.song, theme.seen, theme.home].find((v) => v?.leads)) || null;
+  // the buttons of a page whose own cover has nothing to wear, when nothing else has either: the fixed colour, as the menu beside them
+  const FIXED = { ...ACCENT_DEFAULT, a: 'var(--accent)', fg: 'var(--accent-fg)' };
   const same = (a, b) => !!a && !!b && a.h !== undefined && b.h !== undefined && (a.s && b.s ? Math.abs((a.h - b.h + 540) % 360 - 180) < NEAR : !a.s && !b.s);
   const barLook = (v) => theme.page && same(theme.page.v, v) ? theme.page.v : v;
   const themePaint = (slow) => {
-    const root = document.documentElement, v = theme.page?.v || theme.song || theme.home, song = barLook(theme.song) || v || ACCENT_DEFAULT;
+    theme.atHome = atHome();
+    const root = document.documentElement, v = themeWorn(), song = barLook(theme.song) || v || ACCENT_DEFAULT;
     // the song's colour comes in slowly (design-j-motion.css); a page's comes with the page
     root.style.transition = slow && !theme.page ? '' : 'none';
     // (the colour chosen in Settings, or none: what to go back to when neither a page nor a song has one)
@@ -97,6 +109,7 @@ window.flacie = (() => {
     accentWear(root, v);
     for (const [k, c] of [['accent', song.a], ['accent-fg', accentFg(song.a)], ['ground', song.ground], ['tone', song.tone], ['tonefg', song.tonefg]]) root.style.setProperty('--song-' + k, c);
     if (v?.glow) { root.style.setProperty('--glow', v.glow); root.style.setProperty('--glow-light', v.glowLight); } else { root.style.removeProperty('--glow'); root.style.removeProperty('--glow-light'); }
+    if (theme.head?.el.isConnected) accentWear(theme.head.el, theme.page?.v || v || FIXED);
     if (theme.bar?.el.isConnected) accentWear(theme.bar.el, barLook(theme.bar.v));
   };
   // the page with the colour has gone: the next one's own colour takes over as soon as it is read, and a page without one goes back to the song's at once
@@ -104,6 +117,8 @@ window.flacie = (() => {
     let since = 0;
     const plain = () => { since = 0; if (theme.page && !theme.page.el.isConnected) { theme.page = null; themePaint(false); } };
     const left = () => {
+      if (theme.head && !theme.head.el.isConnected) theme.head = null;
+      if (theme.atHome !== null && theme.atHome !== atHome() && !theme.page) themePaint(false);   // to or from Home: a grey song is worn there only
       if (!theme.page || theme.page.el.isConnected || since) return;
       if ([...document.querySelectorAll(PAGE_HEAD)].some((e) => e._accUrl !== null && e.closest('main.content'))) since = setTimeout(plain, 1500); else plain();
     };
@@ -137,7 +152,11 @@ window.flacie = (() => {
         if (!el.isConnected && el !== document.documentElement) { accentWaiting.delete(el); continue; }
         if (el._accUrl !== url) continue;
         if (v) { accentPaint(el, v); accentWaiting.delete(el); }
-        else if (tries < 6) still = true;
+        else if (tries < 6) {
+          still = true;
+          // (a page drawn over the last one keeps its element: with a cover that doesn't come it stood in the last page's colour until all tries were over)
+          if (tries === 1 && theme.page?.el === el) accentPaint(el, null);
+        }
         else { accentWaiting.delete(el); if (!el.dataset.accent) accentPaint(el, null); }   // never read: the default, if nothing is showing
       }
       if (!v && still) setTimeout(() => accentRead(url, tries + 1), Math.min(20000, 600 * 2 ** tries));
@@ -151,7 +170,7 @@ window.flacie = (() => {
         const [one, two, back] = window.flacie.coverColours(px);
         const col = (b, l, smax = .85) => { const [r, gg, bb] = window.flacie.rgbOf(b.h / 360, b.s ? Math.min(smax, b.s) : 0, l); return `rgb(${r}, ${gg}, ${bb})`; };
         const own = window.flacie.rgbOf(one.h / 360, one.s ? Math.min(.85, one.s) : 0, .5);
-        done({ h: one.h, s: one.s, a: evenly(own, .79, .13), glow: evenly(own, .42, .1, .75), glowLight: evenly(own, .86, .08, .7), b: col(two, .32), from: 'cover', ground: col(back, .16, .5), tone: col(back, .26, .45), tonefg: col(back, .92, .4), pal: window.flacie.coverPalette(px) });
+        done({ h: one.h, s: one.s, leads: one.s > 0 && one.lead >= LEAD, a: evenly(own, .79, .13), glow: evenly(own, .42, .1, .75), glowLight: evenly(own, .86, .08, .7), b: col(two, .32), from: 'cover', ground: col(back, .16, .5), tone: col(back, .26, .45), tonefg: col(back, .92, .4), pal: window.flacie.coverPalette(px) });
       } catch { done(null); }
     };
     img.src = url;
@@ -1594,9 +1613,24 @@ window.flacie = (() => {
     warmed.add(u);
     fetch(u + (u.includes("?") ? "&" : "?") + "pre=1", { credentials: "same-origin", headers: { Range: "bytes=0-1048575" } }).then(r => r.arrayBuffer()).catch(() => { });
   };
-  const warmFrom = (e) => { const el = e.target?.closest?.("[data-warm]"); clearTimeout(warmTimer); if (el) warmTimer = setTimeout(() => warm(el.dataset.warm), e.type === "focusin" ? 0 : 150); };
+  const warmFrom = (e) => { if (e.pointerType === "touch") return; const el = e.target?.closest?.("[data-warm]"); clearTimeout(warmTimer); if (el) warmTimer = setTimeout(() => warm(el.dataset.warm), e.type === "focusin" ? 0 : 150); };
   document.addEventListener("pointerover", warmFrom, { passive: true });
   document.addEventListener("focusin", warmFrom);
+  // The press itself (4i2, 24 Dec), on any song in a list too: the server starts reading the song while the finger is still down, and sends the page nothing, so it
+  // is done on mobile data as well. A finger that starts to scroll reads nothing: it counts after 40 ms on its place, or when it goes up before that.
+  let pressing = null;
+  const ahead = (u) => { if (!audio.src.endsWith(u) && pre?.dataset.u !== u) fetch(u.replace("/stream?", "/stream/ahead?"), { credentials: "same-origin" }).catch(() => { }); };
+  const pressEnd = (go) => { const p = pressing; pressing = null; if (p) { clearTimeout(p.timer); if (go) ahead(p.u); } };
+  document.addEventListener("pointerdown", (e) => {
+    pressEnd(false); if (e.button || !e.isPrimary) return;
+    const el = e.target?.closest?.("[data-warm], .track-main"), song = el?.closest("[data-song]")?.dataset.song, u = el?.dataset.warm || (song ? "/stream?p=" + encodeURIComponent(song) : "");
+    if (!u.startsWith("/stream?")) return;
+    if (e.pointerType === "mouse") return ahead(u);
+    pressing = { u, x: e.clientX, y: e.clientY, timer: setTimeout(() => pressEnd(true), 40) };
+  }, { passive: true, capture: true });
+  document.addEventListener("pointermove", (e) => { if (pressing && Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > 8) pressEnd(false); }, { passive: true });
+  document.addEventListener("pointerup", () => pressEnd(true), { passive: true, capture: true });
+  document.addEventListener("pointercancel", () => pressEnd(false), { passive: true });
   let pre = null, preTok = 0, preTimer = 0;
   const dropPre = () => { if (pre) { try { pre.removeAttribute("src"); pre.load(); } catch { } pre = null; } };
   const prefetch = (u) => {
@@ -2067,7 +2101,7 @@ window.flacie = (() => {
         // what the page and its menus stand on: the second colour only when the cover really has plenty of it (at least half as much as the first), so a
         // red cover with a speck of green is red all over, not red buttons on green (owner, 15 Dec)
         const back = next && next.w >= one.w * .5 ? next : one;
-        return [{ h: one.h, s: one.s }, next ? { h: next.h, s: next.s } : { h: one.h, s: one.s }, { h: back.h, s: back.s }];
+        return [{ h: one.h, s: one.s, lead: one.w / bins.reduce((t, b) => t + b.w, 0) }, next ? { h: next.h, s: next.s } : { h: one.h, s: one.s }, { h: back.h, s: back.s }];
     },
     /**
      * Every colour a cover has, for the player's background (10 Dec): up to six colour families, the biggest first, each at least 28° round the

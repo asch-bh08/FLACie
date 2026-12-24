@@ -15,6 +15,13 @@ object LivelyRules {
 
     /** 11B, how far a button gives: its edges move about the same few dp whatever its width, so a small one gives more. */
     fun amount(px: Float, widthDp: Float): Float = min(.12f, px * 2 / maxOf(widthDp, 24f))
+    /**
+     * How small a button goes when pressed (3t3): the shared size, an icon alone a little further, web and phone. A thing wider than a button (a row,
+     * a card) dips less, so its edges still move only [PRESS_PX].
+     */
+    fun press(widthDp: Float): Float = if (widthDp <= ICON_W) KitTokens.PRESS_ICON else maxOf(KitTokens.PRESS, 1f - amount(PRESS_PX, widthDp))
+    /** Up to this wide a button is only an icon. */
+    const val ICON_W = 60f
     const val PRESS_PX = 4f
     /** 2d8 selecting: what becomes chosen starts this small and springs past full size into place (the web's .9 to 1.06 to 1, moves.js). */
     const val PICK_FROM = .9f

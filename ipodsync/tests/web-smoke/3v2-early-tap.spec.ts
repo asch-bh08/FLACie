@@ -66,6 +66,7 @@ test('letters typed before the page is live wait for the new box, and never turn
   await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
 
+  await page.addInitScript(() => localStorage.removeItem('flacie.ws'));   // (so it asks how to connect, as on a first visit, 4i2)
   await page.route('**/_blazor/negotiate**', () => { });   // never answered: the page stays as the server drew it
   await page.goto('/playlists', { waitUntil: 'domcontentloaded' });
   const box = page.getByRole('textbox', { name: 'New playlist name' });

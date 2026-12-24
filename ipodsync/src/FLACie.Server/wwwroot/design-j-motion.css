@@ -251,6 +251,10 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 .app::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 460px; z-index: -1; pointer-events: none;
   --glow-now: var(--glow, transparent); transition: --glow-now .4s ease; background: radial-gradient(120% 100% at 50% 0, var(--glow-now), transparent); }
 :root[data-theme="light"] .app::before { --glow-now: var(--glow-light, transparent); }
+/* (a song or album found online lies over the page with a ground of its own: the same light on it) */
+.cat-preview { background: radial-gradient(120% 460px at 50% 0, var(--glow, transparent), transparent) var(--bg); }
+.cat-preview > .detail-head { background: none !important; overflow: visible; }
+:root[data-theme="light"] .cat-preview { background: radial-gradient(120% 460px at 50% 0, var(--glow-light, transparent), transparent) var(--bg); }
 :root.pref-calm .app::before { transition: none; }
 /* (Home's big cover fades into the page by itself: with the light behind it, its foot showed as a line) */
 .app.frame-full::before, .app.at-home::before { display: none; }

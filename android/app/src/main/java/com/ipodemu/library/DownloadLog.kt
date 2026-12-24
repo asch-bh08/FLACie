@@ -32,13 +32,14 @@ class RunningDownload(val id: String, val label: String, val kind: String, val a
 /** Every download this phone ran, kept across restarts (newest 2000, one JSON line each in files/downloads.jsonl). */
 class DownloadLog(ctx: Context) {
     private val file = File(ctx.filesDir, "downloads.jsonl")
-    private val items = mutableListOf<DownloadRecord>()   // newest first
     private val keep = 2000
-
-    init {
+    // newest first; read when it is first asked for or added to, not as the app opens: up to 2000 lines stood before the first frame (24 Dec, 4i2)
+    private val items: MutableList<DownloadRecord> by lazy {
+        val out = mutableListOf<DownloadRecord>()
         try {
-            if (file.exists()) file.readLines().asReversed().take(keep).forEach { line -> try { items += fromJson(JSONObject(line)) } catch (_: Exception) { } }
+            if (file.exists()) file.readLines().asReversed().take(keep).forEach { line -> try { out += fromJson(JSONObject(line)) } catch (_: Exception) { } }
         } catch (_: Exception) { }
+        out
     }
 
     @Synchronized fun add(r: DownloadRecord) {

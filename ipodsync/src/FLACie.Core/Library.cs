@@ -134,9 +134,10 @@ public sealed class Library
     {
         var typed = string.Join(' ', words);
         if (close is { } had && had.Typed == typed) return had.Answer;
-        var songs = Songs.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Clamp(Environment.ProcessorCount, 1, 4)).Where(t => Matching.FuzzyHit(words, t.Title, t.Artist, t.Album)).Take(100).ToList();
-        var albums = Albums.Where(g => Matching.FuzzyHit(words, g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist)).Take(24).ToList();
-        var artists = Artists.Where(g => Matching.FuzzyHit(words, g.Name)).Take(12).ToList();
+        var (songWords, albumWords, artistWords) = Docs();
+        var songs = Enumerable.Range(0, songWords.Length).AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Clamp(Environment.ProcessorCount, 1, 4)).Where(i => Matching.FuzzyHit(words, songWords[i])).Take(100).Select(i => Songs[i]).ToList();
+        var albums = Albums.Where((_, i) => Matching.FuzzyHit(words, albumWords[i])).Take(24).ToList();
+        var artists = Artists.Where((_, i) => Matching.FuzzyHit(words, artistWords[i])).Take(12).ToList();
         var answer = (songs, albums, artists, Matching.Suggest(words, songs.Select(t => new[] { t.Title, t.Artist, t.Album }).Concat(artists.Select(g => new[] { g.Name }))));
         close = new(typed, answer); return answer;
     }
@@ -152,6 +153,15 @@ public sealed class Library
     Found HitsOf(string typed)
     {
         lock (found) { var at = found.FindIndex(f => f.Typed == typed); if (at >= 0) { var had = found[at]; found.RemoveAt(at); found.Add(had); return had.Found; } }
+        Docs();
+        static (int, int)[] In(SearchRank.Doc[] docs, string typed) => SearchRank.Hits(docs, d => d, typed);
+        var now = new Found(In(songDocs, typed), In(albumDocs, typed), In(artistDocs, typed));
+        lock (found) { if (found.Count >= FoundKept) found.RemoveAt(0); found.Add((typed, now)); }
+        return now;
+    }
+    /// <summary>The words of every song, album and artist, in the library's order; made once.</summary>
+    (SearchRank.Doc[] Songs, SearchRank.Doc[] Albums, SearchRank.Doc[] Artists) Docs()
+    {
         if (songDocs is null)
         {
             var names = new Dictionary<string, (string[], string)>();
@@ -159,10 +169,7 @@ public sealed class Library
         }
         albumDocs ??= Albums.Select(g => new SearchRank.Doc(g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist, "")).ToArray();
         artistDocs ??= Artists.Select(g => new SearchRank.Doc(g.Name, "", "")).ToArray();
-        static (int, int)[] In(SearchRank.Doc[] docs, string typed) => SearchRank.Hits(docs, d => d, typed);
-        var now = new Found(In(songDocs, typed), In(albumDocs, typed), In(artistDocs, typed));
-        lock (found) { if (found.Count >= FoundKept) found.RemoveAt(0); found.Add((typed, now)); }
-        return now;
+        return (songDocs, albumDocs, artistDocs);
     }
     SearchRank.Doc[]? songDocs, albumDocs, artistDocs;
     // a song's words for searching stay with the song: a library built again after a sync, and another account with the same song, use them as they are
@@ -183,8 +190,8 @@ public sealed class Library
     /// besides [t]: "…" and "Dreamer (Janice Robinson Vocal)" are versions of "Dreamer".</summary>
     public IReadOnlyList<Track> OtherVersions(Track t)
     {
-        copies ??= Songs.GroupBy(x => Matching.SongKey(x.Title, x.Artist)).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList());
-        return copies.TryGetValue(Matching.SongKey(t.Title, t.Artist), out var all) ? all.Where(x => x.Path != t.Path).ToList() : [];
+        copies ??= Songs.GroupBy(Matching.SongKey).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList());
+        return copies.TryGetValue(Matching.SongKey(t), out var all) ? all.Where(x => x.Path != t.Path).ToList() : [];
     }
     Dictionary<string, List<Track>>? copies;
 

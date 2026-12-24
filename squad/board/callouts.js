@@ -16,7 +16,13 @@
       t.style.cssText = `position:absolute;${left ? 'left' : 'right'}:8px;max-width:${small ? 270 : Math.max(96, Math.min(230, W * .3))}px;padding:.3em .55em;border-radius:.6em;background:${INK};color:#16130a;font:700 ${px}px/1.15 system-ui,sans-serif;box-shadow:0 2px 14px #0009`;
       box.append(t); const s = left ? 'l' : 'r', h = t.offsetHeight, y = Math.max(free[s], Math.min(H - h - 8, r.top + r.height / 2 - h / 2)); t.style.top = `${y}px`; free[s] = y + h + 8;
       svg.append(mk('rect', { x: r.left - 3, y: r.top - 3, width: r.width + 6, height: r.height + 6, rx: 12, style: `fill:none;stroke:${INK};stroke-width:${small ? 5 : 3}` }));
-      const b = t.getBoundingClientRect(), x1 = left ? b.right : b.left, y1 = y + h / 2, far = small ? 60 : 30, x2 = left ? Math.max(r.left - 5, Math.min(x1 + far, r.right - 8)) : Math.min(r.right + 5, Math.max(x1 - far, r.left + 8)), y2 = Math.max(r.top + 8, Math.min(r.bottom - 8, y1));
+      const c = t.getBoundingClientRect();
+      if (c.left < r.right - 12 && r.left < c.right && r.width < W * .95 && r.height < H * .3) { // no room beside it, as on a phone: it goes under it (or over it) and never on top of what it points at (4j5)
+        const mid = r.left + r.width / 2, gap = small ? 44 : 24, up = r.bottom + gap + h > H - 8, ly = up ? r.top - gap - h : r.bottom + gap, lx = Math.max(8, Math.min(W - c.width - 8, mid - c.width / 2)), ty = up ? r.top - 5 : r.bottom + 5, k = small ? 22 : 11, d = up ? -k : k;
+        t.style.left = `${lx}px`; t.style.right = 'auto'; t.style.width = `${Math.ceil(c.width)}px`; t.style.top = `${ly}px`; const ax = Math.max(lx + 14, Math.min(lx + c.width - 14, mid));
+        svg.append(mk('line', { x1: ax, y1: up ? ly + h : ly, x2: ax, y2: ty, style: `stroke:${INK};stroke-width:${small ? 6 : 3}` }), mk('polygon', { points: `${ax},${ty} ${ax - k * .6},${ty + d} ${ax + k * .6},${ty + d}`, style: `fill:${INK}` })); free[s] = Math.max(8, y - 8); continue;
+      }
+      const b = c, x1 = left ? b.right : b.left, y1 = y + h / 2, far = small ? 60 : 30, x2 = left ? Math.max(r.left - 5, Math.min(x1 + far, r.right - 8)) : Math.min(r.right + 5, Math.max(x1 - far, r.left + 8)), y2 = Math.max(r.top + 8, Math.min(r.bottom - 8, y1));
       const a = Math.atan2(y2 - y1, x2 - x1), k = small ? 22 : 11, p = (d) => `${x2 - k * Math.cos(a + d)},${y2 - k * Math.sin(a + d)}`;
       svg.append(mk('line', { x1, y1, x2, y2, style: `stroke:${INK};stroke-width:${small ? 6 : 3}` }), mk('polygon', { points: `${x2},${y2} ${p(.5)} ${p(-.5)}`, style: `fill:${INK}` }));
     }

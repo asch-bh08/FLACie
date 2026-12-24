@@ -75,6 +75,13 @@ test('ids go on from the highest one', async () => {
   assert.deepEqual(['3x3', '3x9', '3z9'].map(bump), ['3x4', '3y0', '4a0']);
   assert.equal(nextId('- [ ] **3x3** a\n- [ ] **3x4a** b', '- [x] **3w9** c'), '3x5');
 });
+test('recheck: a done line gets its proof, or goes back to the open list with the reason (4k0)', async () => {
+  const { recheck } = await import('../board-op.mjs');
+  const [o, d] = recheck('# x\n## Queue\n- [ ] **4a1** (owner, 1 Dec): So: a', '## Done\n- [?] **1p1 [web LIVE]** So: old\n- [~] **1q4 BIG** So: light', [{ id: '1p1', fine: 'spec 3/3' }, { id: '1q4', reopen: 'Lighter. Proof: a table' }], '24 Dec');
+  assert.equal(d, '## Done\n- [x] **1p1 [web LIVE]** [checked 24 Dec, 4k0: spec 3/3] So: old');
+  assert.equal(o.split('\n')[2], '- [ ] **1q4** (reopened, 24 Dec): So: Lighter. Proof: a table [before: 1q4 BIG So: light]');
+  assert.throws(() => recheck(o, d, [{ id: '9z9', fine: 'x' }], ''), /not on the done list/);
+});
 test('merge keeps both adds and a removal; edits merge by key', async () => {
   const { mergeLines, mergeEdits } = await import('../merge-driver.mjs');
   assert.equal(mergeLines('h\na\nb\n', 'h\nX\na\nb\n', 'h\nY\nb\n'), 'h\nY\nX\nb\n');

@@ -126,11 +126,12 @@ fun Modifier.npReveal(p: State<Float>, pull: () -> Float = { 0f }, bar: () -> Re
  */
 @Composable
 fun Modifier.npSink(p: State<Float>, moving: () -> Boolean): Modifier {
-    if (!Tweaks.motion) return this
+    // (always a layer, also with the animations off: added while the app ran, as they went on again after battery saver, it left the whole page a status bar's
+    // height too high, its header under the clock; 24 Dec, chip-rest-android.mjs)
     val blurPx = with(LocalDensity.current) { NpReveal.BLUR_DP.dp.toPx() }
     val blurs = NpReveal.blurs(android.os.Build.VERSION.SDK_INT)
     return this.graphicsLayer {
-        val v = p.value.coerceIn(0f, 1f)
+        val v = if (Tweaks.motion) p.value.coerceIn(0f, 1f) else 0f
         if (v == 0f) return@graphicsLayer
         val k = NpReveal.sinkScale(v); scaleX = k; scaleY = k
         if (blurs && moving()) renderEffect = androidx.compose.ui.graphics.BlurEffect(blurPx * v, blurPx * v, androidx.compose.ui.graphics.TileMode.Decal)

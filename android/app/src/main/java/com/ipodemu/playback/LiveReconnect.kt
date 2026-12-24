@@ -14,6 +14,8 @@ class LiveReconnect {
 
     /** The stream dropped again: how long to wait before opening it once more. */
     fun failed(): Long { tries++; return delayMs(tries) }
+    /** The line was given up as [dead]: at once, then a quarter of a second. The wait for an answer was already the pause between two tries. */
+    fun died(): Long { tries++; return if (tries == 1) 0L else 250L }
     /** Sound is coming: the next drop is taken up at once again. */
     fun playing() { tries = 0 }
 
@@ -25,8 +27,30 @@ class LiveReconnect {
         fun delayMs(attempt: Int): Long = longArrayOf(0, 500, 1000, 2000, 3000)[attempt.coerceIn(1, 5) - 1]
 
         /** The line is dead without having said so (another network, a tunnel): the station had been [heard], nothing more has come for [quietMs] (stations send
-         *  a piece every 0.4 to 1.6 s) and only [leftMs] of sound is left. [begun]: this connection has given sound; a new one gets longer to answer. */
-        fun dead(heard: Boolean, begun: Boolean, quietMs: Long, leftMs: Long): Boolean = heard && leftMs < 700 && quietMs >= (if (begun) 3_000 else 6_000)
+         *  a piece every 0.4 to 1.6 s) and only [leftMs] of sound is left. [begun]: this connection has given sound; a new one gets longer to answer ([patienceMs]). */
+        fun dead(heard: Boolean, begun: Boolean, quietMs: Long, leftMs: Long, upAgoMs: Long = -1L): Boolean =
+            heard && leftMs < 700 && quietMs >= patienceMs(begun, quietMs, upAgoMs)
+
+        /** How long a silent connection is left open. A line that dies without a word takes every connection the phone keeps open with it, and a try that goes over
+         *  one of those gets no answer. So a new connection (opened [quietMs] ago) from before the server last answered ([upAgoMs] ago, -1: it hasn't) is soon
+         *  given up; one from after that is good, and its silence is the station's own. */
+        fun patienceMs(begun: Boolean, quietMs: Long, upAgoMs: Long): Long = when {
+            begun -> 3_000L
+            upAgoMs < 0 || openedSince(quietMs, upAgoMs) -> 6_000L
+            else -> 1_200L
+        }
+
+        /** The connection silent for [quietMs] was opened after the server last answered: given up all the same, the line is in doubt again. */
+        fun openedSince(quietMs: Long, upAgoMs: Long): Boolean = upAgoMs >= 0 && quietMs <= upAgoMs
+
+        /** Whether to ask the server something small now: nothing has come for 3 s, whatever sound is still in hand. The questions use up the kept connections that
+         *  died, so a good one is ready before the sound runs out. Again every 3 s until it answers ([proven]). */
+        fun askLine(heard: Boolean, quietMs: Long, sinceAskMs: Long, proven: Boolean): Boolean = heard && !proven && quietMs >= 3_000 && sinceAskMs >= 3_000
+
+        /** Questions at once: as many as Android keeps connections open to one server. */
+        const val ASKS = 5
+        /** A question without an answer by then is closed, and its connection with it. */
+        const val ASK_MS = 1_000
 
         /** Whether to try the station's own address instead of the server: it has failed [fails] times in a row for [sinceMs], and the phone is on a network
          *  (without one its own address fails as well). A quick restart of the server is waited out. */

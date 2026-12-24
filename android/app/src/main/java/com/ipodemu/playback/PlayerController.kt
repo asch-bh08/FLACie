@@ -1960,6 +1960,26 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private var liveCameAt = 0L
     private var livePosMs = 0L
     private var livePosOf: String? = null
+    // when sound last came over any connection, and when the server last answered a small question ([LiveReconnect.askLine]); an answer from before the last sound says nothing
+    private var liveSoundAt = 0L
+    private var liveUpAt = 0L
+    private var liveAskAt = 0L
+    private var liveAsking = 0
+    private val liveAskExec = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "radio-line").also { it.isDaemon = true } }
+    /** Asks the server a few small things at once, over the connections the phone keeps open: the dead ones are closed, a good one is left ready. */
+    private fun liveAsk(path: String) {
+        if (liveAsking > 0 || LiveRadio.idOf(path) == null) return
+        val web = com.ipodemu.library.FlacieWebClient(prefs)
+        if (!web.available) return
+        val asked = android.os.SystemClock.elapsedRealtime()
+        liveAskAt = asked; liveAsking = LiveReconnect.ASKS
+        repeat(LiveReconnect.ASKS) {
+            liveAskExec.execute {
+                val ok = web.answersWithin(LiveReconnect.ASK_MS)
+                handler.post { liveAsking--; if (ok && liveUpAt < asked && livePosOf == path) liveUpAt = android.os.SystemClock.elapsedRealtime() }
+            }
+        }
+    }
     private val liveWatch = object : Runnable {
         override fun run() {
             handler.removeCallbacks(this)
@@ -1967,10 +1987,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             handler.postDelayed(this, 500L)
             if (exo.playbackState != Player.STATE_READY && exo.playbackState != Player.STATE_BUFFERING) return
             val now = android.os.SystemClock.elapsedRealtime(); val pos = exo.currentPosition; val came = exo.bufferedPosition
-            if (livePosOf != current?.path) { livePosOf = current?.path; livePosMs = 0L; liveHeard = false; liveCame = 0L; liveCameAt = now }
+            if (livePosOf != current?.path) { livePosOf = current?.path; livePosMs = 0L; liveHeard = false; liveCame = 0L; liveCameAt = now; liveSoundAt = now; liveUpAt = 0L }
             if (pos > 500 && exo.playbackState == Player.STATE_READY) { livePosMs = pos; liveHeard = true; StreamSupport.liveOf = StreamSupport.liveLine }
-            if (came != liveCame) { liveCame = came; liveCameAt = now }
-            if (liveRejoin == null && LiveReconnect.dead(liveHeard, liveCame > 0, now - liveCameAt, came - pos)) liveReconnect("nothing more comes")
+            if (came != liveCame) { liveCame = came; liveCameAt = now; liveSoundAt = now }
+            val quiet = now - liveCameAt; val upAgo = if (liveUpAt > liveSoundAt) now - liveUpAt else -1L
+            val path = livePosOf ?: return
+            if (LiveReconnect.askLine(liveHeard, quiet, now - liveAskAt, upAgo >= 0)) liveAsk(path)
+            if (liveRejoin == null && LiveReconnect.dead(liveHeard, liveCame > 0, quiet, came - pos, upAgo)) {
+                if (LiveReconnect.openedSince(quiet, upAgo)) { liveUpAt = 0L; liveAsk(path) }
+                liveReconnect("nothing more comes", dead = true)
+            }
         }
     }
     private var liveBufferingSince = -1L
@@ -2192,9 +2218,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** Opens the live station at [index] (the one playing) afresh after the next wait; Play or Pause stays as the person left it. */
-    private fun liveReconnect(why: String, index: Int = exo.currentMediaItemIndex) {
+    private fun liveReconnect(why: String, index: Int = exo.currentMediaItemIndex, dead: Boolean = false) {
         val path = trackAt(index)?.path ?: return
-        val wait = liveRetry.failed()
+        val wait = if (dead) liveRetry.died() else liveRetry.failed()
         Diag.add("radio", "\"${trackAt(index)?.title}\" $why: again in $wait ms")
         liveRejoin?.let(handler::removeCallbacks)
         val r = Runnable { liveRejoin = null; if (exo.currentMediaItemIndex == index && trackAt(index)?.path == path) rejoinLive(index, if (livePosOf == path) livePosMs else 0L) }

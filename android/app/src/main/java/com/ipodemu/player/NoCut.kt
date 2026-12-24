@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -61,12 +62,15 @@ object NoCut {
 
 /**
  * One line that is never cut: shrunk in the drawing (a layer's scale, so a list row doesn't compose again for it) or rolled by the marquee.
- * The marquee sits under the measuring, so it only gets less room than the words when they are too long even at the floor size.
- * [onTooLong] is called (during layout) when the line would roll.
+ * [onTooLong] is called (during layout) when the line would roll. The marquee is only there on a line that rolls (24 Dec, 4i2): each one keeps a layer,
+ * records its words into it and starts a coroutine, and nearly every line of a list fits. It sits under the measuring.
  */
 @OptIn(ExperimentalFoundationApi::class)
-internal fun Modifier.noCutLine(align: TextAlign, onTooLong: (() -> Unit)? = null): Modifier = this
-    .layout { m, c ->
+@Composable
+internal fun Modifier.noCutLine(words: Any, align: TextAlign, onTooLong: (() -> Unit)? = null): Modifier {
+    // (asked again for other words: a song row that dropped its album fits)
+    val rolls = remember(words) { mutableStateOf(false) }
+    val line = this.layout { m, c ->
         if (!c.hasBoundedWidth) {
             val p = m.measure(c)
             return@layout layout(p.width, p.height) { p.place(0, 0) }
@@ -74,7 +78,7 @@ internal fun Modifier.noCutLine(align: TextAlign, onTooLong: (() -> Unit)? = nul
         val full = m.maxIntrinsicWidth(Constraints.Infinity)
         val s = NoCut.scaleFor(full, c.maxWidth)
         if (s == null || s == 1f) {
-            if (s == null) onTooLong?.invoke()
+            if (s == null) { onTooLong?.invoke(); rolls.value = true }
             val p = m.measure(c)
             layout(p.width, p.height) { p.place(0, 0) }
         } else {
@@ -89,7 +93,8 @@ internal fun Modifier.noCutLine(align: TextAlign, onTooLong: (() -> Unit)? = nul
         }
     }
     // rolls only while the words are wider than the box; a long pause at each end so a row isn't always moving
-    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 2500, velocity = 30.dp)
+    return if (!rolls.value) line else line.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 2500, velocity = 30.dp)
+}
 
 /** [style] a step smaller (the floor size), line height with it. */
 internal fun TextStyle.atFloor(): TextStyle = copy(
@@ -101,7 +106,7 @@ internal fun TextStyle.atFloor(): TextStyle = copy(
 @Composable
 fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null) {
     if (maxLines == 1) {
-        BasicText(text, modifier.noCutLine(style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        BasicText(text, modifier.noCutLine(text, style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         return
     }
     // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)
@@ -117,7 +122,7 @@ fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, max
 @Composable
 fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null) {
     if (maxLines == 1) {
-        BasicText(text, modifier.noCutLine(style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        BasicText(text, modifier.noCutLine(text, style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         return
     }
     // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)

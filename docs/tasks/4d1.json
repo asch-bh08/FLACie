@@ -18,7 +18,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at 390, 320 and 1280 wide 23 Dec: Search held opens the question box, nothing cut",
-   "phone": null
+   "phone": "before and after looked at: the keyboard lay over the box, now it stands above it; pictures sent"
   },
   {
    "name": "Asked 23 Dec: on wide windows the big search box at the top held opens the question box too, not only the menu's Search",
@@ -33,7 +33,7 @@
   {
    "name": "Found 24 Dec: on a phone the keyboard lay over the DJ's question box; it stands above the keyboard",
    "web": "4d1-dj-hold-search.spec, new test: with 340 px of keyboard the box ends above it, whole, and goes back after; 9 of 9 with 2g5",
-   "phone": null
+   "phone": "dj-hold walk 51548238781, 16 of 16: the box stands above the keyboard on the usual and smallest phone with big text and on a wide one"
   }
  ]
 }

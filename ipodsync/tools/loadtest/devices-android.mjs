@@ -133,7 +133,7 @@ async function hardCases(web, item, q, pick) {
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
   // 1. the mock Jellyfin, its shared profile naming the local FLACie Web
-  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '180'], { stdio: 'ignore', windowsHide: true }));
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '180', ...(process.argv.includes('--pictures') ? ['--covers'] : [])], { stdio: 'ignore', windowsHide: true }));
   if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
   await requireMock(MOCK);
   const profile = { ...(process.argv.includes('--pictures') && { v: 2, updated: Date.now(), favorites: [], playlists: [], adminGuided: true, welcomed: true }), services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };   // (pictures: never the welcome or the setup guide, 4c0)

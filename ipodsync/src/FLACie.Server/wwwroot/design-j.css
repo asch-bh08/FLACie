@@ -126,6 +126,7 @@ main.content > :nth-child(3) { animation: j-in var(--m-page) var(--m-ease) .08s 
 
 /* car mode's seek bar: thick and easy to hit, the times beside it */
 .car-seek { grid-area: seek; display: flex; align-items: center; gap: 12px; font: 500 13px var(--mono, 'DM Mono', monospace); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.car-seek .time-restart { min-width: 48px; min-height: 48px; }   /* a finger's size, in a car above all (24 Dec) */
 .car-seek input { --fill: 0%; flex: 1; min-width: 0; height: 40px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
 .car-seek input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, var(--accent) var(--fill), #ffffff33 var(--fill)); }
 .car-seek input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -6px; border-radius: 50%; background: var(--ink); box-shadow: 0 2px 8px #0008; }

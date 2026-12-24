@@ -504,7 +504,6 @@
 .dm-wires path { fill: none; stroke: #121214; stroke-width: 3.6; stroke-linecap: round; filter: drop-shadow(1px 3px 2px rgba(0,0,0,.3)); }
 .dm-wires ellipse { fill: #18181b; stroke: #2c2c31; stroke-width: 2; filter: drop-shadow(2px 5px 4px rgba(0,0,0,.35)); }
 .dm-wires .mesh { fill: #3a3a40; }
-.dm-jack { position: absolute; left: -1.2%; top: 41%; width: 3.2%; height: 4%; border-radius: .3cqh; background: linear-gradient(90deg, #111, #444); z-index: 1; }
 .dm-body { position: absolute; inset: 0; z-index: 1; border-radius: 22% / 20%; container: dm / inline-size;
   background: radial-gradient(circle at 50% 42%, transparent 0 44%, rgba(0,0,0,.06) 44.4%, transparent 45%), repeating-radial-gradient(circle at 50% 42%, rgba(255,255,255,.16) 0 .12cqh, rgba(0,0,0,.035) .12cqh .3cqh),
     linear-gradient(150deg, #f4f5f7, #c9ccd2 45%, #e6e8eb 70%, #b5b9c0);
@@ -568,7 +567,7 @@
 .rm-in { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto; gap: 5cqw; padding: 5cqw; box-sizing: border-box; }
 .dm-rcable { position: absolute; right: 78%; bottom: 84%; width: 70%; overflow: visible; z-index: -1; pointer-events: none; }
 .dm-rcable path { fill: none; stroke: #121214; stroke-width: 3.4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-@container retro (aspect-ratio < 23 / 20) { .dm-rcable .under { display: none; } }   /* (the remote lies right under the player there) */
+@container retro (aspect-ratio < 23 / 20) { .dm-rcable .under, .dm-rcable .ear, .dm-wires { display: none; } }   /* (the remote lies right under the player there) */
 .rm-lcd { min-width: 0; border-radius: 2.4cqw; padding: 3cqw 4cqw; display: grid; grid-template-rows: auto 1fr auto; gap: 1.5cqw; align-items: center; box-sizing: border-box; overflow: hidden;
   background: linear-gradient(#b9e3c4, #96cfa6); box-shadow: inset 0 .3cqh .6cqh rgba(0,40,10,.35), inset 0 0 0 .2cqh rgba(0,0,0,.25), 0 0 1.4cqh rgba(150,230,170,.35); color: #142a18; font-family: "Dot Matrix", "Consolas", monospace; letter-spacing: .05em; text-transform: uppercase; }
 .rm-l0 { display: flex; justify-content: space-between; gap: 3cqw; font-size: 4.6cqw; line-height: 1.15; white-space: nowrap; min-width: 0; }
@@ -1000,7 +999,6 @@
 .dm-keys button:active, .rm-keys button:active { box-shadow: 0 0 0 .1cqh rgba(40,36,40,.8), 0 0 0 .26cqh #2f2e32, 0 0 0 .36cqh rgba(255,255,255,.7), inset .1cqh .3cqh .4cqh rgba(50,46,52,.7); }
 .retro .dm-open { color: #232226; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
 .dm-open { background: linear-gradient(90deg, #8d8c90, #f1f0f2 48%, #a3a2a6 82%, #6d6c70); box-shadow: 0 0 0 .1cqh rgba(40,36,40,.7), inset 0 .12cqh 0 rgba(255,255,255,.8), .3cqh .6cqh .7cqh rgba(40,28,16,.5); }
-.dm-jack { background: linear-gradient(#55545a, #131214 40%, #2b2a2d); }
 .dm-wires path { stroke: #17161a; filter: drop-shadow(1px 2px 1px rgba(40,26,12,.55)) drop-shadow(3px 6px 4px rgba(40,26,12,.3)); } .dm-wires path.shine { stroke: rgba(255,255,255,.34); stroke-width: .8; filter: none; translate: -.7px -.9px; }
 .dm-wires ellipse { fill: url(#dm-bud); stroke: #0a0a0b; stroke-width: 1; filter: var(--prop-shadow); } .dm-wires .mesh { fill: url(#dm-mesh); stroke: #050506; stroke-width: 1.4; }
 .dm-remote { background: linear-gradient(135deg, rgba(255,255,255,.65), rgba(255,255,255,.06) 40%, rgba(40,38,42,.28)), var(--grain), linear-gradient(#cccbce, #b7b6ba); box-shadow: inset .16cqh .2cqh .1cqh #fff, inset -.16cqh -.24cqh .1cqh rgba(60,56,60,.5), inset -.5cqh -.8cqh 1.2cqh rgba(50,46,52,.28), 0 0 0 .1cqh rgba(50,44,40,.5), .3cqh .8cqh .8cqh rgba(40,28,16,.6), 1cqh 2cqh 2.6cqh rgba(40,28,16,.38); }
@@ -1009,3 +1007,28 @@
 .dm-cd::before { background: repeating-linear-gradient(rgba(255,255,255,.12) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(14,14,18,.9), rgba(60,60,66,.6) 55%, rgba(255,255,255,.45) 72%, rgba(20,20,24,.45)); }
 .dm-cd .glare { background: linear-gradient(116deg, rgba(255,255,255,.46) 0 12%, rgba(255,255,255,.07) 30%, transparent 30.5% 64%, rgba(255,255,255,.13) 65% 72%, transparent 73%); }
 @media (prefers-reduced-motion: reduce) { .md-jog .ring::before { transition: none; } }
+
+/* ---- what fresh eyes found on the players (24 Dec, 4h4) ---- */
+/* the turntable's key is a small square on the plinth's corner with a mouse too, and 33 stands in the free corner: both lay over or under the record */
+@media (pointer: fine) {
+  .hf-start { left: 1.6%; bottom: 3.5%; width: 7.2cqh; padding: .7cqh .5cqh; white-space: normal; font-size: 1.25cqh; line-height: 1.4; letter-spacing: .1em; } .hf-start i { display: none; }
+  .hf-badge { right: auto; bottom: auto; left: 3%; top: 4%; }
+}
+/* the card clears the record */
+@container retro (aspect-ratio >= 23 / 20) { .hf-card { left: 1%; top: -15cqh; width: 23cqh; } }
+/* a needle runs behind the words, as behind printed glass */
+.hf-read, .bb-radio .bb-lyric { position: relative; z-index: 1; }
+/* the disc player: the track stands clear of the time; the remote's BASS BOOST takes room only while it is lit */
+@media (pointer: fine) { .dm-lcd .seg { font-size: 3cqw; } .dm-lcd .time { font-size: 3.8cqw; } }
+.rm-l0 small:not(.on) { display: none; }
+/* every climate knob has its scale: warm and cold, the fan's steps, where the air goes */
+.car-climate .dial.fan::after, .car-climate .dial.mode::after { content: ""; position: absolute; inset: -1.3cqh; border-radius: 50%; z-index: -1; opacity: .75; rotate: calc(-1 * var(--r, 0deg)); background: #e9e4da;
+  -webkit-mask: repeating-conic-gradient(from calc(-122deg), #000 0 4deg, transparent 4deg var(--tick, 40deg)), conic-gradient(from -124deg, #000 248deg, transparent 0), radial-gradient(circle closest-side, transparent 88%, #000 89% 99%, transparent); -webkit-mask-composite: source-in;
+  mask: repeating-conic-gradient(from calc(-122deg), #000 0 4deg, transparent 4deg var(--tick, 40deg)), conic-gradient(from -124deg, #000 248deg, transparent 0), radial-gradient(circle closest-side, transparent 88%, #000 89% 99%, transparent); mask-composite: intersect; }
+.car-climate .dial.mode::after { --tick: 60deg; }
+/* the glovebox shows only where it is whole: beside a wide unit its latch and one seam were left */
+@container retro (aspect-ratio < 16 / 10) { .car-glove { display: none; } }
+@container retro (aspect-ratio < 23 / 20) {
+  .md-brand { bottom: .9%; font-size: 1.9cqw; letter-spacing: .2em; } .md-desk .mug { right: 10%; }
+  .bb-bench .battery { display: none; }   /* (slivers under the player's foot) */
+}

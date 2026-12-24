@@ -3,7 +3,7 @@
   {
    "name": "Buttons press and fade the same everywhere",
    "web": "ButtonsAnswerTests: one press size and one faint look from the shared tokens, others refused",
-   "phone": null
+   "phone": "ButtonsAnswerTest, green in run 51548028466; walk theme-colour 51547574376: Create is faint until there is a name, measured"
   },
   {
    "name": "One name for one action",
@@ -13,7 +13,7 @@
   {
    "name": "Texts half a pixel off use the shared sizes",
    "web": "OneTypeSystemTests refuses new half sizes",
-   "phone": null
+   "phone": "ButtonsAnswerTest no_text_is_half_a_size_off_the_shared_ones, green in run 51548028466"
   },
   {
    "name": "In-between sizes (12, 14, 16, 17 px): the owner picks how",
@@ -22,7 +22,7 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "3t3-text-drawn.spec: no results, artist, album and playlist that are not there, failed downloads, empty lists: sizes as everywhere, buttons equally faint",
    "phone": null
   },
   {
@@ -37,7 +37,7 @@
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "The drawn pages are read, not only the stylesheets: 20 pages at 320 and 1440 px; found notes at 12.5 in Settings, Account and Downloads, and a tag at 10: fixed",
    "phone": null
   }
  ]

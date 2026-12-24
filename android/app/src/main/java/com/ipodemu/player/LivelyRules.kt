@@ -62,6 +62,8 @@ object LivelyRules {
 
     /** The chip dragged down ([dy] of the [way] to the foot): how far along the bar is, and whether letting go makes it the bar (a third of the way). */
     fun chipDrag(dy: Float, way: Float): Float = if (way <= 0f) 0f else (dy / way).coerceIn(0f, 1f)
+    /** Where the chip is, [back] of the way home from [by]: a finger that catches it there carries it on from there. */
+    fun caught(by: androidx.compose.ui.geometry.Offset, back: Float): androidx.compose.ui.geometry.Offset = by * (1f - back)
     /** How fast the finger was going as it let go (px a second): only the moves of its last 100 ms count, so dragged, held still and let go is no throw. */
     fun throwSpeed(moves: List<Pair<Long, Float>>, upAt: Long): Float {
         val last = moves.filter { upAt - it.first <= 100 }

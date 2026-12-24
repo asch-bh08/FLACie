@@ -91,6 +91,9 @@ object ServerAway {
         return false
     }
 
+    /** The ten seconds start as soon as a song both loads and is meant to play, whichever of the two came first; a count that runs is kept. */
+    fun countsFrom(loading: Boolean, wantsToPlay: Boolean, stalledAtMs: Long): Boolean = loading && wantsToPlay && stalledAtMs < 0
+
     /** [stalledAtMs]: when the sound stopped, -1 when it has not; [awayAtMs]: when the server last said it was away. */
     fun hold(stalledAtMs: Long, awayAtMs: Long, nowMs: Long, live: Boolean, wantsToPlay: Boolean): Boolean =
         wantsToPlay && !live && stalledAtMs >= 0 && nowMs - stalledAtMs >= HOLD_MS && awayAtMs >= stalledAtMs

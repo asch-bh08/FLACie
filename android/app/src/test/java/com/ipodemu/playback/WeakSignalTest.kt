@@ -58,6 +58,12 @@ class WeakSignalTest {
         assertFalse(ServerAway.says(java.net.UnknownHostException("x"), 0)); assertFalse(ServerAway.says(null, 500))
     }
 
+    // the walk of 24 Dec: a song tapped with the music paused loads first and is told to play after, and its ten seconds never began
+    @Test fun theTenSecondsBeginWhicheverComesFirstLoadingOrPlay() {
+        assertFalse("loads, not told to play yet", ServerAway.countsFrom(true, false, -1)); assertTrue("then told to play", ServerAway.countsFrom(true, true, -1))
+        assertFalse("plays, nothing to load", ServerAway.countsFrom(false, true, -1)); assertFalse("a count that runs is kept", ServerAway.countsFrom(true, true, 1_000))
+    }
+
     @Test fun aSongSilentForTenSecondsBecauseTheServerIsAwayWaitsForPlay() {
         fun hold(stalled: Long = 1_000, away: Long = 5_000, now: Long = 11_000, live: Boolean = false, plays: Boolean = true) = ServerAway.hold(stalled, away, now, live, plays)
         assertTrue(hold())

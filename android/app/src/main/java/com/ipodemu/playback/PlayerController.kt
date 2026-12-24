@@ -1132,7 +1132,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
                 // gave up at the sixth)
                 if (state == Player.STATE_READY) { seeking = false; retries = 0; stalledAt = -1L; handler.removeCallbacks(awayCheck) }
-                else if (state == Player.STATE_BUFFERING && exo.playWhenReady && stalledAt < 0) silentFromNow()
+                else if (ServerAway.countsFrom(state == Player.STATE_BUFFERING, exo.playWhenReady, stalledAt)) silentFromNow()
                 liveState(state)
                 logEnd(state)
                 watchStart(state)
@@ -1155,7 +1155,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex && reason == Player.DISCONTINUITY_REASON_SEEK) djAsk()
             }
             // a pause from anywhere (the app, the car, a headset, the sleep timer, losing audio focus for good) stops a line; playing again asks ahead
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (playWhenReady) djAsk() else djVoice?.stop() }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) djAsk() else djVoice?.stop()
+                // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
+                // (4j6, 24 Dec); a pause ends it, and Play gives it a new ten seconds
+                if (!playWhenReady) { stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (ServerAway.countsFrom(exo.playbackState == Player.STATE_BUFFERING, true, stalledAt)) silentFromNow()
+            }
             // a call or another app's sound holds the music back (focus lost for a while): the DJ, which has no focus of its own, stops too
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) { if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) djVoice?.stop() }
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq() }

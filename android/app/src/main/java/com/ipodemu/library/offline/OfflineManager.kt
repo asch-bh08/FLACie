@@ -44,9 +44,10 @@ import java.net.URL
  * Jellyfin gate at background priority, so playback and the screen always go first. Only on Wi-Fi unless the person allows mobile data.
  * The rules (which answers can be appended, names, the plan for favourites) are in OfflineModel.kt and unit-tested; this class is the Android side.
  */
-class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
+/** [savedIndex]: the list of offline songs as it was saved, read in beside the main thread when the app opens (App.onCreate). */
+class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIndex: () -> OfflineIndex = { readIndex(ctx.filesDir) }) {
     private val dir: File = (ctx.getExternalFilesDir(null)?.let { File(it, "offline") } ?: File(ctx.filesDir, "offline")).also { it.mkdirs() }
-    private val indexFile = File(ctx.filesDir, "offline.json")
+    private val indexFile = File(ctx.filesDir, INDEX_FILE)
     // songs the server moved (a better copy got a new id): the old key -> the new path. Favourites and playlists still name the old path, so without this
     // each sync took the new copy off and put the dead one back, for ever (owner, 14 Dec: "…", the same songs 404 daily)
     private val movedFile = File(ctx.filesDir, "offline-moved.tsv")
@@ -60,7 +61,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         try { movedFile.writeText(moved.entries.joinToString("\n") { it.key + "\t" + it.value }) } catch (_: Exception) { }
     }
     private val lock = Any()
-    private var index: OfflineIndex = OfflineIndex.decode(try { if (indexFile.exists()) indexFile.readText(Charsets.UTF_8) else null } catch (_: Exception) { null })
+    private var index: OfflineIndex = savedIndex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var worker: Job? = null
     @Volatile private var currentKey: String? = null
@@ -501,6 +502,10 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         const val WAIT_WIFI = "Waiting for Wi-Fi"
         /** MainActivity's extra: which screen to open ("downloads"). */
         const val EXTRA_OPEN = "open"
+        private const val INDEX_FILE = "offline.json"
+        /** The saved list in the app's folder [files]; an empty one when there is none or it can't be read. Safe off the main thread. */
+        fun readIndex(files: File): OfflineIndex =
+            OfflineIndex.decode(try { File(files, INDEX_FILE).let { if (it.exists()) it.readText(Charsets.UTF_8) else null } } catch (_: Exception) { null })
     }
 }
 

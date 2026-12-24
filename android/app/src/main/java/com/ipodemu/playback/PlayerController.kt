@@ -1298,15 +1298,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** There is something to carry on with: a queue in the player or one saved last time. */
     fun hasSavedQueue(): Boolean = hasQueue || queueFile.exists()
     /** At start-up: the queue, song and position of last time, paused (nothing plays by itself). Songs whose file is gone are dropped. */
-    fun restoreQueue() {
+    /** [ahead]: the saved queue already read in beside the main thread (App.onCreate). */
+    fun restoreQueue(ahead: com.ipodemu.Ahead<QueueStore.Saved?>? = null) {
         if (hasQueue) return
         try {
-            if (!queueFile.exists()) return
-            val s = QueueStore.decode(queueFile.readText(Charsets.UTF_8)) { QueueStore.stillThere(it) { p -> File(p).exists() } } ?: return
+            val s = (if (ahead != null) ahead.get() else QueueStore.read(queueFile)) ?: return
             queue = s.tracks
             contextId = null; dj.newQueue()
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
-            exo.setMediaItems(s.tracks.map(::item), s.index, s.positionMs)
+            signal()   // asked once, here: the items below are made side by side, and each asks it
+            exo.setMediaItems(com.ipodemu.Ahead.map("start-items", s.tracks) { item(it) }, s.index, s.positionMs)
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
             setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false

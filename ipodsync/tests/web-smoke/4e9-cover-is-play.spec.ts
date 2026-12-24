@@ -82,3 +82,17 @@ test('by keyboard: Escape in More goes back to More, and the ring stands round P
   await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await expect(play).toBeFocused();
   expect(await play.evaluate((e) => getComputedStyle(e).outlineOffset)).toBe('5px');
 });
+
+test('Jellyfin away for a moment: the page keeps its top, the cover is still there to press, and plays once Jellyfin is back', async ({ page }) => {
+  test.setTimeout(120_000); await seed(); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
+  const outage = (ms: number) => fetch(`${MOCK}/__outage?ms=${ms}`); test.info().annotations.push({ type: 'why', description: 'the hard case of 4e9: an error under the top' });
+  await open(page, '/playlist/p1');
+  try {
+    await outage(60_000);
+    await open(page, '/playlist/p2');   // a page not opened before, with Jellyfin away
+    const a = await look(page); expect(a.side).toBe(false); expect(a.icons.length).toBe(3); expect(a.h1.w).toBeGreaterThan(40);
+    await page.screenshot({ path: 'test-results/4e9-away.jpg', type: 'jpeg', quality: 80 });
+  } finally { await outage(0); }
+  const play = page.locator('.page-c .pb-play'); await expect(play).toBeEnabled();
+  await play.click(); await expect(play, 'it plays once Jellyfin answers again').toHaveAccessibleName(/^Pause ./, { timeout: 20_000 });
+});

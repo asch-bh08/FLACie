@@ -45,7 +45,9 @@ subprocess.run(["git", "-C", r"C:\\FLACie", "push", "-q"], check=False)
 function handoff(dir, repo) {
   fs.mkdirSync(dir); const real = 'C:/FLACie-handoff', has = fs.existsSync(`${real}/log-ask.py`);
   const src = { 'log-ask.py': has ? fs.readFileSync(`${real}/log-ask.py`, 'utf8') : LOG, 'close-ask.py': has ? fs.readFileSync(`${real}/close-ask.py`, 'utf8') : CLOSE, 'board.py': fs.readFileSync(path.join(tools, 'board.py'), 'utf8') };
-  for (const [f, s] of Object.entries(src)) fs.writeFileSync(path.join(dir, f), s.replaceAll('C:/FLACie-handoff', dir.replaceAll('\\', '/')).replaceAll('C:\\FLACie', repo));
+  for (const [f, s] of Object.entries(src)) fs.writeFileSync(path.join(dir, f), s.replaceAll('C:/FLACie-handoff', dir.replaceAll('\\', '/')).replaceAll('C:\\FLACie', repo)
+    // (a backslash is no folder on Linux: seven of these tests could never pass on the NUC, 24 Dec)
+    .replaceAll(`${repo}\\docs\\`, path.sep === '/' ? `${repo}/docs/` : `${repo}\\docs\\`));
   fs.writeFileSync(path.join(dir, 'board-groups.py'), 'G = {"now": "1. Finishing now", "look": "2. Look"}\nA = {"3x1": ("now", "First thing"), "3x2": ("now", "Second thing"), "3x5": ("look", "Pretty")}\n');
 }
 const clone = (n) => { git(T, 'clone', '-q', '-b', BR, p('origin.git'), p(n)); git(p(n), 'config', 'user.name', 't'); git(p(n), 'config', 'user.email', 't@localhost'); };

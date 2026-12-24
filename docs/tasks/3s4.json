@@ -37,12 +37,12 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "DownloadTidyTests: disk full, twice asked, source down; AccountSweepTests, OddNamesTests: empty, broken and odd answers; 1z-downloads-switch: off and offline",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "fit.mjs 24 Dec: Devices, Jam, Downloads, Server admin and Import at 320, 390, 820 and 1920 px, with bar, chip and Now Playing: 0 problems",
    "phone": null
   },
   {
@@ -57,7 +57,7 @@
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "Server admin and Storage say it before a download fails: how many songs fit until downloads stop, that they have stopped, or full; StorageWordsTests",
    "phone": null
   },
   {

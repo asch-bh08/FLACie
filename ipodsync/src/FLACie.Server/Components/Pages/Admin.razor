@@ -141,8 +141,10 @@ else
                         {
                             <div class="meter" role="img" aria-label="@StorageService.Bytes(m.Total - m.Free) of @StorageService.Bytes(m.Total) used"><i class="a" style="width:@Pct(m.Total - m.Free, m.Total)%"></i></div>
                             <div class="legend"><span><i class="a" style="background:var(--accent)"></i>Used @StorageService.Bytes(m.Total - m.Free)</span><span>Free @StorageService.Bytes(m.Free)</span><span>Total @StorageService.Bytes(m.Total)</span></div>
+                            @if (StorageService.MusicLow(m.Free, States.For(Session).MinFreeGb) is { } low) { <p class="form-error" role="status">@low</p> }
                         }
                         else { <p class="hint">The music storage didn't report its free space (no NAS is connected to this account).</p> }
+                        @if (StorageService.DiskLow(diskFree, diskTotal) is { } small) { <p class="form-error" role="status">Server disk: @small</p> }
                         <dl class="kv">
                             <dt>Stops downloading below</dt><dd>@States.For(Session).MinFreeGb GB free</dd>
                             <dt>Server disk</dt><dd>@StorageService.Bytes(diskFree) free of @StorageService.Bytes(diskTotal)</dd>

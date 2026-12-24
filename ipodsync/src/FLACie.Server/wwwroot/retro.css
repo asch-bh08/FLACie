@@ -840,7 +840,7 @@
 .hf-switches .phono i { box-shadow: inset 0 0 0 .1cqh rgba(0,0,0,.5), inset .1cqh .1cqh .1cqh rgba(255,255,255,.35); } .hf-switches .phono i.on { background: radial-gradient(circle at 38% 34%, #ffe9dd, #ff6a48 45%, #c22d14); box-shadow: 0 0 .5cqh #ff5a3d, 0 0 1.4cqh rgba(255,90,61,.6); }
 @container retro (aspect-ratio >= 23 / 20) { .hf-meters { flex-direction: column; } }   /* (two lying windows: standing ones cut the arc short) */
 @container retro (aspect-ratio < 23 / 20) { .hf-plinth { translate: none; } .hf-plinth::after { height: calc(4 * var(--u, 1cqh)); } }
-@media (pointer: coarse) { .hf-pitch input::-webkit-slider-thumb { width: 28px; height: 40px; } }
+@media (pointer: coarse) { .hf-pitch input::-webkit-slider-thumb { width: 28px; height: 40px; } .hf-pitch { align-items: flex-end; } .hf-badge { right: auto; bottom: auto; left: 4%; top: 5%; } }   /* (with a finger's wide slider the needle stood on the word PITCH and 33 on the slider's start) */
 
 /* ---- the car: a wet windscreen at night. Lights out of focus are flat discs with a brighter rim (a lens draws them so), not soft balls; a drop on the glass shows the
    world upside down: dark above, bright below */

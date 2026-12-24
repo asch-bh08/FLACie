@@ -84,6 +84,11 @@
    "name": "Picks and shuffle: signs and accents, thousands of songs, an empty answer from the catalog",
    "web": "OddNamesTests, EngineRestedTests, ShuffleSpreadTests, RecommendApiTests: green here 24 Dec",
    "phone": null
+  },
+  {
+   "name": "Found 24 Dec: a full music disk left half a song in the library and said the song was not found",
+   "web": "test_server.py: across disks a song is filed whole or not at all, red before; DownloadTidyTests: the full disk is said, asked once; 44 of 44",
+   "phone": null
   }
  ]
 }

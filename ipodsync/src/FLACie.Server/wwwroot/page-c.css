@@ -45,7 +45,7 @@ html:not(.old-playlist) body main .page-c .pb-play.pb-play.pb-play.pb-play, html
 html:not(.old-playlist) body .pl-page.page-c .liked-hero .pl-mosaic.liked-four { --gap: 6px; gap: var(--gap); border-radius: 0 !important; overflow: visible; }
 html:not(.old-playlist) body .pl-page.page-c .liked-hero .liked-four .cover { border-radius: 14px !important; overflow: hidden; }
 html:not(.old-playlist) body .pl-page.page-c .liked-hero .liked-four.one .cover { grid-column: 1 / -1; }
-.page-c .liked-mark { display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--accent) 24%, var(--bg)); color: var(--accent); }
+.page-c .liked-mark { display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--accent) 24%, var(--bg)); color: var(--accent-text, var(--accent)); }
 .page-c .liked-mark svg { width: 48%; height: 48%; }
 html:not(.old-playlist) body main .page-c .liked-hero:has(> .liked-four) .pb-play.pb-play.pb-play.pb-play { --sq: calc((var(--hd) - 6px) / 2); left: calc(var(--hd) - var(--sq)); top: calc(50% + 2px - var(--hd) / 2); width: var(--sq); height: var(--sq); border-radius: 14px; box-shadow: none; }
 .page-c .liked-hero:has(> .liked-four) .pb-play::before { right: 0; bottom: auto; top: 0; }

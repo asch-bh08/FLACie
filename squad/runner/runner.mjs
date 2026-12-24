@@ -209,7 +209,11 @@ export class Account {
     return new Promise(done => { c.once('close', done); setTimeout(done, 8000); if (WIN) execFile('taskkill', ['/T', '/F', '/PID', String(c.pid)], () => {}); else try { process.kill(-c.pid, 'SIGTERM'); } catch { c.kill(); } });
   }
   /** `keepFree: 20` in the config leaves that much of every 5-hour limit to the owner's own chat on the same account: it stops there as at a limit. */
-  kept() { const u = this.st.usage; return this.a.keepFree > 0 && !!this.child && !this.saving && typeof u.fiveHour === 'number' && u.fiveHour >= 100 - this.a.keepFree; }   // an old reset time: hitLimit looks again in an hour
+  kept() { const u = this.st.usage, f = this.free(); return !!this.child && !this.saving && (this.weekKept() || (f > 0 && typeof u.fiveHour === 'number' && u.fiveHour >= 100 - f)); }   // an old reset time: hitLimit looks again in an hour
+  /** `keepFreeNight: {free: 5, until: "<date>"}`: a 5-hour block that ends before then may be used up to that, the first one after it keeps keepFree again (24 Dec). */
+  free() { const n = this.a.keepFreeNight, r = Date.parse(this.st.usage.resetsAt ?? 0); return n && this.now() < Date.parse(n.until) && r > this.now() && r <= Date.parse(n.until) ? n.free : this.a.keepFree ?? 0; }
+  /** `keepWeek: {free: 10, until: "<when the week resets>"}`: stops there until the week is new. */
+  weekKept() { const k = this.a.keepWeek, w = this.st.usage.weekly; return !!k && this.now() < Date.parse(k.until) && typeof w === 'number' && w >= 100 - k.free; }
   async hitLimit() {
     if (this.saving) return; this.saving = true; this.queue = [];
     this.st.usage.resetsAt ??= iso(this.now() + 3600000);   // unknown: look again in an hour
@@ -237,7 +241,7 @@ export class Account {
   async tick() {
     const s = this.st, now = this.now(); if (this.saving) return;
     if (s.state === 'signed-out' && now - (this.loginAt ?? 0) > 20000) { this.loginAt = now; if (await this.checkLogin() && s.wanted) await this.start(); }
-    if (s.state === 'limit' && this.resetPassed()) {
+    if (s.state === 'limit' && this.resetPassed() && !this.weekKept()) {
       s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; const kept = s.later ?? []; delete s.later; this.say('its limit has reset'); this.save();
       if (kept.length) { s.wanted = true; s.state = 'idle'; this.prompt(`Your limit has reset. ${had ? `Your item ${had} may be with another account now: run claim.mjs list. ` : ''}While you were at it, this came in. Do it first, then carry on with the board:\n\n${kept.join('\n\n---\n\n')}${this.where()}`); }
       else if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;

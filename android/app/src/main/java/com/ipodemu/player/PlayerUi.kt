@@ -1880,7 +1880,9 @@ fun SongList(
         val c = chosen
         Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
-            app.player.play(tracks, i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
+            // a single that holds one song and its remixes: the one pressed plays, then other songs that go with it (4j7). Its Play button still plays all of it
+            val alone = com.ipodemu.library.SongVersions.oneSingle(tracks)
+            app.player.play(if (alone) listOf(t) else tracks, if (alone) 0 else i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
     }

@@ -161,7 +161,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       if (b.host !== undefined && b.host !== host) throw new Http(403, 'That token belongs to another PC.');
       const out = squad.sync(host, b);
       machines.put(host, b.machine); flow.work(host, b.accounts); if (b.runs !== undefined && squad.d.hosts[host]?.can.includes('board')) flow.setRuns(b.runs);
-      tools.look(); squad.file.flush(); // saved before the PC hears about it, so a crash cannot offer the same item again
+      tools.setReady(host, b.ready); tools.look(); squad.file.flush(); // saved before the PC hears about it, so a crash cannot offer the same item again
       const watch = screens.asks(host, sharers()), talks = chats.asks(host), chosen = picks.answers();
       if (chosen.length) squad.onChange(); // "on its way" can turn into "sent" now
       return send(res, 200, { ...out, picks: chosen, said: said.out(), ...(watch.length && { watch }), ...(talks.length && { chats: talks }) });

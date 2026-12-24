@@ -52,6 +52,7 @@ import com.ipodemu.library.HomeShelf
 import com.ipodemu.library.RadioStations
 import com.ipodemu.library.Track
 import com.ipodemu.library.UserPlaylist
+import com.ipodemu.library.matchKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -131,7 +132,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = WIDE_TOP.dp)) {
                 val w = maxWidth.value.toInt()
                 androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
-                    LevelColumn { held?.let { (cur, spins) -> words(cur, spins) } }
+                    LevelColumn { Hello(snap.track?.path); held?.let { (cur, spins) -> words(cur, spins) } }
                 }
             }
         }
@@ -330,6 +331,27 @@ private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: Stri
     }
 }
 
+/** The top right of a wide Home, as the web's (4h5, 24 Dec): a greeting and the week's listening; the picked one starts under it. [playing] changes as a play ends. */
+@Composable
+private fun Hello(playing: String?) {
+    val app = LocalApp.current; val sc = LocalScheme.current; val lib = app.library
+    var line by remember { mutableStateOf("") }
+    LaunchedEffect(playing, lib) {
+        line = withContext(Dispatchers.Default) {
+            val ud = app.userData; val log = synchronized(ud.playLog) { ud.playLog.toList() }; val now = System.currentTimeMillis()
+            val keys = log.filter { it.at > now - 7 * 86_400_000L }.mapTo(HashSet()) { it.key }
+            val who = HashMap<String, String>(); if (keys.isNotEmpty()) for (t in lib.songs()) { val k = t.matchKey; if (k in keys) who.putIfAbsent(k, t.artist) }
+            com.ipodemu.library.ListeningWeek.line(log, now) { who[it] }
+        }
+    }
+    val name = if (app.prefs.accountKind == "nas") "" else app.prefs.accountUserName
+    val hi = greeting() + if (name.length in 1..16) ", $name" else ""
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp).clearAndSetSemantics { contentDescription = "$hi. $line" }) {
+        SerifTitle(hi, size = 22f, maxLines = 2, align = TextAlign.Start, italicWords = 0)
+        KitTxt(line.ifEmpty { " " }, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2)
+    }
+}
+
 /** The name in the middle, its songs' list at the left, Shuffle at the right where Spin was. Whole names, wrapped, never cut. */
 @Composable
 private fun NameRow(title: String, about: List<String>, spins: Boolean, key: String, list: (() -> Unit)?, shuffle: (() -> Unit)?, shuffleOn: Boolean = false, wide: Boolean = false) {
@@ -498,7 +520,9 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
 /** The row itself: small covers, so the half circle, two songs and these are on one screen. */
 @Composable
 private fun HomePicksRow(onPicked: () -> Unit) {
-    val grid by HomeTopState.grid; val arts by HomeTopState.arts
+    // (one and the same list for how many there are and which they are: read afresh for each tile, a shorter deal that came in between
+    // stopped the app while the row was being measured, 24 Dec)
+    val grid = HomeTopState.grid.value; val arts by HomeTopState.arts
     var picked by HomeTopState.picked
     if (grid.isEmpty()) return
     // a new deal starts at its first tile (it kept its place by a tile of the deal before, and so began half a tile in)

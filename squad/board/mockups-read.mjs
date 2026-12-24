@@ -1,4 +1,4 @@
-// Prints the project's mockups as JSON: {files:[{path, title, html}], left}. For the Hub's Mockups page. Reads files only.
+// Prints the project's mockups as JSON: {files:[{path, title, at, html}], left} (at = its last change, in ms). For the Hub's Mockups page. Reads files only.
 // Only git-TRACKED .html under design/ and docs/ of a PUBLIC repo, never docs/private. Newest first, 2 MB each and 20 MB in all; `left` counts what was left out.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ export function readMockups(repo = REPO, one = 2 << 20, all = 20 << 20) {
     const html = fs.readFileSync(f, 'utf8');
     if (/<script[^>]+src=["'](?!https?:|data:|\/\/)/i.test(html)) { left++; continue; } // needs a script file of its own, so it would show up empty
     const title = (/<title[^>]*>([^<]{1,200})/i.exec(html)?.[1] ?? '').replace(/&[#\w]+;/g, (e) => PLAIN[e] ?? ' ').replace(/\s+/g, ' ').trim();
-    const x = { path: p, title: title || path.basename(p, '.html'), html }, size = Buffer.byteLength(JSON.stringify(x)) + 1;
+    const x = { path: p, title: title || path.basename(p, '.html'), at: (at.get(p) ?? 0) * 1000, html }, size = Buffer.byteLength(JSON.stringify(x)) + 1;
     if (size > room) { left++; continue; }
     room -= size; files.push(x);
   }

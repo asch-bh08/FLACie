@@ -1,6 +1,7 @@
 // Picks: what the accounts want the owner to choose. The questions come with the board; the answers live only here and go to every PC with each sync, never into the repo.
 import { OFFLINE, Refused, line, para } from './squad.mjs';
 import { JsonFile, dict } from './store.mjs';
+import { newestFiles, newestPicks, round } from '../public/links.js';
 
 const ID = /^[a-z0-9][a-z0-9-]{1,40}$/, KEY = /^[A-Z0-9]{1,3}$/, NOTE = 1000, MIN = 60_000, MOST = 300;
 const MOCK = /^((?:design|docs)\/[\w. /-]{1,280}\.html)(#[\w-]{1,40})?$/;
@@ -53,7 +54,7 @@ export class Picks {
   #whole(p) { const n = this.d.drafts[p.id]?.notes ?? {}; return [para(n[''], NOTE), ...p.options.map((o) => { const t = para(n[o.key], NOTE); return t && `On ${o.key}: ${t}`; })].filter(Boolean).join('\n'); }
 
   answer({ id, choice, notes }) {
-    const p = this.#pick(id);
+    const p = this.#pick(id); if (!newestPicks(this.d.list).includes(p)) no('There is a newer round of this one. Answer that one.');
     if (typeof choice !== 'string' || !(p.options.some((o) => o.key === choice) || choice === 'none' || choice === 'mix')) no('That option is not there any more.');
     if (notes !== undefined) this.draft({ id, notes });
     const note = this.#whole(p);
@@ -73,11 +74,17 @@ export class Picks {
     for (const [id, d] of Object.entries(this.d.drafts)) if (now - d.at > 60 * 1440 * MIN && !this.d.list.some((p) => p.id === id)) { delete this.d.drafts[id]; this.file.touch(); }
     this.file.flush();
   }
+  /** The mockups worth looking at: those of a question that still waits, and those that belong to no question, newest round only (4h0). */
+  shown() {
+    const live = new Set(this.view().filter((p) => p.state === 'waiting').flatMap((p) => p.options.map((o) => o.mock))), asked = new Set(this.d.list.flatMap((p) => p.options.map((o) => MOCK.exec(o.mockup ?? '')?.[1])));
+    const all = this.mockups.d.files, own = new Set(newestFiles(all.filter((f) => !asked.has(f.path)))), files = all.filter((f) => live.has(f.id) || own.has(f)).map((f) => ({ ...f, round: round(f.path.split('/').at(-2) ?? '').n }));
+    return { at: `${this.mockups.d.at} ${files.map((f) => f.id).join(' ')}`, left: this.mockups.d.left, old: all.length - files.length, files };
+  }
   view() {
     const mock = new Map(this.mockups.d.files.map((f) => [f.path, f.id]));
     // two picks that ask the same thing: an answer to one, other than none of these, is enough (4e5)
     const said = (p) => this.d.mine[p.id] ?? p.answered, twin = (p) => { const o = p.with && !said(p) && this.d.list.find((x) => x.id === p.with), a = o && said(o); return !!a && a.choice !== 'none'; };
-    return this.d.list.filter((p) => !twin(p)).map(({ answered, ...p }) => {
+    return newestPicks(this.d.list).filter((p) => !twin(p)).map(({ answered, ...p }) => {
       const m = this.d.mine[p.id] ?? (answered && { ...answered, note: '' }); // said in a chat: picked just the same
       return { ...p, options: p.options.map(({ mockup, ...o }) => { const [, file, part] = MOCK.exec(mockup ?? '') ?? []; return { ...o, ...(mock.has(file) && { mock: mock.get(file), part: part ?? '' }), ...(mockup && !mock.has(file) && { soon: true }) }; }),
         notes: { ...this.d.drafts[p.id]?.notes }, answer: m ? { choice: m.choice, note: m.note, at: m.at } : null, state: !m ? 'waiting' : p.built && p.built.at >= m.at ? 'built' : 'picked',

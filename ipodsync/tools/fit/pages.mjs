@@ -2,6 +2,7 @@
 import { execSync } from 'node:child_process';
 
 // The pages fit.mjs walks. route ':album' / ':playlist' = whichever one the test library lists first. np = Now Playing open (over Home), pane = its tab.
+// noBar: a page with a player of its own and no player bar, so there is no bar to tuck away (24 Dec: the check waited for one there and called the page broken).
 export const PAGES = [
   { id: 'home', route: '/' }, { id: 'search', route: '/search' }, { id: 'library', route: '/library' }, { id: 'songs', route: '/songs' },
   { id: 'albums', route: '/albums' }, { id: 'album', route: ':album' }, { id: 'artist', route: '/artist/Hires%20Lab' }, { id: 'playlists', route: '/playlists' },
@@ -9,7 +10,9 @@ export const PAGES = [
   { id: 'jam', route: '/jam' }, { id: 'account', route: '/account' },
   // the quieter pages (3g7, 22 Dec): walked at the usual sizes, left out of --every (the deploy's check stays as quick as it was) unless named
   ...[['headphones', '/headphones'], ['artists', '/artists'], ['genres', '/genres'], ['favorites', '/favorites'], ['recent', '/recent'], ['explore', '/explore'], ['charts', '/charts'],
-    ['downloads', '/downloads'], ['import', '/import'], ['stations', '/stations'], ['dashboard', '/dashboard'], ['together', '/together']].map(([id, route]) => ({ id, route, quiet: true })),
+    ['downloads', '/downloads'], ['import', '/import'], ['stations', '/stations'], ['dashboard', '/dashboard'], ['together', '/together'],
+    // (24 Dec, 4g9: pages this check never opened)
+    ['genre', '/genre/Electronic'], ['playlist-edit', ':playlist-edit'], ['retro', '/retro'], ['ipod', '/ipod'], ['car', '/car'], ['radio-station', '/radio/station/dance']].map(([id, route]) => ({ id, route, quiet: true, noBar: ['retro', 'ipod', 'car'].includes(id) })),
   { id: 'np', np: true }, { id: 'np-lyrics', np: true, pane: 'Lyrics' }, { id: 'np-info', np: true, pane: 'Info' }, { id: 'np-queue', np: true, pane: 'Up next' },
 ];
 const NP = ['np', 'np-lyrics', 'np-info', 'np-queue'];

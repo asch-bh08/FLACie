@@ -3,17 +3,17 @@
   {
    "name": "The songs beside the half circle end level with the picks, however few songs the pick has",
    "web": "4f0-home-even.spec: lists of 0, 1, 4, 6, 7 and 30 songs end within 14 px of the picks at 1920, 1440, 1366, 1280 and 1024 wide",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064), unfolded: lists of 12, 2 and 0 end with the buttons within 2 dp"
   },
   {
    "name": "The same while a song plays and little is up next",
    "web": "4f0-home-even.spec: a song playing with nothing after it, same five widths",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064): the last song of a list playing ends 1.6 dp from the buttons, five rows"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4a1-home-hard and 4a1-home-three-parts green with it; under 761 px nothing changes",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51490055064): 320 wide, 360x800, big text and unfolded: whole, nothing touching"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

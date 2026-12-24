@@ -13,7 +13,11 @@ export async function typeAddress(ui, server) {
   const ime = sh('settings get secure default_input_method', { quiet: true }).trim(), hasIme = /^[\w.]+\/[\w.]+$/.test(ime);
   if (hasIme) { sh(`ime disable ${ime}`, { quiet: true }); await sleep(800); }
   try { for (let i = 0; ; i++) {
-    const f = field(ui); tapAt(f.cx, f.cy); await sleep(700);
+    // (the box can be away for a moment: a dialog over it, or a screen read while it was being drawn. Read again, and said in words if it stays away; it was
+    // "reading 'cx' of undefined" and the walk stopped before its first check, 23 Dec)
+    if (!field(ui)) { ui = await waitUi((n) => field(n) || has(n, "isn't responding"), 20000, 1000) ?? ui; const w = find(ui, /^Wait$/); if (!field(ui) && w) { tapNode(w); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; } }
+    const f = field(ui); if (!f) throw new Error(`the address box went away; on screen: ${ui.map(label).filter(Boolean).slice(0, 12).join(' | ')}`);
+    tapAt(f.cx, f.cy); await sleep(700);
     key('KEYCODE_MOVE_END');
     // the first half stood there, right, nine times in a row (23 Dec): only what is missing is typed then, instead of all of it again
     const half = f.text && f.text !== server && server.startsWith(f.text) ? f.text : '';

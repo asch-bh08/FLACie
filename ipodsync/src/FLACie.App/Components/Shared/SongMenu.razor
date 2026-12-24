@@ -1,13 +1,16 @@
 @inherits UserComponent
 @* The song menu, the one every song list uses (TrackList, Songs). Items and words are the phone's (openTrackSheet) and docs/plans/one-app-words.md.
-   Short first (4d7, picked 23 Dec, mockup C): the seven everyday rows, then More for this song with everything else. On a PC it opens beside the menu, and
+   Short first (4d7, picked 23 Dec, mockup C): the seven everyday actions, two of them big (4h8), then More for this song with everything else. On a PC it opens beside the menu, and
    what a row there opens beside that; on a phone's width each is a page of its own with a way back (living-sleeve.css .sm-p). *@
 <div class="menu nps song-sheet @(sub.Length > 0 ? "d3" : more ? "d2" : "")" @ref="menuEl" role="menu" data-direct="@(direct ? "1" : null)" aria-label="@("More for " + Song.Title)" @onkeydown="Key">
 <div class="sm-p sm-root" role="none">
     @* which song this menu is for: its cover with the song icon on the corner, no line of words above (3n9); lit as a card saying which song this menu is for (owner, 20 Dec, 3k5: "…") *@
     <div class="nps-head" role="group" aria-label="@("This menu is for " + Song.Title)"><span class="nps-art"><Cover ArtKey="@(Art.KeyFor(Song))" Size="56" /><i><Icon Name="note" Size="12" /></i></span><span><b>@Lead(Song.Title)<i>@Last(Song.Title)</i></b><small>@(string.Join(" · ", new[] { Song.Artist, Song.Album }.Where(x => x.Length > 0)))</small></span></div>
-    <button role="menuitem" class="sm-r" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="20" /><span>Play next</span></button>
-    <button role="menuitem" class="sm-r" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="20" /><span>Add to queue</span></button>
+    @* the two done most, big and side by side, as the menu before this one had them (4h8) *@
+    <div class="nps-tiles sm-two" role="none">
+    <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="24" /><span>Play next</span></button>
+    <button role="menuitem" class="nps-tile" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="24" /><span>Add to queue</span></button>
+    </div>
     @{ var liked = Session.IsFavorite(Song); }
     <button role="menuitem" class="sm-r @(liked ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(liked ? "Remove from liked songs" : "Add to liked songs")" title="@(liked ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(liked ? "heart-fill" : "heart")" Size="20" /><span>@(liked ? "Liked" : "Like")</span></button>
     <button role="menuitem" class="sm-r @(sub == "pl" ? "open" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")'><Icon Name="plus" Size="20" /><span>Add to playlist</span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button>

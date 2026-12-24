@@ -27,7 +27,7 @@ class SheetMoreInSightTest {
 
     private val names = listOf("Play next", "Add to queue", "Like", "Add to playlist", "Go to artist", "Go to album", "Share")
     private fun open(text: Float, all: Boolean = false) {
-        val spec = SheetSpec("A song with a rather long name (Live at the Theatre)", "Somebody", names.map { SheetItem(it, Glyph.NOTE) { } }, art = "")
+        val spec = SheetSpec("A song with a rather long name (Live at the Theatre)", "Somebody", names.drop(2).map { SheetItem(it, Glyph.NOTE) { } }, art = "", tiles = names.take(2).map { SheetItem(it, Glyph.NOTE) { } })   // (4h8: two big ones over the rows)
         spec.more = SheetItem("More for this song", Glyph.MORE, detail = "Save, radio, rate, the DJ, info") { }
         // (the song's cover asks for the app, which the real screen always has; without it all three stopped before they measured anything, 23 Dec)
         rule.setContent { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, text), LocalApp provides RuntimeEnvironment.getApplication() as App) { Sheet(spec, {}, plainSheetColours()) } }

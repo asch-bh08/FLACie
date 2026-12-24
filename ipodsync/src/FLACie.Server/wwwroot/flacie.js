@@ -330,14 +330,15 @@ window.flacie = (() => {
       // Edge and Chrome never say more than about 2.2 s of an AAC station (KISS) is banked, however much has come: waiting for 4 was 15 s of silence at every
       // start, every way back from an ad break and every small gap (owner, 17 Dec, 1z8 + 1z9: "…", "…"). So once what it says stops growing, that is all it will ever say, and the sound goes on
       if (liveAhead() > most + 0.15) { most = liveAhead(); mostAt = performance.now(); }
-      if (most >= 1 && performance.now() - mostAt > 700) { liveHoldOff(); return; }
+      // (at about 2.2 s it is at that most already: a third of a second without growth will do, 24 Dec)
+      if (most >= 1 && performance.now() - mostAt > (most >= 1.9 ? 300 : 700)) { liveHoldOff(); return; }
       // not started after 25 s (some stations take a while), or started but nothing more for 15 s: open it again; some, but slowly: play what there is
       const waited = performance.now() - t0;
       liveComing();
       // it had played, and now nothing at all comes: the line is dead without having said so (another network), so it is asked for afresh (2c9)
       // a new connection gets longer to answer, but the first few after a dead line less: the browser asks over other lines it still had open, which died with it, one
       // after another, and at 6 s each the station stayed away for half a minute (23 Dec). FLACie has the sound at hand and answers at once
-      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > (audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD)) { liveHoldOff(); liveReconnect("dead"); return; }
+      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > livePatience()) { liveHoldOff(); liveClear(); liveReconnect("dead"); return; }
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
         const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
       }
@@ -347,11 +348,25 @@ window.flacie = (() => {
   };
   // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
   audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });
+  // Nothing has come for three seconds while the sound in hand still plays. A line that died without a word (another network) took every connection the browser
+  // keeps open with it, and the next tries went over those one after another: 12 s of silence (24 Dec, 2c9). A few small questions at once use them all: one
+  // without an answer within a second is closed, so by the time the sound runs out the next try gets a new connection at once.
+  // [liveUp]: when they were last answered, 0 when they were not. A connection opened after that is good, so silence on it is the station's own: it is left
+  // open longer, and what follows it comes at once. With the line in doubt it was closed and opened again further and further apart, and a station that came
+  // back in between waited for the next try (24 Dec).
+  let liveAsking = false, liveUp = 0;
+  const livePatience = () => liveUp ? (liveConnectAt > liveUp ? 6000 : 1200) : audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD;
+  const liveClear = () => {
+    if (liveAsking || !isLive(audio.src) || !liveJoined) return;
+    liveAsking = true;
+    Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1000) }))).then((all) => { liveAsking = false; liveUp = all.some((x) => x.status === "fulfilled" && x.value.ok) ? performance.now() : 0; });
+  };
+  audio.addEventListener("stalled", liveClear);
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
     if (!isLive(src) || liveTimer) return;
-    const wait = why === "resume" ? 0 : why === "dead" && liveTries < 5 ? (liveTries++ ? 250 : 0) : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
+    const wait = why === "resume" ? 0 : why === "dead" ? (liveTries++ ? 250 : 0) : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
     root.classList.add("live-reconnecting");
     const go = () => {
       liveTimer = 0;
@@ -1231,7 +1246,8 @@ window.flacie = (() => {
   const vizF = {};
   // a device lying turned (the Desk look tilts it a few degrees): its angle, from the CSS rotate of it and what holds it; and the zoom it is drawn at (the page's fit)
   const tiltOf = el => { let a = 0; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const m = /^(-?[\d.]+)deg$/.exec(getComputedStyle(n).rotate || ""); if (m) a += +m[1]; } return a; };
-  const zoomOf = el => { let z = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0) z *= v; } return z; };
+  // (the page itself is never zoomed: an older Android WebView gives the screen's density as the zoom of its root, and a box came out 2.6 times too large, 24 Dec)
+  const zoomOf = el => { let z = 1; for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0) z *= v; } return z; };
   // an element's box in screen pixels, where touches are. Browsers before Chromium 128 (the WebView of many Android phones among them) report a box inside a zoomed
   // element unzoomed, so a press on the wheel, the letters, the song bar or the volume of an enlarged iPod landed beside it (24 Dec for the touch iPods). Asked once
   let zoomInRect;
@@ -4379,10 +4395,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
     level(t);
+    // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
+    // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
+    const list = t.querySelector(".htri-sel > ol.tracks"); if (list !== sized) { sized = list; room.disconnect(); if (list) room.observe(list); }
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
-  let watched = null, fitted = "", extra = 0;
+  let watched = null, fitted = "", extra = 0, sized = null;
+  const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
     const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
@@ -4463,6 +4483,12 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   document.fonts?.ready.then(() => { fitted = ""; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
+
+// morning, afternoon or evening by this device's own clock, for Home's greeting (4h5; the phone's greeting() has the same hours)
+{
+  const day = () => { const h = new Date().getHours(), d = h >= 5 && h < 12 ? "m" : h >= 12 && h < 18 ? "a" : "e"; if (document.documentElement.dataset.day !== d) document.documentElement.dataset.day = d; };
+  day(); setInterval(day, 60_000); document.addEventListener("visibilitychange", day);
+}
 
 // (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds

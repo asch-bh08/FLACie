@@ -33,3 +33,8 @@ test('the fast lane: two checks at the end, at most five parts, and still nothin
   const { d, go } = world(); assert.match(go('task.mjs', 'start', '3x1', '--small', 'The row').stdout, /3x1: web 0 of 3/); assert.match(go('done.mjs', '3x1', 'live').stderr, /NOT DONE, 6 open/);
   assert.equal(go('task.mjs', 'start', '3x2', '--small', 'a', 'b', 'c', 'd', 'e', 'f').status, 1); assert.equal(go('task.mjs', 'start', '3x3', '--small').status, 1); fs.rmSync(d, { recursive: true, force: true });
 });
+test('which pages changed: from the table of the size check, per ask, never from a file every page shares (4h0)', async () => {
+  const { pagesFrom } = await import('../pages-read.mjs'); const log = '@200 Album: calmer top (4e9)\n\nipodsync/src/FLACie.Server/Components/Pages/Album.razor\nipodsync/src/FLACie.Server/wwwroot/app.css\n@100 Search on the phone\n\nandroid/app/src/main/java/app/SearchUi.kt\n';
+  assert.deepEqual(pagesFrom(log), [{ kind: 'web', page: 'albums', at: 200000, ids: ['4e9'] }, { kind: 'web', page: 'album', at: 200000, ids: ['4e9'] }, { kind: 'phone', page: 'search', at: 100000, ids: [] }]);
+  assert.equal(pagesFrom(Array.from({ length: 9 }, (_, i) => `@${i} x\n\nandroid/SearchUi.kt`).join('\n')).length, 5); assert.deepEqual(pagesFrom(''), []);
+});

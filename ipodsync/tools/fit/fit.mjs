@@ -9,6 +9,7 @@
 //                                                        checks only (no pictures); each problem once, with the widths it shows at
 //   node ipodsync/tools/fit/fit.mjs --changed --every --gate    what ship-web.sh runs before a deploy: fails only on problems that are not in
 //                                                        baseline.txt (today's known ones). --write-baseline adds this run's problems to it.
+//   node ipodsync/tools/fit/fit.mjs --quiet              only the quieter pages of pages.mjs, at the usual sizes (GitHub's fit check walks them beside --every)
 //   options: --web-only | --phone-only   --phone-run (run the emulator part too, at the same time as the web part, through the heavy-job queue)
 //            --sizes 390x844,S22-360x780   --zoom 125,150 (browser zoom on top of each size)   --workers 4   --no-build (reuse the last build)
 //            --shots / --no-shots (pictures: on by default, off with --every)   --out C:\wt\fit   --list (print what would run)
@@ -83,6 +84,7 @@ if (opt('pages')) {
     if (!pages.length && !argv.includes('--phone-only')) argv.push('--phone-only');
   }
 }
+if (flag('quiet')) pages = PAGES.filter((p) => p.quiet);
 if (EVERY && !opt('pages')) pages = pages.filter((p) => !p.quiet);
 let sizes = SIZES;
 if (opt('sizes')) { const s = opt('sizes').split(','); sizes = SIZES.filter((x) => s.includes(x[0])); }
@@ -213,7 +215,7 @@ async function signIn(browser) {
   const done = page.locator('.admin-guide').getByRole('button', { name: 'Done' });
   for (let i = 0; i < 3 && await done.count(); i++) { await done.click().catch(() => { }); await page.locator('.admin-guide').waitFor({ state: 'detached', timeout: 6000 }).catch(() => { }); }
   if (await done.count()) console.log('web: Home\'s setup guide did not go');
-  if (pages.some((p) => p.id === 'playlist')) try {
+  if (pages.some((p) => /^:playlist/.test(p.route ?? ''))) try {
     await page.goto('/playlists'); await page.waitForTimeout(1500);
     await page.getByLabel('New playlist name').fill('Road trips for a long drive to the coast');
     await page.getByRole('button', { name: 'Create' }).click(); await page.waitForURL(/\/playlist\//, { timeout: 10000 });
@@ -251,8 +253,10 @@ async function go({ page }, route) {
   await page.waitForFunction((r) => decodeURI(location.pathname) === decodeURI(r), route, { timeout: 15000 }).catch(() => { });
   await page.waitForTimeout(600);
 }
-function routeOf(win, p) { return p.route === ':album' ? win.album : p.route === ':playlist' ? playlistHref : p.route; }
+function routeOf(win, p) { return p.route === ':album' ? win.album : p.route === ':playlist' ? playlistHref : p.route === ':playlist-edit' ? playlistHref + '/edit' : p.route; }
 async function tuck({ page }) { await page.locator('.player .bar-tuck-key').first().focus(); await page.keyboard.press('Enter'); await page.locator('.top-chip').first().waitFor({ timeout: 5000 }); await page.evaluate(() => document.activeElement?.blur()); }
+/** A page named as having no player bar really shows none: with one, its other states have to be looked at too. */
+async function noBar({ page }) { if (await page.locator('.player .bar-tuck-key').first().isVisible()) throw new Error('has a player bar, but pages.mjs says it has none'); }
 async function untuck({ page }) { await page.evaluate(() => window.flacie?.untuck?.()); await page.waitForFunction(() => !!document.querySelector('.player:not(.docked)'), null, { timeout: 5000 }); }
 async function openNp({ page }) {
   await page.evaluate(() => document.querySelector('.player .bar-song')?.click());
@@ -307,7 +311,7 @@ async function sweepSize(win, [size, w, h], found, shots) {
     if (!route) { say(p.id, '-', [['broke', 'no link to open it from']]); continue; }
     try {
       await go(win, route);
-      await look(p.id, '1-bar');
+      await look(p.id, '1-bar'); if (p.noBar) { await noBar(win); continue; }
       await tuck(win); await look(p.id, '2-chip');
       await untuck(win); await look(p.id, '3-bar-again');
     } catch (e) { say(p.id, '-', [['broke', String(e.message || e).split('\n')[0].slice(0, 140)]]); await page.evaluate(() => window.flacie?.untuck?.()).catch(() => { }); }
@@ -345,7 +349,7 @@ async function sweepEvery(win, { pages: ps, height: [hn, h] }, found) {
   const p = ps[0], route = routeOf(win, p);
   if (!route) return;
   await go(win, route);
-  await widths(p.id, '1-bar');
+  await widths(p.id, '1-bar'); if (p.noBar) return noBar(win);
   await tuck(win); await widths(p.id, '2-chip');
   await untuck(win); await widths(p.id, '3-bar-again');
 }

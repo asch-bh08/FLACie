@@ -240,7 +240,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
                to you ("In your library"), Play and the song's menu (owner, 25 Nov) *@
             var hs = heroSong; var fmt = QuickFormats.Of(hs); var facts = FormatIndex.Current?.Get(hs);
             var hsArtist = hs.AlbumArtist.Length > 0 ? hs.AlbumArtist : hs.Artist;
-            <div class="sr-hero song sr-best sr-tint" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
+            <div class="sr-hero song sr-best sr-tint" data-tint="@HeroArt" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
                 <button class="sr-art sr-cover" aria-label="Play @hs.Title and open the player" @onclick='() => PlayFull([hs], context)' @onclick:stopPropagation><Cover ArtKey="@(Art.KeyFor(hs))" Size="232" Class="square" Eager="true" /></button>
                 <div class="sr-hero-text">
                     <span class="sr-hero-title">@Lead(hs.Title)<i>@Last(hs.Title)</i></span>
@@ -452,6 +452,8 @@ else
         return outp;
     }
     string? heroArtKey, tintedFor;
+    // (on the card too: on a page just opened flacie.js reads the colours from the server's drawing, before this page is live)
+    string? HeroArt => heroArtKey is null ? null : "/art/" + Uri.EscapeDataString(CoverOverrides.Map(heroArtKey)!) + "?v=3";
     static string Lead(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? "" : s[..(i + 1)]; }
     static string Last(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? s : s[(i + 1)..]; }
     // the card wears its cover's colours, as Now Playing and the playlist page do (flacie.npAccent sets --np-accent, --tone ... on the card only)
@@ -463,7 +465,7 @@ else
         if (heroArtKey == tintedFor) return;
         tintedFor = heroArtKey;
         if (heroArtKey is null) return;
-        try { await Js.InvokeVoidAsync("flacie.npAccent", heroEl, "/art/" + Uri.EscapeDataString(CoverOverrides.Map(heroArtKey)!) + "?v=3"); } catch (Exception) { }
+        try { await Js.InvokeVoidAsync("flacie.npAccent", heroEl, HeroArt); } catch (Exception) { }
     }
 
     /// <summary>The ready-made playlists for what was typed (Best of, Radio, decades, genres; Spotify's and Deezer's on a server that reads them).</summary>

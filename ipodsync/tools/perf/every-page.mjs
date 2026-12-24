@@ -29,6 +29,13 @@ async function traceHome(browser, page, which, name) {
   for (const e of ev) if (e.dur && e.ph === 'X') { sum[e.name] = (sum[e.name] ?? 0) + e.dur; n[e.name] = (n[e.name] ?? 0) + 1; if (e.name === 'FunctionCall') { const d = e.args.data ?? {}, k = `${(d.url ?? '').split('/').pop().split('?')[0]}:${d.lineNumber} ${d.functionName}`; fn[k] = (fn[k] ?? 0) + e.dur; } }
   for (const [k, v] of Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 24)) console.log(`TRACE ${which} ${k} ${(v / 1000).toFixed(1)} ms x${n[k]}`);
   for (const [k, v] of Object.entries(fn).sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`TRACE ${which} fn ${k} ${(v / 1000).toFixed(1)} ms`);
+  const c2 = await page.context().newCDPSession(page); let tree = null; c2.on('LayerTree.layerTreeDidChange', (e) => { if (e.layers) tree = e.layers; }); await c2.send('DOM.enable'); await c2.send('LayerTree.enable');
+  for (const y of [0, 700, 1400]) {
+    await page.evaluate((v) => scrollTo(0, v), y); await sleep(700); const by = {}, seen = {};
+    for (const l of tree ?? []) { let why = '', who = ''; try { why = (await c2.send('LayerTree.compositingReasons', { layerId: l.layerId })).compositingReasonIds.join('+'); } catch { } try { if (l.backendNodeId) { const { object } = await c2.send('DOM.resolveNode', { backendNodeId: l.backendNodeId }); who = (await c2.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function(){return (this.className?.baseVal ?? this.className ?? this.nodeName) + "<" + (this.parentElement?.className ?? "")}', returnByValue: true })).result.value; } } catch { }
+      const k = `${String(who).slice(0, 60)} [${why}]${l.drawsContent ? '' : ' empty'}`; by[k] = (by[k] ?? 0) + 1; seen[k] = Math.round((seen[k] ?? 0) + l.width * l.height / 1000); }
+    console.log(`TRACE ${which} y=${y} layers ${tree?.length}`); for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 22)) console.log(`TRACE ${which} y=${y} L x${v} ${seen[k]}k ${k}`);
+  }
   console.log(`TRACE ${which} anims`, JSON.stringify(await page.evaluate(() => { const c = {}; for (const a of document.getAnimations()) if (a.playState === 'running') { const k = (a.animationName ?? a.transitionProperty) + ' ' + String(a.effect?.target?.className).slice(0, 30); c[k] = (c[k] ?? 0) + 1; } return c; })));
 }
 async function round(which, n, size) {

@@ -337,7 +337,10 @@ const go = {
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   audiotest: async () => { await go.settings(); await tap(/^About/); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 900 540 1500 250'); await tap(/^Audio test/); },
   // (at 320 dp the made-up library's few named songs fill the first screen: down to a numbered one)
-  playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850, true); await tap(/Open Now Playing/); /* (by its name: at another size the bar stands at another height, and it was looked for between 1930 and 2130, 24 Dec) */ await tipGone(); },
+  playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850, true); await tap(/Open Now Playing/); /* (by its name: at another size the bar stands at another height, and it was looked for between 1930 and 2130, 24 Dec) */
+    // (tapped while the bar still slid in, nothing opened and the walk went on over the list of songs: the bar still there means it did not open, 24 Dec)
+    for (let i = 0; i < 3; i++) { const bar = (dump() || []).find((x) => /Open Now Playing/.test(label(x))); if (!bar) break; tapNode(bar); await sleep(2500); if (i === 2) fail('Now Playing, opened from its bar'); }
+    await tipGone(); },
   // a short message (3s5), pictured while it is on: the chip after "Add to queue", the bar after a long press on its play button ("Volume at max")
   'says-chip': async () => { await go.playing(); await tap(/^More options$/); await saying(/^Add to queue$/, (n) => tapNode(n)); },
   'says-bar': async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await saying(/^(Pause|Play)$/, hold); },

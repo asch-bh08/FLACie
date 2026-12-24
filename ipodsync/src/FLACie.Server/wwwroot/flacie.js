@@ -391,14 +391,16 @@ window.flacie = (() => {
   };
   audio.addEventListener("stalled", () => liveClear());
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
+  let liveOff = false;   // the station is paused, or was put back paused (a browser pauses one whose stream ended too: that is not it)
   const liveReconnect = (why) => {
     const src = audio.src;
-    if (!isLive(src) || liveTimer) return;
+    if (!isLive(src) || liveTimer || (liveOff && why !== "resume")) return;   // paused by a person: nothing starts it again but Play (4j6)
     const wait = why === "resume" ? 0 : why === "dead" ? (liveTries++ ? 250 : 0) : ((n) => [0, 500, 1000][n] ?? (n < 29 ? 1500 : 3000))(liveTries++);
     root.classList.add("live-reconnecting");
     const go = () => {
       liveTimer = 0;
       if (audio.src !== src) return;
+      if (liveOff) { root.classList.remove("live-reconnecting"); return; }
       liveComing(); livePlayed = false; liveHoldOff(); liveCame = 0;
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
       // Play after a pause joins it live; a dropped line goes on from where the sound stopped
@@ -414,8 +416,9 @@ window.flacie = (() => {
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
   audio.addEventListener("playing", () => { if (!liveHolding) liveTries = 0; livePlayed = true; liveJoined = isLive(audio.src); clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
-  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveHoldOff(); livePausedAt = performance.now(); } });
+  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveOff = !audio.ended; liveHoldOff(); livePausedAt = performance.now(); } });
   audio.addEventListener("play", () => {
+    liveOff = false;
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
   });
   audio.addEventListener("waiting", () => {
@@ -438,6 +441,10 @@ window.flacie = (() => {
   // the same way every time, so after three tries it is skipped instead of retried forever.
   // Jellyfin not answering a song at all (the server gives it 15 s, then answers 504) is told apart: the player says "Couldn't reach Jellyfin", tries the
   // song once more, then skips it like any failed song; a second song in a row that Jellyfin does not answer stops the music instead of running down the queue.
+  // [brokeAt]: the second a paused song's line broke at. askAgain: a song in error is asked for again when Play is pressed, from there (an element in error
+  // does not load again by itself)
+  let brokeAt = 0;
+  const askAgain = () => { if (!audio.error || !audio.src) return; const at = audio.currentTime || brokeAt; brokeAt = 0; jfTries = 0; audio.src = audio.src; if (at > 0 && !isLive(audio.src)) { selfSeek = true; audio.currentTime = at; } };
   let failures = 0, failedSrc = "", jfTries = 0, jfSrc = "", jfSkips = 0;
   // __flaciePlayingAt: when sound last started, for the song-start timing test (1z-song-start)
   audio.addEventListener("playing", () => { failures = 0; jfTries = 0; jfSkips = 0; window.__flaciePlayingAt = performance.now(); });
@@ -468,9 +475,12 @@ window.flacie = (() => {
     if (!audio.src) return;
     if (isLive(audio.src)) { liveReconnect("error"); return; }
     const at = audio.currentTime, src = audio.src;
+    // paused (or put back paused after a restart): it stays so, not tried again and not skipped. Play asks for it again, from this second (askAgain; 4j6)
+    if (audio.paused) { brokeAt = at || brokeAt; return; }
     // (asked even for a song that had started: its first bytes may have come from the kept start, the rest refused)
     const why = await failedWhy(src);
     if (audio.src !== src) return;
+    if (audio.paused) { brokeAt = at || brokeAt; return; }   // paused while the server was asked
     // Jellyfin dropped this sign-in (a token removed on its side): every song would fail and be skipped one by one (owner, 30 Nov). Stop, and go to
     // the sign-in page saying why; it comes back to this page afterwards
     if (why === "signin") {
@@ -491,9 +501,11 @@ window.flacie = (() => {
     // its kept start played and then Jellyfin did not answer for the rest: said at once, not after four silent tries (22 Dec)
     if (why === "jellyfin" && failures === 1) send("OnStreamProblem", "jellyfin", "retry");
     // (a song that never started says so as it is skipped: owner, 25 Nov, "…")
+    // (nothing to skip to while FLACie itself is away: the song waits, paused, for Play; 4j6)
+    if (failures > 3 && lineDown()) { failures = 0; brokeAt = at; audio.pause(); return; }
     if (failures > 3) { failures = 0; send("OnStreamProblem", "play", "skip"); return; }
     // the first try again is quick (a passing hiccup should cost a moment, not 1.5 s of silence at the start of a song), then 1.5 s apart
-    setTimeout(() => { if (audio.src !== src) return; audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
+    setTimeout(() => { if (audio.src !== src) return; if (audio.paused) { brokeAt = at || brokeAt; return; } audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
     navigator.mediaSession.setActionHandler("play", () => { if (!(stopNext && holdNext())) window.flacie.play(); });
@@ -1694,6 +1706,7 @@ window.flacie = (() => {
       const open = () => {
         pendingLoad = 0;
         livePlayed = false; liveHoldOff(); livePos = 0; liveCame = 0; liveJoined = false; clearTimeout(liveTimer); liveTimer = 0; liveTries = 0;
+        liveOff = !pendingPlay; brokeAt = 0;
         audio.src = url;
         liveConnectAt = isLive(url) ? performance.now() : 0;
         autoplay = pendingPlay;
@@ -1800,10 +1813,10 @@ window.flacie = (() => {
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
     toggle() {
       if (pendingSet(!pendingPlay) || holdNext()) return;
-      if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause();
+      if (audio.paused) askAgain(); audio.paused ? audio.play().catch(() => {}) : audio.pause();
     },
     play() { if (pendingSet(true)) return; const held = stopNext && inGap(); endedAt = 0; stopNext = false; if (held) { send("OnState", false); return; }   // (repeat one starts the same song again this way)
-      if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
+      askAgain(); audio.play().catch(() => send("OnState", false)); },
     // [words]: for each line [start, end, start, end ...] of its words in ms, or null; none at all for a song timed by the line
     setLyrics(times, words) {
       // when a line's turn comes. A line is lit a hair early: the eye needs it before it is sung. Timed by the word, the page glides up in the
@@ -2283,7 +2296,8 @@ window.flacie = (() => {
       if (navigator.share) { try { await navigator.share({ title, url }); return "shared"; } catch (e) { if (e && e.name === "AbortError") return "cancelled"; } }
       try { await navigator.clipboard.writeText(url); return "copied"; } catch { return ""; }
     },
-    // the reload after the server comes back: a song that was playing (on what the browser had buffered) plays on from the second it reached
+    // the reload after the server comes back: the song is there again at the second it had reached, paused (4j6, 24 Dec: it began to play by itself).
+    // [playing]: only for a page put back while the server was there all along (autoRecover), whose music never stopped
     recoverReload(playing, at) {
       try { sessionStorage.setItem("flacie.recover", JSON.stringify({ playing: !!playing, t: +at || 0 })); } catch { }
       location.reload();
@@ -2296,8 +2310,9 @@ window.flacie = (() => {
     // wait for the server to answer again and reload, instead of leaving a stuck "Can't reach FLACie" toast
     autoRecover() {
       let polling = false;
-      const poll = async () => {
-        try { const r = await fetch("/healthz", { cache: "no-store" }); if (r.ok) { window.flacie.recoverReload(!audio.paused, audio.currentTime); return; } } catch { }
+      // [still]: the server has answered all the time, so this is no restart: the music goes on. After a restart it never does (4j6)
+      const poll = async (still) => {
+        try { const r = await fetch("/healthz", { cache: "no-store" }); if (r.ok) { window.flacie.recoverReload(still === true && !audio.paused, audio.currentTime); return; } } catch { }
         // every 2 to 3.5 s, at random, so the tabs and phones that lost the server together do not all knock in the same instant when it comes back
         setTimeout(poll, 2000 + Math.random() * 1500);
       };
@@ -2319,7 +2334,7 @@ window.flacie = (() => {
         let times = []; try { times = JSON.parse(sessionStorage.getItem("flacie.died") || "[]").filter(t => Date.now() - t < 120000); } catch { }
         if (times.length >= 3) return;
         try { sessionStorage.setItem("flacie.died", JSON.stringify([...times, Date.now()])); } catch { }
-        polling = true; poll();
+        polling = true; poll(true);
       }).observe(dead, { attributes: true, attributeFilter: ["style"] });
     },
     // iPod mode: fit the device to the window, focus it for the keys, and run the wheel: a drag around the ring becomes degrees (sent a few times a second; the page turns them into

@@ -336,7 +336,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         string? json;
         try { json = await js.InvokeAsync<string?>("flacie.unstash", stashKey); } catch (Exception) { return; }
         if (string.IsNullOrEmpty(json)) return;
-        // the page reloaded itself after a server restart (flacie.recoverReload): what was playing plays on, from where the browser had got to
+        // the page reloaded itself (flacie.recoverReload): the song is back at the second the browser had got to. Paused after a server restart (4j6); only a
+        // page that broke while the server was there plays on
         string? recover = null;
         try { recover = await js.InvokeAsync<string?>("flacie.takeRecover"); } catch (Exception) { }
         for (var i = 0; i < 180 && s.Library.Songs.Count == 0; i++) await Task.Delay(500);

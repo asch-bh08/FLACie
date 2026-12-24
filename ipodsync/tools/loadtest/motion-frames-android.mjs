@@ -1,5 +1,5 @@
 // Is the phone's motion as smooth and as quick as before (3f7, 3f5, 3f3, 3e8)? Two or more builds in turn on one emulator, the same steps for each:
-// a song's menu and the account opened, the Songs list flung, the bar carried, all with a song playing. Numbers from Android's own frame clock
+// a song's menu and the account opened, the Songs list flung, the bar carried, the chip pulled, all with a song playing. Numbers from Android's own frame clock
 // (gfxinfo framestats), so what adb takes does not count. GitHub's emulators draw in software: only a PC's say anything about lag.
 //   set MF_APKS=old.apk,new.apk (and MF_ROUNDS), then heavy.ps1 ... run-android.ps1 -Motion -Apk <old.apk> -Driver motion-frames-android.mjs
 import { spawn } from 'node:child_process';
@@ -68,6 +68,13 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of (r % 2 ? [...APKS].reverse() 
   const bar = seen(/\. Open Now Playing$/); if (!bar) throw new Error('no bar'); const x = 330, y = bar.cy;
   for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${x} ${y} ${x + 60} ${y - 330} 1100`); const f = frames(); if (i > 0) keep(name, 'bar carried', f); await sleep(900); }
   if (!seen(/\. Open Now Playing$/)) throw new Error('the bar did not come home');
+  // and the chip at the top: the bar put away, the chip pulled down slowly less than a third of the way (it goes back up), eight times; then far down, and it is the bar again
+  sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1800);
+  const chip = seen(/Hold for the song menu/, 0, 500); if (!chip) throw new Error('no chip');
+  for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 60} ${chip.cy + 330} 1100`); const f = frames(); if (i > 0) keep(name, 'chip pulled', f); await sleep(900); }
+  if (!seen(/Hold for the song menu/, 0, 500)) throw new Error('the chip did not go back up');
+  sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 200} ${chip.cy + 1300} 700`); await sleep(1800);
+  if (!seen(/\. Open Now Playing$/)) throw new Error('the chip pulled far down is not the bar');
   for (let i = 0; i <= 8; i++) { reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 1600 540 700 120`); const f = frames(); if (i > 0) keep(name, 'Songs flung', f); await sleep(300); }
   await nav('Home'); await sleep(2500);
   await openEach(name, 'account', () => seen(/^Account(:|$)/), (u) => has(u, 'Sign out'));

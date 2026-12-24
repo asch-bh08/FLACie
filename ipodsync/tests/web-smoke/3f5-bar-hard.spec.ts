@@ -87,3 +87,46 @@ test('halfway it already says the song, and the next one when that begins meanwh
   await page.mouse.move(x + 14, y - 116, { steps: 2 }); await expect(ghost.locator('b')).toContainText('The next one');
   await page.mouse.move(x, y - 8, { steps: 4 }); await page.mouse.up(); await expect(ghost).toHaveCount(0);
 });
+
+/** The bar put away, and the chip under the pointer. */
+async function chipHeld(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await playing(page);
+  const b = (await page.locator('.player .bar-text').boundingBox())!, x = b.x + 30, y = b.y + b.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 40, { steps: 4 }); await page.mouse.move(x, y - 300, { steps: 8 }); await page.mouse.up();
+  await expect(page.locator('.top-chip')).toBeVisible(); await expect(page.locator('.bar-ghost')).toHaveCount(0); await page.waitForTimeout(500);
+  const c = (await page.locator('.top-chip').boundingBox())!, at = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+  await page.mouse.move(at.x, at.y); await page.mouse.down();
+  return at;
+}
+
+test('the chip is as even under the pointer as the bar, and Escape sends it back up', async ({ page }) => {
+  test.setTimeout(90_000);
+  const at = await chipHeld(page);
+  await page.evaluate(() => {
+    const w = window as any; w.carry = { off: [], cost: [], on: true }; let x = 0, y = 0;
+    addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY; w.t0 = performance.now(); }, { capture: true });
+    addEventListener('pointermove', () => { w.carry.cost.push(performance.now() - w.t0); });
+    const look = () => { const g = document.querySelector('.chip-drag'); if (g) { const r = g.getBoundingClientRect(); w.carry.off.push(Math.max(0, r.left - x, x - r.right, r.top - y, y - r.bottom)); } if (w.carry.on) requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  for (const [px, py] of [[at.x, at.y + 60], [100, 300], [300, 420], [60, 600], [200, 500]]) await page.mouse.move(px, py, { steps: 14 });
+  await page.screenshot({ path: 'test-results/shots/3f5-chip-pulled.png' });
+  const seen = await page.evaluate(() => { const c = (window as any).carry; c.on = false; c.cost.sort((a: number, b: number) => a - b); return { frames: c.off.length, off: Math.max(...c.off), mid: c.cost[c.cost.length >> 1] }; });
+  console.log(`[3f5] chip: ${JSON.stringify(seen)}`);
+  expect(seen.frames).toBeGreaterThan(10);
+  expect(seen.off, 'pixels between the pointer and the pulled chip, in the worst frame').toBeLessThanOrEqual(1);
+  expect(seen.mid, 'ms of work for a move').toBeLessThan(4);
+  // far enough to land, but Escape: it is the chip again, and letting go opens nothing
+  await page.keyboard.press('Escape'); await page.mouse.up(); await expect(page.locator('.chip-drag')).toHaveCount(0);
+  await expect(page.locator('.top-chip')).toBeVisible(); await expect(page.locator('.player')).toHaveClass(/docked/); await expect(page.locator('.np')).toHaveCount(0);
+});
+
+test('the chip flung down is the bar again; pulled as far and held still it goes back up', async ({ page }) => {
+  test.setTimeout(90_000);
+  const at = await chipHeld(page);
+  await page.mouse.move(at.x, at.y + 150, { steps: 6 }); await page.waitForTimeout(250); await page.mouse.up();
+  await expect(page.locator('.chip-drag')).toHaveCount(0); await expect(page.locator('.player')).toHaveClass(/docked/); await page.waitForTimeout(500);
+  await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x, at.y + 150, { steps: 3 }); await page.mouse.up();
+  await expect(page.locator('.player')).not.toHaveClass(/docked/); await expect(page.locator('.top-chip')).toHaveCount(0); await expect(page.locator('.np')).toHaveCount(0);
+});

@@ -331,11 +331,13 @@
     // from there it came in from one side: owner, 15 Dec, 1k5 "…")
     Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(p * .8) });
   };
-  const dragEnd = () => {
-    const me = drag; drag = null; if (!me?.live) return;
+  // flung down it lands too, as on the phone (LivelyRules.chipLands): only the last tenth of a second counts, so held still and let go is no throw
+  const flung = (d, at) => { const l = d.pts.filter(p => at - p[0] <= 100); return l.length > 1 && (l.at(-1)[1] - l[0][1]) / Math.max(1, l.at(-1)[0] - l[0][0]) > 1.4; };
+  const dragEnd = e => {
+    const me = drag; if (me && e.pointerId !== me.id) return; drag = null; if (!me?.live) return;
     const eat = c => { c.stopPropagation(); c.preventDefault(); };
     addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
-    const { ghost, bar, chip } = me, down = me.p > 1 / 3, ms = on() ? 380 : 0, b = me.foot, r = me.r;
+    const { ghost, bar, chip } = me, down = e.type === "pointerup" && (me.p > 1 / 3 || (me.p > .06 && flung(me, e.timeStamp))), ms = on() ? 380 : 0, b = me.foot, r = me.r;
     const there = down ? `translate(${b.x - r.left - r.width / 2}px, ${b.y - r.top - r.height / 2}px) scale(2.4, 1.6)` : "none";
     ghost.animate([{ transform: ghost.style.transform, opacity: 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
     Object.assign(bar.style, { transition: ms ? `scale ${ms}ms ${down ? spring : ease}, translate ${ms}ms ${ease}, opacity ${ms}ms` : "none", scale: down ? "1" : ".1", translate: down ? "0 0" : "0 48px", opacity: down ? "1" : "0" });
@@ -347,7 +349,7 @@
   };
   addEventListener("pointerdown", e => {
     const chip = e.button === 0 && e.target.closest?.(".top-chip"); if (!chip || drag) return;
-    drag = { chip, x: e.clientX, y: e.clientY, id: e.pointerId, p: 0, live: false };
+    drag = { chip, x: e.clientX, y: e.clientY, id: e.pointerId, p: 0, live: false, pts: [] };
   });
   addEventListener("pointermove", e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -361,9 +363,16 @@
       document.body.append(ghost); chip.style.visibility = "hidden";
       Object.assign(drag, { live: true, r, ghost, bar, way: (foot - r.top) * .9, foot: { x: innerWidth / 2, y: foot } });
     }
-    dragPlace(dx, dy);
+    dragPlace(dx, dy); drag.pts.push([e.timeStamp, dy]); if (drag.pts.length > 30) drag.pts.shift();
   });
   addEventListener("pointerup", dragEnd); addEventListener("pointercancel", dragEnd);
+  // Escape while it is pulled: back up it goes, and letting go afterwards presses nothing (the carried bar does the same, 3f5)
+  addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !drag?.live) return;
+    e.preventDefault(); e.stopPropagation(); dragEnd({ type: "pointercancel", pointerId: drag.id });
+    const eat = c => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener("pointerup", () => { addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60); }, { capture: true, once: true });
+  }, true);
   addEventListener("dragstart", e => { if (e.target.closest?.(".top-chip")) e.preventDefault(); });
 
   M.npClosing = () => {

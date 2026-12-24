@@ -23,23 +23,21 @@ public sealed class UpgradeBudget
     public sealed class Day { public string Date { get; set; } = ""; public int Looked { get; set; } public int Swapped { get; set; } public long Bytes { get; set; } }
     sealed class Saved { public int PerDay { get; set; } = DefaultPerDay; public bool NightOnly { get; set; } = true; public List<Day> Days { get; set; } = []; }
 
-    readonly string file; readonly Func<DateTime> clock; readonly object gate = new();
-    readonly Saved saved;
+    readonly FLACie.Core.KeptFile<Saved> kept; readonly Func<DateTime> clock; readonly object gate = new();
+    Saved saved;
     readonly HashSet<(string User, string Song)> taken = []; string takenOn = "";
 
     /// <param name="clock">The server's local time (night and "today" are the server's own).</param>
     public UpgradeBudget(DataPaths paths, Func<DateTime>? clock = null)
     {
-        file = Path.Combine(paths.Root, FileName); this.clock = clock ?? (() => DateTime.Now);
-        Saved? s = null;
-        try { if (File.Exists(file)) s = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file)); } catch (Exception) { }
-        saved = s ?? new Saved(); saved.Days ??= [];
+        kept = new(Path.Combine(paths.Root, FileName), new JsonSerializerOptions { WriteIndented = true }); this.clock = clock ?? (() => DateTime.Now);
+        saved = kept.Load() ?? new Saved(); saved.Days ??= [];
         saved.PerDay = Math.Clamp(saved.PerDay, 0, Choices[^1]);
     }
 
     public int PerDay { get { lock (gate) return saved.PerDay; } }
     public bool NightOnly { get { lock (gate) return saved.NightOnly; } }
-    public void Set(int perDay, bool nightOnly) { lock (gate) { saved.PerDay = Math.Clamp(perDay, 0, Choices[^1]); saved.NightOnly = nightOnly; Save(); } }
+    public void Set(int perDay, bool nightOnly) { lock (gate) { saved = kept.Late() ?? saved; saved.PerDay = Math.Clamp(perDay, 0, Choices[^1]); saved.NightOnly = nightOnly; Save(); } }
 
     /// <summary>Night: midnight to seven.</summary>
     public static bool IsNight(DateTime local) => local.Hour < 7;
@@ -57,6 +55,7 @@ public sealed class UpgradeBudget
     {
         lock (gate)
         {
+            saved = kept.Late() ?? saved;
             if (Waiting() is not null) return false;
             if (takenOn != Key(clock())) { taken.Clear(); takenOn = Key(clock()); }
             if (!taken.Add((user, song))) return true;
@@ -99,14 +98,5 @@ public sealed class UpgradeBudget
         return day;
     }
 
-    void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(saved, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(file + ".tmp", file, true);
-        }
-        catch (Exception) { }
-    }
+    void Save() => kept.Save(() => saved);
 }

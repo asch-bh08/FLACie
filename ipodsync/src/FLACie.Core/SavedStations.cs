@@ -13,8 +13,7 @@ public sealed class SavedStations(string dir)
     {
         lock (gate)
         {
-            try { return System.IO.File.Exists(File(account)) ? JsonSerializer.Deserialize<List<LiveRadio.Station>>(System.IO.File.ReadAllText(File(account))) ?? [] : []; }
-            catch (Exception e) when (e is JsonException or IOException) { return []; }
+            return SafeFile.Load<List<LiveRadio.Station>>(File(account)).Value ?? [];
         }
     }
 
@@ -28,7 +27,7 @@ public sealed class SavedStations(string dir)
             var list = (SafeFile.ReadToChange<List<LiveRadio.Station>>(File(account)) ?? []).Where(s => s.Id != st.Id).ToList();
             if (on) list.Insert(0, st);
             Directory.CreateDirectory(dir);
-            SafeFile.Write(File(account), JsonSerializer.Serialize(list));
+            SafeFile.WriteKept(File(account), JsonSerializer.Serialize(list));
         }
     }
 }

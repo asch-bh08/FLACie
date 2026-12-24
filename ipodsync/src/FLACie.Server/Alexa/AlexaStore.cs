@@ -44,7 +44,7 @@ public sealed record PairingCode(string Code, string Name, JellyfinAccount Accou
 public sealed class AlexaStore
 {
     public static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(10);
-    readonly string file; readonly IDataProtector protector; readonly object gate = new();
+    readonly KeptFile<State> kept; readonly IDataProtector protector; readonly object gate = new();
     readonly Dictionary<string, PairingCode> codes = [];
     readonly Dictionary<string, (int Count, DateTime At)> failures = [];
     static readonly TimeSpan LockLife = TimeSpan.FromMinutes(10);
@@ -54,34 +54,23 @@ public sealed class AlexaStore
 
     public AlexaStore(DataPaths paths, IDataProtectionProvider dp, IConfiguration conf, Func<DateTime>? clock = null)
     {
-        file = Path.Combine(paths.Root, "alexa.json"); protector = dp.CreateProtector("FLACie.Alexa"); this.clock = clock ?? (() => DateTime.UtcNow);
+        kept = new(Path.Combine(paths.Root, "alexa.json")); protector = dp.CreateProtector("FLACie.Alexa"); this.clock = clock ?? (() => DateTime.UtcNow);
         // a server that never set Alexa up starts with Alexa's downloads off; one whose alexa.json was written before the switch existed had them on, and keeps them
-        if (!File.Exists(file)) cfg.Downloads = false;
-        try
-        {
-            if (File.Exists(file) && JsonSerializer.Deserialize<State>(File.ReadAllText(file)) is { } s) { cfg = s.Config ?? new(); links = s.Links ?? []; }
-        }
-        catch (Exception) { try { File.Copy(file, file + ".unreadable-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), true); } catch (Exception) { } }   // keep what could not be read: the next save would overwrite it
+        if (kept.Load() is { } s) { cfg = s.Config ?? new(); links = s.Links ?? []; }
+        else if (kept.State == KeptState.New) cfg.Downloads = false;
         if (cfg.SkillIds.Length == 0 && conf["FLACIE_ALEXA_SKILL_IDS"] is { Length: > 0 } ids) cfg.SkillIds = ids;
     }
 
     sealed class State { public AlexaConfig? Config { get; set; } public List<AlexaLink>? Links { get; set; } }
 
     public AlexaConfig Config { get { lock (gate) return new() { Enabled = cfg.Enabled, Downloads = cfg.Downloads, SkillIds = cfg.SkillIds }; } }
-    public void Update(Action<AlexaConfig> change) { lock (gate) { change(cfg); Save(); } }
+    public void Update(Action<AlexaConfig> change) { lock (gate) { if (kept.Late() is { } s) Take(s); change(cfg); Save(); } }
     /// <summary>The links without their secrets, for the Settings page.</summary>
     public IReadOnlyList<AlexaLink> Links { get { lock (gate) return links.Select(l => new AlexaLink { Id = l.Id, Name = l.Name, Owner = l.Owner, LinkedAt = l.LinkedAt, LastSeen = l.LastSeen, CanNotify = l.CanNotify, Locale = l.Locale }).ToList(); } }
 
-    void Save()
-    {
-        try
-        {
-            var tmp = file + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new State { Config = cfg, Links = links }));
-            File.Move(tmp, file, true);
-        }
-        catch (Exception) { }
-    }
+    // a file that could not be read at the start is taken in before the first change: its links are people's, and its settings count over the ones nobody set
+    void Take(State s) { cfg = s.Config ?? cfg; foreach (var l in s.Links ?? []) if (links.All(x => x.Id != l.Id)) links.Add(l); }
+    void Save() => kept.Save(() => new State { Config = cfg, Links = links }, adopt: Take);
 
     public static string OwnerOf(JellyfinAccount a) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("flacie-owner|" + a.Server + "|" + a.UserId)))[..16];
 

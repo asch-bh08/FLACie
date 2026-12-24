@@ -136,13 +136,15 @@ public sealed class AlexaQueues(DataPaths paths)
     readonly object gate = new();
     string Dir => Path.Combine(paths.Root, "alexa-queues");
 
+    readonly Dictionary<string, KeptFile<AlexaQueue>> files = [];
+    KeptFile<AlexaQueue> Kept(string linkId) { lock (files) return files.TryGetValue(linkId, out var k) ? k : files[linkId] = new(Path.Combine(Dir, linkId + ".json")); }
+
     public AlexaQueue For(string linkId)
     {
         lock (gate)
         {
             if (queues.TryGetValue(linkId, out var q)) return q;
-            q = new();
-            try { var f = Path.Combine(Dir, linkId + ".json"); if (File.Exists(f)) q = JsonSerializer.Deserialize<AlexaQueue>(File.ReadAllText(f)) ?? new(); } catch (Exception) { }
+            q = Kept(linkId).Load() ?? new();
             return queues[linkId] = q;
         }
     }
@@ -150,18 +152,12 @@ public sealed class AlexaQueues(DataPaths paths)
     public void Save(string linkId)
     {
         AlexaQueue q; lock (gate) { if (!queues.TryGetValue(linkId, out q!)) return; }
-        try
-        {
-            Directory.CreateDirectory(Dir);
-            string json; lock (q) json = JsonSerializer.Serialize(q);
-            var f = Path.Combine(Dir, linkId + ".json"); File.WriteAllText(f + ".tmp", json); File.Move(f + ".tmp", f, true);
-        }
-        catch (Exception) { }
+        Kept(linkId).Save(() => q, q);
     }
 
     public void Forget(string linkId)
     {
         lock (gate) queues.Remove(linkId);
-        try { File.Delete(Path.Combine(Dir, linkId + ".json")); } catch (Exception) { }
+        try { Kept(linkId).Delete(); } catch (Exception) { }
     }
 }

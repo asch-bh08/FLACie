@@ -269,14 +269,12 @@ public sealed record MbChoice(string Mbid, string Title, string Artist, string A
 public sealed class MbOverlay(string file)
 {
     readonly object lk = new();
+    readonly KeptFile<Dictionary<string, MbChoice>> kept = new(file);
     Dictionary<string, MbChoice>? map;
 
     Dictionary<string, MbChoice> Load()
     {
-        if (map is not null) return map;
-        try { map = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, MbChoice>>(File.ReadAllText(file)) ?? [] : []; }
-        catch (Exception) { map = []; }
-        return map;
+        return map ??= kept.Load() ?? [];
     }
 
     public static string KeyOf(Track t) => t.JellyfinId is { Length: > 0 } id ? id : SpeedPolicy.KeyOf(t.Path);
@@ -291,13 +289,5 @@ public sealed class MbOverlay(string file)
 
     public void Clear(Track t) { lock (lk) { if (Load().Remove(KeyOf(t))) Save(); } }
 
-    void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            var tmp = file + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(map)); File.Move(tmp, file, true);
-        }
-        catch (Exception) { }
-    }
+    void Save() => kept.Save(() => map!, adopt: d => { foreach (var (k, v) in d) map!.TryAdd(k, v); });
 }

@@ -28,7 +28,7 @@ public sealed class NotifyConfig
 /// <summary>Sends notifications to an ntfy server (https://ntfy.sh/ or your own). Nothing is sent unless an admin has set it up and turned it on.</summary>
 public sealed class Notifier
 {
-    readonly string file; readonly IHttpClientFactory hf; readonly IDataProtector protector; readonly ILogger<Notifier> log; readonly ActivityLog activity;
+    readonly KeptFile<NotifyConfig> kept; readonly IHttpClientFactory hf; readonly IDataProtector protector; readonly ILogger<Notifier> log; readonly ActivityLog activity;
     readonly object gate = new();
     NotifyConfig cfg = new();
     public string LastResult { get; private set; } = "";
@@ -36,8 +36,8 @@ public sealed class Notifier
 
     public Notifier(DataPaths paths, IHttpClientFactory hf, IDataProtectionProvider dp, IConfiguration conf, ILogger<Notifier> log, ActivityLog activity)
     {
-        file = Path.Combine(paths.Root, "notify.json"); this.hf = hf; protector = dp.CreateProtector("FLACie.Notify"); this.log = log; this.activity = activity;
-        try { if (File.Exists(file)) cfg = JsonSerializer.Deserialize<NotifyConfig>(File.ReadAllText(file)) ?? new(); } catch (Exception) { }
+        kept = new(Path.Combine(paths.Root, "notify.json")); this.hf = hf; protector = dp.CreateProtector("FLACie.Notify"); this.log = log; this.activity = activity;
+        cfg = kept.Load() ?? new();
         // first start: take the address from the environment, so a Docker setup can hand it over
         if (cfg.Url.Length == 0 && conf["FLACIE_NTFY_URL"] is { Length: > 0 } u)
         {
@@ -60,10 +60,11 @@ public sealed class Notifier
     {
         lock (gate)
         {
+            if (kept.Late() is { } late) cfg = late;   // the token above all
             var token = newToken is null ? cfg.Token : newToken.Length == 0 ? "" : Protect(newToken.Trim());
             cfg = JsonSerializer.Deserialize<NotifyConfig>(JsonSerializer.Serialize(c))!;
             cfg.Url = cfg.Url.Trim().TrimEnd('/'); cfg.Topic = cfg.Topic.Trim().Trim('/'); cfg.Token = token;
-            try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); SafeFile.Write(file, JsonSerializer.Serialize(cfg)); } catch (Exception e) { log.LogWarning(e, "Saving notification settings failed"); }
+            if (!kept.Save(() => cfg)) log.LogWarning("Saving notification settings failed");
         }
     }
 

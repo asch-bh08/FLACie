@@ -1,0 +1,69 @@
+{
+ "id": "radio-page-2",
+ "item": "4i4",
+ "title": "Radio, brought to the front",
+ "question": "Which one makes Radio feel like a main part of the app? They all work: tap, drag, swipe. The same on the phone and the web.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Radio tab",
+   "what": "Radio is a main tab. On the phone it takes the place of Settings, which moves to your picture at the top.",
+   "mockup": "docs/mockups/radio-page-2/a.html"
+  },
+  {
+   "key": "B",
+   "name": "On air strip",
+   "what": "A slim strip on top of Home says what is on air now. One tap plays it.",
+   "mockup": "docs/mockups/radio-page-2/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Tuner",
+   "what": "Drag or flick the dial and the station in the middle plays. Also small on Home and in the player.",
+   "mockup": "docs/mockups/radio-page-2/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Radio buttons",
+   "what": "Eight big buttons like a car radio. Hold one to put the station playing on it.",
+   "mockup": "docs/mockups/radio-page-2/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Old hi-fi",
+   "what": "A silver receiver: turn the knob, the needle moves along the stations.",
+   "mockup": "docs/mockups/radio-page-2/e.html"
+  },
+  {
+   "key": "F",
+   "name": "Flick through",
+   "what": "One station fills the page. Swipe up for the next one and it plays.",
+   "mockup": "docs/mockups/radio-page-2/f.html"
+  },
+  {
+   "key": "G",
+   "name": "Music or Radio",
+   "what": "A switch on top of Home turns the whole page from your music to radio.",
+   "mockup": "docs/mockups/radio-page-2/g.html"
+  },
+  {
+   "key": "H",
+   "name": "Home dial",
+   "what": "Radio joins Playlists and Quick picks on the dial you already have.",
+   "mockup": "docs/mockups/radio-page-2/h.html"
+  },
+  {
+   "key": "I",
+   "name": "One big button",
+   "what": "Press play and a station starts. Or say what you fancy: dance, calm, news.",
+   "mockup": "docs/mockups/radio-page-2/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Strip and tuner",
+   "what": "The strip on Home and the tuner on Radio and in the player: found at once, with its own character.",
+   "mockup": "docs/mockups/radio-page-2/j.html"
+  }
+ ],
+ "recommend": "J"
+}

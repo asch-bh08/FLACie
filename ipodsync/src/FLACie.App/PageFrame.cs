@@ -16,6 +16,8 @@ public sealed class PageFrame
     public RenderFragment? Actions { get; private set; }
     /// <summary>The page has a hero with its own heading (an album, an artist, a playlist): the top bar's title is then plain text, so the page has one heading.</summary>
     public bool Hero { get; private set; }
+    /// <summary>The window is wider than a phone's (761 px and up), as far as is known: not known is wide.</summary>
+    public bool Wide { get; set; } = true;
     public event Action? Changed;
 
     public void Set(PageType type, string? title, RenderFragment? actions, bool hero = false)

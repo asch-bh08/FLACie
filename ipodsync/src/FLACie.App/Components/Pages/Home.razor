@@ -8,6 +8,7 @@
 @inject IDownloads Downloads
 @inject IConfiguration Conf
 @inject Toasts Toast
+@inject PageFrame Window
 <Frame Title="@(AllId is { Length: > 0 } ? SeeAllTitle() : null)" />
 <PageTitle>@(AllId is { Length: > 0 } ? SeeAllTitle() + " · " : "")@(HomeQ is { Length: > 0 } ? HomeQ.Trim() + " · " : "")FLACie</PageTitle>
 @* typing in the top bar's box on Home turns Home into the search results, still on Home (owner, 3 Dec: "…");
@@ -246,7 +247,7 @@ else
         if (next == HomeQ) return;
         _ = InvokeAsync(async () => { await Task.Yield(); HomeQ = QueryOf(Nav.Uri); StateHasChanged(); });
     }
-    public override void Dispose() { Nav.LocationChanged -= HomeLocation; base.Dispose(); }
+    public override void Dispose() { Nav.LocationChanged -= HomeLocation; widthRef?.Dispose(); base.Dispose(); }
     static readonly HashSet<string> TopShelves = ["quick-picks", "frequently-played"];
 
     // ---- See all (owner, 20 Dec, 3f8): a Home shelf as a page of its own, every card in a grid, with the shelf's name and Play all ----
@@ -539,7 +540,7 @@ else
         return restSongs = kin.Count >= FullColumn - 2 ? kin : [.. kin, .. Lib.Songs.Where(t => !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn - kin.Count)];
     }
     RenderFragment Rest(string key, Track? like, IReadOnlyList<Track> has) => @<text>
-        @if (RestOf(key, like, has) is { Count: > 0 } rest) { <div class="htri-rest"><h3 class="htri-list-head">@restHead</h3><TrackList Tracks="@rest" PlayContext="@restHead" ThumbSize="40" /></div> }
+        @if (Window.Wide && RestOf(key, like, has) is { Count: > 0 } rest) { <div class="htri-rest"><h3 class="htri-list-head">@restHead</h3><TrackList Tracks="@rest" PlayContext="@restHead" ThumbSize="40" /></div> }
     </text>;
 
     // the song in the middle when nothing is picked: the one in the player, or played last
@@ -760,6 +761,7 @@ else
     {
         // the radio row's stations are made ahead, so they open at once and their covers fill in (owner, 13 Dec: "…")
         if (firstRender) try { AppHost.Radio?.Warm(Session, Lib, RadioSeeds()); } catch (Exception) { }
+        if (firstRender) _ = AskWidth();
         try { await Js.InvokeVoidAsync("flacie.homeLevel"); } catch (Exception) { }   // the top block's columns end level (4a1)
         if (!below && shelves.Count > 0) { await Task.Delay(120); below = true; StateHasChanged(); return; }
         if (Session is null) return;
@@ -770,6 +772,15 @@ else
         if (slot != tasteSlot && Lib.Songs.Count > 0) { tasteSlot = slot; _ = LoadTasteAsync(); }
         if (slot != builtSlot || builtSongs != Lib.Songs.Count || builtRev != Session.ProfileRev) { Rebuild(); StateHasChanged(); }
     }
+
+    // the songs that go with a short pick (4f0) show on a wide window only, yet a phone got their fourteen rows too, unseen: a fifth later on Home (24 Dec).
+    // The browser says how wide it is, and when it becomes wide (a phone turned, a window pulled out)
+    DotNetObjectReference<Home>? widthRef;
+    async Task AskWidth()
+    {
+        try { if (await Js.InvokeAsync<bool>("flacie.homeWide", widthRef ??= DotNetObjectReference.Create(this))) await NowWide(); else Window.Wide = false; } catch (Exception) { }
+    }
+    [JSInvokable] public Task NowWide() => InvokeAsync(() => { if (Window.Wide) return; Window.Wide = true; StateHasChanged(); });
 
     void Rebuild()
     {

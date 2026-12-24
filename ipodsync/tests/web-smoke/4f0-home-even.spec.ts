@@ -47,9 +47,14 @@ test('4f0: the songs end level with the picks, however few there are', async ({ 
     if (n > 20) expect((await ends(page)).rest, 'a long list needs no others').toBe(0);
   }
   expect(bad.join('\n')).toBe('');
+  // a phone never shows the songs that go with it, so it is not sent them (24 Dec); turned or pulled wide, they come
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/'); await expect(page.locator('.htri-title')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.htri-rest')).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 }); await expect(page.locator('.htri-rest')).toHaveCount(1, { timeout: 10_000 });
+  await page.goto('/'); await expect(page.locator('.htri-rest')).toHaveCount(1, { timeout: 20_000 });
   // one of them plays as any song does
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator('.htri-dial .odial-item[aria-label*="One"]').first().evaluate((b) => (b as HTMLElement).click()); await expect(page.locator('.htri-title')).toHaveText('One');
+  await page.locator('.htri-tabs button', { hasText: 'Playlists' }).click(); await page.locator('.htri-dial .odial-item[aria-label*="One"]').first().evaluate((b) => (b as HTMLElement).click()); await expect(page.locator('.htri-title')).toHaveText('One');
   await page.locator('.htri-rest .track-main:visible').first().click();
   await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   // the last song of a list: nothing after it

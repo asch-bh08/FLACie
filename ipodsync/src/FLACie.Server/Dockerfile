@@ -1,5 +1,5 @@
 # FLACie Web. Build from ipodsync/src:  docker build -f FLACie.Server/Dockerfile -t flacie-web .
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY FLACie.Core/FLACie.Core.csproj FLACie.Core/
 COPY FLACie.Retro/FLACie.Retro.csproj FLACie.Retro/

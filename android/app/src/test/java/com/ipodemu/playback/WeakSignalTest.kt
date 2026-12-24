@@ -138,4 +138,9 @@ class WeakSignalTest {
         assertEquals(StartWatch.Act.LOCAL, StartWatch.act(loadingMs = StartWatch.LOCAL_WEAK_MS, online = true, freshTried = true, hasNext = true, localAhead = true))
         assertTrue(StartWatch.SKIP_MS > StartWatch.FRESH_MS)
     }
+    @Test fun theStartsOfTheNextSongsComeSmallFirst() {
+        assertEquals(listOf("a" to PrefetchPlan.HEAD_BYTES, "b" to PrefetchPlan.HEAD_BYTES, "a" to 3_000_000L, "b" to 3_000_000L), PrefetchPlan.headSteps(listOf("a", "b"), 3_000_000L))
+        assertEquals("a small start is asked for once", listOf("a" to 500_000L), PrefetchPlan.headSteps(listOf("a"), 500_000L))
+        assertEquals(emptyList<Pair<String, Long>>(), PrefetchPlan.headSteps(emptyList(), 3_000_000L))
+    }
 }

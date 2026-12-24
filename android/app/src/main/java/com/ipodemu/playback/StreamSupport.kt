@@ -135,13 +135,16 @@ class Prefetcher(private val ctx: Context, private val newSource: () -> CacheDat
     @Volatile var lastNote: String = ""; private set
 
     /** Fetches [uris] in order (skipping what is already there), each whole, or only its first [bytes] when given. Replaces any earlier request. */
-    fun fetch(uris: List<Uri>, bytes: Long = C.LENGTH_UNSET.toLong()) {
+    fun fetch(uris: List<Uri>, bytes: Long = C.LENGTH_UNSET.toLong()) { fetchSteps(uris.map { it to bytes }) }
+
+    /** The same, each with its own length. */
+    fun fetchSteps(steps: List<Pair<Uri, Long>>) {
         cancelled = true; writer?.cancel(); job?.cancel(true)
-        if (uris.isEmpty()) return
+        if (steps.isEmpty()) return
         cancelled = false
-        val mine = uris
+        val mine = steps
         job = pool.submit {
-            for (u in mine) {
+            for ((u, bytes) in mine) {
                 if (cancelled || Thread.currentThread().isInterrupted) return@submit
                 try {
                     val w = CacheWriter(newSource(), if (bytes > 0) DataSpec(u, 0, bytes) else DataSpec(u), null, null)

@@ -1106,7 +1106,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onIsLoadingChanged(isLoading: Boolean) { schedulePrefetch() }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 meter.playing(isPlaying, android.os.SystemClock.elapsedRealtime())
-                handler.removeCallbacks(persistTick)
+                handler.removeCallbacks(persistTick); handler.removeCallbacks(headsSoon); if (isPlaying) handler.postDelayed(headsSoon, PrefetchPlan.HEAD_LOOK_MS)
                 if (isPlaying) handler.postDelayed(persistTick, 5_000L) else persistNow()
                 applyFade()
             }
@@ -2658,6 +2658,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * its file (by the server address, songs already downloaded were fetched again over mobile data).
      */
     private var lastPrefetchAsk = ""
+    /** A song that has just started and still comes in: the starts of the next two as soon as it has enough in hand ([persistTick] looks only every five seconds). */
+    private val headsSoon = object : Runnable {
+        override fun run() {
+            if (!exo.isPlaying || !exo.isLoading || dataSaver) return
+            if (PrefetchPlan.heads(dataSaver, exo.isLoading, exo.totalBufferedDuration) > 0) schedulePrefetch() else handler.postDelayed(this, PrefetchPlan.HEAD_LOOK_MS)
+        }
+    }
     private fun schedulePrefetch() {
         // the next song's original whole on a good line (lossless as usual), then 40 minutes banked as small Opus copies made by the server ([AheadPlan]):
         // a dead zone plays from the bank. It was two or three FLACs ahead (150 MB+), and on a weak line nothing at all (the Opus copy wasn't cached)
@@ -2687,7 +2694,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             else PrefetchPlan.targets(ups, heads) { StreamSupport.cacheable(Uri.parse(it)) }
         cachedAhead.addAll(ahead)
         // while the playing song still loads: just the starts of the next two (a skip then plays at once); once it has stopped: the whole songs
-        if (n == 0 && heads > 0) prefetcher.fetch(ahead.map(Uri::parse), upNext(heads).maxOfOrNull { (_, t) -> NextBuffer.headBytes(t.size, t.durationMs) } ?: PrefetchPlan.HEAD_BYTES)
+        if (n == 0 && heads > 0) prefetcher.fetchSteps(PrefetchPlan.headSteps(ahead, upNext(heads).maxOfOrNull { (_, t) -> NextBuffer.headBytes(t.size, t.durationMs) } ?: PrefetchPlan.HEAD_BYTES).map { (u, n) -> Uri.parse(u) to n })
         else prefetcher.fetch(ahead.map(Uri::parse))
     }
 

@@ -94,6 +94,12 @@ object PrefetchPlan {
     /** About 6 s of a lossless song, 30 s of a 320 kbps one: enough to start playing while the rest comes. */
     const val HEAD_BYTES = 768L * 1024
     const val HEAD_AFTER_MS = 15_000L
+    /** How often a song that has just started is looked at until it has that much in hand: it was only every five seconds, so a Next soon after a tap found nothing ready (4i2). */
+    const val HEAD_LOOK_MS = 500L
+
+    /** The starts to fetch, in order: a small one of each song first, enough to play at once, then the rest of [bytes] of each. */
+    fun headSteps(songs: List<String>, bytes: Long): List<Pair<String, Long>> =
+        if (bytes <= HEAD_BYTES) songs.map { it to bytes } else songs.map { it to HEAD_BYTES } + songs.map { it to bytes }
 
     /** The first [n] of the upcoming songs' real addresses that are worth caching (not a downloaded file, not a conversion's one-off pieces). */
     fun targets(upcoming: List<String>, n: Int, cacheable: (String) -> Boolean): List<String> = if (n <= 0) emptyList() else upcoming.filter(cacheable).take(n)

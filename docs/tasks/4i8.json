@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "The cover is never behind a graph",
+   "web": "seen at 1440 and 390: the cover has its own place over the graph; 4d6-viz-cover spec passes",
+   "phone": null
+  },
+  {
+   "name": "Stereo is a full one: it fills its room",
+   "web": "2e9-stereo spec: over 70 % of the width and 80 % of the height, centred, at five sizes",
+   "phone": null
+  },
+  {
+   "name": "Easy to switch when one is open: arrows that stay in one place",
+   "web": "2e9-stereo spec: both arrows 44 px or more and on the same spot over six graphs, at five sizes",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "2e9-stereo spec at 320, 390, 820, 1440 and 1920; the header no longer wraps at 320",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "looked at before and after, 1440 and 390, and 320",
+   "phone": null
+  }
+ ]
+}

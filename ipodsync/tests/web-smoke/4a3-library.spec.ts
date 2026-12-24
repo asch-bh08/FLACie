@@ -5,10 +5,10 @@ import { setupDone } from './setup-done';
 // empty, the first playlist is as high as the two rows of smaller ones beside it; what is not music keeps an icon and words.
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
-async function seed(full: boolean) {
+async function seed(full: boolean, only?: string[]) {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=120`, { headers: AUTH })).json()).Items as any[];
   const song = (i: number) => ({ p: `${MOCK}/Audio/${items[i % items.length].Id}/stream?static=true`, t: items[i % items.length].Name, a: items[i % items.length].Artists?.[0] ?? items[i % items.length].AlbumArtist });
-  let m = Date.now(); const names = ['Late Night Drive', 'Gym Mix', 'Sunday', 'Throwbacks', 'Songs For A Very Long Journey Through The Mountains At Night', 'Kitchen', 'Focus', 'Rain', 'Nothing Yet'];
+  let m = Date.now(); const names = only ?? ['Late Night Drive', 'Gym Mix', 'Sunday', 'Best of Aurora Vale 2', 'Songs For A Very Long Journey Through The Mountains At Night', 'Kitchen', 'Focus', 'Rain', 'Nothing Yet'];
   const playlists = full ? names.map((n, k) => ({ id: `li${k}`, n, m: m -= 1000, jf: null, tracks: n === 'Nothing Yet' ? [] : Array.from({ length: 9 + k * 3 }, (_, i) => song(k * 7 + i * 5)) })) : [];
   const profile = { v: 2, updated: Date.now(), services: {}, favorites: full ? Array.from({ length: 24 }, (_, i) => ({ ...song(i * 7), w: Date.now() - i })) : [], playlists, adminGuided: true, welcomed: true };
   const r = await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
@@ -46,8 +46,8 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
     if (w >= 1280 ? !a.beside || Math.abs(a.level) > 1 || a.liked > (w > 1600 ? 215 : 190) : a.beside || a.liked > 150) bad.push(at + `Liked songs ${a.liked} high, ${a.level}`);
   }
   expect(bad.join('\n')).toBe('');
-  // a name is never shaved at its foot: the big one's g and y went 2 px past their box (24 Dec)
-  for (const w of [1440, 390]) { await page.setViewportSize({ width: w, height: 900 }); expect(await page.evaluate(() => [...document.querySelectorAll('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1 && !/Very Long/.test(e.textContent!)).map((e) => `${e.textContent} ${e.scrollHeight - e.clientHeight}`))).toEqual([]); }
+  // a name is never shaved at its foot: the big one's g and y went 2 px past their box; an everyday name of three lines lost its last one on a phone (24 Dec)
+  for (const w of [1440, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 900 }); expect(await page.evaluate(() => [...document.querySelectorAll('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1 && !/Very Long/.test(e.textContent!)).map((e) => `${e.textContent} ${e.scrollHeight - e.clientHeight}`))).toEqual([]); }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('.lib-liked').click(); await expect(page).toHaveURL(/\/favorites$/); await page.goBack();
   await page.locator('.lib-covers.lead > :first-child').click(); await expect(page).toHaveURL(/\/playlist\/li/);
@@ -58,4 +58,12 @@ test('4a3: an account with nothing yet: words and icons, no empty covers', async
   await expect(page.locator('.lib-liked')).toContainText('Give a song a heart'); await expect(page.locator('.lib-liked .cover')).toHaveCount(0); await page.waitForTimeout(900);   // (the boxes have risen into place)
   const a = await look(page); expect([a.holes, a.cut, a.side]).toEqual([[], [], 0]);
   await page.screenshot({ path: 'test-results/shots/4a3-empty.png' });
+});
+
+// 24 Dec: an everyday name lost its last line on a phone when the account had only a few playlists (another spec's playlist showed it now and then)
+for (const n of [1, 2, 3, 4]) test(`4a3: with ${n} playlists every name is whole, a phone and a PC`, async ({ page }) => {
+  await seed(true, Array.from({ length: n }, (_, i) => `Best of Aurora Vale ${i + 2}`)); await page.setViewportSize({ width: 360, height: 780 }); await open(page); await expect(page.locator('.lib-cover')).toHaveCount(n, { timeout: 20_000 });
+  const bad: string[] = [];
+  for (const w of [1440, 820, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 780 }); await page.waitForTimeout(500); bad.push(...await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => `${w}: ${e.textContent} ${e.clientWidth} wide, ${e.scrollHeight} of ${e.clientHeight}, ${getComputedStyle(e).fontSize}/${getComputedStyle(e).lineHeight}`), w)); }
+  expect(bad).toEqual([]);
 });

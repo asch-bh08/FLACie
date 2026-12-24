@@ -56,6 +56,23 @@ async function round(which, n, size) {
       if (!url) throw new Error('no such link'); const a = [], b = [];
       for (let i = 0; i < 3; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); console.log(`LCP ${which} ${n} ${size} ${name}: ` + (await page.evaluate(() => (window.__all ?? []).join(' || ')))); } }
       put(which, K(`${name}: server answers (ms)`), median(a)); put(which, K(`${name}: drawn (ms)`), median(b));
+      // when it looks as it will look: a film of the page coming in, each picture held against the last one (90 % and 98 % of the way from an empty window)
+      const f90 = [], f98 = [], first = [];
+      for (let i = 0; i < 3; i++) {
+        await page.goto('about:blank'); const film = [], on = (e) => { film.push([e.metadata.timestamp * 1000, e.data]); cdp.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => { }); };
+        cdp.on('Page.screencastFrame', on); await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 360, maxHeight: 360 });
+        await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(2500); const t0 = await page.evaluate(() => performance.timeOrigin);
+        await cdp.send('Page.stopScreencast'); cdp.off('Page.screencastFrame', on);
+        const seen = film.filter(([t]) => t >= t0); if (seen.length < 2) continue;
+        const d = await page.evaluate(async (pics) => {
+          const px = []; for (const b of pics) { const im = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + b)).blob()), c = new OffscreenCanvas(90, 90).getContext('2d'); c.drawImage(im, 0, 0, 90, 90); px.push(c.getImageData(0, 0, 90, 90).data); }
+          const end = px.at(-1), off = (q) => { let n = 0; for (let i = 0; i < q.length; i++) n += Math.abs(q[i] - end[i]); return n; }; return px.map(off);
+        }, seen.map((x) => x[1])).catch(() => null);
+        if (!d) continue; const top = Math.max(...d), when = (k) => { let j = d.length - 1; while (j > 0 && d[j - 1] <= top * (1 - k)) j--; return seen[j][0] - t0; };
+        first.push(seen[0][0] - t0); f90.push(when(.9)); f98.push(when(.98));
+        console.log(`FILM ${which} ${n} ${size} ${name}: ` + seen.map((x, k) => `${Math.round(x[0] - t0)}:${Math.round(100 - d[k] / top * 100)}%`).filter((_, k, l) => k < 30 || k === l.length - 1).join(' '));
+      }
+      put(which, K(`${name}: looks nearly finished, 90 % (ms)`), median(f90)); put(which, K(`${name}: looks finished, 98 % (ms)`), median(f98));
       if (await page.evaluate(() => document.documentElement.scrollHeight - innerHeight) < 300) return;
       await sleep(800); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const m = await met();
       const f = await page.evaluate(() => new Promise((ok) => { let last = performance.now(), slow = 0, all = 0; const end = last + 2000; const go = (t) => { const d = t - last; last = t; all++; if (d > 50) slow++; scrollBy(0, 24); t < end ? requestAnimationFrame(go) : ok(slow / all * 100); }; requestAnimationFrame(go); }));

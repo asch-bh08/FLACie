@@ -1,0 +1,31 @@
+name: stress (throwaway)
+on:
+  push:
+    branches: ["stress/**"]
+permissions: { contents: read }
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { n: [unrepaired, all1, all2, all3] } }
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > ../global.json
+      - if: matrix.n == 'unrepaired'
+        run: git fetch -q --depth 1 origin 24d9908aae73d36f43f854c0479fcbff53909ae0 && git show FETCH_HEAD:android/app/src/test/java/com/ipodemu/player/BareScreen.kt > app/src/test/java/com/ipodemu/player/BareScreen.kt
+      - run: bash ../squad/test/robolectric.sh
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          set +e
+          chmod +x gradlew; ./gradlew :app:compileDebugUnitTestKotlin -PskipRetro -q > /tmp/b.txt 2>&1 || { grep -E '^e: ' /tmp/b.txt | head -5 | sed 's/^/::error::/'; exit 1; }
+          T=""; [ ${{ matrix.n }} = unrepaired ] && T="--tests com.ipodemu.ui.LostAnnouncementTest --tests com.ipodemu.ui.StateNewsOnMainTest"
+          ./gradlew :app:testDebugUnitTest -PskipRetro $T > /tmp/o.txt 2>&1 && code=0 || code=$?
+          grep -rhoE 'UI DISPATCHER WAS STUCK[^<]*' app/build/test-results | sort | uniq -c | head -8 | sed 's/^/::notice title=stuck::/' || true
+          grep -E 'FAILED$|AssertionError|UNREPAIRED' /tmp/o.txt | head -8 | cut -c1-1800 | sed 's/^/::error title=red::/' || true
+          echo "::notice title=end ${{ matrix.n }}::code $code"
+        shell: bash

@@ -28,6 +28,13 @@ export function verdict(before, after, kind) {
   const one = units.map((u) => { const x = a[u], y = b[u]; if (x.length === y.length) { const d = x.map((v, i) => Math.sign(y[i] - v)); return d.every((v) => v <= 0) && d.includes(-1) ? -1 : d.every((v) => v >= 0) && d.includes(1) ? 1 : 0; } return Math.max(...y) < Math.min(...x) ? -1 : Math.min(...y) > Math.max(...x) ? 1 : 0; });
   const way = one.every((v) => v === one[0]) ? one[0] * (kind === 'tests' ? -1 : 1) : 0; return way < 0 ? 'better' : way > 0 ? 'worse' : 'same';
 }
+/** How big the difference is, in words (4i2): "3x faster", "26% less", "14% slower". From the first number both sides have; null when it cannot be said. */
+export function jump(before, after, says, kind) {
+  if (!['better', 'worse'].includes(says) || kind === 'tests') return null; const a = numbers(before), b = numbers(after), u = Object.keys(a).find((k) => b[k]); if (u === undefined) return null;
+  const x = a[u][0], y = b[u][0], time = u === 'ms'; if (!(x > 0) || (says === 'better' ? y >= x : y <= x)) return null; if (y === 0) return 'Gone';
+  const f = says === 'better' ? x / y : y / x, t = f >= 9.5 ? Math.round(f) : Math.round(f * 10) / 10, p = Math.round(Math.abs(y - x) / x * 100); if (p < 1) return null;
+  return f >= 2 ? `${t}x ${says === 'better' ? (time ? 'faster' : 'less') : time ? 'slower' : 'more'}` : `${p}% ${says === 'better' ? (time ? 'quicker' : 'less') : time ? 'slower' : 'more'}`;
+}
 /** Every table under its headings: [{path:[h1, h2, h3], text, head, rows}]. text = what stands between the heading and the table. */
 function tablesOf(md) {
   const out = [], at = []; let text = [], table = null; const intro = [];
@@ -48,7 +55,7 @@ export function benchFrom(md, known = '') {
     const was = b < 0 ? null : DAY.test(t.head[b]) ? t.head[b] : /\bb\d+(?:\.\d+)?\b/.exec(from ?? '')?.[0] ?? DAY.exec(from ?? '')?.[0] ?? 'the version before';
     for (const r of t.rows) {
       const before = b < 0 ? null : r[b] || null, after = r[a] || null, kind = kindOf(r[0], title); if (!r[0] || (!before && !after)) continue;
-      put(app, beta ?? day ?? 'No date', { kind, what: r[0], before, after, was, on: [day, device(own) ?? 'device not written down'].filter(Boolean).join(', '), how: own.slice(0, 600), says: verdict(before, after, kind), part: t.path.slice(1).at(-1) ?? null, ...(why > 0 && r[why] && { why: r[why] }) });
+      put(app, beta ?? day ?? 'No date', { kind, what: r[0], before, after, was, on: [day, device(own) ?? 'device not written down'].filter(Boolean).join(', '), how: own.slice(0, 600), says: verdict(before, after, kind), by: jump(before, after, verdict(before, after, kind), kind), part: t.path.slice(1).at(-1) ?? null, ...(why > 0 && r[why] && { why: r[why] }) });
     }
   }
   const size = known.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).length, seen = /known on (\d{4})-(\d\d)-(\d\d)/.exec(known);

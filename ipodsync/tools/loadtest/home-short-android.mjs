@@ -55,9 +55,8 @@ await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000)
 let u = await look(), m = big(u); pic('home'); check('the big cover is there', !!m, u.map(label).filter(Boolean).slice(0, 14).join(' | ')); if (!m) process.exit(1);
 { const r = by(u, 'Random picks'), first = r && u.filter((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy).sort((a, b) => a.cx - b.cx)[0]; check('the row of picks starts at its first tile, whole', !!first && first.cx - first.w / 2 >= 8 && first.w > 200, `${first && Math.round(first.cx - first.w / 2)}, ${first?.w} px`); }
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
-// 4j5 (24 Dec): the greeting has its place beside the top cover: at the left, above the big cover, on no cover, tab or button
-{ const g = u.find((x) => /^Good (morning|afternoon|evening)/.test(label(x))), near = [...ring(u, m), m, ...u.filter((x) => x.clickable && x.w < 900)];
-  check('the greeting stands in its corner and touches nothing', !!g && g.cx < 540 && g.y2 <= m.y1 && near.every((x) => gap(g, x) >= 0), `${g && [g.x1, g.y1, g.x2, g.y2].join(',')}; on ${near.filter((x) => g && gap(g, x) < 0).map(label).join(', ') || 'nothing'}`); }
+// (24 Dec: a phone says no greeting until its place is chosen, 4j5)
+check('nothing stands over the tabs', !u.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
 // 4j1: wherever Home is scrolled to, the DJ button lies on no Play button (at rest too: it lay on the one beside Mixes for you)
 async function djClear(when) {
   const on = []; let met = 0;

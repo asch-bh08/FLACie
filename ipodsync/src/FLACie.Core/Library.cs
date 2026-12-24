@@ -134,7 +134,7 @@ public sealed class Library
     {
         var typed = string.Join(' ', words);
         if (close is { } had && had.Typed == typed) return had.Answer;
-        var songs = Songs.Where(t => Matching.FuzzyHit(words, t.Title, t.Artist, t.Album)).Take(100).ToList();
+        var songs = Songs.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Clamp(Environment.ProcessorCount, 1, 4)).Where(t => Matching.FuzzyHit(words, t.Title, t.Artist, t.Album)).Take(100).ToList();
         var albums = Albums.Where(g => Matching.FuzzyHit(words, g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist)).Take(24).ToList();
         var artists = Artists.Where(g => Matching.FuzzyHit(words, g.Name)).Take(12).ToList();
         var answer = (songs, albums, artists, Matching.Suggest(words, songs.Select(t => new[] { t.Title, t.Artist, t.Album }).Concat(artists.Select(g => new[] { g.Name }))));

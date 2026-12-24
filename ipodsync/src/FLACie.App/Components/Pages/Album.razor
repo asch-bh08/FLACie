@@ -48,6 +48,8 @@ else
         if (g is null) return;
         if (!tracklists.TryGetValue(key, out var songs))
         {
+            // the page as the server draws it does not wait for the catalog: the live one asks (4i2, 24 Dec)
+            if (!RendererInfo.IsInteractive) return;
             songs = [];
             try
             {

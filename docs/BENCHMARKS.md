@@ -56,6 +56,35 @@ it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server 
 - The last two were sent whole at every start of the phone app. Now they carry a mark of what is in them: the phone is told "still the same" and is sent, reads and
   draws nothing; a new one is sent packed.
 
+## Opening the web over a slow line, 24 Dec (4i2)
+`open-speed.mjs` on the NUC: 80 ms and 10 Mbit, a phone's size, both builds in turns, 3 rounds, middle value. Before = the shared branch of 24 Dec 12:50. Live = its buttons answer.
+
+| What | Before | Now |
+|---|---|---|
+| Settings, first visit: live | 1036 ms | **766 ms** |
+| Settings, opened again: live | 742 ms | **546 ms** |
+| Settings, first visit: first screen complete | 601 ms | **432 ms** |
+| Library, first visit: live | 1093 ms | **823 ms** |
+| Library, opened again: live | 648 ms | **462 ms** |
+| Library, first visit: downloaded | 519 KB | **424 KB** |
+
+- What it was: 6 scripts with their comments, Blazor's script and the fonts asked for again at each opening, and two questions before the live connection.
+- Library's first drawing on a first visit reads 424 to 568 ms in one run and 480 to 428 in another: no answer.
+
+## What the server made people wait for, 24 Dec (4i2)
+`server-bench.mjs --quick` on the NUC, 30,000 songs, middle of 12, one run of each build. Before = the shared branch of 24 Dec 12:50.
+
+| What | Before | Now |
+|---|---|---|
+| Search opened again or redrawn, the same words | 293 ms | **9 ms** |
+| Search, other words each time | 321 ms | **131 ms** |
+| Search, nothing found, other words each time | 471 ms | **209 ms** |
+| The phone's Home, its shelves asked again | 282 ms | **4 ms** |
+
+- Search as drawn by the server waited for a pause meant for typing (220 ms) and a look-up online, and threw both away. Charts, an album, a radio station, a playlist from outside and a playlist's
+  suggestions waited for theirs in the same way when opened by their address: now the page comes at once and the live one asks.
+- The phone's Home shelves are kept until a play, a heart, a playlist, new songs or the next hour changes them; the first time in an hour takes as long as before.
+
 ## A server that has just started, 23 Dec (3y8)
 The server compiled ahead for the machine it runs on (Docker image and the Windows app). NUC, 2,000 songs already known, both builds in turns, 5 starts each, middle (lowest to highest).
 

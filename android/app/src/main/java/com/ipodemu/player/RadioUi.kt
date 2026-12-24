@@ -89,7 +89,7 @@ internal fun RadioCover(name: String, modifier: Modifier = Modifier, big: Boolea
         // the name stays readable over any cover
         if (covers.isNotEmpty()) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x33000000), .4f to Color.Transparent, 1f to Color(0xD9000000))))
         Box(Modifier.padding(10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x5C000000)).padding(horizontal = 7.dp, vertical = 3.dp)) {
-            MonoLabel(label, size = 10f, color = Color.White)
+            MonoLabel(label, size = 11f, color = Color.White)
         }
         RText(name, Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, size = if (big) 28f else 18f, weight = FontWeight.ExtraBold, maxLines = 3)
     }

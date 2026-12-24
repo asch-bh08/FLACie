@@ -2,12 +2,13 @@
 //   run-android.ps1 -Apk <apk> -Driver cold-start.mjs [-Extra "--apks before=<a.apk>,after=<b.apk>,before=<a.apk>,after=<b.apk> --starts 8 --modes installed,profile"]
 // modes: installed = as the phone has it right after an update (nothing compiled); profile = after Android's own overnight compile of what the profile names.
 // --stacks 12: as many more starts with the main thread sampled every 100 ms, kept in <build>-<mode>-stacks.txt (names are the build's: read back with its mapping.txt).
+// --queue: a long list is played and paused first, so every start has a queue to bring back (4i2). --warm 5: as many times back to the app after the Home key.
 // Prints the middle one of --starts per build and mode: Android's TotalTime, and when each of the app's own marks (Boot.kt) came. All of it: cold-start.json.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, find, label, tapNode, tapAt, openSongs, key, waitUi, mediaSession, onScreen } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { signIn } from './signin-ui.mjs';
 
@@ -23,23 +24,49 @@ await fetch(`${MOCK}/__profile?name=fast`); requireEmulator(); await requireMock
 
 const mid = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }) : [['run', '']];
+const QUEUE = process.argv.includes('--queue'), WARM = Number(arg('warm', 0));
+const spread = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? `${mid(s)} ms, ${s[0]} to ${s[s.length - 1]}, ${s.length} times` : 'not measured'; };
+/** Library > Songs, a tap on a song (it plays the list from there), then paused: the queue is saved on the pause. */
+async function leaveQueue() {
+  const tab = await waitUi((n) => !!find(n, /^Library$/), 30000); if (!tab) throw new Error('no Library tab; ' + onScreen());
+  tapNode(find(tab, /^Library$/)); await sleep(2500);
+  if (!await openSongs()) throw new Error('no Songs button in the Library; ' + onScreen());
+  const row = (n) => n.find((x) => /^Song \d+$/.test(label(x)) && x.cy > 700 && x.cy < 1900), ui = await waitUi((n) => !!row(n), 60000);
+  if (!ui) throw new Error('no song in the list; ' + onScreen());
+  tapAt(500, row(ui).cy);
+  let m = null; for (let i = 0; i < 60 && m?.state !== 3; i++) { await sleep(500); m = mediaSession(); }
+  if (m?.state !== 3) throw new Error('the song never played: ' + JSON.stringify(m));
+  await sleep(4000); key('KEYCODE_MEDIA_PAUSE'); await sleep(4000);
+}
 const all = []; let last = '';
 try {
   for (const [name, apk] of builds) {
-    if (apk && apk !== last) { const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk; }
+    if (apk && apk !== last) {
+      // a release and a build made here are signed with different keys: the one cannot replace the other
+      if (builds.length > 1) adb(['uninstall', PKG], { quiet: true });
+      const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk;
+    }
     await signIn(DEVICE_MOCK); await sleep(20000);   // the library is in and saved
+    if (QUEUE) await leaveQueue();
     for (const mode of MODES) {
       sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
       // the reset throws the app's own profile away too: put back the way the app does it itself in its first minute, then compiled
       if (mode === 'profile') { sh(`am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE ${PKG}/androidx.profileinstaller.ProfileInstallReceiver`, { quiet: true }); await sleep(3000); sh(`am force-stop ${PKG}`, { quiet: true }); sh(`cmd package compile -m speed-profile -f ${PKG}`, { quiet: true, timeout: 180000 }); }
-      const runs = [];
+      const runs = []; let queued = 0;
       for (let k = 0; k < STARTS + 1; k++) {
         sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh('logcat -c', { quiet: true });
         const w = sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(4000);
         const marks = {}; for (const m of sh('logcat -d -s FLACieBoot', { quiet: true }).matchAll(/(\d+) ms {2}(.+?)\s*$/gm)) marks[m[2].replace(/ took (\d+) ms$/, '')] ??= { at: Number(m[1]), took: Number(/took (\d+) ms/.exec(m[2])?.[1] ?? 0) };
+        if (QUEUE && k && /^Song \d+/.test(mediaSession().description ?? '')) queued++;
         if (k) runs.push({ total: Number(/TotalTime: (\d+)/.exec(w)?.[1] ?? NaN) || null, marks });   // the first start after an install or a compile is its own story
       }
-      all.push({ name, mode, runs });
+      const warm = []; for (let k = 0; k < WARM; k++) {
+        key('KEYCODE_HOME'); await sleep(2000);
+        warm.push(Number(/TotalTime: (\d+)/.exec(sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }))?.[1] ?? NaN) || null); await sleep(1500);
+      }
+      all.push({ name, mode, runs, warm, queued });
+      if (QUEUE) console.log(`${name} ${mode}: ${queued === runs.length ? 'PASS' : 'FAIL'} the queue came back in ${queued} of ${runs.length} starts`);
+      if (WARM) console.log(`${name} ${mode}: back again in ${spread(warm)}`);
       console.log(`${name} ${mode}: opens in ${mid(runs.map((r) => r.total))} ms (${runs.map((r) => r.total).join(' ')})`);
       const keys = [...new Set(runs.flatMap((r) => Object.keys(r.marks)))].map((k) => [k, mid(runs.map((r) => r.marks[k]?.at)), mid(runs.map((r) => r.marks[k]?.took))]).sort((a, b) => a[1] - b[1]);
       for (const [k, at, took] of keys) console.log(`   ${String(at).padStart(5)} ms  ${k}${took ? ` (${took} ms)` : ''}`);
@@ -52,5 +79,10 @@ try {
       fs.writeFileSync(path.join(SHOTS, 'cold-start.json'), JSON.stringify(all, null, 1));
     }
   }
-  process.exit(0);
+  // the same build's turns together: what a change is worth, beside how far one build's own starts lie apart
+  if (builds.length > 1) for (const mode of MODES) for (const name of [...new Set(all.map((x) => x.name))]) {
+    const of = all.filter((x) => x.name === name && x.mode === mode), rs = of.flatMap((x) => x.runs), at = (re) => rs.map((r) => Object.entries(r.marks).find(([k]) => re.test(k))?.[1].at);
+    console.log(`TOGETHER ${name} ${mode}: opens ${spread(rs.map((r) => r.total))} | first frame ${spread(at(/^frame 1 drawn/))} | Home's rows ${spread(at(/^home: shelves drawn/))} | library ${spread(at(/^library loaded/))}${WARM ? ` | back again ${spread(of.flatMap((x) => x.warm))}` : ''}`);
+  }
+  process.exit(all.some((x) => QUEUE && x.queued < x.runs.length) ? 1 : 0);
 } catch (e) { console.log('FAILED: ' + e.message); process.exit(1); }

@@ -296,7 +296,8 @@ const go = {
     const reset = async () => { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); };
     let title = '';
     const openTile = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y)) && y.cy > 600), 8000, 800); title = n ? label(n.find((y) => re.test(label(y)) && y.cy > 600)) : ''; await tap(re, 600); };
-    const list = (re, name) => async () => { await library(); await tap(re, 300, 1e9, true); title = name; };
+    // (the page still moved under the tap and another list opened: its own name on top says it is the right one, 24 Dec)
+    const list = (re, name) => async () => { title = name; for (let i = 0; i < 4; i++) { await library(); await tap(re, 300, 1e9, true); const n = await waitUi((x) => x.some((y) => /^Back$/.test(label(y))) && x.some((y) => label(y).startsWith(name.split(',')[0]) && y.y1 < 1000 && y.x1 > 100), 9000, 700); if (n) return; key('KEYCODE_BACK'); await sleep(1500); } fail('the list ' + name); };
     const PAGES = [['album', async () => { await go.albums(); await openTile(/Album \d+/); }], ['artist', async () => { await go.artists(); await openTile(/Artist \d+/); }],
       ['playlist', list(/^Late night drive/, 'Late night drive')], ['one-album', list(/^One record/, 'One record')], ['two-albums', list(/^Two of a kind/, 'Two of a kind')], ['long-name', list(/^Songs for a very long/, LONG_LIST)]];
     for (const [page, openPage] of PAGES) {
@@ -306,7 +307,7 @@ const go = {
         const slug = `${page}-${what.replace(/\W+/g, '-')}`; pic(slug);
         const u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), px = d / 160, dp = (v) => Math.round(v / px);
         // the name and the first song, in numbers: the same walk on the code before says whether the songs moved down
-        const name = u.find((x) => label(x).startsWith(title.split(',')[0]) && x.y1 < h * .6), first = u.filter((x) => /^More options for /.test(label(x))).sort((a, b) => a.y1 - b.y1)[0];
+        const name = u.find((x) => label(x).startsWith(title.split(',')[0]) && x.y1 < h * (what.endsWith('on its side') ? .75 : .6)), first = u.filter((x) => /^More options for /.test(label(x))).sort((a, b) => a.y1 - b.y1)[0];
         console.log(`MEASURE ${slug}: screen ${dp(w)}x${dp(h)} dp; name ${name ? `${dp(name.x1)},${dp(name.y1)} ${dp(name.w)}x${dp(name.h)}` : 'not found'}; first song ${first ? dp(first.y1) : 'not on the screen'}`);
         check(`${page}, ${what}: the name is on the screen, inside it`, !!name && name.x1 >= 0 && name.x2 <= w, name ? `${dp(name.x1)}-${dp(name.x2)} of ${dp(w)}` : title);
         const at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.find((x) => /^Play$/.test(label(x)) && x.w > 44 * px && x.cy < h * .6), small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
@@ -337,12 +338,12 @@ const go = {
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   audiotest: async () => { await go.settings(); await tap(/^About/); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 900 540 1500 250'); await tap(/^Audio test/); },
   // (at 320 dp the made-up library's few named songs fill the first screen: down to a numbered one)
-  playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850, true); await tap(/Open Now Playing/); /* (by its name: at another size the bar stands at another height, and it was looked for between 1930 and 2130, 24 Dec) */
+  playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850, true); await waitUi((x) => x.some((y) => /Open Now Playing/.test(label(y))), 12000, 700); /* (by its name: at another size the bar stands at another height, and it was looked for between 1930 and 2130, 24 Dec) */
     // (tapped while the bar still slid in, nothing opened and the walk went on over the list of songs: the bar still there means it did not open, 24 Dec)
     // (an empty reading is no answer: moving pictures give those. Only the page's own Close, or its colours in the app's log, says it is open)
     let open = false, held = false; for (let i = 0; i < 14 && !open; i++) { const u = dump() || [], bar = u.find((x) => /Open Now Playing/.test(label(x)));
       open = u.some((x) => /^Close Now Playing/.test(label(x))) || (!bar && /^now-playing (cover|last|default)/m.test(sh('logcat -d -v raw -s FLACieColour:I', { quiet: true })));
-      if (!open) { if (bar) tapNode(bar); else if (!u.length && i === 4) { key('KEYCODE_MEDIA_PAUSE'); held = true; } await sleep(2000); } }
+      if (!open) { if (bar) tapAt(bar.x1 + Math.round(bar.w * .2), bar.cy); /* on its cover: the DJ's button stands in the middle of the bar */ else if (!u.length && i === 4) { key('KEYCODE_MEDIA_PAUSE'); held = true; } await sleep(2000); } }
     if (held) key('KEYCODE_MEDIA_PLAY');
     if (!open) fail('Now Playing, opened from its bar');
     await tipGone(); },

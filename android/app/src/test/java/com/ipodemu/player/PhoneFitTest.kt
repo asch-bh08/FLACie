@@ -118,6 +118,9 @@ class PhoneFitTest {
         }
         assertEquals(88f, DetailFit.coverCap(568f, 280f))
         assertEquals(300f, DetailFit.coverCap(1280f, 800f))
+        // beside the songs: status bar and bar 90, cover, gap, name 60, artist 22, facts 22, gaps 40, buttons 48, and the player bar under them 130
+        for ((w, h) in listOf(1600f to 720f, 1280f to 800f, 1024f to 600f)) assertTrue("$w x $h", h < 640f || 90f + DetailFit.sideCover(w, h) + 192f + 130f <= h)
+        assertEquals(DetailFit.coverCap(914f, 411f), DetailFit.sideCover(914f, 411f)); assertEquals(DetailFit.coverCap(412f, 915f), DetailFit.sideCover(412f, 915f))
     }
 
     @Test fun detailTwoPanesOnLandscapePhonesWithTheRail() {

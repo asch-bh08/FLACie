@@ -2767,7 +2767,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         val cols = rememberCoverColours(art)
         // on its side the cover is small, so Play and Shuffle are on the first screen; the title stays under 50 sp as drawn (DetailFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+        val cap = DetailFit.sideCover(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
         // a tablet's side column has room for more (4a4)
         val big = FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat()) && kind != "Artist" && kind != "Liked songs"
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in

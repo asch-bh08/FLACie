@@ -171,6 +171,9 @@ object DetailFit {
     // upright, the cover is at most 30% of the height too, so a short phone (375x667) shows Play and the first songs without scrolling (sweep 5 Dec)
     fun coverCap(width: Float, height: Float, max: Float = 300f): Float = if (width > height) min(max, max(88f, height * (if (height < 480f) .28f else .45f))) else min(max, max(180f, height * .30f))
 
+    /** Beside its songs on a tablet the cover leaves room for the name and the buttons above the player bar: they slid half under it (24 Dec). */
+    fun sideCover(width: Float, height: Float): Float = coverCap(width, height).let { if (width > height && height in 480f..800f) min(it, height * .34f) else it }
+
     fun twoPane(width: Float, height: Float): Boolean = width >= 560f && width > height * 1.25f
 
     /** [big]: a tablet, where the header's column has room to be wider (4a4). */

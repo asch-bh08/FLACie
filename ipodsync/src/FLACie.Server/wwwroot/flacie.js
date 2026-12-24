@@ -4509,7 +4509,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)
 (() => {
-  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll > .card, main.content .mood-cards";
+  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll[data-moved] > .card, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
   const mark = es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); };
   const io = new IntersectionObserver(mark, { rootMargin: "200px" });
@@ -4521,6 +4521,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const soon = () => { if (!timer) timer = setTimeout(scan, 300); };
   const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  // a row's covers only shrink once it is moved sideways: until then, and back at its start, it carries none of that (24 Dec: more than half the work of
+  // scrolling Home on a phone was for rows nobody had touched). The scroll event comes before the frame is drawn, so the first pixel moves as it did
+  document.addEventListener("scroll", e => {
+    const r = e.target; if (!r.classList?.contains("row-scroll")) return;
+    const moved = r.scrollLeft !== 0; if (moved === r.hasAttribute("data-moved")) return;
+    r.toggleAttribute("data-moved", moved); if (moved) scan();
+  }, { capture: true, passive: true });
 })();
 
 // the shelf arrows are placed when a mouse or a key comes to a shelf, and again as its row moves (nothing runs while Home just stands there)

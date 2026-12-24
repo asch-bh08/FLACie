@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // The header of a playlist, an album and an artist (4e9, mockup A, 23 Dec): the cover, which is Play, beside it the name, facts and three icons, then
 // straight into the songs. A playlist's cover is four of its albums', an artist's a circle.
@@ -38,6 +39,7 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     for (const a of albums) {
       await live(page, a);
       await page.getByRole('button', { name: /^More for / }).first().click();
+      await menuUp(page);
       await page.getByRole('menuitem', { name: 'Add to playlist' }).first().click();
       await page.getByRole('menuitem', { name: 'Add to ' + plName }).click();
       await page.waitForTimeout(400);

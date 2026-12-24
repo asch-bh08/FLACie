@@ -103,15 +103,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      # Android as Robolectric draws it, 150 MB: it was fetched anew by every run in one try, and one hiccup there failed all the drawn tests at once (24 Dec)
+      - uses: gradle/actions/setup-gradle@v4
+      # what Robolectric would fetch by itself in the middle of a test, once and without trying again (429 on 24 Dec): squad/test/robolectric.sh
       - uses: actions/cache@v4
         with: { path: ~/.m2/repository/org/robolectric, key: robolectric-14-10818077-i6 }
-      - run: |
-          V=14-robolectric-10818077-i6; N=android-all-instrumented; D=~/.m2/repository/org/robolectric/$N/$V; U=https://repo1.maven.org/maven2/org/robolectric/$N/$V; mkdir -p $D; cd $D
-          if [ ! -s $N-$V.jar ]; then
-            for x in pom jar; do curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o part $U/$N-$V.$x; echo "$(curl -fsSL --retry 6 --retry-all-errors $U/$N-$V.$x.sha1 | cut -c1-40)  part" | sha1sum -c -; mv part $N-$V.$x; done
-          fi; ls -l $D
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Android image for the tests
+        working-directory: .
+        run: bash squad/test/robolectric.sh
       - name: Phone unit tests
         run: |
           chmod +x gradlew; ./gradlew :app:testDebugUnitTest 2>&1 | tee /tmp/phone.txt | tail -60; code=${PIPESTATUS[0]}; awk '/FAILED$/{if(t)print t; getline m; t=$0; sub(/.*/,"",$0); t=t " ¦ " m; n=0; k=0; next} t&&/^ +at /{if(n<2||(/com\.ipodemu/&&k<4)){l=$0; sub(/^ +at /,"",l); t=t " < " l; if(/com\.ipodemu/)k++}; n++; next} /^e: |What went wrong/{print} END{if(t)print t}' /tmp/phone.txt | cut -c1-1500 | head -10 | sed 's/^/::error title=phone::/' || true; exit $code

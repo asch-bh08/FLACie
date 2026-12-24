@@ -1,5 +1,5 @@
 // Is the phone's motion as smooth and as quick as before (3f7, 3f5, 3f3, 3e8)? Two or more builds in turn on one emulator, the same steps for each:
-// a song's menu and the account opened, the Songs list flung, the bar carried, all with a song playing. Numbers from Android's own frame clock
+// a song's menu and the account opened, the Songs list flung, the bar carried, the chip pulled, all with a song playing. Numbers from Android's own frame clock
 // (gfxinfo framestats), so what adb takes does not count. GitHub's emulators draw in software: only a PC's say anything about lag.
 //   on GitHub, the newest beta beside this branch, each order on an emulator of its own (the app thread's numbers compare there too):
 //   check.mjs --walk "motion-frames-android.mjs --rounds 1" "motion-frames-android.mjs --rounds 1 --first new"
@@ -79,6 +79,13 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   const bar = await there(/\. Open Now Playing$/, 'the bar'); const x = 330, y = bar.cy;
   for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${x} ${y} ${x + 60} ${y - 330} 1100`); const f = frames(); if (i > 0) keep(name, 'bar carried', f); await sleep(900); }
   await there(/\. Open Now Playing$/, 'the bar, carried and let go,');
+  // and the chip at the top: the bar put away, the chip pulled down slowly less than a third of the way (it goes back up), eight times; then far down, and it is the bar again
+  sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1800);
+  const chip = await there(/Hold for the song menu/, 'the chip', 0, 500);
+  for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 60} ${chip.cy + 330} 1100`); const f = frames(); if (i > 0) keep(name, 'chip pulled', f); await sleep(900); }
+  await there(/Hold for the song menu/, 'the chip, pulled a little and let go,', 0, 500);
+  sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 200} ${chip.cy + 1300} 700`); await sleep(1800);
+  await there(/\. Open Now Playing$/, 'the bar the chip was pulled into');
   for (let i = 0; i <= 8; i++) { reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 1600 540 700 120`); const f = frames(); if (i > 0) keep(name, 'Songs flung', f); await sleep(300); }
   await nav('Home'); await sleep(2500);
   await openEach(name, 'account', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));

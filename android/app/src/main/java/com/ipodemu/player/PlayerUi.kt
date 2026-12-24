@@ -516,6 +516,13 @@ fun PlayerHost(nav: PlayerNav) {
                 // with a small rise, Back fades in because the swipe-back drag already moved the page (PageMove, as the web's pages)
                 val depth = nav.stack.size
                 val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                // a page that was left forgets its place: opened again it began half way down, without its cover and its buttons (24 Dec, 4e9)
+                val kept = androidx.compose.runtime.saveable.rememberSaveable { ArrayList<String>() }
+                val open = nav.stack.toList()
+                LaunchedEffect(open) {
+                    PageKeep.gone(kept, open).forEach { stateHolder.removeState(it); kept.remove(it) }
+                    PageKeep.key(open.size, open.last()).let { if (it !in kept) kept.add(it) }
+                }
                 val lastDepth = remember { androidx.compose.runtime.mutableIntStateOf(depth) }
                 val move = PageMove.of(Tweaks.motion, lastDepth.intValue, depth, sameTop = false)
                 androidx.compose.runtime.SideEffect { lastDepth.intValue = depth }
@@ -538,7 +545,7 @@ fun PlayerHost(nav: PlayerNav) {
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                     }) {
                         // each screen on the back stack keeps its saved state (a list's scroll position), so Back returns to the same place in it
-                        val key = "${nav.stack.size}:$shown"
+                        val key = PageKeep.key(nav.stack.size, shown)
                         androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back, LocalPageLeaving provides leaving) { stateHolder.SaveableStateProvider(key) { ScreenContent(shown, nav, snap) } }
                         // the song's chip at the top right while no header shows it (the page scrolled, or one without it, as Settings and Search)
                         if (modern && !leaving) PinnedChip(snap, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 12.dp))

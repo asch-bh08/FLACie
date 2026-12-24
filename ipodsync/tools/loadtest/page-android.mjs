@@ -1,5 +1,5 @@
 // One of phone-shot.mjs's pages as a walk, so GitHub's emulators can take its pictures and run its checks (23 Dec: this PC's emulator was too slow to sign in):
-//   node squad/test/check.mjs --walk "page-android.mjs --page song-menu" "page-android.mjs --page long-play" --no-wait
+//   node squad/test/check.mjs --walk "page-android.mjs --page song-menu" "page-android.mjs --page long-play --only album,artist,playlist" --no-wait
 // --run retro-android.mjs --only looks --old v1.0.0-b149.111: any other walk the same way, the release first and then this build, on one emulator (4h4)
 const at = process.argv.indexOf('--page'), run = process.argv.indexOf('--run'), other = run < 0 ? '' : process.argv[run + 1];
 if (other && (!/^[a-z0-9-]+-android\.mjs$/.test(other) || !process.argv.includes('--old'))) { console.log('Error: --run takes a walk of this folder, and --old'); process.exit(2); }
@@ -20,7 +20,7 @@ else {
     await new Promise((ok) => setTimeout(ok, 15000)); const mine = path.join(shots, which); fs.mkdirSync(mine, { recursive: true });
     const args = process.argv.slice(2).filter((a, i, l) => !['--old', '--run'].includes(a) && !['--old', '--run'].includes(l[i - 1])).map((a, i, l) => l[i - 1] === '--shots' ? mine : a);
     const w = spawnSync(process.execPath, [other ? path.join(path.dirname(fileURLToPath(import.meta.url)), other) : fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', timeout: 14 * 60000 });
-    for (const l of (w.stdout + w.stderr).split('\n').filter(Boolean)) console.log(`${which}: ${l}`); if (which === 'new') code = w.status ?? 1;
+    for (const l of (w.stdout + w.stderr).split('\n').filter(Boolean)) console.log(`${which}: ${which === 'old' ? l.replace(/^FAIL /, 'LACKS ') : l}`); /* what the last release cannot do yet is no failure of this build (24 Dec) */ if (which === 'new') code = w.status ?? 1;
   }
   process.exit(code);
 }

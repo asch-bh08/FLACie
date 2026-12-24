@@ -30,6 +30,8 @@ test('recommended songs under a playlist, one tap adds each', async ({ page }) =
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
   for (const s of ['Lab 1', 'Lab 2']) {
     await page.getByRole('button', { name: `More for ${s}` }).click();
+    // (the menu grows out of its button in a quarter of a second: pressed after 85 ms it was a tenth of its size, the press went down on one row and up on another, and nothing opened, 24 Dec)
+    await page.getByRole('menu', { name: `More for ${s}` }).evaluate((m) => Promise.all(m.getAnimations().map((a) => a.finished.catch(() => { }))));
     await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
     await page.getByRole('menuitem', { name: `Add to ${name}` }).click();
     await expect(page.locator('.toast')).toContainText('Added');

@@ -41,7 +41,7 @@
         {
             <button type="button" class="top-chip @(Player.Playing ? "" : "paused")" @ref="chipEl" aria-label="@($"{now.Title} by {now.Artist}. Open Now Playing. Hold for the song menu")" title="@now.Title"
                     @onpointerdown="ChipDown" @onpointerup="ChipUp" @onkeydown="ChipKey">
-                <span class="tc-cover"><Cover ArtKey="@(Art.KeyFor(now))" Size="64" /></span><span class="tc-name"><span>@now.Title · @now.Artist</span></span><span class="tc-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="tc-cover"><Cover ArtKey="@(Art.KeyFor(now))" Size="64" /></span><span class="tc-name" @key="now.Path"><span>@now.Title · @now.Artist</span></span><span class="tc-bars" aria-hidden="true"><i></i><i></i><i></i></span>
             </button>
             @* held: one even rounded square grows out of the chip, the song at its top, then Pause, Shuffle, Repeat and Stop two by two (owner, 18 Dec,
                2g3/2g7/2g9; it used to pause). The phone's chip does the same. *@
@@ -112,7 +112,8 @@
         if ((DateTime.UtcNow - chipDownAt).TotalMilliseconds >= 450) chipMenu = true; else Player.RequestFullScreen();
         await Task.CompletedTask;
     }
-    // a name wider than the chip rolls (flacie.chipRoll measures it); looked at after each render the chip is on
+    // a name wider than the chip rolls (flacie.chipRoll measures it, and writes the words twice: so each song has its own element, or the chip kept
+    // the first long name for every song after it, 24 Dec); looked at after each render the chip is on
     string? rolledFor;
     protected override async Task OnAfterRenderAsync(bool first)
     {

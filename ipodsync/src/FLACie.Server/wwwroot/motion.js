@@ -264,6 +264,8 @@
     return el;
   };
   const barUntuck = me => { const el = me.tucked; if (el) for (const k of ["transition", "transform-origin", "scale", "translate", "opacity"]) el.style.removeProperty(k); };
+  // out for good: held in place until its own class says so. Let go after a fixed 0.7 s, a slower server let it shrink into the chip and grow again (24 Dec)
+  const barStays = (el, then) => { window.flacie?.untuck?.(); until(() => !el.isConnected || !el.classList.contains("docked"), 6000).then(() => { barUntuck({ tucked: el }); then?.(); }); };
   const pullClear = () => {
     const { np } = pull; barUntuck(pull); pull = null;
     np.dataset.pulled = "1";   // it is open already: its opening must not play again as the pull lets go (a press then went to the page behind, 17 Dec)
@@ -309,7 +311,7 @@
       root.classList.add("np-gone"); setTimeout(() => root.classList.remove("np-gone"), 900);
       root.classList.remove("np-unsink"); pull = null;
       // (the bar it landed in is out for good; its own class catches up before the pull's hold on it goes)
-      if (me.tucked) { window.flacie?.untuck?.(); setTimeout(() => barUntuck(me), 700); }
+      if (me.tucked) barStays(me.tucked);
       window.flacie?.npBack?.();
     };
     requestAnimationFrame(step);
@@ -327,27 +329,33 @@
   const dragPlace = (dx, dy) => {
     const { ghost, bar, way } = drag, p = drag.p = Math.max(0, Math.min(1, dy / way));
     ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + p * .25})`;
+    // around where letting go makes it the bar, it is the bar: solid at once, and the chip gives way wherever it lies over it (24 Dec: a see-through bar and
+    // the chip stood through each other, over the page's words). Off to the side, on a wide window, the chip stays under the pointer
+    const q = Math.max(0, Math.min(1, (p - .22) / .16)), half = bar.offsetWidth * (.1 + p * .75) / 2, off = Math.abs(drag.r.left + drag.r.width / 2 + dx - innerWidth / 2);
+    ghost.style.opacity = String(1 - q * Math.max(0, Math.min(1, (half - off) / 60)));
     // it grows from straight above its own middle, so it comes down under the finger (its fold into the chip grows from the top right corner, and
     // from there it came in from one side: owner, 15 Dec, 1k5 "…")
-    Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(p * .8) });
+    Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(q) });
   };
-  const dragEnd = () => {
-    const me = drag; drag = null; if (!me?.live) return;
+  // flung down it lands too, as on the phone (LivelyRules.chipLands): only the last tenth of a second counts, so held still and let go is no throw
+  const flung = (d, at) => { const l = d.pts.filter(p => at - p[0] <= 100); return l.length > 1 && (l.at(-1)[1] - l[0][1]) / Math.max(1, l.at(-1)[0] - l[0][0]) > 1.4; };
+  const dragEnd = e => {
+    const me = drag; if (me && e.pointerId !== me.id) return; drag = null; if (!me?.live) return;
     const eat = c => { c.stopPropagation(); c.preventDefault(); };
     addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
-    const { ghost, bar, chip } = me, down = me.p > 1 / 3, ms = on() ? 380 : 0, b = me.foot, r = me.r;
+    const { ghost, bar, chip } = me, down = e.type === "pointerup" && (me.p > 1 / 3 || (me.p > .06 && flung(me, e.timeStamp))), ms = on() ? 380 : 0, b = me.foot, r = me.r;
     const there = down ? `translate(${b.x - r.left - r.width / 2}px, ${b.y - r.top - r.height / 2}px) scale(2.4, 1.6)` : "none";
-    ghost.animate([{ transform: ghost.style.transform, opacity: 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
+    ghost.animate([{ transform: ghost.style.transform, opacity: ghost.style.opacity || 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
     Object.assign(bar.style, { transition: ms ? `scale ${ms}ms ${down ? spring : ease}, translate ${ms}ms ${ease}, opacity ${ms}ms` : "none", scale: down ? "1" : ".1", translate: down ? "0 0" : "0 48px", opacity: down ? "1" : "0" });
     setTimeout(() => {
       ghost.remove();
-      if (down) { window.flacie?.untuck?.(); setTimeout(() => { barUntuck({ tucked: bar }); chip.style.visibility = ""; }, 700); }
+      if (down) barStays(bar, () => { chip.style.visibility = ""; });
       else { barUntuck({ tucked: bar }); chip.style.visibility = ""; }
     }, ms);
   };
   addEventListener("pointerdown", e => {
     const chip = e.button === 0 && e.target.closest?.(".top-chip"); if (!chip || drag) return;
-    drag = { chip, x: e.clientX, y: e.clientY, id: e.pointerId, p: 0, live: false };
+    drag = { chip, x: e.clientX, y: e.clientY, id: e.pointerId, p: 0, live: false, pts: [] };
   });
   addEventListener("pointermove", e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -361,9 +369,19 @@
       document.body.append(ghost); chip.style.visibility = "hidden";
       Object.assign(drag, { live: true, r, ghost, bar, way: (foot - r.top) * .9, foot: { x: innerWidth / 2, y: foot } });
     }
-    dragPlace(dx, dy);
+    // the next song began while it was pulled: the copy says so too
+    const real = document.querySelector(".topbar .top-chip"), says = c => c?.querySelector(".tc-name")?.textContent;
+    if (real && says(real) !== says(drag.ghost)) drag.ghost.replaceChildren(...[...real.childNodes].map(n => n.cloneNode(true)));
+    dragPlace(dx, dy); drag.pts.push([e.timeStamp, dy]); if (drag.pts.length > 30) drag.pts.shift();
   });
   addEventListener("pointerup", dragEnd); addEventListener("pointercancel", dragEnd);
+  // Escape while it is pulled: back up it goes, and letting go afterwards presses nothing (the carried bar does the same, 3f5)
+  addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !drag?.live) return;
+    e.preventDefault(); e.stopPropagation(); dragEnd({ type: "pointercancel", pointerId: drag.id });
+    const eat = c => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener("pointerup", () => { addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60); }, { capture: true, once: true });
+  }, true);
   addEventListener("dragstart", e => { if (e.target.closest?.(".top-chip")) e.preventDefault(); });
 
   M.npClosing = () => {

@@ -28,6 +28,10 @@ class BarDragTest {
         var last = 0f
         for (y in 0..300) { val k = BarDrag.morph(0f, -y * d, d); assertTrue(k >= last && k - last < .02f); last = k }   // no jump on the way
     }
+    @Test fun the_words_of_the_bar_are_gone_before_those_of_the_chip_come() {
+        for (i in 0..100) { val k = i / 100f; assertTrue("both at $k", BarDrag.barWords(k) < .03f || BarDrag.chipWords(k) == 0f) }
+        assertEquals(1f, BarDrag.barWords(0f), 0f); assertEquals(1f, BarDrag.chipWords(1f), 0f); assertEquals(1f, BarDrag.chipBody(1f), 0f); assertEquals(0f, BarDrag.chipBody(.5f), 0f)
+    }
     @Test fun its_shape_stays_under_the_finger_and_inside_the_bar() {
         val w = 387f * d; val h = 64f * d; val cw = 150f * d; val ch = 40f * d
         assertEquals(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), BarDrag.box(0f, w, h, 40f, cw, ch))

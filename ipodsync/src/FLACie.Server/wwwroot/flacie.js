@@ -3905,12 +3905,14 @@ window.flacie.recogniseLive = async (net, tab) => {
   const dress = (el, bar) => {
     const art = bar.querySelector(".cover"), [pic, name] = el.children; name.textContent = said(bar); pic.replaceChildren();
     if (art) { const c = art.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("style"); pic.append(c); }
+    // the name takes the room there is while the shape is still wide; as the chip it has the chip's own (24 Dec: a word fell off halfway, beside an empty half)
+    if (el.isConnected) { name.style.flexBasis = ""; name.style.whiteSpace = "nowrap"; name.style.flexBasis = Math.max(parseFloat(getComputedStyle(name).flexBasis) || 0, Math.ceil(name.scrollWidth) + 1) + "px"; name.style.whiteSpace = ""; }
   };
   const ghostOf = (bar) => {
     const el = document.createElement("div"); el.className = "bar-ghost"; el.setAttribute("aria-hidden", "true"); el.inert = true;
-    el.append(document.createElement("span"), document.createElement("b")); dress(el, bar);
+    el.append(document.createElement("span"), document.createElement("b"));
     el.style.cssText = getComputedStyle(bar).getPropertyValue("--np-accent") ? "--np-accent:" + getComputedStyle(bar).getPropertyValue("--np-accent") : "";
-    document.body.append(el); return el;
+    document.body.append(el); dress(el, bar); return el;
   };
   const put = (s, dx, dy) => {
     const k = morph(dx, dy), { r, cw, ch } = s, w = r.width + (cw - r.width) * k, h = r.height + (ch - r.height) * k;
@@ -3945,7 +3947,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     }, 1500);
   };
   addEventListener("pointerdown", (e) => {
-    if (!e.isPrimary || e.button > 0 || !ref) return;
+    if (!e.isPrimary || e.button > 0) return;   // (also before the server has said hello: the pull was a tap then, and opened Now Playing, 24 Dec)
     const bar = e.target.closest?.(".player");
     if (!bar || bar.classList.contains("docked") || e.target.closest(SKIP)) return;
     g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, on: false, pts: [[e.timeStamp, e.clientX, e.clientY]] };
@@ -3984,7 +3986,7 @@ window.flacie.recogniseLive = async (net, tab) => {
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
     const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
     // up needs a real pull: 140 px, or a quick flick that has gone 60 px; a short or slow lift springs back (owner, 20 Dec 3e0: "…")
-    const away = e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
+    const away = !!ref && e.type === "pointerup" && (far(s) || (vy < -1.2 && -s.dy > 60) || (Math.abs(v) > 0.5 && Math.abs(v) > Math.abs(vy) && Math.sign(v) === Math.sign(s.dx)));
     delete s.bar.dataset.swiping;
     if (away) {
       ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });

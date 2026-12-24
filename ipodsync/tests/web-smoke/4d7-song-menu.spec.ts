@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { menuUp } from './menu-up';
 
 // The song menu (4d7, picked 23 Dec: C; 4h8): seven everyday actions, two of them big, then More for this song with the rest. On a PC the rest opens beside the menu, which stays
 // where it is; on a phone's width each step is a page with a way back. No action of the long menu before it is gone. The phone's: SongMenuRowsTest.
@@ -78,6 +79,7 @@ test('a phone\'s Back goes one step back in the song menu, and only then closes 
   await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
   await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
   const row = page.locator('.tracks li.track').nth(1), m = menu(page); await row.getByRole('button', { name: /^More for/ }).click(); const at = page.url();
+  await menuUp(page);
   await m.getByRole('menuitem', { name: 'More for this song' }).click(); await m.getByRole('menuitem', { name: 'Song info' }).click(); await expect(m.locator('.song-facts')).toBeVisible();
   await page.waitForTimeout(400); await page.goBack(); await expect(m.locator('.song-facts')).toHaveCount(0); await expect(m.locator('.sm-more')).toBeVisible();
   await page.waitForTimeout(400); await page.goBack(); await expect(m.locator('.sm-more')).toHaveCount(0); await expect(m.locator('.sm-root')).toBeVisible();
@@ -116,6 +118,7 @@ for (const [w, h] of [[320, 568], [1440, 900]] as const)
     expect(await m.locator('.sm-root').evaluate((e) => [...e.querySelectorAll<HTMLElement>('.nps-head, .nps-head b, .sm-r, .sm-r *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline' && x.clientWidth > 0).map((x) => x.className || x.tagName))).toEqual([]);
     const more = m.getByRole('menuitem', { name: 'More for this song' }); await more.scrollIntoViewIfNeeded(); await expect(more).toBeInViewport();
     await page.screenshot({ path: `test-results/shots/4d7-long-${w}-1.png` });
+    await menuUp(page);
     await m.getByRole('menuitem', { name: 'Add to playlist' }).click(); const row = m.getByRole('menuitem', { name: `Add to ${LONG}` }).first(); await expect(row).toBeVisible();
     await page.mouse.move(1, 1); await page.waitForTimeout(700);   // (a row under the mouse grows 2.5 px at each side, moves.js: measured without it)
     expect(await inside(page)).toEqual([]); expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);

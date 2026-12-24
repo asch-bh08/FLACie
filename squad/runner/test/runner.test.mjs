@@ -125,6 +125,14 @@ test('keepFree: the account stops as at a limit with that much of the 5 hours le
   a.kill = async () => { a.child = null; }; a.saveWork = async () => true; await a.hitLimit(); assert.equal(a.st.state, 'limit'); assert.equal(a.kept(), false);
   delete a.a.keepFree; a.child = {}; assert.equal(a.kept(), false);
 });
+test('keepFreeNight and keepWeek: a night block may be used up, the morning one and the last part of the week are kept', async () => {
+  const { cfg } = setup(); Object.assign(cfg.accounts[0], { keepFree: 20, keepFreeNight: { free: 5, until: '2026-12-25T06:00:00Z' }, keepWeek: { free: 10, until: '2026-12-27T06:00:00Z' } });
+  const a = new Runner(cfg).accounts.get(cfg.accounts[0].id); let now = Date.parse('2026-12-25T00:00:00Z'); a.now = () => now; a.child = {};
+  a.st.usage = { fiveHour: 90, weekly: 70, resetsAt: '2026-12-25T04:10:00Z' }; assert.equal(a.kept(), false); a.st.usage.fiveHour = 95; assert.equal(a.kept(), true);
+  a.st.usage = { fiveHour: 80, weekly: 70, resetsAt: '2026-12-25T09:10:00Z' }; assert.equal(a.kept(), true, 'the block the owner wakes up in'); a.st.usage.fiveHour = 10; assert.equal(a.kept(), false);
+  a.st.usage.weekly = 90; assert.equal(a.kept(), true); a.kill = async () => { a.child = null; }; a.saveWork = async () => true; await a.hitLimit(); now += 6 * 3600000; await a.tick(); assert.equal(a.st.state, 'limit', 'no new try every hour');
+  now = Date.parse('2026-12-27T06:01:00Z'); assert.equal(a.weekKept(), false);
+});
 test("the owner's screenshots are saved beside the account's own and the message says where", async () => {
   const { cfg, d } = setup(), r = new Runner({ ...cfg, hub: 'http://hub.test', token: 'x', host: 'pc1' }), a = r.accounts.get('a1'), id = '0b8f5a52-1111-4222-8333-123456789abc', gone = id.replace('0b8f', 'dead'), asked = [];
   r.call = async (m, u) => { asked.push(u); return u.includes(gone) ? { ok: false } : { ok: true, headers: new Map([['content-type', 'image/png']]), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };

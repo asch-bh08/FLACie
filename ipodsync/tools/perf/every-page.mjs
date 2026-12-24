@@ -20,6 +20,17 @@ const up = async (u) => { for (let i = 0; i < 600; i++) { try { if ((await fetch
 const all = new Set(); process.on('exit', () => { for (const k of all) try { k.kill('SIGKILL'); } catch { } }); for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(1));
 const got = { before: {}, after: {} }, put = (w, k, v) => { if (v != null && Number.isFinite(v)) (got[w][k] ??= []).push(v); };
 
+async function traceHome(browser, page, which, name) {
+  if (name !== 'Home') return;
+  await page.evaluate(() => scrollTo(0, 0)); await sleep(500);
+  await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.cpu_profiler'] });
+  await page.evaluate(() => new Promise((ok) => { const end = performance.now() + 2000; const go = (t) => { scrollBy(0, 24); t < end ? requestAnimationFrame(go) : ok(); }; requestAnimationFrame(go); }));
+  const ev = JSON.parse((await browser.stopTracing()).toString()).traceEvents, sum = {}, n = {}, fn = {};
+  for (const e of ev) if (e.dur && e.ph === 'X') { sum[e.name] = (sum[e.name] ?? 0) + e.dur; n[e.name] = (n[e.name] ?? 0) + 1; if (e.name === 'FunctionCall') { const d = e.args.data ?? {}, k = `${(d.url ?? '').split('/').pop().split('?')[0]}:${d.lineNumber} ${d.functionName}`; fn[k] = (fn[k] ?? 0) + e.dur; } }
+  for (const [k, v] of Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 24)) console.log(`TRACE ${which} ${k} ${(v / 1000).toFixed(1)} ms x${n[k]}`);
+  for (const [k, v] of Object.entries(fn).sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`TRACE ${which} fn ${k} ${(v / 1000).toFixed(1)} ms`);
+  console.log(`TRACE ${which} anims`, JSON.stringify(await page.evaluate(() => { const c = {}; for (const a of document.getAnimations()) if (a.playState === 'running') { const k = (a.animationName ?? a.transitionProperty) + ' ' + String(a.effect?.target?.className).slice(0, 30); c[k] = (c[k] ?? 0) + 1; } return c; })));
+}
 async function round(which, n, size) {
   const data = fs.mkdtempSync('/tmp/flacie-every-'), kids = [];
   kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore' }));
@@ -59,7 +70,7 @@ async function round(which, n, size) {
       if (await page.evaluate(() => document.documentElement.scrollHeight - innerHeight) < 300) return;
       await sleep(800); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const m = await met();
       const f = await page.evaluate(() => new Promise((ok) => { let last = performance.now(), slow = 0, all = 0; const end = last + 2000; const go = (t) => { const d = t - last; last = t; all++; if (d > 50) slow++; scrollBy(0, 24); t < end ? requestAnimationFrame(go) : ok(slow / all * 100); }; requestAnimationFrame(go); }));
-      const e = await met(); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); put(which, K(`${name}: scrolling, browser busy (%)`), (e.TaskDuration - m.TaskDuration) / 2 * 100); put(which, K(`${name}: scrolling, late frames (%)`), f);
+      await traceHome(browser, page, which, name); const e = await met(); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); put(which, K(`${name}: scrolling, browser busy (%)`), (e.TaskDuration - m.TaskDuration) / 2 * 100); put(which, K(`${name}: scrolling, late frames (%)`), f);
     });
     if (OF) return;
     // the actions, a few times each; what is pressed and what must then be there exist in both builds

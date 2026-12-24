@@ -56,6 +56,9 @@ jobs:
         with: { name: pub-dj, path: ipodsync/tools/loadtest/.pub-dj, include-hidden-files: true, retention-days: 2 }
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: "android/app/build/outputs/apk/release/*.apk", retention-days: 2 }
+      # the release build's names are scrambled: with this a crash says which code it was (24 Dec)
+      - uses: actions/upload-artifact@v4
+        with: { name: mapping, path: android/app/build/outputs/mapping/release/mapping.txt, retention-days: 2 }
 
   walk:
     needs: build
@@ -84,9 +87,8 @@ jobs:
         with: { name: pub-dj, path: ipodsync/tools/loadtest/.pub-dj }
       - name: Tools the walk needs
         run: |
-          F=$(echo "$WALK" | grep -oE '[a-z0-9-]+-android[.]mjs' | sed 's|^|ipodsync/tools/loadtest/|')   # (with the walk that another one runs, --run)
-          if grep -q "from PIL" $F; then sudo apt-get update -qq; sudo apt-get install -y -qq python3-pil > /dev/null; python -I -c "from PIL import Image" || sudo pip install -q --break-system-packages pillow; fi   # (a walk that reads its own pictures stopped there, 23 Dec)
-          if grep -q "'ffmpeg'" $F; then sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; ffmpeg -version | head -1; fi
+          read -ra W <<< "$WALK"; if grep -q "from PIL" "ipodsync/tools/loadtest/${W[0]}"; then sudo apt-get update -qq; sudo apt-get install -y -qq python3-pil > /dev/null; python -I -c "from PIL import Image" || sudo pip install -q --break-system-packages pillow; fi   # (a walk that reads its own pictures stopped there, 23 Dec)
+          if grep -q "'ffmpeg'" "ipodsync/tools/loadtest/${W[0]}"; then sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; ffmpeg -version | head -1; fi
           # the debug build in the place of the release, its test app where the walk looks for it
           if [ -d /tmp/apk-debug ]; then rm /tmp/apk/*.apk; mv "$(find /tmp/apk-debug -name app-debug.apk)" /tmp/apk/; D=android/app/build/outputs/apk/androidTest/debug; mkdir -p $D; mv "$(find /tmp/apk-debug -name app-debug-androidTest.apk)" $D/; fi
       - name: Start the emulator
@@ -108,6 +110,8 @@ jobs:
           $A shell settings put system screen_off_timeout 2147483647; $A shell svc power stayon true; $A shell input keyevent KEYCODE_WAKEUP; $A shell wm dismiss-keyguard
           for t in 1 2 3; do $A shell 'ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1' && break; $A shell svc wifi disable; sleep 3; $A shell svc wifi enable; sleep 12; done
           $A install -r /tmp/apk/*.apk | tail -1; sleep 15
+      - uses: actions/download-artifact@v4
+        with: { name: mapping, path: /tmp/mapping }
       - name: Walk
         run: |
           A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0
@@ -120,7 +124,11 @@ jobs:
           timeout 60 $A logcat -b crash -d | node ipodsync/tools/loadtest/crash-lines.mjs > /tmp/shots/crash.txt || echo '::warning title=phone walk::the emulator no longer answered at the end'
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
           grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-900 | sed 's/^/::error title=phone walk::/' || true
-          if [ -s /tmp/shots/crash.txt ]; then echo "::error title=phone walk::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi
+          if [ -s /tmp/shots/crash.txt ]; then
+            sed 's/.*AndroidRuntime: \?//' /tmp/shots/crash.txt > /tmp/shots/crash-real.txt; R=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/retrace 2>/dev/null | head -1)
+            if [ -n "$R" ] && "$R" /tmp/mapping/mapping.txt /tmp/shots/crash-real.txt > /tmp/real.txt 2> /tmp/retrace.txt; then cp /tmp/real.txt /tmp/shots/crash-real.txt; else echo "names not translated: $R $(tail -1 /tmp/retrace.txt)"; fi
+            head -80 /tmp/shots/crash-real.txt; echo "::error title=phone walk::where: $(grep -oE 'com\.ipodemu\.[^ ]+' /tmp/shots/crash-real.txt | head -5 | tr '\n' ' ')"
+            echo "::error title=phone walk::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi
           [ $code = 0 ] || { [ "$(grep -cE '\bFAIL\b' /tmp/walk.txt)" -gt 0 ] || echo "::error title=phone walk::$( (grep -E '^[A-Za-z]*Error' /tmp/walk.txt || tail -1 /tmp/walk.txt) | tail -1 | cut -c1-260)"; }; exit $code
       - uses: actions/upload-artifact@v4
         if: always()

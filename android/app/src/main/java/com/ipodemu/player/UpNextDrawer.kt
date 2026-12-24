@@ -163,6 +163,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         }
         return
     }
+    val keys = remember(next) { QueueKeys.of(next.map { it.second.path }) }   // (up to 2,000 of them: once per change of the queue, not at every redraw)
     LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
         item {
             Row(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +190,6 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         if (cur != null) item { DrawerRow(cur, current = true, onClick = {}, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, cur, snap.index, -1, next.size, more, true) } }) }
         if (next.isEmpty()) item { Txt(if (app.prefs.autoplay) "Nothing after this song." else "Nothing after this song. Turn Autoplay on to keep the music going.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), size = 14f, color = sc.onBgDim) }
         // keyed by the song, so a moved or removed song glides (QueueKeys)
-        val keys = QueueKeys.of(next.map { it.second.path })
         itemsIndexed(next, key = { pos, _ -> keys[pos] }) { pos, p ->
             // no signal: songs that aren't on the phone are dimmed; the player plays the ones that are first and comes back to these
             val dim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(p.second.path, snap.signal, snap.rev) { app.player.onPhone(p.second) }

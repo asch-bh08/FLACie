@@ -37,8 +37,10 @@
     <div class="top-account">
         @* the song as a chip beside the account while the bar is folded away (owner, 7 Dec; the phone app's MiniDock.NowChip): the cover, the name
            (rolling slowly when it doesn't fit, never cut with "…"), bars while it plays; tap: Now Playing, hold: play / pause *@
+        @{ drawn = null; }
         @if (Player.BarDocked && Player.Current is { } now)
         {
+            drawn = now.Path;
             <button type="button" class="top-chip @(Player.Playing ? "" : "paused")" @ref="chipEl" aria-label="@($"{now.Title} by {now.Artist}. Open Now Playing. Hold for the song menu")" title="@now.Title"
                     @onpointerdown="ChipDown" @onpointerup="ChipUp" @onkeydown="ChipKey">
                 <span class="tc-cover"><Cover ArtKey="@(Art.KeyFor(now))" Size="64" /></span><span class="tc-name" @key="now.Path"><span>@now.Title · @now.Artist</span></span><span class="tc-bars" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -114,11 +116,12 @@
     }
     // a name wider than the chip rolls (flacie.chipRoll measures it, and writes the words twice: so each song has its own element, or the chip kept
     // the first long name for every song after it, 24 Dec); looked at after each render the chip is on
-    string? rolledFor;
+    // (the song this drew, not the one that plays by now: with two songs on in one breath the name that stayed was never measured, 24 Dec)
+    string? drawn, rolledFor;
     protected override async Task OnAfterRenderAsync(bool first)
     {
         await base.OnAfterRenderAsync(first);
-        var key = Player.BarDocked && Player.Current is { } c ? c.Path : null;
+        var key = drawn;
         if (key is not null && key != rolledFor)
         {
             rolledFor = key;

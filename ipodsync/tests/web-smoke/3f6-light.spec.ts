@@ -75,7 +75,7 @@ test('Home: rows off the screen run no card effects, rows on it do', async ({ pa
     const anims = [...r.querySelectorAll(':scope > *, :scope > .card .cover')].reduce((n, e) => n + e.getAnimations().length, 0);
     return { on, far, anims, held: r.classList.contains('unseen') };
   }));
-  for (const y of [0, 1400]) {
+  for (const y of [0, 1400, 700, 2600]) {
     await page.evaluate((y) => window.scrollTo(0, y), y);
     await page.waitForTimeout(800);
     const s = await rows();

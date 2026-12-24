@@ -4525,10 +4525,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
 (() => {
   const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll > .card, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
-  const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); }, { rootMargin: "200px", scrollMargin: "200px" });   // (scrollMargin: the same 200 px beside a row that scrolls sideways)
+  const mark = es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); };
+  const io = new IntersectionObserver(mark, { rootMargin: "200px" });
+  // a card in a row: the same 200 px, beside its row too. One watcher for both would add the two margins up, and rows 400 px off the screen kept moving (24 Dec)
+  const cards = new IntersectionObserver(mark, { scrollMargin: "200px" });
   const watched = new WeakSet();
   let timer = 0;
-  const scan = () => { timer = 0; for (const el of document.querySelectorAll(SEL)) if (!watched.has(el)) { watched.add(el); io.observe(el); } };
+  const scan = () => { timer = 0; for (const el of document.querySelectorAll(SEL)) if (!watched.has(el)) { watched.add(el); (el.matches(".row-scroll > .card") ? cards : io).observe(el); } };
   const soon = () => { if (!timer) timer = setTimeout(scan, 300); };
   const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);

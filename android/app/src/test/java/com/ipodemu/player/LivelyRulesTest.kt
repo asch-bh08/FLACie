@@ -43,4 +43,14 @@ class LivelyRulesTest {
         assertEquals(2500f, LivelyRules.throwSpeed(moves, 130), 1f)
         assertEquals(0f, LivelyRules.throwSpeed(moves, 400), 0f); assertEquals(0f, LivelyRules.throwSpeed(emptyList(), 0), 0f)
     }
+
+    // 24 Dec (3f7): pulled again while it springs home, the chip goes on from where it is
+    @Test fun a_chip_caught_on_its_way_home_goes_on_from_there() {
+        val by = androidx.compose.ui.geometry.Offset(-40f, 300f)
+        assertEquals(by, LivelyRules.caught(by, 0f)); assertEquals(120f, LivelyRules.caught(by, .6f).y, .01f); assertEquals(0f, LivelyRules.caught(by, 1f).getDistance(), .01f)
+        val r = androidx.compose.ui.geometry.Rect(200f, 40f, 350f, 80f)
+        ChipPull.start(r); ChipPull.by = by; ChipPull.let(false) {}; ChipPull.back = .6f; val n = ChipPull.pull
+        ChipPull.start(r); assertEquals(120f, ChipPull.by.y, .01f); assertEquals(null, ChipPull.lands); assertEquals(n + 1, ChipPull.pull)
+        ChipPull.end(); ChipPull.start(r); assertEquals(0f, ChipPull.by.y, 0f); ChipPull.end()
+    }
 }

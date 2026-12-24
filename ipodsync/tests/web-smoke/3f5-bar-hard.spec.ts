@@ -157,6 +157,22 @@ test('the chip says the song that plays, also after a name that rolled', async (
   await expect.poll(async () => (await name.textContent())!.trim().startsWith(await song()), { timeout: 5000 }).toBe(true);
 });
 
+test('two songs on in one breath, on a slow line: the chip measures the name it shows', async ({ page }) => {
+  test.setTimeout(90_000);
+  // what the browser says reaches the server 200 ms late: the second song is there before the server hears that the first was drawn. The chip was measured
+  // for a song it did not show yet, and the one it did show stood still, cut off (24 Dec)
+  let late = 0; await page.routeWebSocket(/_blazor/, (ws) => { const up = ws.connectToServer(); ws.onMessage((m) => { if (late) setTimeout(() => up.send(m), late); else up.send(m); }); });
+  await chipHeld(page); await page.mouse.move(195, 200); await page.mouse.up(); await page.waitForTimeout(600); late = 200;   // (from here on: putting the bar away is another test's)
+  const name = page.locator('.topbar .top-chip .tc-name'); await expect(name).toHaveClass(/roll/);
+  // (the test songs last 3 s, and the next one would put it right by itself: ten times slower they stay long enough to look, on a busy PC too)
+  await page.evaluate(() => setInterval(() => document.querySelectorAll('audio').forEach((a) => { a.defaultPlaybackRate = a.playbackRate = .1; }), 50));
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(async () => { const next = document.querySelector<HTMLElement>('.player [aria-label^="Next"]')!; next.click(); await new Promise((r) => setTimeout(r, 90)); next.click(); });
+    await page.waitForTimeout(800);
+    await expect.poll(() => name.evaluate((e) => e.classList.contains('roll') || e.firstElementChild!.getBoundingClientRect().width <= e.clientWidth + 1), { message: 'a name too long for the chip rolls', timeout: 8000 }).toBe(true);
+  }
+});
+
 test('a slow server: the chip that became the bar stays the bar, it never shrinks away and grows again', async ({ page }) => {
   test.setTimeout(90_000);
   const at = await chipHeld(page);

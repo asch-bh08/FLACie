@@ -77,14 +77,26 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   await openEach(name, 'song menu', () => there(/^More (options )?for /, "a song's More", 700, 1700), (u) => has(u, 'Play next') || has(u, 'Add to playlist'));
   // the bar carried up and let go near home, by turns, eight times; Android keeps two seconds of frames, so they are read after each
   const bar = await there(/\. Open Now Playing$/, 'the bar'); const x = 330, y = bar.cy;
-  for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${x} ${y} ${x + 60} ${y - 330} 1100`); const f = frames(); if (i > 0) keep(name, 'bar carried', f); await sleep(900); }
+  // (on GitHub's slow emulator the finger's first move came so late that the press counted as a long one, and the bar's panel or Now Playing lay over the page, 24 Dec: closed, that time not counted)
+  let held = 0;
+  for (let i = 0; i <= 8; i++) {
+    reset(); sh(`input swipe ${x} ${y} ${x + 60} ${y - 330} 1100`); const f = frames(); await sleep(900);
+    const over = (dump() ?? []).some((n) => /^(Stop playing|Close Now Playing)$/.test(label(n)));
+    if (over) { if (++held > 5) throw new Error('the bar carried: a long press six times'); key('KEYCODE_BACK'); await sleep(1300); i--; } else if (i > 0) keep(name, 'bar carried', f);
+  }
+  if (held) console.log(`NOTE ${name}: ${held} of the pulls came as a long press`);
   await there(/\. Open Now Playing$/, 'the bar, carried and let go,');
   // and the chip at the top: the bar put away, the chip pulled down slowly less than a third of the way (it goes back up), eight times; then far down, and it is the bar again
   sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1800);
   const chip = await there(/Hold for the song menu/, 'the chip', 0, 500);
   for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 60} ${chip.cy + 330} 1100`); const f = frames(); if (i > 0) keep(name, 'chip pulled', f); await sleep(900); }
   await there(/Hold for the song menu/, 'the chip, pulled a little and let go,', 0, 500);
-  sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 200} ${chip.cy + 1300} 700`); await sleep(1800);
+  // (`input swipe` sends its moves by the clock: when a slow emulator stalls there is one at the start and then the finger is up, which is no pull, 24 Dec. Twice more then; an app that can't do it fails all three)
+  for (let i = 0; i < 3; i++) {
+    sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 200} ${chip.cy + 1300} ${700 + 600 * i}`); await sleep(1800);
+    const u = dump(); if (!u || !u.some((n) => /Hold for the song menu/.test(label(n)))) break;
+    console.log(`NOTE ${name}: pull ${i + 1} of the chip did not bring the bar back`);
+  }
   await there(/\. Open Now Playing$/, 'the bar the chip was pulled into');
   for (let i = 0; i <= 8; i++) { reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 1600 540 700 120`); const f = frames(); if (i > 0) keep(name, 'Songs flung', f); await sleep(300); }
   await nav('Home'); await sleep(2500);

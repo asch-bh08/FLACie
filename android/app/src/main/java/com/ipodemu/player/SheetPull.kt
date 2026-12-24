@@ -52,6 +52,9 @@ class SheetPull internal constructor(private val density: Float, private val far
             speedDp > FLICK -> pulledDp > 8f
             else -> pulledDp > farDp
         }
+        /** How fast the finger went, px a second. Android's own measure ([tracked]) needs three moves and says 0 below that: on a busy phone a quick flick
+         *  comes as one or two, and the sheet sprang back (24 Dec). Then it is the whole way over the time it took. */
+        fun speed(tracked: Float, moves: Int, way: Float, ms: Long): Float = if (moves >= 3) tracked else if (ms <= 0) 0f else way * 1000f / ms
         fun dim(pulledDp: Float): Float = 1f - (pulledDp / 480f).coerceIn(0f, .7f)
         const val FLICK = 700f; const val FLICK_BACK = 250f
     }
@@ -68,10 +71,13 @@ fun rememberSheetPull(onClose: () -> Unit, far: Dp = 120.dp): SheetPull {
 /** On what the finger pulls the sheet by. */
 fun Modifier.pullToClose(pull: SheetPull): Modifier = pointerInput(pull) {
     // counted from the finger's own way: the sheet moves along under it, so where it is on the handle hardly changes
-    val speed = VelocityTracker(); var way = 0f
+    val speed = VelocityTracker(); var way = 0f; var moves = 0; var from = 0L; var to = 0L
     detectVerticalDragGestures(
-        onDragStart = { speed.resetTracking(); way = 0f },
-        onDragEnd = { pull.letGo(speed.calculateVelocity().y) },
+        onDragStart = { speed.resetTracking(); way = 0f; moves = 0 },
+        onDragEnd = { pull.letGo(SheetPull.speed(speed.calculateVelocity().y, moves, way, to - from)) },
         onDragCancel = { pull.home() },
-    ) { c, dy -> c.consume(); way += dy; speed.addPosition(c.uptimeMillis, Offset(0f, way)); pull.move(dy) }
+    ) { c, dy ->
+        c.consume(); if (moves++ == 0) from = c.previousUptimeMillis
+        to = c.uptimeMillis; way += dy; speed.addPosition(to, Offset(0f, way)); pull.move(dy)
+    }
 }

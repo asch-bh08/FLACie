@@ -64,7 +64,8 @@
     /* (2f0, owner 18 Dec: "…": every cover but the first sat at 84% even with the row still, so the first looked
        bigger and the gaps uneven. Now a row at rest is all full-size covers, evenly spaced, and a cover shrinks only as it leaves at the front) */
     @keyframes mv-front { from { scale: 1; } to { scale: .84; } }
-    :root:not(.pref-calm) main.content .row-scroll > .card { view-timeline: --mv-card inline; }
+    /* (inset 0: left to itself the browser counts from the row's scroll-padding, so the first cover of a row at rest was 8 px "gone" already and a size smaller, 24 Dec) */
+    :root:not(.pref-calm) main.content .row-scroll > .card { view-timeline: --mv-card inline; view-timeline-inset: 0px; }
     :root:not(.pref-calm) main.content .row-scroll > .card .cover { transform-origin: 100% 100%; animation: mv-front linear both; animation-timeline: --mv-card; animation-range: exit 0% exit 100%; }
   }
   @keyframes mv-tucked { from { opacity: 0; transform: translateY(34px) scale(2.1); } }

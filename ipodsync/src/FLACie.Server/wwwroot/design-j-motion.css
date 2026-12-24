@@ -439,6 +439,8 @@ body .at-home .rail { -webkit-backdrop-filter: none !important; backdrop-filter:
    190 on Home, and the browser moved every one on every frame of a scroll. The effects follow the row's scroll position, so when the row comes back
    (200px before it shows) they are put back exactly where they would have been: nothing on the screen looks or moves differently */
 main.content :is(.row-scroll, .mood-cards).unseen > *, main.content .row-scroll.unseen > .card .cover { animation: none !important; view-timeline: none !important; }
+/* (24 Dec) a row coming back plays its first twelve cards' rise again (design-k-motion.css): the ones past its edge, where nobody sees it, stay where they are */
+main.content .row-scroll > .card[data-far]:nth-child(-n+12) { animation: none !important; }
 /* (24 Dec) and in a row that is on the screen the cards past its edge: a row holds seventeen covers and a phone shows three, yet each was a layer, a hundred of
    them with six rows near. A cover only shrinks as it leaves at the front, so one that has not come in yet, or is long gone, looks the same without */
 main.content .row-scroll > .card.unseen { view-timeline: none !important; } main.content .row-scroll > .card.unseen .cover { animation: none !important; }

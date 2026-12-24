@@ -14,6 +14,8 @@ public interface IPlayerOutput
     Task SwapAsync(string url, double offsetSec, double gain) => Task.CompletedTask;
     /// <summary>Opens a song (<paramref name="url"/> is the page's /stream address for it) and plays it when <paramref name="autoplay"/> is set.</summary>
     Task LoadAsync(DotNetObjectReference<PlayerState> player, Track track, string url, string title, string artist, string album, string? art, bool autoplay, double durationSecs, double startAt, string? nextUrl);
+    /// <summary>A Jam holds the player: the lock screen and the headset ask the group instead of the sound here.</summary>
+    Task GroupAsync(bool on) => Task.CompletedTask;
     Task ToggleAsync();
     Task PlayAsync();
     Task PauseAsync();
@@ -61,6 +63,7 @@ public sealed class PageOutput(IJSRuntime js) : IPlayerOutput
     public async Task ToggleAsync() => await js.InvokeVoidAsync("flacie.toggle");
     public async Task PlayAsync() => await js.InvokeVoidAsync("flacie.play");
     public async Task PauseAsync() => await js.InvokeVoidAsync("flacie.pause");
+    public async Task GroupAsync(bool on) => await js.InvokeVoidAsync("flacie.group", on);
     public async Task SeekAsync(double seconds) => await js.InvokeVoidAsync("flacie.seek", seconds);
     public async Task<bool> ReadyAsync() => await js.InvokeAsync<bool>("flacie.ready");
     public async Task<(long PositionMs, long WaitedMs)?> PlaceNowAsync()

@@ -126,12 +126,17 @@ class Jam(private val app: App) {
         playlist = entries; playingIndex = idx; playing = q.optBoolean("IsPlaying")
         if (entries.isEmpty()) { app.player.pause(); return }
         scope.launch {
-            val tracks = entries.map { e -> app.library.jellyfinTrack(e.itemId) ?: app.connect.streamTrack(e.itemId) }
+            // eight at a time: one by one, a long queue of songs new to this phone kept everyone waiting for it
+            val found = app.connect.resolve(entries.map { it.itemId }).first
+            val tracks = entries.map { found[it.itemId] }
+            // the queue changed again meanwhile (two quick skips): that one loads, not this older one (3h2, as on the web)
+            if (withContext(Dispatchers.Main) { playlist !== entries }) return@launch
             if (tracks.any { it == null }) { setStatus("A song in the Jam isn't on this server."); return@launch }
             withContext(Dispatchers.Main) {
+                if (playlist !== entries) return@withContext
                 if (!sameSong || q.optString("Reason") == "NewPlaylist") app.player.playFrom(tracks.filterNotNull(), idx, start, paused = true)
             }
-            reportReady(start)
+            if (playlist === entries) reportReady(start)
         }
     }
 

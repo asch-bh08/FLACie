@@ -218,7 +218,7 @@ class JellyfinConnect(private val app: App) {
 
     /** These songs here, by Jellyfin's id: the library's own, the others asked of Jellyfin eight at a time (one after the other, a long queue took a minute to start).
      *  The second is true when the server did not answer for some of them. */
-    private suspend fun resolve(ids: List<String>): Pair<Map<String, Track>, Boolean> = kotlinx.coroutines.coroutineScope {
+    internal suspend fun resolve(ids: List<String>): Pair<Map<String, Track>, Boolean> = kotlinx.coroutines.coroutineScope {
         val gate = kotlinx.coroutines.sync.Semaphore(8); val lost = java.util.concurrent.atomic.AtomicBoolean(false)
         val asked = ids.distinct().map { id ->
             app.library.jellyfinTrack(id)?.let { t -> kotlinx.coroutines.CompletableDeferred<Pair<String, Track>?>(id to t) } ?: async {

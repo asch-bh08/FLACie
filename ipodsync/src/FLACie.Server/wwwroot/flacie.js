@@ -468,11 +468,11 @@ window.flacie = (() => {
     setTimeout(() => { if (audio.src !== src) return; audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.setActionHandler("play", () => { if (!(stopNext && holdNext())) window.flacie.play(); });
-    navigator.mediaSession.setActionHandler("pause", () => { if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
+    navigator.mediaSession.setActionHandler("play", () => { if (inGroup && !lineDown()) { send("OnMedia", "play", 0); return; } if (!(stopNext && holdNext())) window.flacie.play(); });
+    navigator.mediaSession.setActionHandler("pause", () => { if (inGroup && !lineDown()) { send("OnMedia", "pause", 0); return; } if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
     navigator.mediaSession.setActionHandler("nexttrack", () => send("OnNext"));
     navigator.mediaSession.setActionHandler("previoustrack", () => send("OnPrev"));
-    navigator.mediaSession.setActionHandler("seekto", e => { selfSeek = false; audio.currentTime = e.seekTime; });
+    navigator.mediaSession.setActionHandler("seekto", e => { if (inGroup && !lineDown()) { send("OnMedia", "seek", e.seekTime); return; } selfSeek = false; audio.currentTime = e.seekTime; });
   }
   // The AI DJ (docs/spec/ai-dj.md): a short clip on a second small player over the start of a song, or the device's own voice when no clip could be
   // made. The music ducks to 20% under it (400 ms down, 600 ms back up) through duckGain alone, so the volume, the sleep fade, levelling, the fade
@@ -1566,6 +1566,8 @@ window.flacie = (() => {
   // Pause pressed just as a song ends: until the server has sent the next one the player is stopped, so Pause was taken for Play and the next song played
   // on (23 Dec, behind a red 1z-viz-no-info). It is kept for the song that comes. True = it was pressed in that gap; pressed again, it plays after all
   let endedAt = 0, stopNext = false;
+  // in a Jam the lock screen's and the headset's buttons are the group's: a pause there silenced this device only, and its play came back behind (3h2)
+  let inGroup = false;
   const inGap = () => endedAt > 0 && performance.now() - endedAt < 4000;
   const holdNext = () => { if (!inGap()) return false; stopNext = !stopNext; send("OnState", !stopNext); return true; };
   let ipod = null, touchOs = null;
@@ -2700,6 +2702,7 @@ window.flacie = (() => {
     // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "…"): a folded phone opens on the cover as before
     npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
     ready() { return audio.readyState >= 3; },
+    group(on) { inGroup = on; },
     pause() { endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
     focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },

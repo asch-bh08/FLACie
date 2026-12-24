@@ -57,6 +57,8 @@ public sealed class Connect : IDisposable
     public event Action<IPlayerHost>? HostTaken;
     /// <summary>The live line to Jellyfin is open, the first time and after every break.</summary>
     public event Action? Linked;
+    /// <summary>A page's own line to FLACie broke and is back: what the group did meanwhile never reached its sound, so it is told again (3h2, 24 Dec).</summary>
+    public void LineBack(IPlayerHost page) { if (ReferenceEquals(page, Host)) Linked?.Invoke(); }
     readonly List<IPlayerHost> pages = [];   // every page open on the account, in the order they came
 
     /// <summary>A page is open: it answers for this account when no other does, or the one that did has lost its line.</summary>

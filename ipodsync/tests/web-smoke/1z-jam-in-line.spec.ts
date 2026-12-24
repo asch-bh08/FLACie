@@ -44,8 +44,10 @@ test('two devices in a Jam stay on the same moment: at the start, after pause an
     const a = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     const b = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     // the second device's line to FLACie: 120 ms each way, like a phone out of the house
-    await b.routeWebSocket(/_blazor/, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { setTimeout(() => s.send(m), 120); }); s.onMessage((m) => { setTimeout(() => ws.send(m), 120); }); });
-    for (const p of [a, b]) await p.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { (window as any).__sound = this; return op.call(this); }; });
+    let lost = false; const cut: (() => void)[] = [];
+    await b.routeWebSocket(/_blazor/, (ws) => { if (lost) { void ws.close(); return; } cut.push(() => void ws.close()); const s = ws.connectToServer(); ws.onMessage((m) => { setTimeout(() => s.send(m), 120); }); s.onMessage((m) => { setTimeout(() => ws.send(m), 120); }); });
+    for (const p of [a, b]) await p.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { (window as any).__sound = this; return op.call(this); };
+      const keep = (window as any).__media = {} as any, set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession); navigator.mediaSession.setActionHandler = (k: any, f: any) => { keep[k] = f; set(k, f); }; });
     await signInAs(b, 'listener'); await signInAs(a, 'tester');
     await readAhead(a, 'h1', 'h2');
     await expect.poll(async () => { const j = await (await request.get(`${MOCK}/__jam`)).json(); return (j.sockets.tester ?? 0) > 0 && (j.sockets.listener ?? 0) > 0; }, { timeout: 90_000, intervals: [1000] }).toBe(true);
@@ -88,6 +90,23 @@ test('two devices in a Jam stay on the same moment: at the start, after pause an
     await a.locator('.player').getByRole('button', { name: 'Play', exact: true }).first().click();
     await a.waitForTimeout(3_000);
     said.push(`line back: ${await inLine(a, 'tester', 10_000)} / ${await inLine(b, 'listener', 10_000)}`);
+
+    // the listener's lock screen (24 Dec): its pause and play are the group's, so both stop and both go on in line
+    await b.evaluate(() => (window as any).__media.pause());
+    await expect.poll(() => off(a), { timeout: 10_000 }).toBeNull(); await expect.poll(() => off(b), { timeout: 10_000 }).toBeNull();
+    await b.evaluate(() => (window as any).__media.play()); await a.waitForTimeout(3_000);
+    said.push(`lock screen: ${await inLine(a, 'tester', 10_000)} / ${await inLine(b, 'listener', 10_000)}`);
+
+    // the listener's own line to FLACie breaks (its Wi-Fi) and the tester pauses meanwhile: once the page is back it is paused too (24 Dec)
+    // (offline as well: with only its live line cut the page went on by plain requests, and heard the pause)
+    await b.context().setOffline(true); lost = true; for (const c of cut.splice(0)) c();
+    await a.waitForTimeout(1500);
+    await a.locator('.player').getByRole('button', { name: 'Pause' }).first().click(); await expect.poll(() => off(a), { timeout: 10_000 }).toBeNull();
+    expect(await b.evaluate(() => (window as any).__sound.paused), 'the pause was not heard without a line').toBe(false);
+    lost = false; await b.context().setOffline(false);
+    await expect.poll(() => b.evaluate(() => (window as any).__sound.paused), { timeout: 45_000 }).toBe(true);
+    await a.waitForTimeout(1500); await a.locator('.player').getByRole('button', { name: 'Play', exact: true }).first().click(); await a.waitForTimeout(3_000);
+    said.push(`Wi-Fi back: ${await inLine(a, 'tester', 10_000)} / ${await inLine(b, 'listener', 10_000)}`);
 
     // the listener reloads the page: still in the Jam, the same song in line again, and its Pause is the group's
     await b.reload(); await b.waitForLoadState('load');

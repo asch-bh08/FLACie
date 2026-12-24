@@ -38,6 +38,8 @@ public interface IPlayerHost
 /// <summary>Each method returns true when it took the action (the player then does nothing itself).</summary>
 public interface IPlayInterceptor
 {
+    /// <summary>True for a group others listen in: the lock screen's and the headset's play, pause and seek go to it too (3h2).</summary>
+    bool Shared => false;
     bool Toggle();
     bool Seek(long ms);
     bool Next();

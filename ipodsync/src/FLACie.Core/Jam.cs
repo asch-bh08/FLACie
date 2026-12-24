@@ -257,6 +257,7 @@ public sealed class Jam : IPlayInterceptor
 
     Entry? Cur() { lock (gate) return playlist.ElementAtOrDefault(playingIndex); }
 
+    public bool Shared => true;
     public bool Toggle() { _ = SendQuiet(connect.Host?.Playing == true ? "/SyncPlay/Pause" : "/SyncPlay/Unpause", null); return true; }
     public bool Seek(long ms) { _ = SendQuiet("/SyncPlay/Seek", new JsonObject { ["PositionTicks"] = ms * 10_000 }); return true; }
     public bool Next() { if (Cur() is { } e) _ = SendQuiet("/SyncPlay/NextItem", new JsonObject { ["PlaylistItemId"] = e.PlaylistItemId }); return true; }

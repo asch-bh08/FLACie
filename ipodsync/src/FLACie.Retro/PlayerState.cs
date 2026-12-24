@@ -277,7 +277,13 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public event Action<Track>? Started;
     /// <summary>Repeat-one went round again: the same song from the start, counted as another play (the repeat line counts the rounds; 12 Dec).</summary>
     public event Action<Track>? Looped;
-    public IPlayInterceptor? Interceptor { get; set; }
+    public IPlayInterceptor? Interceptor
+    {
+        get => interceptor;
+        set { var was = interceptor?.Shared == true; interceptor = value; if (was != (value?.Shared == true)) _ = GroupAsync(!was); }
+    }
+    IPlayInterceptor? interceptor;
+    async Task GroupAsync(bool on) { try { await audio.GroupAsync(on); } catch (Exception) { } }   // (a page that is going away)
     public Action? OnAutoAdvance { get; set; }
     /// <summary>A live station is on (StationPlayer): it has its own DJ, and no songs are added after it.</summary>
     public bool OnStation { get; set; }
@@ -366,7 +372,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
 
     /// <summary>Joins this tab to the account's Connect: remote commands drive the tab that last played (or the first one open).</summary>
     public void Bind(Connect c) { connect = c; c.Offer(this); }
-    public bool Away { get; set; }
+    public bool Away { get => away; set { var back = away && !value; away = value; if (back) connect?.LineBack(this); } }
+    bool away;
 
     async Task Load(bool autoplay, double startAt = 0)
     {
@@ -386,7 +393,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (startAt <= 0) startAt = ResumeFor(t);   // a long item (audiobook, podcast, long mix) starts where it was left
         // a tap-to-ear song (not in the library yet) carries its stream address as its path
         await audio.LoadAsync(self, t, StreamLabel.IsDirect(t) ? LiveRadio.IsLive(t) ? t.Path + "?p=" + LiveKey : t.Path : "/stream?p=" + Uri.EscapeDataString(t.Path), t.Title, t.Artist, t.Album,
-            t.ArtKey is null ? null : "/art/" + Uri.EscapeDataString(CoverOverrides.Map(t.ArtKey)!) + "?v=3", autoplay, t.DurationMs / 1000.0, startAt, PrefetchUrl());
+            Art.KeyFor(t) is { } cover ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(cover)!) + "?v=3" : null, autoplay, t.DurationMs / 1000.0, startAt, PrefetchUrl());
         Position = startAt; Duration = t.DurationMs / 1000.0;
         heardTrack = t; heard = 0; heardFrom = startAt; heardContext = ListenContextOf(Index);
         recent.Add(t.Path); if (recent.Count > 5) recent.RemoveAt(0);
@@ -760,6 +767,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
     [JSInvokable] public Task OnNext() => Next();
     [JSInvokable] public Task OnPrev() => Prev();
+    /// <summary>The lock screen's or the headset's button while in a Jam: the group's, as the page's own buttons are (3h2).</summary>
+    [JSInvokable] public Task OnMedia(string what, double at) => what switch { "seek" => Seek(at), "pause" when Playing => Toggle(), "play" when !Playing => Toggle(), _ => Task.CompletedTask };
     [JSInvokable] public Task OnMax() => ToggleMaxAsync();
 
     // ---- speed, long items and the sleep timer (the rules are in SleepAndSpeed.cs, shared with the Android app's behaviour) ----

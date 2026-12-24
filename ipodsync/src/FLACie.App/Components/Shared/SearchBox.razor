@@ -40,7 +40,7 @@
         @foreach (var t in songs)
         {
             var song = t;
-            <button type="button" class="sbox-row" role="option" @onclick="() => PlaySong(song)"><Cover ArtKey="@(song.ArtKey)" Size="40" /><span class="sbox-text"><b>@song.Title</b><small>Song · @song.Artist</small></span><span class="sbox-play" aria-hidden="true"><Icon Name="play" Size="16" /></span></button>
+            <button type="button" class="sbox-row" role="option" @onclick="() => PlaySong(song)"><Cover ArtKey="@(Art.KeyFor(song))" Size="40" /><span class="sbox-text"><b>@song.Title</b><small>Song · @song.Artist</small></span><span class="sbox-play" aria-hidden="true"><Icon Name="play" Size="16" /></span></button>
         }
         @foreach (var g in albums)
         {

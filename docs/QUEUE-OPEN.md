@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4h0** (owner, 24 Dec ~01:09): So: The Hub is the development hub: Review, mockups and Picks only ever show the newest version; an older round or picture is replaced or hidden by itself
 - [ ] **4g9** (owner, 24 Dec ~01:07): So: Tick off finished asks with proof; a well rounded beta by the evening of 24 Dec; size checks that cover every phone so nothing is cut off
 - [ ] **4f9** (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing
 - [ ] **4f0** (owner, 23 Dec ~20:32): So: Home, wide windows: the right column (the name and its songs) runs as far down as the random picks and the half circle, also when what is picked has only a few songs (follows 4e8). Phone app: the same where its Home is wide

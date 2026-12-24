@@ -36,7 +36,7 @@ async function round(which, n, size) {
     const tab = async () => { const old = page; page = await ctx.newPage(); page.setDefaultTimeout(12000); cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable'); await old?.close().catch(() => { }); };
     await ctx.addInitScript(() => {
       const play = HTMLMediaElement.prototype.play; window.__p = new Set(); HTMLMediaElement.prototype.play = function () { window.__p.add(this); return play.apply(this, arguments); };
-      window.__lcp = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+      window.__lcp = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__lcp = e.startTime; (window.__all ??= []).push(`${Math.round(e.startTime)}ms ${e.size} ${e.element?.tagName}.${String(e.element?.className).slice(0, 40)} in ${String(e.element?.closest('[class]')?.parentElement?.className).slice(0, 40)} ${String(e.url).slice(-50)}`); } }).observe({ type: 'largest-contentful-paint', buffered: true });
       // timed from the press inside the page: the first frame in which the goal is there
       window.__time = (press, goal) => new Promise((ok) => { const seen = goal(), t = performance.now(); press(); const go = () => { const v = goal(); if (v && (v !== seen || seen === true)) { ok(performance.now() - t); return; } if (performance.now() - t > 9000) { ok(null); return; } requestAnimationFrame(go); }; requestAnimationFrame(go); });
     });
@@ -54,7 +54,7 @@ async function round(which, n, size) {
     const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
     for (const [name, url] of Object.entries(PAGES).filter((_, i) => PART !== 'actions' && (!OF || i % OF === NTH - 1))) await attempt(name, async () => {
       if (!url) throw new Error('no such link'); const a = [], b = [];
-      for (let i = 0; i < 3; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); } }
+      for (let i = 0; i < 3; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); console.log(`LCP ${which} ${n} ${size} ${name}: ` + (await page.evaluate(() => (window.__all ?? []).join(' || ')))); } }
       put(which, K(`${name}: server answers (ms)`), median(a)); put(which, K(`${name}: drawn (ms)`), median(b));
       if (await page.evaluate(() => document.documentElement.scrollHeight - innerHeight) < 300) return;
       await sleep(800); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const m = await met();

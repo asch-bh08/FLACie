@@ -1,0 +1,25 @@
+name: Every page, before and after
+on:
+  push:
+    branches: ["bench-pages/**"]
+permissions:
+  contents: read
+concurrency: { group: "pages-${{ github.ref }}", cancel-in-progress: true }
+env: { BEFORE: "7a91c59b4df7f9fdfeefdc1d08b1ddb25a172da1" }
+jobs:
+  why:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+          dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/after --nologo -v q
+          git worktree add -q /tmp/old "$BEFORE" && cp global.json /tmp/old/ && dotnet publish /tmp/old/ipodsync/src/FLACie.Server -c Release -o /tmp/before --nologo -v q
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - run: cd ipodsync/tools/perf && node tmp-why.mjs && node tmp-run.mjs --before /tmp/before --after /tmp/after --rounds 3 --sizes phone

@@ -54,3 +54,17 @@ test('the panel on a small phone: one cross, Play in sight, whole rows of models
   expect(cut, 'models cut in half').toBe(0);
   await page.getByTestId('ipod-gear').click(); await expect(page.getByTestId('ipod-exit')).toBeVisible();
 });
+
+// A WebView older than Chromium 128 gives a box inside a zoomed element unzoomed, and the screen's density as the zoom of the page's root: a finger is measured right there too
+// (24 Dec: presses on the wheel, the letters and the song bar landed beside them, then 2.6 times too far)
+test('an older WebView: the wheel is measured where it is on the screen', async ({ page }) => {
+  await open(page, 'classic6'); const box = () => page.getByTestId('ipod-wheel').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), real = await box();
+  expect(await page.evaluate(() => { const z = +(document.querySelector('.ipod-fit') as HTMLElement).style.zoom; return Math.abs(z - 1) > .05; }), 'the iPod is enlarged').toBe(true);
+  await page.addInitScript(() => {
+    const raw = Element.prototype.getBoundingClientRect, css = window.getComputedStyle.bind(window);
+    window.getComputedStyle = ((e: Element, p?: string) => { const s = css(e, p); return e === document.documentElement ? new Proxy(s, { get: (t, k) => k === 'zoom' ? '2.625' : typeof (t as any)[k] === 'function' ? (t as any)[k].bind(t) : (t as any)[k] }) : s; }) as typeof window.getComputedStyle;
+    Element.prototype.getBoundingClientRect = function () { const r = raw.call(this); let z = 1; for (let n: Element | null = this; n; n = n.parentElement) z *= parseFloat((n as HTMLElement).style?.zoom) || 1; return new DOMRect(r.x / z, r.y / z, r.width / z, r.height / z); };
+  });
+  await open(page, 'classic6'); expect((await box())[2], 'the box comes unzoomed').not.toBeCloseTo(real[2], 0);
+  await expect.poll(() => page.getByTestId('ipod-wheel').evaluate((e, r) => ((window as any).flacie.ipodBox(e) as number[]).every((x, i) => Math.abs(x - r[i]) < 1.5), real)).toBe(true);
+});

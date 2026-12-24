@@ -498,7 +498,9 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
 /** The row itself: small covers, so the half circle, two songs and these are on one screen. */
 @Composable
 private fun HomePicksRow(onPicked: () -> Unit) {
-    val grid by HomeTopState.grid; val arts by HomeTopState.arts
+    // (one and the same list for how many there are and which they are: read afresh for each tile, a shorter deal that came in between
+    // stopped the app while the row was being measured, 24 Dec)
+    val grid = HomeTopState.grid.value; val arts by HomeTopState.arts
     var picked by HomeTopState.picked
     if (grid.isEmpty()) return
     // a new deal starts at its first tile (it kept its place by a tile of the deal before, and so began half a tile in)

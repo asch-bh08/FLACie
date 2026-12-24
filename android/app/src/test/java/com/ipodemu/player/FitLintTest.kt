@@ -34,7 +34,17 @@ class FitLintTest {
             over.entries.joinToString { "${it.key} has ${it.value}, allowed ${allowed[it.key] ?: 0}" }, over.isEmpty())
     }
 
+    /** 24 Dec, a real crash on Home: `val x by state` in a row's `items(x.size, key = { x[it] })` counts the list as it was drawn and looks the tile up in the
+     *  newest one, so a shorter list that comes in between is read past its end. The row takes the list's value once. */
+    @Test fun noRowCountsOneListAndReadsAnother() {
+        val bad = root.walkTopDown().filter { it.extension == "kt" }.flatMap { f -> movingRows(f.readText()).map { "${f.name}: $it" } }.toList()
+        assertTrue("a lazy row over a list declared with \"by\"; take its value first (val now = list): $bad", bad.isEmpty())
+    }
+
     @Test fun theCounterSeesTheHabits() {
+        assertEquals(listOf("grid"), movingRows("fun a() {\n  val grid by State.grid\n  Row { items(grid.size, key = { grid[it].key }) { } }\n}"))
+        assertEquals(emptyList<String>(), movingRows("fun a() {\n  val grid = State.grid.value\n  Row { items(grid.size) { } }\n}"))
+        assertEquals(emptyList<String>(), movingRows("fun a() {\n  val all by State.grid\n  val grid = all\n  Row { items(grid.size) { } }\n}"))
         assertEquals(1, fixedWidths("Modifier.width(140.dp)"))
         assertEquals(0, fixedWidths("Modifier.width(48.dp)"))
         assertEquals(0, fixedWidths("Modifier.widthIn(max = 420.dp)"))
@@ -45,6 +55,12 @@ class FitLintTest {
     companion object {
         private val width = Regex("""(?<![A-Za-z])width\(\s*(\d{3,})(\.\d+)?\.dp\s*\)""")
         fun fixedWidths(src: String) = width.findAll(src).count { it.groupValues[1].toInt() >= 120 }
+        private val rows = Regex("""\bitems\(\s*(?:count\s*=\s*)?(\w+)\.size\b""")
+        /** The lists of lazy rows whose nearest declaration above is a delegated state. */
+        fun movingRows(src: String): List<String> = rows.findAll(src).mapNotNull { m ->
+            val name = m.groupValues[1]
+            Regex("\\b(?:val|var)\\s+" + name + "\\b[^=\\n]*?(\\bby\\b|=)").findAll(src.substring(0, m.range.first)).lastOrNull()?.takeIf { it.groupValues[1] == "by" }?.let { name }
+        }.toList()
         fun ellipses(src: String) = Regex("""TextOverflow\.Ellipsis""").findAll(src).count()
     }
 }

@@ -28,6 +28,8 @@ class UserData(dir: File) {
     constructor(ctx: Context) : this(ctx.filesDir)
     companion object { const val PLAY_LOG_MAX = 3000 }
     private val file = File(dir, "userdata.json")
+    /** The playlists as the account held them when it was last read or saved ([PlaylistSync]). */
+    val held = PlaylistSync.Held(File(dir, "account-lists.json"))
     val favorites = LinkedHashSet<String>()
     /** When each favourite was made (ms), and the favourites taken away with when: other devices follow by the latest change (FavoriteSync). */
     val favAt = HashMap<String, Long>()
@@ -292,9 +294,15 @@ class UserData(dir: File) {
             r.tracks.forEach { (p, t, a) -> note(p, t, a) }
             val mine = playlists.firstOrNull { it.id == r.id }
             if (mine == null) playlists.add(UserPlaylist(r.id, r.name, r.tracks.mapTo(ArrayList()) { it.first }, r.mtime, r.jfId, r.pub, r.with))
-            else if (r.mtime > mine.mtime) { mine.name = r.name; mine.paths.clear(); mine.paths.addAll(r.tracks.map { it.first }); mine.mtime = r.mtime; mine.jfId = r.jfId ?: mine.jfId
-                mine.pub = r.pub; mine.with = r.with }
-            else if (mine.jfId == null) mine.jfId = r.jfId
+            else if (r.mtime == mine.mtime) { if (mine.jfId == null) mine.jfId = r.jfId }
+            else {
+                // changed here and on another device: both sides' songs count (PlaylistSync); nobody looks at the titles unless both did
+                val was = held.get(r.id)?.takeIf { !mine.theirs && r.mtime != mine.mtime }
+                val both = was != null && was.m != mine.mtime && was.m != r.mtime
+                val to = PlaylistSync.merge(PlaylistSync.Copy(mine.name, mine.mtime, mine.pub, mine.with, if (both) mine.paths.map { p -> val (t, a) = info(p); PlaylistSync.Song(p, t, a) } else emptyList()), r.copy(), was)
+                if (to != null) { mine.name = to.name; mine.paths.clear(); mine.paths.addAll(to.songs.map { it.p }); mine.mtime = to.m; mine.pub = to.pub; mine.with = to.with }
+                if (to != null && r.mtime >= mine.mtime || mine.jfId == null) mine.jfId = r.jfId ?: mine.jfId
+            }
         }
         changed(sync = false)
     }
@@ -314,7 +322,7 @@ class UserData(dir: File) {
      */
     fun clearPersonal() {
         favorites.clear(); favAt.clear(); favGone.clear(); playlists.clear(); recents.clear(); recentAt.clear(); downloads.clear(); plays.clear(); synchronized(playLog) { playLog.clear() }; meta.clear()
-        deletedPlaylists.clear(); deletedPlaylistJf.clear(); ratings.load(null)
+        deletedPlaylists.clear(); deletedPlaylistJf.clear(); ratings.load(null); held.clear()
         favStates.values.forEach { it.value = false }
         changed(sync = false)
     }

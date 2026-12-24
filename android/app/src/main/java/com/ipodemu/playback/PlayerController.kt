@@ -1107,6 +1107,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { handler.removeCallbacks(persistSoon); handler.postDelayed(persistSoon, 1_500L) }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if ((mediaItem?.localConfiguration?.tag as? Track)?.path != swappedPath && swapGain != 1f) { swapGain = 1f; swappedPath = null; applyOutputVolume() }
+                if (stalledAt >= 0) silentFromNow()   // another song asked for: its own ten seconds
                 // a metadata-only swap (refreshArtwork) also reports a transition; that's not a new play
                 (mediaItem?.localConfiguration?.tag as? Track)?.let { if (!quietTransition && (it !== lastStarted || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)) { beginPlay(it); onTrackStarted?.invoke(it) }; lastStarted = it }
                 refreshArtwork()
@@ -1131,6 +1132,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
                 // gave up at the sixth)
                 if (state == Player.STATE_READY) { seeking = false; retries = 0; stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (state == Player.STATE_BUFFERING && exo.playWhenReady && stalledAt < 0) silentFromNow()
                 liveState(state)
                 logEnd(state)
                 watchStart(state)
@@ -2274,12 +2276,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         Diag.add("stall", "#${stalls.size} in 2 min at ${exo.currentPosition / 1000}s of \"${current?.title}\" (${exo.totalBufferedDuration}ms buffered)")
         refreshSignal(); checkMidSwap(stalled = true)
         handler.removeCallbacks(dryCheck); handler.postDelayed(dryCheck, 2_000L)
-        stalledAt = android.os.SystemClock.elapsedRealtime(); handler.removeCallbacks(awayCheck); handler.postDelayed(awayCheck, ServerAway.HOLD_MS)
     }
 
     // the server restarts under a playing song (4j6): after ten silent seconds it is paused where it is, so it does not start by itself later ([ServerAway])
     private var stalledAt = -1L
     @Volatile private var serverAwayAt = -1L
+    private fun silentFromNow() { stalledAt = android.os.SystemClock.elapsedRealtime(); handler.removeCallbacks(awayCheck); handler.postDelayed(awayCheck, ServerAway.HOLD_MS) }
     private val awayCheck = object : Runnable {
         override fun run() {
             if (stalledAt < 0 || !exo.playWhenReady) { stalledAt = -1L; return }

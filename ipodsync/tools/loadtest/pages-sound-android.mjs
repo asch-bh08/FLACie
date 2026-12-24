@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, find, label, tapNode, tapAt, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, find, label, tapNode, tapAt, key, shot, waitUi, mediaSession, openSongs, drag } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -23,9 +23,9 @@ await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); awai
 const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r).length; console.log(`pages-sound: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
-const words = (u) => (u || []).map(label).filter(Boolean).slice(0, 25).join(' | ');
+const words = (u) => (u || []).map(label).filter(Boolean).slice(-25).join(' | ');
 // the screen reader waits for a still screen, and these pages move while the song plays: paused for the reading
-const read = async () => { const on = mediaSession().state === 3; if (on) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } try { for (let i = 0; i < 5; i++) { const u = dump(); if (u?.length > 5) return u; await sleep(700); } return []; } finally { if (on) { key('KEYCODE_MEDIA_PLAY'); await sleep(500); } } };
+const read = async () => { const on = mediaSession().state === 3; if (on) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } try { for (let i = 0; i < 5; i++) { const u = dump(); if (u?.length > 5) return u; await sleep(700); } return []; } finally { for (let i = 0; on && i < 4 && mediaSession().state !== 3; i++) { key('KEYCODE_MEDIA_PLAY'); for (let j = 0; j < 8 && mediaSession().state !== 3; j++) await sleep(250); } } };
 
 requireEmulator(); await requireMock(MOCK);
 try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { check('signed in', false, e.message); done(); }
@@ -46,7 +46,7 @@ function books() {
   return { list: [...new Set(list)].sort().join(), made: mine.length, events, head, drops, state: st ? +st[1] : null, zero: st ? +st[2] - +st[4] : NaN };   // (zero: song place minus clock, the same number for as long as nothing touched it)
 }
 /** The dropouts column of the app's own track ("... FrmRdy F Underruns Flushed BitPerfect ..."), in frames. */
-const under = (b) => b.drops.map((l) => +(/\s[A-Z]\s+(\d+)\s+\d+\s+(?:true|false)/.exec(l)?.[1] ?? NaN)).reduce((a, x) => a + x, 0);
+const under = (b) => { const n = b.drops.map((l) => /\s[A-Z]\s+(\d+)\s+\d+\s+(?:true|false)/.exec(l)?.[1]).filter((x) => x != null); return n.length ? n.reduce((a, x) => a + +x, 0) : NaN; };   // (other lines name the app too: its effects, its buffers)
 
 const FOOT = { Lyrics: /^Lyrics$/, Visualisers: /^Visual/, Info: /^(Song info|Info)$/, 'Up next': /^Up next/ };
 async function openSong(nth) {
@@ -85,7 +85,7 @@ for (let i = 0; i < 4 && !(dump() || []).some((x) => /^library$/i.test(label(x))
 await openSong(2);
 // the EQ: More, Equaliser, a preset
 { let u = await read(); const more = u.find((x) => /^More( options)?$/.test(label(x)) && x.cy > 900); if (more) { tapNode(more); await sleep(1500); }
-  let e = null; for (let i = 0; i < 4 && !e; i++) { u = await read(); e = u.find((x) => /^Equali[sz]er/.test(label(x))); if (!e) { sh('input swipe 540 1900 540 1000 300'); await sleep(900); } }
+  let e = null; for (let i = 0; i < 8 && !e; i++) { u = await read(); e = u.find((x) => /^Equali[sz]er/.test(label(x))); if (!e) { drag(540, 1900, 540, 900); await sleep(1100); } }
   if (e) { tapNode(e); await sleep(1500); u = await read(); } const pre = u.find((x) => /^(Rock|Bass boost|Bass|Pop|Warm|Vocal)$/i.test(label(x))); check('the EQ is set', !!pre, words(u)); if (pre) { tapNode(pre); await sleep(1000); }
   for (let i = 0; i < 3 && !(await read()).some((x) => FOOT.Lyrics.test(label(x)) && x.cy > 1500); i++) { key('KEYCODE_BACK'); await sleep(1000); } }
 await round('no lyrics, EQ on');

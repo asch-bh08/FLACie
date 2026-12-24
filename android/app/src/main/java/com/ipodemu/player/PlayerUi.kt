@@ -2407,7 +2407,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         // side by side on a wide screen: the covers lie across the top of an album or a playlist, behind the bar and both columns (4a5)
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (!fullPage && LocalStyle.current.modern && DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat()) && FullPage.roomy(cfgD.screenWidthDp.toFloat()))
-            CoverBand(bandCovers(d.kind, art, tracks, listLook), FullPage.bandHeight(cfgD.screenHeightDp.toFloat()).dp) { 0 }
+            CoverBand(bandCovers(d.kind, art, tracks, listLook), FullPage.bandHeight(cfgD.screenHeightDp.toFloat()).dp, songsOver = true) { 0 }
         // Liked songs: the big cover behind both columns (4e0), and behind the bar: drawn under it, it began with an edge and cut the account's circle in half (23 Dec)
         if (!fullPage && d.kind == DetailKind.FAVORITES && look != null && tracks.isNotEmpty() && DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat())) PageCover(art, Color(look.colours.main)) { 0 }
         Column(Modifier.fillMaxSize()) {
@@ -2804,7 +2804,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
             val artistName = remember(tracks, kind) { if (isKind(kind, "Album")) tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
             if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
-            KindFacts(kind, line2, Modifier.padding(top = 2.dp), size = 13f, upper = false, maxLines = 2)
+            KindFacts(kind, line2, Modifier.padding(top = 2.dp), size = 14f, upper = false, maxLines = 3, mono = false)   // the letters of the upright page (24 Dec, 4e9)
         } }
         // on a phone on its side the name stands beside the cover, as on the upright page: under it the buttons went half under the playing bar (24 Dec, 4e9)
         if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { picture(); words(Modifier.weight(1f)) }
@@ -2930,7 +2930,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             val onlyShuffle = !isList && !(playlistId != null && djKey != null && app.player.djAvailable)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val mosaic = remember(tracks) { tracks.mapNotNull { it.artKey }.distinct().take(4) }
+                val mosaic = remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }   // as the upright page: two albums make four too (24 Dec, 4e9)
                 val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
                 PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
                 if (kind == "Liked songs") LikedHeart(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))

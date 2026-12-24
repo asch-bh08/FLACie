@@ -35,3 +35,22 @@ test('Discman: the display holds its lines, the remote is plugged in; car: the h
   const turn = () => page.locator('.car-climate .dial.temp').evaluate((d) => { const deg = (v: string) => v === 'none' ? 0 : parseFloat(v); return deg(getComputedStyle(d).rotate) + deg(getComputedStyle(d, '::after').rotate); });
   expect(Math.abs(await turn())).toBeLessThan(.5);
 });
+
+// 4h4 (24 Dec): what fresh eyes found once every player was drawn like the real one
+test('hi-fi: START is a key on the corner, the card and 33 clear the record; the disc player\'s track clears its time; the car\'s keys are whole words', async ({ page }) => {
+  await signIn(page);
+  for (const [w, h] of [[1440, 900], [1920, 1080]]) {
+    await scene(page, 'hifi', w, h);
+    const rec = await box(page, '.hf-record'), key = await box(page, '.hf-start'), card = await box(page, '.hf-card'), badge = await box(page, '.hf-badge'), mid = (rec.l + rec.r) / 2;
+    expect(key.r - rec.l, `START over the record at ${w}`).toBeLessThan((rec.r - rec.l) * .15);
+    expect(await page.locator('.hf-start').evaluate((k: HTMLElement) => k.offsetWidth / k.offsetHeight), `START is a square key at ${w}, in the deck's own tilted plane`).toBeLessThan(1.8);
+    expect(card.r, `the card at ${w}`).toBeLessThanOrEqual(rec.l + 1); expect(badge.r, `33 at ${w}`).toBeLessThan(mid - (rec.r - rec.l) * .3);
+    await scene(page, 'discman', w, h);
+    const gap = await page.locator('.dm-lcd').evaluate((l) => { const [a, b] = [...l.querySelectorAll<HTMLElement>('.seg')]; a.textContent = '88'; b.textContent = '8:88'; return b.offsetLeft - (a.offsetLeft + a.offsetWidth); });
+    expect(gap, `track and time at ${w}`).toBeGreaterThan(3);
+    await scene(page, 'car', w, h);
+    for (const t of await page.locator('.cu-pre small').allTextContents()) expect(t).not.toContain('…');
+  }
+  await scene(page, 'car', 390, 844);
+  expect(await page.locator('.cu-pre').evaluateAll((k) => k.filter((x) => { const s = x.querySelector('small')!; return s.scrollWidth > x.clientWidth; }).map((x) => x.textContent))).toEqual([]);
+});

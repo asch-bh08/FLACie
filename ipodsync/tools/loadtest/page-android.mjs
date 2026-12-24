@@ -1,8 +1,10 @@
 // One of phone-shot.mjs's pages as a walk, so GitHub's emulators can take its pictures and run its checks (23 Dec: this PC's emulator was too slow to sign in):
 //   node squad/test/check.mjs --walk "page-android.mjs --page song-menu" "page-android.mjs --page long-play --only album,artist,playlist" --no-wait
-const at = process.argv.indexOf('--page');
-if (at < 0) { console.log('Error: name a page, --page song-menu'); process.exit(2); }
-process.env.SQUAD_PHONE_PAGE = process.argv[at + 1];
+// --run retro-android.mjs --only looks --old v1.0.0-b149.111: any other walk the same way, the release first and then this build, on one emulator (4h4)
+const at = process.argv.indexOf('--page'), run = process.argv.indexOf('--run'), other = run < 0 ? '' : process.argv[run + 1];
+if (other && (!/^[a-z0-9-]+-android\.mjs$/.test(other) || !process.argv.includes('--old'))) { console.log('Error: --run takes a walk of this folder, and --old'); process.exit(2); }
+if (at < 0 && !other) { console.log('Error: name a page, --page song-menu'); process.exit(2); }
+if (at >= 0) process.env.SQUAD_PHONE_PAGE = process.argv[at + 1];
 // --old v1.0.0-b149.111: first that release, then the build of the walk, one after the other on this emulator: numbers of two machines, or of one PC at two
 // moments, say nothing (24 Dec: 812 ms and 2446 ms for the same page). The words "old:" and "new:" stand before each line
 const was = process.argv.indexOf('--old');
@@ -16,9 +18,9 @@ else {
   for (const [which, apk] of [['old', old], ['new', path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.apk')))]]) {
     adb(['uninstall', 'app.flacie'], { quiet: true }); if (/Failure/.test(String(adb(['install', '-r', apk], { timeout: 180000 }) ?? ''))) { console.log(`FAIL the ${which} build does not install`); process.exit(1); }
     await new Promise((ok) => setTimeout(ok, 15000)); const mine = path.join(shots, which); fs.mkdirSync(mine, { recursive: true });
-    const args = process.argv.slice(2).filter((a, i, l) => a !== '--old' && l[i - 1] !== '--old').map((a, i, l) => l[i - 1] === '--shots' ? mine : a);
-    const w = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', timeout: 14 * 60000 });
-    for (const l of (w.stdout + w.stderr).split('\n').filter(Boolean)) console.log(`${which}: ${which === 'old' ? l.replace(/^FAIL /, 'LACKS ') : l}`); /* what the last release cannot do yet is no failure of this build (24 Dec: five of them stood in the list of red tests) */ if (which === 'new') code = w.status ?? 1;
+    const args = process.argv.slice(2).filter((a, i, l) => !['--old', '--run'].includes(a) && !['--old', '--run'].includes(l[i - 1])).map((a, i, l) => l[i - 1] === '--shots' ? mine : a);
+    const w = spawnSync(process.execPath, [other ? path.join(path.dirname(fileURLToPath(import.meta.url)), other) : fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', timeout: 14 * 60000 });
+    for (const l of (w.stdout + w.stderr).split('\n').filter(Boolean)) console.log(`${which}: ${which === 'old' ? l.replace(/^FAIL /, 'LACKS ') : l}`); /* what the last release cannot do yet is no failure of this build (24 Dec) */ if (which === 'new') code = w.status ?? 1;
   }
   process.exit(code);
 }

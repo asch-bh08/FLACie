@@ -68,7 +68,13 @@
     string Source => Stations.FirstOrDefault(s => Ctx(s) == Player.Context) is { } s ? s.Label : "CD";
     /// <summary>The name a station plays under (the player shows it as where the music comes from).</summary>
     static string Ctx(FLACie.Core.CarPresets.Station s) => $"{s.Genre} radio";
-    static string Short(string album) => album.Length <= 10 ? album.ToUpperInvariant() : album[..9].TrimEnd().ToUpperInvariant() + "…";
+    /// <summary>An album on a preset key: its first whole words that fit, as a real radio's keys, never a cut word with dots (24 Dec, 4h4).</summary>
+    static string Short(string album)
+    {
+        var fits = "";
+        foreach (var w in album.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries)) { var more = fits.Length == 0 ? w : $"{fits} {w}"; if (more.Length > 8) break; fits = more; }
+        return fits.Length > 0 ? fits : album.Trim().ToUpperInvariant()[..Math.Min(8, album.Trim().Length)];
+    }
 
     string Ticker => Now is null ? "INSERT DISC" : $"{Now.Title}  —  {Now.Artist}".ToUpperInvariant();
     string Freq => (87.5 + Hash(Now?.Path) % 205 / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);

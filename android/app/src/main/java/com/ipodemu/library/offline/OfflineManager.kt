@@ -119,10 +119,10 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     val usedBytes: Long get() { rev; return synchronized(lock) { index.doneBytes } }
     val freeBytes: Long get() = try { dir.usableSpace } catch (_: Exception) { 0L }
 
-    /** The finished file of a song, or null when it is not (yet) offline. */
+    /** The finished file of a song, or null when it is not (yet) offline. One found to stop early is played as far as it goes until the better copy has
+     *  taken its place (1h7): only a finished file ever has this name, half a download is a .part. */
     fun localFile(t: Track): File? {
         val e = synchronized(lock) { index.learn(listOf(t)); index[OfflineMath.keyOf(t.path)] } ?: return null
-        if (e.state != OfflineState.DONE) return null
         return fileFor(e).takeIf { it.exists() && it.length() > 0 }
     }
 
@@ -248,7 +248,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
             if (why != null) {
                 bad++
                 Log.i("FLACie", "offline check: ${e.title}: $why, fetching it again")
-                f.delete()
+                // a copy that plays part of the song stays until its successor is here: with the server gone it was simply lost (1h7)
+                if (!OfflineMath.playsMeanwhile(f)) f.delete()
                 synchronized(lock) { e.state = OfflineState.QUEUED; e.bytes = 0; e.error = null }
             }
         }

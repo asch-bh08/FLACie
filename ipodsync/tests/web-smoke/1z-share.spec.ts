@@ -22,6 +22,12 @@ test('share an album: the link opens it, signing in comes back to it, and it pla
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
+  // one cover, one colour on every page (1o6): the page behind the link wears what the album does
+  const teal = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60" fill="hsl(180,65%,38%)"/></svg>';
+  const hue = (p: Page, css: string) => p.locator(css).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  await context.route('**/art/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: teal })); await page.reload();
+  const green = async (p: Page, css: string) => { const [r, g, b] = (await hue(p, css)).match(/[\d.]+/g)!.map(Number); return g > r + 40 && b > r + 40; };
+  await expect.poll(() => green(page, '.pb-play')).toBe(true); const worn = await hue(page, '.pb-play');
   // no share sheet here (a PC browser): the link is copied
   await page.evaluate(() => { (navigator as any).share = undefined; });
   // Share is in the page's More card since 14 Dec (queue 1j7)
@@ -33,6 +39,7 @@ test('share an album: the link opens it, signing in comes back to it, and it pla
 
   // someone signed out opens it: the sign-in page, then straight back to the link
   const other = await browser.newContext();
+  await other.route('**/art/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: teal }));
   const p2 = await other.newPage();
   await p2.goto(link);
   await expect(p2).toHaveURL(/\/login/);
@@ -43,6 +50,8 @@ test('share an album: the link opens it, signing in comes back to it, and it pla
   await expect(p2).toHaveURL(link, { timeout: 20_000 });
   await expect(p2.getByText('Shared by')).toBeVisible({ timeout: 20_000 });
   await expect(p2.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
+  await expect.poll(() => hue(p2, '.pl-play')).toBe(worn);
+  await p2.screenshot({ path: 'test-results/shots/1o6-shared.png' });
   await p2.getByRole('button', { name: 'Play', exact: true }).first().click();
   await expect(p2.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
   await p2.getByRole('button', { name: 'Save to my playlists' }).click();

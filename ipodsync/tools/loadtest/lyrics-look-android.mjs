@@ -1,6 +1,6 @@
 // The lyrics look and Song info on the phone (owner, 9 Dec): plays a song, opens Now Playing, then Lyrics (shot) and Info (shots, the details
 // and then the visualisers further down). Started by run-android.ps1 -Driver lyrics-look-android.mjs (its sign-in is smoke-android.mjs's).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,6 +77,20 @@ if (process.argv.includes('--words')) {
 }
 await pause();
 await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
+// 1n7: the words use the whole card and fade at both its edges, as the web's (in by 8 %, out from 84 %): from the top, the first line is within a tenth of the card's height;
+// scrolled on, nothing is bright in the outer 2 %, and at 70 to 84 % the words are as bright as in the middle
+{ const area = (n) => n.filter((x) => x.scrollable && x.h > 500 && n.some((y) => sung([y]) && y.cy > x.y1 && y.cy < x.y2)).sort((a, b) => a.h - b.h)[0];
+  for (let i = 0; i < 7; i++) { const c = area(await dumpSure()); if (!c) break; sh(`input swipe ${c.cx} ${c.y1 + 150} ${c.cx} ${c.y2 - 60} 250`); await sleep(500); }
+  let n = await dumpSure(), c = area(n); const first = c && n.filter((x) => x.text && x.cy > c.y1 && x.cy < c.y2 && x !== c).sort((a, b) => a.y1 - b.y1)[0];
+  check('1n7: the first line stands within a tenth of the card', !!first && first.y1 - c.y1 <= c.h * .1, c && first ? `${first.y1 - c.y1} of ${c.h} px, "${label(first)}"` : 'no lines found');
+  if (c) { sh(`input swipe ${c.cx} ${c.cy + 260} ${c.cx} ${c.cy - 100} 900`); await sleep(1500); const at = path.join(SHOTS, '1c-lyrics-edges.png'); shot(at);
+    const r = spawnSync('python', ['-I', '-c', `import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('L'); x1, y1, x2, y2 = map(int, sys.argv[2:6]); h = y2 - y1
+row = [max(im.crop((x1, y, x2, y + 1)).getdata()) - min(im.crop((x1, y, x2, y + 1)).getdata()) for y in range(y1, y2)]
+part = lambda a, b: max(row[int(h * a):max(int(h * a) + 1, int(h * b))])
+print(json.dumps(dict(top=part(0, .02), middle=part(.3, .6), low=part(.66, .84), foot=part(.98, 1))))`, at, c.x1, c.y1, c.x2, c.y2].map(String), { encoding: 'utf8', windowsHide: true });
+    const p = JSON.parse(r.stdout || '{}'); check('1n7: the words fade at both edges and are whole down to 84 %', p.top < p.middle * .45 && p.foot < p.middle * .45 && p.low > p.middle * .5, `${r.stdout.trim()}${r.stderr.slice(-200)}`); } }
 // owner, 15 Dec (1l6, F): one row of buttons at the foot on every page, the one you are on lit
 { const n = dump() || []; check('the foot buttons show on the lyrics', [/^Lyrics/, /^Visual/, /^(Song )?info/i].every((w) => n.some((x) => w.test(label(x)) || w.test(x.desc || ''))), n.filter((x) => x.cy > 1500).map((x) => label(x) || x.desc).filter(Boolean).slice(0, 14).join(' | ')); }
 // Song info: the ⓘ slot in the row under the controls
@@ -96,4 +110,16 @@ await sleep(3000);
 u = await dumpSure();
 check('the Visualisers button shows the graphs', u.some((x) => /^(Breathing cover|Ribbons|Round bars|Spectrum|Curve|Wave)/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
 shot(path.join(SHOTS, '3-visualisers.png'));
+// 1n8: with a graph open, which is the whole page's ground, there is no band of another colour behind the clock or the gesture bar: each strip beside the page next to it
+{ const g = u.find((x) => /^Ribbons/.test(label(x))); if (g) { tapNode(g); await sleep(2500); } const at = path.join(SHOTS, '4-graph.png'); shot(at);
+  const r = spawnSync('python', ['-I', '-c', `import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
+def mean(y0, y1):
+    px = sorted((im.getpixel((x, y)) for x in list(range(8, w // 5, 5)) + list(range(w - w // 5, w - 8, 5)) for y in range(y0, y1, 3)), key=sum)
+    px = px[:len(px) * 3 // 4]   # (the clock, the signs and the handle are the brightest)
+    return [round(sum(p[i] for p in px) / len(px)) for i in range(3)]
+a, b, c, d = mean(6, 60), mean(66, 110), mean(h - 40, h - 6), mean(h - 96, h - 50)
+print(json.dumps(dict(top=max(abs(p - q) for p, q in zip(a, b)), foot=max(abs(p - q) for p, q in zip(c, d)), seen=[a, b, c, d])))`, at], { encoding: 'utf8', windowsHide: true });
+  const p = JSON.parse(r.stdout || '{}'); check('1n8: a graph open: no band behind the clock or the gesture bar', !!g && p.top < 14 && p.foot < 14, `${r.stdout.trim()}${r.stderr.slice(-200)}`); }
 done();

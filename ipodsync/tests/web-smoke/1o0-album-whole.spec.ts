@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 import http from 'node:http';
 import { signIn } from './sharp-helpers';
 
@@ -21,9 +21,21 @@ const server = http.createServer((req, res) => {
 test.beforeAll(async () => { await new Promise<void>((ok) => server.listen(FM, '127.0.0.1', ok)); });
 test.afterAll(async () => { (server as any).closeAllConnections?.(); await new Promise<void>((ok) => server.close(() => ok())); });
 
+/** The account's download services, filled in on the Dashboard ([on]) or emptied again, so no other test on this server finds them. */
+async function services(page: Page, on: boolean) {
+  const ws = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 }); await page.goto('/dashboard'); await ws; await page.waitForTimeout(600);
+  await expect(page.locator('#downloads')).toBeVisible({ timeout: 20_000 });
+  for (const [box, words] of [['#sl', `http://127.0.0.1:${FM}/slskd`], ['#slk', 'test-key-slskd'], ['#slp', 'downloads'], ['#fm', `http://127.0.0.1:${FM}/fm`], ['#fmk', 'test-key-fm']]) {
+    if (!on && !['#sl', '#fm'].includes(box)) continue;
+    await page.locator(box).fill(on ? words : ''); await page.locator(box).dispatchEvent('change');   // (a bound field takes its value on the change event)
+  }
+  await page.getByRole('button', { name: 'Save downloads' }).click(); await expect(page.locator('#downloads .hint', { hasText: 'Saved.' })).toBeVisible();
+}
+test.afterEach(async ({ page }) => { await services(page, false); });
+
 test('missing songs of an album look like the others and are asked for without a click', async ({ page }) => {
   test.setTimeout(90_000);
-  await signIn(page); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
+  await signIn(page); await services(page, true); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
   const rows = page.locator('.tracks > .track'), coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 }); await expect(rows).toHaveCount(6);
   await expect(coming.locator('.track-title')).toHaveText(['Copper Rain', 'Tin Parade']); await expect(coming.locator('.track-no')).toHaveText(['2', '6']);
   await expect.poll(() => ['copper rain', 'tin parade'].filter((t) => asked.some((a) => a.toLowerCase().includes(t))).length, { timeout: 30_000 }).toBe(2);

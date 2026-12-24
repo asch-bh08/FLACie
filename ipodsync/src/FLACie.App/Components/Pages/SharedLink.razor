@@ -23,6 +23,8 @@ else
     var missing = Session.Loading || Lib.Songs.Count == 0 ? [] : sh.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList();
     <PageTitle>@sh.Name · FLACie</PageTitle>
     <Frame Title="@sh.Name" Hero="true" />
+    @* the page wears its cover's colour, as the album and the playlist behind the link do (1o6) *@
+    <div class="pl-page" @ref="pageEl">
     <header class="pl-hero">
         <Cover ArtKey="@(found.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
         <div class="pl-hero-text">
@@ -61,12 +63,22 @@ else
             </section>
         }
     </div>
+    </div>
 }
 @code {
     [Parameter] public string Id { get; set; } = "";
     [Inject] ShareStore Shares { get; set; } = default!;
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] IServiceProvider Provider { get; set; } = default!;
+    [Inject] IJSRuntime Js { get; set; } = default!;
+    ElementReference pageEl; string? pageFor;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (sh is null || guessing) { pageFor = null; return; }
+        var k = sh.Entries.Select(Session.ResolveEntry).FirstOrDefault(t => t?.ArtKey is not null)?.ArtKey;
+        var art = k is not null ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k) ?? k) : null;
+        if (art != pageFor) { pageFor = art; try { await Js.InvokeVoidAsync("flacie.npAccent", pageEl, art); } catch (Exception) { } }
+    }
     FLACie.Core.Playlist? saved;
     readonly HashSet<string> asked = [];
     Share? sh; string? lookedUp; bool guessing;

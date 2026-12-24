@@ -1,5 +1,6 @@
 // One of phone-shot.mjs's pages as a walk, so GitHub's emulators can take its pictures and run its checks (23 Dec: this PC's emulator was too slow to sign in):
 //   node squad/test/check.mjs --walk "page-android.mjs --page song-menu" "page-android.mjs --page long-play --only album,artist,playlist" --no-wait
+// (the walk's machine puts in 'ffmpeg' when the walk named first speaks of it, and that is this file for every --run: tap-sound-android.mjs makes its song with it, 4i2)
 // --run retro-android.mjs --only looks --old v1.0.0-b149.111: any other walk the same way, the release first and then this build, on one emulator (4h4)
 const at = process.argv.indexOf('--page'), run = process.argv.indexOf('--run'), other = run < 0 ? '' : process.argv[run + 1];
 if (other && (!/^[a-z0-9-]+-android\.mjs$/.test(other) || !process.argv.includes('--old'))) { console.log('Error: --run takes a walk of this folder, and --old'); process.exit(2); }

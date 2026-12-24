@@ -33,14 +33,17 @@ import { spawn } from 'node:child_process';
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : (process.env[name.toUpperCase()] ?? def); };
 const PORT = Number(arg('port', 8196)), HOST = arg('host', '0.0.0.0'), N = Number(arg('items', 10000));
-const cfg = { latency: Number(arg('latency', 0)), jitter: Number(arg('jitter', 0)), flaky: Number(arg('flaky', 0)), ratelimit: Number(arg('ratelimit', 0)), capacity: Number(arg('capacity', 0)), streamms: Number(arg('streamms', 0)), first: Number(arg('first', 0)) };
+const cfg = { latency: Number(arg('latency', 0)), jitter: Number(arg('jitter', 0)), flaky: Number(arg('flaky', 0)), ratelimit: Number(arg('ratelimit', 0)), capacity: Number(arg('capacity', 0)), streamms: Number(arg('streamms', 0)), first: Number(arg('first', 0)),
+  // connect: what a new connection costs before its first answer (TCP and TLS on a line far away, which a mock next door never shows); kbps: what the line carries, shared by the songs coming down it (4i2, 24 Dec)
+  connect: Number(arg('connect', 0)), kbps: Number(arg('kbps', 0)) };
 const ALBUM_ART = Number(arg('album-art', 1)) !== 0;
 const PLAYED = Number(arg('played', 0)), LONG = Number(arg('long', 0)) !== 0;
 // the long names: real-world shapes that run past a phone's row (owner, 7 Dec: "Smack…" cut in the song list)
 const LONG_TITLES = ['Smack That (feat. Eminem) [Extended Club Mix]', 'The Boy Is Mine (Remastered 2022) [Live at the Apollo Theater]', 'Everything Now (Continued) - Single Version with Orchestra', 'Stop Making Sense: Once in a Lifetime (Live in Hollywood)'];
 const LONG_ARTISTS = ['Akon, Eminem & The Very Long Featured Orchestra', 'Brandy & Monica with The London Philharmonic', 'Arcade Fire and Friends of the Neighbourhood', 'Talking Heads Featuring Bernie Worrell & Friends'];
 const PROFILES = { fast: { latency: 0, jitter: 0, flaky: 0, ratelimit: 0, capacity: 0 }, slow: { latency: 300, jitter: 100, flaky: 0, ratelimit: 0, capacity: 8 },
-  flaky: { latency: 30, jitter: 20, flaky: 0.1, ratelimit: 0, capacity: 0 }, ratelimit: { latency: 30, jitter: 20, flaky: 0, ratelimit: 20, capacity: 0 } };
+  flaky: { latency: 30, jitter: 20, flaky: 0.1, ratelimit: 0, capacity: 0 }, ratelimit: { latency: 30, jitter: 20, flaky: 0, ratelimit: 20, capacity: 0 },
+  far: { latency: 80, jitter: 20, flaky: 0, ratelimit: 0, capacity: 0, connect: 160, kbps: 8000 }, weak: { latency: 150, jitter: 50, flaky: 0, ratelimit: 0, capacity: 0, connect: 300, kbps: 2500 } };
 
 // ---- the library: deterministic, realistic streams (CD FLAC, hi-res FLAC, MP3, AAC) ----
 const artists = Array.from({ length: 400 }, (_, i) => `Artist ${String(i + 1).padStart(3, '0')}`);
@@ -136,8 +139,19 @@ let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
 
 // ---- stats ----
 const newStats = () => ({ total: 0, byKind: {}, inFlight: 0, peakInFlight: 0, peakPerSecond: 0, throttled: 0, failed: 0, since: Date.now(), imageVariants: {}, imageUrls: 0, imageRepeats: 0, notModified: 0,
-  streamsOpened: 0, streamsAborted: 0, streamsCompleted: 0, itemsPages: 0, itemsDeltas: 0, itemsWithStreams: 0, latencyMsSum: 0, latencyN: 0, maxLatencyMs: 0, streamOrder: [] });
+  streamsOpened: 0, streamsAborted: 0, streamsCompleted: 0, streamBytes: 0, connections: 0, itemsPages: 0, itemsDeltas: 0, itemsWithStreams: 0, latencyMsSum: 0, latencyN: 0, maxLatencyMs: 0, streamOrder: [] });
 const stats = newStats();
+/** [body] at the line's speed, which every song on its way shares: a piece each 25 ms. */
+let onLine = 0;
+function paced(res, body) {
+  onLine++; let off = 0;
+  const t = setInterval(() => {
+    if (res.destroyed || res.writableEnded) return;
+    if (res.writableNeedDrain) return;
+    const n = Math.max(200, Math.round(cfg.kbps * 1000 / 8 * .025 / onLine)); res.write(body.subarray(off, off + n)); off += n; if (off >= body.length) res.end();
+  }, 25);
+  res.on('close', () => { onLine--; clearInterval(t); });
+}
 const imageSeen = new Map();   // url -> times asked
 const perSec = new Map();
 // GET /__cover?v=2: from now on every cover is another picture (green), as when a song got another album's copy; the listing's tags stay (3g4)
@@ -308,6 +322,8 @@ http.createServer(async (req, res) => {
   if (cfg.ratelimit > 0 && (perSec.get(Math.floor(Date.now() / 1000)) ?? 0) > cfg.ratelimit) { stats.throttled++; res.writeHead(429, { 'retry-after': '1' }); done = true; return res.end(); }
   // a small busy server: only `capacity` requests are worked on at once
   if (cfg.capacity > 0) { await takeSlot(cfg.capacity); }
+  if (!req.socket.seen) { req.socket.seen = true; stats.connections++; if (cfg.connect) await sleep(cfg.connect); }
+  if (kind === 'stream') { const was = req.socket.bytesWritten, sock = req.socket; res.on('close', () => { stats.streamBytes += sock.bytesWritten - was; }); }
   if (cfg.latency || cfg.jitter) await sleep(cfg.latency + Math.random() * cfg.jitter);
   const finish = () => { };
   if (cfg.flaky > 0 && Math.random() < cfg.flaky) { stats.failed++; finish(); return json(res, 503, { error: 'flaky' }); }
@@ -385,6 +401,7 @@ http.createServer(async (req, res) => {
     if (res.destroyed) return;
     res.writeHead(r ? 206 : 200, { 'content-type': arg('audio', '') && !audioFor ? 'audio/flac' : 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(r ? { 'content-range': `bytes ${from}-${to}/${wav.length}` } : {}) });
     const body = wav.subarray(from, to + 1);
+    if (cfg.kbps) return paced(res, body);
     if (!cfg.streamms || body.length < 8) return res.end(body);
     // sent over streamms in 8 pieces: a client that gives up before the end shows as an aborted stream
     const piece = Math.ceil(body.length / 8); let off = 0;

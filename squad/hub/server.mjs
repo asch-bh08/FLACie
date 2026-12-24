@@ -17,10 +17,11 @@ import { Said } from './lib/said.mjs';
 import { Flow } from './lib/flow.mjs';
 import { KINDS, Screens } from './lib/screens.mjs';
 import { Mockups, SANDBOX } from './lib/mockups.mjs';
+import { Progress } from './lib/progress.mjs';
 import { writeAtomic } from './lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
+const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'tasks.js', 'progress.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', woff2: 'font/woff2', bin: 'application/octet-stream' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -47,6 +48,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const jarvis = new Jarvis({ squad, dataDir: cfg.dataDir, whisperUrl: cfg.whisperUrl, kokoroUrl: cfg.kokoroUrl, voice: cfg.jarvisVoice, now, log });
   const screens = new Screens(now), mockups = new Mockups(cfg.dataDir, now);
   const picks = new Picks({ squad, dataDir: cfg.dataDir, mockups, now });
+  const progress = new Progress({ squad, dataDir: cfg.dataDir });
   const chats = new Chats(squad, now), said = new Said({ squad, dataDir: cfg.dataDir, now });
   // Whatever the owner writes in one of the Hub's boxes is for every account to know, not only the one it went to.
   const heard = (where, to, text, does, item) => { const r = does(); if (typeof text === 'string' && text.trim()) said.add({ where, to, text, item }); return r; };
@@ -74,7 +76,8 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.stamp }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    const measured = JSON.stringify(progress.view()); if (measured !== c.progress) { c.progress = measured; out.progress = JSON.parse(measured); }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', picks.shown().at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -167,7 +170,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     }
     if (p === '/agent/board' && req.method === 'POST') {
       let b; try { b = JSON.parse((await read(req, 1024 * KB)).toString('utf8')); } catch (e) { throw e instanceof Http ? e : new Http(400, 'Not JSON.'); }
-      squad.setBoard(host, b); picks.set(b.picks); squad.file.flush(); picks.file.flush();
+      squad.setBoard(host, b); picks.set(b.picks); review.setPages(b.pages); progress.set(b.progress); progress.file.flush(); squad.file.flush(); picks.file.flush();
       return send(res, 200, { ok: true });
     }
     if (p === '/agent/notes' && req.method === 'POST') {
@@ -272,7 +275,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       }
       if (p === '/api/mockups' || p.startsWith('/api/mockup/') || p.startsWith('/api/screen/')) {
         if (!tailnet) throw new Http(403, 'This shows with Tailscale on.');
-        if (p === '/api/mockups') return send(res, 200, mockups.d, renew);
+        if (p === '/api/mockups') return send(res, 200, picks.shown(), renew);
         const at = p.lastIndexOf('/') + 1, what = p.slice(at), screen = p.startsWith('/api/screen/');
         const body = screen ? KINDS.includes(what) && screens.get(p.slice('/api/screen/'.length, at - 1), what)?.img : mockups.read(what);
         if (!body) throw new Http(404, 'Nothing here right now.');

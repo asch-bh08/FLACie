@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // Playlists, a single playlist and Favourites in design "I": serif titles with the last word in italics, mono facts, rounded covers,
 // a big accent Play button, and no sideways scroll on a phone or a PC.
@@ -47,6 +48,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       // add a song from the library, then look at the playlist
       await live(page, '/songs');
       await page.getByRole('button', { name: /^More for / }).first().click();
+      await menuUp(page);
       await page.getByRole('menuitem', { name: 'Add to playlist' }).first().click();
       await page.getByRole('menuitem', { name: 'Add to ' + plName }).click();
       await page.waitForTimeout(500);

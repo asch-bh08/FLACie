@@ -1,0 +1,8 @@
+import { Page } from '@playwright/test';
+
+/** Waits until the menu that was just opened stands. It grows out of its button in a quarter of a second, and Playwright takes it for still before the first frame of
+ *  that: pressed then, at a tenth of its size, the press goes down on one row and up on another, and nothing happens (24 Dec, 1z-playlist-recs on a busy machine). */
+export async function menuUp(page: Page) {
+  const menus = page.locator('[role=menu]:not(.m-ghost)'); await menus.first().waitFor();
+  await menus.evaluateAll((all) => Promise.all(all.flatMap((m) => m.getAnimations()).map((a) => a.finished.catch(() => { }))));
+}

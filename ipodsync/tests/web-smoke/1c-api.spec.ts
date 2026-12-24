@@ -291,7 +291,7 @@ test.describe('/art', () => {
   });
 
   test('keys that are not real covers are a quick 404, never a 500', async () => {
-    for (const k of ['nf!!!', 'it!!', 'ex!!', 'jf', 'zz', 'exaHR0cDovLzEyNy4wLjAuMTo4MTk2L3g']) {
+    for (const k of ['nf!!!', 'it!!', 'ex!!', 'jf', 'jf~t1', 'zz', 'exaHR0cDovLzEyNy4wLjAuMTo4MTk2L3g']) {
       const r = await web.get('/art/' + k);
       expect([404, 200], k).toContain(r.status());
       expect(r.status(), k).not.toBe(500);

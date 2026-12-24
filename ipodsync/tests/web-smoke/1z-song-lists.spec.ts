@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // Item 22 (owner, 30 Nov): every song list (a playlist, an album, Favourites) is one layout: no words under icons, one Play / Shuffle style,
 // no empty middle in rows, no column of filled hearts on Favourites, and some life (the cover's colour, rows that answer the pointer).
@@ -33,6 +34,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     const albumUrl = page.url();
     for (const s of ['Lab 1', 'Lab 2', 'Lab 3']) {
       await page.getByRole('button', { name: `More for ${s}` }).click();
+      await menuUp(page);
       await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
       await page.getByRole('menuitem', { name: `Add to ${list}` }).click();
       await page.waitForTimeout(400);

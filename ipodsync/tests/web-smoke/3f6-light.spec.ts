@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { stands } from './stands';
 
 // 3f6 (owner, 20 Dec: "…"): the wall of graphs reads the sound once a
 // frame however many tiles it draws, and the Home pieces that move for ever hold still while they are off the screen.
@@ -74,7 +75,7 @@ test('Home: rows off the screen run no card effects, rows on it do', async ({ pa
     const anims = [...r.querySelectorAll(':scope > *, :scope > .card .cover')].reduce((n, e) => n + e.getAnimations().length, 0);
     return { on, far, anims, held: r.classList.contains('unseen') };
   }));
-  for (const y of [0, 1400]) {
+  for (const y of [0, 1400, 700, 2600]) {
     await page.evaluate((y) => window.scrollTo(0, y), y);
     await page.waitForTimeout(800);
     const s = await rows();
@@ -88,7 +89,7 @@ test('Home: rows off the screen run no card effects, rows on it do', async ({ pa
 // 24 Dec: in a row on the screen, the cards past its edges drop them too. On a phone about a hundred covers were layers, and scrolling Home took nearly twice the work
 test('Home on a phone: only the covers in sight can shrink, and one that comes in sideways does', async ({ page }) => {
   test.setTimeout(90_000); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page); await page.goto('/');
-  const row = page.locator('main.content .row-scroll:has(> .card:nth-child(12) .cover)').first(); await row.scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
+  const row = page.locator('main.content .row-scroll:has(> .card:nth-child(12) .cover)').first(); await row.scrollIntoViewIfNeeded(); await page.waitForTimeout(900); await stands(page, 'main.content');   // (a cover still coming in was 99 %, 24 Dec)
   const covers = () => row.evaluate((r) => { const b = r.getBoundingClientRect(); return [...r.querySelectorAll(':scope > .card')].map((c) => { const k = c.getBoundingClientRect(), v = c.querySelector('.cover')!;
     return { near: k.right > b.left - 1 && k.left < b.right + 1, far: k.right < b.left - 230 || k.left > b.right + 230, runs: v.getAnimations().some((a) => (a as CSSAnimation).animationName === 'mv-front'), size: Math.round(v.getBoundingClientRect().width / (v as HTMLElement).offsetWidth * 100) }; }); });
   const still = await covers(); expect(still.filter((c) => c.near && !c.runs)).toEqual([]); expect(still.filter((c) => c.far && c.runs)).toEqual([]); expect(still.some((c) => c.far)).toBe(true); expect(still.filter((c) => c.near && c.size < 100)).toEqual([]);

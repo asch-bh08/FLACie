@@ -81,7 +81,7 @@ for (let i = 0; i < 4 && !field; i++) {
 }
 if (!field) fail('the server box');
 // (typed as every other walk does: this had a way of its own, and on a slow emulator the keyboard swallowed the address four times in a row, 23 Dec)
-await typeAddress(dump() ?? [], `http://10.0.2.2:${PORT}`).catch((e) => fail(e.message));
+if (await typeAddress(dump() ?? [], `http://10.0.2.2:${PORT}`).catch((e) => fail(e.message)) === false) fail('Back left the sign-in page');
 if (!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in'), 60000, 1500)) fail('Home: the sign-in did not go through');
 await sleep(6000);
 
@@ -317,7 +317,7 @@ const go = {
     // (a page opened before keeps its place: back to its top, or the bar stands where the icons are looked for, 24 Dec)
     // (only when the top is out of sight, and slowly: quick swipes for nothing on a busy emulator arrived as a tap where they ended, and song 7 played, 24 Dec)
     const topInSight = () => (dump() || []).some((x) => /^Shuffle$/.test(label(x)) && x.w > 20 && x.cy > 300);
-    const list = async (re) => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Song \d+$/.test(label(x))), 15000, 600)) return null; for (let i = 0; i < 5 && !topInSight(); i++) { sh('input swipe 540 900 540 1700 700'); await sleep(900); } return onPage(); };
+    const list = async (re, asIs = false) => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Song \d+$/.test(label(x))), 15000, 600)) return null; for (let i = 0; i < 5 && !asIs && !topInSight(); i++) { sh('input swipe 540 900 540 1700 700'); await sleep(900); } return onPage(); };
     const leave = async () => { for (let i = 0; i < 5 && !(dump() || []).some((x) => /^(Library|Explore)$/.test(label(x)) && x.cy > 1800); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
     // opening: from the touch to the first frame and to the last one, the first two rounds left out
     await go.albums(); await sleep(4000); const tile = (await waitUi((n) => n.some((x) => /Album \d+/.test(label(x)) && x.cy > 600), 10000, 700))?.find((x) => /Album \d+/.test(label(x)) && x.cy > 600); if (!tile) fail('an album');
@@ -351,6 +351,8 @@ const go = {
     await library(); await tap(/^Nothing yet/, 300, 1e9, true); const none = await waitUi((n) => n.some((x) => /^Nothing in this playlist yet/.test(label(x))), 12000, 700); pic('empty');
     check('an empty playlist: its name and what to do are there', !!none && none.some((x) => /^Nothing yet$/.test(label(x))) && none.some((x) => /^Find songs to add$/.test(label(x))), texts().slice(0, 14).join(' | ')); await leave();
     const whole = (u) => !!u && [/^Play$/, /^Shuffle$/, /^Share$/, /^More$/].every((r) => u.some((x) => r.test(label(x)) && x.w > 20));
+    // left while it was scrolled down and opened again: from the top, with its cover and buttons (it began where it was left, 24 Dec)
+    check('opened again, the playlist starts at its top', whole(await list(/^Late night drive/, true)), texts().slice(0, 12).join(' | ')); pic('again'); await leave();
     await fetch(`${MOCK}/__profile?name=slow`); check('a slow server: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('slow'); await leave(); await fetch(`${MOCK}/__profile?name=fast`);
     sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(3000);
     try { check('no connection: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('offline'); tapNode(at(/^Play$/)); await sleep(4000); pic('offline-play'); console.log('no connection, Play pressed:', texts().slice(0, 30).join(' | ')); check('no connection: the page stands after Play', texts().includes('Shuffle')); }
@@ -371,8 +373,10 @@ const go = {
     const list = (re, name) => async () => { title = name; for (let i = 0; i < 4; i++) { await library(); await tap(re, 300, 1e9, true); const n = await waitUi((x) => x.some((y) => /^Back$/.test(label(y))) && x.some((y) => label(y).startsWith(name.split(',')[0]) && y.y1 < 1000 && y.x1 > 100), 9000, 700); if (n) return; key('KEYCODE_BACK'); await sleep(1500); } fail('the list ' + name); };
     const PAGES = [['album', async () => { await go.albums(); await openTile(/Album \d+/); }], ['artist', async () => { await go.artists(); await openTile(/Artist \d+/); }],
       ['playlist', list(/^Late night drive/, 'Late night drive')], ['one-album', list(/^One record/, 'One record')], ['two-albums', list(/^Two of a kind/, 'Two of a kind')], ['long-name', list(/^Songs for a very long/, LONG_LIST)]];
-    for (const [page, openPage] of PAGES) {
-      await openPage(); await sleep(2500); if (page === 'album') pic('phone');
+    // --only album,artist,playlist: all six on five screens take just about the half hour a walk gets, and on 24 Dec it was stopped at the fifth with nothing wrong. Two walks side by side
+    const only = arg('only', '').split(',').filter(Boolean), wrong = only.filter((o) => !PAGES.some(([p]) => p === o)); if (wrong.length) fail('a page called ' + wrong.join(', '));
+    for (const [page, openPage] of PAGES.filter(([p]) => !only.length || only.includes(p))) {
+      await openPage(); await sleep(2500); if (page === (only[0] ?? 'album')) pic('phone');
       for (const [what, d, f, size] of SCREENS) {
         if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
         const slug = `${page}-${what.replace(/\W+/g, '-')}`; pic(slug);
@@ -450,7 +454,7 @@ const go = {
     // where the phone is now, in seconds: the session's last word plus the time since, by the phone's own clock
     const here = () => { const t = sh('dumpsys media_session; cat /proc/uptime', { quiet: true }), k = /package=app\.flacie[\s\S]{0,2500}/.exec(t)?.[0] ?? '', a = /state=(?:\w+\()?(\d+)[\s\S]{0,40}?position=(\d+)[\s\S]{0,200}?updated=(\d+)/.exec(k), up = Number(/([\d.]+) [\d.]+\s*$/.exec(t)?.[1]);
       return a && a[1] === '3' ? Number(a[2]) / 1000 + up - Number(a[3]) / 1000 : NaN; };
-    const press = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 500); if (!n) { pic('phone'); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.filter((y) => re.test(label(y))).pop()); };
+    const press = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 500); if (!n) { pic('phone'); const m = mediaSession(); console.log(`FAIL ${re} is not on the screen  (the phone ${m.state === 3 ? 'plays' : 'is silent'}: ${m.description}; the other: ${JSON.stringify(await other()).slice(0, 160)}; seen: ${(dump() || []).map(label).filter(Boolean).join(' | ').slice(0, 500)})`); fail(String(re)); } tapNode(n.filter((y) => re.test(label(y))).pop()); };
     const inLine = async (from) => { let off = NaN; const t0 = Date.now(); await until(() => !Number.isNaN(here())); await sleep(2500); off = here() - (from.at + (Date.now() - from.when) / 1000); return { off, took: Date.now() - t0 }; };
     // 1. it shows above the bar, and Play here
     await other('?play=song&at=60'); const strip = await waitUi((x) => x.some((y) => /^Listening on Chrome$/.test(label(y))), 60000, 800); check('the other device shows above the bar', !!strip); pic('phone'); pic('strip');
@@ -467,9 +471,12 @@ const go = {
     sh('input keyevent 127'); await sleep(1500); await other('?play=song&at=20'); await press(/^Pause Chrome$/);
     check('Pause on the strip turns into Play', !!await sees(/^Play on Chrome$/, 8000)); await sleep(5000); check('and stays so', !!await sees(/^Play on Chrome$/, 4000));
     // Home with the strip scrolls as well as without it: the middle frame of the same swipes, in the same run
-    const frames = async () => { await tap(/^Home$/, 1800); sh('dumpsys gfxinfo app.flacie reset', { quiet: true }); for (let i = 0; i < 4; i++) { sh('input swipe 540 1500 540 700 300'); sh('input swipe 540 700 540 1500 300'); } return Number(/50th percentile: (\d+)ms/.exec(sh('dumpsys gfxinfo app.flacie', { quiet: true }))?.[1]); };
-    await other('?play=song&at=20'); await sees(/^Pause Chrome$/); const withIt = await frames(); await other('?play=none'); await until(async () => !(dump() || []).some((y) => /^Listening on/.test(label(y)))); const without = await frames();
-    check('Home scrolls as fast with the strip', withIt > 0 && withIt <= without * 1.3 + 4, `${withIt} ms a frame with it, ${without} without`);
+    // (in turns, twice each and the better one counted: whichever came first was the slower one on GitHub's emulator, 450 against 300 ms)
+    const frames = async () => { sh('dumpsys gfxinfo app.flacie reset', { quiet: true }); for (let i = 0; i < 3; i++) { sh('input swipe 540 1500 540 700 300'); sh('input swipe 540 700 540 1500 300'); } return Number(/50th percentile: (\d+)ms/.exec(sh('dumpsys gfxinfo app.flacie', { quiet: true }))?.[1]); };
+    const strips = (yes) => waitUi((x) => x.length > 5 && x.some((y) => /^Listening on/.test(label(y))) === yes, 20000, 500); await tap(/^Home$/, 1800); const withIt = [], without = [];
+    for (let i = 0; i < 2; i++) { await other('?play=song&at=20'); await strips(true); withIt.push(await frames()); await other('?play=none'); await strips(false); without.push(await frames()); }
+    check('Home scrolls as fast with the strip', Math.min(...withIt) > 0 && Math.min(...withIt) <= Math.min(...without) * 1.3 + 4, `${withIt.join(' and ')} ms a frame with it, ${without.join(' and ')} without`);
+    check('and scrolling it started nothing', mediaSession().state !== 3, String(mediaSession().description));
     await other('?play=song&at=20&deaf=1'); await press(/^Pause Chrome$/); check('a device out of reach is said', !!await sees(/^Couldn't reach Chrome$/, 8000)); pic('out-of-reach');
     check('and the button is Pause again', !!await sees(/^Pause Chrome$/, 8000));
     await other('?play=song&at=20&silent=1'); check('without a word from the server the strip goes', await until(async () => { const u = dump(); return u?.length && !u.some((y) => /^Listening on/.test(label(y))); }, 55000)); pic('no-word');

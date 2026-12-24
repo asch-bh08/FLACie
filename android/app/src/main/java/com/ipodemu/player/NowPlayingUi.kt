@@ -81,6 +81,12 @@ internal object BarDrag {
         val k = ((kotlin.math.hypot(x, y) / density - 24f) / 200f).coerceIn(0f, 1f)
         return k * k * (3f - 2f * k)
     }
+    /** The bar's own words and buttons are gone before the chip's come ([k] of the way), as on the web: together they stood through each other (24 Dec).
+     *  Close after each other: held a third of the way, the shape stood nearly empty. */
+    fun barWords(k: Float): Float = (1f - k * 6.25f).coerceIn(0f, 1f)
+    fun chipWords(k: Float): Float = ((k - .16f) / .14f).coerceIn(0f, 1f)
+    /** The chip's own edge and colour: only as the shape has nearly its size, else a small chip hung inside a bigger one. */
+    fun chipBody(k: Float): Float = ((k - .9f) / .1f).coerceIn(0f, 1f)
     /** The bar's shape on its way to the chip, inside the bar's own box: narrower and lower, and always under the finger ([grabX], where it was picked up). */
     fun box(k: Float, w: Float, h: Float, grabX: Float, chipW: Float, chipH: Float): androidx.compose.ui.geometry.Rect {
         val bw = w + (minOf(chipW, w) - w) * k; val bh = h + (minOf(chipH, h) - h) * k
@@ -544,7 +550,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 if (frac > 0f) {
                     val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(ring, false) }
                     val played = androidx.compose.ui.graphics.Path().also { m.getSegment(0f, m.length * frac, it, true) }
-                    drawPath(played, main, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    // (the chip has its own, round its cover: this one goes as that comes, or there were two)
+                    drawPath(played, main, alpha = 1f - BarDrag.chipWords(BarDrag.morph(at.value.x, at.value.y, density)), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
             }
             .focusRing(shape)
@@ -554,7 +561,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             .combinedClickable(onClickLabel = "Open Now Playing", onClick = { nav.openNowPlayingFrom(here) }, onLongClickLabel = "Shuffle, repeat and mini player",
                 onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); held = true })
     ) {
-        Row(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - BarDrag.morph(at.value.x, at.value.y, density) * 2.2f).coerceIn(0f, 1f) }.padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().graphicsLayer { alpha = BarDrag.barWords(BarDrag.morph(at.value.x, at.value.y, density)) }.padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // (no ✕: owner, 7 Dec and again 14 Dec "…"; TalkBack gets "…" as an action of the bar instead)
             ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null && !nav.npPulling).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             // a short message is said here, on the second line; a longer one has the title's line too (3s5 A). Not under Now Playing: its own chip says it there
@@ -599,8 +606,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
         // the chip it is turning into, in the middle of the shape, coming up as the bar's own words go
         if (carried) Box(Modifier.align(Alignment.Center).size(ChipFit.MAX.dp, 40.dp).graphicsLayer {
             translationX = shapeNow(full[0], full[1]).center.x - full[0] / 2
-            alpha = ((BarDrag.morph(at.value.x, at.value.y, density) - .15f) / .35f).coerceIn(0f, 1f)
-        }) { NowChip(snap, null, Modifier.fillMaxSize()) }
+            alpha = BarDrag.chipWords(BarDrag.morph(at.value.x, at.value.y, density))
+        }) { NowChip(snap, null, Modifier.fillMaxSize()) { BarDrag.chipBody(BarDrag.morph(at.value.x, at.value.y, density)) } }
         HoldBarPanel(held, snap, main, tone) { held = false }
     }
 }

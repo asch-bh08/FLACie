@@ -115,9 +115,9 @@ fun IconAction(g: Glyph, label: String, onClick: () -> Unit, tint: Color = Local
     val focused by src.collectIsFocusedAsState()
     val pressed by src.collectIsPressedAsState()
     Box(
-        Modifier.size(size).pressSpring(pressed, 0.82f).clip(CircleShape).background(if (focused || pressed) Color(0x33FFFFFF) else Color.Transparent).ringWhen(focused, CircleShape)
+        Modifier.lively().size(size).then(if (Lively.on) Modifier else Modifier.pressSpring(pressed, KitTokens.PRESS_ICON)).clip(CircleShape).background(if (focused || pressed) Color(0x33FFFFFF) else Color.Transparent).ringWhen(focused, CircleShape)
             .semanticsLabel(label).wheelTracked()
-            .then(if (onLongClick != null) Modifier.lively().combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.lively().clickable(src, null, onClick = tick(onClick))),
+            .then(if (onLongClick != null) Modifier.combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.clickable(src, null, onClick = tick(onClick))),
         contentAlignment = Alignment.Center,
     ) {
         // a glyph that changes bounces; a heart has its own pop and burst (GlyphIcon), so it is not bounced twice
@@ -469,4 +469,16 @@ object LibMore {
     const val MIXES = "New each day"
     const val TEST = "Check your headphones and speakers"
     const val RETRO = "Play on a classic iPod, a boombox or a desk"
+}
+
+/** Whose place in the page is kept (24 Dec, 4e9). Going back to a page finds it where it was left; so do the main tabs. A page that was closed starts at its
+ *  top the next time: kept for ever, a playlist opened again began half way down, without its cover, Play and Shuffle. */
+object PageKeep {
+    fun key(depth: Int, s: Screen): String = "$depth:$s"
+
+    /** Of the pages with a place kept, those no longer under or on the screen. The first page of the stack is a tab: its place stays. */
+    fun gone(kept: Collection<String>, stack: List<Screen>): List<String> {
+        val open = stack.mapIndexedTo(HashSet()) { i, s -> key(i + 1, s) }
+        return kept.filter { !it.startsWith("1:") && it !in open }
+    }
 }

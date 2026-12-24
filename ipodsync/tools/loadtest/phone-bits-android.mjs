@@ -233,6 +233,30 @@ try {
       const c = seen(/Hold for the song menu/); check('3f5 long name, no connection: let go far away it is the chip', !!c && c.cy < 420 && !seen(BAR));
     } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
   }
+  // 3f7 (24 Dec): a sheet pulled by its handle: a quick short flick closes it, a short slow pull and one carried back up do not
+  if (PARTS.includes('pull')) {
+    const HANDLE = /^(Drag to close|Close)$/, d = Number(sh('wm density', { quiet: true }).match(/(\d+)\s*$/)?.[1] ?? 420) / 160, px = (dp) => Math.round(dp * d);
+    const handle = () => dump()?.find((n) => HANDLE.test(label(n)) && n.w > px(200) && n.h < px(60));
+    const sheet = async (name, open) => {
+      await open(); await sleep(1300); let h = handle(); check(`3f7 ${name}: opens with its handle`, !!h); if (!h) { S(`pull-${name}-none`); return; }
+      const x = h.cx, y = h.cy;
+      sh(`input swipe ${x} ${y} ${x} ${y + px(60)} 1000`); await sleep(1000); h = handle(); check(`3f7 ${name}: a short slow pull goes home`, !!h && Math.abs(h.cy - y) < 4, h ? `${h.cy - y} px off` : 'closed');
+      sh([`input motionevent DOWN ${x} ${y}`, ...[20, 80, 160, 220].map((k) => `input motionevent MOVE ${x} ${y + px(k)}`)].join('; ')); await sleep(300); S(`pull-${name}`);
+      sh([140, 60, 20].map((k) => `input motionevent MOVE ${x} ${y + px(k)}`).join('; ') + `; input motionevent UP ${x} ${y + px(20)}`); await sleep(1000);
+      h = handle(); check(`3f7 ${name}: pulled far and carried back up it stays`, !!h && Math.abs(h.cy - y) < 4, h ? `${h.cy - y} px off` : 'closed');
+      sh(`input swipe ${x} ${y} ${x} ${y + px(75)} 60`); await sleep(1100); check(`3f7 ${name}: a quick short flick closes it`, !handle());
+      if (handle()) key('KEYCODE_BACK'); await sleep(700);
+    };
+    await tab('Library'); let n = null; for (let i = 0; i < 6 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    tapNode(n); await sleep(3500); const more = dump()?.find((x) => /^More (options )?for /.test(label(x)) && x.cy > 600 && x.cy < 1700); if (!more) throw new Error('no song with a More');
+    await sheet('song-menu', async () => tapNode(more));
+    tapAt(500, more.cy); await sleep(4000); const bar = dump()?.find((x) => /\. Open Now Playing$/.test(label(x))); if (!bar) throw new Error('no bar'); tapAt(330, bar.cy); await sleep(3000);
+    // (the song rests: a playing one may keep the screen moving, which then can't be read. The button was looked for once, not found and not said, and the sheet was blamed, 24 Dec)
+    sh('cmd media_session dispatch pause', { quiet: true }); await sleep(1200);
+    let m = null; for (let i = 0; i < 6 && !(m = dump()?.find((x) => /^More options$/.test(label(x)))); i++) await sleep(1500);
+    if (!m) { S('pull-player-no-more'); throw new Error("no More options in Now Playing"); }
+    await sheet('player-more', async () => tapNode(m));
+  }
   // 3r9: the lists Android Auto asks for, through the app's own probe (there is no car here): each list's time, and taps while the lists change
   if (PARTS.includes('car')) {
     sh(`am force-stop ${PKG}`); sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez browseprobe true`, { quiet: true });

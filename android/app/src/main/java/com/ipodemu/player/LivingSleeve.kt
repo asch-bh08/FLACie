@@ -26,7 +26,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -878,7 +877,6 @@ private fun DjPlainButton(on: Boolean, onClick: () -> Unit, onLong: () -> Unit, 
 @Composable
 private fun SleevePillButton(g: Glyph, label: String, p: SleevePalette, k: Float = 1f, big: Boolean = true, fill: Boolean = false, sized: TransportSizes? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
     // [sized]: the play row's fixed size from design/tokens.json (shared with the web)
     val shape = RoundedCornerShape(if (sized != null) KitTokens.rSkip else Kit.rButton)
     val w = sized?.skipW?.value ?: if (big) NowPlayingFit.PILL_W else NowPlayingFit.PILL_W_TIGHT
@@ -1122,7 +1120,6 @@ private fun SleevePlay(playing: Boolean, p: SleevePalette, k: Float = 1f, big: B
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val keys = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
-    val pressed by src.collectIsPressedAsState()
     val shape = RoundedCornerShape(if (sized != null) KitTokens.rPlay else Kit.rButton)
     val w = sized?.playW?.value ?: if (big) NowPlayingFit.PLAY_W else NowPlayingFit.PLAY_W_TIGHT
     val h = sized?.playH?.value ?: if (big) NowPlayingFit.PLAY_H else NowPlayingFit.PLAY_H_TIGHT
@@ -1750,12 +1747,13 @@ private class MoreRow(val label: String, val icon: @Composable (Color) -> Unit, 
 private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav: PlayerNav, p: SleevePalette, onDismiss: () -> Unit, onOpen: (String) -> Unit, panes: Boolean = false, upNext: Boolean = false) {
     val app = LocalApp.current
     val ctx = LocalContext.current
-    val scrim by animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) 220 else 0), label = "moreScrim")
+    val scrim = animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) 220 else 0), label = "moreScrim")
+    // only whether there is a dim is composed, as in the kit's Sheet: read here, every row was composed again in each frame it opened (3f7)
+    val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
+    val pull = rememberSheetPull(onDismiss)
     if (open) BackHandler { onDismiss() }
-    if (scrim > 0f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
-    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(open) { if (open) drag.snapTo(0f) }
+    if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value * pull.dim())) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
+    LaunchedEffect(open) { if (open) pull.reset() }
     AnimatedVisibility(
         open, Modifier.fillMaxSize(), enter = EnterTransition.None, exit = ExitTransition.None,
     ) {
@@ -1773,7 +1771,9 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 val lt = if (com.ipodemu.library.LiveRadio.isLive(t)) t.copy(path = "radio-on-air:" + t.artist + "|" + t.title) else t
                 // there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row
                 val unplaced = lt !== t && app.player.onAir?.songAt == null && app.lyrics.cached(lt) != null   // on air, and nobody knows since when
-                if (!unplaced && !app.lyrics.timeless(lt)) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
+                // decided as the menu opens: the words arriving took the row away, and every row under it moved up under the finger (24 Dec, 3f7)
+                val timed = remember(lt.path) { !unplaced && !app.lyrics.timeless(lt) }
+                if (timed) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
                     app.lyrics.nudge(t).takeIf { it != 0L }?.let { com.ipodemu.library.LyricsTiming.describe(it) }, true, close { app.lyrics.timingFor = t.path; onOpen("lyrics") }))
                 // (Info and Lyrics are their own buttons under the cover, so they are not repeated here: owner, 7 Nov, "…";
                 // only on a screen too short for that row, where More is all that is left of it, are they listed here, first)
@@ -1857,11 +1857,11 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
             }
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             // the kit's sheet behaviour (item 7): opens at half height, rises as you scroll, a scroll down past the top closes it
-            val rise = rememberSheetRise(playbackOnly, maxHeight, .92f, onDismiss)
+            val rise = rememberSheetRise(playbackOnly, maxHeight, .92f, pull)
             Column(
-                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                Modifier.cappedWidth(1f, 640.dp).then(rise.room)
                     .unfold(playbackOnly, unrolled)
-                    .graphicsLayer { translationY = drag.value + rise.pull }
+                    .graphicsLayer { translationY = pull.y }
                     .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = 420.dp.toPx())) }
                     .border(1.dp, Line, shape)
@@ -1871,12 +1871,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 Box(
                     Modifier.lively().fillMaxWidth().height(28.dp)
                         .semantics { contentDescription = "Close"; role = Role.Button }
-                        .clickable(onClick = onDismiss)
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = { scope.launch { if (drag.value > 120.dp.toPx()) onDismiss() else drag.animateTo(0f, androidx.compose.animation.core.spring(.8f, 500f)) } },
-                            ) { c, dy -> c.consume(); scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }
-                        },
+                        .clickable(onClick = onDismiss).pullToClose(pull),
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(InkFaint)) }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
@@ -1912,10 +1907,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
 @Composable
 private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, modifier: Modifier, word: String? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(.6f, 600f), label = "tile")
     Column(
-        modifier.lively().heightIn(min = 60.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
+        modifier.lively().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
             .clickable(src, null, onClick = onClick).padding(8.dp),

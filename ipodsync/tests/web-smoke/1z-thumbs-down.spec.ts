@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { test, expect, Page } from '@playwright/test';
+import { menuUp } from './menu-up';
 
 // Song menus: Thumbs down takes the row out of the list at once and the listening log gets a ThumbDown; Less like this leaves the row and logs LessLikeThis.
 
@@ -36,6 +37,7 @@ test('Thumbs down removes the row and is logged; Less like this is logged', asyn
   await expect(rows).toHaveCount(8, { timeout: 20_000 });
 
   await rows.nth(2).getByRole('button', { name: /^More for/ }).click();
+  await menuUp(page);
   await rows.nth(2).getByRole('menuitem', { name: 'More for this song' }).click();
   await rows.nth(2).getByRole('menuitem', { name: 'Not for me' }).click();
   await rows.nth(2).getByRole('menuitem', { name: 'Less like this' }).click();
@@ -43,6 +45,7 @@ test('Thumbs down removes the row and is logged; Less like this is logged', asyn
   await expect(rows).toHaveCount(8);
 
   await rows.nth(4).getByRole('button', { name: /^More for/ }).click();
+  await menuUp(page);
   await rows.nth(4).getByRole('menuitem', { name: 'More for this song' }).click();
   await rows.nth(4).getByRole('menuitem', { name: 'Not for me' }).click();
   await rows.nth(4).getByRole('menuitem', { name: 'Never pick this song' }).click();

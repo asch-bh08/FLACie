@@ -889,7 +889,7 @@ internal class Gfx(
     val dp = d.density
     val nyq get() = a.sampleRate / 2f
 
-    fun text(s: String, x: Float, y: Float, color: Color = dim, size: Float = 10.5f, align: Paint.Align = Paint.Align.LEFT) {
+    fun text(s: String, x: Float, y: Float, color: Color = dim, size: Float = KitTokens.TYPE_LABEL, align: Paint.Align = Paint.Align.LEFT) {
         if (small) return
         paint.color = color.toArgb(); paint.textSize = size * dp; paint.textAlign = align; paint.isFakeBoldText = false; paint.letterSpacing = .04f
         d.drawContext.canvas.nativeCanvas.drawText(s, x, y, paint)
@@ -932,7 +932,7 @@ internal class Gfx(
             val x = cutHz.toFloat() / maxHz * w
             dottedV(x, top, bottom, ink.copy(alpha = .45f), 3f)
             val label = cutLabel.uppercase()
-            paint.textSize = 10.5f * dp
+            paint.textSize = KitTokens.TYPE_LABEL * dp
             // the label sits left of the line; near the left edge (a Hi-Res file's wide axis) it would run off: then it goes right of the line
             if (x - 6 * dp - paint.measureText(label) < 0f) text(label, x + 6 * dp, top + 8 * dp, ink, align = Paint.Align.LEFT)
             else text(label, x - 6 * dp, top + 8 * dp, ink, align = Paint.Align.RIGHT)

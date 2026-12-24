@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { menuUp } from './menu-up';
 
 // 3v2 (22 Dec), more controls no test pressed: Private session, a playlist's Move up and Move down (a song in it twice too), Save the file, and the sleep timer's End of this album.
 test.use({ actionTimeout: 10_000 });
@@ -60,6 +61,7 @@ test("a playlist's Move up and Move down, and Save the file", async ({ page }) =
   await lab(page);
   for (const s of ['Lab 1', 'Lab 2', 'Lab 3']) {
     await page.getByRole('button', { name: `More for ${s}` }).click();
+    await menuUp(page);
     await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
     await page.getByRole('menuitem', { name: `Add to ${name}` }).click();
     await expect(page.locator('.toast')).toContainText('Added');
@@ -74,6 +76,7 @@ test("a playlist's Move up and Move down, and Save the file", async ({ page }) =
   await expect.poll(titles).toEqual(['Lab 3', 'Lab 1', 'Lab 2']);
   await page.getByRole('button', { name: 'More for Lab 3' }).click();
   await expect(page.getByRole('menuitem', { name: 'Move up', exact: true })).toBeDisabled();   // the first row
+  await menuUp(page);
   await page.getByRole('menuitem', { name: 'More for this song' }).click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Save the file' }).click()]);
   expect(file.suggestedFilename()).toMatch(/Lab 3.*\.\w+$/);

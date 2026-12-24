@@ -45,7 +45,7 @@ public static class ForYouMixes
     }
 
     /// <summary>0..1, the same for the same song, day and mix, and unlike for any other (FNV-1a, so the phone's is the same number).</summary>
-    internal static double Noise(string key, long day, string mix)
+    public static double Noise(string key, long day, string mix)
     {
         var h = 2166136261u; foreach (var c in key + "|" + day + "|" + mix) h = unchecked((h ^ c) * 16777619u);
         h ^= h >> 15; h = unchecked(h * 2246822519u); h ^= h >> 13;

@@ -23,7 +23,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "4a1-home-hard: very long names at eight sizes, white, black and loud covers, a cover that fails; 4a1-home-three-parts: an empty playlist's buttons are off; no Shuffle on live radio",
-   "phone": null
+   "phone": "home-short walk: an empty playlist is followed by songs of the library; PhoneFitTest and FitLintTest: a shorter list coming in no longer stops the app"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",

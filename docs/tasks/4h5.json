@@ -3,27 +3,27 @@
   {
    "name": "Home, wide: the right column starts lower and level with the picks",
    "web": "4h5-home-hello.spec: the column starts under the greeting and its last song ends level with the picks; seen at 1440 wide",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51498986164): unfolded, the name and its songs start under the greeting and end level with the buttons"
   },
   {
    "name": "Above it at the top right a greeting with this week's listening",
    "web": "4h5-home-hello.spec: greeting by the time of day, name, this week's songs and minutes; PlayCountsTests",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51498986164): the greeting with the name and this week's listening; PlayCountsTest"
   },
   {
    "name": "The same on the phone app where its Home is wide",
    "web": "none: the web's own is part 2",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51498986164), unfolded picture looked at; an upright phone keeps its Home as it was"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4h5-home-hello.spec and 4a1-home-hard.spec, 14 passed: 1280 to 2560 wide, long names; under 761 px nothing changes",
-   "phone": null
+   "phone": "home-short-android.mjs on GitHub (run 51498986164): 320 wide, 360x800, big text and unfolded; PhoneFitTest"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at 1280, 1440 and 1920 wide; before and after sent (home-desktop)",
-   "phone": null
+   "phone": "before and after sent (home-unfolded)"
   }
  ]
 }

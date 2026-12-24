@@ -41,7 +41,7 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     // five out at a time, all of them when there are fewer; every one whole and inside the page
     expect(total).toBeGreaterThan(1); expect(await shown(page)).toBe(Math.min(5, total));   // (Quick picks: as many as this library has, five on a fresh one)
     // (the name in the middle column since 12 Dec)
-    const title = page.locator('.htri-mid .htri-title');
+    const title = page.locator('.home-tri .htri-title');
     const first = await title.textContent();
     expect(first).toBeTruthy();
     // the mouse on the ring holds the drift still, as a person's would before a click
@@ -83,7 +83,7 @@ test('the half circle slides with a sideways drag, and the switch jumps to the p
   await expect(dial).toBeVisible({ timeout: 30_000 });
   const stage = dial.locator('.odial-stage');
   await stage.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
-  const picked = page.locator('.htri-mid .htri-title');
+  const picked = page.locator('.home-tri .htri-title');
   await dial.locator('.odial-item[data-i="0"]').click();
   // (which cover is chosen, not its name: two songs can share one, and the name is a moment behind the tap)
   const chosen = dial.locator('.odial-item[aria-pressed="true"]');
@@ -104,6 +104,6 @@ test('the half circle slides with a sideways drag, and the switch jumps to the p
     const lists = /playlists/i.test((await other.textContent()) ?? '');
     await other.click();
     await expect(other).toHaveCount(1);
-    await expect(page.locator('.htri-mid .htri-kind')).toHaveText(lists ? /playlist/i : /quick pick|playing now/i, { timeout: 5000 });
+    await expect(page.locator('.home-tri .htri-kind')).toHaveText(lists ? /playlist/i : /quick pick|playing now/i, { timeout: 5000 });
   }
 });

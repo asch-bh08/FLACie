@@ -98,9 +98,14 @@ fun splitLastWords(text: String, n: Int): Pair<String, String> {
 
 @Composable
 fun SerifTitle(text: String, modifier: Modifier = Modifier, size: Float = 30f, color: Color = LocalScheme.current.onBg, maxLines: Int = 1, align: TextAlign = TextAlign.Start, italicWords: Int = 1) {
-    val s = remember(text, italicWords) { serifTitle(text, italicWords) }
+    SerifText(remember(text, italicWords) { serifTitle(text, italicWords) }, modifier, size, color, maxLines, align)
+}
+
+/** The display serif for words that carry their own italics (Home's greeting: the part of the day, as on the web). */
+@Composable
+fun SerifText(text: AnnotatedString, modifier: Modifier = Modifier, size: Float = 30f, color: Color = LocalScheme.current.onBg, maxLines: Int = 1, align: TextAlign = TextAlign.Start) {
     NoCutText(
-        s, modifier,
+        text, modifier,
         style = TextStyle(color = color, fontSize = size.sp, fontFamily = DesignFonts.serif, textAlign = align, lineHeight = (size * 1.05f).sp, letterSpacing = (-0.01f).em),
         maxLines = maxLines,
     )

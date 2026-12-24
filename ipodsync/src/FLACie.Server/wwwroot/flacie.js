@@ -4433,7 +4433,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     for (const p of ["--sink", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
-    const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, box.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
+    const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
@@ -4447,6 +4447,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     t.style.removeProperty("--grow"); t.removeAttribute("data-rest");
     let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
     if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
+    // (a name of three lines over the buttons: the half circle is as small as it gets, and the block grows for the rest, 4i5)
+    if (three && !whole) grow = Math.max(grow, (t.querySelector(".htri-dial")?.offsetHeight ?? 0) - (tiles?.closest(".htri-grid")?.offsetHeight ?? 1e6));
     if (tiles?.children.length) {
       if (three) grow += cover(tiles, tiles.clientHeight + grow);
       else {
@@ -4475,7 +4477,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   // two columns (a tablet): the songs' one is as high as the half circle with its buttons, or their last words stood up to 150 px apart (4i0)
   const trim = t => {
     const dial = t.querySelector(".htri-dial"), mid = t.querySelector(".htri-mid"); if (!dial || !mid || t.classList.contains("whole") || matchMedia("(max-width: 760px), (min-width: 1280px)").matches || dial.offsetTop !== mid.offsetTop) return;
-    const less = mid.offsetHeight - dial.offsetHeight; if (less > 0) t.style.setProperty("--trim", less + "px");
+    const less = mid.offsetHeight - dial.offsetHeight; if (less) t.style.setProperty("--trim", less + "px");   // (lower or higher: with the name over its buttons the half circle is the taller one on a tablet, 4i5)
   };
   // the last words of every column on one line (4i0, 24 Dec): the picks' last line, what the buttons are called, and who sings the last song
   const foot = t => {

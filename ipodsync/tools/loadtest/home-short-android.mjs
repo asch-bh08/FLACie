@@ -55,6 +55,8 @@ await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000)
 let u = await look(), m = big(u); pic('home'); check('the big cover is there', !!m, u.map(label).filter(Boolean).slice(0, 14).join(' | ')); if (!m) process.exit(1);
 { const r = by(u, 'Random picks'), first = r && u.filter((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy).sort((a, b) => a.cx - b.cx)[0]; check('the row of picks starts at its first tile, whole', !!first && first.cx - first.w / 2 >= 8 && first.w > 200, `${first && Math.round(first.cx - first.w / 2)}, ${first?.w} px`); }
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
+// 4i5: a small greeting with the week's listening on top, over the tabs
+{ const hi = u.find((x) => /^Good (morning|afternoon|evening)/.test(label(x))), tab = by(u, 'Playlists'); check('a small greeting over the tabs', !!hi && !!tab && /this week/.test(label(hi)) && hi.y2 <= tab.y1 + 2 && hi.h < 60 * dp, hi ? `${label(hi)}, ${Math.round(hi.h / dp)} dp high` : 'not there'); }
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);
 { const l = by(u, 'Its songs'), s = by(u, 'Shuffle'); check('the list at the left, Shuffle at the right, one line', !!l && !!s && l.cx < m.cx && s.cx > m.cx && Math.abs(l.cy - s.cy) < 8); }
@@ -81,8 +83,10 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
   if (name === 'unfolded') { const w = ['Shuffle', 'Play', 'Pause', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);
     check('unfolded: a row of buttons under the half circle', w.length >= 4 && Math.max(...w.map((x) => x.cy + x.h / 2)) - Math.min(...w.map((x) => x.cy + x.h / 2)) < 60 && w.some((x) => /^(Play|Pause)$/.test(label(x))), w.map((x) => `${label(x)} ${Math.round(x.cx)},${Math.round(x.cy)}`).join(' | '));
     const next = w.find((x) => /^(Play next|Next)$/.test(label(x))); if (next) { tapNode(next); await sleep(2000); pic('unfolded-next'); check(`unfolded: ${label(next)} does something and Home stays`, !!big(await look())); }
-    // 4h5: the top right greets and says how the week went; the picked one's name starts under it
-    const hi = v.find((x) => /Good (morning|afternoon|evening)/.test(label(x))); check('unfolded: the top right greets, over the picked one', !!hi && hi.cx > W / 2 && /this week/.test(label(hi)) && hi.h < 90 * d, hi ? `${label(hi)}, ${Math.round(hi.h / d)} dp high` : 'not there');
+    // 4i5: its name stands under the big cover and over the buttons, in the middle of the half circle
+    { const n = b && v.find((x) => x.text && b.desc.endsWith(' ' + x.text) && x.cy > b.cy && x.x2 < W / 2 + 20), top = Math.min(...w.map((x) => x.y1)); check('unfolded: the name stands over the buttons', !!n && !!l && l.cy > b.y2 && l.x2 <= n.x1 && n.y1 >= b.y2 && n.y2 <= top && Math.abs(n.cx - b.cx) < 6 * d, n ? `${n.text} at ${n.y1}-${n.y2}, cover to ${b.y2}, buttons from ${top}` : 'not there'); }
+    // 4h5: the top right greets and says how the week went; the picked one's songs start under it
+    const hi = v.find((x) => /Good (morning|afternoon|evening)/.test(label(x))); check('unfolded: the top right greets, over the picked one', !!hi && hi.cx > W / 2 && /this week/.test(label(hi)) && hi.h < 130 * d, hi ? `${label(hi)}, ${Math.round(hi.h / d)} dp high` : 'not there');
     await level(W, d); }
 }
 sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); sh(`am force-stop ${PKG}`);

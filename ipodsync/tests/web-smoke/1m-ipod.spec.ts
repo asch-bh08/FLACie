@@ -108,7 +108,7 @@ test.describe.serial('ipod mode', () => {
     await page.getByTestId('ipod-keys').focus();
     await page.keyboard.press('Enter');
     await expect(title(page)).toHaveText('Music');
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Covers', 'Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);   // the 2007 menus have the covers at the top
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['Cover Flow', 'Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);   // the 2007 menus have the covers at the top
 
     // the 4th generation has Music; the three before it have Playlists and Browse in the main menu itself
     await page.goto('about:blank'); await openIpod(page, { model: 'ipod4' }); await openRow(page, 'Music');
@@ -163,14 +163,14 @@ test.describe.serial('ipod mode', () => {
     await expect(title(page)).toHaveText('Songs');
   });
 
-  test('Covers, albums and artists', async ({ page }) => {
+  test('Cover Flow, albums and artists', async ({ page }) => {
     test.setTimeout(150_000);
     await signIn(page);
     await page.setViewportSize({ width: 700, height: 900 });
     await openIpod(page, { model: 'classic6' });
     await page.getByTestId('ipod-keys').focus();
-    await openRow(page, 'Music', 'Covers');
-    await expect(title(page)).toHaveText('Covers');
+    await openRow(page, 'Music', 'Cover Flow');
+    await expect(title(page)).toHaveText('Cover Flow');
     await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
     await page.waitForTimeout(500); await shot(page, 'coverflow');
     const first = await page.getByTestId('ipod-cf-title').textContent();
@@ -330,9 +330,9 @@ test.describe.serial('ipod mode', () => {
       await expect.poll(app).toBe('home');
       await expect(page.locator('.ios-app[data-app="music"]').first()).toBeVisible();
       // an app on the home screen, on whichever of its pages (the nano's holds six a page)
-      const openApp = async (id: string) => { const a = page.locator(`.ios-grid .ios-app[data-app="${id}"]`), dots = page.locator('.ios-dots button'); for (let i = 0; !(await a.count()) && i < await dots.count(); i++) { await dots.nth(i).click(); await page.waitForTimeout(400); } await a.click(); };
+      const openApp = async (id: string) => { const a = page.locator(`.ios-home .ios-app[data-app="${id}"]`), dots = page.locator('.ios-dots button'); for (let i = 0; !(await a.count()) && i < await dots.count(); i++) { await dots.nth(i).click(); await page.waitForTimeout(400); } await a.click(); };
       if (model !== 'nano7') {   // (the 7th nano's Music is a menu without tabs, as the real one's: 1t-ipod-touch.spec.ts walks it)
-      await page.locator('.ios-grid .ios-app[data-app="music"]').click();
+      await page.locator('.ios-home .ios-app[data-app="music"]').click();
       await expect.poll(app).toBe('music');
       await expect(page.getByTestId('ios-tabs')).toBeVisible();
       // Songs tab is the default: rows with covers, titles and artists
@@ -388,7 +388,7 @@ test.describe.serial('ipod mode', () => {
       await expect(page.getByTestId('ios-sw-time')).not.toHaveText('00:00.00');
       await page.getByTestId('ios-sw-reset').click(); await expect(page.getByTestId('ios-sw-time')).toHaveText('00:00.00');
       await page.getByTestId('ios-back').click();
-      if (model === 'touch5') { await page.locator('.ios-grid .ios-app[data-app="music"]').click(); await page.getByTestId('ipod-home-button').click(); await expect.poll(app).toBe('home'); }   // the Home button
+      if (model === 'touch5') { await page.locator('.ios-home .ios-app[data-app="music"]').click(); await page.getByTestId('ipod-home-button').click(); await expect.poll(app).toBe('home'); }   // the Home button
     }
   });
 
@@ -498,7 +498,7 @@ test.describe.serial('ipod mode', () => {
         expect(bad, model + ' at ' + w + 'x' + h).toEqual([]);
         if (w === 1366 || w === 390 || w === 320) {
           // the song screen, Now Playing and the settings page too
-          if (touch) { await page.locator('.ios-grid .ios-app[data-app="music"]').click(); if (model.startsWith('nano')) await page.getByTestId('ios-row').filter({ hasText: 'Songs' }).first().click();   // (the nanos' Music is a menu: Playlists, Artists, Albums, Songs)
+          if (touch) { await page.locator('.ios-home .ios-app[data-app="music"]').click(); if (model.startsWith('nano')) await page.getByTestId('ios-row').filter({ hasText: 'Songs' }).first().click();   // (the nanos' Music is a menu: Playlists, Artists, Albums, Songs)
             await expect(page.locator('.ios-nav b')).toHaveText('Songs'); await page.getByTestId('ios-row').nth(1).click(); await expect(page.getByTestId('ios-np')).toBeVisible({ timeout: 20_000 }); }
           else {
             await page.getByTestId('ipod-keys').focus();
@@ -557,7 +557,7 @@ test.describe.serial('ipod mode', () => {
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     await page.keyboard.press('ArrowUp');
     await page.goto('about:blank'); await openIpod(page, { model: 'classic6' });
-    await page.getByTestId('ipod-keys').focus(); await openRow(page, 'Music', 'Covers');
+    await page.getByTestId('ipod-keys').focus(); await openRow(page, 'Music', 'Cover Flow');
     await expect(page.getByTestId('ipod-coverflow')).toBeVisible();
     await expect.poll(async () => { const c = await covers('.cf'); return c.length > 1 && c.every((x) => x.ok && !x.src.includes('ArtKey')); }).toBe(true);
   });

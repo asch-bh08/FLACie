@@ -1269,7 +1269,7 @@ window.flacie = (() => {
   // the iPod screens' long text (as on a real iPod): a line too long (the title bar, the highlighted row, Now Playing) for the screen scrolls inside itself, pausing at both ends (ipod.css: .mq, from how far,
   // --mq, and how long, --mqt; still, with an ellipsis, when motion is reduced). A line is measured again only when its text changes, the highlighted row
   // moves, or the screen's size changes, so the clock and the progress bar ticking never restart it
-  const MQ = ".lcd-hdr b, .lcd-pane b, .lcd-pane span, .lcd-pane small, .ios-nav b, .lcd-list li.sel .lcd-label, .lnp-meta b, .lnp-meta span, .cf-cap b, .cf-cap span, .ios-np-meta b, .ios-np-meta span, .ios-np-meta small, .ios-mini-t b";
+  const MQ = ".lcd-hdr b, .lcd-pane b, .lcd-pane span, .lcd-pane small, .ios-nav b, .lcd-list li.sel .lcd-label, .lnp-meta b, .lnp-meta span, .cf-cap b, .cf-cap span, .ios-np-meta b, .ios-np-meta span, .ios-np-meta small, .ios-mini-t b, .strip-song b, .strip-song span, .tnp-top b, .tnp-top span, .tnp-foot > b, .tnp-foot > span, .tnp-foot > small";
   const marquee = (root, sel = MQ) => {
     // (a line that scrolls is marked data-mq, an attribute the page never writes: a class would be wiped whenever the screen is drawn again, every second on
     // the touch iPods, and the scroll started over each time, a shake and half a second of movement. A line whose text and width are as they were keeps scrolling)

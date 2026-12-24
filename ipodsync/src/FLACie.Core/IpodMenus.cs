@@ -43,7 +43,7 @@ public static class IpodMenus
 
     public static IReadOnlyList<IpodRow> Music(IpodModel model) => model.BrowseMenu
         ? [new("Artists", "m:artists"), new("Albums", "m:albums"), new("Songs", "m:songs"), new("Genres", "m:genres")]
-        : model.Family == IpodFamily.Nano ? [new("Covers", "m:cover"), .. Lists] : model.Family == IpodFamily.Video ? [.. Lists, new("Covers", "m:cover")] : Lists;
+        : model.Family == IpodFamily.Nano ? [new("Cover Flow", "m:cover"), .. Lists] : Lists;   // (it came with the iPods of 2007)
     static readonly IpodRow[] Lists = [new("Playlists", "m:pl"), new("Artists", "m:artists"), new("Albums", "m:albums"), new("Songs", "m:songs"), new("Genres", "m:genres")];
 
     /// <summary>The small menu of a held middle button (from 2007 on): more of the song's album or artist, and the On-The-Go list.</summary>

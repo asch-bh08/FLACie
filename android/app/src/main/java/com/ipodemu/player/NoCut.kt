@@ -104,7 +104,9 @@ fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, max
         BasicText(text, modifier.noCutLine(style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         return
     }
-    var step by remember(text) { mutableIntStateOf(0) }
+    // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)
+    val room = androidx.compose.ui.platform.LocalConfiguration.current
+    var step by remember(text, room.screenWidthDp, room.fontScale) { mutableIntStateOf(0) }
     BasicText(
         text, modifier, style = if (step >= 1) style.atFloor() else style, maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
         onTextLayout = { r -> if (r.hasVisualOverflow && step < 2) step++ },
@@ -118,7 +120,9 @@ fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextS
         BasicText(text, modifier.noCutLine(style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         return
     }
-    var step by remember(text) { mutableIntStateOf(0) }
+    // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)
+    val room = androidx.compose.ui.platform.LocalConfiguration.current
+    var step by remember(text, room.screenWidthDp, room.fontScale) { mutableIntStateOf(0) }
     BasicText(
         text, modifier, style = if (step >= 1) style.atFloor() else style, maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
         onTextLayout = { r -> if (r.hasVisualOverflow && step < 2) step++ },

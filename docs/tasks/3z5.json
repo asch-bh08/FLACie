@@ -38,12 +38,12 @@
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Roon and Symfonium: users ask for a lyrics offset, none in the app. Here 0.1 s a press, and songs are put right by ear",
-   "phone": null
+   "phone": "Roon and Symfonium: users ask for a lyrics offset, none in the app. Here 0.1 s a press, held it goes on, and songs are put right by ear (same walk)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "lyrics put right by ear take an old nudge back by themselves; a song's own nudge shows its value in More",
-   "phone": null
+   "phone": "lyrics-timing usual, GitHub 51494764373: put right by ear the old nudge goes by itself, and More says how far a song is moved"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
@@ -58,7 +58,7 @@
   {
    "name": "Asked where the lyrics timing is, the DJ says it and lights the button (More, Lyrics timing)",
    "web": "2g5-dj-helper.spec: asked, the DJ says More: Lyrics timing, More is lit, pressed the box goes and the row with its clock is there; also before the words were ever opened (3z5-timing-hard)",
-   "phone": null
+   "phone": "dj-helper walk passed, GitHub 51443065448: asked, the DJ says it, More is lit, and Lyrics timing is there when pressed"
   }
  ]
 }

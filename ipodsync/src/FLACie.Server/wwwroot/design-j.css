@@ -142,3 +142,8 @@ main.content > :nth-child(3) { animation: j-in var(--m-page) var(--m-ease) .08s 
 
 /* car mode's close: the ✕ alone, a round 56 px button (owner, 28 Nov: no word on the obvious) */
 .car-exit { width: 56px; padding: 0; justify-content: center; }
+/* a phone on its side is low: closer together, the name smaller, the graph in what is left. A name of two lines pushed the lowest row off the window (24 Dec) */
+@media (orientation: landscape) and (min-width: 700px) and (max-height: 480px) {
+    .car { gap: 10px 16px; padding-block: 10px; } .car-song .car-cover { width: 72px; height: 72px; } .car-title { font-size: clamp(20px, 3vw, 26px); } .car-artist { font-size: 16px; }
+    .car-viz, .car-viz-wrap { min-height: 0; } .car-btn { height: 96px; } .car-btn.small { height: 64px; }
+}

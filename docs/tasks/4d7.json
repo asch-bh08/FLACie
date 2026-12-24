@@ -50,5 +50,6 @@
    "web": "Seven findings, all fixed: a low window showed half the menu, Rate at 320, the phone's Back closed all, the keyboard's focus; tests for each in 4d7-song-menu.spec.ts",
    "phone": "Fresh eyes, 23 Dec: too wide on a tablet, a wrong word offline, one icon used twice, long names touching: all fixed; song-menu walk 51496399080 passes on five screens"
   }
- ]
+ ],
+ "done": true
 }

@@ -90,8 +90,10 @@ await sleep(6000);
 const roomAbove = () => { const u = dump() || [], h = Math.max(...u.map((x) => x.y2)), low = u.filter((x) => x.cy > h * .75 && /^(Library|Explore|Home|Hide player|Pause|Play)$/.test(label(x))).map((x) => x.y1); return Math.min(h, ...low) - 40; };
 const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   // (down the page and then back up: a page that filled in late was swiped past what was looked for, and it stood just above the line, 23 Dec)
-  for (let i = 0; i < (scroll ? 26 : 6); i++) { const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh(i < 11 ? 'input swipe 540 1600 540 900 400' : 'input swipe 540 900 540 1400 500') /* (11 down: at 320 dp with big text Browse is more than six away, 23 Dec) */; if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
-  console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); fail(String(re));
+  // (what each look saw is said when it is not found: only the last one was, the top of the page again, 24 Dec)
+  const way = [];
+  for (let i = 0; i < (scroll ? 26 : 6); i++) { const u = dump(), l = (u ?? []).filter((x) => label(x)), n = l.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY), hid = l.find((x) => re.test(label(x))); way.push(!l.length ? 'nothing read' : hid && !n ? `there at ${hid.cy}, wanted ${minY}-${maxY}` : label(l[Math.min(l.length - 1, 3)]).slice(0, 18)); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { sh(i < 11 ? 'input swipe 540 1600 540 900 400' : 'input swipe 540 900 540 1400 500') /* (11 down: at 320 dp with big text Browse is more than six away, 23 Dec) */; if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
+  console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); console.log('on the way:', way.join(' > ')); fail(String(re));
 };
 // The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.
 const PROMPTS = /^(Welcome to FLACie|Setting up FLACie|This is your DJ|Got it)$/, prompt = () => (dump() || []).map(label).find((x) => PROMPTS.test(x));

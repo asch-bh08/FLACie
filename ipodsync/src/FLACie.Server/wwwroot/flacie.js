@@ -4574,3 +4574,57 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   }, true);
   addEventListener("pagehide", done);
 })();
+
+// A search opened by its address: the Top result waits for its cover's colours, and they were asked for only once the page was live, a third of a second
+// after its results were there (24 Dec). They are read from the server's drawing, and the copy Blazor puts in goes on from where the first one was.
+(() => {
+  let at = null;
+  const go = () => {
+    const first = document.querySelector(".sr-best[data-tint]"); if (!first) return;
+    first.addEventListener("animationstart", (e) => { if (e.target === first && e.animationName === "sr-tint-in") at = document.timeline.currentTime; });
+    const watch = new MutationObserver(() => {
+      if (first.isConnected) return;
+      const next = document.querySelector(".sr-best[data-tint]"); if (!next && !document.querySelector("main.content")) return;   // (still being put in)
+      watch.disconnect();
+      if (!next || !first.dataset.accent || next.dataset.tint !== first.dataset.tint) return;
+      window.flacie.npAccent(next, next.dataset.tint);   // (known by now, so the card is in its colours before it is drawn)
+      for (const a of next.getAnimations()) if (at !== null && a.animationName === "sr-tint-in") a.currentTime = document.timeline.currentTime - at;
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => watch.disconnect(), 15000);
+    window.flacie.npAccent(first, first.dataset.tint);
+  };
+  if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+})();
+
+// One cover, soft, across the top of an album's page (page-c.css .pg-band, 4a5): blurred once, at an eighth of the size, and kept as a small picture. Blurred by
+// the stylesheet it was worked out again for the page as drawn, as put in live and as it moved in, each time as wide as the window (24 Dec).
+(() => {
+  const root = document.documentElement, BLUR = 26, GROW = 1.12, SAT = 1.1, PART = 8, made = new Map();
+  if (!("filter" in CanvasRenderingContext2D.prototype)) { root.classList.add("no-soft"); return; }
+  const paint = (b) => {
+    const img = b.querySelector(".cover img"), W = b.clientWidth, H = b.clientHeight; if (!img || !W || !H) return;
+    const key = `${img.src} ${W} ${H}`; let v = made.get(key);
+    if (!v) {
+      if (!img.complete || !img.naturalWidth) return;   // (its load comes back here)
+      const w = Math.ceil(W / PART), h = Math.ceil(H / PART), s = Math.max(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+      const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d"); };
+      try {
+        const a = sheet(), g = sheet();
+        a.drawImage(img, (w - dw) * .5, (h - dh) * .35, dw, dh);   // as object-fit: cover, object-position: 50% 35%
+        g.filter = `blur(${BLUR * GROW / PART}px) saturate(${SAT})`; g.setTransform(GROW, 0, 0, GROW, w * (1 - GROW) / 2, h * (1 - GROW) / 2); g.drawImage(a.canvas, 0, 0); g.drawImage(a.canvas, 0, 0);   // (twice: the small and the big cover lay on each other, so its blurred edges are only half as faint)
+        v = `url(${g.canvas.toDataURL()})`;
+      } catch { root.classList.add("no-soft"); return; }
+      made.set(key, v); if (made.size > 12) made.delete(made.keys().next().value);
+    }
+    if (b.style.getPropertyValue("--soft") !== v) b.style.setProperty("--soft", v);
+  };
+  const ONE = '.pg-band[data-n="1"]', bands = document.getElementsByClassName("pg-band"), seen = new WeakSet();
+  // (its size is known and it is painted before the page is drawn, so the copy Blazor puts in never shows without it)
+  const size = new ResizeObserver((es) => { for (const e of es) if (e.target.isConnected && e.target.matches(ONE)) paint(e.target); });
+  const look = () => { for (const b of bands) if (!seen.has(b)) { seen.add(b); size.observe(b); } };
+  const of = (e) => e.target instanceof HTMLImageElement ? e.target.closest(ONE) : null;
+  document.addEventListener("load", (e) => { const b = of(e); if (b) paint(b); }, true);
+  document.addEventListener("error", (e) => { of(e)?.style.removeProperty("--soft"); }, true);
+  new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
+})();

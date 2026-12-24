@@ -233,6 +233,8 @@ object PageKind {
         kind == "Genre" || kind == "Mix" || kind == "Made for you" -> Glyph.NOTE
         else -> Glyph.LIST
     }
+    /** A short fact stays on one line, "59 min" never as "59" and "min" (big text, 24 Dec): the line breaks between facts. A long one still wraps. */
+    fun whole(facts: String): String = facts.split(" · ").joinToString(" · ") { if (it.length <= 14) it.replace(' ', '\u00a0') else it }
     /** The facts with what the kind adds to them (where a playlist is from), once: an album's year is in its facts already. */
     fun facts(kind: String, facts: String): String {
         val more = kind.substringAfter(" · ", "")

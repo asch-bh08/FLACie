@@ -274,10 +274,10 @@ public static class MediaEndpoints
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             ctx.RequestServices.GetService<RecogniseService>()?.Prime(s);   // the library's fingerprints start (once) for "What's this song?"
             if (WaveFile(s, p) is not { } file) return known is "1" ? Results.NoContent() : Results.NotFound();
-            if (File.Exists(file))
+            if (await RoughWaves.KeptAsync(file) is { } kept)
             {
                 ctx.Response.Headers.CacheControl = "private, max-age=86400";
-                return Results.Json((await File.ReadAllBytesAsync(file)).Select(b => (int)b));
+                return Results.Json(kept.Select(b => (int)b));
             }
             // nobody has sent the exact shape yet: for a FLAC file the server works out a rough one from the file's frames (WaveShape) and keeps it, so a phone,
             // which cannot decode a whole Hi-Res file, still shows the song's shape. It is marked rough; a browser that can decode the song sends the exact one.
@@ -296,7 +296,7 @@ public static class MediaEndpoints
             int[]? bars;
             try { bars = await System.Text.Json.JsonSerializer.DeserializeAsync<int[]>(ctx.Request.Body); } catch (System.Text.Json.JsonException) { bars = null; }
             if (bars is not { Length: 200 } || bars.Any(b => b is < 0 or > 255)) return Results.BadRequest();
-            if (!File.Exists(file)) await File.WriteAllBytesAsync(file, bars.Select(b => (byte)b).ToArray());   // the first shape sent is kept
+            await RoughWaves.KeepAsync(file, bars);
             return Results.NoContent();
         }).DisableAntiforgery().RateLimited("wave");
 

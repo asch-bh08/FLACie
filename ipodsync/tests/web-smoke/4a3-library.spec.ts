@@ -61,9 +61,9 @@ test('4a3: an account with nothing yet: words and icons, no empty covers', async
 });
 
 // 24 Dec: an everyday name lost its last line on a phone when the account had only a few playlists (another spec's playlist showed it now and then)
-for (const n of [1, 2, 3, 4]) test(`4a3: with ${n} playlists every name is whole on a phone`, async ({ page }) => {
+for (const n of [1, 2, 3, 4]) test(`4a3: with ${n} playlists every name is whole, a phone and a PC`, async ({ page }) => {
   await seed(true, Array.from({ length: n }, (_, i) => `Best of Aurora Vale ${i + 2}`)); await page.setViewportSize({ width: 360, height: 780 }); await open(page); await expect(page.locator('.lib-cover')).toHaveCount(n, { timeout: 20_000 });
   const bad: string[] = [];
-  for (const w of [390, 360, 320]) { await page.setViewportSize({ width: w, height: 780 }); await page.waitForTimeout(500); bad.push(...await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => `${w}: ${e.textContent} ${e.clientWidth} wide, ${e.scrollHeight} of ${e.clientHeight}, ${getComputedStyle(e).fontSize}/${getComputedStyle(e).lineHeight}`), w)); }
+  for (const w of [1440, 820, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 780 }); await page.waitForTimeout(500); bad.push(...await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => `${w}: ${e.textContent} ${e.clientWidth} wide, ${e.scrollHeight} of ${e.clientHeight}, ${getComputedStyle(e).fontSize}/${getComputedStyle(e).lineHeight}`), w)); }
   expect(bad).toEqual([]);
 });

@@ -27,3 +27,15 @@ jobs:
         run: cd ipodsync/tools/perf && node tmp-why.mjs && node tmp-run.mjs --after /tmp/after --rounds 3 --sizes phone
       - if: matrix.what != 'why'
         run: node ipodsync/tools/perf/every-page.mjs --before /tmp/before --after /tmp/after --rounds 5 --sizes ${{ matrix.what }} --only Home
+  specs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { set: ["3f6-light 3b1-moves-seen 2f0-home-cards 3u2-shelf-header", "4f0- 4a1- 4h5- 3z7- 1z-motion-3 1z-under-bar"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium && SMOKE_LANES=1 npx playwright test ${{ matrix.set }}

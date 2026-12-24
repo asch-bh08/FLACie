@@ -81,9 +81,10 @@ internal object BarDrag {
         val k = ((kotlin.math.hypot(x, y) / density - 24f) / 200f).coerceIn(0f, 1f)
         return k * k * (3f - 2f * k)
     }
-    /** The bar's own words and buttons are gone before the chip's come ([k] of the way), as on the web: together they stood through each other (24 Dec). */
-    fun barWords(k: Float): Float = (1f - k * 3.5f).coerceIn(0f, 1f)
-    fun chipWords(k: Float): Float = ((k - .28f) / .2f).coerceIn(0f, 1f)
+    /** The bar's own words and buttons are gone before the chip's come ([k] of the way), as on the web: together they stood through each other (24 Dec).
+     *  Close after each other: held a third of the way, the shape stood nearly empty. */
+    fun barWords(k: Float): Float = (1f - k * 6.25f).coerceIn(0f, 1f)
+    fun chipWords(k: Float): Float = ((k - .16f) / .14f).coerceIn(0f, 1f)
     /** The chip's own edge and colour: only as the shape has nearly its size, else a small chip hung inside a bigger one. */
     fun chipBody(k: Float): Float = ((k - .9f) / .1f).coerceIn(0f, 1f)
     /** The bar's shape on its way to the chip, inside the bar's own box: narrower and lower, and always under the finger ([grabX], where it was picked up). */
@@ -549,7 +550,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 if (frac > 0f) {
                     val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(ring, false) }
                     val played = androidx.compose.ui.graphics.Path().also { m.getSegment(0f, m.length * frac, it, true) }
-                    drawPath(played, main, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    // (the chip has its own, round its cover: this one goes as that comes, or there were two)
+                    drawPath(played, main, alpha = 1f - BarDrag.chipWords(BarDrag.morph(at.value.x, at.value.y, density)), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
             }
             .focusRing(shape)

@@ -801,8 +801,8 @@ fun TrackRow(
                 // on the phone for listening without signal (a dim mark while it is still on its way)
                 DownloadedMark(t.path, 15.dp)
                 // the heart and the small rounded "+" on every row, as the web's (owner, 12 Dec, 0r: mark, time, heart, +, ⋯)
-                if (!LocalNoHearts.current && showMenu) Box(Modifier.lively(sparks = true).size(tapDp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
-                    .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
+                if (!LocalNoHearts.current && showMenu) Box(Modifier.lively(sparks = true).size(tapDp).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
+                    .clickable(null, RoundShade) { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
                 val timed = t.durationMs > 0 && showTime && timeRoom && showMenu
@@ -822,7 +822,7 @@ fun TrackRow(
                 // no "+" on the row since 21 Dec (owner, 3l2: "mockup verison"): adding to a playlist is in the ⋯ sheet
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (showMenu) Box(Modifier.lively().size(if (full) tapDp else 44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
+                if (showMenu) Box(Modifier.lively().size(if (full) tapDp else 44.dp).semantics { contentDescription = moreLabel }.clickable(null, RoundShade) { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MORE, Modifier.size(if (full) iconDp else 22.dp), rowDim())
                 }
                 }

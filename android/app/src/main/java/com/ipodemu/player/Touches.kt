@@ -4,14 +4,18 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -19,9 +23,11 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Constraints
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -112,5 +118,38 @@ private class ShineNode(var src: Touches) : Modifier.Node(), DrawModifierNode {
         drawContent()
         val k = src.lean?.value ?: return; val at = src.at
         if (Lively.on && k > .01f && at != Offset.Unspecified) drawRect(Brush.radialGradient(listOf(Color(0x52FFFFFF), Color.Transparent), at, size.maxDimension * .52f), alpha = k.coerceIn(0f, 1f))
+    }
+}
+
+/**
+ * What Compose shows on a pressed or focused button (a shade over it), in a round shape of its own: a row's heart and ⋯ were cut round with a layer each only
+ * for that shade, and a layer for every button of every row is work each time one scrolls in (4i2).
+ */
+object RoundShade : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = ShadeNode(interactionSource)
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 41
+}
+private class ShadeNode(private val src: InteractionSource) : Modifier.Node(), DrawModifierNode {
+    private var pressed = 0; private var over = 0
+    private fun shade() = if (pressed > 0) .3f else if (over > 0) .1f else 0f
+    override fun onAttach() {
+        coroutineScope.launch {
+            src.interactions.collect { i ->
+                val was = shade()
+                when (i) {
+                    is PressInteraction.Press -> pressed++
+                    is PressInteraction.Release, is PressInteraction.Cancel -> pressed--
+                    is FocusInteraction.Focus, is HoverInteraction.Enter -> over++
+                    is FocusInteraction.Unfocus, is HoverInteraction.Exit -> over--
+                }
+                if (was != shade()) invalidateDraw()
+            }
+        }
+    }
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        val a = shade()
+        if (a > 0f) drawRoundRect(Color.Black.copy(alpha = a), cornerRadius = CornerRadius(size.minDimension / 2))
     }
 }

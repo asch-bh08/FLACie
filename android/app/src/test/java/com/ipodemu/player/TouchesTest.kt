@@ -39,6 +39,26 @@ class TouchesTest {
         t.tryEmit(f); assertTrue(t.focused); t.tryEmit(FocusInteraction.Unfocus(f)); assertEquals(false, t.focused)
     }
 
+    /** A row has no layer of its own until it is pulled, and is still pulled as before. */
+    @Test fun aRowPulledSidewaysStillDoesItsAction() {
+        var done = 0; val act = SwipeAction("Play next", Glyph.QUEUE, { androidx.compose.ui.graphics.Color.Blue }) { done++ }
+        rule.setContent { SwipeRow(act, null) { Box(Modifier.testTag("row").size(300.dp, 60.dp)) } }
+        val at = { rule.onNodeWithTag("row").fetchSemanticsNode().positionInRoot.x }
+        assertEquals(0f, at(), .1f)
+        rule.onNodeWithTag("row").performTouchInput { down(centerLeft); repeat(10) { moveBy(Offset(20.dp.toPx(), 0f)) } }
+        rule.waitForIdle(); assertTrue("it follows the finger", at() > 60f)
+        rule.onNodeWithTag("row").performTouchInput { up() }
+        rule.waitForIdle(); assertEquals(1, done); assertEquals("and goes back", 0f, at(), .6f)
+    }
+
+    /** A row's heart and ⋯: the press shade in a round shape of its own, and the tap arrives. */
+    @Test fun aButtonWithTheRoundShadeIsStillPressed() {
+        var taps = 0
+        rule.setContent { Box(Modifier.testTag("heart").size(44.dp).clickable(null, RoundShade) { taps++ }) }
+        rule.onNodeWithTag("heart").performTouchInput { down(center); advanceEventTime(200); up() }
+        rule.waitForIdle(); assertEquals(1, taps)
+    }
+
     @Test fun aCoverLeansWhilePressedAndRestsAgain() {
         val was = Tweaks.motion; var t: Touches? = null; var taps = 0
         try {

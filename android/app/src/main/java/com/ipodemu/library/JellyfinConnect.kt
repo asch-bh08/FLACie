@@ -258,7 +258,7 @@ class JellyfinConnect(private val app: App) {
     private suspend fun take(pressed: Session) {
         var s = pressed; val since = System.currentTimeMillis()
         val ids = s.queue.ifEmpty { listOfNotNull(s.itemId) }.toMutableList()
-        if (s.itemId != null && s.itemId !in ids) ids.add(0, s.itemId)
+        pressed.itemId?.let { if (it !in ids) ids.add(0, it) }
         // a tap is not left without an answer when finding the songs takes over half a second
         val slow = scope.launch { delay(500); withContext(Dispatchers.Main) { app.ui.say("Finding the songs…") } }
         val (here, lost) = try { resolve(ids) } finally { slow.cancel() }

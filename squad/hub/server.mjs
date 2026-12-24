@@ -9,7 +9,7 @@ import { Notes, okPath } from './lib/notes.mjs';
 import { Jarvis } from './lib/jarvis.mjs';
 import { Picks } from './lib/picks.mjs';
 import { Chats } from './lib/chats.mjs';
-import { Machines } from './lib/machines.mjs';
+import { Machines } from './lib/machines.mjs'; import { Balance } from './lib/balance.mjs';
 import { pcName } from './public/people.js';
 import { Report } from './lib/report.mjs';
 import { Review } from './lib/review.mjs';
@@ -54,6 +54,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   // Whatever the owner writes in one of the Hub's boxes is for every account to know, not only the one it went to.
   const heard = (where, to, text, does, item) => { const r = does(); if (typeof text === 'string' && text.trim()) said.add({ where, to, text, item }); return r; };
   const machines = new Machines(squad, now), report = new Report({ squad, dataDir: cfg.dataDir, now }), review = new Review({ squad, report, dataDir: cfg.dataDir, now }), flow = new Flow({ squad, dataDir: cfg.dataDir, now });
+  const balance = new Balance({ squad, machines, now });
   const tools = new Tools({ squad, flow, dataDir: cfg.dataDir, now });
   jarvis.away = () => report.words(); jarvis.finished = () => report.finished(); jarvis.outs = (from) => report.outs(from); jarvis.picks = () => picks.view();
   jarvis.newest = (id) => chats.open.get(id)?.items.findLast((x) => x.who === 'claude' && !x.sub)?.text;
@@ -123,6 +124,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/stop': (b) => squad.stop(which(b)),
     '/api/handover': (b) => squad.handOver(b.account),
     '/api/move': (b) => squad.move(b.account, b.pc),
+    '/api/pin': (b) => balance.pin(b.account, b.on === true),
     '/api/work-on': (b) => squad.workOn({ pcs: b.pcs, count: b.count }),
     '/api/rest': (b) => squad.rest(b.pc, b.on === true),
     '/api/prompt': (b) => heard('the Hub', b.all === true ? 'everyone' : [b.accounts].flat().join(', '), b.text, () => squad.ask(which(b), b.text)),
@@ -354,7 +356,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     });
   });
   server.maxConnections = 300;
-  const tick = () => { try { auth.tick(); squad.tick(); jarvis.tick(); picks.tick(); chats.tick(); machines.tick(); report.tick(); review.tick(); said.tick(); flow.tick(); screens.tick(); } catch (e) { log(`tick: ${e.stack}`); } };
+  const tick = () => { try { auth.tick(); balance.tick(); squad.tick(); jarvis.tick(); picks.tick(); chats.tick(); machines.tick(); report.tick(); review.tick(); said.tick(); flow.tick(); screens.tick(); } catch (e) { log(`tick: ${e.stack}`); } };
   const beat = [setInterval(tick, 5000), setInterval(() => { for (const c of live) { c.res.write(': hi\n\n'); push(c); } }, 25_000)];
   return {
     server, auth, squad, notes, jarvis, screens, picks, chats, machines, report, flow, tick,

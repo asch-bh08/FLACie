@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.ipodemu.player.BareScreen
+import com.ipodemu.player.UiDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -60,18 +61,28 @@ class StateNewsOnMainTest {
     @get:Rule(order = 1) val rule = createComposeRule()
 
     // The work starts once the page stands. It used to start inside setContent, which itself waits for the first layout on Robolectric's paused main thread: once
-    // in some 2000 tests that layout never came (24 Dec: 60 s of waiting, not one frame), and this test is about the news, not about the first layout.
+    // in some 2000 tests that layout never came (24 Dec: 60 s of waiting, not one frame; the cause is UiDispatcher's, in BareScreen.kt), and this test is about the news, not about the first layout.
     // And it needs something to lay out: with nothing on it until the work began, the page was 0 by 0 and its first drawing never came (40 of 40, 24 Dec).
     @Test fun workEndingInTheBackgroundTellsTheScreenOnTheMainThread() {
         val state = mutableIntStateOf(0); val go = mutableStateOf(false); val elsewhere = ConcurrentLinkedQueue<String>(); var done = 0
         val watch = Snapshot.registerApplyObserver { changed, _ -> if (state in changed && Looper.myLooper() != Looper.getMainLooper()) elsewhere += Thread.currentThread().name }
         try {
             try { rule.setContent { Box(Modifier.size(20.dp)); if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } } }
-            catch (e: Exception) { throw AssertionError("the page never came to rest: ${e.message?.take(300)} | ${FirstLayout.busy(rule)} | ${FirstLayout.stuck()}", e) }
+            catch (e: Exception) { throw AssertionError("the page never came to rest: ${UiDispatcher.says()} | ${FirstLayout.busy(rule)} | ${FirstLayout.stuck()} | ${e.message?.take(300)}".replace('\n', ' '), e) }
             go.value = true
             rule.waitUntil(20_000) { done == 50 }
         } finally { watch.dispose() }
         assertEquals(50, state.intValue)
         assertTrue("told on ${elsewhere.toSet()}", elsewhere.isEmpty())
+    }
+
+    /** The cause of that test's red runs of 24 Dec, made on purpose: the queue emptied while the dispatcher had its turn in it. */
+    @Test fun aTurnLostBetweenTwoTestsIsGivenBack() {
+        UiDispatcher.loseTurn(); assertTrue(UiDispatcher.says(), UiDispatcher.says() == "dispatcher posted=true inQueue=false")
+        assertTrue("it was stuck", UiDispatcher.wake()); assertTrue("and is not any more", !UiDispatcher.wake())
+        val n = mutableIntStateOf(0); n.intValue++
+        rule.setContent { Box(Modifier.size((20 + n.intValue).dp)) }
+        n.intValue++; rule.waitForIdle()
+        assertTrue(UiDispatcher.says(), UiDispatcher.says() == "dispatcher posted=false inQueue=false")
     }
 }

@@ -3,6 +3,7 @@ package com.ipodemu.fit
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import com.ipodemu.player.BareScreen
 import com.ipodemu.App
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
@@ -30,6 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ThemePagesTest {
+    @get:Rule val screen = BareScreen()
     @get:Rule val rule = createEmptyComposeRule()
     private val long = "The Very Long Named Orchestra of Somewhere featuring Everybody Else (Deluxe Remastered Anniversary Edition)"
     private fun song(n: String, art: String?) = Track(path = "jellyfin:item/theme-$n", title = "$n $long", artist = "$n $long", album = "$n $long", albumArtist = "$n $long", genre = "x",

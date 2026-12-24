@@ -3,6 +3,7 @@
 // modes: installed = as the phone has it right after an update (nothing compiled); profile = after Android's own overnight compile of what the profile names.
 // --stacks 12: as many more starts with the main thread sampled every 100 ms, kept in <build>-<mode>-stacks.txt (names are the build's: read back with its mapping.txt).
 // --queue: a long list is played and paused first, so every start has a queue to bring back (4i2). --warm 5: as many times back to the app after the Home key.
+// --feel: then also opening the pages, late frames while scrolling, a tap to its sound, and memory (feel.mjs), a line per number. --settle 20: seconds for the first sync.
 // Prints the middle one of --starts per build and mode: Android's TotalTime, and when each of the app's own marks (Boot.kt) came. All of it: cold-start.json.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +11,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, adb, sh, sleep, setAdb, dump, find, label, tapNode, tapAt, openSongs, key, waitUi, mediaSession, onScreen } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
-import { signIn } from './signin-ui.mjs';
+import { signIn, welcomeAway } from './signin-ui.mjs';
+import { feel, line } from './feel.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -38,6 +40,8 @@ async function leaveQueue() {
   if (m?.state !== 3) throw new Error('the song never played: ' + JSON.stringify(m));
   await sleep(4000); key('KEYCODE_MEDIA_PAUSE'); await sleep(4000);
 }
+const FEEL = process.argv.includes('--feel'); let unfelt = 0;
+if (FEEL) await fetch(`${MOCK}/__theirs?public=1&name=Long&n=1500`);
 const all = []; let last = '';
 try {
   for (const [name, apk] of builds) {
@@ -46,7 +50,7 @@ try {
       if (builds.length > 1) adb(['uninstall', PKG], { quiet: true });
       const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk;
     }
-    await signIn(DEVICE_MOCK); await sleep(20000);   // the library is in and saved
+    await signIn(DEVICE_MOCK); if (FEEL) await welcomeAway(); await sleep(Number(arg('settle', 20)) * 1000);   // the library is in and saved
     if (QUEUE) await leaveQueue();
     for (const mode of MODES) {
       sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
@@ -68,6 +72,11 @@ try {
       if (QUEUE) console.log(`${name} ${mode}: ${queued === runs.length ? 'PASS' : 'FAIL'} the queue came back in ${queued} of ${runs.length} starts`);
       if (WARM) console.log(`${name} ${mode}: back again in ${spread(warm)}`);
       console.log(`${name} ${mode}: opens in ${mid(runs.map((r) => r.total))} ms (${runs.map((r) => r.total).join(' ')})`);
+      if (FEEL) {
+        const at = (re) => runs.map((r) => Object.entries(r.marks).find(([k]) => re.test(k))?.[1].at);
+        console.log(line(`${name} ${mode}`, 'cold start', runs.map((r) => r.total), 'ms')); console.log(line(`${name} ${mode}`, "cold start to Home's rows", at(/^home: shelves drawn/), 'ms'));
+        unfelt += await feel(PKG, `${name} ${mode}`, { opens: Number(arg('opens', 3)), taps: Number(arg('taps', 3)) });
+      }
       const keys = [...new Set(runs.flatMap((r) => Object.keys(r.marks)))].map((k) => [k, mid(runs.map((r) => r.marks[k]?.at)), mid(runs.map((r) => r.marks[k]?.took))]).sort((a, b) => a[1] - b[1]);
       for (const [k, at, took] of keys) console.log(`   ${String(at).padStart(5)} ms  ${k}${took ? ` (${took} ms)` : ''}`);
       console.log('   compiled: ' + [...new Set(sh(`dumpsys package ${PKG}`, { quiet: true }).match(/\[status=[^\]]+\][^\n]*/g) ?? ['?'])].join(' | ').slice(0, 300));
@@ -84,5 +93,5 @@ try {
     const of = all.filter((x) => x.name === name && x.mode === mode), rs = of.flatMap((x) => x.runs), at = (re) => rs.map((r) => Object.entries(r.marks).find(([k]) => re.test(k))?.[1].at);
     console.log(`TOGETHER ${name} ${mode}: opens ${spread(rs.map((r) => r.total))} | first frame ${spread(at(/^frame 1 drawn/))} | Home's rows ${spread(at(/^home: shelves drawn/))} | library ${spread(at(/^library loaded/))}${WARM ? ` | back again ${spread(of.flatMap((x) => x.warm))}` : ''}`);
   }
-  process.exit(all.some((x) => QUEUE && x.queued < x.runs.length) ? 1 : 0);
+  process.exit(unfelt || all.some((x) => QUEUE && x.queued < x.runs.length) ? 1 : 0);
 } catch (e) { console.log('FAILED: ' + e.message); process.exit(1); }

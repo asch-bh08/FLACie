@@ -26,6 +26,7 @@
                     </div>
                     <div class="bb-deck b">
                         <small>DECK B · NEXT</small>
+                        <small class="bb-fmt">@(DeckB is not { } kind ? "NO TAPE" : kind.Album is null ? "PLAYLIST" : "ALBUM")</small>
                         @if (DeckB is { } b)
                         {
                             <button type="button" class="bb-cass" data-media="@(b.Album is null ? "playlist" : "album")" data-album="@b.Album?.Album" aria-label="@($"Play {b.Name}")" @onclick="() => PlayB(b)">

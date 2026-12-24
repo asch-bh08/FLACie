@@ -1032,3 +1032,34 @@
   .md-brand { bottom: .9%; font-size: 1.9cqw; letter-spacing: .2em; } .md-desk .mug { right: 10%; }
   .bb-bench .battery { display: none; }   /* (slivers under the player's foot) */
 }
+
+/* ---- what fresh eyes found on a phone (24 Dec, 4h4) ---- */
+/* the turntable: a smaller platter leaves the corner to START, the tonearm hangs clear of PITCH, and 33 stands on the metal, not on the wood. The arm keeps the same
+   triangle with the record (distance : arm : radius), so ArmDeg still lays the needle on its edge and beside its label */
+@container retro (aspect-ratio < 23 / 20) {
+  .hf-deck { --u: min(.8cqh, 1.334cqw); }
+  .hf-platter { left: 10%; top: 6%; width: 56%; }
+  .hf-arm { right: 18%; top: 11%; } .hf-arm-base { right: 13.5%; top: 6.5%; }
+  .retro .hf-start { left: 1%; bottom: 2.5%; width: 52px; min-height: 54px; padding: 0 2px; white-space: normal; font-size: 11px; line-height: 1.5; letter-spacing: .08em; } .hf-start i { display: none; }
+  .hf-pitch { right: 5%; bottom: 3%; width: 27%; align-items: flex-end; }
+  .hf-badge { right: auto; bottom: auto; left: 5.5%; top: 7%; }
+}
+@container retro (aspect-ratio >= 23 / 20) and (max-height: 520px) {
+  .hf-deck { --u: .82cqh; }
+  .hf-platter { left: 20%; top: 7%; width: 48%; }
+  .hf-arm { right: 18%; top: 12%; } .hf-arm-base { right: 13.5%; top: 5%; }
+  .retro .hf-start { left: 1%; bottom: 4%; width: 48px; min-height: 50px; padding: 0 2px; white-space: normal; font-size: 10px; line-height: 1.5; letter-spacing: .06em; } .hf-start i { display: none; }
+  .hf-pitch { right: 5%; bottom: 3%; width: 20%; align-items: flex-end; }
+  .hf-badge { left: 4.5%; top: 8%; }
+}
+/* the lid's key: its word was the page's size (a button inherits it), larger than the key itself on a phone */
+.retro .dm-open { font: 800 min(16px, 3cqw)/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .1em; }
+@media (pointer: coarse) { .retro .dm-open { font-size: 13px; } }
+/* deck B is a button, and a button does not stretch what is in it: its label and its window shrank and the two reels lay on each other */
+.bb-cass { align-items: stretch; text-align: left; }
+/* the tuning scale stays under the words */
+.bb-radio .bb-lyric { padding-bottom: .55cqw; }
+@container retro (aspect-ratio < 23 / 20) { .bb-radio .bb-lyric { padding-bottom: 1.6cqw; } }
+/* PITCH always shows its knob: the site hides a slider's until the mouse is on it */
+.retro .hf-pitch input[type=range]::-webkit-slider-thumb { opacity: 1; margin-top: 0; }
+.retro .hf-pitch input[type=range]::-webkit-slider-runnable-track { height: auto; background: none; }   /* (as high as its knob: on the site's 4 px track the knob hung under the line) */

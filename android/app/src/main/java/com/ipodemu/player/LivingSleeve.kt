@@ -1750,12 +1750,13 @@ private class MoreRow(val label: String, val icon: @Composable (Color) -> Unit, 
 private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav: PlayerNav, p: SleevePalette, onDismiss: () -> Unit, onOpen: (String) -> Unit, panes: Boolean = false, upNext: Boolean = false) {
     val app = LocalApp.current
     val ctx = LocalContext.current
-    val scrim by animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) 220 else 0), label = "moreScrim")
+    val scrim = animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) 220 else 0), label = "moreScrim")
+    // only whether there is a dim is composed, as in the kit's Sheet: read here, every row was composed again in each frame it opened (3f7)
+    val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
+    val pull = rememberSheetPull(onDismiss)
     if (open) BackHandler { onDismiss() }
-    if (scrim > 0f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim)) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
-    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(open) { if (open) drag.snapTo(0f) }
+    if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value * pull.dim())) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
+    LaunchedEffect(open) { if (open) pull.reset() }
     AnimatedVisibility(
         open, Modifier.fillMaxSize(), enter = EnterTransition.None, exit = ExitTransition.None,
     ) {
@@ -1857,11 +1858,11 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
             }
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             // the kit's sheet behaviour (item 7): opens at half height, rises as you scroll, a scroll down past the top closes it
-            val rise = rememberSheetRise(playbackOnly, maxHeight, .92f, onDismiss)
+            val rise = rememberSheetRise(playbackOnly, maxHeight, .92f, pull)
             Column(
-                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                Modifier.cappedWidth(1f, 640.dp).then(rise.room)
                     .unfold(playbackOnly, unrolled)
-                    .graphicsLayer { translationY = drag.value + rise.pull }
+                    .graphicsLayer { translationY = pull.y }
                     .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = 420.dp.toPx())) }
                     .border(1.dp, Line, shape)
@@ -1871,12 +1872,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 Box(
                     Modifier.lively().fillMaxWidth().height(28.dp)
                         .semantics { contentDescription = "Close"; role = Role.Button }
-                        .clickable(onClick = onDismiss)
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = { scope.launch { if (drag.value > 120.dp.toPx()) onDismiss() else drag.animateTo(0f, androidx.compose.animation.core.spring(.8f, 500f)) } },
-                            ) { c, dy -> c.consume(); scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }
-                        },
+                        .clickable(onClick = onDismiss).pullToClose(pull),
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(InkFaint)) }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {

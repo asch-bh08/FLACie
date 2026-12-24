@@ -3183,19 +3183,20 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   }, { passive: true });
 })();
 
-// ONE APP 1k, sheets (menus, More, pickers): a swipe down on a sheet that is scrolled to its top closes it, the same as Escape or a tap outside
+// ONE APP 1k, sheets (menus, More, pickers): a swipe down on a sheet that is scrolled to its top closes it, the same as Escape or a tap outside.
+// A long one, or a quick short flick, as on the phone (3f7, 24 Dec: only how far it went counted)
 (() => {
   const SHEETS = ".menu:not(.np-menu):not(.bar-menu), .account-menu, .dd-menu, .dl-menu";
-  let sheet = null, sy = 0, sx = 0;
+  let sheet = null, sy = 0, sx = 0, st = 0;
   addEventListener("touchstart", (e) => {
     sheet = e.target.closest?.(SHEETS) ?? null;
     if (sheet && sheet.scrollTop > 0) sheet = null;
-    if (sheet) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; }
+    if (sheet) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; st = e.timeStamp; }
   }, { passive: true });
   addEventListener("touchend", (e) => {
     if (!sheet) return;
     const t = e.changedTouches[0], dy = t.clientY - sy, dx = t.clientX - sx; sheet = null;
-    if (dy < 80 || Math.abs(dx) > dy / 2) return;
+    if (dy < (dy > 0.7 * (e.timeStamp - st) ? 30 : 80) || Math.abs(dx) > dy / 2) return;
     document.querySelector(".top-account .scrim")?.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   }, { passive: true });

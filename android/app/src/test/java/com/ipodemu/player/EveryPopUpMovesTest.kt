@@ -31,10 +31,17 @@ class EveryPopUpMovesTest {
         .filter { Regex("""\bif \(ui\.\w+Open\b""").containsMatchIn(it) && "&& ipod)" !in it }.joinToString("\n") { it.trim().take(90) })
 
     /** What dims or raises a pop-up is read as it is drawn or measured, never while composing: there it composes the whole pop-up again in every frame it
-     *  opens or is carried (3f7, 23 Dec). Now Playing's More and the iPod theme's sheet still do. */
-    @Test fun nothing_is_composed_again_in_every_frame() = assertEquals("", sources.filter { it.name != "LivingSleeve.kt" }.flatMap { f ->
-        f.readLines().withIndex().filter { (_, l) -> Regex("""^\s*if \(\w+\.value > 0f\)|heightIn\(max = \w+\.capDp\)""").containsMatchIn(l) }.map { "${f.name}:${it.index + 1}" }
+     *  opens or is carried (3f7, 23 Dec). */
+    @Test fun nothing_is_composed_again_in_every_frame() = assertEquals("", sources.flatMap { f ->
+        f.readLines().withIndex().filter { (_, l) -> Regex("""^\s*if \(\w+\.value > 0f\)|^\s*if \(\w*[sS]crim > 0f\)|\.background\(.*\* scrim\)|heightIn\(max = \w+\.capDp\)""").containsMatchIn(l) }.map { "${f.name}:${it.index + 1}" }
     }.joinToString("\n"))
+
+    /** A sheet is pulled down in one way ([SheetPull]): a finger's rule of its own forgets the flick, the dim, or the pull that is taken over (3f7, 24 Dec). */
+    @Test fun every_sheet_is_pulled_down_the_same_way() {
+        val own = Regex("""onDragEnd = .*(onClose|onDismiss)\(\)""")
+        assertEquals("", sources.flatMap { f -> f.readLines().withIndex().filter { (_, l) -> own.containsMatchIn(l) }.map { "${f.name}:${it.index + 1}" } }.joinToString("\n"))
+        assertTrue("the sheets use it", sources.sumOf { f -> f.readLines().count { ".pullToClose(" in it && "fun " !in it } } >= 3)
+    }
 
     @Test fun a_still_one_is_caught() {
         assertEquals(1, still(listOf("fun A() {", "    Popup(onDismissRequest = x) {")).size)

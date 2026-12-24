@@ -622,6 +622,7 @@ fun PlayerHost(nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { NowPlayingScreen(snap, nav) }
         } }
         NpCoverLayer(nav.trip, snap.track?.artKey, moving = npT.currentState != npT.targetState || npT.isRunning)
+        PressWhileClosing({ npT.currentState && !npT.targetState }) { nav.npBar.rect() ?: nav.npFrom }
         // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
         // (above another device's strip too: with no song on this phone it lay on the strip's Next, 22 Dec 3k1)
         val strip by remember { androidx.compose.runtime.derivedStateOf { app.connect.remoteNow() != null } }

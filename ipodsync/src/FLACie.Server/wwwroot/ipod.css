@@ -3,7 +3,7 @@
 /* the 5th generation and the first nanos: Source Sans 3 (OFL 1.1), Myriad's near cousin, as their Podium Sans was drawn from Myriad */
 @font-face { font-family: "iPod Myriad"; src: url(fonts/source-sans-3.woff2) format("woff2"); font-weight: 200 900; font-display: block; }
 /* the classic and the 3rd-5th nanos (Helvetica Bold) and the touch iPods and 6th nano (Helvetica): Arimo (OFL 1.1), Helvetica's metric twin */
-@font-face { font-family: "iPod Helvetica"; src: url(fonts/arimo.woff2) format("woff2"); font-weight: 400 700; font-display: block; }
+@font-face { font-family: "iPod Helvetica"; src: url(fonts/arimo.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }   /* (swap: Arial is as wide to the letter, and on a slow phone the touch iPods stood there without a word until this had come, 24 Dec) */
 /* the flat iOS 7+ screens: Inter (OFL 1.1), where San Francisco is not the system font */
 @font-face { font-family: "iPod SF"; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
 /* iPod mode (/ipod): every iPod of the Android emulator on the page. The body is 300 px wide (everything else a fraction of it) and zoomed to fit the window; the screen is drawn at the

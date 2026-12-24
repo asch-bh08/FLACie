@@ -98,6 +98,17 @@ public sealed class Library
     /// <summary>The library's results for [q]; two or more words are also tried joined, after them (owner, 30 Nov: "bubble gum" missed "Bubblegum Bitch").</summary>
     public (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) Search(string q, Func<Track, int>? boost = null)
     {
+        // one page asks for the same search again and again, and once more at every redraw: the answer is kept with who asked ([boost] is one and the same for as long
+        // as that person's hearts and ratings are, UserSession.SearchBoost; 4i2, 24 Dec)
+        lock (asked) { var at = asked.FindIndex(a => a.Q == q && a.Boost == boost); if (at >= 0) return asked[at].Answer; }
+        var now = SearchNow(q, boost);
+        lock (asked) { if (asked.Count >= FoundKept) asked.RemoveAt(0); asked.Add((q, boost, now)); }
+        return now;
+    }
+    readonly List<(string Q, Func<Track, int>? Boost, (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) Answer)> asked = [];
+
+    (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) SearchNow(string q, Func<Track, int>? boost)
+    {
         var r = SearchOnce(q, boost);
         var words = SearchRank.Words(q);
         if (words.Length < 2) return r;
@@ -116,6 +127,21 @@ public sealed class Library
             SearchRank.Best(albums, 24).Select(i => Albums[i]).ToList(),
             SearchRank.Best(artists, 12).Select(i => Artists[i]).ToList());
     }
+
+    /// <summary>When nothing matches: what is a couple of typos away, and what was probably meant. The whole library is read for it, so the last answer is kept
+    /// (it was read again at every redraw of the page, half a second for 30,000 songs; 4i2, 24 Dec).</summary>
+    public (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists, string Meant) SearchClose(IReadOnlyList<string> words)
+    {
+        var typed = string.Join(' ', words);
+        if (close is { } had && had.Typed == typed) return had.Answer;
+        var songs = Songs.Where(t => Matching.FuzzyHit(words, t.Title, t.Artist, t.Album)).Take(100).ToList();
+        var albums = Albums.Where(g => Matching.FuzzyHit(words, g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist)).Take(24).ToList();
+        var artists = Artists.Where(g => Matching.FuzzyHit(words, g.Name)).Take(12).ToList();
+        var answer = (songs, albums, artists, Matching.Suggest(words, songs.Select(t => new[] { t.Title, t.Artist, t.Album }).Concat(artists.Select(g => new[] { g.Name }))));
+        close = new(typed, answer); return answer;
+    }
+    sealed record Close(string Typed, (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists, string Meant) Answer);
+    volatile Close? close;
 
     sealed record Found((int At, int Score)[] Songs, (int At, int Score)[] Albums, (int At, int Score)[] Artists)
     { public void Deconstruct(out (int At, int Score)[] songs, out (int At, int Score)[] albums, out (int At, int Score)[] artists) => (songs, albums, artists) = (Songs, Albums, Artists); }

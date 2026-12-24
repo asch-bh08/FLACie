@@ -83,7 +83,7 @@ public static class RecommendApi
     public static List<Shelf> Shelves(Inputs i, DateTime utcNow)
     {
         var key = (HomeBuilder.Slot(utcNow), i.As, i.Jellyfin, i.History.Count, i.History.FirstOrDefault()?.At, i.Events?.Count, i.Events is { Count: > 0 } ev ? ev[^1].Id : null);
-        if (i.As is not null && made.TryGetValue(i.Lib, out var had) && had.Key.Equals(key) && had.Asked.All(a => ReferenceEquals(i.Related.Peek(a.Artist, a.Title), a.Songs))) return had.Shelves;
+        if (i.As is not null && made.TryGetValue(i.Lib, out var had) && had.Key.Equals(key) && had.Asked.All(a => i.Related.Peek(a.Artist, a.Title) is var now && (ReferenceEquals(now, a.Songs) || now.Count + a.Songs.Count == 0))) return had.Shelves;
         var asked = new List<(string, string, IReadOnlyList<CatalogSong>)>();
         var shelves = HomeBuilder.Build(i.Lib, i.History, i.Favourites, i.Playlists, utcNow, i.Jellyfin, null, i.Events, i.Vibe, t => { var songs = i.Related.Peek(t.Artist, t.Title); asked.Add((t.Artist, t.Title, songs)); return songs; });
         if (i.As is not null) made.AddOrUpdate(i.Lib, new Made(key, asked, shelves));

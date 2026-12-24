@@ -17,10 +17,7 @@
         {
             // nothing matches exactly: close matches (a couple of typos), and what was probably meant
             fuzzy = true;
-            songsAll = Lib.Songs.Where(t => FLACie.Core.Matching.FuzzyHit(words, t.Title, t.Artist, t.Album)).Take(100).ToList();
-            albumsAll = Lib.Albums.Where(g => FLACie.Core.Matching.FuzzyHit(words, g.Name, g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist)).Take(24).ToList();
-            artistsAll = Lib.Artists.Where(g => FLACie.Core.Matching.FuzzyHit(words, g.Name)).Take(12).ToList();
-            suggestion = FLACie.Core.Matching.Suggest(words, songsAll.Select(t => new[] { t.Title, t.Artist, t.Album }).Concat(artistsAll.Select(g => new[] { g.Name })));
+            (songsAll, albumsAll, artistsAll, suggestion) = Lib.SearchClose(words);
         }
     }
     else

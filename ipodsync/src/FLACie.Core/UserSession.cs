@@ -698,9 +698,13 @@ public sealed class UserSession
     /// The lists are gone through once, not once per song (<see cref="OwnSongs"/>).</summary>
     public Func<Track, int> SearchBoost()
     {
-        var mine = Own;
-        return t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
+        // (the same one each time while the hearts and ratings are the same: Library.Search keeps its answers by it)
+        var mine = Own; if (boost is { } b && ReferenceEquals(b.For, mine)) return b.Boost;
+        Func<Track, int> now = t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
+        boost = new(mine, now); return now;
     }
+    sealed record BoostOf(object For, Func<Track, int> Boost);
+    volatile BoostOf? boost;
     /// <summary>This person's own song for search's Top result: a favourite, rated well, or played (the phone also counts one kept offline).</summary>
     public bool IsOwnSong(Track t) => SearchBoost()(t) > 0 || (t.JellyfinId is { } id && PlayStats.Any(p => p.Plays > 0 && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)));
     public bool IsFavorite(Track t) => Own.Favourite(t);

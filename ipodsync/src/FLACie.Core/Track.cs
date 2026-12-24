@@ -172,14 +172,14 @@ public static partial class Matching
     {
         if (words.Count == 0) return false;
         var folded = Fold(string.Join(' ', fields));
-        var hay = new string(folded.Where(char.IsLetterOrDigit).ToArray());
+        var hay = LettersOnly(folded);
         List<string>? tokens = null;
         foreach (var w in words)
         {
             if (hay.Contains(w)) continue;
             var tol = w.Length <= 3 ? 0 : w.Length <= 7 ? 1 : 2;
             if (tol == 0) return false;
-            tokens ??= folded.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => new string(x.Where(char.IsLetterOrDigit).ToArray())).Where(x => x.Length > 0).ToList();
+            if (tokens is null) { tokens = []; foreach (var x in folded.Split(' ', StringSplitOptions.RemoveEmptyEntries)) if (LettersOnly(x) is { Length: > 0 } l) tokens.Add(l); }
             var ok = false;
             foreach (var t in tokens)
             {
@@ -227,7 +227,8 @@ public static partial class Matching
     private static int Typos(string a, string b, int max)
     {
         if (Math.Abs(a.Length - b.Length) > max) return max + 1;
-        var prev2 = new int[b.Length + 1]; var prev = new int[b.Length + 1]; var cur = new int[b.Length + 1];
+        var n = b.Length + 1; Span<int> all = n <= 64 ? stackalloc int[3 * n] : new int[3 * n]; all.Clear();
+        var prev2 = all[..n]; var prev = all[n..(2 * n)]; var cur = all[(2 * n)..];
         for (var j = 0; j <= b.Length; j++) prev[j] = j;
         for (var i = 1; i <= a.Length; i++)
         {
@@ -240,13 +241,21 @@ public static partial class Matching
                 cur[j] = v; if (v < best) best = v;
             }
             if (best > max) return max + 1;
-            (prev2, prev, cur) = (prev, cur, prev2);
+            var free = prev2; prev2 = prev; prev = cur; cur = free;
         }
         return prev[b.Length];
     }
 
+    static string LettersOnly(string s)
+    {
+        var n = 0; foreach (var c in s) if (char.IsLetterOrDigit(c)) n++;
+        return n == s.Length ? s : string.Create(n, s, static (to, from) => { var i = 0; foreach (var c in from) if (char.IsLetterOrDigit(c)) to[i++] = c; });
+    }
+
     private static string Fold(string s)
     {
+        // (plain letters have no accents to take apart: most names, and a search with a typo asks this of every song; 4i2)
+        if (System.Text.Ascii.IsValid(s)) { s = s.ToLowerInvariant(); return s.AsSpan().IndexOfAny('&', '+') < 0 ? s : s.Replace("&", " and ").Replace("+", " and "); }
         var d = s.ToLowerInvariant().Replace("&", " and ").Replace("+", " and ").Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(d.Length);
         foreach (var c in d) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);

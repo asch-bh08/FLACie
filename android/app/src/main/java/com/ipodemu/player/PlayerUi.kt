@@ -4176,7 +4176,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             DownloadedMark(t.path, 15.dp)
             Spacer(Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
-            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
+            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
                 .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(cols.main)))
             }
@@ -4213,7 +4213,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
-            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
+            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
                 .semantics { contentDescription = "Play $title"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }

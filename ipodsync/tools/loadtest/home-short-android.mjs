@@ -55,8 +55,22 @@ await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000)
 let u = await look(), m = big(u); pic('home'); check('the big cover is there', !!m, u.map(label).filter(Boolean).slice(0, 14).join(' | ')); if (!m) process.exit(1);
 { const r = by(u, 'Random picks'), first = r && u.filter((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy).sort((a, b) => a.cx - b.cx)[0]; check('the row of picks starts at its first tile, whole', !!first && first.cx - first.w / 2 >= 8 && first.w > 200, `${first && Math.round(first.cx - first.w / 2)}, ${first?.w} px`); }
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
-// (24 Dec, beta 112: no greeting on a phone until it has a place that pushes nothing down, 4j5)
-check('nothing stands over the tabs', !u.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
+// 4j5 (24 Dec): the greeting has its place beside the top cover: at the left, above the big cover, on no cover, tab or button
+{ const g = u.find((x) => /^Good (morning|afternoon|evening)/.test(label(x))), near = [...ring(u, m), m, ...u.filter((x) => x.clickable && x.w < 900)];
+  check('the greeting stands in its corner and touches nothing', !!g && g.cx < 540 && g.y2 <= m.y1 && near.every((x) => gap(g, x) >= 0), `${g && [g.x1, g.y1, g.x2, g.y2].join(',')}; on ${near.filter((x) => g && gap(g, x) < 0).map(label).join(', ') || 'nothing'}`); }
+// 4j1: wherever Home is scrolled to, the DJ button lies on no Play button (at rest too: it lay on the one beside Mixes for you)
+async function djClear(when) {
+  const on = []; let met = 0;
+  for (let i = 0; i < 14; i++) {
+    const v = await look(), dj = v.find((x) => /\bDJ\b/.test(label(x)) && x.clickable && x.w < 200), plays = v.filter((x) => /^(Play|Pause) /.test(label(x)) && x.clickable && x.w < 200 && x.cy > 300 && x.cy < 2100);
+    if (dj) for (const p of plays) { if (Math.abs(p.cy - dj.cy) < 130 && p.x2 > 850) met++; if (gap(p, dj) < 0) on.push(`${label(p)} at ${p.cy}`); }
+    if (i === 0 && !dj) on.push('no DJ button found');
+    sh('input swipe 300 1500 300 1420 500'); await sleep(500);
+  }
+  check(`the DJ button lies on no Play button, ${when}`, !on.length, on.join('; ') || `${met} came past it`);
+  for (let i = 0; i < 3; i++) sh('input swipe 300 900 300 1700 200'); await sleep(1500);
+}
+await djClear('nothing playing');
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);
 { const l = by(u, 'Its songs'), s = by(u, 'Shuffle'); check('the list at the left, Shuffle at the right, one line', !!l && !!s && l.cx < m.cx && s.cx > m.cx && Math.abs(l.cy - s.cy) < 8); }

@@ -1,5 +1,5 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
+//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--light] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
 // --css: more rules on the page (a mockup's "gone"). --rects: prints where these are, for a mockup's labels.
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
@@ -139,6 +139,7 @@ await cli(async () => {
       await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
       await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => { const b = i.getBoundingClientRect(); return !i.complete && b.width > 0 && b.top < innerHeight && b.bottom > 0; }).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
       await sleep(page === '/devices' ? 6000 : 1500);   // (the page's own opening motion; Devices asks for the others every 4 s)
+      if (flag('light')) { await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await p.waitForTimeout(600); }
       if (arg('hide')) await p.addStyleTag({ content: `${arg('hide')} { visibility: hidden !important; }` });   // what is behind it, alone
       if (arg('to')) { const t = p.locator(arg('to')).first(); await t.waitFor({ timeout: 20000 }); for (let i = 0; i < 3; i++) { await t.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' })); await p.waitForTimeout(500); } if (size !== 'phone') { await t.hover(); await p.waitForTimeout(500); } }
       if (arg('hold')) { await p.locator('html[data-live]').waitFor({ state: 'attached', timeout: 20000 }); const b = await p.locator(arg('hold')).first().boundingBox(); if (!b) throw new Refused('--hold: not on the page'); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); await p.waitForTimeout(800); }

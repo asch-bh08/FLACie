@@ -378,6 +378,18 @@ const go = {
     for (let i = 0; i < 6 && !(dump() || []).some((x) => /^Carry on from /.test(label(x)) && x.cy < 1650); i++) sh('input swipe 540 1600 540 900 400'); pic('where');
     const s2 = { ...(await other()), when: Date.now() }; await press(/^Carry on from /); const b = await inLine(s2);
     check('Carry on goes on from where it is now', Math.abs(b.off) < 2, `${b.off.toFixed(2)} s`); check('and it is paused there', await until(async () => (await other()).paused, 8000), (await other()).sent.join());
+    // 3. the strip's own button, a device out of reach, and a server that says nothing (24 Dec): the phone is silent again, so the strip is back
+    const sees = (re, ms = 20000) => waitUi((x) => x.some((y) => re.test(label(y))), ms, 500);
+    sh('input keyevent 127'); await sleep(1500); await other('?play=song&at=20'); await press(/^Pause Chrome$/);
+    check('Pause on the strip turns into Play', !!await sees(/^Play on Chrome$/, 8000)); await sleep(5000); check('and stays so', !!await sees(/^Play on Chrome$/, 4000));
+    // Home with the strip scrolls as well as without it: the middle frame of the same swipes, in the same run
+    const frames = async () => { await tap(/^Home$/, 1800); sh('dumpsys gfxinfo app.flacie reset', { quiet: true }); for (let i = 0; i < 4; i++) { sh('input swipe 540 1500 540 700 300'); sh('input swipe 540 700 540 1500 300'); } return Number(/50th percentile: (\d+)ms/.exec(sh('dumpsys gfxinfo app.flacie', { quiet: true }))?.[1]); };
+    await other('?play=song&at=20'); await sees(/^Pause Chrome$/); const withIt = await frames(); await other('?play=none'); await until(async () => !(dump() || []).some((y) => /^Listening on/.test(label(y)))); const without = await frames();
+    check('Home scrolls as fast with the strip', withIt > 0 && withIt <= without * 1.3 + 4, `${withIt} ms a frame with it, ${without} without`);
+    await other('?play=song&at=20&deaf=1'); await press(/^Pause Chrome$/); check('a device out of reach is said', !!await sees(/^Couldn't reach Chrome$/, 8000)); pic('out-of-reach');
+    check('and the button is Pause again', !!await sees(/^Pause Chrome$/, 8000));
+    await other('?play=song&at=20&silent=1'); check('without a word from the server the strip goes', await until(async () => { const u = dump(); return u?.length && !u.some((y) => /^Listening on/.test(label(y))); }, 55000)); pic('no-word');
+    await other('?play=song&at=20'); check('and is back when it answers', !!await sees(/^Listening on Chrome$/, 20000));
     if (!ok) console.log(sh('logcat -d -s FLACieConnect:D', { quiet: true }).split('\n').slice(-25).join('\n')); console.log(ok ? 'hand-over: all passed' : 'hand-over: FAILED'); process.exit(ok ? 0 : 1);
   },
   // one song, one cover (3g4): the row picture is saved, the song gets another copy's, Now Playing is opened for the first time; the bar and the lists must follow

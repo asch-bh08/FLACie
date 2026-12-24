@@ -286,7 +286,7 @@
                 if (arg == "here")
                 {
                     if (others.FirstOrDefault(x => x.ItemId is not null && !x.Paused) is not { } away) { if (cur is not null && !Player.Playing) await Player.ResumeAsync(); return null; }
-                    await lv.Connect.TakeOverAsync(away); return null;
+                    return await lv.Connect.TakeOverAsync(away);
                 }
                 var can = others.Where(x => x.Controllable).ToList();
                 if (DjControls.Device(can, x => x.Device + " " + x.Client, arg) is not { } to)

@@ -13,9 +13,9 @@
             <small>@s.Artist@(s.DurationMs > 0 ? " · " + Time(Pos(live, s) / 1000.0) + " / " + Time(s.DurationMs / 1000.0) : "")</small>
         </a>
         <span class="rn-controls">
-            <button class="icon-btn" @onclick='() => live.Connect.CommandAsync(s, "PreviousTrack")' aria-label="Previous on @s.Device" title="Previous on @s.Device"><Icon Name="prev" Size="20" /></button>
-            <button class="play small" @onclick='() => live.Connect.CommandAsync(s, "PlayPause")' aria-label="@(s.Paused ? "Play" : "Pause") on @s.Device" title="@(s.Paused ? "Play" : "Pause") on @s.Device"><Icon Name="@(s.Paused ? "play" : "pause")" Size="18" /></button>
-            <button class="icon-btn" @onclick='() => live.Connect.CommandAsync(s, "NextTrack")' aria-label="Next on @s.Device" title="Next on @s.Device"><Icon Name="next" Size="20" /></button>
+            <button class="icon-btn" @onclick='() => Tell(live, s, "PreviousTrack")' aria-label="Previous on @s.Device" title="Previous on @s.Device"><Icon Name="prev" Size="20" /></button>
+            <button class="play small" @onclick='() => Tell(live, s, "PlayPause")' aria-label="@(s.Paused ? "Play" : "Pause") on @s.Device" title="@(s.Paused ? "Play" : "Pause") on @s.Device"><Icon Name="@(s.Paused ? "play" : "pause")" Size="18" /></button>
+            <button class="icon-btn" @onclick='() => Tell(live, s, "NextTrack")' aria-label="Next on @s.Device" title="Next on @s.Device"><Icon Name="next" Size="20" /></button>
             <button class="btn" @onclick="() => PlayHere(live, s)">Play here</button>
         </span>
         @if (s.DurationMs > 0) { <i class="rn-progress" style="width:@Pct(live, s)%"></i> }
@@ -24,7 +24,8 @@
 @code {
     [Inject] Toasts Says { get; set; } = default!;
     /// <summary>Takes the music over; says so when none of its songs is in this library (nothing happened then, without a word).</summary>
-    async Task PlayHere(Live l, ConnectSession s) { if (!await l.Connect.TakeOverAsync(s)) Says.Show($"“{s.Title}” isn't in this library, so it can't play here", warn: true); }
+    async Task PlayHere(Live l, ConnectSession s) { if (await l.Connect.TakeOverAsync(s) is { } why) Says.Show(why, warn: true); }
+    async Task Tell(Live l, ConnectSession s, string cmd) { if (!await l.Connect.CommandAsync(s, cmd)) Says.Show($"Couldn’t reach {s.Device}", warn: true); }
     // drawn again on each tick of the player's clock: the other device's time moves on
     protected override bool FollowsTime => true;
     Timer? poll, tick;

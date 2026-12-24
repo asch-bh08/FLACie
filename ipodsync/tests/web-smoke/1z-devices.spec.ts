@@ -157,6 +157,24 @@ test('the strip keeps its buttons on the screen with very long names, and goes w
   } finally { await request.get(`${MOCK}/__sessions?on=1`); }
 });
 
+// 24 Dec, 3k1: the strip answers at the press, an older report does not undo it, and it says so when the other device can't be reached
+test('pause on the strip shows at once and stays; a device out of reach is said, and the button goes back', async ({ page, request }) => {
+  try {
+    await request.get(`${MOCK}/__sessions?on=1`);
+    await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
+    const strip = page.locator('.remote-now'); await expect(strip).toContainText('Listening on Pixel 8', { timeout: 15_000 });
+    await strip.getByRole('button', { name: 'Pause on Pixel 8' }).click();
+    // (the server is asked again only after half a second)
+    await expect(strip.getByRole('button', { name: 'Play on Pixel 8' })).toBeVisible({ timeout: 450 });
+    await page.waitForTimeout(5000); await expect(strip.getByRole('button', { name: 'Play on Pixel 8' })).toBeVisible();
+    await request.get(`${MOCK}/__sessions?on=1&deaf=1`);
+    await expect(strip.getByRole('button', { name: 'Pause on Pixel 8' })).toBeVisible({ timeout: 12_000 });
+    await strip.getByRole('button', { name: 'Pause on Pixel 8' }).click();
+    await expect(page.getByText('Couldn’t reach Pixel 8').first()).toBeVisible({ timeout: 10_000 });
+    await expect(strip.getByRole('button', { name: 'Pause on Pixel 8' })).toBeVisible();
+  } finally { await request.get(`${MOCK}/__sessions?on=1`); }
+});
+
 // 22 Dec, 3s5: the bar says where the music went
 test('Send to the phone: the phone is told to play and the bar says so', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -443,7 +443,10 @@ fun PlayerHost(nav: PlayerNav) {
     }
     // the other devices' state, so the remote bar knows when something starts or stops elsewhere (quicker while one is showing)
     SeenEffect(app.connect.available) {
-        while (app.connect.available) { if (app.connect.connected) app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000) }
+        while (app.connect.available) {
+            // (also while the live link is down: a plain request often gets through then, and without one the strip went on counting for a device long gone, 3k1)
+            app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000)
+        }
     }
     // a playlist link shared to FLACie: show Playlists, whose link box takes it (NewPlaylistRow)
     LaunchedEffect(ui.openDownloadsRequest) { if (ui.openDownloadsRequest > 0 && ui.isAdmin) { nav.nowPlaying = false; nav.push(Screen.Downloads) } }

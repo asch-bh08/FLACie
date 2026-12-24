@@ -143,8 +143,8 @@ const perSec = new Map();
 let coverV = 1; const green = (() => { const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; };
   const part = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), o = Buffer.alloc(b.length + 8); o.writeUInt32BE(d.length); b.copy(o, 4); o.writeUInt32BE(crc(b), b.length + 4); return o; };
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])), part('IDAT', deflateSync(Buffer.from([0, 20, 200, 60]))), part('IEND', Buffer.alloc(0))]); })();
-// the other device's clock runs: /__session?play=song&at=60 starts it at that second; Stop and Pause do what they say (3k1)
-let otherAt = 80.88, otherSince = 0, otherPaused = false; const otherNow = () => otherAt + (otherSince && !otherPaused ? (Date.now() - otherSince) / 1000 : 0);
+// the other device's clock runs: /__session?play=song&at=60 starts it at that second; Stop and Pause do what they say; &deaf=1: nothing reaches it, &silent=1: /Sessions itself fails (3k1)
+let otherAt = 80.88, otherSince = 0, otherPaused = false, otherDeaf = false, noWord = false; const otherNow = () => otherAt + (otherSince && !otherPaused ? (Date.now() - otherSince) / 1000 : 0);
 let songsAre = 'there';
 let otherPlays = '';   // what the account's other device plays (/__session)
 const whereThen = () => ({ id: 'w1', at: Date.now() - 20_000, title: songs[4].Name, artist: songs[4].Artists?.[0] ?? '', itemId: songs[4].Id, positionMs: Math.max(0, Math.round((otherNow() - 20) * 1000)), durationMs: songs[4].RunTimeTicks / 1e4, paused: false, context: 'Road trip', queueLength: 6 });
@@ -238,16 +238,18 @@ http.createServer(async (req, res) => {
     return json(res, 200, { id });
   }
   // another device of this account: /__session?play=film|song|none ("Chrome" in Jellyfin's own player); /Sessions lists it
-  if (p === '/__session') { if (q.has('play')) { otherPlays = q.get('play') || 'none'; otherPaused = false; if (q.has('at')) { otherAt = Number(q.get('at')); otherSince = Date.now(); } } return json(res, 200, { play: otherPlays, sent: sentThere, at: otherNow(), paused: otherPaused, song: songs[4].Name }); }
+  if (p === '/__session') { if (q.has('play')) { otherPlays = q.get('play') || 'none'; otherPaused = false; otherDeaf = q.get('deaf') === '1'; noWord = q.get('silent') === '1'; if (q.has('at')) { otherAt = Number(q.get('at')); otherSince = Date.now(); } } return json(res, 200, { play: otherPlays, sent: sentThere, at: otherNow(), paused: otherPaused, song: songs[4].Name }); }
   // the library's songs held back or refused, everything else answers (3w6, first-songs-android.mjs): /__songs?are=held|failing|there
   if (p === '/__songs') { songsAre = q.get('are') || songsAre; return json(res, 200, { are: songsAre }); }
   if (p === '/__cover') { if (q.has('v')) coverV = Number(q.get('v')); return json(res, 200, { v: coverV }); }
   const told = m === 'POST' && /^\/Sessions\/other1\/Playing\/(Stop|Pause|PlayPause)$/.exec(p)?.[1];
+  if (told && otherDeaf) return json(res, 500, {});
   if (told) { sentThere.push(told); otherAt = otherNow(); otherSince = Date.now(); if (told === 'Stop') otherPlays = 'none'; else otherPaused = told === 'Pause' || !otherPaused; return json(res, 204, null); }
   // Where you were, from a FLACie Web on this port (/__remix?web=): the other device's newest moment, 20 s before where it is now
   if (remix.on && p === '/api/where' && m === 'GET') return json(res, 200, { devices: [{ deviceId: 'dev-chrome', device: 'Chrome', kind: 'Web', lastSeen: Date.now(), states: [whereThen()] }] });
   if (remix.on && p === '/api/where/w1') return json(res, 200, { ...whereThen(), queue: songs.slice(2, 8).map((x) => x.Id), index: 2 });
   if (p === '/Sessions' && m === 'GET') {
+    if (noWord) return json(res, 500, {});
     if (!otherPlays) return json(res, 200, []);
     const item = otherPlays === 'film' ? { Id: 'film1', Name: 'Endless Voyage', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 89570000000 }
       : otherPlays === 'song' ? { Id: songs[4].Id, Name: songs[4].Name, Type: 'Audio', MediaType: 'Audio', Artists: songs[4].Artists, RunTimeTicks: songs[4].RunTimeTicks } : null;

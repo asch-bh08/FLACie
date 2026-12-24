@@ -1221,16 +1221,17 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     val homeRev = LocalLibRev.current
     val historyRev = app.userData.rev
     // (off the main thread: the ranking reads the whole library, as the web's HomeBuilder.TopArtists does)
-    val reps by androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeRev, historyRev) {
+    // (these lists by their value, not "by": a row that asked the newest list for a tile of the one before stopped the app, 24 Dec; FitLintTest keeps it)
+    val reps = androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeRev, historyRev) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }
-    }
+    }.value
     // a few covers from each mood's own songs, for its card
     // (off the main thread: a mood's songs come from the whole library, and doing that on the main thread froze Home once already)
     // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
     // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
-    val forYou by androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
+    val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.Recommender.mixes(lib, app.userData) } catch (_: Exception) { emptyList() } }
-    }
+    }.value
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
     }
@@ -3545,12 +3546,13 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 if (only == "" && stationHits.isNotEmpty()) {
                     item(key = "stations-h") { SectionHeader("Radio stations") }
                     item(key = "stations") {
+                        val hits = stationHits   // (one list for the count and the cards: FitLintTest)
                         SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(stationHits.size, key = { "st-" + stationHits[it].id }) { i ->
-                                PopularStationCard(stationHits[i], snap, Modifier.width(140.dp)) {
+                            items(hits.size, key = { "st-" + hits[it].id }) { i ->
+                                PopularStationCard(hits[i], snap, Modifier.width(140.dp)) {
                                     searchFocus.clearFocus()
                                     val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
-                                    app.player.play(stationHits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "DAB radio")
+                                    app.player.play(hits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "DAB radio")
                                 }
                             }
                         }

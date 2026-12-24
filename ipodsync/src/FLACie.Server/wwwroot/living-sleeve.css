@@ -1619,7 +1619,7 @@ body.np-open .dj-bar { display: none; }
    four across on a PC, three or two where it is narrow; twelve fill the rows and the bit rate takes the last one whole. ---- */
 .viz-wall { container-type: inline-size; min-height: 0; }
 .ls.viz-tab .viz-wall { flex: 1 1 0; display: flex; flex-direction: column; }
-.viz-tiles { flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(112px, 1fr); }
+.viz-tiles { flex: 1 0 auto; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(112px, 1fr); }
 @container (min-width: 460px) { .viz-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (min-width: 680px) { .viz-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .viz-tile { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: 18px; overflow: hidden; cursor: pointer; color: #fff; text-align: left;
@@ -1635,7 +1635,7 @@ body.np-open .dj-bar { display: none; }
 .viz-wall .viz-cover .switch { background: rgba(255,255,255,.24); }
 .viz-wall .viz-cover .switch::after { box-shadow: 0 1px 3px #0006; }
 .viz-wall .viz-cover input:checked ~ .switch { background: var(--np-accent, var(--accent)); }
-.viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
+.viz-tile.rate { flex: none; flex-direction: row; align-items: center; gap: 14px; width: 100%; min-height: 48px; height: 52px; margin-top: 10px; padding: 0 14px; }
 .viz-tile.rate .viz-name { padding: 0; }
 .viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }
 .viz-rate { flex: 1 1 0; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--np-accent, #f0963c) var(--w), rgba(255,255,255,.12) var(--w)); }

@@ -94,18 +94,20 @@
         {
             <div class="viz-wall">
                 <div class="viz-tiles">
-                    @foreach (var (id, name) in Picks())
+                    @foreach (var (id, name) in Picks().Where(p => p.Id != "rate"))
                     {
                         var m = id; var at = n++;
-                        <button type="button" class="viz-tile @(m == "rate" ? "rate" : "")" style="--i:@at" data-viz="@m" aria-label="@name" title="@name" @onclick="() => Open(m)" @key="m">
-                            @if (m == "rate") { <span class="viz-name">@name</span><i class="viz-rate" style="--w:@(Pct((Info ?? vizInfo)?.BitrateKbps ?? 0, RateMax))%" aria-hidden="true"></i><b>@((Info ?? vizInfo)?.BitrateKbps is > 0 and var kb ? kb + " kbps" : "not known yet")</b> }
-                            else { @if (!unavailable) { <canvas aria-hidden="true"></canvas> } <span class="viz-name">@name</span> }
-                        </button>
+                        <button type="button" class="viz-tile" style="--i:@at" data-viz="@m" aria-label="@name" title="@name" @onclick="() => Open(m)" @key="m">@if (!unavailable) { <canvas aria-hidden="true"></canvas> }<span class="viz-name">@name</span></button>
                     }
                 </div>
+                @* the bit rate is a line of its own under them: in the grid its row was as high as a tile's, a hole over what follows (4j0) *@
+                @foreach (var (id, name) in Picks().Where(p => p.Id == "rate"))
+                {
+                    <button type="button" class="viz-tile rate" style="--i:@n" data-viz="@id" aria-label="@name" title="@name" @onclick="() => Open(id)"><span class="viz-name">@name</span><i class="viz-rate" style="--w:@(Pct((Info ?? vizInfo)?.BitrateKbps ?? 0, RateMax))%" aria-hidden="true"></i><b>@((Info ?? vizInfo)?.BitrateKbps is > 0 and var kb ? kb + " kbps" : "not known yet")</b></button>
+                }
                 @* the big cover's breathing (4d6, 4j4): the switch is the last thing here, under the bit rate (4j0). On unless switched off, kept on this device *@
                 <label class="switch-row viz-cover @(cover ? "" : "off")">
-                    <span class="viz-cover-words"><b>Breathing cover</b><small>The big cover moves softly with the music</small></span>
+                    <span class="viz-cover-words"><b>Breathing cover</b><small>Moves softly with the music</small></span>
                     <input type="checkbox" role="switch" aria-label="Breathing cover" checked="@cover" @onchange="ToggleCover" /><i class="switch" aria-hidden="true"></i>
                 </label>
             </div>
@@ -329,7 +331,7 @@
     string Hint => mode switch
     {
         "ribbons" => "Three ribbons in the cover's colours: the bass, the middle and the highs. Each swells with its part of the song.",
-        "halo" => "Fine bars in a ring round the cover, the bass at the bottom and the highs at the top, tall where the song is loud.",
+        "halo" => "Fine bars in a ring round a glow that swells with the beat, the bass at the bottom and the highs at the top, tall where the song is loud.",
         "hills" => "The last few seconds as hills rolling away from you: the newest sound is nearest, the bass in the middle.",
         "drops" => "Each beat drops a ring on still water. A quiet song stays almost still.",
         "rate" => "How much data each second of the song uses, next to common formats.",

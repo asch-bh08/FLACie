@@ -42,6 +42,7 @@ for (const [w, h] of [[320, 568], [390, 844], [1440, 900]] as const)
     const sw = page.getByRole('switch', { name: 'Breathing cover' }), row = page.locator('.viz-cover');
     await expect(sw).toBeChecked();
     await expect(page.locator('.viz-tile[data-viz="breathe"]')).toHaveCount(0);
+    await page.waitForTimeout(1500);   // (they rise onto the wall one after another)
     const r = (await row.boundingBox())!; expect(r.height).toBeGreaterThanOrEqual(48); expect(r.height).toBeLessThanOrEqual(70); expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(w);
     expect(await row.locator('b, small').evaluateAll((es) => es.every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height < 24))).toBe(true);
     // the last row, under the bit rate

@@ -202,7 +202,7 @@ private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curv
 
 private fun hint(mode: String, sampleRate: Int = 0) = when (mode) {
     "ribbons" -> "Three ribbons in the cover's colours: the bass, the middle and the highs. Each swells with its part of the song."
-    "halo" -> "Fine bars in a ring round the cover, the bass at the bottom and the highs at the top, tall where the song is loud."
+    "halo" -> "Fine bars in a ring round a glow that swells with the beat, the bass at the bottom and the highs at the top, tall where the song is loud."
     "hills" -> "The last few seconds as hills rolling away from you: the newest sound is nearest, the bass in the middle."
     "drops" -> "Each beat drops a ring on still water. A quiet song stays almost still."
     "rate" -> "How much data each second of the song uses, next to common formats."

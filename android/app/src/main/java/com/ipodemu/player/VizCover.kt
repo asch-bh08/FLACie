@@ -61,7 +61,7 @@ internal fun VizCoverRow(accent: Color, ground: Color, modifier: Modifier = Modi
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f).clearAndSetSemantics { }) {
                 KitTxt("Breathing cover", KitStyle.SMALL, ipod = 14f, color = ink, weight = FontWeight.SemiBold, maxLines = 2)
-                KitTxt("The big cover moves softly with the music", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
+                KitTxt("Moves softly with the music", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
             }
             Switch(on, accent = accent)
         }

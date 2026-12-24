@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4i3** [DONE: by a2, Liked songs shows four covers of its songs with a heart mark, web and phone; how heart and Play sit is the new pick 4i6] (owner, 24 Dec ~11:42): So: Liked songs, web and phone: its cover shows real covers of the liked songs instead of only a heart, and the heart gets its own place at the top, as the play button has (follows 4e1 and 4h7)
 - [x] **4h7** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:45): So: Liked songs, web and phone: its top gets the same new buttons as playlists and albums (the cover plays and pauses, the new Shuffle and options)
 - [x] **4h6** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:25): So: Album and playlist pages: Review shows them with the new top: the cover is Play, the new Shuffle, and the covers behind it, web and phone (follows 4a6, built with 4e9)
 - [x] **4h5** [DONE: by a1, 54408c2e5 on the shared branch, in the next web deploy and beta 112] (owner, 24 Dec ~01:25): So: Home, wide windows: the right column starts lower, and the room above it at the top right gets a welcome with something useful (greeting, listening numbers or the weather); the same where the phone app's Home is wide (follows 4f0)

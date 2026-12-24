@@ -471,8 +471,13 @@
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();
     const a = back && g.getAnimations().find(x => x.animationName === "k-from-tap");
-    if (a) { a.currentTime = gr.over ? a.effect.getComputedTiming().endTime : grown; a.playbackRate = -1.5; a.finished.then(done, done); }
-    else g.addEventListener("animationend", done, { once: true });
+    // the opening itself, backwards and half as quick again. In CSS: turned round from here (playbackRate below 0), Chrome now and then set its clock to 0, and the copy
+    // was gone within a frame (the page's More, 24 Dec)
+    if (a) {
+      const t = a.effect.getComputedTiming(), ms = t.duration / 1.5, left = gr.over ? 1 : Math.min(1, grown / t.duration);
+      g.style.setProperty("animation", `k-from-tap ${ms}ms var(--m-ease) ${(left - 1) * ms}ms reverse both`, "important");
+    }
+    g.addEventListener("animationend", e => { if (e.target === g) done(); });
     setTimeout(done, 260);
   };
 

@@ -57,11 +57,14 @@ async function quietThenPlay(page: Page, from: number) {
 
 test('the server restarts while a song plays: it is there again, paused, and Play goes on', async ({ page }) => {
   await playing(page); const at = (await song(page))!.at;
-  await restart(page); await quietThenPlay(page, at - 1);
+  await restart(page); await expect(page.getByText('FLACie was away for a moment. Press play to go on.').first()).toBeVisible({ timeout: 20_000 });   // why it is quiet
+  await quietThenPlay(page, at - 1);
 });
 test('the server restarts while a song is paused: it stays paused where it was', async ({ page }) => {
   await playing(page); await button(page, 'Pause').click(); await sl(700); const at = (await song(page))!.at;
-  await restart(page); await quietThenPlay(page, at - 1);
+  await restart(page); await expect(button(page, 'Play')).toBeVisible({ timeout: 20_000 }); await sl(1500);
+  await expect(page.getByText('FLACie was away for a moment')).toHaveCount(0);   // it was paused by hand: nothing to explain
+  await quietThenPlay(page, at - 1);
 });
 test('a short drop while a song plays is not heard', async ({ page }) => {
   await playing(page); const s0 = (await song(page))!.at, n = await starts(page), t0 = Date.now();

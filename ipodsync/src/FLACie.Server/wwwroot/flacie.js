@@ -443,11 +443,11 @@ window.flacie = (() => {
   // song once more, then skips it like any failed song; a second song in a row that Jellyfin does not answer stops the music instead of running down the queue.
   // [brokeAt]: the second a paused song's line broke at. askAgain: a song in error is asked for again when Play is pressed, from there (an element in error
   // does not load again by itself)
-  let brokeAt = 0;
+  let brokeAt = 0, cutOff = false;   // cutOff: the music was stopped by FLACie being away, not by a person: said once the page is back
   const askAgain = () => { if (!audio.error || !audio.src) return; const at = audio.currentTime || brokeAt; brokeAt = 0; jfTries = 0; audio.src = audio.src; if (at > 0 && !isLive(audio.src)) { selfSeek = true; audio.currentTime = at; } };
   let failures = 0, failedSrc = "", jfTries = 0, jfSrc = "", jfSkips = 0;
   // __flaciePlayingAt: when sound last started, for the song-start timing test (1z-song-start)
-  audio.addEventListener("playing", () => { failures = 0; jfTries = 0; jfSkips = 0; window.__flaciePlayingAt = performance.now(); });
+  audio.addEventListener("playing", () => { failures = 0; jfTries = 0; jfSkips = 0; cutOff = false; window.__flaciePlayingAt = performance.now(); });
   // the music stopped to wait for the line: said once it has lasted 3 s, at most once a minute (3s5). Not live radio, which says so itself
   let slowTimer = 0, slowSaid = -60000;
   const slowOver = () => { clearTimeout(slowTimer); slowTimer = 0; };
@@ -502,7 +502,7 @@ window.flacie = (() => {
     if (why === "jellyfin" && failures === 1) send("OnStreamProblem", "jellyfin", "retry");
     // (a song that never started says so as it is skipped: owner, 25 Nov, "…")
     // (nothing to skip to while FLACie itself is away: the song waits, paused, for Play; 4j6)
-    if (failures > 3 && lineDown()) { failures = 0; brokeAt = at; audio.pause(); return; }
+    if (failures > 3 && lineDown()) { failures = 0; brokeAt = at; cutOff = true; audio.pause(); return; }
     if (failures > 3) { failures = 0; send("OnStreamProblem", "play", "skip"); return; }
     // the first try again is quick (a passing hiccup should cost a moment, not 1.5 s of silence at the start of a song), then 1.5 s apart
     setTimeout(() => { if (audio.src !== src) return; if (audio.paused) { brokeAt = at || brokeAt; return; } audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
@@ -2307,7 +2307,7 @@ window.flacie = (() => {
     // the reload after the server comes back: the song is there again at the second it had reached, paused (4j6, 24 Dec: it began to play by itself).
     // [playing]: only for a page put back while the server was there all along (autoRecover), whose music never stopped
     recoverReload(playing, at) {
-      try { sessionStorage.setItem("flacie.recover", JSON.stringify({ playing: !!playing, t: +at || 0 })); } catch { }
+      try { sessionStorage.setItem("flacie.recover", JSON.stringify({ playing: !!playing, t: +at || 0, cut: !playing && !!audio.src && (cutOff || !audio.paused) })); } catch { }
       location.reload();
     },
     // read once, after that reload (PlayerState.RestoreAsync)

@@ -379,7 +379,7 @@
 
   // ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change ----
   // (3e8: the Sound pop-up and the DJ panel too, so they grow out of the button pressed like the song menu)
-  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop:not(.shr)";   // (the last three just vanished when they closed: 3f7, 22 Dec)
+  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop:not(.shr), .kb-help, .x-panel";   // (the last three just vanished when they closed: 3f7, 22 Dec)
   const LIST = ".upnext, .tracks:not(.virtual), .grid, .row-scroll, .pl-list, .pe-list, .imp-dl-list, .dl-sec";
   let pressed = null, pressedAt = 0, snap = null;
   // (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new row and faded in again)
@@ -429,13 +429,13 @@
       const x = Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)), y = Math.max(0, Math.min(r.height, o.top + o.height / 2 - r.top));
       p.style.setProperty("--m-o", `${Math.round(x)}px ${Math.round(y)}px`);
       // it unrolls from the button's side: upwards when the button is under it, and for a sheet at the foot of the screen
-      p.classList.toggle("m-up", o.top + o.height / 2 > r.top + r.height / 2 || innerWidth <= 760 && r.bottom > innerHeight - 24);
+      p.toggleAttribute("data-up", o.top + o.height / 2 > r.top + r.height / 2 || innerWidth <= 760 && r.bottom > innerHeight - 24);
     }
   };
   // how far a menu's opening out of its button has come (popOut turns it back from there)
   const growing = n => {
-    const gr = n.__grow = { from: null, over: false }, mine = e => e.target === n && e.animationName === "k-from-tap";
-    n.addEventListener("animationstart", e => { if (!mine(e)) return; gr.over = false; const a = n.getAnimations().find(x => x.animationName === "k-from-tap"); a?.ready.then(() => { gr.from = a.startTime; }, () => { }); });
+    const gr = n.__grow = { from: null, over: false, tap: false }, mine = e => e.target === n && e.animationName === "k-from-tap";
+    n.addEventListener("animationstart", e => { if (!mine(e)) return; gr.over = false; gr.tap = true; const a = n.getAnimations().find(x => x.animationName === "k-from-tap"); a?.ready.then(() => { gr.from = a.startTime; }, () => { }); });
     n.addEventListener("animationend", e => { if (mine(e)) gr.over = true; });
   };
   // a pop-up taken out of the page: a copy stays a moment in its place and fades (inert, hidden from screen readers, no ids or test ids)
@@ -446,13 +446,14 @@
     // closed while it still grows, it turns back from where it is: it jumped to its full size and folded up from there (3f7, 23 Dec)
     // (counted from the opening's own start, on the page's own clock: on a slow PC the opening starts well after the menu is put in, and a menu that had
     // finished was taken for one still growing)
-    const gr = node.__grow, back = !!gr && !gr.over && g.classList.contains("grow-from-tap"), grown = back && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from) : 0;
-    if (!back) g.classList.remove("grow-from-tap");   // (its opening, which would play once more over the closing)
+    // open or not, one that grew out of its button goes back into it (24 Dec): it rolled up, faded or slid off the screen, each menu its own way
+    const gr = node.__grow, back = !!gr && (gr.tap || g.hasAttribute("data-grown")), grown = back && !gr.over && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from) : 0;
+    g.toggleAttribute("data-grown", back);
     g.classList.add("m-ghost"); g.setAttribute("aria-hidden", "true"); g.inert = true;
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();
     const a = back && g.getAnimations().find(x => x.animationName === "k-from-tap");
-    if (a) { a.currentTime = grown; a.playbackRate = -1.5; a.finished.then(done, done); }
+    if (a) { a.currentTime = gr.over ? a.effect.getComputedTiming().endTime : grown; a.playbackRate = -1.5; a.finished.then(done, done); }
     else g.addEventListener("animationend", done, { once: true });
     setTimeout(done, 260);
   };
@@ -593,14 +594,13 @@
   const MENUS = '.account-menu, .menu, .dd-menu, .dl-menu, .pb-menu, .song-menu, .k-sheet, .inv-pop:not(.shr)';
   const grow = (el) => {
     if (!tap || performance.now() - tap.at > 1500 || el.dataset.grown) return;
-    el.dataset.grown = '1';
     // (measured where it will rest: at the first moment of its own opening a panel is still off the screen, and the point came out beside the button)
     el.style.setProperty('animation', 'none', 'important');
     const r = el.getBoundingClientRect(); el.style.removeProperty('animation'); if (!r.width) return;
     const m = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
     // transform-origin is in the menu's own box, before its placement transform (the centred menus' translate(-50%, -50%))
     el.style.transformOrigin = `${tap.x - (r.left - m.e)}px ${tap.y - (r.top - m.f)}px`;
-    el.classList.add('grow-from-tap');
+    el.dataset.grown = '1';   // (an attribute: the page writes the class itself, and wiped it)
   };
   // a page's More stays whole inside the window (3f7: a small phone with big text, a button far down the page): as tall as the room under its button and
   // its rows scroll, or above the button when there is hardly any room under it and more above

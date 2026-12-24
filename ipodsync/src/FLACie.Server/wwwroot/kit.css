@@ -173,7 +173,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 /* 3f7, 23 Dec: the sheet rises only where motion is wanted, and weakly (:where): its :not()s used to win over the calm rule below, and over growing out
    of the pressed button, which a song's menu and a page's then never did here */
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference), (max-width: 1100px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  :where(:root:not(.pref-calm)) :where(.account-menu, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu), .dd-menu, .dl-menu) { animation: k-sheet-in var(--m-page) var(--m-ease) backwards !important; }
+  :where(:root:not(.pref-calm)) :where(.account-menu, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu), .dd-menu, .dl-menu):not(.m-ghost) { animation: k-sheet-in var(--m-page) var(--m-ease) backwards !important; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce), (max-width: 1100px) and (orientation: portrait) and (prefers-reduced-motion: reduce) { .account-menu, .menu, .dd-menu, .dl-menu { animation: none !important; } }
 
@@ -404,6 +404,6 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 
 /* menus grow out of the button that opened them (3m1; motion.js sets the transform-origin at the tap) */
 @keyframes k-from-tap { from { scale: .08; opacity: 0; } }
-.grow-from-tap.grow-from-tap { animation: k-from-tap var(--m-open) var(--m-ease) backwards !important; }
-@media (prefers-reduced-motion: reduce) { .grow-from-tap.grow-from-tap { animation: none !important; } }
-:root.pref-calm .grow-from-tap.grow-from-tap { animation: none !important; }
+[data-grown][data-grown] { animation: k-from-tap var(--m-open) var(--m-ease) backwards !important; }
+@media (prefers-reduced-motion: reduce) { [data-grown][data-grown] { animation: none !important; } }
+:root.pref-calm [data-grown][data-grown] { animation: none !important; }

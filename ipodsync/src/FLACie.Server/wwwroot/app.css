@@ -893,6 +893,8 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .player .bar { cursor: pointer; } .player .bar button, .player .bar input, .player .seek, .player .buttons { cursor: default; } .player .bar button { cursor: pointer; }
 /* Explore's filter bar stays with you: it slides away as you scroll down and is back the moment you scroll up */
 .x-bar { position: sticky; top: calc(var(--top) + 6px); z-index: 30; transition: transform .28s var(--m-ease), opacity .2s; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 10px 30px #0006; }
+/* a blurred bar holds what is fixed inside it: on a phone the sort sheet hung from the bar and ran off the top of the screen, and the player bar lay over it (3f7, 24 Dec) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .x-bar:has(.dd-menu) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; z-index: 300; } }
 .x-bar.away { transform: translateY(calc(-100% - var(--top) - 12px)); opacity: 0; pointer-events: none; }
 
 /* Up next: the bar at the foot of the phone player (drag it up, or tap, for the queue) */

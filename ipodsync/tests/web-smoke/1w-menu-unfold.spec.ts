@@ -14,7 +14,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 360, 760]] as const) {
     await page.getByRole('button', { name: /^More for / }).first().click();
     const menu = page.locator('.menu.nps:not(.m-ghost)').first();
     await expect(menu).toBeVisible();
-    const now = () => menu.evaluate((el) => ({ name: getComputedStyle(el).animationName, up: el.classList.contains('m-up') }));
+    const now = () => menu.evaluate((el) => ({ name: getComputedStyle(el).animationName, up: el.hasAttribute('data-up') }));
     // out of the button that opened it, at a phone's width too (3f7, 23 Dec: as in the phone app; the sheet's own rise is for one opened without a tap)
     expect((await now()).name).toBe('k-from-tap');
     await page.waitForTimeout(120);

@@ -34,12 +34,12 @@
    off the edge and show a gap under it) */
 @keyframes m-card-in { 0% { opacity: 0; transform: translateY(26px) scale(.92); } 60% { opacity: 1; transform: translateY(-3px) scale(1.006); } 100% { opacity: 1; transform: none; } }
 @keyframes m-edge-up { from { opacity: 0; transform: translateY(48px); } }
-:root body .dj-pop { animation: m-card-in var(--m-page) var(--m-ease) backwards; }
+:root body .dj-pop:where(:not(.m-ghost)) { animation: m-card-in var(--m-page) var(--m-ease) backwards; }
 /* (3e8, owner: "…"): on a PC it springs out of the DJ button
    pressed, as the song menu does (motion.js and flacie.placeDjPop set --m-o to the button) */
-@media (min-width: 761px) { :root body .dj-pop { animation: m-pop var(--m-open) var(--m-ease) backwards; transform-origin: var(--m-o, 50% 100%); } }
+@media (min-width: 761px) { :root body .dj-pop:where(:not(.m-ghost)) { animation: m-pop var(--m-open) var(--m-ease) backwards; transform-origin: var(--m-o, 50% 100%); } }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  :root body .dj-pop { animation: m-edge-up var(--m-page) var(--m-ease) backwards; }
+  :root body .dj-pop:where(:not(.m-ghost)) { animation: m-edge-up var(--m-page) var(--m-ease) backwards; }
 }
 /* the panel's own parts follow it in */
 .dj-pop > *, .dj-pop .dj-pop-body > * { animation: m-item var(--m-quick) var(--m-ease) backwards; }
@@ -163,18 +163,18 @@
 
 /* Menus and pop-ups unfold from the button that opened them (owner, 16 Dec, pick B): unrolled from the button's side, the rows sliding in one after
    another close behind the edge, and rolled back up as they close. All the rows are in by 0.4 s: a long menu must not open half empty (owner, 15 Dec).
-   .m-up (motion.js): the button is below the menu, or it is a sheet at the foot of a phone, so it unrolls upwards. The wide negative edges leave the
+   data-up (motion.js; an attribute, as the page itself writes the class anew when a menu changes what it holds, and its opening played again, 3f7): the button is below the menu, or it is a sheet at the foot of a phone, so it unrolls upwards. The wide negative edges leave the
    shadow whole */
 @keyframes m-unfold { from { clip-path: inset(-60px -60px 100% -60px round 16px); } to { clip-path: inset(-60px round 16px); } }
 @keyframes m-unfold-up { from { clip-path: inset(100% -60px -60px -60px round 16px); } to { clip-path: inset(-60px round 16px); } }
 @keyframes m-item { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes m-item-up { from { opacity: 0; transform: translateY(10px); } }
 :root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-unfold var(--m-open) var(--m-ease) backwards; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu).m-up { animation-name: m-unfold-up; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu)[data-up] { animation-name: m-unfold-up; }
 :root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item var(--m-quick) var(--m-ease) backwards; animation-delay: calc(min(var(--mi, 8), 8) * 22ms + 30ms); }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu).m-up:not(.np *) > * { animation-name: m-item-up; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu)[data-up]:not(.np *) > * { animation-name: m-item-up; }
 :root body .m-ghost:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-fold var(--m-quick) var(--m-out) forwards; }
-:root body .m-ghost.m-up:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation-name: m-fold-up; }
+:root body .m-ghost[data-up]:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation-name: m-fold-up; }
 @keyframes m-fold { from { clip-path: inset(0 0 0 0 round 16px); } to { clip-path: inset(0 0 100% 0 round 16px); } }
 @keyframes m-fold-up { from { clip-path: inset(0 0 0 0 round 16px); } to { clip-path: inset(100% 0 0 0 round 16px); } }
 
@@ -189,3 +189,20 @@
 :root.np-sink main.content { transform: scale(.92); filter: blur(6px); opacity: .45; }
 :root.pref-calm.np-sink main.content { transform: none; filter: none; opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) { :root.np-sink main.content { transform: none; filter: none; opacity: 1; transition: none; } }
+
+/* ---- what still just appeared (3f7, 24 Dec): the Filters panel unrolls and rolls up (its copy lies over the page, which has closed up by then), the list of
+   keys comes and goes, and what a <details> holds fades in under its line ---- */
+:root body .x-panel { animation: m-unfold var(--m-open) var(--m-ease) backwards; }
+:root body .x-bar .x-panel.m-ghost { position: absolute; top: calc(100% - 14px); left: -1px; right: -1px; z-index: -1; padding-inline: 16px; background: var(--surface); animation: m-fold var(--m-quick) var(--m-out) forwards; }
+@keyframes kb-in { from { opacity: 0; } }
+@keyframes kb-out { to { opacity: 0; } }
+:root body .kb-help { animation: kb-in var(--m-quick) var(--m-ease) backwards; }
+:root body .kb-help .kb-box { animation: m-pop var(--m-open) var(--m-ease) backwards; }
+:root body .kb-help.m-ghost { animation: kb-out var(--m-quick) var(--m-out) forwards; }
+@supports selector(::details-content) {
+  details::details-content { opacity: 0; translate: 0 -8px; transition: opacity var(--m-quick) var(--m-ease), translate var(--m-quick) var(--m-ease), content-visibility var(--m-quick) allow-discrete; }
+  details[open]::details-content { opacity: 1; translate: none; }
+}
+:root.pref-calm :is(.x-panel, .kb-help, .kb-box) { animation: none !important; }
+:root.pref-calm details::details-content { transition: none; }
+@media (prefers-reduced-motion: reduce) { :root body :is(.x-panel, .kb-help, .kb-box) { animation: none !important; } details::details-content { transition: none; } }

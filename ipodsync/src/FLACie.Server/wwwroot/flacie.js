@@ -4505,6 +4505,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   day(); setInterval(day, 60_000); document.addEventListener("visibilitychange", day);
 }
 
+// is this window wide (761 px and up)? Home leaves out what a phone never shows: a cookie says it before the page is drawn, and Home hears it when it becomes wide
+{
+  const wide = matchMedia("(min-width: 761px)"); let home = null;
+  const keep = () => { document.cookie = `flacie.narrow=${wide.matches ? "" : 1}; path=/; max-age=${wide.matches ? 0 : 31536000}; samesite=lax`; };
+  keep(); wide.addEventListener("change", () => { keep(); if (wide.matches) home?.invokeMethodAsync("NowWide").catch(() => { }); });
+  window.flacie && (window.flacie.homeWide = ref => { home = ref; return wide.matches; });
+}
+
 // (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)
@@ -4512,7 +4520,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll[data-moved] > .card, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
   const mark = es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); };
-  const io = new IntersectionObserver(mark, { rootMargin: "200px" });
+  // a row coming back plays its cards' rise again (.unseen held it): only for the cards in sight. A phone shows three, and the nine past the edge rose too, each a
+  // layer of its own for most of a second: half the work of scrolling Home (24 Dec). Read before anything is written, so nothing is laid out twice
+  const rows = es => {
+    const far = []; for (const { target: r, isIntersecting: on } of es) if (on && r.matches(".row-scroll")) { const end = r.scrollLeft + r.clientWidth, from = r.offsetLeft;
+      for (const c of [...r.children].slice(0, 12)) { const x = c.offsetLeft - (c.offsetParent === r ? 0 : from); far.push([c, x > end || x + c.offsetWidth < r.scrollLeft]); } }
+    mark(es); for (const [c, is] of far) c.toggleAttribute("data-far", is);
+  };
+  const io = new IntersectionObserver(rows, { rootMargin: "200px" });
   // a card in a row: the same 200 px, beside its row too. One watcher for both would add the two margins up, and rows 400 px off the screen kept moving (24 Dec)
   const cards = new IntersectionObserver(mark, { scrollMargin: "200px" });
   const watched = new WeakSet();

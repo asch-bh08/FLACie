@@ -1316,7 +1316,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
             setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false
-            ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
+            sessionWaits = true; handler.postDelayed(sessionSoon, SESSION_LATEST_MS)   // a paused session, so the media buttons and the notification reach the restored queue
         } catch (_: Exception) {}
     }
 
@@ -1851,7 +1851,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun shuffleAll(list: List<Track>) = play(list, if (list.isEmpty()) 0 else list.indices.random(), true)
 
     /** The media session and notification live in the service: a queue restored after a kill has none until something starts it. */
-    private fun ensureService() { try { ctx.startService(Intent(ctx, PlaybackService::class.java)) } catch (_: Exception) {} }
+    /** The restored queue has no session yet: made once the first screen is up ([firstScreenUp]), or a moment later when the app runs without one. It was made before the
+     *  screen was drawn, on the same thread, and the screen waited for it (4i2). Anything that plays makes it at once. */
+    private var sessionWaits = false
+    private val sessionSoon = Runnable { firstScreenUp() }
+    fun firstScreenUp() { if (sessionWaits) ensureService() }
+    private fun ensureService() { sessionWaits = false; handler.removeCallbacks(sessionSoon); try { ctx.startService(Intent(ctx, PlaybackService::class.java)) } catch (_: Exception) {} }
     /** Press and hold on Now Playing's cover: 2x while the finger is down, the pitch kept (Media3 time-stretches), then back to the speed it had.
      *  Not in a Jam (everyone would drift apart) or while another device is being controlled. */
     fun holdFast(on: Boolean) { if (interceptor != null && on) return; if (on) exo.setPlaybackSpeed(2f) else applyRate() }
@@ -2771,6 +2776,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         const val LINE_EVERY_MS = 3000L
         const val BURST_MS = 400L
         const val SETTLE_MS = 250L
+        /** The paused session of a restored queue is there after this long at the latest. */
+        const val SESSION_LATEST_MS = 2_000L
         /** The DJ settings cached on the phone are fetched again when a queue starts after this long (they may have been changed on the web). */
         const val DJ_SETTINGS_FRESH_MS = 5 * 60_000L
         private val REF_HZ = floatArrayOf(60f, 230f, 910f, 3600f, 14000f)

@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
             private var n = 0
             override fun onDraw() {
                 if (++n <= 3) Boot.mark("frame $n drawn")
-                if (n == 1) window.decorView.post { startLibrary() }   // loading the saved library competes with the first frame for the CPU: it starts once that is on screen
+                if (n == 1) window.decorView.post { startLibrary(); app.player.firstScreenUp() }   // loading the saved library competes with the first frame for the CPU: it starts once that is on screen
                 if (n >= 3) window.decorView.post { window.decorView.viewTreeObserver.removeOnDrawListener(this) }
             }
         })

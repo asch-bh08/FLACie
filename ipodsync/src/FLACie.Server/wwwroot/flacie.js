@@ -4437,7 +4437,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // a short pick (4f0): under its own songs a line of 44 px and as many that go with it as fill the column; where that has no room for one, its own rows share it
     const fill = (high, own) => {
       const head = 44 + (more ? parseFloat(getComputedStyle(more.closest(".htri-sel")).rowGap) || 0 : 0), n = more ? Math.min(more.children.length, Math.floor((high - head) / 54) - own) : 0; if (n < 1) return 0;
-      const r = Math.min(68, Math.floor((high - head) / (own + n) * 100) / 100);
+      // (one or two rows may be taller: at 68 px two of them ended up to 26 px above the line where a third did not fit, 24 Dec)
+      const r = Math.min([68, 96, 82][own + n] ?? 68, Math.floor((high - head) / (own + n) * 100) / 100);
       more.style.setProperty("--row", r + "px"); [...more.children].forEach((x, i) => x.toggleAttribute("data-over", i >= n));
       t.setAttribute("data-rest", ""); return r;
     };

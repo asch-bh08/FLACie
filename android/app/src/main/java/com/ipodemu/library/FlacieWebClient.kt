@@ -128,6 +128,13 @@ class FlacieWebClient(private val prefs: Prefs) {
     /** FLACie Web answers at all (its /healthz; a refusal is still an answer): for Home's "Can't reach FLACie. Still trying…". */
     fun reachable(): Boolean = try { once("/healthz", "GET", null); true } catch (_: WebRetry.Refused) { true } catch (_: WebRetry.HttpStatus) { true } catch (_: Exception) { false }
 
+    /** The line to FLACie Web works right now: any answer within [ms]. The connection is one the phone kept open, when there is one: without an answer it is
+     *  closed, with one it is kept (read to its end) for whoever asks next (live radio, LiveReconnect.askLine). */
+    fun answersWithin(ms: Int): Boolean = try {
+        val c = open("/healthz", "GET"); c.connectTimeout = ms; c.readTimeout = ms
+        try { (if (c.responseCode < 400) c.inputStream else c.errorStream)?.use { it.readBytes() }; true } finally { c.disconnect() }
+    } catch (_: Exception) { false }
+
     private fun send(path: String, method: String, body: String? = null): String =
         if (method == "GET" && body == null) WebRetry.run { once(path, method, null) } else once(path, method, body)
 

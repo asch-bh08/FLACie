@@ -1774,7 +1774,9 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 val lt = if (com.ipodemu.library.LiveRadio.isLive(t)) t.copy(path = "radio-on-air:" + t.artist + "|" + t.title) else t
                 // there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row
                 val unplaced = lt !== t && app.player.onAir?.songAt == null && app.lyrics.cached(lt) != null   // on air, and nobody knows since when
-                if (!unplaced && !app.lyrics.timeless(lt)) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
+                // decided as the menu opens: the words arriving took the row away, and every row under it moved up under the finger (24 Dec, 3f7)
+                val timed = remember(lt.path) { !unplaced && !app.lyrics.timeless(lt) }
+                if (timed) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
                     app.lyrics.nudge(t).takeIf { it != 0L }?.let { com.ipodemu.library.LyricsTiming.describe(it) }, true, close { app.lyrics.timingFor = t.path; onOpen("lyrics") }))
                 // (Info and Lyrics are their own buttons under the cover, so they are not repeated here: owner, 7 Nov, "…";
                 // only on a screen too short for that row, where More is all that is left of it, are they listed here, first)

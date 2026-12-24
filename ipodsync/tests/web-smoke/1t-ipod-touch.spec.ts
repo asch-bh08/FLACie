@@ -97,7 +97,7 @@ test.describe('touch iPod systems', () => {
     expect(await homeApps(page)).toEqual(first);
     // a swipe to the right inside an app goes back
     await swipe(page, 'left');
-    await page.locator('.ios-grid .ios-app[data-app="settings"]').click();
+    await page.locator('.ios-home .ios-app[data-app="settings"]').click();
     await expect(page.getByTestId('ios-settings')).toBeVisible();
     await swipe(page, 'right');
     await expect.poll(() => app(page)).toBe('home');
@@ -192,7 +192,7 @@ test.describe('touch iPod systems', () => {
       await expect(page.getByTestId('ios')).toHaveAttribute('data-os', 'classic');
       await expect(page.getByTestId('ios')).toHaveClass(new RegExp('m-' + model + '\\b'));
       // home: the apps on the page, four in the dock (with their names); the status bar over the wallpaper is black with white letters
-      await expect(page.locator('.ios-grid .ios-app[data-app="music"]')).toHaveCount(1);
+      await expect(page.locator('.ios-home .ios-app[data-app="music"]'), 'Music stands in the dock, once').toHaveCount(1); await expect(page.locator('.ios-home .ios-dots i')).toHaveCount(1);
       await expect(page.locator('.ios-dock .ios-app')).toHaveCount(4);
       await expect(page.locator('.ios-dock .ios-label').first()).toBeVisible();
       expect(lum(await timeInk(page))).toBeGreaterThan(200);
@@ -206,7 +206,7 @@ test.describe('touch iPod systems', () => {
       await expect.poll(() => app(page)).toBe('photos'); await expect(page.getByTestId('ios-stub')).toContainText('No Photos');
       await page.getByTestId('ipod-home-button').click(); await expect.poll(() => app(page)).toBe('home');
       // Music: the tab bar of the generation
-      await page.locator('.ios-grid .ios-app[data-app="music"]').click();
+      await page.locator('.ios-dock .ios-app[data-app="music"]').click();
       await expect.poll(() => app(page)).toBe('music');
       await expect(page.locator('[data-tab]')).toHaveText(spec.tabs);
       if (spec.tabs.includes('Videos')) {
@@ -252,7 +252,7 @@ test.describe('touch iPod systems', () => {
       await page.getByTestId('ios-now').click(); await expect.poll(() => app(page)).toBe('now');
       await page.getByTestId('ipod-home-button').click(); await expect.poll(() => app(page)).toBe('home');
       // settings and the stopwatch keep working
-      await page.locator('.ios-grid .ios-app[data-app="settings"]').click();
+      await page.locator('.ios-home .ios-app[data-app="settings"]').click();
       const row = page.getByTestId('ios-setting').first(); const before = await row.locator('.ios-v').textContent();
       await row.click(); await expect(row.locator('.ios-v')).not.toHaveText(before!);
       await page.getByTestId('ios-back').click();

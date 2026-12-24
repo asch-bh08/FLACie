@@ -81,8 +81,8 @@ test('a menu closed while it still opens turns back from where it is', async ({ 
   // (the way back takes less than a tenth of a second, which a busy PC draws no frame of: it is stopped the moment it is there and read at three points)
   await page.evaluate(() => { const w = window as any; w.__before = 0; w.__after = [];
     new MutationObserver((_, o) => { const g = document.querySelector('.song-sheet.m-ghost'); if (!g) return; o.disconnect();
-      const a = g.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap'); w.__rate = a?.playbackRate ?? 0; if (!a) return;
-      const at = Number(a.currentTime); a.pause(); for (const part of [1, .5, 0]) { a.currentTime = at * part; const s = getComputedStyle(g).scale; w.__after.push(s === 'none' ? 1 : parseFloat(s)); }
+      const a = g.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap'); w.__way = a?.effect?.getTiming().direction ?? 'none'; if (!a) return;
+      const at = Number(a.currentTime), end = Number(a.effect!.getComputedTiming().endTime); a.pause(); for (const part of [0, .5, 1]) { a.currentTime = at + (end - at) * part; const s = getComputedStyle(g).scale; w.__after.push(s === 'none' ? 1 : parseFloat(s)); }
       a.currentTime = at; a.play(); }).observe(document.body, { childList: true, subtree: true });
     new MutationObserver((_, o) => { const m = document.querySelector('.song-sheet:not(.m-ghost)'); if (!m) return; o.disconnect();
       let sent = false; const t0 = performance.now(), size = (e: Element) => { const s = getComputedStyle(e).scale; return s === 'none' ? 1 : parseFloat(s); };
@@ -93,8 +93,8 @@ test('a menu closed while it still opens turns back from where it is', async ({ 
       step(); }).observe(document.body, { childList: true, subtree: true }); });
   await page.locator('.tracks button[aria-label^="More for"]').first().click();
   await page.waitForFunction(() => (window as any).__done);
-  const { before, after, rate } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[], rate: (window as any).__rate as number }));
-  expect(before, 'it was still growing').toBeLessThan(.999); expect(rate, 'it runs back').toBeLessThan(0); expect(after.length).toBe(3);
+  const { before, after, way } = await page.evaluate(() => ({ before: (window as any).__before as number, after: (window as any).__after as number[], way: (window as any).__way as string }));
+  expect(before, 'it was still growing').toBeLessThan(.999); expect(way, 'it runs back').toBe('reverse'); expect(after.length).toBe(3);
   expect(Math.max(...after), 'never bigger than it had got').toBeLessThan(before + .06);
   expect(after.at(-1)!, 'and small again at the end').toBeLessThan(after[0]);
   await expect(page.locator('.song-sheet')).toHaveCount(0);

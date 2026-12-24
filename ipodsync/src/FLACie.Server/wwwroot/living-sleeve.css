@@ -1667,7 +1667,7 @@ body.np-open .dj-bar { display: none; }
 /* The song menu (4d7, picked 23 Dec, C): panels, each its own card. On a PC they stand side by side, the menu itself on the right where its button is; on a
    phone's width it is one sheet that shows the last one opened, with a way back */
 .menu.nps.song-sheet { width: auto; max-width: none; padding: 0; gap: 8px; flex-direction: row-reverse; align-items: flex-start; overflow: visible; background: none !important; box-shadow: none !important; }
-.menu.nps.song-sheet.m-up { align-items: flex-end; }
+.menu.nps.song-sheet[data-up] { align-items: flex-end; }
 .sm-p { box-sizing: border-box; flex: none; display: flex; flex-direction: column; width: min(310px, 100vw - 24px); max-height: var(--sm-h, 82vh); padding: 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 22px;
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent); }
 .sm-p:not(.sm-root) { animation: sm-in .18s cubic-bezier(.2, .8, .2, 1); }

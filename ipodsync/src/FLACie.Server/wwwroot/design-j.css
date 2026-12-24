@@ -145,7 +145,7 @@ main.content > :nth-child(3) { animation: j-in var(--m-page) var(--m-ease) .08s 
 .car { overflow-y: auto; }
 @media (max-height: 700px) {
     .car { gap: 10px 14px; padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-    .car-title { font-size: clamp(18px, min(4.2vw, 5vh), 30px); } .car-artist { font-size: 16px; }
+    .car-title { font-size: clamp(18px, min(4.2vw, 5vh), 30px); } .car-artist { font-size: var(--k-type-body); }
     .car-song { gap: 12px; } .car-song .car-cover { width: 64px; height: 64px; border-radius: 12px; }
     .car-btn { height: 72px; } .car-btn.small { height: 60px; } .car-extras { gap: 6px; }
     .car-viz, .car-viz-wrap { min-height: 60px; }

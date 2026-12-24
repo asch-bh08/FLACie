@@ -289,7 +289,9 @@ window.flacie = (() => {
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
   // [livePos]: the second the last connection that gave sound had reached; [liveCame], [liveCameAt]: how much sound has come, and when more last did
   let livePos = 0, liveOf = "", liveCame = 0, liveCameAt = 0, liveJoined = false;
-  const LIVE_DEAD = 3000;
+  // Chrome hands on whole blocks of 32 kB, so new sound shows every 2.05 s at 128 kbps, and never later than that before it runs dry: 2.3 s without any is a
+  // dead line. It was 3 s, of which the last 0.7 to 0.9 were heard as silence (24 Dec, 2c9)
+  const LIVE_DEAD = 2300;
   const liveComing = () => {
     if (!isLive(audio.src)) return;
     const b = audio.buffered, end = b.length ? b.end(b.length - 1) : 0;
@@ -1269,7 +1271,7 @@ window.flacie = (() => {
   // the iPod screens' long text (as on a real iPod): a line too long (the title bar, the highlighted row, Now Playing) for the screen scrolls inside itself, pausing at both ends (ipod.css: .mq, from how far,
   // --mq, and how long, --mqt; still, with an ellipsis, when motion is reduced). A line is measured again only when its text changes, the highlighted row
   // moves, or the screen's size changes, so the clock and the progress bar ticking never restart it
-  const MQ = ".lcd-hdr b, .lcd-pane b, .lcd-pane span, .lcd-pane small, .ios-nav b, .lcd-list li.sel .lcd-label, .lnp-meta b, .lnp-meta span, .cf-cap b, .cf-cap span, .ios-np-meta b, .ios-np-meta span, .ios-np-meta small, .ios-mini-t b";
+  const MQ = ".lcd-hdr b, .lcd-pane b, .lcd-pane span, .lcd-pane small, .ios-nav b, .lcd-list li.sel .lcd-label, .lnp-meta b, .lnp-meta span, .cf-cap b, .cf-cap span, .ios-np-meta b, .ios-np-meta span, .ios-np-meta small, .ios-mini-t b, .strip-song b, .strip-song span, .tnp-top b, .tnp-top span, .tnp-foot > b, .tnp-foot > span, .tnp-foot > small";
   const marquee = (root, sel = MQ) => {
     // (a line that scrolls is marked data-mq, an attribute the page never writes: a class would be wiped whenever the screen is drawn again, every second on
     // the touch iPods, and the scroll started over each time, a shake and half a second of movement. A line whose text and width are as they were keeps scrolling)
@@ -4130,7 +4132,7 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     const panels = m.classList.contains("song-sheet"), root = panels && m.querySelector(".sm-root"); if (panels) m.style.setProperty("--sm-h", (vh - 2 * pad) + "px");
     const w = m.offsetWidth, full = root ? root.offsetHeight : m.offsetHeight, was = m._at;
     const below = vh - b.bottom - pad - 6, above = b.top - pad - 6, down = panels && m.dataset.down ? m.dataset.down === "1" : below >= full || below >= above;
-    if (panels) { m.dataset.down = down ? "1" : "0"; m.classList.toggle("m-up", !down); }   // (a taller panel beside it never makes the menu change sides)
+    if (panels) { m.dataset.down = down ? "1" : "0"; m.toggleAttribute("data-up", !down); }   // (a taller panel beside it never makes the menu change sides)
     const h = Math.min(full, vh - 2 * pad, root ? full : Math.max(down ? below : above, 320));
     m.style.maxHeight = h + "px";
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);

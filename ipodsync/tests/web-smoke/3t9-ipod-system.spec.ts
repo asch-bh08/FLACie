@@ -95,3 +95,26 @@ for (const model of ['ipod4', 'video5', 'classic6', 'nano4']) {
     if (await page.locator('.lcd-scroll').count()) await expect(ly.locator('p').first()).not.toHaveText(first!);
   });
 }
+
+// What fresh eyes found (24 Dec): MENU held on a black-and-white one is its backlight, as theirs was; the row the wheel stands on is said to a screen reader;
+// the model can be picked with the keyboard alone, and a closed panel takes no focus.
+test('held MENU is the backlight on a black-and-white iPod, the chosen row is said, the panel works by keyboard', async ({ page }) => {
+  await open(page, 'ipod4'); const lcd = page.getByTestId('ipod-lcd'), said = page.locator('[data-testid=ipod-keys] > .ipod-sr');
+  const hold = async () => { const b = (await page.getByTestId('ipod-menu').boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up(); };
+  await openRow(page, 'Extras'); const lit = !/unlit/.test((await lcd.getAttribute('class'))!);
+  await hold(); await (lit ? expect(lcd).toHaveClass(/unlit/) : expect(lcd).not.toHaveClass(/unlit/)); await expect(page.getByTestId('ipod-title')).toHaveText('Extras');
+  await hold(); await (lit ? expect(lcd).not.toHaveClass(/unlit/) : expect(lcd).toHaveClass(/unlit/));
+  await page.getByTestId('ipod-keys').focus(); await expect(said).toHaveText('Clock'); await page.keyboard.press('ArrowDown'); await expect(said).toHaveText(/^Sleep Timer/);
+  await expect(page.locator('[data-testid=ipod-row][aria-selected=true]')).toHaveText('Sleep Timer');
+  const panel = page.getByTestId('ipod-panel'), gear = page.getByTestId('ipod-gear');
+  if (await panel.evaluate((e) => e.classList.contains('open'))) await gear.click();
+  await expect(panel).toHaveJSProperty('inert', true); await gear.focus(); await page.keyboard.press('Enter'); await expect(panel).toHaveJSProperty('inert', false);
+  await panel.locator('[data-model=ipod3]').focus(); await page.keyboard.press('Enter'); await expect(page.getByTestId('ipod')).toHaveAttribute('data-model', 'ipod3');
+});
+
+test('a long name on the tall nanos scrolls, as on the others', async ({ page }) => {
+  await open(page, 'nano4'); await openRow(page, 'Music', 'Songs'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  const name = page.getByTestId('ipod-np-title'); await expect(name).toBeVisible({ timeout: 20_000 }); await page.keyboard.press('Space');
+  await name.evaluate((e) => { e.textContent = 'A Remarkably Long Song Title That Never Fits On An iPod Screen'; });
+  await expect(name).toHaveAttribute('data-mq', /.*/, { timeout: 5_000 });
+});

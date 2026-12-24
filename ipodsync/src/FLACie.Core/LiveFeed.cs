@@ -14,8 +14,9 @@ public static class LiveFeed
     public static readonly TimeSpan Silence = TimeSpan.FromSeconds(2.6);
 
     /// <summary>A station hands over its last ten seconds or so. Away for longer than this, the place it stopped at is not in them any more: it is looked for only
-    /// briefly, not for the second and a half a first listener waits, all of it silence as the bank of sound ran out long before (24 Dec, 2c9).</summary>
-    public static readonly TimeSpan Beyond = TimeSpan.FromSeconds(15);
+    /// briefly, not for the second and a half a first listener waits, all of it silence as the bank of sound ran out long before (24 Dec, 2c9). A browser has 8 to 10 s
+    /// in hand (it plays whole blocks of 32 kB only), so from 9 s on; it was 15, and a station away for ten came back a second and a half late.</summary>
+    public static readonly TimeSpan Beyond = TimeSpan.FromSeconds(9);
 
     /// <summary>Takes [first] into [tape] until [ct] ends it or the station can't be had again for a minute. [again] asks the station once more.</summary>
     public static async Task RunAsync(LiveTape tape, IcyStream.Opened first, Func<CancellationToken, Task<IcyStream.Opened?>> again, Action<string, string> onTitle, Action<string>? log, CancellationToken ct,

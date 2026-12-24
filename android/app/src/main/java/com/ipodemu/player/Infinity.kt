@@ -112,6 +112,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                  centre: InfinityItem? = null,
                  /** the middle is playing: a tap pauses it */
                  playing: Boolean = false,
+                 /** the cover says what a tap does; not where Play is a button under it (4i0) */
+                 sign: Boolean = true,
                  /** the person picked one: a tap, a slide, a Spin or a tab switch (not where it starts) */
                  onPick: (InfinityItem) -> Unit = {},
                  /** the name, buttons and songs under it; [spins]: there is more than one cover, so two taps on the big one spin it */
@@ -267,7 +269,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         thumb = true, corner = (d * .2f).dp)
                 }
                 // the chosen one, big in the middle, a rounded square; one tap plays it, two spin (its name is under it, never cut on the cover)
-                BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
+                BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp), sign = sign,
                     onSpin = if (n > 1) ({ spin() }) else null, stops = { stopped[0].also { stopped[0] = false } })
             }
             below(cur, n > 1)
@@ -293,7 +295,7 @@ internal fun Modifier.coverTaps(tapName: String, twiceName: String, onFirst: () 
 
 /** The big cover under the half circle: one tap plays it, or pauses it; two spin the half circle ([onSpin]). [stops]: this touch stopped a spin, so it is no tap. */
 @Composable
-internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier, onSpin: (() -> Unit)? = null, stops: () -> Boolean = { false }) {
+internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier, sign: Boolean = true, onSpin: (() -> Unit)? = null, stops: () -> Boolean = { false }) {
     val app = LocalApp.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val round = (side * .15f).dp
@@ -305,7 +307,7 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
             onTap = { if (!stops()) item.play() }, onTwice = onSpin?.let { spin -> { app.prefs.spinKnown = true; spin() } }), contentAlignment = Alignment.BottomEnd) {
         ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
         // quiet, in the cover's corner: the picture stays the thing you see
-        Box(Modifier.padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x8C000000)), contentAlignment = Alignment.Center) {
+        if (sign) Box(Modifier.padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x8C000000)), contentAlignment = Alignment.Center) {
             GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(14.dp), tint = Color.White)
         }
     }

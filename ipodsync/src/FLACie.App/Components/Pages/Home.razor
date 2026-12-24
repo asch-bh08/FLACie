@@ -81,7 +81,7 @@ else
                                 data-warm="@p.Warm" aria-label="@(p.Kind + ": " + p.Title + (p.Sub.Length > 0 ? ", " + p.Sub : ""))">
                             <Cover ArtKey="@p.ArtKey" Class="square" />
                             <span class="htri-tile-title">@p.Title</span>
-                            <span class="htri-tile-line"><span class="htri-tile-kind">@p.Kind</span>@if (p.Sub.Length > 0) { <span class="htri-tile-sub"> · @p.Sub</span> }</span>
+                            <span class="htri-tile-line"><span class="htri-tile-kind">@p.Kind@(p.Sub.Length > 0 ? " · " : "")</span>@if (p.Sub.Length > 0) { <span class="htri-tile-sub">@p.Sub</span> }</span>
                         </button>
                     }
                 </div>

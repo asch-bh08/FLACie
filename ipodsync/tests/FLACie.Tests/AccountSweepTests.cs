@@ -38,9 +38,11 @@ public class AccountSweepProfileTests
         await s.LoadAsync(jf);
         return (s, jf, net);
     }
+    // (a stamp of its own for each save, as on a real phone: with everything done inside one millisecond the second save looked like the first, and the test failed)
+    static long stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 1000;
     static void Phone(Jellyfin net, Action<JsonObject> change)
     {
-        var o = JsonNode.Parse(net.Stored)!.AsObject(); o["updated"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 1000; change(o); net.Stored = o.ToJsonString();
+        var o = JsonNode.Parse(net.Stored)!.AsObject(); o["updated"] = Interlocked.Increment(ref stamp); change(o); net.Stored = o.ToJsonString();
     }
 
     [Fact]

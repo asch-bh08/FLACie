@@ -54,3 +54,8 @@ test('the real files give numbers, and missing files give nothing', () => {
   const r = readProgress(); assert.ok(r.versions.some((v) => v.app === 'web' && v.rows.length)); assert.ok(r.versions.some((v) => v.app === 'phone' && v.rows.length));
   assert.ok(r.versions.flatMap((v) => v.rows).every((x) => x.on && x.what && (x.before || x.after))); assert.deepEqual(readProgress('C:/not/there'), { versions: [], tools: [] }); assert.deepEqual(toolsFrom(''), []);
 });
+
+test('how big a jump is, in words; nothing is claimed where there is no clear difference (4i2)', async () => {
+  const { jump } = await import('../bench-read.mjs'); const of = (b, a, k = 'open') => jump(b, a, verdict(b, a, k), k);
+  for (const [b, a, want] of [['1.50 s (1.47 to 1.67)', '1.41 s (1.37 to 1.45)', '6% quicker'], ['107 ms', '5 ms (it was 296 on 22 Dec)', '21x faster'], ['4.8 MB', '0.2 MB', '24x less'], ['about 380', 'about 90', '4.2x less'], ['200, all the time', "0 (200 only in a song's first 10 seconds)", 'Gone'], ['143 ms', '193 ms: slower', '35% slower'], ['300 to 400 ms', '350 ms', null], [null, '5 ms', null]]) assert.equal(of(b, a), want, `${b} => ${a}`);
+});

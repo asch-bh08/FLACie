@@ -87,7 +87,9 @@ try {
   // every other player with its song, its Play pressed twice, then every iPod: the pictures are for looking at, before and after
   for (const [k, scene] of ['car', 'hifi', 'boombox', 'minidisc', 'discman'].entries()) {
     const from = Date.now(); await js(`localStorage.setItem('flacie.ipod', JSON.stringify({ model: 'classic6', look: 0, scene: ${k + 1}, panel: false })); location.reload()`).catch(() => { }); await sleep(1500);
-    check(`${scene}: opens`, await until(`document.querySelector('[data-testid=retro][data-scene=${scene}] [data-ctl=play]')`, 90_000), `${Date.now() - from} ms with the page's own start`); await sleep(2500);
+    check(`${scene}: opens`, await until(`document.querySelector('[data-testid=retro][data-scene=${scene}] [data-ctl=play]')`, 90_000), `${Date.now() - from} ms with the page's own start`);
+    // drawn, not only there: the emulator has no graphics card, and a picture 2.5 s later still showed the scene before (24 Dec). Twelve frames come only after the first was drawn
+    await js(`await new Promise((ok) => { let n = 0; const f = () => ++n > 12 ? ok() : requestAnimationFrame(f); f(); })`); console.log(`MEASURE ${scene}: drawn ${Date.now() - from} ms after the page's own start`); await sleep(2500);
     const cut = await js(`const u = ${q('retro-unit')}, b = u.getBoundingClientRect(); return b.width > 100 && document.documentElement.scrollWidth <= innerWidth + 1 ? '' : [b.left, b.right, innerWidth, document.documentElement.scrollWidth].join()`); check(`${scene}: nothing beside the screen`, cut === '', cut); S(`look-${scene}`);
     const on = async () => JSON.parse(await app('state')).pl, was = await on(), press1 = () => js(`document.querySelector('[data-testid=retro] [data-ctl=play]').click()`), turned = async (to) => { for (let i = 0; i < 30; i++) { if (!!await on() === to) return true; await sleep(200); } return false; };
     await press1(); const a = await turned(!was); await press1(); check(`${scene}: Play stops and starts the app's song`, a && await turned(!!was), `it was ${was ? 'playing' : 'paused'}`);

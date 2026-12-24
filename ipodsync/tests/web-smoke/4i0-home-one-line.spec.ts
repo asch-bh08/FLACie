@@ -18,9 +18,10 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page); await page.goto('/'); await setupDone(page);
   await expect(page.locator('.htri-acts.under .primary')).toBeVisible({ timeout: 20_000 });
+  await page.mouse.move(2, 2);   // (a tile under the resting mouse leans, and its words were measured leaning)
   const bad: string[] = [];
   for (let deal = 0; deal < 3; deal++) {
-    if (deal) { await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-grid-head button').click(); }
+    if (deal) { await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-grid-head button').click(); await page.mouse.move(2, 2); }
     for (const [w, h] of [[2560, 1440], [1920, 1080], [1680, 1050], [1440, 900], [1366, 768], [1280, 800], [1280, 720], [1024, 768], [820, 1180]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
       let a = await ends(page); for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); const b = await ends(page), same = JSON.stringify(a) === JSON.stringify(b); a = b; if (same) break; }

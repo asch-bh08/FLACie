@@ -40,11 +40,14 @@ type Samples = Record<string, [number, string | null][]>;
 // reads each probe every frame for ms. A probe is a CSS selector (its first match's transform, opacity, scale, rotate, translate and clip-path) or
 // "vt:<name>" (the running view-transition animations of that name and the new picture's transform) or "all:<selector>" (every match, joined)
 // (press: the time counts from the press itself. on a slow machine the click can come later than the whole window, 23 Dec)
-async function startSampling(page: Page, probes: Record<string, string>, ms = 1400, press = false) {
+// (a selector as press: from the mouse coming over it, for the same reason, 24 Dec)
+async function startSampling(page: Page, probes: Record<string, string>, ms = 1400, press: boolean | string = false) {
   await page.evaluate(({ probes, ms, press }) => {
     const out: Record<string, [number, string | null][]> = {}; for (const k in probes) out[k] = [];
     let t0 = performance.now(), end = press ? t0 + 15_000 : t0 + ms;
-    if (press) document.addEventListener('pointerdown', () => { t0 = performance.now(); end = t0 + ms; }, { capture: true, once: true });
+    const from = () => { t0 = performance.now(); end = t0 + ms; };
+    if (typeof press === 'string') document.querySelector(press)!.addEventListener('pointerenter', from, { once: true });
+    else if (press) document.addEventListener('pointerdown', from, { capture: true, once: true });
     const one = (el: Element) => { const cs = getComputedStyle(el); return [cs.transform, cs.opacity, cs.scale, cs.rotate, cs.translate, cs.clipPath].join(' ; '); };
     const read = (sel: string): string | null => {
       if (sel.startsWith('vt:')) {
@@ -265,12 +268,12 @@ test('11B hovering over songs and buttons: the song steps forward, buttons sprin
   await page.goto('/songs'); await expect(page.locator('main .track .cover').first()).toBeVisible({ timeout: 15_000 }); await page.waitForTimeout(2000);
   await page.mouse.move(5, 5); await page.waitForTimeout(300);
   await page.evaluate(() => { const t = document.querySelectorAll('main.content .track'); t[1]?.setAttribute('data-3b1', ''); t[2]?.setAttribute('data-3b1-other', ''); document.querySelector('main.content button, main.content a.chip')?.setAttribute('data-3b1-btn', ''); });
-  await startSampling(page, { cover: '[data-3b1] .cover', text: '[data-3b1] .track-text', other: '[data-3b1-other]', btn: '[data-3b1] > .icon-btn' }, 800);
+  await startSampling(page, { cover: '[data-3b1] .cover', text: '[data-3b1] .track-text', other: '[data-3b1-other]', btn: '[data-3b1] > .icon-btn' }, 800, '[data-3b1]');
   const row = (await page.locator('[data-3b1]').boundingBox())!;
   await page.mouse.move(row.x + row.width * .4, row.y + row.height / 2, { steps: 4 });
   await shots(page, '11-song-hover', [120, 450]);
   const s = await finish(page);
-  await startSampling(page, { btn: '[data-3b1-btn]' }, 700);
+  await startSampling(page, { btn: '[data-3b1-btn]' }, 700, '[data-3b1-btn]');
   const bb = (await page.locator('[data-3b1-btn]').boundingBox())!;
   await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 3 });
   await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/11-button-hover.png` });

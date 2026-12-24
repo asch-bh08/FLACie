@@ -4536,8 +4536,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const soon = () => { if (!timer) timer = setTimeout(scan, 300); };
   const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
-  // a row's covers only shrink once it is moved sideways: until then, and back at its start, it carries none of that (24 Dec: more than half the work of
-  // scrolling Home on a phone was for rows nobody had touched). The scroll event comes before the frame is drawn, so the first pixel moves as it did
+  // a row's covers only shrink once it is moved sideways: until then, and back at its start, it carries none of that (24 Dec: work at every
+  // frame of scrolling Home, for rows nobody had touched). The scroll event comes before the frame is drawn, so the first pixel moves as it did
   document.addEventListener("scroll", e => {
     const r = e.target; if (!r.classList?.contains("row-scroll")) return;
     const moved = r.scrollLeft !== 0; if (moved === r.hasAttribute("data-moved")) return;

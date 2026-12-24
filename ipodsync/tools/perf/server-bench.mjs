@@ -1,6 +1,6 @@
 // What the server itself costs with a big library, no browser (3s4, 3y8): the first sync, a restart, its memory, and how fast its pages and the
 // phone's questions are answered. Linux; the local mock server only.
-//   node server-bench.mjs --dir <publish dir> [--items 30000] [--out x.json] [--quick]
+//   node server-bench.mjs --dir <publish dir> [--items 30000] [--out x.json] [--quick] [--only regex]
 // --quick: without the long waits (memory a minute later, a restart, idling), for a first look at the pages and the first sync; about a minute.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const QUICK = process.argv.includes('--quick'), DIR = arg('dir'), ITEMS = Number(arg('items', 30000)), OUT = arg('out'), MP = 8396, WP = 5490, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`;
+const ONLY = new RegExp(arg('only', '.'), 'i'), QUICK = process.argv.includes('--quick'), DIR = arg('dir'), ITEMS = Number(arg('items', 30000)), OUT = arg('out'), MP = 8396, WP = 5490, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), got = {};
 const put = (k, v) => { got[k] = Math.round(v * 10) / 10; console.log(`${k}: ${got[k]}`); };
 const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
@@ -31,12 +31,12 @@ try {
   const t0 = Date.now(), c0 = cpu(web.pid); await signIn(); await whole();
   put('first sync, whole library in (ms)', Date.now() - t0); await sleep(QUICK ? 4000 : 12000); put('first sync, processor (s)', cpu(web.pid) - c0); put('memory at its highest, first sync (MB)', mem(web.pid, 'VmHWM')); put('memory after it (MB)', mem(web.pid));
   const api = { Authorization: 'MediaBrowser Token="mock-token"', 'X-Emby-Token': 'mock-token' };
-  const things = { Home: ['/'], Songs: ['/songs'], Albums: ['/albums'], Artists: ['/artists'], Library: ['/library'], Radio: ['/radio'], Playlists: ['/playlists'], Search: ['/search?q=song%205'], Settings: ['/settings'],
+  const things = { Home: ['/'], Songs: ['/songs'], Albums: ['/albums'], Artists: ['/artists'], Library: ['/library'], Radio: ['/radio'], Playlists: ['/playlists'], Search: ['/search?q=song%205'], 'Search, other words each time': [(i) => `/search?q=${['song', 'artist', 'album'][i % 3]}%20${37 + i * 41}`], 'Search, nothing found, other words each time': [(i) => `/search?q=zzqq${String.fromCharCode(97 + i)}w`], Settings: ['/settings'],
     'api/playlists/rev': ['/api/playlists/rev', { headers: api }], 'api/made': ['/api/made', { headers: api }], 'api/recommend/next': ['/api/recommend/next', { headers: api }], 'api/recommend/home': ['/api/recommend/home', { headers: api }], 'api/audiofacts': ['/api/audiofacts', { headers: api }],
     'api/library/fixes': ['/api/library/fixes', { headers: api }], 'api/stations': ['/api/stations', { headers: api }], 'api/people': ['/api/people', { headers: api }], 'api/downloads': ['/api/downloads', { headers: api }] };
-  for (const [name, [u, o]] of Object.entries(things)) {
+  for (const [name, [u, o]] of Object.entries(things).filter(([n]) => ONLY.test(n))) {
     const t = []; let code = 0, size = 0;
-    for (let i = 0; i < 13; i++) { const a = performance.now(); const r = await ask(u, o); size = (await r.arrayBuffer()).byteLength; code = r.status; t.push(performance.now() - a); }
+    for (let i = 0; i < 13; i++) { const a = performance.now(); const r = await ask(typeof u === 'function' ? u(i) : u, o); size = (await r.arrayBuffer()).byteLength; code = r.status; t.push(performance.now() - a); }
     put(`${name}, first (ms)`, t[0]); put(`${name} (ms) [${code}, ${Math.round(size / 1024)} KB]`, median(t.slice(1)));
   }
   await sleep(4000); put("memory after the pages (MB)", mem(web.pid));

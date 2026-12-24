@@ -60,6 +60,8 @@
         loaded = Seed; stations = null; st = null; savedIds.Clear();
         // made before: at once, with no "Making the station…" (owner, 13 Dec: "…")
         if (AppHost.Radio?.Peek(Uri.UnescapeDataString(Seed)) is { Count: > 0 } kept) { stations = kept; st = kept[0]; return; }
+        // the page as the server draws it does not wait for it to be made (lists are asked for online, up to 40 seconds): the live one asks (4i2, 24 Dec)
+        if (!RendererInfo.IsInteractive) return;
         var seed = Seed;
         var made = AppHost.Radio is { } r ? await r.Themed(Session, Lib, Uri.UnescapeDataString(seed), CancellationToken.None) : [];
         if (seed != loaded) return;   // (another station was opened while this one was made: its answer came too late, 3v2)

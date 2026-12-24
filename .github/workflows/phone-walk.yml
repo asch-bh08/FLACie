@@ -122,7 +122,7 @@ jobs:
         run: |
           A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0
           # two builds on one emulator: the newest beta beside this branch (3f7)
-          if [ "${W[0]}" = motion-frames-android.mjs ]; then mkdir -p /tmp/two; curl -sfL -o /tmp/two/beta.apk "$(curl -sf -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=5" | grep -oE 'https://[^"]+\.apk' | head -1)"; cp /tmp/apk/*.apk /tmp/two/new.apk; ls -l /tmp/two; export MF_APKS=/tmp/two/beta.apk,/tmp/two/new.apk; fi
+          if [[ "${W[0]}" =~ ^(motion-frames|cold-start)-android ]]; then mkdir -p /tmp/two; curl -sfL -o /tmp/two/beta.apk "$(curl -sf -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=5" | grep -oE 'https://[^"]+\.apk' | head -1)"; cp /tmp/apk/*.apk /tmp/two/new.apk; ls -l /tmp/two; export MF_APKS=/tmp/two/beta.apk,/tmp/two/new.apk; fi
            # (this shell stops at the first error: a failed walk said nothing)
           timeout -k 20 1800 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1 || code=$?
           cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300   # (first: an emulator that no longer answers held the next line for ever, and what the walk said was lost)

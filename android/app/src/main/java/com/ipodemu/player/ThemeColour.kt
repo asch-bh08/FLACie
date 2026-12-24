@@ -114,7 +114,8 @@ internal fun rememberCoverRead(key: String?): CoverRead {
     LaunchedEffect(key) {
         if (key == null || read.cols != null || read.missed) return@LaunchedEffect
         for (i in 0..RETRIES) {
-            val b = app.art.load(key, thumb = true)
+            // a song or album found online has its cover's address for a key: the picture on its page, which the library's covers know nothing of
+            val b = (if (key.startsWith("http")) RemoteArt.load(app, key) else null) ?: app.art.load(key, thumb = true)
             if (b != null) { read = known(withContext(Dispatchers.Default) { coverReading(key, b) }.first); break }
             read = CoverRead(null, missed = true)
             delay(minOf(20_000L, 600L shl i))

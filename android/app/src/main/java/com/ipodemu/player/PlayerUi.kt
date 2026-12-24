@@ -2615,6 +2615,7 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
     val app = LocalApp.current
     val sc = LocalScheme.current
     val s = d.song
+    BackdropArt(nav, s.artUrl)
     val libRev = rememberLibRev(app.library)
     val owned = remember(libRev) { app.library.songs().firstOrNull { it.matchKey == com.ipodemu.library.matchKey(s.title, s.artist) } }
     val status = remember(libRev) { app.library.downloads[app.library.songKey(s.artist, s.title)] }
@@ -2664,6 +2665,7 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
     val app = LocalApp.current
     val sc = LocalScheme.current
     val a = d.album
+    BackdropArt(nav, a.artUrl)
     val libRev = rememberLibRev(app.library)
     val status = remember(libRev) { app.library.downloads[app.library.albumKey(a)] }
     var tracks by remember(a.id) { mutableStateOf<List<WebCatalog.Song>?>(null) }

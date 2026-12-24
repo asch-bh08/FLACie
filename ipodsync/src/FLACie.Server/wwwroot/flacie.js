@@ -4363,6 +4363,26 @@ flacie.djBtn = (() => {
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
+    // the round Play of a row scrolls past it (4j1, 24 Dec): the nearer one is, the further aside the button stands, and all the way out of its column before the two
+    // are level; it follows from the places alone, so they lie clear of each other at every scroll place. The phone's DjSpot.aside is the same
+    let due = 0;
+    const aside = () => {
+      due = 0; let by = 0; const left = root.classList.contains("djb-left"), S = 48, G = 8;
+      if (!el.classList.contains("open") && el.offsetParent !== undefined && el.offsetWidth) {
+        const x = left ? el.offsetLeft : el.offsetLeft + el.offsetWidth - S, y = el.offsetTop + el.offsetHeight - S;
+        for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play")) {
+          const r = p.getBoundingClientRect(); if (!r.width || r.right + G <= x || r.left - G >= x + S) continue;
+          const near = Math.min(1, Math.max(0, (G + S - Math.max(r.top - y - S, y - r.bottom)) / S));
+          by = Math.max(by, near * near * (3 - 2 * near) * (left ? r.right + G - x : x + S - r.left + G));
+        }
+      }
+      const t = by ? `${(left ? by : -by).toFixed(1)}px` : ""; if (el.style.translate !== t) el.style.translate = t;
+    };
+    const look = () => { due ||= requestAnimationFrame(aside); };
+    on(document, "scroll", look, { capture: true, passive: true }); on(window, "resize", look);
+    const grown = new ResizeObserver(look), state = new MutationObserver(look);   // (rows that came in, another page; the box opened, the other side)
+    grown.observe(document.body); state.observe(el, { attributes: true, attributeFilter: ["class"] }); state.observe(root, { attributes: true, attributeFilter: ["class"] });
+    stop.signal.addEventListener("abort", () => { grown.disconnect(); state.disconnect(); cancelAnimationFrame(due); });
     on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
     // a touch keyboard covers the page's foot without making the page shorter: how much, so the open box stands on it (4d1, 24 Dec). Zoomed in with two fingers is no keyboard
     const vv = window.visualViewport, keys = () => el.style.setProperty("--kb", `${vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);

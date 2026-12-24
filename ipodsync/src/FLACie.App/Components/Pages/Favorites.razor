@@ -13,9 +13,9 @@
 @* the first liked song's cover behind the top of the page, going out into the page, its colour running on under the songs (23 Dec, 4e0 4e1); the square beside the name is the heart, Play and two of the songs' covers (24 Dec, 4i6) *@
 @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } backKey) { <div class="home-cover page-cover" aria-hidden="true"><Cover @key="backKey" ArtKey="@backKey" Full="true" Class="in" /></div> }
 <header class="pl-hero liked-hero">
-    @* four squares in a square (24 Dec, 4i6; before, 4i3, the heart and Play lay on four covers): the heart, Play, and two covers of the liked songs under them, or one wide one. Nothing liked yet: the heart alone *@
+    @* four squares in a square (24 Dec, 4i6; before, 4i3, the heart and Play lay on four covers): the heart, two covers of the liked songs (songs of one album: its one), and in the last the pages' round Play (4k2). Nothing liked yet: the heart alone *@
     @{ var mosaic = PageBand.Square(PageBand.Covers(tracks)); }
-    @if (mosaic.Count > 0) { <div class="pl-mosaic liked-four @(mosaic.Count < 4 ? "one" : "")" aria-hidden="true"><span class="liked-mark"><Icon Name="heart-fill" Size="32" /></span><span></span>@foreach (var mk in mosaic.Take(2)) { <Cover ArtKey="@mk" /> }</div> }
+    @if (mosaic.Count > 0) { <div class="pl-mosaic liked-four @(mosaic.Count < 4 ? "one" : "")" aria-hidden="true"><span class="liked-mark"><Icon Name="heart-fill" Size="32" /></span>@foreach (var mk in mosaic.Take(2)) { <Cover ArtKey="@mk" /> }@if (mosaic.Count < 2) { <span class="liked-calm"></span> }<span class="liked-calm"></span></div> }
     else { <div class="pl-cover liked-cover" aria-hidden="true"><Icon Name="heart-fill" Size="72" /></div> }
     @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }
     <div class="pl-hero-text">

@@ -240,22 +240,28 @@ private val LIKED_GAP = 6.dp
 private val LIKED_ROUND = 14.dp
 
 /**
- * Liked songs' square (4i6, the web's Favorites .liked-four): four squares in a square, the heart and Play on top, two of the songs' covers under them (or one
- * wide one). A press anywhere on it plays; the Play square shows which, and is what a screen reader finds. [press] null: a small picture of it, without a button.
+ * Liked songs' square (4i6, 4k2; the web's Favorites .liked-four): four squares in a square. The heart, two of the songs' covers, and in the last one the same round
+ * Play every other page has. A press anywhere on it plays; the button shows which, and is what a screen reader finds. [press] null: a small picture of it, without a button.
  */
 @Composable
 internal fun LikedFour(arts: List<String>, art: String?, fill: Color, ink: Color, playing: Boolean, press: (() -> Unit)?, modifier: Modifier, land: Modifier = Modifier) {
-    val sc = LocalScheme.current; val shape = RoundedCornerShape(LIKED_ROUND)
-    val covers = if (arts.size == 4) arts.take(2) else listOf(arts.firstOrNull() ?: art)
+    val sc = LocalScheme.current; val shape = RoundedCornerShape(LIKED_ROUND); val quiet = sc.onBg.copy(alpha = .08f)
+    val covers = if (arts.size == 4) arts.take(2) else listOf(arts.firstOrNull() ?: art)   // (songs of one album: its one cover)
     val tap by rememberUpdatedState(press)   // a finger anywhere on it; no button of its own, so the D-pad and a screen reader find Play alone
     Column(modifier.then(if (press == null) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { tap?.invoke() } }), verticalArrangement = Arrangement.spacedBy(LIKED_GAP)) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(LIKED_GAP)) {
             Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(sc.accent.copy(alpha = .24f).compositeOver(sc.bottom)), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.48f), sc.accent) }
-            Box(Modifier.weight(1f).fillMaxHeight().then(land).then(if (press != null) Modifier.lively(sparks = true) else Modifier).clip(shape).background(fill).then(if (press == null) Modifier else Modifier.focusRing(shape)
-                .semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }.clickable(onClickLabel = (if (playing) "pause" else "play") + " Liked songs", onClick = press)),
-                contentAlignment = Alignment.Center) { GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.fillMaxSize(.42f), ink) }
+            ArtImage(covers[0], Modifier.weight(1f).fillMaxHeight(), corner = LIKED_ROUND)
         }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(LIKED_GAP)) { covers.forEach { ArtImage(it, Modifier.weight(1f).fillMaxHeight(), corner = LIKED_ROUND) } }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(LIKED_GAP)) {
+            covers.getOrNull(1)?.let { ArtImage(it, Modifier.weight(1f).fillMaxHeight(), corner = LIKED_ROUND) } ?: Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(quiet))
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(shape).background(quiet), contentAlignment = Alignment.Center) {
+                val disc = minOf(FullPage.disc(maxWidth.value * 2 + LIKED_GAP.value), maxWidth.value * .84f)
+                Box(land.then(if (press != null) Modifier.lively(sparks = true) else Modifier).size(disc.dp).clip(CircleShape).background(fill).then(if (press == null) Modifier else Modifier.focusRing(CircleShape)
+                    .semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }.clickable(onClickLabel = (if (playing) "pause" else "play") + " Liked songs", onClick = press)),
+                    contentAlignment = Alignment.Center) { GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size((disc * .47f).dp), ink) }
+            }
+        }
     }
 }
 

@@ -39,6 +39,8 @@ test('Home shows placeholder covers while the profile loads, says so when that t
     const was = page.viewportSize()!;
     for (const [w, h, text] of [[320, 568, 130], [844, 390, 100], [1920, 1080, 100]] as const) {
       await page.setViewportSize({ width: w, height: h }); await page.evaluate((t) => { document.documentElement.style.fontSize = t === 100 ? '' : t + '%'; }, text);
+      // songs kept from before (another test had signed this account in) come first and the words stand under them: then they only have to come clear of the tabs
+      if (await page.locator('main .track, main .dial').count()) await slow.evaluate((e) => e.scrollIntoView({ block: 'center' }));
       const fit = await slow.evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, cut: e.scrollWidth - e.clientWidth, sideways: document.documentElement.scrollWidth - innerWidth, h: r.height }; });
       expect(fit.left, `${w}`).toBeGreaterThanOrEqual(0); expect(fit.right, `${w}`).toBeLessThanOrEqual(w); expect(fit.top, `${w}`).toBeGreaterThanOrEqual(0); expect(fit.top + fit.h, `${w}: above the player and the tabs`).toBeLessThan(h);
       expect(fit.cut, `${w}`).toBeLessThanOrEqual(1); expect(fit.sideways, `${w}`).toBeLessThanOrEqual(0);

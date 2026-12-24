@@ -140,5 +140,20 @@ main.content > :nth-child(3) { animation: j-in var(--m-page) var(--m-ease) .08s 
   background: #0007; color: #fff; cursor: pointer; z-index: 2; }
 .car-viz-arrow.prev { left: 10px; } .car-viz-arrow.next { right: 10px; }
 
+/* every button stays on the screen, whatever the song is called (24 Dec, 3v2): on a short window a name of two lines pushed the graph, Shuffle and the DJ
+   off its foot. The name gets smaller, the graph gives way, and sideways the song stands beside the close instead of under it. */
+.car { overflow-y: auto; }
+@media (max-height: 700px) {
+    .car { gap: 10px 14px; padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .car-title { font-size: clamp(18px, min(4.2vw, 5vh), 30px); } .car-artist { font-size: 16px; }
+    .car-song { gap: 12px; } .car-song .car-cover { width: 64px; height: 64px; border-radius: 12px; }
+    .car-btn { height: 72px; } .car-btn.small { height: 60px; } .car-extras { gap: 6px; }
+    .car-viz, .car-viz-wrap { min-height: 60px; }
+}
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 480px) {
+    .car { grid-template: "song top" auto "seek ctl" auto "viz ctl" 1fr "viz ext" auto / 1fr 1.1fr; }
+    .car-controls { align-self: center; } .car-song { align-self: start; } .car-top { align-self: start; }
+}
+
 /* car mode's close: the ✕ alone, a round 56 px button (owner, 28 Nov: no word on the obvious) */
 .car-exit { width: 56px; padding: 0; justify-content: center; }

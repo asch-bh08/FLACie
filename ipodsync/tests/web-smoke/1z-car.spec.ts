@@ -49,3 +49,24 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
     await expect(page.locator('.car')).toHaveCount(0);
   });
 }
+
+// 24 Dec: whatever the song is called, every button of car mode stays on the screen, on every window it opens in (a name of two lines pushed five of them off
+// the foot of a phone on its side; red now and then, by which song Home happened to give)
+test('car mode keeps every button on the screen with a long song name, on every window', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 }); await signIn(page);
+  await page.goto('/songs'); await page.locator('.track .track-main').first().click(); await page.waitForTimeout(1000);
+  await page.goto('/car'); await expect(page.locator('.car-title')).not.toHaveText('Nothing playing', { timeout: 20_000 });
+  const bad: string[] = [];
+  for (const [w, h] of [[320, 568], [360, 640], [390, 844], [568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [820, 1180], [1024, 600], [1280, 720], [1920, 1080]])
+    for (const name of ['Static 6', 'A song with a name of two lines at the very least, and then a remix', 'An extraordinarily long song name that goes on and on with a remix, a feature and the year it came out on that compilation']) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(100);
+      const off = await page.evaluate((name) => {
+        const e = document.querySelector('.car-title')!, was = [...e.childNodes]; e.replaceChildren(name);
+        const box = (b: Element) => b.getBoundingClientRect(), out = [...document.querySelectorAll('.car button')].filter((b) => { const r = box(b); return r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1 || r.width < 40 || r.height < 40; }).map((b) => `${b.getAttribute('aria-label')} ${Math.round(box(b).width)}x${Math.round(box(b).height)} to ${Math.round(box(b).bottom)}`);
+        const t = box(e), under = box(document.querySelector('.car-seek')!); if (t.bottom > under.top + 1) out.push(`the name runs into the seek bar: ${Math.round(t.bottom)}`);
+        e.replaceChildren(...was); return out;
+      }, name);
+      if (off.length) bad.push(`${w}x${h}, ${name.length} letters: ${off.join('; ')}`);
+    }
+  expect(bad).toEqual([]);
+});

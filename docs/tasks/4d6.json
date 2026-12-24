@@ -18,7 +18,7 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4d6-viz-cover at 320x568, 390x844 and 1440x900: whole, no line cut; found and shortened the second line at 320",
-   "phone": null
+   "phone": "walk viz (GitHub 51640250571), 28 and 13 of 13 passed, pictures looked at: 320 dp with text 1.3 and 360 dp, the breathing cover's switch whole (54-1012 of 1080)"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
@@ -30,5 +30,6 @@
    "web": "4d6-viz-cover: graph and cover never overlap, at 320, 390 and 1440 wide; full run 51393731937 green",
    "phone": "phone walk viz wall at 390 passed (GitHub 51490266400), VizCoverTest; seen: the cover stands above the graph, nothing drawn over it"
   }
- ]
+ ],
+ "done": true
 }

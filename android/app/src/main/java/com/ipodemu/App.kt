@@ -90,7 +90,7 @@ class App : Application() {
         }
         offline.onAllSaved = { words -> android.os.Handler(android.os.Looper.getMainLooper()).post { ui.say(words) } }
         mb = com.ipodemu.library.mb.MbService(this, prefs, art)
-        Boot.span("restoreQueue") { player.restoreQueue(queueAhead); player.restoreSleepTimer() }
+        Boot.span("restoreQueue") { player.restoreQueue(queueAhead, session = false); player.restoreSleepTimer() }
         userData = Boot.span("playlists and history read") { dataAhead.get() }
         userData.say = { text, undo -> ui.say(text, "Undo") { undo() } }
         // favourites kept offline follow the favourites list (a pause first, so a run of taps is one change)
@@ -152,8 +152,18 @@ class App : Application() {
         library.tags.seed(userData.downloads.map { Triple(it.title, it.artist, it.time) }, System.currentTimeMillis())
         // pick up changes made on other devices (playlists, newly added services) every launch
         account.sync(background = true)
+        // never later than this: opened by the widget, a tile or a car there is no first frame to wait for
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ firstFrameDrawn() }, 2500)
         Boot.mark("Application.onCreate end")
     }
+
+    private var settled = false
+    /**
+     * The first frame is on screen (MainActivity), or none is coming: what it had to wait for and does not show. The media session of last time's queue: making
+     * it stood before the first frame, and the service loads the whole library as it starts, which MainActivity holds back until that frame for a reason
+     * (24 Dec, 4i2). Playing something, a media button or a car starts the service at once, as before.
+     */
+    fun firstFrameDrawn() { if (settled) return; settled = true; Boot.mark("first frame drawn: the media session"); player.startSession() }
 
     /** A rating is also written to Jellyfin as the item's own rating (0 to 10); the newer endpoint first, the older one when the server does not have it. Best effort. */
     private fun rateOnJellyfin(t: com.ipodemu.library.Track, stars: Int) {

@@ -112,17 +112,21 @@ class PhoneFitTest {
                 "np" to { go(Screen.Home); FitHooks.nav?.nowPlaying = true },
                 // the "Added … to liked songs" toast: its Undo was squeezed to "Und" (owner, 20 Dec, 3j0)
                 "toast" to { go(Screen.Home); app.ui.say("Added “Habits (Stay High) (Some Long Remix Name)” to liked songs", "Undo") {} },
+                // music on another device: the strip above the tabs, with a long device name and a long song (3k1)
+                "other-device" to { go(Screen.Home); app.connect.fitShow(listOf(com.ipodemu.library.JellyfinConnect.Session("s1", "The old laptop in the kitchen beside the window", "FLACie Web", "me", isSelf = false,
+                    controllable = true, itemId = "a1", title = songs[0].title, artist = "Someone with quite a long name feat. Somebody Else", positionMs = 62_000, durationMs = 3_725_000, paused = false, queue = emptyList(), queueIndex = 0))) },
             )
             run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
-                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; open() }
+                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.connect.fitShow(emptyList()); open() }
                     rule.mainClock.advanceTimeBy(1500)
                     rule.waitForIdle()
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
                     val ctx = PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat())
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)
                     if (page == "np") roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" }?.let { roots = listOf(PhoneFit.screenOf(it, ctx)) }
+                    if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
                     found += PhoneFit.check(roots, ctx)
                 }
             }

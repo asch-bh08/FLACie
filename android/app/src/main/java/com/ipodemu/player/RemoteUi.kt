@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -86,13 +87,14 @@ fun RemoteMiniPlayer(id: String) {
     val tone = Color(cols.tone); val main = Color(cols.main)
     val shape = RoundedCornerShape(18.dp)
     Box(
-        Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(if (short) 58.dp else 66.dp)
+        Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).heightIn(min = if (short) 58.dp else 66.dp)
             .coverShadow(18.dp, 8.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(tone, Palette.surface))).border(1.dp, Color(cols.toneFg).copy(alpha = .14f), shape)
             .focusRing(shape)
             .clickable(onClickLabel = "Open Now Playing on ${s.device}") { app.ui.remoteId = s.id; app.ui.remoteOpen = true },
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // (as tall as its three lines need: with big text the last one lost its foot in a bar of one fixed height, 3k1)
+        Row(Modifier.fillMaxWidth().heightIn(min = if (short) 58.dp else 66.dp).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(art, Modifier.size(if (short) 44.dp else 50.dp).popIn(s.itemId, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -46,6 +46,8 @@ class JellyfinConnect(private val app: App) {
 
     var sessions by mutableStateOf<List<Session>>(emptyList()); private set
     var connected by mutableStateOf(false); private set
+    /** The phone fit check (PhoneFitTest): made-up devices, shown as a real list would be. Never called by the app. */
+    internal fun fitShow(list: List<Session>) { sessions = list }
     /** Extra handlers for WebSocket messages (MessageType, Data); Jams use this for SyncPlay. */
     val listeners = java.util.concurrent.CopyOnWriteArrayList<(String, JSONObject?) -> Unit>()
 

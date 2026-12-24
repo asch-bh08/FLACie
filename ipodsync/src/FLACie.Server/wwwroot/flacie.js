@@ -1306,7 +1306,9 @@ window.flacie = (() => {
     let w = root.clientWidth, h = root.clientHeight;
     const ro = new ResizeObserver(() => { if (root.clientWidth !== w || root.clientHeight !== h) { w = root.clientWidth; h = root.clientHeight; all(); } });
     ro.observe(root); all();
-    return { stop() { mo.disconnect(); ro.disconnect(); if (frame) cancelAnimationFrame(frame); } };
+    // the iPod's own letters come a moment after its first picture: a line measured in the wider ones before them went on scrolling though it fits (24 Dec)
+    document.fonts?.addEventListener?.("loadingdone", all);
+    return { stop() { document.fonts?.removeEventListener?.("loadingdone", all); mo.disconnect(); ro.disconnect(); if (frame) cancelAnimationFrame(frame); } };
   };
   let npRef = null, npPushed = false;
   let micLevelNow = null;   // F26.5: the mic's loudness while the recorder listens (null with the browser's recogniser, which gives none)
@@ -4501,9 +4503,9 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)
 (() => {
-  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .mood-cards";
+  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll > .card, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
-  const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); }, { rootMargin: "200px" });
+  const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); }, { rootMargin: "200px", scrollMargin: "200px" });   // (scrollMargin: the same 200 px beside a row that scrolls sideways)
   const watched = new WeakSet();
   let timer = 0;
   const scan = () => { timer = 0; for (const el of document.querySelectorAll(SEL)) if (!watched.has(el)) { watched.add(el); io.observe(el); } };

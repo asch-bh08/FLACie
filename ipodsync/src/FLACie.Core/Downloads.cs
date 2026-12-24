@@ -782,8 +782,9 @@ public static class Art
         try
         {
             var u = new Uri(Encoding.UTF8.GetString(Convert.FromBase64String(b)));
-            // only public cover hosts, so this can't be pointed at anything on the server's own network (sndcdn.com: SoundCloud's, for a playlist found by name)
-            return u.Scheme == "https" && new[] { "dzcdn.net", "mzstatic.com", "deezer.com", "lidarr.audio", "sndcdn.com", "bauerradio.com" }.Any(h => u.Host == h || u.Host.EndsWith("." + h)) ? u.ToString() : null;
+            // only public cover hosts, so this can't be pointed at anything on the server's own network (sndcdn.com: SoundCloud's, for a playlist found by name;
+            // scdn.co, spotifycdn.com and ytimg.com: Spotify's and YouTube's, for a pasted link, 1d2)
+            return u.Scheme == "https" && new[] { "dzcdn.net", "mzstatic.com", "deezer.com", "lidarr.audio", "sndcdn.com", "bauerradio.com", "scdn.co", "spotifycdn.com", "ytimg.com" }.Any(h => u.Host == h || u.Host.EndsWith("." + h)) ? u.ToString() : null;
         }
         catch (Exception) { return null; }
     }

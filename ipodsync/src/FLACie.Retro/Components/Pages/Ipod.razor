@@ -339,7 +339,7 @@ else
                     <path class="hand" d="M0 6v-30" transform="rotate(@Pc(hands.Hour / 100))" /><path class="hand long" d="M0 8v-46" transform="rotate(@hands.Minute)" /><circle class="pin" r="3" /></svg>
             }
             <div class="tool-time" data-testid="ipod-tool-time">@(tool == "clock" ? (clock.Length > 0 ? clock : DateTime.Now.ToString("t")) : Watch())</div>
-            <div class="tool-sub">@(tool == "clock" ? dateText : (running ? "Select: stop  ·  ⏭ lap" : "Select: start  ·  ⏮ reset"))</div>
+            <div class="tool-sub">@(tool == "clock" ? dateText : (running ? (Mono ? "Stop  ·  ⏭ lap" : "Select: stop  ·  ⏭ lap") : (Mono ? "Start  ·  ⏮ reset" : "Select: start  ·  ⏮ reset")))</div>
             @if (tool == "stopwatch" && laps.Count > 0) { <div class="tool-laps" data-testid="ipod-laps">@for (var k = laps.Count - 1; k >= Math.Max(0, laps.Count - 3); k--) { <div><span>Lap @(k + 1)</span><span>@WatchText(laps[k])</span></div> }</div> }
         </div>
     </text>;

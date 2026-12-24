@@ -371,7 +371,7 @@
 /* the iPod OS tools (Extras): clock and stopwatch */
 .tool { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 .tool-time { font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.tool-sub { font-size: 12px; opacity: .75; }
+.tool-sub { font-size: 12px; opacity: .75; text-wrap: balance; }   /* (a date of two lines breaks after its weekday, not before the number) */
 /* the clock's face (the 2007 system on): white by day, black from six to six; and the stopwatch's last laps (23 Dec, 3t9) */
 .tool-face { width: 96px; height: 96px; } .tool-face circle { fill: #fdfdfd; stroke: #8e939b; stroke-width: 3; } .tool-face path { fill: none; stroke: #23262b; stroke-width: 2; stroke-linecap: round; }
 .tool-face .hand { stroke-width: 5; } .tool-face .long { stroke-width: 3.5; } .tool-face .pin { fill: #c3272b; stroke: none; } .tool-face.night circle:first-child { fill: #17191d; } .tool-face.night path { stroke: #f4f5f7; }
@@ -379,7 +379,7 @@
 .tool-laps { width: 70%; font-size: 14px; font-variant-numeric: tabular-nums; } .tool-laps > div { display: flex; justify-content: space-between; line-height: 18px; }
 .fam-mono .tool-time { font-size: 32px; } .fam-mono .tool-sub { font-size: 16px; opacity: 1; }
 .fam-video .tool { background: #fff; } .fam-nano .tool { background: linear-gradient(var(--np1), var(--np2)); }
-.fam-nano .tool-time { color: var(--nptitle); } .fam-nano .tool-sub { color: var(--npdim); } .fam-nano .tool-laps { color: var(--npdim); }
+.fam-nano .tool-time { color: var(--nptitle); } .fam-nano :is(.tool-sub, .tool-laps) { color: color-mix(in srgb, var(--nptitle) 72%, var(--np2)); opacity: 1; }
 .lnp-hud.rate { display: flex; justify-content: center; gap: 9px; } .lnp-hud.rate .px { width: 16.5px; height: 15px; }
 .fam-video .lnp-hud.rate { color: #2463d6; } .fam-nano .lnp-hud.rate { color: var(--nptitle); }
 .lnp-hud.vol, .lnp-hud.slide { display: flex; align-items: center; gap: 8px; padding: 0 16px; } .lnp-hud.vol .lnp-bar { flex: 1; margin: 0; } .fam-nano .lnp-hud.vol, .fam-nano .lnp-hud.slide { color: var(--npartist); }
@@ -446,7 +446,7 @@
 /* ---------------- the minis (138x110): the black-and-white system with five rows */
 .fam-mono.small .mnp-line { margin: 0 4px; height: 15px; } .fam-mono.small .lnp-meta { margin-top: 0; padding: 0 3px; line-height: 16px; } .fam-mono.small .lnp-meta b, .fam-mono.small .lnp-meta span { height: 16px; }
 .fam-mono.small .mnp-hud { left: 5px; right: 5px; top: 65px; } .fam-mono.small .mnp-times { margin-top: 0; }
-.fam-mono.small .tool-time { font-size: 32px; } .fam-mono .tool { gap: 0; padding-top: 20px; } .fam-mono .tool-time { line-height: 34px; } .fam-mono .tool-sub { line-height: 16px; } .fam-mono .tool-laps { width: 90%; font-size: 16px; } .fam-mono .tool-laps > div { line-height: 16px; } .fam-mono .tool-laps > div:nth-child(n+3), .fam-mono.small .tool-laps > div:nth-child(n+2) { display: none; }
+.fam-mono.small .tool-time { font-size: 32px; } .fam-mono .tool { gap: 0; padding-top: 20px; } .fam-mono .tool-time { line-height: 34px; } .fam-mono .tool-sub { line-height: 16px; padding: 0 6px; } .fam-mono .tool-laps { width: 90%; font-size: 16px; } .fam-mono .tool-laps > div { line-height: 16px; } .fam-mono .tool-laps > div:nth-child(n+3), .fam-mono.small .tool-laps > div:nth-child(n+2) { display: none; }
 
 /* the small menu of a held middle button (2007 on), and the blink of a song added to On-The-Go */
 .lcd-held { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(0,0,0,.45); }

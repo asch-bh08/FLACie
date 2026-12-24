@@ -56,16 +56,18 @@ const model = async (m, touch) => { await js(`localStorage.setItem('flacie.ipod'
   const ok = await until(`${q('ipod')}?.dataset.model === '${m}' && ${q(touch ? 'ios-home' : 'ipod-list')}`, 90_000); await js(`${q('ipod-keys')}?.focus()`); await sleep(900); return ok; };
 /** A finger on the page: down at the first place, through the rest, up. Places are [x, y] in the page's own points. */
 const finger = async (places, wait = 12) => { const [f, ...rest] = places, p = ([x, y]) => [{ x, y }]; await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p(f) }); for (const r of rest) { await sleep(wait); await cmd('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: p(r) }); } await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
-const box = (id) => js(`const e = ${q(id)}; if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]`);
+// (the app's own measure: this Android's WebView is older than Chromium 128 and gives a box inside a zoomed one unzoomed, so the walk pressed beside the wheel, 24 Dec)
+const box = (id) => js(`const e = ${q(id)}; return e ? flacie.ipodBox(e) : null`);
 /** Pressed in an element, so far across and down it. */
 const pressIn = async (id, fx, fy) => { const b = await box(id); if (!b) throw new Error(`no ${id} to press`); await finger([[b[0] + b[2] * fx, b[1] + b[3] * fy]]); };
 const turn = (b, from, to, n) => Array.from({ length: n }, (_, i) => { const a = (from + (to - from) * i / (n - 1)) * Math.PI / 180; return [b[0] + b[2] / 2 + b[2] * .4 * Math.cos(a), b[1] + b[3] / 2 + b[3] * .4 * Math.sin(a)]; });
 /** What is not whole on the screen: the player itself and its corner buttons, and the words of the rows outside the player's own screen. */
-const outside = () => js(`const out = [], W = innerWidth, H = innerHeight; for (const s of ['ipod', 'ipod-gear', 'ipod-lcd', 'ipod-touch-screen']) { const e = document.querySelector('[data-testid="' + s + '"]'); if (!e) continue; const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) out.push(s + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round) + ' of ' + W + 'x' + H); }
+const outside = () => js(`const out = [], W = innerWidth, H = innerHeight; for (const s of ['ipod', 'ipod-gear', 'ipod-lcd', 'ipod-touch-screen']) { const e = document.querySelector('[data-testid="' + s + '"]'); if (!e) continue; const r = (([left, top, width, height]) => ({ left, top, width, right: left + width, bottom: top + height }))(flacie.ipodBox(e)); if (r.width && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) out.push(s + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round) + ' of ' + W + 'x' + H); }
   if (document.documentElement.scrollWidth > W + 1) out.push('scrolls sideways'); return out.join('; ')`);
 const work = async () => { const m = Object.fromEntries((await cmd('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])); return (m.ScriptDuration + m.LayoutDuration + m.RecalcStyleDuration) * 1000; };
 
-requireEmulator(); await requireMock(MOCK); sh('settings put secure immersive_mode_confirmations confirmed', { quiet: true });   // (Android's own "Viewing full screen" note lay over the pictures)
+requireEmulator(); await requireMock(MOCK); if (part('hands')) sh('settings put global animator_duration_scale 1');   // (GitHub's emulator starts with motion off, and a long name stands still then, as it should)
+ sh('settings put secure immersive_mode_confirmations confirmed', { quiet: true });   // (Android's own "Viewing full screen" note lay over the pictures)
 check('signed in', await signIn(`http://10.0.2.2:${PORT}`)); await dismissGuide();
 adb(['root'], { quiet: true }); await sleep(4000); adb(['wait-for-device'], { quiet: true });
 // a song first, so the iPods have something playing, then Retro as a person opens it
@@ -112,7 +114,7 @@ try {
     await js('window.seen = []'); await finger(turn(b, 180, 90, 24), 60); await sleep(500); const slow = await js('return seen'); check('a slow turn goes row by row', slow.length >= 2 && slow.length <= 12, slow.slice(0, 5).join(' | ')); }
   }
   if (part('app')) {
-  await model('classic6'); await home(); await open('Music', 'Songs'); await toSong(); const c = await js(`const r = ${q('ipod-center')}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
+  await model('classic6'); await home(); await open('Music', 'Songs'); await toSong(); const cb = await box('ipod-center'), c = [cb[0] + cb[2] / 2, cb[1] + cb[3] / 2];
   await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c[0], y: c[1] }] }); await sleep(1300); await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700);
   if ((await rows()).some((x) => /^Add to On-The-Go/.test(x))) await open('Add to On-The-Go'); await sleep(800); check("a song held on the iPod is on the app's On-The-Go playlist", (JSON.parse(await app('lists')).pl ?? []).some((p) => p.n === 'On-The-Go' && p.p.length === 1), JSON.stringify(JSON.parse(await app('lists')).pl).slice(0, 160));
   await model('classic6'); await home(); await open('Music', 'Playlists', 'Recently played'); check("the last played songs are the app's", (await rows()).length > 0 && !/^(No|Empty)/i.test((await rows())[0]), (await rows()).slice(0, 3).join(' | ')); S('played');

@@ -26,6 +26,7 @@ for (const model of ['mini', 'ipod4', 'nano2', 'video5', 'classic6', 'nano4']) t
   await key(page, 'Escape'); await toRow(page, 'Sleep Timer'); await key(page, 'Enter'); await expect(title(page)).toHaveText('Sleep Timer'); await expect(ticked(page)).toHaveText(['Off']);
   await toRow(page, '30 Minutes'); await key(page, 'Enter'); await expect(ticked(page)).toHaveText(['30 Minutes']); await toRow(page, 'Off'); await key(page, 'Enter'); await expect(ticked(page)).toHaveText(['Off']);
   await key(page, 'Escape'); await toRow(page, 'Stopwatch'); await key(page, 'Enter'); await expect(title(page)).toHaveText('Stopwatch');
+  expect(await page.locator('.tool-sub').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }), 'what the buttons do stands on one line').toBe(1);
   await key(page, 'ArrowRight'); await expect(page.getByTestId('ipod-laps'), 'no lap while it stands still').toHaveCount(0);
   await key(page, 'Enter'); for (let i = 0; i < 4; i++) { await page.waitForTimeout(250); await key(page, 'ArrowRight'); } await key(page, 'Enter');
   await expect(page.getByTestId('ipod-laps').locator('span').first()).toHaveText('Lap 4'); await expect(page.getByTestId('ipod-laps').locator('span').nth(1)).toHaveText(/^00:0\d\.\d\d$/);
@@ -41,4 +42,15 @@ test('Settings > EQ: what is picked is what the player plays, and a setting made
   await key(page, 'Escape'); await page.evaluate(() => (window as unknown as { flacie: { eq(b: number[]): number[] } }).flacie.eq([1, 2, 3, 4, 5]));
   await openRow(page, 'Settings'); await expect(page.getByTestId('ipod-row').filter({ hasText: /^EQ/ })).toContainText('Custom'); await openRow(page, 'EQ'); await expect(ticked(page)).toHaveText(['Custom']);
   await toRow(page, 'Off'); await key(page, 'Enter'); await expect(ticked(page)).toHaveText(['Off']); expect(await now()).toEqual([0, 0, 0, 0, 0]);
+});
+
+// 24 Dec: with the panel open on a phone two equal crosses stood in the corners, one leaving Retro; on a short phone the cover pushed Play out of sight; the list of models cut a row in half
+test('the panel on a small phone: one cross, Play in sight, whole rows of models', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 }); await open(page, 'classic6'); await openRow(page, 'Music', 'Songs'); await key(page, 'ArrowDown'); await key(page, 'Enter'); await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('ipod-gear').click(); await expect(page.locator('.ipod-stage')).toHaveClass(/dock-open/);
+  await expect(page.getByTestId('ipod-exit')).toBeHidden(); await expect(page.getByTestId('ipod-gear')).toBeVisible();
+  await expect(page.getByTestId('ipod-dock-np').getByRole('button', { name: /^(Play|Pause)$/ })).toBeInViewport({ ratio: 1 });
+  const cut = await page.locator('.dock-models').evaluate((l) => { const b = l.getBoundingClientRect(); return [...l.children].map((x) => x.getBoundingClientRect()).filter((r) => r.top < b.bottom - 3 && r.bottom > b.bottom + 1 || r.top < b.top - 1 && r.bottom > b.top + 3).length; });
+  expect(cut, 'models cut in half').toBe(0);
+  await page.getByTestId('ipod-gear').click(); await expect(page.getByTestId('ipod-exit')).toBeVisible();
 });

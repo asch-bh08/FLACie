@@ -1232,6 +1232,17 @@ window.flacie = (() => {
   // a device lying turned (the Desk look tilts it a few degrees): its angle, from the CSS rotate of it and what holds it; and the zoom it is drawn at (the page's fit)
   const tiltOf = el => { let a = 0; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const m = /^(-?[\d.]+)deg$/.exec(getComputedStyle(n).rotate || ""); if (m) a += +m[1]; } return a; };
   const zoomOf = el => { let z = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0) z *= v; } return z; };
+  // an element's box in screen pixels, where touches are. Browsers before Chromium 128 (the WebView of many Android phones among them) report a box inside a zoomed
+  // element unzoomed, so a press on the wheel, the letters, the song bar or the volume of an enlarged iPod landed beside it (24 Dec for the touch iPods). Asked once
+  let zoomInRect;
+  const onScreen = el => {
+    if (zoomInRect === undefined) {
+      const p = document.createElement("div"); p.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;zoom:2"; p.innerHTML = '<div style="width:100px;height:0"></div>';
+      document.body.appendChild(p); zoomInRect = p.firstChild.getBoundingClientRect().width > 150; p.remove();
+    }
+    const r = el.getBoundingClientRect(), k = zoomInRect ? 1 : zoomOf(el);
+    return k === 1 ? r : { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k };
+  };
   // the iPod screens' long text (as on a real iPod): a line too long (the title bar, the highlighted row, Now Playing) for the screen scrolls inside itself, pausing at both ends (ipod.css: .mq, from how far,
   // --mq, and how long, --mqt; still, with an ellipsis, when motion is reduced). A line is measured again only when its text changes, the highlighted row
   // moves, or the screen's size changes, so the clock and the progress bar ticking never restart it
@@ -2278,21 +2289,7 @@ window.flacie = (() => {
       stage.addEventListener("keydown", keys);
       if (!wheel) { ipod = { fit, wheel: null, stage, keys, ...cleanup }; return innerWidth >= 860; }   // touch models: no wheel, the screen is the FLACie player
       const st = ipod = { ...cleanup, fit, wheel, stage, keys, cfg: cfg || { deg: 34 }, last: null, acc: 0, moved: 0, rotating: false, zone: null, held: false, timer: null, hold: null, samples: [], coast: 0, ctx: null };
-      // the wheel's box on screen. The device is scaled with CSS zoom; browsers before Chromium 128 (older Android WebViews among them) report boxes inside a
-      // zoomed element unzoomed while touches come in screen pixels, so taps missed the ring there. A plain 100px probe in the zoomed wrapper tells which it is.
-      const box = () => {
-        const r = wheel.getBoundingClientRect(), z = parseFloat(fitEl && fitEl.style.zoom) || 1;
-        if (Math.abs(z - 1) < 0.01) return r;
-        // added and taken away again at once (the wrapper's children are the page's), and read once per zoom
-        if (st.zoomK === undefined || st.zoomAt !== z) {
-          const p = document.createElement("div");
-          p.style.cssText = "position:absolute;left:0;top:0;width:100px;height:0;visibility:hidden;pointer-events:none";
-          fitEl.appendChild(p); const w = p.getBoundingClientRect().width; p.remove();
-          st.zoomAt = z; st.zoomK = Math.abs(w - 100) < 1 ? z : 1;
-        }
-        const k = st.zoomK;
-        return k === 1 ? r : { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k };
-      };
+      const box = () => onScreen(wheel);
       // a device lying turned (the Desk look tilts it a few degrees): its own angle, from the CSS rotate of the wheel and what holds it. The box on screen is then
       // bigger than the wheel (by |cos| + |sin|), and the zones turn with the device; read at each press (the look can change between presses)
       const ang = e => { const r = box(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI - (st.tilt || 0); };
@@ -2384,6 +2381,7 @@ window.flacie = (() => {
         o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.035);
       } catch { }
     },
+    ipodBox(el) { const r = onScreen(el); return [r.left, r.top, r.width, r.height]; },
     ipodClock() { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); },
     // room for the panel beside the stage (what ipodInit answers for the iPod; the other scenes ask this)
     wideScreen() { return innerWidth >= 860; },
@@ -2451,7 +2449,7 @@ window.flacie = (() => {
         if (e.button !== 0 && e.pointerType === "mouse") return;
         // the screen's own points per screen pixel (the fit's zoom and the screen's scale), and the way the device lies (a drag is measured along it)
         t = tiltOf(root) * Math.PI / 180;
-        sw = { x: e.clientX, y: e.clientY, at: e.timeStamp, s: (root.getBoundingClientRect().width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
+        sw = { x: e.clientX, y: e.clientY, at: e.timeStamp, s: (onScreen(root).width / (root.offsetWidth || 1)) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))) || 1 };
         if (e.pointerType !== "mouse") return;
         sc = e.target.closest(".ios-scroll"); if (!sc) return;
         k = zoomOf(root) || 1;
@@ -2497,9 +2495,9 @@ window.flacie = (() => {
     // a jump to a letter: the row at [index] comes to the top of the list; the rows before it are asked for ([ref].Earlier()) as the top comes near (Safari does not hold the place by itself)
     iosTo(list, index) { const row = list && list.querySelectorAll(".ios-row")[index]; if (row) list.scrollTop = row.offsetTop - list.offsetTop; },
     /** How far down [el] a press at [y] is, 0 to 1 (-1: not there). */
-    iosDown(el, y) { const r = el?.getBoundingClientRect(); return r?.height ? Math.min(1, Math.max(0, (y - r.top) / r.height)) : -1; },
+    iosDown(el, y) { const r = el && onScreen(el); return r?.height ? Math.min(1, Math.max(0, (y - r.top) / r.height)) : -1; },
     /** How far along the bar [id] a press at [x] is, 0 to 1 (-1: not there). */
-    iosAcross(id, x) { const r = touchOs?.root.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return r?.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : -1; },
+    iosAcross(id, x) { const e = touchOs?.root.querySelector(`[data-testid="${id}"]`), r = e && onScreen(e); return r?.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : -1; },
     iosUp(el, ref) {
       if (!touchOs || !el) return;
       if (touchOs.up1) touchOs.up1.disconnect();

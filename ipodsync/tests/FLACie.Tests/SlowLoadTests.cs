@@ -75,4 +75,27 @@ public class SlowLoadTests : IDisposable
         await s.LoadAsync(new JellyfinClient(new HttpClient(new Quiet("nothing")), "dev", gate: gate)).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Single(s.Library.Songs); Assert.Null(s.Problem);
     }
+
+    /// <summary>24 Dec: with songs known from last time the refresh waits while anybody streams, and the page went on saying "a long time to answer" until then.</summary>
+    [Fact]
+    public async Task With_songs_known_the_words_go_when_the_profile_is_there_not_after_the_refresh()
+    {
+        var dir = Directory.CreateTempSubdirectory("flacie-slow").FullName; var streaming = false;
+        try
+        {
+            var first = Session(); first.CachePath = Path.Combine(dir, "lib.json");
+            await first.LoadAsync(new JellyfinClient(new HttpClient(new Quiet("nothing")), "dev")).WaitAsync(TimeSpan.FromSeconds(10));
+            var net = new Quiet("/DisplayPreferences/"); var s = Session(); s.CachePath = first.CachePath;
+            var told = false; s.Changed += () => told |= s.Overdue && s.Problem == UserSession.SlowMessage;
+            streaming = true;
+            var load = s.LoadAsync(new JellyfinClient(new HttpClient(net), "dev", gate: new JellyfinGate { Streaming = () => streaming }));
+            await Until(() => told, "the page is told");
+            net.Go.SetResult();
+            await Until(() => s.ProfileLoaded && !s.Overdue && s.Problem is null, "the words go");
+            Assert.False(load.IsCompleted); Assert.Single(s.Library.Songs);   // (the refresh still waits for its turn)
+            streaming = false;
+            await load.WaitAsync(TimeSpan.FromSeconds(20)); Assert.Null(s.Problem);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

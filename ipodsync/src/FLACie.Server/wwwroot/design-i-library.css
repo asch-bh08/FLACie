@@ -109,7 +109,8 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 @media (hover: hover) { .lib-liked:hover .cover img { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .lib-liked-covers .cover img { transition: none; } .lib-liked:hover .cover img { transform: none; } }
 @media (min-width: 761px) {
-  .lib-covers.lead { --s: 108px; --lead: var(--big); gap: 14px; } .lib-covers.lead > :first-child .card-title { font-size: 28px; }
+  .lib-covers.lead { --s: 108px; --lead: var(--big); gap: 14px; } .lib-covers .lib-cover .card-title { -webkit-line-clamp: 2; }   /* (at 108 px two lines hold it; a third made the big one taller than wide) */
+  .lib-covers.lead > :first-child .card-title { font-size: 28px; }
   .lib-tiles.lib-yours { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lib-tiles.lib-yours.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .lib-yours.five > * { grid-column: span 2; } .lib-tiles.lib-yours.five > :nth-last-child(-n+2) { grid-column: span 3; }
 }

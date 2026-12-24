@@ -3385,7 +3385,7 @@ addEventListener("dragstart", (e) => {
 // tabs, the circle selector on a narrow window) follows a mouse drag, glides on with the drag's speed when let go, and settles on its snap points.
 // A drag never counts as a click on what it started on; a click without moving still is one. Touch and pens scroll as they always did.
 (() => {
-  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol";
+  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol, .tuner-reel";   // (the tuner has its own: it stops on a station)
   const scroller = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const cs = getComputedStyle(e);
@@ -3414,7 +3414,7 @@ addEventListener("dragstart", (e) => {
     document.body.classList.remove("drag-scrolling");
     if (!moved) return;
     // the glide: the drag's speed (px per ms), slowing each frame; then the row's own snapping takes over again
-    let speed = -v * 16;
+    let speed = performance.now() - lastT > 80 ? 0 : -v * 16;   // (held still before it was let go: it stays there)
     const glide = () => {
       if (Math.abs(speed) < 0.5) { b.style.scrollSnapType = snap; return; }
       b.scrollLeft += speed; speed *= 0.92; requestAnimationFrame(glide);
@@ -4686,4 +4686,76 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   document.addEventListener("load", (e) => { const b = of(e); if (b) paint(b); }, true);
   document.addEventListener("error", (e) => { of(e)?.style.removeProperty("--soft"); }, true);
   new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
+})();
+
+// The tuner (4i4, 24 Dec; RadioTuner.razor): a row of stations that scrolls sideways under a needle. The scroll is the browser's own, with its snap, so a finger or a
+// trackpad moves it without a round trip; a mouse drags it here. The station it comes to rest on is told to the page once, and only when a person moved it.
+(() => {
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+  const middle = (r) => { const b = r.getBoundingClientRect(); return b.left + b.width / 2; };
+  const off = (r, e, m) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2 - m; };
+  const nearest = (r) => { const m = middle(r); let at = null, d = 1e9; for (const e of r.children) { const o = Math.abs(off(r, e, m)); if (o < d) { d = o; at = e; } } return at; };
+  // (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty times a frame)
+  function paint(r) {
+    const m = middle(r), l = [...r.children], w = r.clientWidth, o = l.map((e) => Math.abs(off(r, e, m)));
+    l.forEach((e, i) => { if (o[i] > w) return; const k = Math.min(1, o[i] / 150); e.style.setProperty("--z", (1 - k * .38).toFixed(3)); e.style.setProperty("--o", (1 - k * .45).toFixed(2)); });
+  }
+  const goTo = (r, e, smooth) => { if (r._tuner) r._tuner.to = e; r.scrollTo({ left: r.scrollLeft + off(r, e, middle(r)), behavior: smooth && !still() ? "smooth" : "instant" }); };
+  function bind(r, net) {
+    const d = r._tuner = { net, byHand: false, told: null, on: null, to: null, used: false };
+    let t = 0, q = 0, from = null, x0 = 0, moved = false, over = null, lastX = 0, lastT = 0, v = 0;
+    const rest = () => {
+      if (from === null) d.to = null;
+      if (from !== null || !d.byHand) return; d.used = true;
+      d.byHand = false; const e = nearest(r), id = e && e.dataset.stop; if (!id || id === d.on || id === d.told) return;
+      d.told = id; if (navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
+      d.net.invokeMethodAsync("Tuned", id).catch(() => { });
+    };
+    const later = () => { clearTimeout(t); t = setTimeout(rest, 140); };
+    r.addEventListener("scroll", () => {
+      if (!q) q = requestAnimationFrame(() => { q = 0; paint(r); const n = nearest(r); if (d.byHand && n !== over) { if (over && navigator.vibrate) { try { navigator.vibrate(2); } catch { } } over = n; } });
+      later();
+    }, { passive: true });
+    r.addEventListener("touchstart", () => { d.byHand = true; d.told = null; }, { passive: true });
+    r.addEventListener("touchend", later, { passive: true });
+    r.addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) > 2 || e.shiftKey) { d.byHand = true; d.told = null; } }, { passive: true });
+    r.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button > 0) return; from = r.scrollLeft; x0 = lastX = e.clientX; lastT = performance.now(); v = 0; moved = false; });
+    r.addEventListener("pointermove", (e) => {
+      if (from === null) return; const dx = e.clientX - x0;
+      if (!moved) { if (Math.abs(dx) < 6) return; moved = true; d.byHand = true; d.told = null; r.classList.add("drag"); try { r.setPointerCapture(e.pointerId); } catch { } }
+      r.scrollLeft = from - dx * 1.2;
+      const n = performance.now(); v = (e.clientX - lastX) / Math.max(1, n - lastT); lastX = e.clientX; lastT = n;
+    });
+    const up = () => {
+      if (from === null) return; from = null; if (!moved) return;
+      // a flick goes on along the dial, up to eight stations; held still before it was let go, it stops here
+      const l = [...r.children], n = nearest(r), far = performance.now() - lastT > 80 ? 0 : Math.max(-8, Math.min(8, Math.round(-v * 220 / (n ? n.offsetWidth || 128 : 128))));
+      const e = n && l[Math.max(0, Math.min(l.length - 1, l.indexOf(n) + far))]; if (e) goTo(r, e, true);
+      // (the snap comes back once the dial stands: at once it would jump there)
+      setTimeout(() => r.classList.remove("drag"), still() ? 0 : 320); later();
+    };
+    r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
+    // the end of a drag is not a tap on the station under the mouse
+    r.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; } const s = e.target.closest(".tuner-stop"); if (s) { d.byHand = false; goTo(r, s, true); } }, true);
+    r.addEventListener("keydown", (e) => {
+      // (from where the dial is going, so two quick presses are two stations)
+      const l = [...r.children], i = l.indexOf(d.to && d.to.isConnected ? d.to : nearest(r)); let to = null;
+      if (e.key === "ArrowRight") to = l[i + 1]; else if (e.key === "ArrowLeft") to = l[i - 1]; else if (e.key === "Home") to = l[0]; else if (e.key === "End") to = l[l.length - 1]; else return;
+      e.preventDefault(); if (to) { d.byHand = true; d.told = null; goTo(r, to, true); later(); }
+    });
+    d.size = new ResizeObserver(() => { const e = d.on && [...r.children].find((x) => x.dataset.stop === d.on); if (e && !d.byHand) goTo(r, e, false); paint(r); }); d.size.observe(r);
+  }
+  // the needle on station [on] (what plays, whoever chose it); not while a hand has the dial
+  window.flacie.tuner = (r, net, on, ride) => {
+    if (!r || !r.isConnected) return; if (!r._tuner) bind(r, net);
+    const d = r._tuner; d.on = on || null; d.told = null;
+    const e = on && [...r.children].find((x) => x.dataset.stop === on);
+    if (e && !d.byHand) goTo(r, e, ride);
+    // nothing on and never touched: it stands on the first one (with more stations coming in the browser had kept it on another)
+    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, r.firstElementChild, false);
+    paint(r);
+  };
+  /** The station under the needle. */
+  window.flacie.tunerAt = (r) => { const e = r && nearest(r); return e ? e.dataset.stop : null; };
+  window.flacie.tunerGone = (r) => { if (r && r._tuner) { r._tuner.size.disconnect(); r._tuner = null; } };
 })();

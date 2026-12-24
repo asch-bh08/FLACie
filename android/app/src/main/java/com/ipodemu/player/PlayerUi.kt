@@ -2799,10 +2799,12 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         // the cover is Play, as on the upright page (4e9)
         val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
-        val picture = @Composable { PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap), liked = kind == "Liked songs") {
+        // Liked songs: the heart, Play and two of its songs' covers, four squares in a square (4i6)
+        val picture = @Composable { if (kind == "Liked songs" && tracks.isNotEmpty()) LikedFour(remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }, art, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press,
+            Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f))
+        else PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap)) {
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.62f, (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
-        // Liked songs: its songs' covers, the heart on the corner (4i3)
-        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedCovers(remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }, art, Modifier.fillMaxSize()) }
+        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedHeart(Modifier.fillMaxSize()) }
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(if (big) .86f else .7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         } }
@@ -2940,8 +2942,9 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }   // as the upright page: two albums make four too (24 Dec, 4e9)
                 val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
-                PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value), liked = kind == "Liked songs") {
-                if (kind == "Liked songs") LikedCovers(mosaic, art, Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
+                if (kind == "Liked songs" && tracks.isNotEmpty()) LikedFour(mosaic, art, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press, Modifier.size(side))
+                else PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
+                if (kind == "Liked songs") LikedHeart(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
                 else if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)

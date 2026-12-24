@@ -31,7 +31,7 @@
   M.land = main => {
     const head = main.querySelector(".detail-head, .pl-hero"); if (!head || !on()) return false;
     const t = 220, quiet = el => { for (const a of el.getAnimations()) if (a.animationName) a.cancel(); };
-    const h1 = head.querySelector("h1"), facts = head.querySelectorAll(".detail-artist, .detail-facts, .pl-facts, .eyebrow"), btns = [...head.querySelectorAll("button, a.btn, a.k-btn")].filter(seen);
+    const h1 = head.querySelector("h1"), facts = head.querySelectorAll(".detail-artist, .detail-facts, .pl-facts, .eyebrow"), btns = [...head.querySelectorAll("button, a.btn, a.k-btn")].filter(e => seen(e) && !e.matches(".liked-four ~ * .pb-play, .liked-four ~ .pb-play") /* one of the four squares: there with them (4i6) */);
     const rows = [...main.querySelectorAll(".track, .grid > .card, .row-scroll > .card")].filter(seen).slice(0, 14);
     if (h1) { h1.style.transformOrigin = "0 100%"; go(h1, { opacity: 0, transform: "translateY(52px) rotate(4deg)" }, 900, t); }
     facts.forEach(e => go(e, { opacity: 0, transform: "translateY(24px)" }, 620, t + 140, OUT));
@@ -131,7 +131,7 @@
     // not while the page or a column is scrolling (3e4: covers sliding under a still mouse started a lean on every one, each reading the page's
     // layout in the middle of the scroll: a dropped frame each time)
     const t = performance.now(); if (t - leanAt < 14 || t - scrolledAt < 250) return; leanAt = t;
-    const el = e.target instanceof Element && on() && !down ? e.target.closest(LEAN) || e.target.closest(".page-c .pb-play")?.closest("header")?.querySelector(".detail-cover, .pl-mosaic, .pl-cover") /* the cover under its Play (4e9) */ || e.target.closest(".card, .htri-tile")?.querySelector(".cover") : null;
+    const el = e.target instanceof Element && on() && !down ? e.target.closest(LEAN) || e.target.closest(".page-c .pb-play")?.closest("header")?.querySelector(".detail-cover, .pl-mosaic:not(.liked-four), .pl-cover") /* the cover under its Play (4e9); four squares keep still, Play is one of them (4i6) */ || e.target.closest(".card, .htri-tile")?.querySelector(".cover") : null;
     if (el !== lean) { upright(); if (el) { lean = el; el.__box = el.getBoundingClientRect(); shine = document.createElement("span"); shine.className = "mv-shine"; shine.setAttribute("aria-hidden", "true"); document.body.append(shine); } }
     if (!el) return;
     const r = el.__box, x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), big = r.width > 260;

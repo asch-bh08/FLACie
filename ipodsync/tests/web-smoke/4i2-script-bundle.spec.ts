@@ -38,11 +38,20 @@ test('the joined script is the same program as the separate files', async ({ pag
   const answer = await request.get('/' + joined[0]);
   expect(answer.headers()['content-type']).toContain('text/javascript'); expect(answer.headers()['cache-control']).toContain('immutable');
   const files: string[] = []; for (const n of names) files.push(await (await request.get('/' + n)).text());
-  const one = words(await answer.text()), apart = words(files.join('\n;\n'));
+  const one = words(await answer.text()), apart = words(files.map((f) => f + '\n;\n').join(''));
   expect(apart.words.length).toBeGreaterThan(50_000);
   expect(one.words.length).toBe(apart.words.length);
   expect(one.words.filter((w, k) => w !== apart.words[k])).toEqual([]);
   expect(one.parts).toBe(apart.parts); expect(one.tree).toBe(apart.tree);   // (and read as the same statements: a line's end lost or won would show here)
+});
+
+test('every font of the joined styles is there under its lasting address, and the first ones come with the styles', async ({ page, request }) => {
+  await page.goto('/login');
+  const early = await page.locator('link[rel=preload][as=font]').evaluateAll((l) => l.map((x) => x.getAttribute('href')!)); expect(early).toHaveLength(4);
+  const css = (await Promise.all((await page.locator('link[rel=stylesheet]').evaluateAll((l) => l.map((x) => (x as HTMLLinkElement).href))).map(async (h) => (await request.get(h)).text()))).join('\n');
+  const fonts = [...new Set([...css.matchAll(/url\(["']?([^)"']+\.woff2)/g)].map((m) => m[1]))]; expect(fonts.length).toBeGreaterThan(4);
+  for (const f of early) expect(fonts).toContain(f);   // (another address would be fetched twice)
+  for (const f of fonts) { const r = await request.get('/' + f); expect(r.status(), f).toBe(200); expect(f).toMatch(/\.[0-9a-f]{12}\.woff2$/); expect((await r.body()).subarray(0, 4).toString()).toBe('wOF2'); expect(r.headers()['cache-control'], f).toContain('immutable'); }
 });
 
 test('a second visit asks for no script, style or font again, and connects without asking how', async ({ page }) => {

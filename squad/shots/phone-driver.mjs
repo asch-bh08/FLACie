@@ -206,6 +206,7 @@ const go = {
   playlist: async () => { await library(); await tap(/^Late night drive/, 300); },
   // a song playing and another album open: the page in its own cover's colour, the bar in the song's
   albumplaying: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await sleep(2500); await go.albums(); sh('input swipe 540 1500 540 700 400'); await sleep(1200); await tap(/Album \d+/, 600, 1700); },
+  radio: async () => { await library(); await tap(/^Live radio$/, 300, 2050, true); await waitUi((x) => x.some((y) => /^Popular/.test(label(y))), 20000, 900); await sleep(4000); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
   // the Library (4a3): covers where the music is, every row full, the first playlist big; on five screens, then two boxes opened and with no connection.
   // library-empty: an account with nothing in it; library-long: three playlists, the first with a very long name (few ones fill a wide screen's row)

@@ -54,6 +54,13 @@ public class EnginePickTests
     }
 
     [Fact]
+    public void Best_first_keeps_songs_of_the_same_score_in_their_order()
+    {
+        var mixed = Songs(new Random(8), 5_000, 90, 0.4, 0.5); mixed = mixed.OrderBy(c => c.Artist, StringComparer.Ordinal).ToList();
+        Assert.Equal(mixed.OrderByDescending(c => c.Score), Engine.BestFirst(mixed), ReferenceEqualityComparer.Instance);
+    }
+
+    [Fact]
     public void A_big_library_of_songs_scored_nearly_alike_is_not_gone_through_for_each_pick()
     {
         var songs = Songs(new Random(5), 30_000, 1_500, 0.01, 0.01); Engine.Pick(songs, 60, 0.5, "");

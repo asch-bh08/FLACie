@@ -96,7 +96,7 @@ else
         <div class="stats" role="list">
             <button class="stat @(open == "accounts" ? "on" : "")" role="listitem" aria-expanded="@(open == "accounts")" @onclick='() => Toggle("accounts")'><b>@Store.Active.Count()</b><span>Accounts on</span></button>
             <button class="stat @(open == "songs" ? "on" : "")" role="listitem" aria-expanded="@(open == "songs")" @onclick='() => Toggle("songs")'><b>@Lib.Songs.Count.ToString("N0")</b><span>Songs in your library</span></button>
-            <button class="stat @(open == "storage" ? "on" : "")" role="listitem" aria-expanded="@(open == "storage")" @onclick='() => Toggle("storage")'><b>@(space is { } sp ? StorageService.Bytes(sp.Free) : "?")</b><span>Music storage free</span></button>
+            <button class="stat @(open == "storage" ? "on" : "")" role="listitem" aria-expanded="@(open == "storage")" @onclick='() => Toggle("storage")'><b>@(space is { } sp ? StorageService.Bytes(sp.Free) : "–")</b><span>@(space is not null ? "Music storage free" : Session.Nas is null ? "No music drive connected" : "Music drive not answering")</span></button>
             @if (Downloads.Allowed)
             {
                 <button class="stat @(open == "downloads" ? "on" : "")" role="listitem" aria-expanded="@(open == "downloads")" @onclick='() => Toggle("downloads")'><b>@activeDownloads</b><span>Downloads running</span></button>
@@ -143,10 +143,10 @@ else
                             <div class="legend"><span><i class="a" style="background:var(--accent)"></i>Used @StorageService.Bytes(m.Total - m.Free)</span><span>Free @StorageService.Bytes(m.Free)</span><span>Total @StorageService.Bytes(m.Total)</span></div>
                             @if (StorageService.MusicLow(m.Free, States.For(Session).MinFreeGb) is { } low) { <p class="form-error" role="status">@low</p> }
                         }
-                        else { <p class="hint">The music storage didn't report its free space (no NAS is connected to this account).</p> }
+                        else { <p class="hint">@(Session.Nas is null ? "No music drive is connected to this account, so its free space is not known. You can connect one in Settings." : "The music drive did not answer just now, so its free space is not known.")</p> }
                         @if (StorageService.DiskLow(diskFree, diskTotal) is { } small) { <p class="form-error" role="status">Server disk: @small</p> }
                         <dl class="kv">
-                            <dt>Stops downloading below</dt><dd>@States.For(Session).MinFreeGb GB free</dd>
+                            <dt>Downloads stop</dt><dd>when the music storage has under @States.For(Session).MinFreeGb GB free</dd>
                             <dt>Server disk</dt><dd>@StorageService.Bytes(diskFree) free of @StorageService.Bytes(diskTotal)</dd>
                             <dt>Daily charts</dt><dd>@(States.For(Session).Charts.Enabled ? "on" : "off")@(States.For(Session).Charts.LastRun.Length > 0 ? ", last run " + States.For(Session).Charts.LastRun + ": " + States.For(Session).Charts.LastNote : "")</dd>
                         </dl>
@@ -247,7 +247,7 @@ else
     <section class="admin-block" aria-label="Liked songs copied between accounts">
         <div class="shelf-head"><div><h2>Liked songs copied between accounts</h2><small>Before b148 one account's hearts could be copied into another's. This takes your hearts back out of an account and keeps its own. Both are saved to backups first; a song they heart again later stays.</small></div></div>
         <div class="fav-fix">
-            <input class="k-input" @bind="favFrom" @bind:event="oninput" placeholder="The other account's name" aria-label="The other account's name" />
+            <input class="k-input" @bind="favFrom" @bind:event="oninput" placeholder="Account name" aria-label="The other account's name" />
             <button class="k-btn-sm" @onclick="FixFavourites" disabled="@(favBusy || string.IsNullOrWhiteSpace(favFrom))">@(favBusy ? "Working…" : "Take my hearts out")</button>
         </div>
         @if (favResult is not null) { <p class="hint" role="status">@favResult</p> }

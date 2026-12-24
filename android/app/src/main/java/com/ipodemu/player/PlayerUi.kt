@@ -1901,11 +1901,7 @@ fun SongList(
                 items(list, key = { "${it.index}${it.value.path}" }, contentType = { "song" }) { row(it.index, it.value) }
             }
         } else {
-            val inPlace = missingBefore.values.sumOf { it.size }
-            if (inPlace > 0) item {
-                val fetchAll = { missingBefore.values.flatten().forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { if (full) PageChip("Fetch all $inPlace", false, fetchAll, icon = Glyph.DOWNLOADED) else GlossPill("Fetch all $inPlace", fetchAll, icon = Glyph.DOWNLOADED, height = 34.dp) }
-            }
+            // (an album's missing songs come by themselves as it opens: no button for them, 1o0)
             // a playlist's songs sit on one card, as on the web (PlaylistLookUi.kt)
             itemsIndexed(tracks, key = { i, t -> "$i${t.path}" }, contentType = { _, _ -> "song" }) { i, t ->
                 Column(if (look != null && !full) Modifier.playlistCardRow(i, tracks.size, look) else Modifier) { missingBefore[i]?.forEach { (mt, ma) -> missingRow(mt, ma) }; row(i, t) }
@@ -2375,7 +2371,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     }
     val extra = if (userId != null) listOf(SheetItem("Remove from playlist", Glyph.CLOSE) { }) else emptyList()
     // an album: the songs of its catalog tracklist that this library lacks, greyed with Download (owner, 13 Nov: Random Access Memories showed 3 of
-    // 13), and opening it asks for them, up to 20 (as a playlist someone looks at does); the web's Album page
+    // 13), and opening it asks for them (as a playlist someone looks at does); the web's Album page
     val albumMissing by androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.WebCatalog.Song>(), d.id, tracks.size) {
         if (d.kind != DetailKind.ALBUM || tracks.isEmpty()) return@produceState
         value = withContext(Dispatchers.IO) {
@@ -2389,7 +2385,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             } catch (e: Exception) { emptyList() }
         }
         if (value.isNotEmpty() && app.library.downloadsConfigured() && com.ipodemu.library.AlbumAutoFetch.first(d.id))
-            value.take(20).forEach { c -> app.library.requestDownload(c.artist, c.title, tracks[0].album, 0) }
+            value.take(com.ipodemu.library.AlbumAutoFetch.MAX).forEach { c -> app.library.requestDownload(c.artist, c.title, tracks[0].album, 0) }
     }
     val missing = if (userId != null) userSongs.second else emptyList()
     // each missing song before the first song here with a later place on the album (disc, then track), else at the end

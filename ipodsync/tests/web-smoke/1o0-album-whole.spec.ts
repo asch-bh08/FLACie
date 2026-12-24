@@ -1,0 +1,39 @@
+import { test, expect } from '@playwright/test';
+import http from 'node:http';
+import { signIn } from './sharp-helpers';
+
+// 1o0 (24 Dec): an album with songs the library lacks shows them like its other songs, numbered in their place, with no word and no button; the server is asked for them as
+// the page opens. The stand-in catalogue and download stack run in here (as in 1i-download-tags.spec.ts): nothing is ever found, so the rows stay.
+const FM = Number(process.env.FM_PORT || 8197), asked: string[] = [];
+const song = (n: number, title: string) => ({ id: 8800 + n, title, duration: 200, track_position: n, disk_number: 1, artist: { name: 'Brass Monkeys' }, album: { id: 8800, title: 'Brass Album 1' } });
+const SONGS = ['Velvet 9', 'Copper Rain', 'Orbit 10', 'Harbour 11', 'Lantern 12', 'Tin Parade'].map((t, i) => song(i + 1, t));
+const server = http.createServer((req, res) => {
+  let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
+    const u = new URL(req.url!, 'http://x'), p = u.pathname, json = (o: unknown) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (p === '/slskd/api/v0/searches' && req.method === 'POST') { asked.push(String(JSON.parse(body || '{}').searchText)); return json({}); }
+    if (p.startsWith('/slskd/api/v0/searches/')) return json(u.searchParams.get('includeResponses') ? { responses: [] } : { isComplete: true, state: 'Completed', responseCount: 0 });
+    if (p === '/api.deezer.com/search/album' && /brass album/i.test(u.searchParams.get('q') ?? '')) return json({ data: [{ id: 8800, title: 'Brass Album 1', artist: { name: 'Brass Monkeys' }, nb_tracks: 6, record_type: 'album', cover_xl: '' }] });
+    if (p === '/api.deezer.com/album/8800/tracks') return json({ data: SONGS });
+    if (p.startsWith('/itunes.apple.com/')) return json({ results: [] });
+    return json({ data: [] });
+  });
+});
+test.beforeAll(async () => { await new Promise<void>((ok) => server.listen(FM, '127.0.0.1', ok)); });
+test.afterAll(async () => { (server as any).closeAllConnections?.(); await new Promise<void>((ok) => server.close(() => ok())); });
+
+test('missing songs of an album look like the others and are asked for without a click', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
+  const rows = page.locator('.tracks > .track'), coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 }); await expect(rows).toHaveCount(6);
+  await expect(coming.locator('.track-title')).toHaveText(['Copper Rain', 'Tin Parade']); await expect(coming.locator('.track-no')).toHaveText(['2', '6']);
+  await expect.poll(() => ['copper rain', 'tin parade'].filter((t) => asked.some((a) => a.toLowerCase().includes(t))).length, { timeout: 30_000 }).toBe(2);
+  // still no word and no button on them once the search came to nothing
+  await page.waitForTimeout(1500); await expect(page.getByTestId('pending-state')).toHaveCount(0); await expect(page.locator('main')).not.toContainText(/Not downloaded yet|Searching|Couldn't find/);
+  await expect(coming.locator('button')).toHaveCount(2); expect(await coming.allInnerTexts()).toEqual(['2\nCopper Rain\nBrass Monkeys', '6\nTin Parade\nBrass Monkeys']);
+  for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+    const look = (r: string) => page.locator(r).first().evaluate((e) => { const t = e.querySelector('.track-title')!, c = getComputedStyle(t); return { ink: c.color, size: c.fontSize, faint: getComputedStyle(e).opacity, x: Math.round(t.getBoundingClientRect().x) }; });
+    expect(await look('.track.coming'), `${w}`).toEqual(await look('.tracks > .track:not(.coming):not(.now)'));
+    await page.screenshot({ path: `test-results/shots/1o0-${w}.png` });
+  }
+});

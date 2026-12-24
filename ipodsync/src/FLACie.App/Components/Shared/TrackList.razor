@@ -113,7 +113,13 @@
     </ol></li>;
     /// <summary>A song of a playlist found online that is not fetched yet: its Download button fetches it first (owner, 12 Nov).</summary>
     [Parameter] public Action<WaitingSong>? OnFetch { get; set; }
-    RenderFragment WaitingRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
+    /// <summary>An album's missing songs look like its others: no word, no button, they come by themselves, and a click asks for one now (1o0, as on the phone).</summary>
+    [Parameter] public bool QuietWaiting { get; set; }
+    RenderFragment WaitingRow(WaitingSong w) => QuietWaiting ? QuietRow(w) : LoudRow(w);
+    RenderFragment QuietRow(WaitingSong w) => @<li class="track coming" data-testid="coming-song">
+        <button class="track-main" @onclick="() => (w.Failed ? OnRetry ?? OnFetch : OnFetch)?.Invoke(w)">@if (Numbered) { <span class="track-no">@(w.Before + Waiting!.TakeWhile(x => x != w).Count() + 1)</span> } else { <Cover Size="@ThumbSize" /> }<span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span></span></button>
+    </li>;
+    RenderFragment LoudRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
         <span class="track-main"><Cover Size="@ThumbSize" /><span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span>
             <span class="pending-state" data-testid="pending-state">@w.Status@if (w.Percent is { } pc) {<span class="pending-bar" aria-hidden="true"><i style="width:@(pc)%"></i></span>}</span></span></span>
         @if (w.Failed && OnRetry is not null) { <button class="btn" @onclick="() => OnRetry(w)">Try again</button> }

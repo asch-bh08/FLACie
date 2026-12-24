@@ -647,7 +647,10 @@ private fun SongFacts(t: Track, toneC: Color, lyricsSource: String?, onRadio: Bo
     val ver = remember(t.path) { SongVersion.of(t.origTitle.ifEmpty { t.title }, t.artist) }
     val own by androidx.compose.runtime.produceState<String?>(null, t.path, tags) { value = com.ipodemu.library.SongTagsStore.album(app, t) }
     // a file with no album, year, genre or track number shows them from the library's other copy of the song that has them (3b6, owner 19 Dec: "…"), as the web does
-    val known = remember(t.path) { if (cloud) t else com.ipodemu.library.InfoLines.bestTagged(t, try { app.library.copiesOf(t.title, t.artist) } catch (_: Exception) { emptyList() }) }
+    val known = remember(t.path) { if (cloud) t else {
+        val mb = try { app.mb.overlay.get(app.mb.keyOf(t)) } catch (_: Exception) { null }   // (the match chosen under Fix the match)
+        com.ipodemu.library.InfoLines.known(t, try { app.library.copiesOf(t.title, t.artist) } catch (_: Exception) { emptyList() }, mb?.album.orEmpty(), mb?.year ?: 0)
+    } }
     // the web's rows in the web's order (owner, 16 Dec, 1p3: "…")
     Detail(listOf(
         "Title" to t.title, "Artist" to (tags?.artists?.takeIf { it.size > 1 }?.joinToString(", ") ?: t.artist),

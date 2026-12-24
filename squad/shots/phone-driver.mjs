@@ -33,7 +33,7 @@ if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || LIBRARY ||
 }
 requireEmulator(); await requireMock(MOCK);
 
-const fail = (m) => { console.log(`not found: ${m}`); process.exit(1); };
+const fail = (m) => { try { shot(path.join(arg('shots', '.'), 'failed.png')); } catch { } console.log(`not found: ${m}`); process.exit(1); };
 sh('logcat -G 8M; logcat -c', { quiet: true }); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000); if (!ui) fail('the sign-in screen');
@@ -229,7 +229,7 @@ const go = {
     const sw = () => (dump() || []).find((x) => /^Breathing cover/.test(label(x)) && x.y2 - x.y1 < 260), hold = async () => { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); },
       // (graphs that move are never still, and the screen is only read when it is: on GitHub's emulator every reading came back empty. The picture is taken live, the reading paused, 23 Dec)
       live = async (n) => { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); pic(n); await hold(); },
-      wall = async (...names) => { await tap(/^Visual/, 1700); await sleep(3000); names.forEach(pic); await hold(); };
+      wall = async (...names) => { /* (paused while the button is looked for: at 720 dp every reading of the moving page came back empty, 24 Dec) */ await hold(); await tap(/^Visual/, 1700); key('KEYCODE_MEDIA_PLAY'); await sleep(3000); names.forEach(pic); await hold(); };
     await go.playing(); await wall('phone', 'wall');
     const old = !sw(), first = sw();
     if (!old) { check('the switch is there and on', /, on$/i.test(label(first)), label(first)); check('it is a small one', first.y2 - first.y1 <= 190, `${first.y2 - first.y1} px high`); }
@@ -339,7 +339,12 @@ const go = {
   // (at 320 dp the made-up library's few named songs fill the first screen: down to a numbered one)
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850, true); await tap(/Open Now Playing/); /* (by its name: at another size the bar stands at another height, and it was looked for between 1930 and 2130, 24 Dec) */
     // (tapped while the bar still slid in, nothing opened and the walk went on over the list of songs: the bar still there means it did not open, 24 Dec)
-    for (let i = 0; i < 3; i++) { const bar = (dump() || []).find((x) => /Open Now Playing/.test(label(x))); if (!bar) break; tapNode(bar); await sleep(2500); if (i === 2) fail('Now Playing, opened from its bar'); }
+    // (an empty reading is no answer: moving pictures give those. Only the page's own Close, or its colours in the app's log, says it is open)
+    let open = false, held = false; for (let i = 0; i < 14 && !open; i++) { const u = dump() || [], bar = u.find((x) => /Open Now Playing/.test(label(x)));
+      open = u.some((x) => /^Close Now Playing/.test(label(x))) || (!bar && /^now-playing (cover|last|default)/m.test(sh('logcat -d -v raw -s FLACieColour:I', { quiet: true })));
+      if (!open) { if (bar) tapNode(bar); else if (!u.length && i === 4) { key('KEYCODE_MEDIA_PAUSE'); held = true; } await sleep(2000); } }
+    if (held) key('KEYCODE_MEDIA_PLAY');
+    if (!open) fail('Now Playing, opened from its bar');
     await tipGone(); },
   // a short message (3s5), pictured while it is on: the chip after "Add to queue", the bar after a long press on its play button ("Volume at max")
   'says-chip': async () => { await go.playing(); await tap(/^More options$/); await saying(/^Add to queue$/, (n) => tapNode(n)); },

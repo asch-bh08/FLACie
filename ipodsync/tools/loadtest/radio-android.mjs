@@ -79,7 +79,7 @@ async function main() {
     if (turn === 1) firstAt = Date.now();
     // where the station is by the clock (a listener who comes back mid-break joins the break, as on a real station): the first one's seconds
     const at = () => turn === 1 ? sec : 8 + Math.floor((Date.now() - firstAt) / 1000);
-    const said = () => at() <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : at() <= 60 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
+    const said = () => at() <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : at() <= 100 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
     const one = () => { sec++; const src = turn === 1 ? M1 : M2, tone = Buffer.alloc(RATE); src.copy(tone, 0, Math.min((sec - 1) * RATE, src.length), Math.min(sec * RATE, src.length));
       pending = Buffer.concat([pending, tone]);
       while (pending.length >= RATE) { res.write(pending.subarray(0, RATE)); const t = Buffer.from(said()), n = Math.ceil(t.length / 16), m = Buffer.alloc(1 + n * 16); m[0] = n; t.copy(m, 1); res.write(m); pending = pending.subarray(RATE); } };
@@ -141,7 +141,8 @@ async function main() {
   let adUi = null;
   let lyricsSeen = null;
   let backUi = null;
-  while (Date.now() - t0 < 150000) {
+  // (75 s of adverts: with 35 a slow emulator was still reading the screen when the next song came on, 24 Dec)
+  while (Date.now() - t0 < 200000) {
     const d = mediaSession().description ?? ''; const at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0;
     if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
       if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); }
@@ -166,7 +167,7 @@ async function main() {
   const heart = (dump() ?? []).find((n) => label(n) === 'Like'); let sheet = [], behind = false, info = [];
   if (heart) { tapNode(heart); await sleep(1800); sheet = lab(); behind = sheet.some((t) => /^DAB radio, /.test(t)); step('like-sheet'); key('KEYCODE_BACK'); await sleep(1200); }
   const infoTab = (dump() ?? []).find((n) => label(n) === 'Song info' || label(n) === 'Info');
-  if (infoTab) { tapNode(infoTab); await sleep(3500); info = lab(); step('info'); for (let i = 0; i < 4; i++) { sh('input swipe 540 1200 540 450 400'); await sleep(900); info = info.concat(lab()); } step('info-down'); }
+  if (infoTab) { tapNode(infoTab); await sleep(3500); info = lab(); step('info'); for (let i = 0; i < 9 && !info.some((t) => /^station$/i.test(t)); i++) { sh('input swipe 540 1200 540 450 400'); await sleep(900); info = info.concat(lab()); } step('info-down'); }
   const lc = String(sh('logcat -d', { quiet: true }) ?? ''); fs.writeFileSync(path.join(here, 'radio-logcat.txt'), lc);
   const diag = lc.split('\n').filter((l) => /FLACieDiag/.test(l)); console.log(diag.slice(-25).join('\n'));
   voice.close(); stopAll();

@@ -91,6 +91,11 @@ object DialLayout {
         val ends = radius * (1f - kotlin.math.cos(2 * STEP).toFloat()) + cover * (.62f + scale(2f) / 2)
         return Arc(cover, radius, width / 2, radius + cover * .62f, middle, top, maxOf(top + middle, ends) + CLEAR)
     }
+    /** The free corner on either side of the arc's top cover, in dp: how wide, and how high until the next cover begins (4j5: Home's greeting stands there). */
+    fun corner(width: Float): Pair<Float, Float> {
+        val a = arc(width)
+        return (a.cx - a.cover * scale(0f) / 2 - CLEAR - 12f) to (a.cy - a.radius * kotlin.math.cos(STEP).toFloat() - a.cover * scale(1f) / 2)
+    }
 }
 
 /** One choice on the [InfinityPair]: a quick pick (a song) or a playlist; [rows] are what is in it (its album's songs, or the playlist's). */
@@ -116,6 +121,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                  sign: Boolean = true,
                  /** the person picked one: a tap, a slide, a Spin or a tab switch (not where it starts) */
                  onPick: (InfinityItem) -> Unit = {},
+                 /** in the free corners beside the top cover, [wide] by [high] dp each: it takes no height of its own (4j5) */
+                 corners: (@Composable (wide: Float, high: Float) -> Unit)? = null,
                  /** the name, buttons and songs under it; [spins]: there is more than one cover, so two taps on the big one spin it */
                  below: @Composable (cur: InfinityItem, spins: Boolean) -> Unit) {
     if (picks.isEmpty() && lists.isEmpty()) return
@@ -199,6 +206,9 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 if (lists.isNotEmpty()) DialChip("Playlists", onList) { switchTo(true) }
                 if (picks.isNotEmpty()) DialChip("Quick picks", !onList) { switchTo(false) }
             }
+            Box(contentAlignment = Alignment.TopCenter) {
+            // (under the covers: one that slides past goes over the words)
+            if (corners != null) Box(Modifier.padding(top = 4.dp).size(side.dp, arc.height.dp)) { val c = DialLayout.corner(side); corners(c.first, c.second) }
             Box((if (!LocalPageBack.current) Modifier.dialOpens() else Modifier).padding(top = 8.dp).size(side.dp, arc.height.dp).graphicsLayer {
                 alpha = .5f + .5f * swap.value
                 rotationZ = (1f - swap.value) * (if (onList) -30f else 30f); val k = .8f + .2f * swap.value; scaleX = k; scaleY = k
@@ -272,6 +282,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp), sign = sign,
                     onSpin = if (n > 1) ({ spin() }) else null, stops = { stopped[0].also { stopped[0] = false } })
             }
+            }
             below(cur, n > 1)
         }
     }
@@ -316,9 +327,10 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
 
 /** A new account has no playlists and no Quick picks yet: only the big cover, with what is playing (or was last) or a first idea from the library. */
 @Composable
-internal fun LoneCover(item: InfinityItem, playing: Boolean, below: @Composable () -> Unit) {
+internal fun LoneCover(item: InfinityItem, playing: Boolean, corners: (@Composable (wide: Float, high: Float) -> Unit)? = null, below: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val arc = DialLayout.arc(minOf(maxWidth.value, 440f))
+        val side = minOf(maxWidth.value, 440f); val arc = DialLayout.arc(side)
+        if (corners != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(side.dp, arc.middle.dp)) { corners((side - arc.middle) / 2 - DialLayout.CLEAR - 12f, arc.middle) }
         Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { BigCover(item, playing, arc.middle, Modifier); below() }
     }
 }

@@ -166,6 +166,9 @@ public sealed class UserSession
             // until the profile has really been read, nothing is saved back (an empty one would wipe the real one)
             if (own is not null) lock (listLock) { atAccount = ListsOf(own); looksAtAccount = LooksOf(own); }
             if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
+            // (songs known from last time and the profile read: nothing is waited for any more. The refresh is background work, held for as long as anybody
+            // streams, and the page went on saying that the server is slow all that time: 24 Dec)
+            if (ProfileLoaded && Library.Songs.Count > 0 && (Overdue || Problem == SlowMessage)) { InTime(profileProblem); Changed?.Invoke(); }
             // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
             if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
             // (asked beside the library, not before it: each question may take a minute when Jellyfin hangs)

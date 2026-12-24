@@ -23,8 +23,9 @@ for (const [name, w, h] of [['PC', 1440, 900], ['tablet', 900, 1100], ['phone', 
       const p = document.querySelector('.ls-panel') as HTMLElement, ul = document.querySelector('.ls-lyrics') as HTMLElement, out: string[] = [];
       ul.style.paddingBottom = '2000px';   // so every line can be brought to the top
       for (let y = 0; y < 700; y += 13) {
-        p.scrollTop = y;
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // read only where the test put the panel: the song goes on, and the page's own glide to the next line moved it in the very frame that was read; the fade
+        // follows the scrolling a frame later, so a line on its way out was measured where it no longer was (24 Dec)
+        for (let i = 0, at = -1; i < 60 && p.scrollTop !== at; i++) { (p as any)._glide = {}; p.scrollTop = y; at = p.scrollTop; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); if (p.scrollTop !== at) at = -1; }
         const top = p.getBoundingClientRect().top;
         for (const li of ul.querySelectorAll('li')) {
           const b = li.getBoundingClientRect(), o = +getComputedStyle(li).opacity;

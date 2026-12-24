@@ -330,14 +330,15 @@ window.flacie = (() => {
       // Edge and Chrome never say more than about 2.2 s of an AAC station (KISS) is banked, however much has come: waiting for 4 was 15 s of silence at every
       // start, every way back from an ad break and every small gap (owner, 17 Dec, 1z8 + 1z9: "…", "…"). So once what it says stops growing, that is all it will ever say, and the sound goes on
       if (liveAhead() > most + 0.15) { most = liveAhead(); mostAt = performance.now(); }
-      if (most >= 1 && performance.now() - mostAt > 700) { liveHoldOff(); return; }
+      // (at about 2.2 s it is at that most already: a third of a second without growth will do, 24 Dec)
+      if (most >= 1 && performance.now() - mostAt > (most >= 1.9 ? 300 : 700)) { liveHoldOff(); return; }
       // not started after 25 s (some stations take a while), or started but nothing more for 15 s: open it again; some, but slowly: play what there is
       const waited = performance.now() - t0;
       liveComing();
       // it had played, and now nothing at all comes: the line is dead without having said so (another network), so it is asked for afresh (2c9)
       // a new connection gets longer to answer, but the first few after a dead line less: the browser asks over other lines it still had open, which died with it, one
       // after another, and at 6 s each the station stayed away for half a minute (23 Dec). FLACie has the sound at hand and answers at once
-      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > (audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD)) { liveHoldOff(); liveReconnect("dead"); return; }
+      if (liveJoined && liveAhead() < 0.5 && performance.now() - Math.max(liveCameAt, liveConnectAt) > livePatience()) { liveHoldOff(); liveClear(); liveReconnect("dead"); return; }
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
         const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
       }
@@ -347,11 +348,25 @@ window.flacie = (() => {
   };
   // more sound: looked at then too, not only by the timer, which a tab in the background gets once a second or once a minute
   audio.addEventListener("progress", () => { if (liveHolding && liveAhead() >= LIVE_CUSHION) liveHoldOff(); });
+  // Nothing has come for three seconds while the sound in hand still plays. A line that died without a word (another network) took every connection the browser
+  // keeps open with it, and the next tries went over those one after another: 12 s of silence (24 Dec, 2c9). A few small questions at once use them all: one
+  // without an answer within a second is closed, so by the time the sound runs out the next try gets a new connection at once.
+  // [liveUp]: when they were last answered, 0 when they were not. A connection opened after that is good, so silence on it is the station's own: it is left
+  // open longer, and what follows it comes at once. With the line in doubt it was closed and opened again further and further apart, and a station that came
+  // back in between waited for the next try (24 Dec).
+  let liveAsking = false, liveUp = 0;
+  const livePatience = () => liveUp ? (liveConnectAt > liveUp ? 6000 : 1200) : audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD;
+  const liveClear = () => {
+    if (liveAsking || !isLive(audio.src) || !liveJoined) return;
+    liveAsking = true;
+    Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1000) }))).then((all) => { liveAsking = false; liveUp = all.some((x) => x.status === "fulfilled" && x.value.ok) ? performance.now() : 0; });
+  };
+  audio.addEventListener("stalled", liveClear);
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
     if (!isLive(src) || liveTimer) return;
-    const wait = why === "resume" ? 0 : why === "dead" && liveTries < 5 ? (liveTries++ ? 250 : 0) : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
+    const wait = why === "resume" ? 0 : why === "dead" ? (liveTries++ ? 250 : 0) : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
     root.classList.add("live-reconnecting");
     const go = () => {
       liveTimer = 0;

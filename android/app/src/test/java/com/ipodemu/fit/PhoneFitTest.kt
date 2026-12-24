@@ -45,6 +45,12 @@ class PhoneFitTest {
     @Test fun s22ThreeButton() { walk("S22-3button-360x732", "w360dp-h732dp-xxhdpi") }
     @Test fun s22ThreeButtonBigText() { walk("S22-3button-big-text", "w360dp-h732dp-xxhdpi", font = 1.3f) }
     // and every width from 300 to 1000 dp in 50 dp steps, at a phone's height (owner, 3g7: "…")
+    // the quieter pages (24 Dec, 4g9): opened from the Library, Settings or a menu, and never looked at by this check before. The sizes where things get cut:
+    // the smallest phone, big text, the Fold open and a phone on its side
+    @Test fun quietSmall() { walk("quiet-small-320x640", "w320dp-h640dp-xhdpi", quiet = true) }
+    @Test fun quietBigText() { walk("quiet-S22-big-text", "w360dp-h780dp-xxhdpi", font = 1.3f, quiet = true) }
+    @Test fun quietFoldOpen() { walk("quiet-Fold-open-750x832", "w750dp-h832dp-xxhdpi", quiet = true) }
+    @Test fun quietLandscape() { walk("quiet-side-780x360", "w780dp-h360dp-land-xxhdpi", quiet = true) }
     @Test fun everyWidth() {
         val all = LinkedHashMap<String, MutableList<Int>>()
         for (w in 300..1000 step 50) for (p in walk("w$w", "w${w}dp-h780dp-xxhdpi", gate = false)) all.getOrPut(p) { ArrayList() } += w
@@ -52,7 +58,7 @@ class PhoneFitTest {
         gate("every-width", all.keys.toList(), lines)
     }
 
-    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true): List<String> {
+    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false): List<String> {
         RuntimeEnvironment.setQualifiers(qualifiers)
         if (font != 1f) RuntimeEnvironment.setFontScale(font)
         val app = RuntimeEnvironment.getApplication() as App
@@ -68,7 +74,24 @@ class PhoneFitTest {
             rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }
             rule.waitForIdle()
             val album = songs.first()
-            val pages: List<Pair<String, () -> Unit>> = listOf(
+            val pages: List<Pair<String, () -> Unit>> = if (quiet) listOf(
+                "genres" to { go(Screen.Lib(LibKind.GENRES)) },
+                "genre" to { go(Screen.Detail(DetailKind.GENRE, "Eurodance")) },
+                "recent" to { go(Screen.Detail(DetailKind.RECENT)) },
+                "edit-playlist" to { go(Screen.EditPlaylist(list.id)) },
+                "queue" to { go(Screen.Queue) },
+                "offline" to { go(Screen.Offline) },
+                "music" to { go(Screen.Music) },
+                "sources" to { go(Screen.Sources) },
+                "dashboard" to { go(Screen.Dashboard) },
+                "download-log" to { go(Screen.DownloadLog) },
+                "headphones" to { go(Screen.Headphones) },
+                "import" to { go(Screen.Import) },
+                "stations" to { go(Screen.Stations) },
+                "jam" to { go(Screen.Jam) },
+                "invite" to { go(Screen.Together(invite = true)) },
+                "licences" to { go(Screen.Legal(privacy = false)) },
+            ) else listOf(
                 "home" to { go(Screen.Home) },
                 "search" to { go(Screen.Search) },
                 "library" to { go(Screen.Library) },

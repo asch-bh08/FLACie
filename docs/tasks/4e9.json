@@ -37,7 +37,7 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "Spotify: its users asked years for Play and Shuffle as two buttons. Here both, the whole cover is Play and pauses, and the bar keeps Play when scrolled (PageCBar)",
    "phone": null
   },
   {
@@ -47,7 +47,7 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "A helper who had not built it used the pages: Shuffle under Play, words over covers, Escape in More, the spoken name: all fixed in ec8f8cd62, in 4e9-cover-is-play.spec",
    "phone": null
   }
  ]

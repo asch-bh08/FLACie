@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -1682,8 +1681,8 @@ private fun MenuRow(title: String, g: Glyph, count: String, onClick: () -> Unit)
 /** [sub]: the line under the name (a playlist's "18 songs", as the web's); null: the album's artist. */
 fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    val src = remember { MutableInteractionSource() }
-    val focused by src.collectIsFocusedAsState()
+    val src = remember { Touches() }
+    val focused = src.focused
     val spoken = remember(g.name) { g.name + (g.tracks.firstOrNull()?.let { t -> t.albumArtist.ifEmpty { t.artist } }?.takeIf { it.isNotEmpty() }?.let { ", $it" } ?: "") }
     // the cover flies from here to the album page's big one, and home again on Back (owner, 13 Dec, motion pick 2B)
     val cover = rememberSpot()
@@ -1700,8 +1699,8 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, onCl
 @Composable
 internal fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    val src = remember { MutableInteractionSource() }
-    val focused by src.collectIsFocusedAsState()
+    val src = remember { Touches() }
+    val focused = src.focused
     Column(modifier.lively().clip(RoundedCornerShape(14.dp)).clickable(src, null, onClick = onClick).padding(4.dp)) {
         ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).frontInRow().flungIn().pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), thumb = true, corner = 12.dp)
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
@@ -2118,7 +2117,7 @@ private fun NewPlaylistTile() {
 private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modifier = Modifier, heart: Boolean = false, onLong: (() -> Unit)? = null,
                          mark: (@Composable () -> Unit)? = null, flight: String? = null, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    val src = remember { MutableInteractionSource() }
+    val src = remember { Touches() }
     // [flight]: the playlist page's cover key; this card's cover flies up into the page's collage as an album card's does, and home again on Back (3c8)
     val cover = rememberSpot()
     Column(modifier.pressLift(src).clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = "$name, $sub" }

@@ -160,8 +160,8 @@ private fun rememberShelfSongs(pl: UserPlaylist): List<Track> {
 }
 
 @Composable
-private fun PlaylistPress(nav: PlayerNav, pl: UserPlaylist, art: String?, modifier: Modifier, content: @Composable (Modifier, MutableInteractionSource) -> Unit) {
-    val src = remember { MutableInteractionSource() }; val focused by src.collectIsFocusedAsState(); val spot = rememberSpot()
+private fun PlaylistPress(nav: PlayerNav, pl: UserPlaylist, art: String?, modifier: Modifier, content: @Composable (Modifier, Touches) -> Unit) {
+    val src = remember { Touches() }; val focused = src.focused; val spot = rememberSpot()
     Box(modifier.border(if (focused) 3.dp else 0.dp, if (focused) LocalScheme.current.accent else Color.Transparent, RoundedCornerShape(18.dp))
         .semantics(mergeDescendants = true) { contentDescription = "${pl.name}, ${songCount(pl.paths.size)}"; role = Role.Button }
         .clickable(src, null) { CoverFlights.launch(art, spot); nav.push(Screen.Detail(DetailKind.USER, pl.id)) }) { content(Modifier.spot(spot).coverFlightEnd(art, home = true), src) }

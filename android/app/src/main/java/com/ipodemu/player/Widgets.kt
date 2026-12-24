@@ -563,27 +563,10 @@ fun IpodRow(
 ) {
     val sc = LocalScheme.current
     val style = LocalStyle.current
-    val src = remember { MutableInteractionSource() }
-    // pressed or focused, from ONE collector (the two collectIs...AsState calls were two coroutines per row, and a list builds dozens of rows while it scrolls)
-    val hiState = remember { androidx.compose.runtime.mutableStateOf(false) }
-    val ringState = remember { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(src) {
-        val presses = ArrayList<androidx.compose.foundation.interaction.PressInteraction.Press>()
-        var focused = false
-        src.interactions.collect { i ->
-            when (i) {
-                is androidx.compose.foundation.interaction.PressInteraction.Press -> presses.add(i)
-                is androidx.compose.foundation.interaction.PressInteraction.Release -> presses.remove(i.press)
-                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> presses.remove(i.press)
-                is androidx.compose.foundation.interaction.FocusInteraction.Focus -> focused = true
-                is androidx.compose.foundation.interaction.FocusInteraction.Unfocus -> focused = false
-            }
-            hiState.value = presses.isNotEmpty() || focused
-            ringState.value = focused
-        }
-    }
-    val hi = hiState.value
-    val ring = ringState.value
+    // pressed or focused, noted by the touches themselves: no coroutine a row (4i2)
+    val src = remember { Touches() }
+    val hi = src.pressed || src.focused
+    val ring = src.focused
     // what wheelTracked() does, without the composed{} modifier (its remember + node chain per row was measurable on a 10 000-song list)
     val wheelFr = remember { androidx.compose.ui.focus.FocusRequester() }
     Row(

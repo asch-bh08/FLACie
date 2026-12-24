@@ -84,7 +84,7 @@ await fetch(`${MOCK}/__lyrics?on=1&none=1`);
 for (let i = 0; i < 4 && !(dump() || []).some((x) => /^library$/i.test(label(x)) && x.cy >= 2000); i++) { key('KEYCODE_BACK'); await sleep(1200); }
 await openSong(2);
 // the EQ: More, Equaliser, a preset
-{ let u = await read(); const more = u.find((x) => /^More$/.test(label(x)) && x.cy > 900); if (more) { tapNode(more); await sleep(1500); }
+{ let u = await read(); const more = u.find((x) => /^More( options)?$/.test(label(x)) && x.cy > 900); if (more) { tapNode(more); await sleep(1500); }
   let e = null; for (let i = 0; i < 4 && !e; i++) { u = await read(); e = u.find((x) => /^Equali[sz]er/.test(label(x))); if (!e) { sh('input swipe 540 1900 540 1000 300'); await sleep(900); } }
   if (e) { tapNode(e); await sleep(1500); u = await read(); } const pre = u.find((x) => /^(Rock|Bass boost|Bass|Pop|Warm|Vocal)$/i.test(label(x))); check('the EQ is set', !!pre, words(u)); if (pre) { tapNode(pre); await sleep(1000); }
   for (let i = 0; i < 3 && !(await read()).some((x) => FOOT.Lyrics.test(label(x)) && x.cy > 1500); i++) { key('KEYCODE_BACK'); await sleep(1000); } }

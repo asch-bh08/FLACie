@@ -55,7 +55,8 @@ export function parseDump(xml) {
 export function dump() {
   for (let i = 0; i < 3; i++) {
     const r = adb(['shell', 'uiautomator dump /sdcard/ui.xml'], { quiet: true, timeout: 40000 });
-    if (/dumped to/i.test(r)) {
+    dumpSaid = /dumped to/i.test(r) ? '' : r.replace(/\s+/g, ' ').trim().slice(0, 120) || 'uiautomator said nothing in 40 s';
+    if (!dumpSaid) {
       const x = adb(['shell', 'cat /sdcard/ui.xml'], { quiet: true });
       if (x.startsWith('<?xml')) {
         const nodes = parseDump(x);
@@ -69,6 +70,10 @@ export function dump() {
   return null;
 }
 export let anrCount = 0;
+/** Why the last [dump] gave nothing ('' when it did): a screen that keeps moving can't be read, which is not the same as a button that is not there. */
+export let dumpSaid = '';
+/** What is on the screen, for an error's own words. */
+export const onScreen = () => { const u = dump(); return u ? `on screen: ${u.map(label).filter(Boolean).slice(0, 14).join(' | ') || 'nothing with a name'}` : `the screen could not be read: ${dumpSaid || 'no answer'}`; };
 export const label = (n) => (n.text || n.desc || '');
 export const has = (nodes, s) => !!nodes && nodes.some((n) => label(n).includes(s));
 export function find(nodes, s, opts = {}) {

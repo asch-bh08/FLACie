@@ -32,12 +32,11 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
     await expect(page.locator('.car').getByRole('button', { name: /^Shuffle (on|off)$/ })).toBeVisible();
     await expect(page.locator('.car').getByRole('button', { name: /^Repeat/ })).toBeVisible();
     await expect(page.locator('.car-seek input[aria-label="Seek"]')).toBeVisible();
-    const play = page.locator('.car-play');
-    const box = await play.boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(72);
     // the page slides in a little smaller and lower; measured on its way (a slow machine, 24 Dec) every button was 6 px too low. So: once it stands
     const at = () => page.locator('.car').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); });
     await expect.poll(at, { message: 'car mode fills the window once it has come in', timeout: 10_000 }).toBe(`0,0,${size.width},${size.height}`);
+    // (Play too: read while the page still came in at 99 % of its size it was 71.2 of its 72, 24 Dec)
+    expect((await page.locator('.car-play').boundingBox())!.height).toBeGreaterThanOrEqual(72);
     // every button inside the window, nothing runs off the side
     // (which one and where is said, with the song: "false" alone told nothing on 24 Dec)
     expect(await page.evaluate(() => [...document.querySelectorAll('.car button')].filter((b) => { const r = b.getBoundingClientRect(); return !(r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= -1); }).map((b) => { const r = b.getBoundingClientRect(); return `${b.getAttribute('aria-label') ?? b.className} ${Math.round(r.left)},${Math.round(r.top)}-${Math.round(r.right)},${Math.round(r.bottom)} with "${document.querySelector('.car-title')?.textContent}"`; }))).toEqual([]);
@@ -65,6 +64,9 @@ test('car mode keeps every button on the screen with a long song name, on every 
   await page.setViewportSize({ width: 844, height: 390 }); await signIn(page);
   await page.goto('/songs'); await page.locator('.track .track-main').first().click(); await page.waitForTimeout(1000);
   await page.goto('/car'); await expect(page.locator('.car-title')).not.toHaveText('Nothing playing', { timeout: 20_000 });
+  // once the page has come in: the first window was read while it still slid up on a slow machine, 5 px low and 1 % small (24 Dec)
+  const at = () => page.locator('.car').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); });
+  await expect.poll(at, { message: 'car mode stands still', timeout: 10_000 }).toBe('0,0,844,390');
   const bad: string[] = [];
   for (const [w, h] of [[320, 568], [360, 640], [390, 844], [568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [820, 1180], [1024, 600], [1280, 720], [1920, 1080]])
     for (const name of ['Static 6', 'A song with a name of two lines at the very least, and then a remix', 'An extraordinarily long song name that goes on and on with a remix, a feature and the year it came out on that compilation']) {

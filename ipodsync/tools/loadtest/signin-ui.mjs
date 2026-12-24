@@ -1,6 +1,6 @@
 // Signs the app on the emulator in to the mock Jellyfin with Quick Connect, from a freshly cleared app. The address is typed, read back, and typed
 // again until it is right: a busy emulator drops letters (22 Dec: "ht" was all that arrived, and the run waited at the sign-in for ever).
-import { sh, sleep, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, requireEmulator } from './adbui.mjs';
+import { sh, sleep, has, onScreen, find, label, tapNode, tapAt, typeText, key, waitUi, dump, requireEmulator } from './adbui.mjs';
 
 const PKG = 'app.flacie';
 
@@ -44,6 +44,15 @@ export async function signIn(server) {
   requireEmulator();   // it clears the app: only ever on an emulator (emulator-NNNN), never a real phone
   sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  // a walk that measures motion has the phone's animations on, and the covers behind these pages then never stand still: such a screen can often not be read, and
+  // the address box "never came" (24 Dec). Signing in is not what is measured: still while it lasts, moving again after it
+  const moving = sh('settings get global animator_duration_scale', { quiet: true }).trim(), wasOn = Number(moving) > 0;
+  if (wasOn) sh('settings put global animator_duration_scale 0');
+  try { await signInStill(server); } finally { if (wasOn) sh(`settings put global animator_duration_scale ${moving}`); }
+  // (the app reads the setting as it comes on screen)
+  if (wasOn) { key('KEYCODE_HOME'); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(2500); }
+}
+async function signInStill(server) {
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 1500);
   if (!ui) throw new Error('the sign-in screen never came');
@@ -56,7 +65,7 @@ export async function signIn(server) {
     if (ui) break;
     console.log(`the tap on Sign in with Jellyfin did nothing (${i + 1})`);
   }
-  if (!ui) throw new Error('the server address box never came');
+  if (!ui) throw new Error(`the server address box never came; ${onScreen()}`);
   await typeAddress(ui, server);
   const inside = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in') && (has(n, 'Library') || has(n, 'Explore')), 180000, 1500);
   if (!inside) throw new Error('not signed in after three minutes');

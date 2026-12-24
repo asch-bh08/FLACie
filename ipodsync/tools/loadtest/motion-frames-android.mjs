@@ -7,7 +7,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adb, requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapAt, tapNode, key, mediaSession, shot } from './adbui.mjs';
+import { adb, requireEmulator, sh, sleep, setAdb, dump, onScreen, has, find, label, tapAt, tapNode, key, mediaSession, shot } from './adbui.mjs';
 import { signIn, welcomeAway } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -38,17 +38,26 @@ const q = (l, p) => { const s = [...l].sort((a, b) => a - b); return s.length ? 
 const all = {};
 const keep = (name, what, l) => ((all[name] ??= {})[what] ??= []).push(...l);
 
-const nav = async (n) => { const x = (dump() ?? []).find((k) => label(k) === n && k.cy >= 2000); if (x) tapNode(x); await sleep(1800); };
 const seen = (re, lo = 0, hi = 1e9) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
+/** Looked for until it is there. With a song playing the screen may never stand still and can't be read then: it was looked for once, and "account: no button" was
+ *  such a screen (24 Dec). After three tries the song rests while it is looked for, and plays on afterwards. */
+async function there(re, what, lo, hi) {
+  let x = null, rests = false;
+  for (let i = 0; i < 8 && !(x = seen(re, lo, hi)); i++) { if (i === 2 && mediaSession().state === 3) { sh('cmd media_session dispatch pause', { quiet: true }); rests = true; } await sleep(1500); }
+  const why = x ? '' : onScreen();
+  if (rests) { sh('cmd media_session dispatch play', { quiet: true }); for (let i = 0; i < 20 && mediaSession().state !== 3; i++) await sleep(300); await sleep(1500); }
+  if (!x) throw new Error(`${what} is not there; ${why}`); return x;
+}
+const nav = async (n) => { tapNode(await there(new RegExp(`^${n}$`), `the tab ${n}`, 2000)); await sleep(1800); };
 async function openEach(name, what, btn, isOpen) {
-  let bad = 0; const b0 = btn(); if (!b0) throw new Error(`${what}: no button`);
+  let bad = 0; const b0 = await btn();
   // (the first one also makes the menu's code warm: it is not counted)
   for (let i = 0; i <= OPENS; i++) {
     reset(); tapAt(b0.cx, b0.cy); await sleep(900);
     const f = frames(true); if (i > 0) keep(name, what, f);
     // counted from the first frame the press caused to the last one of the opening
     if (i > 0 && f.length) { keep(name, `${what}: worst frame`, [{ ui: Math.max(...f.map((x) => x.ui)), whole: Math.max(...f.map((x) => x.whole)), late: false }]); }
-    if (i === OPENS && !isOpen(dump() ?? [])) bad++;
+    if (i === OPENS) { let u = null; for (let k = 0; k < 5 && !(u = dump()); k++) await sleep(800); if (!u) console.log(`NOTE ${what}: ${onScreen()}`); else if (!isOpen(u)) bad++; }
     if (i === OPENS) shot(path.join(SHOTS, `${name}-${what.replace(/\W+/g, '-')}.png`));
     key('KEYCODE_BACK'); await sleep(700);
   }
@@ -65,14 +74,14 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   let row = null; for (let i = 0; i < 8 && !(row = seen(/^Song \d+$/, 700, 1800)); i++) await sleep(3000); if (!row) throw new Error('no song');
   tapAt(500, row.cy); for (let i = 0; i < 60 && mediaSession().state !== 3; i++) await sleep(300); await sleep(6000);
   if (mediaSession().state !== 3) throw new Error('nothing plays');
-  await openEach(name, 'song menu', () => seen(/^More (options )?for /, 700, 1700), (u) => has(u, 'Play next') || has(u, 'Add to playlist'));
+  await openEach(name, 'song menu', () => there(/^More (options )?for /, "a song's More", 700, 1700), (u) => has(u, 'Play next') || has(u, 'Add to playlist'));
   // the bar carried up and let go near home, by turns, eight times; Android keeps two seconds of frames, so they are read after each
-  const bar = seen(/\. Open Now Playing$/); if (!bar) throw new Error('no bar'); const x = 330, y = bar.cy;
+  const bar = await there(/\. Open Now Playing$/, 'the bar'); const x = 330, y = bar.cy;
   for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${x} ${y} ${x + 60} ${y - 330} 1100`); const f = frames(); if (i > 0) keep(name, 'bar carried', f); await sleep(900); }
-  if (!seen(/\. Open Now Playing$/)) throw new Error('the bar did not come home');
+  await there(/\. Open Now Playing$/, 'the bar, carried and let go,');
   for (let i = 0; i <= 8; i++) { reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 1600 540 700 120`); const f = frames(); if (i > 0) keep(name, 'Songs flung', f); await sleep(300); }
   await nav('Home'); await sleep(2500);
-  await openEach(name, 'account', () => seen(/^Account(:|$)/), (u) => has(u, 'Sign out'));
+  await openEach(name, 'account', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));
   if (mediaSession().state !== 3) console.log(`NOTE ${name} round ${r + 1}: the song had stopped before the end`);
   console.log(`${name} round ${r + 1} done in ${Math.round((Date.now() - t0) / 1000)} s`);
 }

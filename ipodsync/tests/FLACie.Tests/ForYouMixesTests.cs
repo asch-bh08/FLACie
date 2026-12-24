@@ -30,9 +30,9 @@ public class ForYouMixesTests
     public void With_nothing_played_there_is_discover_then_genres_then_decades()
     {
         var m = ForYouMixes.Build(Lib(), None, [], [], 20442);
-        Assert.Equal(["discover", "genre:rock", "genre:electronic", "decade:1990", "decade:2010"], m.Select(x => x.Id));
-        Assert.Equal("Electronic Mix", m[2].Title);
-        Assert.Equal("24 songs", m[2].Subtitle);
+        Assert.Equal(["discover", "genre:electronic", "genre:rock", "decade:1990", "decade:2010"], m.Select(x => x.Id));
+        Assert.Equal("Electronic Mix", m[1].Title);   // (as many songs of each: by name, so the order the library comes in changes nothing)
+        Assert.Equal("24 songs", m[1].Subtitle);
         Assert.Equal("1990s", m[3].Title);
         // Discover: at most two songs an artist, never the same artist twice running
         var d = m[0].Tracks;
@@ -163,6 +163,36 @@ public class ForYouMixesTests
         Assert.Equal(0.07809102558530867, ForYouMixes.Noise("a|b", 20442, "daily0"), 12);
         Assert.Equal(0.12556746043264866, ForYouMixes.Noise("dreamer|livin joy", 20443, "discover"), 12);
         Assert.Equal(0.8426771515514702, ForYouMixes.Noise("sigur rós", 20500, "genre:rock"), 12);
+    }
+
+    [Fact]
+    public void A_version_without_brackets_or_under_its_remixer_is_not_a_second_song()
+    {
+        var lib = OneArtistManyVersions();
+        lib.AddRange([Song("x1", "Hit A Extended Mix", "Star", "Eurodance"), Song("x2", "Hit A (Junior Remix)", "Junior", "Eurodance"), Song("x3", "Hit A", "Junior & Star", "Eurodance"), Song("x4", "Hit B", "Quite Another", "Eurodance")]);
+        var mixes = ForYouMixes.Build(lib, new Dictionary<string, int> { ["a0"] = 30, ["x2"] = 9, ["x3"] = 4 }, [], [], 20442);
+        Assert.All(mixes, m => Assert.True(m.Tracks.Count(t => t.Title.StartsWith("Hit A")) <= 1, m.Id));
+        Assert.Contains(mixes.SelectMany(m => m.Tracks), t => t.Path == "x4");   // another artist's own song of that name is its own
+        Assert.Equal("Star and similar", Daily(mixes).Subtitle);
+    }
+
+    [Fact]
+    public void The_phone_makes_the_same_mixes()
+    {
+        // the phone's test (ForYouMixesTest.kt) has the same library, plays and numbers
+        var mixes = ForYouMixes.Build(OneArtistManyVersions(), new Dictionary<string, int> { ["a0"] = 30, ["r1"] = 9, ["o3-1"] = 4, ["o6-0"] = 2 }, ["o5-0"], ["a0", "o3-1"], 20442);
+        Assert.Equal(TwinMixes, string.Join("\n", mixes.Select(m => m.Id + ": " + string.Join(" ", m.Tracks.Select(t => t.Path)))));
+    }
+    const string TwinMixes = "";
+
+    [Fact]
+    public void How_much_new_comes_next_and_on_Home_follows_the_person()
+    {
+        const long day = 86_400_000L;
+        var same = Enumerable.Range(0, 600).Select(i => Play(i, "Song " + i % 5, 100 * day + i * 60_000)).ToList(); var finds = Enumerable.Range(0, 600).Select(i => Play(i, "Song " + i, 100 * day + i * 60_000)).ToList();
+        Assert.Equal(0.2, NewShare.Next(null), 9); Assert.Equal(0.5, NewShare.Home(null), 9);   // nothing known: what was measured
+        Assert.Equal(0.2 / 3, NewShare.Next(same), 9); Assert.Equal(0.25, NewShare.Home(same), 9);
+        Assert.Equal(0.4, NewShare.Next(finds), 9); Assert.Equal(0.75, NewShare.Home(finds), 9);
     }
 
     static ListenEvent Play(int i, string title, long at) => new($"e{i}", ListenKind.Play, at, title, title, "X", 200, 200);

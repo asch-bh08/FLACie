@@ -55,6 +55,30 @@ public sealed partial class SongVersions
     public bool Add(string title, string artist) => Add(Read(title, artist));
     public bool Add(Track t) => Add(Read(t));
 
+    /// <summary>
+    /// The songs put together by song: each group is one song in its versions, by artists who share a name in the credits (4j9: how often a song was played,
+    /// in any version, is counted for its own artist, not for another's song of that name). The same groups whatever the order they come in; the groups,
+    /// and the songs of each, keep that order. The key is the title and the first of its artists by the alphabet.
+    /// </summary>
+    public static List<(string Key, List<Track> Songs)> Group(IEnumerable<Track> songs)
+    {
+        var byTitle = new Dictionary<string, List<(HashSet<string> Artists, List<Track> Songs)>>(StringComparer.Ordinal); var order = new List<(string Title, HashSet<string> Artists, List<Track> Songs)>();
+        foreach (var t in songs)
+        {
+            var (title, one) = Read(t); if (!byTitle.TryGetValue(title, out var there)) byTitle[title] = there = [];
+            var at = there.FindIndex(g => g.Artists.Contains(one.Lead) || g.Artists.Overlaps(one.Artists));
+            if (at < 0) { var mine = new HashSet<string>(one.Artists, StringComparer.Ordinal) { one.Lead }; var l = new List<Track> { t }; there.Add((mine, l)); order.Add((title, mine, l)); continue; }
+            var to = there[at]; to.Songs.Add(t); to.Artists.Add(one.Lead); to.Artists.UnionWith(one.Artists);
+            // (a song by two artists can be what ties two groups together)
+            for (var i = there.Count - 1; i > at; i--) if (there[i].Artists.Overlaps(to.Artists)) { to.Songs.AddRange(there[i].Songs); to.Artists.UnionWith(there[i].Artists); there[i].Songs.Clear(); there.RemoveAt(i); }
+        }
+        return order.Where(g => g.Songs.Count > 0).Select(g => (g.Title + "|" + g.Artists.Min(StringComparer.Ordinal), g.Songs)).ToList();
+    }
+
+    /// <summary>The version of a song to take: the one played most, else the song itself over a remix or live take, its own album over a compilation.</summary>
+    public static Track Best(IReadOnlyList<Track> versions, Func<Track, double> plays) => versions.Count == 1 ? versions[0]
+        : versions.OrderByDescending(plays).ThenBy(t => Read(t).Song.Version).ThenBy(Matching.IsCompilation).ThenBy(t => t.Path, StringComparer.Ordinal).First();
+
     /// <summary>One release that holds one song in its versions (a single with its remixes): two songs or more, no other among them.</summary>
     public static bool OneSingle(IReadOnlyList<Track> songs)
     {

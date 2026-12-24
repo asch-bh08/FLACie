@@ -35,13 +35,13 @@ public static class ForYouMixes
     /// <summary>A song as the mixes see it: the version to play, how often any version of it was played, whether one is liked or was heard lately.</summary>
     sealed class Song(Track t, string key, string lead)
     {
-        public Track T = t; public readonly string Key = key, Lead = lead; public int Plays, Own = -1; public bool Fav, Recent;
+        public readonly Track T = t; public readonly string Key = key, Lead = lead; public int Plays; public bool Fav, Recent;
         public double Known => Math.Log(1 + Plays) + (Fav ? 1.5 : 0);
         public bool IsNew => Plays == 0 && !Fav;
     }
-    sealed class Artist(string lead, string name)
+    sealed class Artist(string lead)
     {
-        public readonly string Lead = lead, Name = name; public readonly List<Song> Songs = []; public double Score, Taste, Year; public Vibe? Vibe; public string[] Tags = [];
+        public readonly string Lead = lead; public string Name = ""; public readonly List<Song> Songs = []; public double Score, Taste, Year; public Vibe? Vibe; public string[] Tags = [];
     }
 
     /// <summary>0..1, the same for the same song, day and mix, and unlike for any other (FNV-1a, so the phone's is the same number).</summary>
@@ -62,32 +62,29 @@ public static class ForYouMixes
     {
         sense ??= new();
         var favSet = favourites.ToHashSet(StringComparer.Ordinal); var recentSet = recents.Take(60).ToHashSet(StringComparer.Ordinal);
-        // one entry a song, whatever its versions
-        var pool = new Dictionary<string, Song>(StringComparer.Ordinal); var order = new List<Song>(); var byPath = new Dictionary<string, Song>(StringComparer.Ordinal); var count = 0;
-        foreach (var t in songs)
+        // one entry a song, whatever its versions (in the order of their names, so the library's own order changes nothing)
+        var music = songs.Where(t => MadePlaylists.IsMusic(t) && t.DurationMs is not (> 0 and < 40_000)).ToList();
+        if (music.Count < 8) return [];
+        var order = new List<Song>(); var byPath = new Dictionary<string, Song>(StringComparer.Ordinal);
+        foreach (var (key, versions) in SongVersions.Group(music).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
-            if (!MadePlaylists.IsMusic(t) || t.DurationMs is > 0 and < 40_000) continue;
-            count++;
-            var key = Matching.SongKey(t); var n = plays.GetValueOrDefault(t.Path);
-            if (!pool.TryGetValue(key, out var s)) { pool[key] = s = new(t, key, LeadOf(t)); order.Add(s); }
-            else if (n > s.Own || (n == s.Own && Better(t, s.T))) s.T = t;
-            if (n > s.Own) s.Own = n;
-            s.Plays += n; s.Fav |= favSet.Contains(t.Path); s.Recent |= recentSet.Contains(t.Path); byPath.TryAdd(t.Path, s);
+            var t = SongVersions.Best(versions, x => plays.GetValueOrDefault(x.Path)); var s = new Song(t, key, LeadOf(t)); order.Add(s);
+            foreach (var v in versions) { s.Plays += plays.GetValueOrDefault(v.Path); s.Fav |= favSet.Contains(v.Path); s.Recent |= recentSet.Contains(v.Path); byPath.TryAdd(v.Path, s); }
         }
-        if (count < 8) return [];
 
         // the artists: how much each is played, their tags, years and sound
         var artists = new Dictionary<string, Artist>(StringComparer.Ordinal);
         foreach (var s in order)
         {
             if (NotAnArtist.Contains(s.Lead)) continue;
-            if (!artists.TryGetValue(s.Lead, out var a)) artists[s.Lead] = a = new(s.Lead, s.T.Artist);
+            if (!artists.TryGetValue(s.Lead, out var a)) artists[s.Lead] = a = new(s.Lead);
             a.Songs.Add(s); a.Score += s.Plays * 2.0 + (s.Fav ? 3 : 0);
         }
         var place = 0; foreach (var p in recents.Take(30)) { if (byPath.TryGetValue(p, out var s) && artists.TryGetValue(s.Lead, out var a)) a.Score += 2.0 - place * 0.05; place++; }
         var most = Math.Log(1 + artists.Values.Select(a => a.Score).DefaultIfEmpty(0).Max());
         foreach (var a in artists.Values)
         {
+            a.Name = a.Songs.GroupBy(s => s.T.Artist).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.Length).ThenBy(g => g.Key, StringComparer.Ordinal).First().Key;   // (not "Star feat. Someone")
             a.Taste = most > 0 ? Math.Log(1 + a.Score) / most : 0;
             a.Tags = a.Songs.Select(s => s.T.Genre.Trim().ToLowerInvariant()).Where(g => g.Length > 0).GroupBy(g => g).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(3).Select(g => g.Key).ToArray();
             var years = a.Songs.Where(s => s.T.Year >= 1900).Select(s => s.T.Year).ToList(); a.Year = years.Count > 0 ? years.Average() : 0;
@@ -111,25 +108,29 @@ public static class ForYouMixes
             return tie + 0.2 * sound + 0.04 * years;
         }
 
-        // a mix's songs: artists best first, a few songs each, more of each only when the artists run out
+        // a mix's songs: artists best first, a few songs each, more of each only when the artists run out. [core]: the first so many artists go together
+        // for a real reason, and give their few songs each before any other comes in
         var fresh = Math.Clamp(sense.NewShare, 0.1, 0.6);
-        List<Song> Fill(IEnumerable<Artist> from, string mix, int take, Func<Song, bool> may, Func<Artist, int> cap, Func<Song, double>? worth = null)
+        List<Song> Fill(IEnumerable<Artist> from, string mix, int take, Func<Song, bool> may, Func<Artist, int> cap, Func<Song, double>? worth = null, Func<Artist, bool>? core = null)
         {
             var per = from.Select(a => (A: a, Songs: a.Songs.Where(may).OrderByDescending(s => (worth?.Invoke(s) ?? Math.Min(2, s.Known) * 0.35 - (s.Recent ? 0.5 : 0)) + Noise(s.Key, day, mix)).ThenBy(s => s.Key, StringComparer.Ordinal).ToList())).Where(x => x.Songs.Count > 0).ToList();
-            var got = new List<Song>(); var taken = new HashSet<Song>(); var used = new Dictionary<string, int>(StringComparer.Ordinal);
+            var got = new List<Song>(); var taken = new SongVersions(); var used = new Dictionary<string, int>(StringComparer.Ordinal);
             var wantNew = (int)Math.Round(take * fresh);
             // (one round an artist first, so a mix is wide before it is deep; the new songs of a round wait once their share is full, while others are there)
-            for (var extra = 0; extra <= MostPerArtist && got.Count < take; extra++)
+            for (var step = core is null ? 0 : -1; step <= MostPerArtist && got.Count < take; step++)
+            {
+                var extra = Math.Max(0, step); var asked = step < 0 ? per.Where(x => core!(x.A)).ToList() : per;
                 for (var pass = 0; pass < 2 && got.Count < take; pass++)
                     for (var round = 1; round <= PerLead + extra && got.Count < take; round++)
-                        foreach (var (a, list) in per)
+                        foreach (var (a, list) in asked)
                         {
                             if (got.Count >= take) break;
                             var have = used.GetValueOrDefault(a.Lead); if (have >= round || have >= Math.Min(MostPerArtist, cap(a) + extra)) continue;
-                            var s = list.FirstOrDefault(x => !taken.Contains(x) && (pass == 1 || worth is not null || !x.IsNew || got.Count(y => y.IsNew) < wantNew));
+                            var s = list.FirstOrDefault(x => !taken.Has(x.T) && (pass == 1 || worth is not null || !x.IsNew || got.Count(y => y.IsNew) < wantNew));
                             if (s is null) continue;
-                            taken.Add(s); got.Add(s); used[a.Lead] = have + 1;
+                            taken.Add(s.T); got.Add(s); used[a.Lead] = have + 1;
                         }
+            }
             return got;
         }
         List<Track> Lay(IEnumerable<Song> list, string mix) => Space(list.OrderBy(s => Noise(s.Key, day, mix + "/order")).ThenBy(s => s.Key, StringComparer.Ordinal).Select(s => (s.T, s.Lead)).ToList());
@@ -149,8 +150,8 @@ public static class ForYouMixes
                 var start = starts[i]; var mix = "daily" + i;
                 var near = artists.Values.Where(a => a != start).Select(a => (A: a, Near: Goes(start, a)))
                     .Select(x => (x.A, Rank: (x.Near >= 0.25 ? 1 : 0) + x.Near * (0.7 + 0.3 * x.A.Taste) + 0.35 * x.A.Taste + 0.15 * Noise(x.A.Lead, day, mix)))
-                    .OrderByDescending(x => x.Rank).ThenBy(x => x.A.Lead, StringComparer.Ordinal).Take(Length).Select(x => x.A);
-                var list = Fill(near.Prepend(start), mix, Length, s => !inDaily.Contains(s), a => a == start ? PerLead : PerArtist);
+                    .OrderByDescending(x => x.Rank).ThenBy(x => x.A.Lead, StringComparer.Ordinal).Take(Length).Select(x => x.A).ToList();
+                var list = Fill(near.Prepend(start), mix, Length, s => !inDaily.Contains(s), a => a == start ? PerLead : PerArtist, core: a => a == start || Goes(start, a) >= 0.25);
                 if (!Wide(list, 5)) continue;
                 inDaily.UnionWith(list);
                 outp.Add(new(mix, $"Daily Mix {outp.Count + 1}", $"{start.Name} and similar", Lay(list, mix)));
@@ -160,11 +161,12 @@ public static class ForYouMixes
             var tops = byTaste.Take(8).ToList();
             var likely = artists.Values.Select(a => (A: a, Rank: Math.Max(a.Taste, tops.Max(t => t == a ? 0 : Goes(t, a) * t.Taste)))).ToDictionary(x => x.A, x => x.Rank);
             IEnumerable<Artist> Likely(string mix, double luck) => artists.Values.OrderByDescending(a => likely[a] + luck * Noise(a.Lead, day, mix)).ThenBy(a => a.Lead, StringComparer.Ordinal);
-            // Suggested: near what they play, not heard lately
+            // Suggested: near what they play, not heard lately; not in a Daily Mix either, unless the library is so small that they hold nearly all of it
             var suggested = Fill(Likely("suggested", 0.3), "suggested", Length, s => !s.Recent && !inDaily.Contains(s), _ => PerArtist);
+            if (!Wide(suggested, 5)) suggested = Fill(Likely("suggested", 0.3), "suggested", Length, s => !s.Recent, _ => PerArtist);
             if (Wide(suggested, 5)) outp.Add(new("suggested", "Suggested for You", "Based on what you play", Lay(suggested, "suggested")));
             // On Repeat says what was played most, so nothing is held back for its artist
-            var repeat = order.Where(s => s.Plays >= 2).OrderByDescending(s => s.Plays).ThenBy(s => s.Key, StringComparer.Ordinal).Take(25).Select(s => s.T).ToList();
+            var repeat = order.Where(s => s.Plays >= 2).OrderByDescending(s => s.Plays).ThenBy(s => s.Key, StringComparer.Ordinal).Select(s => s.T).Where(new SongVersions().Add).Take(25).ToList();
             if (repeat.Count >= 3) outp.Add(new("repeat", "On Repeat", "Your most played", repeat));
             var old = Fill(Likely("rediscover", 0.5), "rediscover", 25, s => !s.Recent && (s.Fav || s.Plays >= 2), _ => PerLead, s => Math.Min(2, s.Known) * 0.3);
             if (old.Count >= 3) outp.Add(new("rediscover", "Rediscover", "Liked songs you haven't heard lately", Lay(old, "rediscover")));
@@ -190,13 +192,6 @@ public static class ForYouMixes
         foreach (var d in order.Where(s => s.T.Year is >= 1950 and <= 2100).GroupBy(s => s.T.Year / 10 * 10).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Take(3))
             Of("decade:" + d.Key, $"{d.Key}s", d.ToList(), 8);
         return outp;
-    }
-
-    /// <summary>The version of a song to take when none is played more: the song itself over a remix or live take, its own album over a compilation.</summary>
-    static bool Better(Track candidate, Track current)
-    {
-        var a = Engine.IsOtherVersion(candidate); var b = Engine.IsOtherVersion(current);
-        return a != b ? b : Matching.Prefer(candidate, current);
     }
 
     /// <summary>The same songs in the same order, but never one artist twice running while another can go between.</summary>

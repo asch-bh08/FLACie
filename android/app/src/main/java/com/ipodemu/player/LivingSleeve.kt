@@ -1082,11 +1082,25 @@ private fun CoverFrame(
             for (k in played.coerceAtLeast(i - 2) until i) if (kotlin.math.abs(k - gold) > 1) bar(k, 1f)
             if (full > 0f) bar(i, full)
         }
+        // it breathes with the music (4j4): only its layer is scaled, nothing is measured or drawn again, and it rests while paused, unseen, on battery saver or switched off
+        val swell = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val breathes = playing && Tweaks.ambient && VizCover.on(LocalApp.current.prefs)
+        SeenEffect(breathes, heights) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            while (breathes) {
+                val x = fraction() * (n - 1); val i = x.toInt().coerceIn(0, n - 1); val a = heights[i]; val b = heights[minOf(n - 1, i + 1)]
+                swell.floatValue = VizCover.swell((android.os.SystemClock.elapsedRealtime() - t0) / 1000f, a + (b - a) * (x - i))
+                kotlinx.coroutines.delay(VizCover.STEP_MS)
+            }
+            // back to rest softly, not in one jump
+            while (swell.floatValue > .0004f) { swell.floatValue *= .8f; kotlinx.coroutines.delay(16) }
+            swell.floatValue = 0f
+        }
         // the cover, rounded, with a soft shadow; a tap on it is play / pause (handled above, so a press on the frame never reaches it)
         ArtImage(
             artKey,
             // the cover that opened the player (the mini player's, or a row's) flies into this one and back (SharedCover.kt)
-            Modifier.size(cover).coverFlightEnd(artKey, home = false, into = CoverFlights.PLAYER).then(if (shared) Modifier.sharedCover(corner) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            Modifier.size(cover).graphicsLayer { val k = 1f + swell.floatValue; scaleX = k; scaleY = k }.coverFlightEnd(artKey, home = false, into = CoverFlights.PLAYER).then(if (shared) Modifier.sharedCover(corner) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )

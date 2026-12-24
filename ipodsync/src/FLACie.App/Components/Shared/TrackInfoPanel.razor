@@ -93,15 +93,6 @@
         @if (wall && (unavailable || !onData || allowData))
         {
             <div class="viz-wall">
-                @* the breathing cover is no graph of its own any more but a small switch (4d6, 23 Dec): on, it moves softly behind the one that is open. On unless switched off *@
-                @if (!unavailable)
-                {
-                <label class="switch-row viz-cover @(cover ? "" : "off")">
-                    <span class="viz-cover-pic" data-viz="breathe" data-rest="@(cover ? "" : "1")"><canvas aria-hidden="true"></canvas></span>
-                    <span class="viz-cover-words"><b>Breathing cover</b><small>With the open one</small></span>
-                    <input type="checkbox" role="switch" aria-label="Breathing cover" checked="@cover" @onchange="ToggleCover" /><i class="switch" aria-hidden="true"></i>
-                </label>
-                }
                 <div class="viz-tiles">
                     @foreach (var (id, name) in Picks())
                     {
@@ -112,6 +103,11 @@
                         </button>
                     }
                 </div>
+                @* the big cover's breathing (4d6, 4j4): the switch is the last thing here, under the bit rate (4j0). On unless switched off, kept on this device *@
+                <label class="switch-row viz-cover @(cover ? "" : "off")">
+                    <span class="viz-cover-words"><b>Breathing cover</b><small>The big cover moves softly with the music</small></span>
+                    <input type="checkbox" role="switch" aria-label="Breathing cover" checked="@cover" @onchange="ToggleCover" /><i class="switch" aria-hidden="true"></i>
+                </label>
             </div>
             n = 0;
         }
@@ -142,7 +138,7 @@
             }
             else if (unavailable) { <p class="viz-off">The live graphs aren't available in this browser.</p> }
             else if (onData && !allowData) { <p class="viz-off">The live graphs are paused on mobile data: they stream a second copy of the song, about as much data again. <button type="button" class="btn ghost" @onclick="ShowAnyway">Show anyway</button></p> }
-            else { <div class="gs-graph">@if (cover && Part == "viz" && mode != "halo") { <canvas id="viz-behind" aria-hidden="true"></canvas> }<canvas id="viz" class="viz @mode @(Info?.HiRes == true ? "tall" : "")" role="img" aria-label="@Title" onpointerdown="this.dataset.x = event.clientX" onpointerup="const dx = event.clientX - (+this.dataset.x || event.clientX); if (Math.abs(dx) > 48 && event.pointerType !== 'mouse') { this.dataset.sw = 1; this.closest('.graph-box').querySelector('.gs-step.' + (dx < 0 ? 'next' : 'prev'))?.click(); }" onclick="if (this.dataset.sw) { delete this.dataset.sw; return; } flacie.graphFull(this.closest('.graph-box'), true)"></canvas></div> }
+            else { <div class="gs-graph"><canvas id="viz" class="viz @mode @(Info?.HiRes == true ? "tall" : "")" role="img" aria-label="@Title" onpointerdown="this.dataset.x = event.clientX" onpointerup="const dx = event.clientX - (+this.dataset.x || event.clientX); if (Math.abs(dx) > 48 && event.pointerType !== 'mouse') { this.dataset.sw = 1; this.closest('.graph-box').querySelector('.gs-step.' + (dx < 0 ? 'next' : 'prev'))?.click(); }" onclick="if (this.dataset.sw) { delete this.dataset.sw; return; } flacie.graphFull(this.closest('.graph-box'), true)"></canvas></div> }
             @* in full screen: the song and a seek bar under the graph (owner, 11 Nov: "…") *@
             <div class="graph-now">
                 <span class="graph-song"><b>@Track.Title</b><small>@Track.Artist</small></span>
@@ -273,9 +269,9 @@
 
     // curve = live spectrum, leds = bars, wall = scrolling spectrogram, loud = loudness meter, stereo = phase scope and L/R meters, rate = bit rate
     string mode = "ribbons";
-    // the breathing cover with the open graph, in a place of its own (4d6): kept on this device, as the phone keeps its own (Prefs.vizCover). Nothing saved = on. Round bars has the cover in its middle already
+    // whether the big cover breathes (4j4; npWave in flacie.js moves it): kept on this device, as the phone keeps its own (Prefs.vizCover). Nothing saved = on
     bool cover = true, coverRead;
-    async Task ToggleCover() { cover = !cover; await Safe(() => Js.InvokeVoidAsync("localStorage.setItem", "flacie.vizCover", cover ? "1" : "0").AsTask()); }
+    async Task ToggleCover() { cover = !cover; await Safe(() => Js.InvokeVoidAsync("flacie.coverBreathes", cover).AsTask()); }
     bool wall = true; int n;
     void Open(string m) { wall = false; Pick(m); }
     string? shown; bool unavailable;
@@ -305,7 +301,7 @@
 
     IEnumerable<(string Id, string Name)> Picks()
     {
-        // the ones picked on 22 Dec first (3t1); the breathing cover is the switch above them (4d6)
+        // the ones picked on 22 Dec first (3t1); the breathing cover is the switch under them (4j0)
         yield return ("ribbons", "Ribbons");
         yield return ("halo", "Round bars");
         yield return ("hills", "Landscape");

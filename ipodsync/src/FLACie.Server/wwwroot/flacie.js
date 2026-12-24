@@ -656,6 +656,8 @@ window.flacie = (() => {
   // output (no Web Audio in its path, so the browser never resamples it to a fixed rate). The graphs read a silent twin of the same stream
   // through an AudioContext opened at the file's own sample rate, so the spectrum reaches the file's real Nyquist. Not done on iOS.
   // Once the music itself goes through Web Audio (the EQ or Mega Bass is on), the graphs read that instead, and the twin (a second download) is let go.
+  let breathing = true; try { breathing = localStorage.getItem('flacie.vizCover') !== '0'; } catch { }
+  const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let npWaveRaf = 0, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '', pressAt = -1e9;
   document.addEventListener('click', () => { pressAt = performance.now(); }, { capture: true, passive: true });
   const waveCache = new Map(), waveAsking = new Map();   // shapes kept for the songs about to play, and the ones being asked for
@@ -1209,20 +1211,7 @@ window.flacie = (() => {
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     vizStep(vizF); views[vizStyle]?.(vizF);
-    // the breathing cover over or beside it (4d6), on its own canvas with its own memory and size: the graph is never drawn across it
-    const back = document.getElementById("viz-behind");
-    if (back && views.breathe) {
-      if (backCv !== back || nowMs - backAt > 100) { backBox = [back.clientWidth, back.clientHeight]; backAt = nowMs; }
-      const s = Math.min(window.devicePixelRatio || 1, 2), bw = Math.round(backBox[0] * s), bh = Math.round(backBox[1] * s), mine = vs;
-      if (!bw || !bh) return;
-      if (back.width !== bw || back.height !== bh) { back.width = bw; back.height = bh; backMem = {}; }
-      if (backCv !== back) { backCv = back; backF.g = back.getContext("2d"); }
-      backF.w = bw; backF.h = bh; backF.dpr = s; backF.ts = ts; backF.playing = vizF.playing; backF.c = vizCol;
-      vs = backMem; vizStep(backF); views.breathe(backF); vs = mine;
-    }
   };
-  let backCv = null, backMem = {}, backBox = [0, 0], backAt = 0;
-  const backF = {};
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
   let wallOn = false, wallTiles = [], wallTurn = 0, wallCol = null, wallColAt = 0, vizFromBox = null, vizFromId = "";
@@ -1245,7 +1234,7 @@ window.flacie = (() => {
       const w = Math.round(t.box[0] * dpr), h = Math.round(t.box[1] * dpr);
       if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; t.mem = null; }
       [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT] = t.mem || [{}, null, null, null, null, 0, 0, performance.now()];
-      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused && !t.cv.parentElement.dataset.rest; wallF.c = wallCol;
+      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused; wallF.c = wallCol;
       try { vizStep(wallF); views[t.id](wallF); } catch { }
       t.mem = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT];
     });
@@ -1255,7 +1244,7 @@ window.flacie = (() => {
   const wallDrop = () => { if (wallRo) wallRo.disconnect(); if (wallIo) wallIo.disconnect(); wallRo = wallIo = null; wallTiles = []; };
   // the tiles on the page now (looked at again five times a second: the page may have drawn them anew)
   const wallFind = () => {
-    const cvs = [...document.querySelectorAll(".viz-tile canvas, .viz-cover canvas")];
+    const cvs = [...document.querySelectorAll(".viz-tile canvas")];
     if (cvs.length === wallTiles.length && cvs.every((c, i) => wallTiles[i].cv === c)) return;
     wallDrop();
     wallTiles = cvs.map(cv => {
@@ -1852,6 +1841,7 @@ window.flacie = (() => {
     // round the cover (bars standing out from a rounded square just outside the picture). The shape stays still; only the played part moves.
     // A press or drag on the bars seeks: the range input in the ring gets the value (input while dragging, change on release).
     // Redrawn four times a second while the player is open and the tab is shown, and at once when the size changes or while dragging.
+    coverBreathes(on) { breathing = !!on; try { localStorage.setItem('flacie.vizCover', on ? '1' : '0'); } catch { } },
     npWave(cv, url, box, fcv, fbox) {
         flacie.npWaveStop();
         if (!cv) return;
@@ -1942,6 +1932,17 @@ window.flacie = (() => {
             }
             g.restore();
         };
+        // the big cover breathes (4j4, 24 Dec): a slow swell, deeper where the song is loud (the same loudness the bars show, so no sound is read for it). Ten steps a
+        // second, and the browser moves it between them; still while paused, with less motion asked for, and with the switch under the visualisers off
+        const cover = np?.querySelector('.ls-cover'); let breathAt = 0, breathT = 0, breathWas = -1;
+        const breathe = (now, played) => {
+            if (!cover || now - breathAt < 100) return;
+            const dt = Math.min(.2, (now - breathAt) / 1000); breathAt = now;
+            const on = !flacie.clock()[2] && breathing && !np.classList.contains('still') && !np.hasAttribute('data-calm') && !lessMotion.matches && cover.offsetParent;
+            let v = 0;
+            if (on) { breathT += dt; const n = 200, x = Math.min(n - 1, played * n), a = Math.floor(x), l = levelAt(a, n) + (levelAt(Math.min(n - 1, a + 1), n) - levelAt(a, n)) * (x - a); v = (.5 - .5 * Math.cos(breathT * 2 * Math.PI / 3.6)) * (.008 + .016 * Math.min(1, Math.max(0, l))); } else breathT = 0;
+            if (Math.abs(v - breathWas) < .0002) return; breathWas = v; cover.style.setProperty('--np-breath', v.toFixed(4));
+        };
         const draw = (now) => {
             npWaveRaf = requestAnimationFrame(draw);
             const frame = !!(fcv && fcv.offsetParent), key = (frame ? 'f' : 'r') + (frame ? fcv.clientWidth : cv.clientWidth) + '|' + ((frame ? fbox : box)?.dataset.mark ?? '');
@@ -1953,6 +1954,7 @@ window.flacie = (() => {
             const t = c[2] ? c[0] : c[0] + Math.min(.5, (now - ctAt) / 1000);
             const played = drag ?? (c[1] > 0 ? Math.min(1, t / c[1]) : 0), dpr = devicePixelRatio || 1;
             if (key !== lastKey) { lastKey = key; lastPlayed = -1; }
+            breathe(now, played);
             if (played === lastPlayed && lastPlayed >= 0) return; lastPlayed = played;
             // (the cover's colour is read twice a second, not on every frame: reading it makes the page work out its styles)
             if (now - onAt > 500) { onAt = now; on = getComputedStyle(np).getPropertyValue('--np-accent').trim() || '#e8774f'; }
@@ -2193,7 +2195,7 @@ window.flacie = (() => {
         peak = Math.max(peak * .86, l > lo * 1.12 ? l : 0);   // a kick: the lows jumping above their own average, fading out
         const st = box.style;
         st.setProperty("--aura-lo", lo.toFixed(2)); st.setProperty("--aura-mid", mid.toFixed(2)); st.setProperty("--aura-hi", hi.toFixed(2)); st.setProperty("--aura-kick", peak.toFixed(2));
-        if (breath) { root.style.setProperty("--np-kick", peak.toFixed(2)); kicked = true; }
+        if (breath && breathing) { root.style.setProperty("--np-kick", peak.toFixed(2)); kicked = true; } else if (breath) quiet();
       };
       // no timer behind a page that stands still: it runs only while Lyrics is up and playing (a phone's closed sheet, and the ground hidden there, count as not)
       const sync = () => {

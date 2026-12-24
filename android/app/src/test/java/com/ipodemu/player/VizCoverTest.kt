@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** 4d6: the breathing cover is a switch over the visualisers, on unless switched off; the choice is kept, and one saved before it was a switch leaves it on. */
+/** 4d6, 4j4: Now Playing's big cover breathes with the music; its switch is the last row under the visualisers, on unless switched off; the choice is kept, and one saved before it was a switch leaves it on. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class VizCoverTest {
@@ -32,25 +32,21 @@ class VizCoverTest {
         try {
             prefs.carVisual = "breathe"
             assertTrue(Prefs(RuntimeEnvironment.getApplication()).vizCover)
-            assertTrue(VizCover.behind("ribbons", VizCover.on(prefs)))
+            assertTrue(VizCover.on(prefs))
         } finally { prefs.carVisual = kept }
     }
 
-    @Test fun behindEveryOtherOneButTheTwoThatCannotHaveIt() {
-        val all = infoGraphs(0, 2).map { it.first }
-        assertEquals(setOf("halo", "rate"), all.filterNot { VizCover.behind(it, true) }.toSet())
-        assertTrue(all.none { VizCover.behind(it, false) })
+    @Test fun aGraphHasItsWholeRoom() {
+        assertEquals(0, VizCover.top("dust")); assertEquals(0, VizCover.top("aura")); assertEquals(120, VizCover.top("ribbons")); assertEquals(120, VizCover.top("halo"))
     }
 
-    @Test fun theCoverBeginsUnderTheNameWithEveryGraph() {
-        for (m in infoGraphs(0, 2).map { it.first }.filter { VizCover.behind(it, true) }) assertEquals(m, 120, VizCover.top(m, true))
-        assertEquals(0, VizCover.top("dust", false)); assertEquals(120, VizCover.top("ribbons", false))   // without it Dust fills the whole height as before
-    }
-
-    @Test fun theCoverAndTheGraphNeverShareRoom() {
-        for (beside in listOf(true, false)) for (h in listOf(300f, 460f, 700f)) { val (c, g) = VizCover.shares(beside, h); assertTrue(c + g < 1f); assertTrue(c > .3f && g > .5f) }
-        assertTrue(VizCover.shares(false, 372f).second * 372f >= .35f * 640f)   // a 360x640 phone's full screen: the graph has at least a third of it
-        assertFalse(VizCover.beside(390f, 420f)); assertTrue(VizCover.beside(800f, 300f))
+    @Test fun theCoverSwellsSoftlyAndDeeperWhereTheSongIsLoud() {
+        val all = (0..720).map { VizCover.swell(it / 100f, 1f) }
+        assertEquals(0f, VizCover.swell(0f, 1f), 1e-4f); assertEquals(.024f, all.max(), 1e-3f); assertTrue(all.min() >= 0f)
+        assertTrue(all.zipWithNext().all { (a, b) -> kotlin.math.abs(a - b) < .0005f })   // no jump
+        assertTrue(VizCover.swell(1.8f, 1f) > 2 * VizCover.swell(1.8f, .1f)); assertTrue(VizCover.swell(1.8f, 0f) > .005f)
+        // on a 320 dp cover it grows under 4 dp each side: the bars round it stand further off
+        assertTrue(320 * all.max() / 2 < NowPlayingFit.gap(false))
     }
 
     @Test fun aPageSavedOnTheOldBreathingCoverOpensTheWall() {

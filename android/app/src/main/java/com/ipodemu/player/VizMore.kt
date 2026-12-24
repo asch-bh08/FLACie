@@ -39,7 +39,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// The five visualisers picked on 22 Dec (3t1): Breathing cover (since 4d6 a switch, VizCover.kt), Ribbons, Round bars, Landscape and Drops. The web's are the same
+// The five visualisers picked on 22 Dec (3t1): Breathing cover (car mode's; in the player the big cover itself breathes, VizCover.kt), Ribbons, Round bars, Landscape and Drops. The web's are the same
 // (viz-more.js); keep the two alike.
 
 /** The playing song's cover, for the graphs that show it and for their colours (null: no cover). */
@@ -177,11 +177,12 @@ internal fun Gfx.ribbons() {
     }
 }
 
-/** Round bars: the cover small in the middle, fine bars in a ring round it, tall where the sound is loud. */
+/** Round bars: fine bars in a ring, tall where the sound is loud, round a light that swells with the beat (no cover in it since 4j4). */
 @UnstableApi
 internal fun Gfx.halo() {
     val n = 48; val lev = levels(n); val e = beat(); val box = min(w, h); val cx = w / 2; val cy = h / 2; val s = box * .4f; val r = s * .79f; val room = box / 2 - r - 4 * dp
-    cover(cx, cy, s, min(22 * dp, s * .1f), 1 + (if (Tweaks.motion) .02f * e else 0f))
+    val lr = r * (.62f + (if (Tweaks.motion) .3f else .1f) * e); val c0 = hueAt(pal, 0f); val c1 = hueAt(pal, .5f)
+    d.drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to c0.copy(alpha = .5f + .4f * e), .6f to c1.copy(alpha = .2f + .2f * e), 1f to c1.copy(alpha = 0f), center = Offset(cx, cy), radius = lr), lr, Offset(cx, cy))
     val lw = max(1.6f * dp, PI.toFloat() * r / n * .5f)
     for (i in 0 until n) {
         val l = 3 * dp + lev[i] * (room - 3 * dp); val c = hueAt(pal, i / (n - 1f))

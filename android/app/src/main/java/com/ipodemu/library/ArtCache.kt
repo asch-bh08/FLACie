@@ -377,10 +377,13 @@ class ArtCache(private val dir: File) {
      * disk and brought into memory now, in the background, so they are there when shown instead of loading in.
      */
     fun keepReady(keys: List<Pair<String, Boolean>>) {
-        for ((k, thumb) in keys) {
-            if (peek(k, thumb) != null) continue
-            val bring = { ioScope.launch { try { load(k, thumb, false, Priority.BACKGROUND) } catch (_: Exception) {} }; Unit }
-            if (has(k)) bring() else prefetch(k, done = bring)
+        // looking on the disk for each of them is not for the thread that draws: Home asks this while it is being shown (24 Dec, 4i2)
+        ioScope.launch {
+            for ((k, thumb) in keys) {
+                if (peek(k, thumb) != null) continue
+                val bring = { ioScope.launch { try { load(k, thumb, false, Priority.BACKGROUND) } catch (_: Exception) {} }; Unit }
+                if (has(k)) bring() else prefetch(k, done = bring)
+            }
         }
     }
 

@@ -162,6 +162,7 @@ public sealed class UserSession
             if (Nas is { } n) try { if (NasClient.ReadText(n, n.ProfilePath) is { } s && JsonNode.Parse(s) is JsonObject p) nasCopy = p; } catch (Exception) when (Kind == "jellyfin") { }
             if (ChooseProfile(own, nasCopy, Jellyfin?.UserId) is { } chosen) Profile = chosen;
             // until the profile has really been read, nothing is saved back (an empty one would wipe the real one)
+            if (own is not null) lock (listLock) atAccount = ListsOf(own);
             if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
             // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
             if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
@@ -434,6 +435,18 @@ public sealed class UserSession
     public async Task SaveAsync(JellyfinClient jf, CancellationToken ct = default)
     {
         if (!ProfileLoaded) return;
+        await syncing.WaitAsync(ct);
+        try { await SaveNowAsync(jf, ct); } finally { syncing.Release(); }
+        // the account is saved where the phones read it: any phone waiting on it is told now (owner, 3 Dec: "…")
+        AccountChanged?.Invoke();
+    }
+    // the account is read or written by one at a time: a read that began before a save and ended after it would take the older copy for what the account holds
+    readonly SemaphoreSlim syncing = new(1, 1);
+
+    async Task SaveNowAsync(JellyfinClient jf, CancellationToken ct)
+    {
+        // what another device saved since is folded in first: this copy goes over the account's whole
+        await FoldInAsync(jf, ct);
         // one save at a time touches the shared profile object: an import saves from several tasks at once, and a JsonObject read from Jellyfin is initialised lazily,
         // so two threads setting a key together wrote it twice (an unreadable profile: the next sign-in failed to load the library)
         string compact, indented;
@@ -450,10 +463,8 @@ public sealed class UserSession
         }
         Exception? failure = null;
         if (Nas is { } na) try { await Task.Run(() => NasClient.WriteText(na, na.ProfilePath, indented), ct); } catch (Exception e) { failure = e; }
-        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); } catch (Exception e) { failure = e; }
+        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); lock (listLock) atAccount = ListsOf(JsonNode.Parse(compact)!.AsObject()); } catch (Exception e) { failure = e; }
         if (failure is not null) throw failure;
-        // the account is saved where the phones read it: any phone waiting on it is told now (owner, 3 Dec: "…")
-        AccountChanged?.Invoke();
     }
 
     /// <summary>The account changed and is saved (this device saved it, or another device's change was read in): a phone waiting on
@@ -463,6 +474,14 @@ public sealed class UserSession
     public void NotifyAccountChanged() => AccountChanged?.Invoke();
 
     long profileSeen;
+    /// <summary>The playlists as the account held them when it was last read or saved, by id: what has changed here and there since (<see cref="PlaylistSync"/>).</summary>
+    Dictionary<string, JsonObject> atAccount = [];
+    static Dictionary<string, JsonObject> ListsOf(JsonObject profile)
+    {
+        var res = new Dictionary<string, JsonObject>();
+        foreach (var o in (profile["playlists"] as JsonArray ?? []).OfType<JsonObject>()) res[S(o, "id")] = o.DeepClone().AsObject();
+        return res;
+    }
 
     /// <summary>
     /// The profile to use: the newer of the account's own copy and the NAS copy. The NAS copy is a file named after the NAS login, which the family
@@ -481,16 +500,22 @@ public sealed class UserSession
 
     /// <summary>
     /// Looks at the account's copy of the profile again and folds in what other devices changed since (a song added to a playlist on the phone, a favourite,
-    /// a playlist made or deleted): playlists by id with the newest edit winning, deletions, favourites added. Without this the web only ever read the profile
+    /// a playlist made or deleted): playlists by id (<see cref="PlaylistSync"/>), deletions, favourites added. Without this the web only ever read the profile
     /// once at sign-in, never showed the phone's edits, and its next save wrote its old copy back over them. True when something changed.
     /// </summary>
     public async Task<bool> RefreshProfileAsync(JellyfinClient jf, CancellationToken ct = default)
+    {
+        await syncing.WaitAsync(ct);
+        try { return await FoldInAsync(jf, ct); } finally { syncing.Release(); }
+    }
+
+    async Task<bool> FoldInAsync(JellyfinClient jf, CancellationToken ct)
     {
         if (!ProfileLoaded || Jellyfin is not { } a) return false;
         JsonObject? remote;
         try { remote = await jf.PullProfileAsync(a, ct); } catch (Exception) { return false; }
         var seen = remote?["updated"]?.GetValue<long>() ?? 0;
-        if (remote is null || seen <= profileSeen) return false;
+        if (remote is null || seen == 0 || seen == profileSeen) return false;   // (not "older": the other device's clock may be behind this one's)
         var changed = false;
         lock (listLock)
         {
@@ -508,11 +533,9 @@ public sealed class UserSession
                 var id = S(rp, "id"); if (id.Length == 0 || gone.Contains(id)) continue;
                 var lp = mine.OfType<JsonObject>().FirstOrDefault(o => S(o, "id") == id);
                 if (lp is null) { mine.Add(JsonNode.Parse(rp.ToJsonString())); changed = true; }
-                else if ((rp["m"]?.GetValue<long>() ?? 0) > (lp["m"]?.GetValue<long>() ?? 0))
-                {
-                    lp["n"] = rp["n"]?.DeepClone(); lp["m"] = rp["m"]?.DeepClone(); lp["tracks"] = rp["tracks"]?.DeepClone(); changed = true;
-                }
+                else if (PlaylistSync.Merge(lp, rp, atAccount.GetValueOrDefault(id))) changed = true;
             }
+            atAccount = ListsOf(remote);
             // favourites: per song the latest of favouriting and removing wins, on every device (FavoriteSync)
             var before = (Profile["favorites"] as JsonArray ?? []).ToJsonString();
             var (favs, favGone) = FavoriteSync.Merge(Profile["favorites"] as JsonArray ?? [], Profile["favgone"] as JsonArray ?? [], remote["favorites"] as JsonArray ?? [], remote["favgone"] as JsonArray ?? []);
@@ -725,18 +748,21 @@ public sealed class UserSession
 
     // ---- play history (in the profile, so Listen again follows the account) ----
 
-    public IReadOnlyList<PlayedEntry> History => (Profile["history"] as JsonArray ?? []).OfType<JsonObject>()
-        .Select(o => new PlayedEntry(S(o, "p"), S(o, "t"), S(o, "a"), o["w"]?.GetValue<long>() ?? 0)).ToList();
+    public IReadOnlyList<PlayedEntry> History { get { lock (listLock) return (Profile["history"] as JsonArray ?? []).OfType<JsonObject>()   // (read while a song starts on another page)
+        .Select(o => new PlayedEntry(S(o, "p"), S(o, "t"), S(o, "a"), o["w"]?.GetValue<long>() ?? 0)).ToList(); } }
 
     /// <summary>Notes that a song started. Returns true when the history changed enough to be worth saving (at most about every two minutes).
     /// [again]: a repeat-one round, always another play (a start of the same song within a minute is otherwise taken as the same start).</summary>
     public bool RecordPlay(Track t, bool again = false)
     {
         if (IsPrivate()) return false;
-        var arr = Profile["history"] as JsonArray ?? (JsonArray)(Profile["history"] = new JsonArray());
-        if (!again && arr.Count > 0 && arr[0] is JsonObject last && S(last, "p") == t.Path && Now() - (last["w"]?.GetValue<long>() ?? 0) < 60_000) return false;
-        arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["w"] = Now() });
-        while (arr.Count > 200) arr.RemoveAt(arr.Count - 1);
+        lock (listLock)
+        {
+            var arr = Profile["history"] as JsonArray ?? (JsonArray)(Profile["history"] = new JsonArray());
+            if (!again && arr.Count > 0 && arr[0] is JsonObject last && S(last, "p") == t.Path && Now() - (last["w"]?.GetValue<long>() ?? 0) < 60_000) return false;
+            arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["w"] = Now() });
+            while (arr.Count > 200) arr.RemoveAt(arr.Count - 1);
+        }
         Changed?.Invoke();
         if (Now() - lastHistorySave < 120_000) return false;
         lastHistorySave = Now();

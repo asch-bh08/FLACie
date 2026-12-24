@@ -274,7 +274,7 @@ public sealed class Library
             var a = Matching.PrimaryArtist(t.Artist);
             return a.Length == 0 || a is "unknown artist" or "unknown" || (pa.Length > 0 && (a.Contains(pa) || pa.Contains(a) || Matching.FolderArtist(t) == pa));
         }
-        if ((byNormTitle.GetValueOrDefault(nt) ?? []).FirstOrDefault(SameArtist) is { } hit) return hit;
+        if (nt.Length > 0 && (byNormTitle.GetValueOrDefault(nt) ?? []).FirstOrDefault(SameArtist) is { } hit) return hit;
         // then the song's own name on both sides: Spotify lists "More And More - Single Version", "Freed From Desire - Radio Edit", "Scatman
         // (ski-ba-bop-ba-dop-bop)" and the files downloaded for them are plain "More And More" (owner, 5 Nov: shown as not in the library after
         // downloading). A remix or live recording keeps its word, so it never stands in for the original

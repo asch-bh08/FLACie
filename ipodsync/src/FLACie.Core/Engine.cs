@@ -153,7 +153,8 @@ public static class Engine
 
         // a song tied to what played (its artist, a related artist or song, its genre, a playlist it is played from) before one that only has a similar
         // vibe and is loved: Voodoo People from search was followed by Party In The USA (owner, 12 Nov). Untied ones come in only when too few are tied
-        if (cands.Count(c => c.Tied) >= o.Take) cands = cands.Where(c => c.Tied).ToList();
+        // (and when every tied one was heard in the last hours: those would come round again while another song fits)
+        if (cands.Count(c => c.Tied) >= o.Take && cands.Any(c => c.Tied && !c.Recent && c.Track is not null)) cands = cands.Where(c => c.Tied).ToList();
         // songs heard lately wait while there are others; the artist that just played is no rail any more, only a soft cost in Blend (5 Dec)
         var ok = cands.Where(c => !c.Recent).ToList();
         if (ok.Count == 0) ok = cands;

@@ -36,19 +36,22 @@ public sealed partial record ShuffleRules(bool NoShuffle = false, bool SpreadArt
         return parts.SelectMany(p => p).ToList();
     }
 
-    /// <summary>The same songs, each next one by another artist than the last whenever one is left.</summary>
-    static List<T> Spread<T>(List<T> left, Func<T, string> artist)
+    /// <summary>The same songs, each next one by another artist than the last whenever one is left. Each artist's songs wait in their own line, the longest
+    /// line first (all the songs left were grouped again for each one placed: a shuffle of a few thousand took many seconds).</summary>
+    static List<T> Spread<T>(List<T> songs, Func<T, string> artist)
     {
-        var key = (T t) => Matching.PrimaryArtist(artist(t) ?? "").ToLowerInvariant();
-        var outp = new List<T>(left.Count);
-        left = left.ToList();
-        while (left.Count > 0)
+        var lines = songs.Select((t, at) => (t, at)).GroupBy(x => Matching.PrimaryArtist(artist(x.t) ?? "").ToLowerInvariant()).Select(g => g.ToArray()).ToArray();
+        var next = new int[lines.Length];
+        // the artist with the most songs still to place goes first among the others, so no run is left over at the end; of two with as many, the one whose song comes first
+        var waiting = new SortedSet<(int Less, int At, int Line)>(lines.Select((l, i) => (-l.Length, l[0].at, i)));
+        var outp = new List<T>(songs.Count); var last = -1;
+        while (waiting.Count > 0)
         {
-            var last = outp.Count > 0 ? key(outp[^1]) : null;
-            // the artist with the most songs still to place goes first among the others, so no run is left over at the end
-            var pool = left.Where(t => key(t) != last).GroupBy(key).OrderByDescending(g => g.Count()).FirstOrDefault();
-            var pick = pool is null ? left[0] : pool.First();
-            left.Remove(pick); outp.Add(pick);
+            var pick = waiting.Min;
+            if (pick.Line == last && waiting.Count > 1) pick = waiting.ElementAt(1);
+            waiting.Remove(pick);
+            var line = lines[pick.Line]; outp.Add(line[next[pick.Line]++].t); last = pick.Line;
+            if (next[pick.Line] < line.Length) waiting.Add((pick.Less + 1, line[next[pick.Line]].at, pick.Line));
         }
         return outp;
     }

@@ -28,7 +28,7 @@
   {
    "name": "Asked 23 Dec: Search in the menu on the left (the phone's side rail) held asks the DJ too, also by a hand that moves a little, and the box opens beside it",
    "web": "4d1-dj-hold-search.spec: a hold that moves 6 px was red on the old code, passes now, beside the menu; seen at 1440x900",
-   "phone": null
+   "phone": "dj-hold-android on GitHub's emulator, 14 of 14 at 8e7e6a732: 'wide: Search in the rail held opens the box beside it', and closed again"
   }
  ]
 }

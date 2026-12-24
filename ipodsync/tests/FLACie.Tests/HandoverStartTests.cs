@@ -32,3 +32,19 @@ public class HandoverStartTests
         Assert.Null(Handover.StillPlaying([On("a", self: true)], "phone-1"));
     }
 }
+
+/// <summary>24 Dec, 3k1: the strip's buttons answer at the press, and a device nobody has word of is not shown as playing (the phone's HandoverTouchTest).</summary>
+public class HandoverTouchTests
+{
+    static ConnectSession On(long ms, bool paused = false, string? item = "a", bool self = false) =>
+        new("s1", "PC", "FLACie", "Dad", self, true, item, "T", "A", ms, 240_000, paused, ["a"]);
+    [Fact] public void An_old_report_does_not_undo_the_press() { var shown = On(60_000, true); Assert.Same(shown, Handover.Held(shown, On(60_500))); }
+    [Fact] public void Nor_a_seek() { var shown = On(120_000); Assert.Same(shown, Handover.Held(shown, On(61_000))); }
+    [Fact] public void The_devices_own_word_counts_once_it_agrees() { var read = On(121_000); Assert.Same(read, Handover.Held(On(120_000), read)); }
+    [Fact] public void Another_song_is_news() { var read = On(0, item: "b"); Assert.Same(read, Handover.Held(On(60_000, true), read)); }
+    [Fact] public void Without_word_it_stays_listed_but_not_playing()
+    {
+        var all = Handover.Unknown([On(1, self: true), On(1)]);
+        Assert.Equal("a", all[0].ItemId); Assert.Null(all[1].ItemId); Assert.Equal("PC", all[1].Device);
+    }
+}

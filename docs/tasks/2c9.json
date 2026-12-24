@@ -1,0 +1,59 @@
+{
+ "parts": [
+  {
+   "name": "A line held or dead without a word: sound goes on, the next try is answered at once",
+   "web": "1z-radio-drops: station and line held 5, 10, 20 s, line dead without a word; GitHub run 51492018426",
+   "phone": "GitHub walk 51496276263 of d666c70dd, radio-drops-android 14 of 14, 24 Dec"
+  },
+  {
+   "name": "A dropped line picks up at the place heard, no sound twice or missing",
+   "web": "LiveEarTests (LiveTape.HeardAt) and 1z-radio-drops 'held for 20 s, and cut for 5 s a little later'; GitHub run 51492018426",
+   "phone": "GitHub walk 51496276263 of d666c70dd, radio-drops-android 14 of 14, 24 Dec"
+  },
+  {
+   "name": "The browser asking for the rest of the file never throws the recording away",
+   "web": "a Range request is refused with 416; 1z-radio-drops 'line is cut for 1 and 5 s' within 1 s of silence; GitHub run 51492018426",
+   "phone": "GitHub walk 51496276263 of d666c70dd, radio-drops-android 14 of 14, 24 Dec"
+  },
+  {
+   "name": "Away longer than 15 s: heard as soon as the station sends",
+   "web": "LiveEarTests Beyond; the 20 s cut passes here with the quicker retries (4 of 4, 24 Dec); it was 13.7 s of silence once on GitHub before them",
+   "phone": "GitHub walk 51496276263 of d666c70dd, radio-drops-android 14 of 14, 24 Dec"
+  },
+  {
+   "name": "Plays for minutes on a real station without a drop",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "1z-radio-drops: line or station held, dead, cut, hung up, FLACie restarted, in the background; full run 51492018426 green, 24 Dec",
+   "phone": "radio-drops-android 14 of 14 (walk 51496276263) and radio-android 13 of 13 with a station of a very long title (walk 51497800627), 24 Dec"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "none: nothing drawn was changed; the Radio pages passed the size check 51492067693, 24 Dec",
+   "phone": "none: nothing drawn was changed; PhoneFitTest opens Radio and Stations at every size"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "none: only what happens after a lost line changed; no new question while a station plays",
+   "phone": "none: only what happens after a lost line changed; no new question while a station plays"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "A dead line's connections are closed by five small questions, so the next try is answered at once: 5 s cut went from 3.6 s silence to none",
+   "phone": "The server is asked at once when the station's own address fails, and no wait is over 1.5 s: a 20 s cut had 15 to 17 s of silence (walk 51496276263)"
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

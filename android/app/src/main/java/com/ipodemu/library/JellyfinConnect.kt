@@ -9,6 +9,8 @@ import com.ipodemu.App
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +48,8 @@ class JellyfinConnect(private val app: App) {
 
     var sessions by mutableStateOf<List<Session>>(emptyList()); private set
     var connected by mutableStateOf(false); private set
+    /** The phone fit check (PhoneFitTest): made-up devices, shown as a real list would be. Never called by the app. */
+    internal fun fitShow(list: List<Session>) { sessions = list }
     /** Extra handlers for WebSocket messages (MessageType, Data); Jams use this for SyncPlay. */
     val listeners = java.util.concurrent.CopyOnWriteArrayList<(String, JSONObject?) -> Unit>()
 
@@ -139,7 +143,7 @@ class JellyfinConnect(private val app: App) {
 
     /** Lists this user's other active sessions (last 10 minutes) and what each plays. */
     fun loadSessions() = scope.launch {
-        val arr = try { JSONArray(get("/Sessions?ControllableByUserId=${prefs.accountUserId}&ActiveWithinSeconds=600")) } catch (e: Exception) { android.util.Log.d("FLACieConnect", "sessions failed: ${e.message}"); return@launch }
+        val arr = try { JSONArray(get("/Sessions?ControllableByUserId=${prefs.accountUserId}&ActiveWithinSeconds=600")) } catch (e: Exception) { android.util.Log.d("FLACieConnect", "sessions failed: ${e.message}"); withContext(Dispatchers.Main) { noWord() }; return@launch }
         val out = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("UserId").equals(prefs.accountUserId, true) }   // only this account's devices (an admin is shown everyone's)
             .map { o ->
                 // only music counts as playing there: a film in Jellyfin's own player showed as music (owner, 21 Dec, 3m5; the web's Connect.IsMusic)
@@ -159,28 +163,91 @@ class JellyfinConnect(private val app: App) {
                 )
             }
             .sortedWith(compareBy({ !it.isSelf }, { it.itemId == null }, { it.device }))
-        withContext(Dispatchers.Main) { sessions = out }
+        withContext(Dispatchers.Main) {
+            readAt = System.currentTimeMillis()
+            val h = hold?.takeIf { readAt < it.second }
+            sessions = if (h == null) out else out.map { x -> if (x.id != h.first) x else sessions.firstOrNull { it.id == x.id }?.let { Handover.held(it, x, readAt) } ?: x }
+        }
+    }
+    /** When the devices were last really read (ms). */
+    private var readAt = 0L
+    /** The device just told something from here, and until when what it was told counts for more than an older report of it. */
+    private var hold: Pair<String, Long>? = null
+
+    /** The server gave no word: after half a minute nobody knows whether another device still plays, so its strip goes; the device stays in the list (3k1). */
+    private fun noWord() {
+        if (System.currentTimeMillis() - readAt > Handover.KNOWN_MS && sessions.any { !it.isSelf && it.itemId != null }) sessions = Handover.unknown(sessions)
     }
 
-    /** "PlayPause", "Pause", "Unpause", "NextTrack", "PreviousTrack", "Stop". */
-    fun command(s: Session, cmd: String) = scope.launch { post("/Sessions/${s.id}/Playing/$cmd", null); delay(600); loadSessions() }
+    /** What the device will be in a moment, shown at the touch: a button that waits a second for the server feels broken (3k1). Main thread. */
+    private fun ahead(s: Session) { hold = s.id to System.currentTimeMillis() + 2_500; sessions = sessions.map { if (it.id == s.id) s else it } }
+
+    /** It never got there: what was shown before comes back, and it is said. */
+    private suspend fun missed(before: Session) = withContext(Dispatchers.Main) {
+        hold = null; sessions = sessions.map { if (it.id == before.id) before else it }
+        app.ui.say("Couldn't reach ${before.device}", warn = true)
+    }
+
+    /** "PlayPause", "Pause", "Unpause", "NextTrack", "PreviousTrack", "Stop". Main thread. */
+    fun command(s: Session, cmd: String): kotlinx.coroutines.Job {
+        val was = sessions.firstOrNull { it.id == s.id } ?: s
+        if (cmd == "PlayPause") ahead(Handover.flipped(was, System.currentTimeMillis()))
+        return scope.launch {
+            if (!postNow("/Sessions/${s.id}/Playing/$cmd", null)) { missed(was); return@launch }
+            // read again until the device has said what it plays now, three times at most
+            for (wait in longArrayOf(500, 900, 1600)) {
+                delay(wait); loadSessions().join()
+                if (cmd != "NextTrack" && cmd != "PreviousTrack" || sessions.firstOrNull { it.id == s.id }?.itemId != was.itemId) break
+            }
+        }
+    }
 
     /** [cmd] to the device whose music was taken over: asked again when it did not get through, or both would play on (3k1, 22 Dec). */
     private suspend fun tell(s: Session, cmd: String) {
         for (wait in longArrayOf(500, 1500, 4000, 0)) { if (postNow("/Sessions/${s.id}/Playing/$cmd", null)) return; delay(wait) }
         android.util.Log.d("FLACieConnect", "$cmd did not reach ${s.device}")
+        withContext(Dispatchers.Main) { app.ui.say("Couldn't reach ${s.device}. It may still be playing there.", warn = true) }
     }
 
-    fun seek(s: Session, ms: Long) = scope.launch { post("/Sessions/${s.id}/Playing/Seek?SeekPositionTicks=${ms * 10_000}", null) }
+    /** Main thread. The place chosen stands at once: it went back to the old one until the next report. */
+    fun seek(s: Session, ms: Long): kotlinx.coroutines.Job {
+        val was = sessions.firstOrNull { it.id == s.id } ?: s
+        ahead(was.copy(positionMs = ms, at = System.currentTimeMillis()))
+        return scope.launch { if (!postNow("/Sessions/${s.id}/Playing/Seek?SeekPositionTicks=${ms * 10_000}", null)) missed(was) }
+    }
+
+    /** These songs here, by Jellyfin's id: the library's own, the others asked of Jellyfin eight at a time (one after the other, a long queue took a minute to start).
+     *  The second is true when the server did not answer for some of them. */
+    private suspend fun resolve(ids: List<String>): Pair<Map<String, Track>, Boolean> = kotlinx.coroutines.coroutineScope {
+        val gate = kotlinx.coroutines.sync.Semaphore(8); val lost = java.util.concurrent.atomic.AtomicBoolean(false)
+        val asked = ids.distinct().map { id ->
+            app.library.jellyfinTrack(id)?.let { t -> kotlinx.coroutines.CompletableDeferred<Pair<String, Track>?>(id to t) } ?: async {
+                gate.acquire()
+                // (once the server is gone, the rest is not waited for one by one)
+                try { if (lost.get()) null else streamTrack(id) { lost.set(true) }?.let { id to it } } finally { gate.release() }
+            }
+        }
+        asked.awaitAll().filterNotNull().toMap() to lost.get()
+    }
 
     /** Continues [s]'s queue here from the same second, and stops it there. */
-    fun takeOver(s: Session) = scope.launch {
+    fun takeOver(s: Session): kotlinx.coroutines.Job {
+        // a second tap while the songs are being found is the same wish, not another one
+        taking?.takeIf { it.isActive }?.let { return it }
+        return scope.launch { take(s) }.also { taking = it }
+    }
+    private var taking: kotlinx.coroutines.Job? = null
+
+    private suspend fun take(s: Session) {
         val ids = s.queue.ifEmpty { listOfNotNull(s.itemId) }.toMutableList()
         if (s.itemId != null && s.itemId !in ids) ids.add(0, s.itemId)
-        val found = ids.mapNotNull { id -> (app.library.jellyfinTrack(id) ?: streamTrack(id))?.let { id to it } }
+        // a tap is not left without an answer when finding the songs takes over half a second
+        val slow = scope.launch { delay(500); withContext(Dispatchers.Main) { app.ui.say("Finding the songs…") } }
+        val (here, lost) = try { resolve(ids) } finally { slow.cancel() }
+        val found = ids.mapNotNull { id -> here[id]?.let { id to it } }
         // its place among the songs found: counted in the whole queue, a song missing before it made the next one play (22 Dec)
         val idx = Handover.place(ids, found.map { it.first }, s.itemId)
-        if (idx < 0) { withContext(Dispatchers.Main) { app.ui.say("“${s.title}” isn't in this library, so it can't play here", warn = true) }; return@launch }
+        if (idx < 0) { withContext(Dispatchers.Main) { app.ui.say(if (lost) "Couldn't reach your music server, so ${s.device} keeps playing" else "“${s.title}” isn't in this library, so it can't play here", warn = true) }; return }
         val tracks = found.map { it.second }
         // where the other device is now, not at its last report (3k1: "10s behind")
         val at = Handover.startAt(s.positionMs, s.paused, s.at, System.currentTimeMillis(), s.durationMs)
@@ -193,9 +260,10 @@ class JellyfinConnect(private val app: App) {
      *  False when not even the song can be found here. */
     suspend fun carryOn(f: WhereYouWere.Full, deviceId: String? = null, newest: Boolean = false): Long? {
         val byPath = app.library.byPath()
+        val asked = if (available) resolve(f.queue.filter { '/' !in it && byPath[it] == null }).first else emptyMap()
         val tracks = mutableListOf<Track>(); var at = -1
         f.queue.forEachIndexed { i, k ->
-            val t = app.library.jellyfinTrack(k) ?: byPath[k] ?: if ('/' !in k && available) streamTrack(k) else null
+            val t = app.library.jellyfinTrack(k) ?: byPath[k] ?: asked[k]
             if (t != null) { if (i == f.index) at = tracks.size; tracks += t }
         }
         if (at < 0) {
@@ -228,7 +296,7 @@ class JellyfinConnect(private val app: App) {
     }
 
     /** A Jellyfin song this library hasn't listed: streamed by id with whatever Jellyfin says it is. */
-    suspend fun streamTrack(id: String): Track? = try {
+    suspend fun streamTrack(id: String, unanswered: () -> Unit = {}): Track? = try {
         val o = JSONObject(get("/Users/${prefs.accountUserId}/Items/$id", "info"))
         TrackTitles.cleanAll(listOf(Track(
             path = "${prefs.accountServer.trimEnd('/')}/Audio/$id/stream?static=true", title = o.optString("Name"), filePath = o.optString("Path"),
@@ -236,7 +304,8 @@ class JellyfinConnect(private val app: App) {
             genre = "", trackNo = o.optInt("IndexNumber"), discNo = o.optInt("ParentIndexNumber"), durationMs = o.optLong("RunTimeTicks") / 10_000, year = o.optInt("ProductionYear"),
             isMusic = true, artKey = artKeyOf(o) ?: "jf$id", mtime = 0, size = 0, source = TrackSource.JELLYFIN,
         ))).first()
-    } catch (_: Exception) { null }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (e: Exception) { if (e.message?.startsWith("HTTP 4") != true) unanswered(); null }
 
     // ---- the live connection -----------------------------------------------------------------------------------
 
@@ -356,6 +425,17 @@ object Handover {
     /** Where a moment carries on: where the device is now when it still plays that song and the moment is its newest, else the moment's own second. */
     fun carryOnAt(momentMs: Long, momentItem: String?, newest: Boolean, playing: JellyfinConnect.Session?, nowMs: Long): Long =
         if (newest && playing != null && playing.itemId == momentItem) startAt(playing.positionMs, playing.paused, playing.at, nowMs, playing.durationMs) else momentMs
+    /** How long the last word about another device counts when the server says nothing more. */
+    const val KNOWN_MS = 30_000L
+    /** [s] with play and pause turned round, where it is now. */
+    fun flipped(s: JellyfinConnect.Session, nowMs: Long) = s.copy(paused = !s.paused, positionMs = startAt(s.positionMs, s.paused, s.at, nowMs, s.durationMs), at = nowMs)
+    /** Just after a touch: [shown] stays while the server's [read] is still the old state of the same song (paused or not, or another place in it). */
+    fun held(shown: JellyfinConnect.Session, read: JellyfinConnect.Session, nowMs: Long): JellyfinConnect.Session {
+        fun at(x: JellyfinConnect.Session) = startAt(x.positionMs, x.paused, x.at, nowMs, x.durationMs)
+        return if (read.itemId == shown.itemId && (read.paused != shown.paused || kotlin.math.abs(at(read) - at(shown)) > 5_000)) shown else read
+    }
+    /** The devices when the server has been silent too long: still there, but nobody knows what they play. */
+    fun unknown(all: List<JellyfinConnect.Session>) = all.map { if (it.isSelf) it else it.copy(itemId = null, title = "", artist = "", paused = true, queue = emptyList(), queueIndex = 0, artKey = null) }
     /** Reports go by plain requests, so they carry on while the live link is down. */
     fun shouldReport(available: Boolean, linkUp: Boolean): Boolean = available
 }

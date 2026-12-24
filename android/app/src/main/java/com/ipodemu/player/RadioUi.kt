@@ -65,10 +65,10 @@ internal fun radioHue(s: String): Float { var h = 0; for (c in s.lowercase()) h 
 
 /**
  * A station's cover (the canvas's page 3): a 2x2 of its songs' real covers (owner, 13 Dec: "…"), one cover when
- * fewer are known, else a glow with the radio mark; the RADIO tag, the name big at the bottom.
+ * fewer are known, else a glow with the radio mark; the MIX tag (3w4: DAB radio is the real stations), the name big at the bottom.
  */
 @Composable
-internal fun RadioCover(name: String, modifier: Modifier = Modifier, big: Boolean = false, covers: List<String> = emptyList(), label: String = "RADIO") {
+internal fun RadioCover(name: String, modifier: Modifier = Modifier, big: Boolean = false, covers: List<String> = emptyList(), label: String = "MIX") {
     val h = radioHue(name)
     Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(16.dp))) {
         when {
@@ -299,7 +299,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 }
             }
             // (owner, 13 Dec: "…")
-            head("pop-h", "Popular" + if (country.isNotEmpty()) " near you" else "")
+            head("pop-h", "Popular" + if (country.isNotEmpty()) " near you" else "", "DAB radio: the real stations, on air now.")
             val pop = popular
             if (pop == null) item("pop-busy") { BusyLine("Finding stations", sc.onBgDim) }
             else if (pop.isEmpty()) item("pop-none") { KitTxt("The station list didn't answer. Try again in a minute.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
@@ -325,7 +325,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     if (pair.size == 1) Box(Modifier.weight(1f))
                 }
             }
-            head("live-h", "Browse all", "DAB radio: the real stations, on air now" + if (country.isNotEmpty()) ", near you first." else ".")
+            head("live-h", "Browse all", "Every DAB station, by country and kind of music.")
             item("country") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val list = if (countries.any { it.first == country }) countries else listOf(country to country) + countries

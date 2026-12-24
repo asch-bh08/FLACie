@@ -49,6 +49,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 22px; }
 .section { margin: 34px 0 14px; }
 .status { color: var(--dim); padding: 12px 0; }
+/* the button stands clear of the words, and under them where they fill the line (3w6) */
+.lib-says { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px; padding: 10px 18px; background: var(--surface-2); color: var(--ink); text-decoration: none; font-weight: 600; line-height: 1; }
 .chip:hover, .btn:hover { background: var(--surface-3); }

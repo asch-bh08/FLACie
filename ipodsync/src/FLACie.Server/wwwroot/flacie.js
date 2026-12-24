@@ -373,7 +373,7 @@ window.flacie = (() => {
   const liveReconnect = (why) => {
     const src = audio.src;
     if (!isLive(src) || liveTimer) return;
-    const wait = why === "resume" ? 0 : why === "dead" ? (liveTries++ ? 250 : 0) : [0, 500, 1000, 2000, 3000][Math.min(4, liveTries++)];
+    const wait = why === "resume" ? 0 : why === "dead" ? (liveTries++ ? 250 : 0) : ((n) => [0, 500, 1000][n] ?? (n < 29 ? 1500 : 3000))(liveTries++);
     root.classList.add("live-reconnecting");
     const go = () => {
       liveTimer = 0;

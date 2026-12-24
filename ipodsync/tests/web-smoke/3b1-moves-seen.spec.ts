@@ -91,11 +91,13 @@ test('1A opening an album: the cover flies first, then the name springs up', asy
 test('2B Home arriving: the dial opens from a dot and spins into place', async ({ page }) => {
   await ready(page, 1440);
   await page.goto('/albums'); await page.waitForTimeout(1500);
-  await startSampling(page, { dial: '.htri-spin', tile: '.htri-tile' }, 1800);
+  // (no pictures while it is read: a picture holds the frames up, and on a busy machine Home came after the 1.8 s that were watched, 24 Dec)
+  await startSampling(page, { dial: '.htri-spin', tile: '.htri-tile' }, 5000);
   await page.locator('.rail-main a', { hasText: 'Home' }).first().click();
-  await shots(page, '2-home', [150, 400, 800, 1500]);
   const s = await finish(page), r = { dial: sum(s.dial), tile: sum(s.tile) };
   report('2B', r);
+  await page.goto('/albums'); await page.waitForTimeout(1500); await page.locator('.rail-main a', { hasText: 'Home' }).first().click();
+  await shots(page, '2-home', [150, 400, 800, 1500]);
   expect(r.dial.distinct, 'the dial spins in').toBeGreaterThan(2);
 });
 

@@ -1,7 +1,7 @@
 @inherits UserComponent
 @using FLACie.Core
 @* A themed station's cover (owner, 13 Dec: "…"): the covers
-   of its first four different artists' songs, two by two, with the "Radio" tag and its name over them. Until the station is made (it is made in
+   of its first four different artists' songs, two by two, with the "Mix" tag (3w4: DAB radio is the real stations) and its name over them. Until the station is made (it is made in
    the background as Home and Radio open) the tile keeps its coloured ground and a radio glyph, then the covers come in. *@
 <span class="radio-cover @(Big ? "big" : "") @(arts.Count >= 4 ? "has-art" : "")" style="--rt-h:@Hue(Name)">
     @if (arts.Count >= 4)
@@ -14,7 +14,7 @@
 @code {
     [Parameter] public string Query { get; set; } = "";
     [Parameter] public string Name { get; set; } = "";
-    [Parameter] public string Tag { get; set; } = "Radio";
+    [Parameter] public string Tag { get; set; } = "Mix";
     [Parameter] public bool Big { get; set; }
     /// <summary>The station's songs when the caller has them already (the station page).</summary>
     [Parameter] public IReadOnlyList<WebTrack>? Songs { get; set; }

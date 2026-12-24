@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -86,13 +87,14 @@ fun RemoteMiniPlayer(id: String) {
     val tone = Color(cols.tone); val main = Color(cols.main)
     val shape = RoundedCornerShape(18.dp)
     Box(
-        Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(if (short) 58.dp else 66.dp)
+        Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).heightIn(min = if (short) 58.dp else 66.dp)
             .coverShadow(18.dp, 8.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(tone, Palette.surface))).border(1.dp, Color(cols.toneFg).copy(alpha = .14f), shape)
             .focusRing(shape)
             .clickable(onClickLabel = "Open Now Playing on ${s.device}") { app.ui.remoteId = s.id; app.ui.remoteOpen = true },
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // (as tall as its three lines need: with big text the last one lost its foot in a bar of one fixed height, 3k1)
+        Row(Modifier.fillMaxWidth().heightIn(min = if (short) 58.dp else 66.dp).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(art, Modifier.size(if (short) 44.dp else 50.dp).popIn(s.itemId, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -130,7 +132,13 @@ fun RemoteScreen() {
     BackHandler { close() }
     // keep the other devices' state fresh while this is open
     SeenEffect(Unit) { while (true) { c.loadSessions(); delay(2_500) } }
-    val s = c.sessions.firstOrNull { !it.isSelf && it.id == ui.remoteId && it.itemId != null } ?: c.remoteNow(includePaused = true)
+    // the device it was opened for, and never another one in its place without a word: Pause and Play here would go to the wrong one (3k1).
+    // Between two songs a device has none for a moment: the last one stays up for four seconds.
+    val wanted = ui.remoteId
+    val live = if (wanted == null) c.remoteNow(includePaused = true) else c.sessions.firstOrNull { !it.isSelf && it.id == wanted && it.itemId != null }
+    var last by remember(wanted) { androidx.compose.runtime.mutableStateOf(live) }
+    LaunchedEffect(wanted, live) { if (live != null) last = live else { delay(4_000); last = null } }
+    val s = live ?: last
     if (s != null) { RemoteSleeveBody(s, onClose = close, onDevices = { ui.devicesOpen = true }, onPlayHere = { c.takeOver(s); close() }); return }
     Box(Modifier.fillMaxSize().safeArea(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -138,7 +146,7 @@ fun RemoteScreen() {
                 IconAction(Glyph.DOWN, "Close", close, tint = Color.White)
                 SerifTitle("Remote", Modifier.padding(start = 4.dp), size = 30f, color = Color.White)
             }
-            KitTxt("Nothing is playing on your other devices right now. Start a song on the web, on Windows or on another phone and it shows up here.", KitStyle.BODY, ipod = 15f, color = Color(0xCCFFFFFF), maxLines = 4)
+            KitTxt("Nothing is playing there right now. Start a song on the web, on Windows or on another phone and it shows up here.", KitStyle.BODY, ipod = 15f, color = Color(0xCCFFFFFF), maxLines = 4)
             GlossPill("Open Devices", { ui.devicesOpen = true }, primary = true)
         }
     }

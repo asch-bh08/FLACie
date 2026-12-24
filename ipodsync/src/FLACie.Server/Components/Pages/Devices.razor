@@ -51,9 +51,9 @@
             @if (d.Session is { ItemId: not null, Controllable: true } r)
             {
                 <div class="dv-remote" role="group" aria-label="Remote control of @name">
-                    <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(r, "PreviousTrack")' aria-label="Previous" title="Previous"><Icon Name="prev" Size="20" /></button>
-                    <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(r, "PlayPause")' aria-label="@(r.Paused ? "Play" : "Pause")" title="@(r.Paused ? "Play" : "Pause")"><Icon Name="@(r.Paused ? "play" : "pause")" Size="22" /></button>
-                    <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(r, "NextTrack")' aria-label="Next" title="Next"><Icon Name="next" Size="20" /></button>
+                    <button class="dv-btn dv-ic" @onclick='() => Tell(live, r, "PreviousTrack")' aria-label="Previous" title="Previous"><Icon Name="prev" Size="20" /></button>
+                    <button class="dv-btn dv-ic" @onclick='() => Tell(live, r, "PlayPause")' aria-label="@(r.Paused ? "Play" : "Pause")" title="@(r.Paused ? "Play" : "Pause")"><Icon Name="@(r.Paused ? "play" : "pause")" Size="22" /></button>
+                    <button class="dv-btn dv-ic" @onclick='() => Tell(live, r, "NextTrack")' aria-label="Next" title="Next"><Icon Name="next" Size="20" /></button>
                 </div>
             }
         }
@@ -160,7 +160,8 @@ else
         ? Handover.CarryOnAt(m.PositionMs, m.ItemId, true, on, new DateTimeOffset(l.Connect.SessionsAsOf).ToUnixTimeMilliseconds(), NowMs) : null;
     [Inject] Toasts Says { get; set; } = default!;
     /// <summary>Takes the music over; says so when none of its songs is in this library (nothing happened then, without a word).</summary>
-    async Task PlayHere(Live l, ConnectSession s) { picked = null; if (!await l.Connect.TakeOverAsync(s)) Says.Show($"“{s.Title}” isn't in this library, so it can't play here", warn: true); }
+    async Task PlayHere(Live l, ConnectSession s) { picked = null; if (await l.Connect.TakeOverAsync(s, () => InvokeAsync(() => Says.Show("Finding the songs…", icon: "devices", seconds: 4))) is { } why) Says.Show(why, warn: true); }
+    async Task Tell(Live l, ConnectSession s, string cmd) { if (!await l.Connect.CommandAsync(s, cmd)) Says.Show($"Couldn’t reach {s.Device}", warn: true); }
     // drawn again on each tick of the player's clock: the devices' times move on
     protected override bool FollowsTime => true;
     IReadOnlyList<WhereDevice> devices = [];
@@ -173,7 +174,7 @@ else
         if (sent) Toast.Show($"Playing on {name}", icon: "devices", seconds: 4); else Toast.Show($"Couldn’t reach {name}. It’s still playing here.", warn: true);
     }
     int carrying;
-    Timer? poll;
+    Timer? poll, tick;
     static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     // this browser as the store knows it ("web:Edge on Windows"), so its own past shows as this device
@@ -204,6 +205,8 @@ else
         Reload();
         if (Live is { } live) _ = live.Connect.RefreshSessionsAsync();
         poll = new Timer(_ => { if (Player.Away) return; if (Live is { } l) _ = l.Connect.RefreshSessionsAsync(); _ = InvokeAsync(() => { Reload(); StateHasChanged(); }); }, null, 4000, 4000);
+        // another device's time goes on every second, as in the strip under it (it went in jumps of four, 3k1)
+        tick = new Timer(_ => { if (!Player.Away && !Player.Playing && Live is { } l && l.Connect.Sessions.Any(s => !s.IsSelf && !s.Paused && s.ItemId is not null)) _ = InvokeAsync(StateHasChanged); }, null, 1000, 1000);
     }
 
     /// <summary>Plays the queue <paramref name="m"/> was playing, from that song and second, here.</summary>
@@ -242,8 +245,8 @@ else
         await Player.CarryOnAsync(tracks, at, from, m.Context);
         picked = null;   // it plays here now: this device stands on top
         Toast.Show($"Carrying on: {m.Title}, {DeviceLabels.Where(from, m.Context)}", seconds: 4);
-        if (there is not null) await Live!.Connect.CommandAsync(there, "Pause");
+        if (there is not null && !await Live!.Connect.CommandAsync(there, "Pause")) Says.Show($"Couldn’t reach {there.Device}. It may still be playing there.", warn: true);
     }
 
-    public override void Dispose() { poll?.Dispose(); base.Dispose(); }
+    public override void Dispose() { poll?.Dispose(); tick?.Dispose(); base.Dispose(); }
 }

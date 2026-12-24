@@ -51,7 +51,8 @@ public sealed class CoverFill(CoverStore covers, Func<string, string, string, Ca
                 var (artist, album, title) = Art.ParseLookupKey(key)!.Value;
                 var (bytes, answer) = await catalog(artist, album, title, ct);
                 if (answer == CatalogAnswer.Unasked) return Last = new(keys.Count, done, saved, none, "The catalog stopped answering (its daily limit?); the rest are tried on the next pass.");
-                if (bytes is { Length: > 0 }) { await covers.SaveAsync(key, CoverStore.Other, bytes, "image/jpeg"); saved++; }
+                if (bytes is { Length: > 0 } && !CoverStore.IsPicture(bytes)) { }   // a page instead of the picture: not saved and not "none", asked again on the next pass
+                else if (bytes is { Length: > 0 }) { await covers.SaveAsync(key, CoverStore.Other, bytes, "image/jpeg"); saved++; }
                 else { none++; known[key] = now(); if (++fresh % 50 == 0) SaveNone(known); }
                 await wait(pace, ct);
             }

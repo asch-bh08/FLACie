@@ -107,7 +107,9 @@ public sealed class Connect : IDisposable
     }
 
     public void Stop() { cts?.Cancel(); cts = null; ticker?.Dispose(); ticker = null; try { ws?.Abort(); } catch { } SetConnected(false); Sessions = []; reportedItem = null; }
-    public void Dispose() { if (!disposed) { disposed = true; Interlocked.Decrement(ref alive); } Stop(); }
+    public void Dispose() { var first = !disposed; if (first) { disposed = true; Interlocked.Decrement(ref alive); } Stop(); if (first) Closed?.Invoke(); }
+    /// <summary>This link is over for good (signed out).</summary>
+    public event Action? Closed;
     bool disposed;
 
     void SetConnected(bool c) { if (Connected == c) return; Connected = c; Changed?.Invoke(); }
@@ -305,7 +307,7 @@ public sealed class Connect : IDisposable
         if (!Available) return;
         seen.AddOrUpdate("(sessions read)", 1, (_, n) => n + 1);
         JsonArray? arr;
-        try { arr = await jf.GetAsync(Account, $"/Sessions?ControllableByUserId={Account.UserId}&ActiveWithinSeconds=600") as JsonArray; } catch { return; }
+        try { arr = await jf.GetAsync(Account, $"/Sessions?ControllableByUserId={Account.UserId}&ActiveWithinSeconds=600") as JsonArray; } catch { NoWord(); return; }
         if (arr is null) return;
         if (Environment.GetEnvironmentVariable("FLACIE_DEBUG") == "1") Console.WriteLine("SESSIONS " + arr.ToJsonString());
         var list = new List<ConnectSession>();
@@ -328,7 +330,14 @@ public sealed class Connect : IDisposable
                 DateTime.TryParse(o["LastActivityDate"]?.GetValue<string>(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var seen) ? seen : null));
         }
         var (before, asOf) = (Sessions, SessionsAsOf);
-        SessionsAsOf = lastSessionsAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        // a device just told something from here: an older report of it does not undo what is shown (3k1)
+        if (hold is { } h && now < h.Until && before.FirstOrDefault(x => x.Id == h.Id) is { } shown)
+        {
+            var at = shown with { PositionMs = Handover.StartAt(shown.PositionMs, shown.Paused, Ms(asOf), Ms(now), shown.DurationMs) };
+            list = list.Select(x => x.Id == h.Id ? Handover.Held(at, x) : x).ToList();
+        }
+        SessionsAsOf = lastSessionsAt = now;
         Sessions = list.OrderBy(s => !s.IsSelf).ThenBy(s => s.ItemId is null).ThenBy(s => s.Device).ToList();
         if (!first && Same(before, Sessions, SessionsAsOf - asOf)) return;
         first = false;
@@ -353,26 +362,77 @@ public sealed class Connect : IDisposable
     }
 
     /// <summary>"PlayPause", "Pause", "Unpause", "NextTrack", "PreviousTrack", "Stop".</summary>
-    public async Task CommandAsync(ConnectSession s, string cmd) { await PostSafe($"/Sessions/{s.Id}/Playing/{cmd}", null); await Task.Delay(600); await LoadSessionsAsync(); }
+    /// <returns>False when it never got there.</returns>
+    public async Task<bool> CommandAsync(ConnectSession s, string cmd)
+    {
+        var was = Sessions.FirstOrDefault(x => x.Id == s.Id) ?? s;
+        // play and pause show at the press: a button that waits a second for the server feels broken (3k1)
+        if (cmd == "PlayPause") { hold = (s.Id, DateTime.UtcNow.AddSeconds(2.5)); Show(was, !was.Paused); }
+        if (!await PostSafe($"/Sessions/{s.Id}/Playing/{cmd}", null)) { if (cmd == "PlayPause") { hold = null; Show(Sessions.FirstOrDefault(x => x.Id == s.Id) ?? was, was.Paused); } return false; }
+        // read again until the device has said what it plays now, three times at most
+        foreach (var wait in (int[])[500, 900, 1600])
+        {
+            await Task.Delay(wait); await LoadSessionsAsync();
+            if (cmd is not ("NextTrack" or "PreviousTrack") || Sessions.FirstOrDefault(x => x.Id == s.Id)?.ItemId != was.ItemId) break;
+        }
+        return true;
+    }
+
+    /// <summary>The device just told something from here, and until when what it was told counts for more than an older report of it.</summary>
+    (string Id, DateTime Until)? hold;
+    static long Ms(DateTime t) => new DateTimeOffset(t).ToUnixTimeMilliseconds();
+    void Show(ConnectSession s, bool paused)
+    {
+        var (asOf, now) = (Ms(SessionsAsOf), Ms(DateTime.UtcNow));
+        var at = Handover.StartAt(s.PositionMs, s.Paused, asOf, now, s.DurationMs);
+        // (a playing song's place is counted on from the last reading of all devices)
+        Sessions = Sessions.Select(x => x.Id == s.Id ? s with { Paused = paused, PositionMs = paused ? at : at - Math.Max(0, now - asOf) } : x).ToList();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Jellyfin gave no word: after half a minute nobody knows whether another device still plays, so its strip goes; the device stays in the list (3k1).</summary>
+    void NoWord()
+    {
+        if (DateTime.UtcNow - lastSessionsAt < Handover.Known || !Sessions.Any(s => !s.IsSelf && s.ItemId is not null)) return;
+        Sessions = Handover.Unknown(Sessions); Changed?.Invoke();
+    }
 
     public Task SeekAsync(ConnectSession s, long ms) => PostSafe($"/Sessions/{s.Id}/Playing/Seek?SeekPositionTicks={ms * 10_000}", null);
 
     /// <summary>Continues <paramref name="s"/>'s queue here from the same second, and stops it there.</summary>
-    /// <returns>False when none of its songs can be found here.</returns>
-    public async Task<bool> TakeOverAsync(ConnectSession s)
+    /// <returns>What to tell the listener, or null when all went well.</returns>
+    /// <param name="slow">Called when finding the songs takes over half a second, so the press is not left without an answer.</param>
+    public async Task<string?> TakeOverAsync(ConnectSession s, Action? slow = null)
     {
-        if (host is not { } p) return false;
+        if (host is not { } p) return null;
+        // a second press while the songs are being found is the same wish, not another one
+        if (Interlocked.Exchange(ref taking, 1) == 1) return null;
+        try { return await TakeAsync(p, s, slow); } finally { Volatile.Write(ref taking, 0); }
+    }
+    int taking;
+
+    async Task<string?> TakeAsync(IPlayerHost p, ConnectSession s, Action? slow)
+    {
+        // the reading of now: the button was drawn from an older one, and the time since would be counted from the newest (it began up to 4 s behind)
+        var asOf = SessionsAsOf;
+        if (Sessions.FirstOrDefault(x => x.Id == s.Id && x.ItemId == s.ItemId) is { } read) s = read;
         var ids = s.Queue.Count > 0 ? s.Queue.ToList() : s.ItemId is { } one ? [one] : [];
         if (s.ItemId is { } now && !ids.Contains(now)) ids.Insert(0, now);
-        var resolved = await ResolveManyAsync(ids); var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
-        if (tracks.Count == 0) return false;
+        var finding = ResolveManyAsync(ids);
+        if (slow is not null && await Task.WhenAny(finding, Task.Delay(500)) != finding) slow();
+        var resolved = await finding; var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
+        if (tracks.Count == 0 && !await AnswersAsync()) return $"Couldn’t reach your music server, so {s.Device} keeps playing";
+        if (tracks.Count == 0) return $"“{s.Title}” isn't in this library, so it can't play here";
         var idx = Handover.Place(ids, kept, s.ItemId ?? "");
         // where the other device is now, not where it was at its last report, nor before finding the songs took its time (3k1: "10s behind")
-        var at = Handover.StartAt(s.PositionMs, s.Paused, new DateTimeOffset(SessionsAsOf).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
+        var at = Handover.StartAt(s.PositionMs, s.Paused, Ms(asOf), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
         await p.PlayFromAsync(tracks, idx, kept[idx] == s.ItemId ? at : 0, false);
-        await PostSafe($"/Sessions/{s.Id}/Playing/Stop", null);
+        // asked again when it did not get through, or both would play on (as the phone does)
+        var stopped = false;
+        foreach (var wait in (int[])[500, 1500, 4000, 0]) { if (stopped = await PostSafe($"/Sessions/{s.Id}/Playing/Stop", null)) break; await Task.Delay(wait); }
+        if (!stopped) return $"Couldn’t reach {s.Device}. It may still be playing there.";
         await Task.Delay(800); await LoadSessionsAsync();
-        return true;
+        return null;
     }
 
     /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here. False when it could not be sent: it plays on here.</summary>
@@ -387,6 +447,8 @@ public sealed class Connect : IDisposable
         await LoadSessionsAsync();
         return sent;
     }
+
+    async Task<bool> AnswersAsync() { try { await jf.GetAsync(Account, "/Users/Me"); return true; } catch { return false; } }
 
     /// <summary>True when Jellyfin took it.</summary>
     public async Task<bool> PostSafe(string path, JsonNode? body) { try { await jf.PostAsync(Account, path, body); return true; } catch { return false; } }
@@ -425,6 +487,17 @@ public static class Handover
     /// <summary>Where a moment carries on: where the device is now when it still plays that song and the moment is its newest, else the moment's own second.</summary>
     public static long CarryOnAt(long momentMs, string? momentItem, bool newest, ConnectSession? playing, long asOfMs, long nowMs) =>
         newest && playing is { } s && s.ItemId == momentItem ? StartAt(s.PositionMs, s.Paused, asOfMs, nowMs, s.DurationMs) : momentMs;
+
+    /// <summary>How long the last word about another device counts when Jellyfin says nothing more.</summary>
+    public static readonly TimeSpan Known = TimeSpan.FromSeconds(30);
+
+    /// <summary>Just after a press: what is shown stays while the reading is still the old state of the same song. Both places are of the same moment.</summary>
+    public static ConnectSession Held(ConnectSession shown, ConnectSession read) =>
+        read.ItemId == shown.ItemId && (read.Paused != shown.Paused || Math.Abs(read.PositionMs - shown.PositionMs) > 5_000) ? shown : read;
+
+    /// <summary>The devices when Jellyfin has been silent too long: still there, but nobody knows what they play.</summary>
+    public static IReadOnlyList<ConnectSession> Unknown(IReadOnlyList<ConnectSession> all) =>
+        all.Select(s => s.IsSelf ? s : s with { ItemId = null, Title = "", Artist = "", Paused = true, Queue = [], ArtKey = null }).ToList();
 
     /// <summary>A started player reports what it plays whether or not its live link is up: the reports are plain requests.</summary>
     public static bool ShouldReport(bool started, bool linkUp) => started;

@@ -443,7 +443,10 @@ fun PlayerHost(nav: PlayerNav) {
     }
     // the other devices' state, so the remote bar knows when something starts or stops elsewhere (quicker while one is showing)
     SeenEffect(app.connect.available) {
-        while (app.connect.available) { if (app.connect.connected) app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000) }
+        while (app.connect.available) {
+            // (also while the live link is down: a plain request often gets through then, and without one the strip went on counting for a device long gone, 3k1)
+            app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000)
+        }
     }
     // a playlist link shared to FLACie: show Playlists, whose link box takes it (NewPlaylistRow)
     LaunchedEffect(ui.openDownloadsRequest) { if (ui.openDownloadsRequest > 0 && ui.isAdmin) { nav.nowPlaying = false; nav.push(Screen.Downloads) } }
@@ -1208,7 +1211,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     }
     val signedIn = app.prefs.jellyfinUrl.isNotBlank() && app.prefs.jellyfinApiKey.isNotBlank() && !app.account.refused
     val waiting by androidx.compose.runtime.produceState<String?>(null, LocalLibRev.current, signedIn, online) {
-        val since = android.os.SystemClock.elapsedRealtime()
+        val since = lib.firstAskedAt.takeIf { it > 0 } ?: android.os.SystemClock.elapsedRealtime()
         while (true) {
             value = com.ipodemu.library.FirstSongs.words(lib.tracks.size, signedIn && online, lib.jellyfinAnswered, lib.firstLoadFailed, android.os.SystemClock.elapsedRealtime() - since)
             if (value != com.ipodemu.library.FirstSongs.LOADING) break
@@ -1261,7 +1264,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
             }
             // no song yet after signing in: what it waits for, and that it is still trying when the server is slow (3w6, as on the web)
-            waiting?.let { w -> item(key = "first-songs") { if (w == com.ipodemu.library.FirstSongs.LOADING) LoadingRows(w) else Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) { Body(w, maxLines = 6) } } }
+            waiting?.let { w -> item(key = "first-songs") { if (w == com.ipodemu.library.FirstSongs.LOADING) LoadingRows(w) else Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(12.dp)) { Body(w, maxLines = 6); GlossPill("Try again", { lib.tryFirstSongsAgain() }, height = 40.dp) } } }
             // the first visit: where things are, once (as on the web); Got it puts it away for good
             if (modern && !welcomed(app).value) item(key = "welcome") { WelcomeCard { welcomed(app).value = true; app.prefs.welcomed = true } }
             // the first run for a server's admin (item 39, the web's AdminGuide): the setup, step by step, until Done
@@ -1371,7 +1375,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                             val (q, name, _) = seeds[i]
                             RadioCover(name, Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
                         }
-                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }) }
+                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }, label = "LIVE") }
                     }
                 }
             }

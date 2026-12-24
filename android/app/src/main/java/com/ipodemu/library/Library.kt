@@ -791,8 +791,17 @@ class Library(ctx: Context, val art: ArtCache) {
     private var jfFirst: kotlinx.coroutines.Job? = null; private var jfFirstFor: Pair<String, String>? = null
     /** The first load on this server went wrong and is being tried again ([FirstSongs]). */
     @Volatile var firstLoadFailed = false; private set
-    /** The server has sent its song list once since the app started. */
-    val jellyfinAnswered: Boolean get() = jfSync.fullPasses + jfSync.deltaPasses > 0
+    /** When the first songs were asked for (elapsedRealtime; 0: not yet): Home counts from here, however often it is drawn again or left. */
+    @Volatile var firstAskedAt = 0L; private set
+    /** The server has sent this account's song list once (it may be an empty library). By the list itself: another account on this phone starts at no. */
+    val jellyfinAnswered: Boolean get() = jfIndex.cursor.isNotEmpty()
+    /** Home's "Try again" while there is not one song yet: the try that hangs or waits is dropped and the server asked at once. */
+    fun tryFirstSongsAgain() {
+        if (jfIndex.size > 0) return
+        val old = jfFirst
+        firstLoadFailed = false; firstAskedAt = android.os.SystemClock.elapsedRealtime(); notifyChange()
+        scope.launch { old?.cancel(); old?.join(); mergeJellyfin() }
+    }
 
     /**
      * The "General Music Player" behaviour: whatever's on screen (local files, or a Sync-mode
@@ -809,7 +818,7 @@ class Library(ctx: Context, val art: ArtCache) {
         if (url.isBlank() || key.isBlank()) return
         startJfPoll()
         // with nothing to show yet one asker is enough: it goes on until the first songs are in
-        if (jfIndex.size == 0) { if (jfFirst?.isActive == true && jfFirstFor == url to key) return; firstLoadFailed = false }
+        if (jfIndex.size == 0) { if (jfFirst?.isActive == true && jfFirstFor == url to key) return; firstLoadFailed = false; firstAskedAt = android.os.SystemClock.elapsedRealtime() }
         jfFirstFor = url to key
         jfFirst = scope.launch {
             var failures = 0
@@ -817,6 +826,8 @@ class Library(ctx: Context, val art: ArtCache) {
                 savedGate.waitForSaved()
                 // the first pass on this server pages through everything (at Background priority); later ones ask only for what changed since
                 jfSync.sync()
+                // another pass was already asking, so this one came straight back: it is no answer yet, and that pass may still fail
+                if (jfIndex.size == 0 && !jellyfinAnswered) { kotlinx.coroutines.delay(1_000); continue }
                 lastJfSyncAt = System.currentTimeMillis()
                 // reached the server: Connected, also when nothing had changed (Settings said "Not connected" over 11,680 songs, owner 2 Nov)
                 if (!jellyfinConnected || firstLoadFailed) { jellyfinConnected = true; firstLoadFailed = false; notifyChange() }
@@ -874,8 +885,8 @@ class Library(ctx: Context, val art: ArtCache) {
                 jellyfinStatus = info?.let { "Connected to $it" } ?: "Connected"
                 notifyChange()
                 startJfPoll()
-                jfSync.sync()
-                lastJfSyncAt = System.currentTimeMillis()
+                // the first songs go the one way that is tried again until they are there; an account that has songs only asks what changed
+                if (jfIndex.size == 0) mergeJellyfin() else { jfSync.sync(); lastJfSyncAt = System.currentTimeMillis() }
             } catch (e: Exception) {
                 jellyfinStatus = "Could not connect: ${e.message}"; jellyfinConnected = false
                 if (jfIndex.size == 0) mergeJellyfin()   // signed in, but the first songs did not come: that is tried again

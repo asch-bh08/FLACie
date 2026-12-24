@@ -30,7 +30,7 @@ public sealed class InviteBook
         lock (list)
         {
             // the same invite sent again replaces the old one: one notice, the newest time
-            list.RemoveAll(x => x.FromId == fromId && x.Kind == kind && x.What == what);
+            Forget(list, x => (x.FromId == fromId && x.Kind == kind && x.What == what) || at - x.At > LifeMs);
             inv = new(Guid.NewGuid().ToString("N")[..12], fromId, fromName, toId, kind, what, name, at);
             list.Add(inv);
         }
@@ -41,7 +41,7 @@ public sealed class InviteBook
     public IReadOnlyList<Invite> For(string toId, long now)
     {
         if (!byTo.TryGetValue(toId, out var list)) return [];
-        lock (list) { list.RemoveAll(x => now - x.At > LifeMs); return list.OrderByDescending(x => x.At).ToList(); }
+        lock (list) { Forget(list, x => now - x.At > LifeMs); return list.OrderByDescending(x => x.At).ToList(); }
     }
 
     /// <summary>[toId]'s invites: at once when the newest is not [newest] (the one they know), else as soon as one arrives, or after [most].</summary>
@@ -60,13 +60,15 @@ public sealed class InviteBook
     }
 
     readonly ConcurrentDictionary<string, byte> seen = new();
+    /// <summary>Takes invites off the list, and what was noted about them.</summary>
+    void Forget(List<Invite> list, Predicate<Invite> gone) => list.RemoveAll(x => { if (!gone(x)) return false; seen.TryRemove(x.Id, out _); return true; });
 
     /// <summary>"Not now" on the drop-in notice (owner, 18 Dec, 2h0): the invite stays waiting on Together, it only stops dropping in.</summary>
     public bool Seen(string toId, string id)
     {
         if (!byTo.TryGetValue(toId, out var list)) return false;
-        lock (list) if (!list.Any(x => x.Id == id)) return false;
-        if (seen.TryAdd(id, 0)) Handled?.Invoke(toId);
+        bool fresh; lock (list) { if (!list.Any(x => x.Id == id)) return false; fresh = seen.TryAdd(id, 0); }
+        if (fresh) Handled?.Invoke(toId);
         return true;
     }
 
@@ -81,8 +83,7 @@ public sealed class InviteBook
     public bool Dismiss(string toId, string id)
     {
         if (!byTo.TryGetValue(toId, out var list)) return false;
-        bool gone; lock (list) gone = list.RemoveAll(x => x.Id == id) > 0;
-        seen.TryRemove(id, out _);
+        bool gone; lock (list) { var had = list.Count; Forget(list, x => x.Id == id); gone = list.Count < had; }
         if (gone) Handled?.Invoke(toId);
         return gone;
     }

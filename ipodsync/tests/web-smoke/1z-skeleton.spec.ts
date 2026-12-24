@@ -35,6 +35,16 @@ test('Home shows placeholder covers while the profile loads, says so when that t
     await expect(slow).toBeVisible({ timeout: 14_000 });
     await expect(skel).toBeHidden();
     await page.screenshot({ path: 'test-results/skeleton-slow.png' });
+    // whole on the smallest phone with big text, on a phone on its side and in a wide window: nothing cut, nothing to scroll sideways
+    const was = page.viewportSize()!;
+    for (const [w, h, text] of [[320, 568, 130], [844, 390, 100], [1920, 1080, 100]] as const) {
+      await page.setViewportSize({ width: w, height: h }); await page.evaluate((t) => { document.documentElement.style.fontSize = t === 100 ? '' : t + '%'; }, text);
+      const fit = await slow.evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, cut: e.scrollWidth - e.clientWidth, sideways: document.documentElement.scrollWidth - innerWidth, h: r.height }; });
+      expect(fit.left, `${w}`).toBeGreaterThanOrEqual(0); expect(fit.right, `${w}`).toBeLessThanOrEqual(w); expect(fit.top, `${w}`).toBeGreaterThanOrEqual(0); expect(fit.top + fit.h, `${w}: above the player and the tabs`).toBeLessThan(h);
+      expect(fit.cut, `${w}`).toBeLessThanOrEqual(1); expect(fit.sideways, `${w}`).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `test-results/skeleton-slow-${w}.png` });
+    }
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; }); await page.setViewportSize(was);
     await expect(slow).toBeHidden({ timeout: 20_000 });
     await expect(page.getByRole('group', { name: 'Moods' })).toBeVisible();
   } finally {

@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Lossless without downloading all day: a daily number, at night, waiting while anyone listens, set in Server admin",
+   "web": "UpgradeBudgetTests, UpgradeWorkerTests and 1z-lossless.spec, green in full run 51492018426: 60 a day, midnight to seven, waits while anyone listens or searches",
+   "phone": "none: the server does the upgrading; the phone starts none of its own"
+  },
+  {
+   "name": "What a radio station is, said in the app: DAB radio, Live stations and Mixes, each with one line that explains it",
+   "web": "WordsTests keeps the three names; Radio and Live stations pages each say in one line what it is (Radio.razor, Stations.razor), run 51492018426",
+   "phone": "WordsTest keeps the three names; RadioUi and StationsUi say the same lines, run 51492018426"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "size check 51492067693: every page at every size, Radio and Live stations with it",
+   "phone": "PhoneFitTest walks radio, stations and together at 320 dp, big text, fold and sideways, run 51492018426"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "looked at the whole Radio page at 390 px before and after, both sent: Popular says DAB radio, the tag on a mix says MIX",
+   "phone": null
+  }
+ ]
+}

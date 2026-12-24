@@ -157,6 +157,9 @@ test('Radio rework: one search box, sections in order, a search offers a live st
   expect(at('Local radio')).toBeGreaterThanOrEqual(0);
   expect(at('Local radio')).toBeLessThan(at('Popular'));
   expect(at('Popular')).toBeLessThan(at('Mixes for you'));
+  // what each kind is, said where it is first met: the real stations are DAB radio, an endless one is a mix (3w4)
+  await expect(page.locator('[aria-label="Popular stations"] .radio-sub').first()).toHaveText('DAB radio: the real stations, on air now.');
+  expect(await page.locator('.radio-tag').allTextContents()).not.toContain('Radio');
   expect(at('Mixes for you')).toBeLessThan(at('Browse all'));
   await expect(page.locator('[aria-label="Popular stations"] .radio-pop-card').first()).toBeVisible();
   await page.locator('.radio-page').getByRole('searchbox').fill('lab');

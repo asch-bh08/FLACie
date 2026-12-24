@@ -28,6 +28,22 @@ class HandoverStartTest {
     }
 }
 
+/** 24 Dec, 3k1: the strip's buttons answer at the touch, and a device nobody has word of is not shown as playing. */
+class HandoverTouchTest {
+    private fun on(ms: Long, paused: Boolean = false, item: String? = "a", at: Long = 1_000, self: Boolean = false) =
+        JellyfinConnect.Session("s1", "PC", "FLACie", "Dad", self, true, item, "T", "A", ms, 240_000, paused, listOf("a"), 0, at = at)
+    @Test fun a_pause_stands_where_it_is_now() { val x = Handover.flipped(on(60_000), 5_000); assertEquals(true, x.paused); assertEquals(64_000L, x.positionMs) }
+    @Test fun play_goes_on_from_the_pause() { val x = Handover.flipped(on(60_000, true), 9_000); assertEquals(60_000L to 9_000L, x.positionMs to x.at); assertEquals(false, x.paused) }
+    @Test fun an_old_report_does_not_undo_the_touch() { val shown = on(60_000, true); assertEquals(shown, Handover.held(shown, on(60_500, at = 2_000), 2_000)) }
+    @Test fun nor_a_seek() { val shown = on(120_000); assertEquals(shown, Handover.held(shown, on(61_000, at = 2_000), 2_000)) }
+    @Test fun the_devices_own_word_counts_once_it_agrees() { val read = on(121_000, at = 2_000); assertEquals(read, Handover.held(on(120_000), read, 2_000)) }
+    @Test fun another_song_is_news() { val read = on(0, item = "b", at = 2_000); assertEquals(read, Handover.held(on(60_000, true), read, 2_000)) }
+    @Test fun without_word_it_stays_listed_but_not_playing() {
+        val (me, other) = Handover.unknown(listOf(on(1, self = true), on(1)))
+        assertEquals("a", me.itemId); assertEquals(null, other.itemId); assertEquals("PC", other.device)
+    }
+}
+
 /** Owner, 20 Dec, 3k1: the phone playing didn't show on the web on a weak signal. It reports by plain requests whether or not its live link is up. */
 class ConnectReportGateTest {
     @Test fun reports_while_the_link_is_down() = org.junit.Assert.assertTrue(Handover.shouldReport(available = true, linkUp = false))

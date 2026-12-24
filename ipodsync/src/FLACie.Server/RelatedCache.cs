@@ -72,6 +72,8 @@ public sealed class RelatedCache(DataPaths paths, Func<string, string, Cancellat
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 var songs = await fetch(artist, title, cts.Token);
+                // offline or refused, the catalog answers with nothing, not with an error: that must not wipe the songs kept from last time, nor stand for a day
+                if (songs.Count == 0) { failed[key] = DateTime.UtcNow + FailedWait; return; }
                 Put(key, new Entry(DateTime.UtcNow, songs));
                 failed.TryRemove(key, out _);
                 var f = FileOf(key);

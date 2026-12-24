@@ -123,7 +123,9 @@ async function main() {
 
   // 4. play
   const m = await playFirstVisible();
-  check('a song plays (media session PLAYING)', m.state === 3, titleOf(m.description));
+  // (24 Dec: once it stood paused a second in and nothing told why: who took the sound, which player events came, which keys were sent)
+  const paused = m.state === 3 ? '' : ' | ' + (sh("dumpsys audio | grep -E 'requestAudioFocus|abandonAudioFocus|dispatching|focus loss|NOISY' | tail -8; dumpsys media_session | grep -E 'state=PlaybackState|Media button session|KeyEvent' | tail -6", { quiet: true }) || '').replace(/\s+/g, ' ').slice(0, 1800);
+  check('a song plays (media session PLAYING)', m.state === 3, titleOf(m.description) + paused);
   shot(S('04-playing'));
 
   if (runs('skips')) {

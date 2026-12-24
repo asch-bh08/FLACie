@@ -1372,7 +1372,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                             val (q, name, _) = seeds[i]
                             RadioCover(name, Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
                         }
-                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }) }
+                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }, label = "LIVE") }
                     }
                 }
             }

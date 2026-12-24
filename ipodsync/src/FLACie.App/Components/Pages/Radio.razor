@@ -90,6 +90,7 @@
         @* (owner, 13 Dec: "…"): the most listened stations here, by the directory's votes *@
         <section class="radio-sec" aria-label="Popular stations">
             <h2 class="k-h2 radio-up">Popular@(country.Length > 0 ? " near you" : "")</h2>
+            <p class="radio-sub">DAB radio: the real stations, on air now.</p>
             @if (popular is null) { <Skeleton Label="Finding stations…" /> }
             else if (popular.Count == 0) { <p class="radio-none" role="status">The station list didn't answer. Try again in a minute.</p> }
             else { <div class="radio-pop" aria-label="Popular stations">@foreach (var st in popular.Take(15)) { @Card(st, popular) }</div> }
@@ -112,7 +113,7 @@
 
         <section class="radio-sec" aria-label="Browse all DAB radio" data-testid="live-radio">
             <h2 class="k-h2">Browse all</h2>
-            <p class="radio-sub">DAB radio: the real stations, on air now@(country.Length > 0 ? ", near you first" : "").</p>
+            <p class="radio-sub">Every DAB station, by country and kind of music.</p>
             <div class="radio-filters">
                 @* the app's own drop-down, not the browser's grey list (owner, 13 Dec: "…") *@
                 <Dropdown Class="radio-country" Label="Country" AnyText="Everywhere" Options="@(Countries.Select(c => new DropOption(c.Code, c.Name)).ToList())" Value="@country" ValueChanged="CountryChanged" />

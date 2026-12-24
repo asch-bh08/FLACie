@@ -4527,14 +4527,29 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   day(); setInterval(day, 60_000); document.addEventListener("visibilitychange", day);
 }
 
+// is this window wide (761 px and up)? Home leaves out what a phone never shows: a cookie says it before the page is drawn, and Home hears it when it becomes wide
+{
+  const wide = matchMedia("(min-width: 761px)"); let home = null;
+  const keep = () => { document.cookie = `flacie.narrow=${wide.matches ? "" : 1}; path=/; max-age=${wide.matches ? 0 : 31536000}; samesite=lax`; };
+  keep(); wide.addEventListener("change", () => { keep(); if (wide.matches) home?.invokeMethodAsync("NowWide").catch(() => { }); });
+  window.flacie && (window.flacie.homeWide = ref => { home = ref; return wide.matches; });
+}
+
 // (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)
 (() => {
-  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll > .card, main.content .mood-cards";
+  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll[data-moved] > .card, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
   const mark = es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); };
-  const io = new IntersectionObserver(mark, { rootMargin: "200px" });
+  // a row coming back plays its cards' rise again (.unseen held it): only for the cards in sight. A phone shows three, and the nine past the edge rose too, each a
+  // layer of its own for most of a second: half the work of scrolling Home (24 Dec). Read before anything is written, so nothing is laid out twice
+  const rows = es => {
+    const far = []; for (const { target: r, isIntersecting: on } of es) if (on && r.matches(".row-scroll")) { const end = r.scrollLeft + r.clientWidth, from = r.offsetLeft;
+      for (const c of [...r.children].slice(0, 12)) { const x = c.offsetLeft - (c.offsetParent === r ? 0 : from); far.push([c, x > end || x + c.offsetWidth < r.scrollLeft]); } }
+    mark(es); for (const [c, is] of far) c.toggleAttribute("data-far", is);
+  };
+  const io = new IntersectionObserver(rows, { rootMargin: "200px" });
   // a card in a row: the same 200 px, beside its row too. One watcher for both would add the two margins up, and rows 400 px off the screen kept moving (24 Dec)
   const cards = new IntersectionObserver(mark, { scrollMargin: "200px" });
   const watched = new WeakSet();
@@ -4543,6 +4558,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const soon = () => { if (!timer) timer = setTimeout(scan, 300); };
   const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  // a row's covers only shrink once it is moved sideways: until then, and back at its start, it carries none of that (24 Dec: work at every
+  // frame of scrolling Home, for rows nobody had touched). The scroll event comes before the frame is drawn, so the first pixel moves as it did
+  document.addEventListener("scroll", e => {
+    const r = e.target; if (!r.classList?.contains("row-scroll")) return;
+    const moved = r.scrollLeft !== 0; if (moved === r.hasAttribute("data-moved")) return;
+    r.toggleAttribute("data-moved", moved); if (moved) scan();
+  }, { capture: true, passive: true });
 })();
 
 // the shelf arrows are placed when a mouse or a key comes to a shelf, and again as its row moves (nothing runs while Home just stands there)
@@ -4573,4 +4595,58 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     timer = setTimeout(() => { if (location.pathname === to.pathname) box()?.classList.add("rc-wait"); else done(); }, 2500);
   }, true);
   addEventListener("pagehide", done);
+})();
+
+// A search opened by its address: the Top result waits for its cover's colours, and they were asked for only once the page was live, a third of a second
+// after its results were there (24 Dec). They are read from the server's drawing, and the copy Blazor puts in goes on from where the first one was.
+(() => {
+  let at = null;
+  const go = () => {
+    const first = document.querySelector(".sr-best[data-tint]"); if (!first) return;
+    first.addEventListener("animationstart", (e) => { if (e.target === first && e.animationName === "sr-tint-in") at = first.getAnimations().find((a) => a.animationName === "sr-tint-in")?.startTime ?? document.timeline.currentTime; });   // (its own start: this word of it comes a frame or more later, and the copy stepped back by that much)
+    const watch = new MutationObserver(() => {
+      if (first.isConnected) return;
+      const next = document.querySelector(".sr-best[data-tint]"); if (!next && !document.querySelector("main.content")) return;   // (still being put in)
+      watch.disconnect();
+      if (!next || !first.dataset.accent || next.dataset.tint !== first.dataset.tint) return;
+      window.flacie.npAccent(next, next.dataset.tint);   // (known by now, so the card is in its colours before it is drawn)
+      for (const a of next.getAnimations()) if (at !== null && a.animationName === "sr-tint-in") a.startTime = at;
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => watch.disconnect(), 15000);
+    window.flacie.npAccent(first, first.dataset.tint);
+  };
+  if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+})();
+
+// One cover, soft, across the top of an album's page (page-c.css .pg-band, 4a5): blurred once, at an eighth of the size, and kept as a small picture. Blurred by
+// the stylesheet it was worked out again for the page as drawn, as put in live and as it moved in, each time as wide as the window (24 Dec).
+(() => {
+  const root = document.documentElement, BLUR = 26, GROW = 1.12, SAT = 1.1, PART = 8, made = new Map();
+  if (!("filter" in CanvasRenderingContext2D.prototype)) { root.classList.add("no-soft"); return; }
+  const paint = (b) => {
+    const img = b.querySelector(".cover img"), W = b.clientWidth, H = b.clientHeight; if (!img || !W || !H) return;
+    const key = `${img.src} ${W} ${H}`; let v = made.get(key);
+    if (!v) {
+      if (!img.complete || !img.naturalWidth) return;   // (its load comes back here)
+      const w = Math.ceil(W / PART), h = Math.ceil(H / PART), s = Math.max(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+      const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d"); };
+      try {
+        const a = sheet(), g = sheet();
+        a.drawImage(img, (w - dw) * .5, (h - dh) * .35, dw, dh);   // as object-fit: cover, object-position: 50% 35%
+        g.filter = `blur(${BLUR * GROW / PART}px) saturate(${SAT})`; g.setTransform(GROW, 0, 0, GROW, w * (1 - GROW) / 2, h * (1 - GROW) / 2); g.drawImage(a.canvas, 0, 0); g.drawImage(a.canvas, 0, 0);   // (twice: the small and the big cover lay on each other, so its blurred edges are only half as faint)
+        v = `url(${g.canvas.toDataURL()})`;
+      } catch { root.classList.add("no-soft"); return; }
+      made.set(key, v); if (made.size > 12) made.delete(made.keys().next().value);
+    }
+    if (b.style.getPropertyValue("--soft") !== v) b.style.setProperty("--soft", v);
+  };
+  const ONE = '.pg-band[data-n="1"]', bands = document.getElementsByClassName("pg-band"), seen = new WeakSet();
+  // (its size is known and it is painted before the page is drawn, so the copy Blazor puts in never shows without it)
+  const size = new ResizeObserver((es) => { for (const e of es) if (e.target.isConnected && e.target.matches(ONE)) paint(e.target); });
+  const look = () => { for (const b of bands) if (!seen.has(b)) { seen.add(b); size.observe(b); } };
+  const of = (e) => e.target instanceof HTMLImageElement ? e.target.closest(ONE) : null;
+  document.addEventListener("load", (e) => { const b = of(e); if (b) paint(b); }, true);
+  document.addEventListener("error", (e) => { of(e)?.style.removeProperty("--soft"); }, true);
+  new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
 })();

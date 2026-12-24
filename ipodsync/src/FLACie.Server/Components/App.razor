@@ -36,7 +36,7 @@
 @* data-enhance-nav: a link tapped before the live connection is up is an ordinary page load. Blazor would fetch that page into this one, and the connection,
    still starting for the old address, then drew the old page over it (22 Dec, 3v2; 3v2-early-tap.spec.ts). Once live, links move in place as ever *@
 <body data-enhance-nav="false">
-    <Routes @rendermode="PageMode" />
+    <Routes @rendermode="PageMode" Narrow="@(HttpContext.Request.Cookies["flacie.narrow"] == "1")" />
     @* Blazor shows this when the live connection drops (a restart, a lost signal); it is a quiet toast that only appears if the drop lasts *@
     <div id="components-reconnect-modal" role="status" aria-live="polite">
         <span class="rc-dot" aria-hidden="true"></span>

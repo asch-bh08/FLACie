@@ -1,3 +1,4 @@
+@inject PageFrame Frame
 <Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="new[] { typeof(Pages.Ipod).Assembly, typeof(Pages.Home).Assembly }">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
@@ -6,3 +7,8 @@
     </Found>
     <NotFound><NotFoundPanel /></NotFound>
 </Router>
+@code {
+    /// <summary>The window is a phone's width (a cookie flacie.js keeps), so what only a wide window shows is not drawn for it.</summary>
+    [Parameter] public bool Narrow { get; set; }
+    protected override void OnInitialized() => Frame.Wide = !Narrow;
+}

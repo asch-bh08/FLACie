@@ -93,14 +93,18 @@ html:not(.old-playlist) body main .page-c .page-buttons.page-buttons.page-button
   html:not(.old-playlist) .pg-band { --gap: max(0px, (100vw - var(--rail, 0px) - 2400px) / 2); display: flex; position: absolute; z-index: -1; top: calc(-1 * var(--top, 64px)); left: calc(-1 * var(--rail, 0px) - var(--gap)); right: calc(-1 * var(--gap));
     height: calc(var(--top, 64px) + 300px); overflow: hidden; pointer-events: none;
     -webkit-mask-image: linear-gradient(to bottom, #000 50%, #0009 74%, #0003 90%, transparent); mask-image: linear-gradient(to bottom, #000 50%, #0009 74%, #0003 90%, transparent); }
-  main.content:has(> .pg-band) { position: relative; isolation: isolate; }   /* the band is laid out from the page's own corner (it hung on the page's opening motion, and sat 64 px too high once that was over) */
+  main.content:has(> .pg-band) { position: relative; }   /* the band is laid out from the page's own corner (it hung on the page's opening motion, and sat 64 px too high once that was over). Never a layer of its own (isolation): a song's menu could then not stand over the player bar, and its last rows could not be pressed (24 Dec) */
   /* the menu's words stand on the covers, as on Home (they lay under them and could not be read). The colour goes down as a variable: with the links named behind :has(), every link of the page was styled again at each song that started */
   .rail:has(~ main.content > .pg-band) { z-index: 1; --rail-ink: color-mix(in srgb, var(--ink) 82%, transparent); --rail-glow: 0 1px 8px color-mix(in srgb, var(--bg) 67%, transparent); }
   .rail a:not(.active):not(:hover), .rail .rail-label { color: var(--rail-ink, var(--dim)); text-shadow: var(--rail-glow, none); }
   .pg-band .cover { isolation: isolate; /* (a cover's picture has a layer of its own, and lay over the shade: the name could not be read on a light cover, 23 Dec) */ flex: 1 1 0; width: auto !important; height: 100% !important; min-width: 0; max-width: none; border-radius: 0 !important; box-shadow: none !important; background: none; }
   .pg-band .cover img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 35%; border-radius: 0 !important; }
   .pg-band .cover-ph svg { display: none; }
-  .pg-band[data-n="1"] .cover img { filter: blur(26px) saturate(1.1); transform: scale(1.12); }
+  /* the soft one is a small picture made once (flacie.js, "one cover, soft"): a blur as wide as the window, worked out here, held an album's name and songs
+     back on a PC without a fast graphics card (24 Dec). A browser that cannot make it (.no-soft) blurs the cover itself. The same 26 px in both */
+  .pg-band[data-n="1"] { background: var(--soft, none) 0 0 / 100% 100% no-repeat; }
+  .pg-band[data-n="1"] .cover img { visibility: hidden !important; }
+  :root.no-soft .pg-band[data-n="1"] .cover img { visibility: visible !important; filter: blur(26px) saturate(1.1); transform: scale(1.12); }
   /* several covers are sharp: more shade behind the words and in the corner of the menu and Back, where black lines and letters ran through them */
   .pg-band:not([data-n="1"])::before { content: ""; position: absolute; inset: 0; z-index: 1; background: radial-gradient(130% 90% at 0 0, color-mix(in srgb, var(--bg) 60%, transparent), transparent 60%), linear-gradient(to right, color-mix(in srgb, var(--bg) 42%, transparent) 50%, transparent 78%); }
   .pg-band::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 40%, transparent) 55%, color-mix(in srgb, var(--bg) 14%, transparent)),

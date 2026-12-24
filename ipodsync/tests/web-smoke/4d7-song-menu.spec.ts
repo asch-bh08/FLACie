@@ -52,7 +52,7 @@ for (const [w, h] of [[320, 568], [390, 844], [900, 700], [1440, 900]] as const)
       await m.locator('.sm-sub .sm-back').click(); await expect(m.locator('.sm-more')).toBeVisible();
       await m.locator('.sm-more .sm-back').click(); await expect(root).toBeVisible();
     } else {
-      const now = (await root.boundingBox())!; expect(Math.abs(now.x - at!.x) + Math.abs(now.y - at!.y)).toBeLessThan(1);   // the menu itself did not move, also where the panel beside it is the longer one
+      const now = (await root.boundingBox())!; expect(Math.max(Math.abs(now.x - at!.x), Math.abs(now.y - at!.y)), JSON.stringify([at, now])).toBeLessThan(1.5);   // the menu itself did not move, also where the panel beside it is the longer one (flacie.js leaves up to one pixel a side as it is; this asked for less than one of both together)
       const boxes = await m.locator('.sm-p:visible').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]).sort((a, b) => a[0] - b[0]));
       for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1]);   // side by side, never over one another
     }
@@ -124,4 +124,16 @@ for (const [w, h] of [[320, 568], [1440, 900]] as const)
     await page.mouse.move(1, 1); await page.waitForTimeout(700);   // (a row under the mouse grows 2.5 px at each side, moves.js: measured without it)
     expect(await inside(page)).toEqual([]); expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: `test-results/shots/4d7-long-${w}-2.png` });
+  });
+
+// 24 Dec: with music playing, the menu of an album's last song lay under the player bar on a wide window: "More for this song" was there and could not be pressed
+for (const [w, h] of [[1280, 1000], [1280, 640], [900, 700], [390, 844]] as const)
+  test(`every row of the last song's menu can be pressed while music plays (${w}x${h})`, async ({ page }) => {
+    test.setTimeout(90_000); await page.setViewportSize({ width: w, height: h }); await signIn(page);
+    await page.goto('/artist/Brass%20Monkeys'); await page.getByRole('link', { name: /Brass Album/ }).first().click();
+    await page.locator('.tracks .track-main').first().click(); await expect(page.locator('.player')).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'More for Lantern 12' }).click(); await menuUp(page); await page.waitForTimeout(600);
+    const lost = await menu(page).locator('.sm-root [role=menuitem]').evaluateAll((l) => l.filter((e) => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(hit && e.contains(hit)); }).map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim()));
+    expect(lost).toEqual([]);
+    await page.getByRole('menuitem', { name: 'More for this song' }).click(); await expect(page.getByRole('menuitem', { name: 'Song info' })).toBeVisible();
   });

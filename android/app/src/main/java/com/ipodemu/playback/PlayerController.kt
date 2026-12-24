@@ -1298,21 +1298,24 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** There is something to carry on with: a queue in the player or one saved last time. */
     fun hasSavedQueue(): Boolean = hasQueue || queueFile.exists()
     /** At start-up: the queue, song and position of last time, paused (nothing plays by itself). Songs whose file is gone are dropped. */
-    fun restoreQueue() {
+    /** [ahead]: the saved queue already read in beside the main thread (App.onCreate). [session] false: the media session is started later, by [startSession]. */
+    fun restoreQueue(ahead: com.ipodemu.Ahead<QueueStore.Saved?>? = null, session: Boolean = true) {
         if (hasQueue) return
         try {
-            if (!queueFile.exists()) return
-            val s = QueueStore.decode(queueFile.readText(Charsets.UTF_8)) { QueueStore.stillThere(it) { p -> File(p).exists() } } ?: return
+            val s = (if (ahead != null) ahead.get() else QueueStore.read(queueFile)) ?: return
             queue = s.tracks
             contextId = null; dj.newQueue()
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
-            exo.setMediaItems(s.tracks.map(::item), s.index, s.positionMs)
+            signal()   // asked once, here: the items below are made side by side, and each asks it
+            exo.setMediaItems(com.ipodemu.Ahead.map("start-items", s.tracks) { item(it) }, s.index, s.positionMs)
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
             setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false
-            ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
+            if (session) ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
         } catch (_: Exception) {}
     }
+    /** The paused session of the queue the app came back with (see [restoreQueue]); nothing without a queue, or when it runs already. */
+    fun startSession() { if (hasQueue) ensureService() }
 
     /** On a live station its own order plays: shuffle and repeat rest until it is left, and Autoplay adds nothing. */
     @Volatile var onStation = false; private set
@@ -2652,7 +2655,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * its file (by the server address, songs already downloaded were fetched again over mobile data).
      */
     private var lastPrefetchAsk = ""
+    /** The stream cache has read its folder in. It does so on a thread of its own when the app opens, thousands of pieces after a few weeks, and any question to it
+     *  waits until that is done: the queue of last time asked one on the main thread, before the first frame (24 Dec, 4i2). */
+    private var cacheRead = false
+    private var cacheReading = false
     private fun schedulePrefetch() {
+        if (!cacheRead) {
+            // asked again as soon as it has, for the queue as it is then
+            if (!cacheReading) { cacheReading = true; browseExec.execute { StreamSupport.sizeBytes(ctx); handler.post { cacheRead = true; if (hasQueue) schedulePrefetch() } } }
+            return
+        }
         // the next song's original whole on a good line (lossless as usual), then 40 minutes banked as small Opus copies made by the server ([AheadPlan]):
         // a dead zone plays from the bank. It was two or three FLACs ahead (150 MB+), and on a weak line nothing at all (the Opus copy wasn't cached)
         val sig = signal()

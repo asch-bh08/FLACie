@@ -3663,12 +3663,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         val merged = com.ipodemu.library.MixedResults.merge<Any>(q, shown, webRows,
                             { o -> if (o is Track) Triple(o.title, o.artist, o.album) else (o as com.ipodemu.library.WebCatalog.Song).let { Triple(it.title, it.artist, it.album) } }, pinned,
                             durationMs = { o -> if (o is Track) o.durationMs else (o as com.ipodemu.library.WebCatalog.Song).durationMs })
-                        itemsIndexed(if (side) merged.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else merged, key = { i, r -> "m" + r.key }) { i, r ->
+                        itemsIndexed(if (side) merged.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else merged, key = { i, r -> "m" + r.key }, contentType = { _, r -> if (r.item is Track) "song" else "web" }) { i, r ->
                             val o = r.item
                             if (o is Track) SiftRow(i, Modifier.animateItem().riseFirstTime("s$i${o.path}", i)) { androidx.compose.runtime.CompositionLocalProvider(LocalCoversSeen provides coversSeen) { TrackRow(o, nav, snap, onPlay = { app.player.play(listOf(o), 0, null, from = "search") }, kind = "Song", owned = true) } }
                             else SiftRow(i, Modifier.animateItem().riseFirstTime("m${r.key}", i)) { webSongRow(o as com.ipodemu.library.WebCatalog.Song) }
                         }
-                    } else itemsIndexed(shown, key = { _, t -> "s${t.path}" }) { i, t ->
+                    } else itemsIndexed(shown, key = { _, t -> "s${t.path}" }, contentType = { _, _ -> "song" }) { i, t ->
                         val id = "L" + t.path
                         SiftRow(i, Modifier.animateItem().riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
@@ -3734,7 +3734,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     if (shownLists == null) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { BusyLine("Finding playlists", color = sc.onBgDim, ipod = 13f) } }
                     else if (shownLists.isEmpty()) item { KitTxt("No playlists for this yet.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(16.dp), color = sc.onBgDim) }
                     // two covers a row
-                    else items(shownLists.chunked(2), key = { row -> "pl" + row.first().id }) { row ->
+                    else items(shownLists.chunked(2), key = { row -> "pl" + row.first().id }, contentType = { "lists" }) { row ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             for (m in row) ListCard(m, app, nav) { searchFocus.clearFocus() }
                         }
@@ -3764,14 +3764,14 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     // one list, as on the web: no heading or line between the library's songs and the rest (the catalog's albums are WEB_ALBUMS, above)
                     if (only != "albums") {
                         // mixed into the Songs list above when there is one (owner, 10 Dec)
-                        if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> SiftRow(i, Modifier.animateItem().riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
+                        if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }, contentType = { _, _ -> "web" }) { i, s -> SiftRow(i, Modifier.animateItem().riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
                         if (webCopies.isNotEmpty()) {
                             item(key = "copies") {
                                 KitTxt((if (copiesOpen) "Hide other copies" else "Other versions (${webCopies.size})"), KitStyle.SMALL, ipod = 13f, modifier = Modifier.lively().padding(start = 12.dp, top = 2.dp).heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp)).clickable { copiesOpen = !copiesOpen }.padding(horizontal = 12.dp, vertical = 16.dp)
                                     .semantics { role = androidx.compose.ui.semantics.Role.Button }, color = sc.onBgDim, weight = FontWeight.SemiBold)
                             }
-                            if (copiesOpen) items(webCopies, key = { s -> com.ipodemu.library.aheadItemKey("wc", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { s -> webSongRow(s) }
+                            if (copiesOpen) items(webCopies, key = { s -> com.ipodemu.library.aheadItemKey("wc", com.ipodemu.library.aheadKey(s.artist, s.title)) }, contentType = { "copy" }) { s -> webSongRow(s) }
                         }
                         // then SoundCloud's songs, carrying on the same list
                         if (rmx != null && !rmx.asked) remixSection(this)

@@ -731,6 +731,7 @@ class Library(ctx: Context, val art: ArtCache) {
                     }, shown = { notifyChange() }, refresh = {}, gate = savedGate)   // Home waits for this before it works its shelves out again from the whole library
                 }
                 if (source == Source.LOCAL) { mergeJellyfin(); mergePlex(); mergeNas(); checkLidarr(); checkSlskd(); checkFileMover() }
+                downloadLog.all()   // read here, off the main thread, so the Downloads page has it at once
                 runScan()
             } catch (_: Exception) {
             } finally {

@@ -70,6 +70,11 @@ object QueueStore {
         return Saved(out, index, pos, order)
     }
 
+    /** The queue saved in [file], without the songs whose file is gone; null when there is none or it can't be read. Safe off the main thread. */
+    fun read(file: java.io.File): Saved? = try {
+        if (!file.exists()) null else decode(file.readText(Charsets.UTF_8)) { t -> stillThere(t) { p -> java.io.File(p).exists() } }
+    } catch (_: Exception) { null }
+
     private fun track(o: JSONObject) = Track(
         path = o.getString("p"), title = o.optString("ti"), artist = o.optString("ar"), album = o.optString("al"), albumArtist = o.optString("aa"),
         genre = o.optString("g"), trackNo = o.optInt("tn"), discNo = o.optInt("dn"), durationMs = o.optLong("d"), year = o.optInt("y"),

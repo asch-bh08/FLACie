@@ -152,7 +152,11 @@ window.flacie = (() => {
         if (!el.isConnected && el !== document.documentElement) { accentWaiting.delete(el); continue; }
         if (el._accUrl !== url) continue;
         if (v) { accentPaint(el, v); accentWaiting.delete(el); }
-        else if (tries < 6) still = true;
+        else if (tries < 6) {
+          still = true;
+          // (a page drawn over the last one keeps its element: with a cover that doesn't come it stood in the last page's colour until all tries were over)
+          if (tries === 1 && theme.page?.el === el) accentPaint(el, null);
+        }
         else { accentWaiting.delete(el); if (!el.dataset.accent) accentPaint(el, null); }   // never read: the default, if nothing is showing
       }
       if (!v && still) setTimeout(() => accentRead(url, tries + 1), Math.min(20000, 600 * 2 ** tries));

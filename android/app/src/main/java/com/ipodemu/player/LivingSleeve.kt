@@ -458,7 +458,9 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             Column(Modifier.weight(.55f).fillMaxHeight().padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SleeveTopBar(snap, nav, t, p, onOptions)
                 Spacer(Modifier.weight(1f))
-                if (card == null) SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
+                // also while the words or Song info stand in the cover's place: the title went with the cover and left a hole, and on a small phone, where
+                // More is beside the heart, there was no way to More, nor out of the words but Back (24 Dec, 3z5)
+                SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(8.dp))
                 SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
                 Spacer(Modifier.height(8.dp))
@@ -625,7 +627,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         // Settings always up here, as on the web's player (owner, 25 Nov: "…": it was only in More);
         // on a phone it takes Retro's place (Retro is in More), with room (a tablet, an open Fold) both are here
         // on a wide screen: the 50/50 switch, as the web's swap button (owner, 3 Dec: "…")
-        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= NowPlayingFit.WIDE_TOGGLE_W) {
+        if (androidx.compose.ui.platform.LocalConfiguration.current.let { NowPlayingFit.twoColumns(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat()) }) {
             val app = LocalApp.current
             val on = NowPlayingFit.sideBySide ?: app.prefs.npSideBySide
             GlassButton(if (on) "One column" else "Side by side", { val v = !on; app.prefs.npSideBySide = v; NowPlayingFit.sideBySide = v }, big) {
@@ -637,7 +639,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
             }
         }
         // (a gap after the switch, as between every other button: it touched Settings, which read as clipped)
-        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= NowPlayingFit.WIDE_TOGGLE_W) Spacer(Modifier.width(gap + 2.dp))
+        if (androidx.compose.ui.platform.LocalConfiguration.current.let { NowPlayingFit.twoColumns(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat()) }) Spacer(Modifier.width(gap + 2.dp))
         GlassButton("Settings", { nav.nowPlaying = false; nav.push(Screen.Settings) }, big) { GlyphIcon(Glyph.GEAR, Modifier.size(22.dp), Color.White) }
         if (this@BoxWithConstraints.maxWidth >= 600.dp) { Spacer(Modifier.width(gap + 2.dp)); GlassButton("Retro", { openRetro(ctx) }, big) { GlyphIcon(Glyph.CASSETTE, Modifier.size(22.dp), Color.White) } }
     }

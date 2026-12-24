@@ -36,7 +36,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
     const box = await play.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(72);
     // every button inside the window, nothing runs off the side
-    expect(await page.evaluate(() => [...document.querySelectorAll('.car button')].every((b) => { const r = b.getBoundingClientRect(); return r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= -1; }))).toBe(true);
+    // (which one and where is said, with the song: "false" alone told nothing on 24 Dec)
+    expect(await page.evaluate(() => [...document.querySelectorAll('.car button')].filter((b) => { const r = b.getBoundingClientRect(); return !(r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= -1); }).map((b) => { const r = b.getBoundingClientRect(); return `${b.getAttribute('aria-label') ?? b.className} ${Math.round(r.left)},${Math.round(r.top)}-${Math.round(r.right)},${Math.round(r.bottom)} with "${document.querySelector('.car-title')?.textContent}"`; }))).toEqual([]);
     // a click on the visualiser moves to the next one
     const viz = page.locator('.car-viz');
     await expect(viz).toHaveAttribute('aria-label', /Breathing cover/);

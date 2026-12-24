@@ -8,10 +8,10 @@ process.env.SQUAD_PHONE_PAGE = process.argv[at + 1];
 const was = process.argv.indexOf('--old');
 if (was < 0) await import('../../../squad/shots/phone-driver.mjs');
 else {
-  const fs = await import('node:fs'), path = await import('node:path'), { spawnSync } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), { adb, setAdb } = await import('./adbui.mjs');
+  const fs = await import('node:fs'), path = await import('node:path'), { spawnSync } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), { adb, setAdb, requireEmulator } = await import('./adbui.mjs');
   const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }, tag = process.argv[was + 1], shots = arg('shots', '/tmp/shots'), dir = '/tmp/apk';
   if (!/^v[0-9a-z.-]+$/.test(tag)) { console.log('FAIL not a release: ' + tag); process.exit(1); }
-  setAdb(arg('adb', '')); const r = await fetch(`https://github.com/asch-bh08/FLACie/releases/download/${tag}/FLACie-${tag.replace(/^v(\d+\.\d+)\.\d+/, '$1')}.apk`); if (!r.ok) { console.log(`FAIL ${tag} could not be fetched: ${r.status}`); process.exit(1); }
+  setAdb(arg('adb', '')); requireEmulator(); /* it takes the app off and puts another on: never on a real phone */ const r = await fetch(`https://github.com/asch-bh08/FLACie/releases/download/${tag}/FLACie-${tag.replace(/^v(\d+\.\d+)\.\d+/, '$1')}.apk`); if (!r.ok) { console.log(`FAIL ${tag} could not be fetched: ${r.status}`); process.exit(1); }
   const old = path.join(shots, '..', 'old.apk'); fs.writeFileSync(old, Buffer.from(await r.arrayBuffer())); let code = 0;
   for (const [which, apk] of [['old', old], ['new', path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.apk')))]]) {
     adb(['uninstall', 'app.flacie'], { quiet: true }); if (/Failure/.test(String(adb(['install', '-r', apk], { timeout: 180000 }) ?? ''))) { console.log(`FAIL the ${which} build does not install`); process.exit(1); }

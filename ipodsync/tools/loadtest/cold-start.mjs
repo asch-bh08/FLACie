@@ -3,6 +3,8 @@
 // modes: installed = as the phone has it right after an update (nothing compiled); profile = after Android's own overnight compile of what the profile names.
 // --stacks 12: as many more starts with the main thread sampled every 100 ms, kept in <build>-<mode>-stacks.txt (names are the build's: read back with its mapping.txt).
 // --trace 3: as many starts with Android's own sampler on (every 1 ms, all threads), kept as <build>-<mode>-<n>.trace; read with cold-trace.mjs.
+// --profile 6: what Android itself notes as used in that many starts and a look at every tab, written as rules for baseline-prof.txt (startup.txt: the starts
+// alone). Only of a build whose names are kept (-dontobfuscate in proguard-rules.pro, never committed to stay): R8 turns the names round itself later.
 // --lived: the app as someone who uses it has it: a queue of 1000 songs left behind (shuffled), 400 favourites, 40 playlists of 100 and a play history of 3000.
 // The app's own processor time is counted from outside, so any build can be measured: up to the first frame, and up to 6 s after it (main thread, whole app).
 // Prints the middle one of --starts per build and mode: Android's TotalTime, and when each of the app's own marks (Boot.kt) came. All of it: cold-start.json.
@@ -88,6 +90,25 @@ try {
       if (st) fs.writeFileSync(path.join(SHOTS, `${name}-${mode}-stacks.txt`), st);
       fs.writeFileSync(path.join(SHOTS, 'cold-start.json'), JSON.stringify(all, null, 1));
     }
+  }
+  if (Number(arg('profile', 0))) {
+    adb(['root'], { quiet: true }); await sleep(4000); adb(['wait-for-device'], { quiet: true });
+    sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
+    const keep = async (file) => {
+      sh(`kill -s SIGUSR1 $(pidof ${PKG})`, { quiet: true }); await sleep(3000);   // the profile saved now
+      sh(`pm dump-profiles --dump-classes-and-methods ${PKG}`, { quiet: true, timeout: 180000 });
+      const from = sh('ls /data/misc/profman/*.txt', { quiet: true }).split(/\s+/).find((x) => x.includes(PKG)); if (!from) throw new Error('no profile was written');
+      adb(['pull', from, path.join(SHOTS, file)], { quiet: true }); console.log(`   ${file}: ${fs.readFileSync(path.join(SHOTS, file), 'utf8').split('\n').length} rules`);
+    };
+    for (let k = 0; k < Number(arg('profile', 0)); k++) { sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh(START, { quiet: true }); await sleep(9000); sh(`kill -s SIGUSR1 $(pidof ${PKG})`, { quiet: true }); await sleep(2500); }
+    await keep('startup.txt');
+    const [w, h] = /(\d+)x(\d+)/.exec(sh('wm size')).slice(1).map(Number);
+    for (const x of [0.3, 0.5, 0.7, 0.9, 0.1]) {
+      sh(`input tap ${Math.round(w * x)} ${Math.round(h * 0.955)}`); await sleep(3000);
+      for (let i = 0; i < 4; i++) { sh(`input swipe ${w / 2} ${Math.round(h * 0.75)} ${w / 2} ${Math.round(h * 0.3)} 250`); await sleep(900); }
+      for (let i = 0; i < 2; i++) { sh(`input swipe ${w / 2} ${Math.round(h * 0.35)} ${w / 2} ${Math.round(h * 0.8)} 250`); await sleep(900); }
+    }
+    await keep('profile.txt');
   }
   process.exit(0);
 } catch (e) { console.log('FAILED: ' + e.message); process.exit(1); }

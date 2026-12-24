@@ -32,6 +32,7 @@ const look = (page: Page) => page.evaluate((sel) => {
   const r = (e: Element) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
   const cover = [...document.querySelectorAll(sel)].find((e) => (e as HTMLElement).offsetParent)!, row = document.querySelector('main .tracks > li, main .card');
   return { cover: r(cover), play: r(document.querySelector('.page-c .pb-play')!), h1: r(document.querySelector('.page-c h1')!), icons: [...document.querySelectorAll('.page-buttons .pb-sq')].map(r),
+    boxed: [...document.querySelectorAll('.page-buttons .pb-sq')].filter((e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)').length,
     drawn: r(document.querySelector('.page-buttons .pb-sq svg')!), row: row ? r(row) : null, side: document.documentElement.scrollWidth > innerWidth + 1,
     bottom: Math.min(innerHeight, ...[...document.querySelectorAll('.tabbar, .bottom-nav, .player')].filter((e) => (e as HTMLElement).offsetParent && getComputedStyle(e).position === 'fixed').map((e) => e.getBoundingClientRect().top).filter((y) => y > 100)) };
 }, COVER);
@@ -64,8 +65,9 @@ test('it fits: every size, long names, one song, none, a phone on its side, big 
       expect(a.side, `${at}: nothing beside the screen`).toBe(false);
       expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual([8, 8]);
       expect(a.h1.l, `${at}: the name beside Play`).toBeGreaterThanOrEqual(a.play.r + 4); expect(a.h1.r, at).toBeLessThanOrEqual(w);
+      expect(a.boxed, `${at}: plain icons on every page, Liked songs too (4h7)`).toBe(0);
       expect(a.icons.length, at).toBe(url === '/favorites' ? 2 : 3);   // (Liked songs are nobody else's: no Share there, 4h7)
-       expect(Math.min(...a.icons.map((i) => Math.min(i.w, i.h))), `${at}: big enough to press`).toBeGreaterThanOrEqual(48);
+      expect(Math.min(...a.icons.map((i) => Math.min(i.w, i.h))), `${at}: big enough to press`).toBeGreaterThanOrEqual(48);
       expect(Math.abs(a.drawn.l - a.h1.l), `${at}: the icons under the name's first letter`).toBeLessThanOrEqual(4);
       expect(a.icons[0].t, `${at}: under the name`).toBeGreaterThanOrEqual(a.h1.b); expect(a.icons.at(-1)!.r, at).toBeLessThanOrEqual(w);
       expect(a.icons[0].l, `${at}: Shuffle's press area does not lie under Play`).toBeGreaterThanOrEqual(a.play.r - .5);

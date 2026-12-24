@@ -28,7 +28,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "4d7-song-menu.spec.ts: whole on 320x568 with More in sight, 390, 900, 1440; nothing off the window",
-   "phone": null
+   "phone": "phone walk song-menu, GitHub run 51490266400: short menu and More whole on five screens (320 dp at text 1.3, 360, 412, tablet 720, on its side)"
   },
   {
    "name": "Not slower than before, opening and scrolling",

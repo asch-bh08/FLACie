@@ -149,7 +149,3 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
 .page-favourites .page-cover ~ .liked-hero.liked-hero.liked-hero :is(h1, h1 i) { color: var(--ink); }
 @media (min-width: 761px) { .page-cover.page-cover { height: clamp(420px, 78vh, 760px); } }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { :is(.page-favourites, .page-tint)::before { left: calc(-1 * var(--rail)); } }
-/* its small buttons stand on the picture: the page's ground with the cover's colour in it, so they belong to the Play beside them and read on any cover */
-.page-favourites.page-c .page-buttons .pb-sq { background: color-mix(in srgb, var(--np-accent, var(--accent)) 24%, color-mix(in srgb, var(--bg) 78%, transparent)) content-box; }
-.page-favourites.page-c .page-buttons .pb-sq.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 46%, var(--bg)) content-box; }
-@media (hover: hover) { .page-favourites.page-c .page-buttons .pb-sq:hover { background: color-mix(in srgb, var(--np-accent, var(--accent)) 38%, var(--bg)) content-box; } }

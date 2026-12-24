@@ -2171,10 +2171,12 @@ window.flacie = (() => {
       // is on, else the silent copy the Visualisers read. Only once the page has had a click (sticky activation), and never on mobile data, where that
       // copy would be a second download: there, on an iPhone and in browsers that can't tell, the glows keep their slow drift.
       let synced = 0, deafTo = false;
+      const ahead = () => { const b = audio.buffered, t = audio.currentTime; for (let i = 0; i < b.length; i++) if (b.start(i) <= t + .1 && b.end(i) >= t) return b.end(i) - t >= 8 || b.end(i) >= audio.duration - 1; return false; };
       const listen = () => {
         if (!root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
         if (eqF) { wake(toneCtx); return; }
         if (deafTo || flacie.metered() || !isFinite(audio.duration)) return;   // (a live station's copy would be a second line to it)
+        if (!an && !ahead()) return;   // on a slow line the song comes first: its copy waits until enough of the song itself is here
         auraEars.add(box);
         if (!an && !buildGraph(toneRateHint)) { deafTo = true; auraEars.delete(box); return; }
         const now = performance.now(); if (now - synced > 500) { synced = now; wake(actx); syncTwin(); }

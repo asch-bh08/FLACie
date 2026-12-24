@@ -17,12 +17,12 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "4j8-pages-sound.spec.ts: on a slow line the glows' silent copy waits until the song has 8 s in hand; a song with no lyrics clean; radio, mobile data and iPhone make no copy at all",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "none: only what the glows listen to changed, nothing is laid out differently",
    "phone": null
   },
   {
@@ -37,7 +37,7 @@
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "the silent copy never competes with the song: a slow line gets it only once the song is well ahead (new test)",
    "phone": null
   },
   {

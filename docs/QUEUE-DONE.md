@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4b1** [DONE: by a2, 81682f4c3 and earlier, on the shared branch; walk 51258955060; goes out with beta 112] (owner, 22 Dec ~21:47): So: Phone Home, picked: the version with two short song lines. Changes: no Play button, a tap on the big cover plays what is on it; Shuffle goes where Spin was; Spin is a double tap on the same cover; nothing crowds the cover
 - [x] **4e1** [DONE: by a2, 2aceab2ec, in beta 112] (owner, 23 Dec ~10:50): So: Liked songs, web and phone: the covers' colours run into the page's background, and the row of buttons gets a better design (follows 3n5)
 - [x] **4e0** [DONE: by a2, bbd27c90a, in beta 112] (owner, 23 Dec ~10:50): So: Liked songs on wide windows: the space at the top is used by a big cover that fades out into the page; phone the same where there is room (follows 3m0)
 - [x] **4a3** [DONE: by a2, 0a4241e1d, in beta 112] (owner, 22 Dec ~21:30): So: The Library page is ugly and repetitive (rows of identical boxes that repeat the side menu): new mockups for web and phone to pick from, with the playlists as big covers

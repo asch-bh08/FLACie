@@ -116,6 +116,7 @@ builder.Services.AddSingleton<StorageGuard>();
 builder.Services.AddSingleton<ActivityLog>();
 builder.Services.AddSingleton<ClientRegistry>();
 builder.Services.AddSingleton<Notifier>();
+builder.Services.AddSingleton(sp => new DiskHealth(sp.GetRequiredService<DataPaths>().Root));
 // "music played": only plays that Jellyfin does not announce itself (NAS, the direct fallback) reach it; see PlayTracker
 builder.Services.AddSingleton(sp => { var n = sp.GetRequiredService<Notifier>(); return new PlayTracker((title, msg) => _ = n.NotifyAsync("plays", title, msg, 2, "musical_note"), null, () => n.Current is { Enabled: true, Plays: true }); });
 builder.Services.AddSingleton(sp => { var n = sp.GetRequiredService<Notifier>(); return new DownloadDigest((title, msg) => _ = n.NotifyAsync("downloads", title, msg, 2, "inbox_tray"), null, () => n.Current is { Enabled: true, Downloads: true }); });
@@ -448,6 +449,8 @@ app.MapGet("/api/admin/load", (HttpContext ctx, SessionStore store, JellyfinClie
         rateLimitKeys = limits.KeyCounts() })).RequireAuthorization();   // (addresses and accounts each limit is counting right now: bounded, see RateLimits)
 LibraryFixesApi.Map(app);   // version names, album fixes and hidden copies for the phone
 app.MapGet("/healthz", () => Results.Ok("ok")).RateLimited("public");
+// for the watcher on another machine (squad/watch, 4i9): a real small write, at most one per ten seconds, and only a word and a time as the answer
+app.MapGet("/healthz/disk", async (DiskHealth disk) => { var a = await disk.AskAsync(); return Results.Json(new { state = a.State, ms = a.Ms }, statusCode: a.Fine ? 200 : 503); }).RateLimited("public");
 // a self-hosted music server has no place in search results (every answer also says X-Robots-Tag: noindex)
 app.MapGet("/robots.txt", () => Results.Text(SecurityHeaders.RobotsTxt, "text/plain; charset=utf-8")).RateLimited("public");
 app.MapGet("/licenses", () => Results.Text(AppInfo.Licenses(), "text/plain; charset=utf-8")).RateLimited("public");

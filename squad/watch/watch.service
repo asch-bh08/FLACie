@@ -1,0 +1,14 @@
+# Template: copy to ~/.config/systemd/user/flacie-watch.service and adjust the paths.
+[Unit]
+Description=Watches the home server from another machine
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node --max-old-space-size=48 %h/watch/watch.mjs %h/watch/config.json
+Restart=always
+RestartSec=10
+MemoryMax=120M
+UMask=0077
+
+[Install]
+WantedBy=default.target

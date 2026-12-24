@@ -4352,6 +4352,9 @@ flacie.djBtn = (() => {
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
     on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
+    // a touch keyboard covers the page's foot without making the page shorter: how much, so the open box stands on it (4d1, 24 Dec). Zoomed in with two fingers is no keyboard
+    const vv = window.visualViewport, keys = () => el.style.setProperty("--kb", `${vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
+    if (vv) { on(vv, "resize", keys); on(vv, "scroll", keys); keys(); }
     on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
     on(document, "dj-done", () => { if (el.classList.contains("open") && !el.querySelector(".djh-menu")) tell("Closed"); });
     bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();

@@ -74,7 +74,7 @@ jobs:
         uses: actions/download-artifact@v4
         with: { name: apk-debug, path: /tmp/apk-debug }
       - id: web
-        run: if grep -q "spawn('dotnet'" "ipodsync/tools/loadtest/${WALK%% *}"; then echo "needs=1" >> "$GITHUB_OUTPUT"; fi
+        run: for w in $(echo "$WALK" | grep -oE '[a-z0-9-]+-android[.]mjs'); do if grep -q "spawn('dotnet'" "ipodsync/tools/loadtest/$w"; then echo "needs=1" >> "$GITHUB_OUTPUT"; break; fi; done   # (also the walk after --run: it had no FLACie Web, 24 Dec)
       - if: steps.web.outputs.needs
         uses: actions/setup-dotnet@v4
         with: { dotnet-version: 9.0.x }

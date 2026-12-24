@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, label, shot, tapNode, waitUi } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
-import { signIn, dumpSure } from './signin-android.mjs';
+import { signIn, dumpSure, seedProfile } from './signin-android.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -26,6 +26,8 @@ const LOADING = /^Loading your music/, SLOW = /^Jellyfin is taking a long time t
 const there = (n) => !waits(n) && n.some((x) => /^(Quick picks|(Play |Pause )?(Song|Album) \d+.*|Play Mixes for you)$/.test(label(x)));
 const words = (re, ms) => waitUi((n) => n.some((x) => re.test(label(x))), ms, 700);
 
+// (no welcome and no setup guide: they are in no picture, 4c0, and the songs stand on the first screen)
+await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [], adminGuided: true, welcomed: true });
 for (const are of ['held', 'failing']) {
   await songs(are);
   check(`${are}: signed in`, await signIn(DEVICE_MOCK));

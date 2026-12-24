@@ -14,5 +14,9 @@ class RemoteBarRuleTest {
 
     @Test fun whenItStopsTheBarGoes() = assertNull(RemoteBarRule.pick(emptyList(), "a"))
 
+    @Test fun withTwoPlayingItKeepsTheOneItShows() = assertEquals("b", RemoteBarRule.pick(listOf("a" to false, "b" to false), "b"))
+    @Test fun pausedFromHereItStaysBesideOneThatAlreadyPlayed() = assertEquals("b", RemoteBarRule.pick(listOf("a" to false, "b" to true), "b", setOf("a")))
+    @Test fun oneThatBeginsAfterwardsTakesIt() = assertEquals("c", RemoteBarRule.pick(listOf("a" to false, "b" to true, "c" to false), "b", setOf("a")))
+    @Test fun itsDeviceGoneTheOtherIsShown() = assertEquals("a", RemoteBarRule.pick(listOf("a" to false), "b", setOf("a")))
     @Test fun anotherDeviceTakingOverReplacesIt() = assertEquals("b", RemoteBarRule.pick(listOf("a" to true, "b" to false), "a"))
 }

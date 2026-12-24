@@ -1484,7 +1484,7 @@ main.content { min-width: 0; }
 .djh > .djh-tip { max-width: 250px; margin: 0; padding: 12px 14px; border-radius: 16px; background: #f4f2f6; color: #17171e; font-size: var(--k-type-meta); line-height: 1.35; pointer-events: none; animation: djh-in var(--m-page) var(--m-ease); }
 .djh-tip b { display: block; }
 .djh-btn:hover { transform: translateY(-2px) scale(1.04); }
-.djh.open { z-index: 9002; }
+.djh.open { z-index: 9002; bottom: max(calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 14px), calc(var(--kb, 0px) + 12px)); }   /* --kb: what a touch keyboard covers (flacie.js); the box stands on it (4d1, 24 Dec) */
 .djh.open .djh-btn { background: #23232c; }
 .djh-card { width: min(340px, calc(100vw - 32px)); background: #17171ef5; backdrop-filter: blur(18px); border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: 0 18px 50px #000a; transform-origin: bottom right; animation: djh-in var(--m-page) var(--m-ease); }
 .djh[data-at] .djh-card:not(.djh-menu) { position: fixed; left: var(--at-x); top: var(--at-y); transform-origin: top left; }   /* opened by holding Search: beside it (4d1, flacie.js) */

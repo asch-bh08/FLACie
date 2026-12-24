@@ -47,7 +47,7 @@
     ConnectSession? Remote(Live l)
     {
         if (Player.Playing) { shown = null; return null; }
-        var r = RemoteBar.Pick(l.Connect.Sessions, shown);
+        var r = RemoteBar.Pick(l.Connect.Sessions, shown, l.Connect.PausedHere is { } h && h.Id == shown ? h.Beside : null);
         shown = r?.Id;
         return r;
     }

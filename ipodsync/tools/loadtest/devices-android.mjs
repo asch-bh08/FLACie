@@ -50,7 +50,9 @@ async function pictures(web) {
   const songs = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=8`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const moment = (i) => ({ title: songs[i].Name, artist: songs[i].Artists?.[0] ?? '', itemId: songs[i].Id, queue: songs.map((x) => x.Id), index: i });
   const size = () => { const m = /Override size: (\d+)x(\d+)/.exec(sh('wm size', { quiet: true })) ?? /(\d+)x(\d+)/.exec(sh('wm size', { quiet: true })); return [Number(m[1]), Number(m[2])]; };
-  const open = async () => { await tapLabel(/^Home$/); await tapLabel(/^Devices$/); await sleep(5000); };
+  // the tab, not the search box or a card of the same name: the box brought up the keyboard, which then lay over every picture (24 Dec)
+  const tab = async (re) => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(1200); } const n = (dump() ?? []).filter((x) => re.test(label(x))).sort((a, b) => b.cy - a.cy)[0]; if (!n) return false; tapNode(n); await sleep(2000); return true; };
+  const open = async () => { await tab(/^Home$/); const there = await tab(/^Devices$/); await sleep(5000); check('the Devices tab opens', there, there ? '' : labels().slice(0, 20).join(' | ')); };
   const page = async (name, side = false) => {
     await open();
     const [a, b] = size(), [W, H] = side ? [b, a] : [a, b];
@@ -59,11 +61,13 @@ async function pictures(web) {
   };
 
   await open(); shot(S('only-this-idle'));
-  await tapLabel(/^Home$/); await tapLabel(/^Search$/); await tapLabel(/^Songs$/);
+  await tab(/^Home$/); await tab(/^Search$/); await tapLabel(/^Songs$/);
   const row = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000)[1];
   if (row) tapAt(500, row.cy);
   for (let i = 0; i < 40; i++) { if (mediaSession().state === 3) break; await sleep(500); }
+  check('a song plays', mediaSession().state === 3, labels().slice(0, 20).join(' | '));
   await sleep(12000);
+  await open(); shot(S('this-plays'));
   key('KEYCODE_MEDIA_PAUSE'); await sleep(2000);
   await page('only-this');
   await post({ deviceId: 'laptop-3', device: 'Laptop', kind: 'Computer', positionMs: 42_000, ...moment(4) });
@@ -132,7 +136,7 @@ async function main() {
   kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '180'], { stdio: 'ignore', windowsHide: true }));
   if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
   await requireMock(MOCK);
-  const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
+  const profile = { ...(process.argv.includes('--pictures') && { v: 2, updated: Date.now(), favorites: [], playlists: [], adminGuided: true, welcomed: true }), services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };   // (pictures: never the welcome or the setup guide, 4c0)
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
   // 2. FLACie Web, its own data folder
@@ -146,7 +150,7 @@ async function main() {
   // 3. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
   await signIn(`http://10.0.2.2:${PORT}`);   // (typed by hand here before, a half typed address went on and the walk never got in: 23 Dec)
   await sleep(15000);   // the library and the account sync (FLACie Web's address)
-  if (process.argv.includes('--pictures')) { await pictures(web); stopAll(); process.exit(0); }
+  if (process.argv.includes('--pictures')) { await pictures(web); stopAll(); process.exit(checks.every((c) => c.pass) ? 0 : 1); }
   // no other device has ever been here: the page says so instead of an empty list (4e2, part 5)
   await tapLabel(/^Devices$/); const alone = await waitUi((n) => n.some((x) => /Only this phone so far/.test(label(x))), 25000, 1500);
   check('only this phone: the page says so', !!alone?.some((x) => /Only this phone so far/.test(label(x))), labels().slice(0, 20).join(' | ')); shot(S('android-devices-only-this'));

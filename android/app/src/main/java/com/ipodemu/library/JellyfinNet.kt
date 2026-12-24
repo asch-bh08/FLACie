@@ -61,6 +61,13 @@ object JellyfinNet {
         OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS)
             .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).followRedirects(true).build()
     }
+    /** The same connections for the songs ([com.ipodemu.playback.SharedLine]): their own limits, and no end to how long one may take to come in. */
+    val songs: OkHttpClient by lazy {
+        client.newBuilder().connectTimeout(com.ipodemu.playback.StreamTimeouts.CONNECT_MS.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(com.ipodemu.playback.StreamTimeouts.READ_MS.toLong(), TimeUnit.MILLISECONDS).callTimeout(0, TimeUnit.SECONDS).dispatcher(Dispatcher()).build()
+    }
+    /** The phone is on another network: connections nobody uses right now were made on the one before. */
+    fun lineChanged() { scope.launch { client.connectionPool.evictAll() } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val gate: JellyfinGate by lazy {

@@ -47,6 +47,10 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
     // connection then hung for 20 s before the loader tried again (owner, 9 Dec: "infinite load"). Shorter, and the loader retries (NetPatience).
     private val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(StreamTimeouts.CONNECT_MS).setReadTimeoutMs(StreamTimeouts.READ_MS)
         .setAllowCrossProtocolRedirects(true).createDataSource()
+    /** Jellyfin's songs, over the connections its lists and covers keep open (4i2). */
+    private val shared by lazy { SharedLine(com.ipodemu.library.JellyfinNet.songs).also { s -> listeners.forEach(s::addTransferListener) } }
+    private val listeners = ArrayList<TransferListener>()
+    private var web: androidx.media3.datasource.HttpDataSource = http
     private var smbStream: jcifs.smb.SmbRandomAccessFile? = null
     private var smbUri: Uri? = null
     private var usingSmb = false
@@ -69,11 +73,13 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
         val jfUrl = prefs.jellyfinUrl.trimEnd('/')
         val plexUrl = prefs.plexUrl.trimEnd('/')
         val moverUrl = prefs.fileMoverUrl.trimEnd('/')
-        http.clearAllRequestProperties()
         // every open of a Jellyfin stream takes a slot at the one gate for as long as the connection is being made (not for the whole song), so a skip burst
         // or a prefetch can never flood the server; the playing song goes first, a prefetch waits behind everything and while the server is slow
         val acct = prefs.accountServer.trimEnd('/')
         val jellyfin = ServerUrl.under(uriStr, jfUrl) || ServerUrl.under(uriStr, acct)
+        web = if (jellyfin) shared else http
+        val http = web
+        http.clearAllRequestProperties()
         when {
             // FLACie Web first: its address can share a host with the file mover (the DJ's clips were sent the file mover's key: owner, 6 Nov)
             ServerUrl.under(uriStr, prefs.flacieWebUrl.trimEnd('/') + "/api") -> {
@@ -90,13 +96,13 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-        if (usingSmb) (smbStream?.read(buffer, offset, length) ?: -1) else http.read(buffer, offset, length)
+        if (usingSmb) (smbStream?.read(buffer, offset, length) ?: -1) else web.read(buffer, offset, length)
 
-    override fun addTransferListener(transferListener: TransferListener) { if (!usingSmb) http.addTransferListener(transferListener) }
-    override fun getUri() = if (usingSmb) smbUri else http.uri
-    override fun getResponseHeaders(): Map<String, List<String>> = if (usingSmb) emptyMap() else http.responseHeaders
+    override fun addTransferListener(transferListener: TransferListener) { if (!usingSmb) { http.addTransferListener(transferListener); listeners.add(transferListener) } }
+    override fun getUri() = if (usingSmb) smbUri else web.uri
+    override fun getResponseHeaders(): Map<String, List<String>> = if (usingSmb) emptyMap() else web.responseHeaders
     override fun close() {
-        if (usingSmb) { try { smbStream?.close() } catch (_: Exception) {}; smbStream = null } else http.close()
+        if (usingSmb) { try { smbStream?.close() } catch (_: Exception) {}; smbStream = null } else web.close()
     }
 }
 
@@ -262,7 +268,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
     @OptIn(UnstableApi::class)
     private val prefetcher = Prefetcher(ctx) { prefetchSource.createDataSource() as CacheDataSource }
-    private val netWatch = NetworkWatch(ctx, { Handler(Looper.getMainLooper()).post { nudge() } }, { Handler(Looper.getMainLooper()).post { lineAt = 0L; refreshSignal() } })
+    private val netWatch = NetworkWatch(ctx, { com.ipodemu.library.JellyfinNet.lineChanged(); Handler(Looper.getMainLooper()).post { nudge() } }, { Handler(Looper.getMainLooper()).post { lineAt = 0L; refreshSignal() } })
 
     var onChange: (() -> Unit)? = null
     private val observers = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()

@@ -1687,8 +1687,9 @@ body.np-open .dj-bar { display: none; }
 .sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
 .sm-p:focus { outline: none; }
 .sm-r.sm-rate { padding-block: 0; padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
-/* Play next and Add to queue, big and side by side over the rows (4h8) */
-.sm-two { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; margin: 0 0 6px; } .menu.nps .sm-two .nps-tile { min-height: 76px; font-size: 15px; gap: 7px; }
+/* Play next, Add to queue and Add to playlist, big and side by side over the rows (4h8, 4i1) */
+.sm-two { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; margin: 0 0 6px; } .menu.nps .sm-two .nps-tile { min-height: 76px; font-size: 15px; gap: 7px; }
+.menu.nps .sm-two .nps-tile.open { background: color-mix(in srgb, var(--ink) 20%, transparent); }
 .menu.nps .sm-two .nps-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .sm-bar { display: flex; gap: 6px; margin: 8px 0 0; }
 .sm-bar button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: inherit; font: 600 13px/1.15 var(--k-sans); text-align: center; }

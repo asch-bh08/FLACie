@@ -741,7 +741,7 @@ else
         // a radio station: its made station's songs once it is ready (Radio.Warm), the library's matching songs until then
         foreach (var station in RadioSeeds().OrderBy(_ => rnd.Next()).Take(2))
         {
-            var s = station; var mine = Lib.Songs.Where(t => t.Genre.Equals(s, StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(s, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => rnd.Next()).Take(40).ToList();
+            var s = station; var mine = Lib.Around(s).OrderBy(_ => rnd.Next()).Take(40).ToList();
             IReadOnlyList<Track> Station() => AppHost.Radio?.Peek(s) is { Count: > 0 } st && RadioStations.Queue(st[0].Songs.Take(40), (a, b) => Lib.Find(a, b), false) is { Count: > 0 } q ? q : mine;
             var name = (s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s) + " Radio";
             if (mine.Count > 0 || AppHost.Radio?.Peek(s) is { Count: > 0 }) picks.Add(Many("radio:" + s, "Radio station", name, "Endless station", mine, "/radio/station/" + Uri.EscapeDataString(s), Station));

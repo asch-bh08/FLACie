@@ -178,6 +178,18 @@ public sealed class Library
     /// <summary>Everything the first search would otherwise stop to work out (about a second for 13,000 songs on the server), done ahead in the background.</summary>
     public void WarmSearch() { if (Interlocked.Exchange(ref warmed, 1) == 1) return; _ = SearchOnce("a"); if (Songs.Count > 0) _ = OtherVersions(Songs[0]); }
 
+    /// <summary>The songs of a genre, or by an artist with [name] in theirs: what a radio station of that name starts from. Looked up once a library and name.</summary>
+    public IReadOnlyList<Track> Around(string name)
+    {
+        lock (around)
+        {
+            if (around.TryGetValue(name, out var had)) return had;
+            if (around.Count >= 24) around.Clear();
+            return around[name] = Songs.Where(t => t.Genre.Equals(name, StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+    }
+    readonly Dictionary<string, IReadOnlyList<Track>> around = [];
+
     /// <summary>Every song with its keys (<see cref="Matching.MatchKey(Track)"/>, <see cref="Matching.SongKey(Track)"/>) and its lead artist, made once a library: the engine reads all of them for every pick.</summary>
     internal (Track Song, string Key, string SongKey, string Artist)[] Keyed => keyed ??= Songs.Select(t => (t, Matching.MatchKey(t), Matching.SongKey(t), Matching.PrimaryArtist(t.Artist))).ToArray();
     (Track, string, string, string)[]? keyed;

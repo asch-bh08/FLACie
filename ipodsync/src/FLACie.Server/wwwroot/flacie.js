@@ -4430,10 +4430,10 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
-    level(t);
+    for (const p of ["--sink", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
-    const list = t.querySelector(".htri-sel > ol.tracks"); if (list !== sized) { sized = list; room.disconnect(); if (list) room.observe(list); }
+    const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, box.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
@@ -4470,6 +4470,28 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
     t.toggleAttribute("data-cut", songs > rows);
   };
+  // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
+  const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
+  // two columns (a tablet): the songs' one is as high as the half circle with its buttons, or their last words stood up to 150 px apart (4i0)
+  const trim = t => {
+    const dial = t.querySelector(".htri-dial"), mid = t.querySelector(".htri-mid"); if (!dial || !mid || t.classList.contains("whole") || matchMedia("(max-width: 760px), (min-width: 1280px)").matches || dial.offsetTop !== mid.offsetTop) return;
+    const less = mid.offsetHeight - dial.offsetHeight; if (less > 0) t.style.setProperty("--trim", less + "px");
+  };
+  // the last words of every column on one line (4i0, 24 Dec): the picks' last line, what the buttons are called, and who sings the last song
+  const foot = t => {
+    if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
+    const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act > span"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
+    const labels = () => Math.max(...words.map(low)); let line = words.length ? labels() : 0;
+    if (matchMedia("(min-width: 1280px)").matches) {
+      const lines = seen(".htri-tile-line"); if (!lines.length) return; line = Math.max(...lines.map(low));
+      if (words.length) t.style.setProperty("--acts", labels() - line + "px");
+    }
+    if (!last || !line) return;
+    const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;
+    // every row a little higher or lower, so the last one's words are there and the rows stay even
+    let row = at; for (let i = 0; i < 3; i++) { const d = line - low(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
+    const mid = t.querySelector(".htri-mid"), over = low(last) - low(mid); if (over > 0) t.style.setProperty("--sink", over + "px");
+  };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
   const cover = (tiles, h) => {
     const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
@@ -4490,7 +4512,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
-    for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
+    for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
     tiles.style.removeProperty("--tile");
     let best = null; const gap = 14;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
@@ -4510,6 +4532,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)
     // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
+    for (const x of all.slice(best.n - best.c, best.n)) { const l = x.querySelector(".htri-tile-line"); if (l?.children.length > 1 && l.offsetHeight > 20) x.setAttribute("data-short", ""); }
     const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
     return Math.max(0, end - first - h);
   };

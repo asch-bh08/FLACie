@@ -124,7 +124,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
                 InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-                    centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
+                    centre = centre, playing = m is HomeTop.Middle.Now && snap.playing, sign = false,
                     onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
                     below = { cur, spins -> SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur) })
             }
@@ -229,6 +229,8 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
 /** The column beside the half circle starts this far down, and ends this far above the foot of the buttons' box: where their words end. In dp. */
 private const val WIDE_TOP = 24
 private const val WIDE_FOOT = 10
+/** From the line small words stand on to the foot of their box, in dp. */
+private const val WORD_FOOT = 4
 /** The least a row of it is high, and the most room between two of them, in dp. */
 private const val WIDE_ROW = 48
 private const val WIDE_GAP = 24
@@ -251,8 +253,10 @@ private fun LevelColumn(content: @Composable () -> Unit) { val first = remember 
     val own = ms.filter { it.layoutId == Part.START || it.layoutId == Part.OWN }; val from = own.indexOfFirst { it.layoutId == Part.START }.coerceAtLeast(0)
     val rows = own.map { it.measure(w) }; val head = by[Part.HEAD]?.firstOrNull()?.measure(w); val more = by[Part.MORE].orEmpty().map { it.measure(w) }
     val start = top.sumOf { it.height } + 4.dp.roundToPx()
+    // the last song's words end where the buttons' words do, so what a row has under its words hangs below that line (4i0)
+    val hang = (rows + more).firstOrNull()?.let { r -> r[androidx.compose.ui.layout.LastBaseline].takeIf { it != androidx.compose.ui.layout.AlignmentLine.Unspecified }?.let { (r.height - it - WORD_FOOT.dp.roundToPx()).coerceIn(0, WIDE_TOP.dp.roundToPx()) } } ?: 0
     // (while the songs that go with it are looked for, its own rows keep together: they would jump when those come)
-    val now = HomeTop.fit(rows.map { it.height }, from, head?.height ?: 0, more.map { it.height }, HomeTopState.leftHigh.intValue - (WIDE_TOP + WIDE_FOOT).dp.roundToPx() - start,
+    val now = HomeTop.fit(rows.map { it.height }, from, head?.height ?: 0, more.map { it.height }, HomeTopState.leftHigh.intValue - (WIDE_TOP + WIDE_FOOT).dp.roundToPx() - start + hang,
         if (by.containsKey(Part.WAIT)) 0 else WIDE_GAP.dp.roundToPx())
     val fit = if (isLookingAhead) now.also { first[0] = it } else first[0]?.takeIf { it.first + it.own <= rows.size && it.more <= more.size } ?: now
     val shown = rows.subList(fit.first, fit.first + fit.own) + (if (fit.more > 0) listOfNotNull(head) + more.take(fit.more) else emptyList())

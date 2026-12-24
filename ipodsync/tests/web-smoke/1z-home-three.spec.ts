@@ -66,7 +66,8 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   const tiles = tri.locator('.htri-tile:visible');   // Home deals more than fit and hides the rest
   expect(await tri.locator('.htri-tile').count()).toBeGreaterThanOrEqual(9);
   const tileInfo = await tiles.evaluateAll((ts) => ts.map((t) => {
-    const c = t.querySelector('.cover')!.getBoundingClientRect(), k = t.querySelector('.htri-tile-kind') as HTMLElement, n = t.querySelector('.htri-tile-title') as HTMLElement;
+    // (4i0: in the last row, where what it is and whose do not fit on one line, whose it is stays: that line is measured then)
+    const c = t.querySelector('.cover')!.getBoundingClientRect(), k = t.querySelector(t.hasAttribute('data-short') ? '.htri-tile-sub' : '.htri-tile-kind') as HTMLElement, n = t.querySelector('.htri-tile-title') as HTMLElement;
     return { kind: k?.textContent?.trim() ?? '', title: n?.textContent?.trim() ?? '', coverBottom: c.bottom, kindTop: k?.getBoundingClientRect().top ?? -1, titleTop: n?.getBoundingClientRect().top ?? -1 };
   }));
   console.log('TILES', JSON.stringify(tileInfo.map((t) => t.kind + ': ' + t.title)));

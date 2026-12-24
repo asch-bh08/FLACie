@@ -45,8 +45,8 @@ function books() {
   const st = /state=(?:\w+\()?(\d+)\)?, position=(\d+)[^}]*?speed=([\d.]+), updated=(\d+)/.exec(p);
   return { list: [...new Set(list)].sort().join(), made: mine.length, events, head, drops, state: st ? +st[1] : null, zero: st ? +st[2] - +st[4] : NaN };   // (zero: song place minus clock, the same number for as long as nothing touched it)
 }
-/** The dropouts column of the app's own track. */
-const under = (b) => b.drops.map((l) => +(/(\d+)\s*[a-z]?\s*(?:\d+\s*)?$/i.exec(l)?.[1] ?? 0)).reduce((a, x) => a + x, 0);
+/** The dropouts column of the app's own track ("... FrmRdy F Underruns Flushed BitPerfect ..."), in frames. */
+const under = (b) => b.drops.map((l) => +(/\s[A-Z]\s+(\d+)\s+\d+\s+(?:true|false)/.exec(l)?.[1] ?? NaN)).reduce((a, x) => a + x, 0);
 
 const FOOT = { Lyrics: /^Lyrics$/, Visualisers: /^Visual/, Info: /^(Song info|Info)$/, 'Up next': /^Up next/ };
 async function openSong(nth) {
@@ -66,7 +66,7 @@ async function round(name) {
   for (const pg of seen) { const b = at.Cover[pg]; tapAt(...b); await sleep(1500); at[pg] = spots(await read()); shot(path.join(SHOTS, `${name.replace(/\W+/g, '-')}-${pg.replace(' ', '-')}.png`)); if (at[pg][pg]) tapAt(...at[pg][pg]); else key('KEYCODE_BACK'); await sleep(1300); }
   await sleep(2500);
   const quiet0 = books(); await sleep(6000); const quiet1 = books();
-  check(`${name}: Android's books are readable`, quiet1.state === 3 && Number.isFinite(quiet1.zero) && !!quiet1.list && quiet1.drops.length > 0, `${quiet1.list} state ${quiet1.state} track ${quiet1.drops[0]?.slice(0, 220)} [${quiet1.head.trim().slice(0, 220)}]`);
+  check(`${name}: Android's books are readable`, quiet1.state === 3 && Number.isFinite(quiet1.zero) && Number.isFinite(under(quiet1)) && !!quiet1.list && quiet1.drops.length > 0, `${quiet1.list} state ${quiet1.state} track ${quiet1.drops[0]?.slice(0, 220)} [${quiet1.head.trim().slice(0, 220)}]`);
   const rest = under(quiet1) - under(quiet0), pages = ['Visualisers', 'Lyrics', 'Info', 'Lyrics', 'Up next', 'Visualisers', 'Info', 'Visualisers', 'Up next', 'Lyrics', 'Visualisers', 'Lyrics'].filter((p) => seen.includes(p));
   let from = 'Cover', b = quiet1; const bad = [], first = quiet1;
   for (const to of pages) {
@@ -84,7 +84,7 @@ await fetch(`${MOCK}/__lyrics?on=1&none=1`);
 for (let i = 0; i < 4 && !(dump() || []).some((x) => /^library$/i.test(label(x)) && x.cy >= 2000); i++) { key('KEYCODE_BACK'); await sleep(1200); }
 await openSong(2);
 // the EQ: More, Equaliser, a preset
-{ let u = await read(); const more = u.find((x) => /^More/.test(label(x)) && x.cy > 900); if (more) { tapNode(more); await sleep(1500); }
+{ let u = await read(); const more = u.find((x) => /^More$/.test(label(x)) && x.cy > 900); if (more) { tapNode(more); await sleep(1500); }
   let e = null; for (let i = 0; i < 4 && !e; i++) { u = await read(); e = u.find((x) => /^Equali[sz]er/.test(label(x))); if (!e) { sh('input swipe 540 1900 540 1000 300'); await sleep(900); } }
   if (e) { tapNode(e); await sleep(1500); u = await read(); } const pre = u.find((x) => /^(Rock|Bass boost|Bass|Pop|Warm|Vocal)$/i.test(label(x))); check('the EQ is set', !!pre, words(u)); if (pre) { tapNode(pre); await sleep(1000); }
   for (let i = 0; i < 3 && !(await read()).some((x) => FOOT.Lyrics.test(label(x)) && x.cy > 1500); i++) { key('KEYCODE_BACK'); await sleep(1000); } }

@@ -10,6 +10,7 @@ jobs:
   why:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { what: [why, fix, norest] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -19,7 +20,11 @@ jobs:
         with: { node-version: 22 }
       - run: |
           echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
-          dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/after --nologo -v q
+          [ ${{ matrix.what }} = norest ] && sed -i 's/if (has.Count >= FullColumn) return \[\];/return [];/' ipodsync/src/FLACie.App/Components/Pages/Home.razor && git diff --stat
+          (dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/after --nologo -v q)
           git worktree add -q /tmp/old "$BEFORE" && cp global.json /tmp/old/ && dotnet publish /tmp/old/ipodsync/src/FLACie.Server -c Release -o /tmp/before --nologo -v q
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
-      - run: cd ipodsync/tools/perf && node tmp-why.mjs && node tmp-run.mjs --before /tmp/before --after /tmp/after --rounds 3 --sizes phone
+      - if: matrix.what == 'why'
+        run: cd ipodsync/tools/perf && node tmp-why.mjs && node tmp-run.mjs --after /tmp/after --rounds 3 --sizes phone
+      - if: matrix.what != 'why'
+        run: node ipodsync/tools/perf/every-page.mjs --before /tmp/before --after /tmp/after --rounds 5 --sizes phone,desktop --only Home

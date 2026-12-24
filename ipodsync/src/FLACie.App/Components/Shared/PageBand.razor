@@ -2,7 +2,7 @@
    down into the page; one alone fills it, soft and enlarged. The sharp cover, which is Play, stands on it beside the name (4e9). Not drawn, and its pictures not asked for, on a narrow window. *@
 @if (Arts.Count > 0)
 {
-    <div class="pg-band" data-n="@Four(Arts).Count" aria-hidden="true">@foreach (var (a, i) in Four(Arts).Select((a, i) => (a, i))) { <Cover @key="(a, i)" ArtKey="@a" Full="true" /> }</div>
+    <div class="pg-band" data-n="@Four(Arts).Count" aria-hidden="true">@foreach (var (a, i) in Four(Arts).Select((a, i) => (a, i))) { <Cover @key="(a, i)" ArtKey="@a" Full="@(Arts.Count > 1)" Eager="true" /> }</div>
 }
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<string> Arts { get; set; } = [];

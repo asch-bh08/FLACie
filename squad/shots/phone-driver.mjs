@@ -131,7 +131,10 @@ const hold = (n) => sh(`input swipe ${n.cx} ${n.cy} ${n.cx} ${n.cy} 900`);
 const clocks = () => {
   const frames = () => sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).split('---PROFILEDATA---').flatMap((part) => { const l = part.trim().split('\n').map((x) => x.trim()), h = l[0].split(','), at = h.indexOf('FrameCompleted'); return at < 0 ? [] : l.slice(1).map((r) => Number(r.split(',')[at]) / 1e6).filter((x) => x > 0 && x < 1e15); }).sort((x, y) => x - y);
   const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').find((l) => /input_interaction/.test(l)) ?? '')?.[1] ?? NaN) * 1000, med = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
-  return { frames, touched, med };
+  /** Of the frames done between two moments: what the app's own thread took (input, moving, laying out, writing the drawing down) and what drawing it took. */
+  const work = (from, to) => { const rows = sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).split('---PROFILEDATA---').flatMap((part) => { const l = part.trim().split('\n').map((x) => x.trim()), h = l[0].split(','); return h.includes('FrameCompleted') ? l.slice(1).map((r) => { const v = r.split(','); return Object.fromEntries(h.map((k, i) => [k, Number(v[i]) / 1e6])); }) : []; }).filter((x) => x.FrameCompleted > from && x.FrameCompleted < to && x.FrameCompleted < 1e15).sort((a, b) => a.FrameCompleted - b.FrameCompleted);
+    const own = rows.map((x) => x.SyncQueued - x.HandleInputStart); return { own: Math.round(own.reduce((a, b) => a + b, 0)), firstOwn: Math.round(own[0] ?? 0), drawn: Math.round(rows.reduce((a, x) => a + x.FrameCompleted - x.SyncStart, 0)) }; };
+  return { frames, touched, med, work };
 };
 // The Library's walk (4a3). Where the walk stands is checked before anything is measured: a swipe the emulator was too busy to send as a swipe arrives as a
 // tap (23 Dec: it opened "All 11" and every later screen was the Playlists page)
@@ -225,10 +228,12 @@ const go = {
   },
   // the same for Home (4e8): opened from the Library's tab, then scrolled
   'home-speed': async () => {
-    const { frames, touched, med } = clocks(), tab = () => (dump() || []).filter((x) => /^(Home|Library)$/.test(label(x))), at = (l) => tab().find((x) => label(x) === l);
+    const { frames, touched, med, work } = clocks(), tab = () => (dump() || []).filter((x) => /^(Home|Library)$/.test(label(x))), at = (l) => tab().find((x) => label(x) === l);
     await library(); await sleep(3000); { const h = at('Home'); if (h) tapNode(h); } await sleep(8000); shot(path.join(arg('shots', '.'), 'phone.png'));
-    const home = at('Home'), lib = at('Library'); if (!home || !lib) fail('the tabs'); const first = [], still = [];
-    for (let i = 0; i < 11; i++) { tapNode(lib); await sleep(2500); tapAt(540, 20); await sleep(400); /* the status bar: Android writes a touch down only when it goes to another window than the last one, and both tabs are in FLACie's (nothing was measured, 51441352955) */ sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(home); await sleep(2800); const t = touched(), f = frames().filter((x) => x > t && x < t + 2500); if (f.length && i > 1) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } }
+    const home = at('Home'), lib = at('Library'); if (!home || !lib) fail('the tabs'); const first = [], still = [], own = [], drawn = [], n0 = [];
+    for (let i = 0; i < 11; i++) { tapNode(lib); await sleep(2500); tapAt(540, 20); await sleep(400); /* the status bar: Android writes a touch down only when it goes to another window than the last one, and both tabs are in FLACie's (nothing was measured, 51441352955) */ sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(home); await sleep(2800); const t = touched(), f = frames().filter((x) => x > t && x < t + 2500); if (f.length && i > 1) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); const w = work(t, t + 2500); own.push(w.own); drawn.push(w.drawn); n0.push(w.firstOwn); } }
+    // (the app's own work and the drawing apart: the emulator draws without a graphics card, a phone has one, 24 Dec)
+    console.log(`opening, the app's own work: first frame ${med(n0)} ms (${n0.join(', ')}), all frames ${med(own)} ms (${own.join(', ')}); drawing, all frames ${med(drawn)} ms (${drawn.join(', ')})`);
     console.log(`opening: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
     const janky = [], p90 = [], p99 = [], count = [];
     for (let k = 0; k < 4; k++) { sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); for (const [y1, y2] of [[1700, 700], [1700, 700], [1700, 700], [700, 1700], [700, 1700], [700, 1700]]) { sh(`input swipe 540 ${y1} 540 ${y2} 500`); await sleep(300); } await sleep(700);

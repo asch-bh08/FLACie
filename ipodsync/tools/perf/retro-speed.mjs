@@ -16,7 +16,7 @@ const browser = await chromium.launch(), mid = (a) => [...a].sort((x, y) => x - 
 const sides = await Promise.all(['a', 'b'].map(async (k) => {
   const W = await free(), base = `http://127.0.0.1:${W}`;
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.resolve(arg(k)), stdio: 'ignore', env: { ...process.env, ASPNETCORE_URLS: base, FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: path.join(tmp, k), FLACIE_WEB_PLAYLISTS: 'off', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:9', FLACIE_RATE_SCALE: '50' } }));
-  await up(`${base}/healthz`); const page = await (await browser.newContext({ baseURL: base, viewport: process.argv.includes('--scenes') ? { width: 390, height: 844 } : { width: 1366, height: 768 } })).newPage();
+  await up(`${base}/healthz`); const page = await (await browser.newContext({ baseURL: base, viewport: process.argv.includes('--scenes') ? { width: 390, height: 844 } : { width: 1366, height: 768 }, deviceScaleFactor: +arg('sharp', '1') /* 2.6 as a phone's screen: a texture costs by the pixel */ })).newPage();
   await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.evaluate((m) => localStorage.setItem('flacie.ipod', JSON.stringify({ model: m, look: 1, scene: 0 })), model);
   const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable'); return { k, page, cdp, open: [], step: [] };

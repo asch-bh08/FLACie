@@ -3,4 +3,3 @@
 
 a1 | - | Rests: does no squad work until the owner says so. a2 has its asks and leads beta 112; its last merge is work/a1-handover | since 24 Dec 13:20
 a3 | 4i2 | Server and web speed: search, page drawing, song start, memory. All on work/a3-speed (+3s4), full run 51592394567 going. a1: take work/a3-homedeal (Home's picks dealt twice) | since 24 Dec 13:35
-a2 | 4i6 | Liked songs page, web and phone | since 24 Dec 17:26

@@ -314,7 +314,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (BreakOn is { } over && seq.FindIndex(at, t => t.Path == over.Path) is > 0 and var st) { seq = [.. seq.Take(at), .. seq.Skip(st)]; place = 0; }
         var from = Math.Max(0, at - 50);
         // x: the playlist the queue came from, so its DJ switch still counts after the reload
-        var rest = System.Text.Json.JsonSerializer.Serialize(new { q = seq.Skip(from).Take(300).Select(t => t.Path), i = at - from, s = Shuffle, r = Repeat, x = ContextId, c = Context });
+        var rest = System.Text.Json.JsonSerializer.Serialize(new { q = seq.Skip(from).Take(300).Select(t => t.Path), i = at - from, s = Shuffle, r = Repeat, x = ContextId });
         // while one song plays only the second it has reached changes: just that is sent, not the 300 songs again every 5 s (up to 30 KB each time)
         if (rest == stashedRest)
         {
@@ -323,7 +323,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             return;
         }
         stashedRest = rest;
-        var json = System.Text.Json.JsonSerializer.Serialize(new { q = seq.Skip(from).Take(300).Select(t => t.Path), i = at - from, p = place, s = Shuffle, r = Repeat, x = ContextId, c = Context });
+        var json = System.Text.Json.JsonSerializer.Serialize(new { q = seq.Skip(from).Take(300).Select(t => t.Path), i = at - from, p = place, s = Shuffle, r = Repeat, x = ContextId });
         _ = js.InvokeVoidAsync("flacie.stash", stashKey, json).AsTask().ContinueWith(_ => { });
     }
 
@@ -359,7 +359,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             // a station has no second to go back to: it is joined where it is now (asked for its 300th second, the browser waited for it in silence; 2c9)
             if (tracks[Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1)] is var was && LiveRadio.IsLive(was)) at = 0;
             var contextId = r.TryGetProperty("x", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.String ? x.GetString() : null;
-            await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, r.TryGetProperty("c", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String ? c.GetString() : Context, contextId, keepOrder: true);
+            await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, Context, contextId, keepOrder: true);
         }
         catch (Exception) { }
     }

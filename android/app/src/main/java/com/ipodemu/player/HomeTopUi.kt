@@ -119,7 +119,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedName(t, nav, snap, spins, cur.open, true) { picked = null }; PickedActions(t, nav, snap, cur.open) { picked = null } }
         }
     } }
-    if (bare) { Hello(snap.track?.path, small = true); centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { words(c, false) } }; return }
+    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { words(c, false) } }; return }
     // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "…")
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
@@ -140,7 +140,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         }
         return
     }
-    Hello(snap.track?.path, small = true)
+    // (no greeting here in beta 112: it pushed the whole of Home down; it comes back in a place of its own, 4j5)
     InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
         centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },

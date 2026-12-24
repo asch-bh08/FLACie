@@ -1552,6 +1552,8 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     // a phone on its side has no room for the line about another version (as on the web)
                     val lying = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp && it.screenHeightDp <= 520 }
                     val beside = maxWidth >= 460.dp * LocalDensity.current.fontScale
+                    // a narrow panel: less beside the words, or "Lyrics early" broke in two beside "Lyrics late" (320 dp, big text)
+                    val side = if (maxWidth < 320.dp) 8.dp else 16.dp
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (auto == 0L && fitted == null && !lying) s.lyrics.alts.firstOrNull { it != nudge }?.let { alt -> Row(verticalAlignment = Alignment.CenterVertically) {
                             KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
@@ -1559,8 +1561,8 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         } }
                         if (!beside && said != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { said() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later", Modifier.weight(1f, fill = false), held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
-                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner", Modifier.weight(1f, fill = false), held = true) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
+                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later", Modifier.weight(1f, fill = false), held = true, side = side) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
+                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner", Modifier.weight(1f, fill = false), held = true, side = side) { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
                             LyricsSyncButton("", "Close lyrics timing", glyph = Glyph.CLOSE) { app.lyrics.timingFor = null }
                             if (beside && said != null) said()
                         }
@@ -1713,7 +1715,7 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
 
 /** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b), on two lines where a row is too narrow for it. */
 @Composable
-internal fun LyricsSyncButton(word: String, description: String, modifier: Modifier = Modifier, held: Boolean = false, glyph: Glyph? = null, onClick: () -> Unit) {
+internal fun LyricsSyncButton(word: String, description: String, modifier: Modifier = Modifier, held: Boolean = false, glyph: Glyph? = null, side: Dp = 16.dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val press by androidx.compose.runtime.rememberUpdatedState(onClick)
     val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1730,7 +1732,7 @@ internal fun LyricsSyncButton(word: String, description: String, modifier: Modif
     }
     Box(modifier.lively().heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
         .semantics { contentDescription = if (glyph != null) description else "$word. $description"; role = Role.Button }
-        .clickable(touch, androidx.compose.foundation.LocalIndication.current) { if (!many) press(); many = false }.padding(horizontal = 16.dp),
+        .clickable(touch, androidx.compose.foundation.LocalIndication.current) { if (!many) press(); many = false }.padding(horizontal = side),
         contentAlignment = Alignment.Center) { if (glyph != null) GlyphIcon(glyph, Modifier.size(16.dp), Ink) else KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink, maxLines = 2) }
 }
 

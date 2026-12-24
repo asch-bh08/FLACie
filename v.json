@@ -1,0 +1,8 @@
+[{"name":"base"},
+{"name":"fan-range","css":"@keyframes mv-fan2 { from, entry 0% { opacity: 0; transform: perspective(600px) translateY(44px) rotateX(-52deg) scale(.92); } entry 58.5% { opacity: 1; } } :root:not(.pref-calm) main.content :is(.tracks:not(.virtual) > .track:nth-child(n+13), .tracks.virtual > .track):nth-child(n){animation: mv-fan2 linear; animation-timeline: view(); animation-range: entry -240px entry 130%} .tracks > .t-rest{animation:none !important}"},
+{"name":"no-fan","css":"main.content .tracks > li, main.content .tracks > .track{animation:none !important}"},
+{"name":"no-tuck","css":"main.content .page-c *{animation:none !important}"},
+{"name":"no-timeline","css":"*,*::before,*::after{animation-timeline:auto !important;view-timeline:none !important;scroll-timeline:none !important}"},
+{"name":"no-anim","css":"*,*::before,*::after{animation:none !important;transition:none !important}"},
+{"name":"no-has","drop":":has\\("},
+{"name":"no-shadow-blur","css":"*,*::before,*::after{box-shadow:none !important;filter:none !important;backdrop-filter:none !important;mask:none !important;text-shadow:none !important}"}]

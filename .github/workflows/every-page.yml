@@ -1,0 +1,55 @@
+name: Long lists, what the time goes to
+on:
+  push:
+    branches: ["bench-pages/a1-lists"]
+permissions:
+  contents: read
+concurrency: { group: "pages-${{ github.ref }}", cancel-in-progress: true }
+env: { BEFORE: "26119d0c2db0b55d4e1a37273d88dbd8d2a2f232" }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { matrix: { which: [before, after] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - run: |
+          [ ${{ matrix.which }} = before ] && git checkout -q "$BEFORE"
+          echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+          dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub --nologo -v q
+      - uses: actions/upload-artifact@v4
+        with: { name: "pub-${{ matrix.which }}", path: /tmp/pub, retention-days: 1, include-hidden-files: true }
+  causes:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { size: [desktop, phone], page: [songs, genre/Rock], pub: [before, after] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/pubs }
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - run: node lists.mjs --pub /tmp/pubs/pub-${{ matrix.pub }} --variants v.json --size ${{ matrix.size }} --page ${{ matrix.page }} --reps 5 --max 600
+      - run: node lists.mjs --pub /tmp/pubs/pub-${{ matrix.pub }} --variants v.json --size ${{ matrix.size }} --page ${{ matrix.page }} --pick base --trace 1 --light 2 --sel 0 --max 200
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { size: [desktop, phone] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/pubs }
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - run: node ipodsync/tools/perf/every-page.mjs --before /tmp/pubs/pub-before --after /tmp/pubs/pub-after --rounds 3 --sizes ${{ matrix.size }} --only "^(Songs|Genre)$"

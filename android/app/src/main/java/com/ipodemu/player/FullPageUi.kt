@@ -163,11 +163,12 @@ class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, v
  * corner shows which, and is what a screen reader (told [what] it plays) and the D-pad find. [play] null: nothing to play, only the cover. The button's room is part of the size.
  */
 @Composable
-fun PlayCover(what: String, fill: Color, ink: Color, playing: Boolean, play: (() -> Unit)?, disc: Float, modifier: Modifier = Modifier, land: Modifier = Modifier, cover: @Composable () -> Unit) {
+fun PlayCover(what: String, fill: Color, ink: Color, playing: Boolean, play: (() -> Unit)?, disc: Float, modifier: Modifier = Modifier, land: Modifier = Modifier, liked: Boolean = false, cover: @Composable () -> Unit) {
     val ring = LocalScheme.current.bottom
     Box(modifier) {
         Box(Modifier.padding(end = FullPage.PLAY_EDGE.dp, bottom = FullPage.PLAY_EDGE.dp).then(if (play == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = play))) { cover() }
+        if (liked && play != null) LikedMark(disc)
         if (play != null) Box(Modifier.align(Alignment.BottomEnd).then(land).lively(sparks = true).size((disc + 2 * FullPage.PLAY_RING).dp).clip(CircleShape).background(ring).padding(FullPage.PLAY_RING.dp)
             .clip(CircleShape).background(fill).focusRing(CircleShape).semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }.clickable(onClickLabel = (if (playing) "pause " else "play ") + what, onClick = play),
             contentAlignment = Alignment.Center) { GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size((disc * .47f).dp), ink) }
@@ -224,11 +225,28 @@ fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: M
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
 }
 
-/** Liked songs has the heart for a cover, never its songs' covers, so it never looks like a playlist (3m0; the web's .liked-cover). */
+/** Liked songs with nothing liked yet: the heart is the whole cover (the web's .liked-cover). */
 @Composable
 internal fun LikedHeart(modifier: Modifier) {
     val accent = LocalScheme.current.accent
     Box(modifier.background(accent), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f), Color(DesignColour.readableOn(accent.toArgb()))) }
+}
+
+/** Liked songs' cover (4i3, the web's Favorites): four of the songs' covers, or the one there is. It is as big as [modifier] says. */
+@Composable
+internal fun LikedCovers(arts: List<String>, art: String?, modifier: Modifier) {
+    if (arts.size == 4) Column(modifier) { for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(arts[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) } }
+    else if (arts.isNotEmpty() || art != null) ArtImage(arts.firstOrNull() ?: art, modifier, corner = 0.dp, full = true)
+    else LikedHeart(modifier)
+}
+
+/** The heart on the cover's corner across from Play, a little smaller than it, so Liked songs is still told apart from a playlist (4i3; the web's .liked-mark). */
+@Composable
+internal fun LikedMark(disc: Float, modifier: Modifier = Modifier) {
+    val sc = LocalScheme.current
+    Box(modifier.offset((-6).dp, (-6).dp).size((disc * .68f + 2 * FullPage.PLAY_RING).dp).clip(CircleShape).background(sc.bottom).padding(FullPage.PLAY_RING.dp).clip(CircleShape).background(sc.accent), contentAlignment = Alignment.Center) {
+        GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.54f), Color(DesignColour.readableOn(sc.accent.toArgb())))
+    }
 }
 
 /** The set's chip: 32 dp high, as wide as its word (it wraps rather than cut), in a 48 dp tap. */
@@ -292,10 +310,10 @@ internal fun FullPageScaffold(
                         scaleX = m.scale; scaleY = m.scale; alpha = m.alpha
                     }
                     // (on a wide screen its covers lie across the top as well, 4a5: this one is the button)
-                    PlayCover(title, playFill, playInk, play.on, play.press, FullPage.disc(heroDp), fade, Modifier.landsButton(since, 0)) { Box(Modifier.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
+                    PlayCover(title, playFill, playInk, play.on, play.press, FullPage.disc(heroDp), fade, Modifier.landsButton(since, 0), liked = liked) { Box(Modifier.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
                         // a playlist of many albums: four of their covers, as the web's mosaic
                         // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
-                        if (liked) LikedHeart(Modifier.fillMaxSize())
+                        if (liked) LikedCovers(mosaic, art, Modifier.fillMaxSize())
                         else if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
                             for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
                         } else ArtImage(art, Modifier.fillMaxSize().then(coverMod), corner = 0.dp, full = true)

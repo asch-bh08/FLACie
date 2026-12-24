@@ -11,7 +11,7 @@ async function seed() {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: AUTH })).json()).Items as any[];
   const songs = items.filter((x) => /^s\d+$/.test(x.Id)), entry = (x: any) => ({ p: `${MOCK}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist, l: x.Album });
   const pl = (id: string, n: string, from: any[]) => ({ id, n, m: Date.now(), jf: null, tracks: from.map(entry) });
-  const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], adminGuided: true, welcomed: true,
+  const profile = { v: 2, updated: Date.now(), services: {}, favorites: songs.slice(0, 9).map(entry), adminGuided: true, welcomed: true,
     playlists: [pl('p1', 'Late Night Drive', songs.filter((_, i) => i % 4 === 0).slice(0, 8)), pl('p2', LONG, songs.slice(0, 12)), pl('p3', 'Nothing Yet', []), pl('p4', 'One', songs.slice(0, 1))] };
   expect((await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) })).ok).toBeTruthy();
 }
@@ -38,7 +38,7 @@ const look = (page: Page) => page.evaluate((sel) => {
 
 test('the cover is Play: a press on its far corner starts the songs, the next pauses, the next goes on', async ({ page }) => {
   test.setTimeout(120_000); await seed(); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
-  for (const url of ['/playlist/p1', '/artist/Hires%20Lab', '/playlist/p2']) {
+  for (const url of ['/playlist/p1', '/artist/Hires%20Lab', '/favorites', '/playlist/p2']) {
     await open(page, url);
     const play = page.locator('.page-c .pb-play'), c = (await look(page)).cover, press = () => page.mouse.click(c.l + c.w * .5, c.t + 12);
     await expect(play).toHaveAccessibleName(/^Play ./);
@@ -56,7 +56,7 @@ test('the cover is Play: a press on its far corner starts the songs, the next pa
 test('it fits: every size, long names, one song, none, a phone on its side, big text', async ({ page }) => {
   test.setTimeout(170_000); await seed(); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
   await page.goto('/albums'); const album = (await page.locator('main a[href^="/album/"]').first().getAttribute('href'))!;
-  for (const url of ['/playlist/p1', '/playlist/p2', '/playlist/p3', '/playlist/p4', album, '/artist/Hires%20Lab']) {
+  for (const url of ['/playlist/p1', '/playlist/p2', '/playlist/p3', '/playlist/p4', album, '/artist/Hires%20Lab', '/favorites']) {
     await page.setViewportSize({ width: 390, height: 844 }); await open(page, url);
     for (const [w, h, big] of [[1920, 950], [1440, 900], [1024, 768], [844, 390], [390, 844], [320, 640], [390, 844, 1]] as const) {
       await page.setViewportSize({ width: w, height: h }); await page.evaluate((b) => { document.documentElement.style.fontSize = b ? '130%' : ''; scrollTo(0, 0); }, big); await page.waitForTimeout(300);
@@ -64,9 +64,10 @@ test('it fits: every size, long names, one song, none, a phone on its side, big 
       expect(a.side, `${at}: nothing beside the screen`).toBe(false);
       expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual([8, 8]);
       expect(a.h1.l, `${at}: the name beside Play`).toBeGreaterThanOrEqual(a.play.r + 4); expect(a.h1.r, at).toBeLessThanOrEqual(w);
-      expect(a.icons.length, at).toBe(3); expect(Math.min(...a.icons.map((i) => Math.min(i.w, i.h))), `${at}: big enough to press`).toBeGreaterThanOrEqual(48);
+      expect(a.icons.length, at).toBe(url === '/favorites' ? 2 : 3);   // (Liked songs are nobody else's: no Share there, 4h7)
+       expect(Math.min(...a.icons.map((i) => Math.min(i.w, i.h))), `${at}: big enough to press`).toBeGreaterThanOrEqual(48);
       expect(Math.abs(a.drawn.l - a.h1.l), `${at}: the icons under the name's first letter`).toBeLessThanOrEqual(4);
-      expect(a.icons[0].t, `${at}: under the name`).toBeGreaterThanOrEqual(a.h1.b); expect(a.icons[2].r, at).toBeLessThanOrEqual(w);
+      expect(a.icons[0].t, `${at}: under the name`).toBeGreaterThanOrEqual(a.h1.b); expect(a.icons.at(-1)!.r, at).toBeLessThanOrEqual(w);
       expect(a.icons[0].l, `${at}: Shuffle's press area does not lie under Play`).toBeGreaterThanOrEqual(a.play.r - .5);
       if (a.row && !url.endsWith('p3')) { expect(a.row.t, `${at}: the songs clear of Play`).toBeGreaterThan(a.play.b); if (!url.startsWith('/artist')) expect(a.row.b, `${at}: the first song on the first screen`).toBeLessThanOrEqual(a.bottom + 1); }
     }

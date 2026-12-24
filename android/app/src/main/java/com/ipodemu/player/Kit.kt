@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -243,15 +245,16 @@ fun KitTxt(
 
 /** A tile at the top of a song's sheet: its icon on glass (no word: its name is its description), 60 dp tall; on (a favourite) in the accent. */
 @Composable
-private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, words: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButton)
     Column(
-        modifier.lively().heightIn(min = 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
-            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(onClick = onClick),
+        modifier.lively().heightIn(min = if (words) 76.dp else 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
+            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(onClick = onClick).then(if (words) Modifier.padding(6.dp) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        // icons only (owner, 28 Nov: "…"); the name is the tile's description
+        // four of them: icons only (owner, 28 Nov: "…"); the name is the tile's description
         GlyphIcon(item.glyph, Modifier.size(28.dp), if (item.selected) accent else colours.ink)
+        if (words) KitTxt(item.label, KitStyle.BODY, ipod = 14f, color = colours.ink, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Center)
     }
 }
 
@@ -727,8 +730,8 @@ fun Sheet(
                                 if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 1)
                             }
                         }
-                        if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
+                        if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).fillMaxHeight().then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier), words = s.tiles.size <= 2) { onPick(item) } }
                         }
                     } else if (s.back != null) Row(rise.row(-3).cascadeIn(0, s).fillMaxWidth().padding(start = 12.dp, end = 64.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconAction(Glyph.BACK, "Back", stepBack, tint = colours.ink)

@@ -78,11 +78,17 @@ it grows on disk: 0.55 GB at most, 0.35 GB after. To be seen on the live server 
 |---|---|---|
 | Search opened again or redrawn, the same words | 293 ms | **9 ms** |
 | Search, other words each time | 321 ms | **131 ms** |
-| Search, nothing found, other words each time | 471 ms | **209 ms** |
+| Search, nothing found, other words each time | 471 ms | **85 ms** |
 | The phone's Home, its shelves asked again | 282 ms | **4 ms** |
+| The phone's Home, its shelves worked out anew (one asking) | 333 ms | **160 ms** |
+| Home opened again | 151 ms | **9 ms** |
+| What plays next | 178 ms | **103 ms** |
+| What the phone asks about names and copies | 73 ms | **33 ms** |
 
 - Search as drawn by the server waited for a pause meant for typing (220 ms) and a look-up online, and threw both away. Charts, an album, a radio station, a playlist from outside and a playlist's
   suggestions waited for theirs in the same way when opened by their address: now the page comes at once and the live one asks.
+- Home read and shuffled every song at each opening for its random picks and mood covers, and each page that opened worked the same shelves out for itself: now once.
+- Each song picked went through nearly the whole library again. The picks are the same: 400 random libraries are checked against the plain way in EnginePickTests.
 - The phone's Home shelves are kept until a play, a heart, a playlist, new songs or the next hour changes them; the first time in an hour takes as long as before.
 
 ## A server that has just started, 23 Dec (3y8)

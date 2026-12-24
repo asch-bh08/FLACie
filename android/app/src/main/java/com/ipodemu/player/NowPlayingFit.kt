@@ -70,6 +70,8 @@ object NowPlayingFit {
     // each step is tried in turn; the first whose cover is at least its minCover is the plan
     /** From this width the Now Playing 50/50 switch shows (the Fold open, tablets). */
     const val WIDE_TOGGLE_W = 600f
+    /** Room for the 50/50 view: not a phone on its side, which is as wide but so low that Play and the artist fell off the screen (24 Dec, 4g9). */
+    fun twoColumns(width: Float, height: Float): Boolean = width >= WIDE_TOGGLE_W && height >= WIDE_MIN_H
     /** The switch's state, shared by the top bar and the layout (read from Prefs.npSideBySide at first use). */
     var sideBySide by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
     private val steps = listOf(
@@ -104,7 +106,7 @@ object NowPlayingFit {
         val layout = when {
             // the 50/50 switch on a wide screen (the Fold open), held either way: the stage (cover, title, controls) on one half and Up next / Lyrics /
             // Info on the other, as the web's player (owner, 4 Dec: "…")
-            sideBySide && width >= WIDE_TOGGLE_W -> Layout.WIDE
+            sideBySide && twoColumns(width, height) -> Layout.WIDE
             // a tablet or the Fold open, held upright, is a tall phone: one column, the cover as big as the height allows (owner, 28 Nov: the cover
             // was too small there, held to half the width beside the panel)
             width >= WIDE_MIN_W && height >= WIDE_MIN_H && width > height -> Layout.WIDE

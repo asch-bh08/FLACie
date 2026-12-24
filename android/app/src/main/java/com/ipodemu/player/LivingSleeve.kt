@@ -625,7 +625,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         // Settings always up here, as on the web's player (owner, 25 Nov: "…": it was only in More);
         // on a phone it takes Retro's place (Retro is in More), with room (a tablet, an open Fold) both are here
         // on a wide screen: the 50/50 switch, as the web's swap button (owner, 3 Dec: "…")
-        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= NowPlayingFit.WIDE_TOGGLE_W) {
+        if (androidx.compose.ui.platform.LocalConfiguration.current.let { NowPlayingFit.twoColumns(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat()) }) {
             val app = LocalApp.current
             val on = NowPlayingFit.sideBySide ?: app.prefs.npSideBySide
             GlassButton(if (on) "One column" else "Side by side", { val v = !on; app.prefs.npSideBySide = v; NowPlayingFit.sideBySide = v }, big) {
@@ -637,7 +637,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
             }
         }
         // (a gap after the switch, as between every other button: it touched Settings, which read as clipped)
-        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= NowPlayingFit.WIDE_TOGGLE_W) Spacer(Modifier.width(gap + 2.dp))
+        if (androidx.compose.ui.platform.LocalConfiguration.current.let { NowPlayingFit.twoColumns(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat()) }) Spacer(Modifier.width(gap + 2.dp))
         GlassButton("Settings", { nav.nowPlaying = false; nav.push(Screen.Settings) }, big) { GlyphIcon(Glyph.GEAR, Modifier.size(22.dp), Color.White) }
         if (this@BoxWithConstraints.maxWidth >= 600.dp) { Spacer(Modifier.width(gap + 2.dp)); GlassButton("Retro", { openRetro(ctx) }, big) { GlyphIcon(Glyph.CASSETTE, Modifier.size(22.dp), Color.White) } }
     }

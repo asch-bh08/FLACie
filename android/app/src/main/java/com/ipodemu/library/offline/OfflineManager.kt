@@ -47,21 +47,21 @@ import java.net.URL
 /** [savedIndex]: the list of offline songs as it was saved, read in beside the main thread when the app opens (App.onCreate). */
 class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIndex: () -> OfflineIndex = { readIndex(ctx.filesDir) }) {
     private val dir: File = (ctx.getExternalFilesDir(null)?.let { File(it, "offline") } ?: File(ctx.filesDir, "offline")).also { it.mkdirs() }
-    private val indexFile = File(ctx.filesDir, INDEX_FILE)
     // songs the server moved (a better copy got a new id): the old key -> the new path. Favourites and playlists still name the old path, so without this
     // each sync took the new copy off and put the dead one back, for ever (owner, 14 Dec: "…", the same songs 404 daily)
-    private val movedFile = File(ctx.filesDir, "offline-moved.tsv")
+    private val movedFile = com.ipodemu.library.KeptText(File(ctx.filesDir, "offline-moved.tsv"), { true })
     private val moved: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap<String, String>().also { m ->
-        try { if (movedFile.exists()) movedFile.readLines().forEach { l -> l.split('\t').takeIf { it.size == 2 }?.let { m[it[0]] = it[1] } } } catch (_: Exception) { }
+        try { movedFile.read()?.lines()?.forEach { l -> l.split('\t').takeIf { it.size == 2 }?.let { m[it[0]] = it[1] } } } catch (_: Exception) { }
     }
     private fun follow(ts: List<Track>): List<Track> = if (moved.isEmpty()) ts else ts.map { t -> moved[OfflineMath.keyOf(t.path)]?.let { t.copy(path = it) } ?: t }
     private fun followKey(k: String): String = moved[k]?.let { OfflineMath.keyOf(it) } ?: k
     private fun moveTo(oldKey: String, newPath: String) {
         moved[oldKey] = newPath
-        try { movedFile.writeText(moved.entries.joinToString("\n") { it.key + "\t" + it.value }) } catch (_: Exception) { }
+        try { movedFile.write(moved.entries.joinToString("\n") { it.key + "\t" + it.value }) } catch (_: Exception) { }
     }
     private val lock = Any()
     private var index: OfflineIndex = savedIndex()
+    private val keptIndex = index.file ?: keptIndex(ctx.filesDir)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var worker: Job? = null
     @Volatile private var currentKey: String? = null
@@ -97,7 +97,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         // a crash can leave files no entry owns, and entries marked "downloading": clean up once, in the background
         scope.launch {
             try {
-                val files = dir.list()?.toList() ?: emptyList()
+                // (a list that could not be read owns nothing: every saved song would go as nobody's, 4k3)
+                val files = if (keptIndex.unreadable) emptyList() else dir.list()?.toList() ?: emptyList()
                 for (f in OfflineMath.orphans(files, snapshotIndex())) File(dir, f).delete()
             } catch (_: Exception) {}
             recheckAll()
@@ -267,8 +268,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
 
     private fun save() {
         try {
-            val tmp = File(indexFile.path + ".tmp"); tmp.writeText(index.encode(), Charsets.UTF_8)
-            if (!tmp.renameTo(indexFile)) { indexFile.delete(); tmp.renameTo(indexFile) }
+            keptIndex.write(index.encode())
         } catch (_: Exception) {}
     }
 
@@ -515,9 +515,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         /** MainActivity's extra: which screen to open ("downloads"). */
         const val EXTRA_OPEN = "open"
         private const val INDEX_FILE = "offline.json"
-        /** The saved list in the app's folder [files]; an empty one when there is none or it can't be read. Safe off the main thread. */
-        fun readIndex(files: File): OfflineIndex =
-            OfflineIndex.decode(try { File(files, INDEX_FILE).let { if (it.exists()) it.readText(Charsets.UTF_8) else null } } catch (_: Exception) { null })
+        fun keptIndex(files: File) = com.ipodemu.library.KeptText(File(files, INDEX_FILE), { org.json.JSONObject(it); true })
+        /** The saved list in the app's folder [files]; an empty one when there is none or it can't be read ([OfflineIndex.file] knows which). Safe off the main thread. */
+        fun readIndex(files: File): OfflineIndex = keptIndex(files).let { k -> OfflineIndex.decode(try { k.read() } catch (_: Exception) { null }).also { it.file = k } }
     }
 }
 

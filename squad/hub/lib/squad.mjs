@@ -625,7 +625,8 @@ export class Squad {
       groups: b.groups.slice(0, 60).map((g) => ({
         name: line(g?.name, 120), ...(g?.done !== undefined && { done: n(g.done), far: n(g.far) }),
         items: (Array.isArray(g?.items) ? g.items : []).slice(0, 1000).filter((i) => ITEM.test(i?.id ?? ''))
-          .map((i) => ({ id: i.id, name: line(i.name, 600), when: line(i.when, 60), started: i.started === true, ...(i.parts && { parts: { of: n(i.parts.of), web: n(i.parts.web), phone: n(i.parts.phone) } }) })),
+          .map((i) => ({ id: i.id, name: line(i.name, 600), when: line(i.when, 60), started: i.started === true, ...(i.parts && { parts: { of: n(i.parts.of), web: n(i.parts.web), phone: n(i.parts.phone) } }), ...(i.far !== undefined && { far: Math.min(100, n(i.far)) }),
+            ...(Array.isArray(i.list) && { list: i.list.slice(0, 40).filter(Array.isArray).map((p) => [line(p[0], 200), p[1] === 1, p[2] === 1]).filter((p) => p[0]) }) })),
       })),
     };
     for (const i of ticked.reverse()) this.say(i.dropped ? 'dropped' : 'done', i.dropped ? `Dropped: ${i.name}` : `${i.by ? 'finished' : 'Finished:'} ${i.name}`, i.dropped ? null : i.by && this.d.accounts[i.by] ? i.by : null, null, { item: i.id, name: i.name, where: i.where });

@@ -71,3 +71,26 @@ export function programs(top) {
   for (const p of top) { const name = program(p.name), k = `${name} ${p.account}`, o = m.get(k); m.set(k, o ? { ...o, cpu: add(o.cpu, p.cpu), memMb: add(o.memMb, p.memMb) } : { ...p, name }); }
   return [...m.values()];
 }
+
+// ---------- only the newest (4h0)
+/** "library-3" is round 3 of "library"; a name without a number is round 1. */
+export function round(name) { const m = /^(.*[a-z])-?(\d{1,2})$/i.exec(name); return m ? { of: m[1].toLowerCase(), n: Number(m[2]) } : { of: name.toLowerCase(), n: 1 }; }
+/** The picks of the newest round of each question. One that names a pick of that round in "with", or is named by it, belongs to it. */
+export function newestPicks(list) {
+  const top = new Map(); for (const p of list) { const r = round(p.id); if (!(top.get(r.of)?.n >= r.n)) top.set(r.of, { n: r.n, p }); }
+  return list.filter((p) => { const t = top.get(round(p.id).of).p; return p === t || p.with === t.id || t.with === p.id; });
+}
+/** Picks page: what waits for an answer and what is not built yet. A built one is finished, so it leaves. */
+export const openPicks = (list) => list.filter((p) => p.state !== 'built');
+/** Mockups that stand alone, newest round only: "moves2" replaces "moves", "sheet-2026-12-12" replaces "sheet-2026-12-11". What was turned down before never shows. */
+export function newestFiles(files) {
+  const key = (f) => {
+    const w = f.path.split('/'), name = w.pop().replace(/\.html$/i, ''), dir = w.pop() ?? '', d = round(dir), day = /^(.*?)[-_](\d{4})-(\d\d)-(\d\d)$/.exec(name);
+    return [{ of: `${w.join('/')}/${d.of}/`, n: d.n }, ...(day ? [{ of: `${w.join('/')}/${dir}/${day[1]}`, n: Number(day[2] + day[3] + day[4]) }] : [])];
+  };
+  const top = new Map(), all = files.filter((f) => !/(^|\/)rejected\//i.test(f.path)); for (const f of all) for (const k of key(f)) top.set(k.of, Math.max(top.get(k.of) ?? 0, k.n));
+  return all.filter((f) => key(f).every((k) => top.get(k.of) === k.n));
+}
+
+/** How far a part or the whole is, 0 to 100. A half done ask counts for half: `far` is the open asks' own percentages added up (4e4). */
+export const howFar = (g) => Math.min(100, Math.floor((100 * g.done + (g.far ?? 0)) / Math.max(1, g.done + g.open)));

@@ -67,7 +67,7 @@ nav{position:fixed;inset:auto 0 0;z-index:25;display:flex;gap:2px;padding:6px 8p
 nav button{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:3px;min-height:54px;padding:7px 2px;border:0;border-radius:var(--r-btn);background:none;color:var(--ink-3);font-size:12px;font-weight:600}
 nav button[aria-current]{color:var(--ink);background:var(--glass-2)}nav button[aria-current] .ic{color:var(--accent)}
 .pane{display:none;scroll-margin-top:140px}
-#app[data-tab=home] #home,#app[data-tab=review] #review,#app[data-tab=live] #lives,#app[data-tab=list] #list,#app[data-tab=brain] #mind,#app[data-tab=room] #room,#app[data-tab=jarvis] #jarvis,#app[data-tab=screens] #screens,#app[data-tab=mockups] #mockups,#app[data-tab=machines] #machines,#app[data-tab=picks] #picks{display:block;animation:rise .42s var(--soft)}
+#app[data-tab=home] #home,#app[data-tab=review] #review,#app[data-tab=live] #lives,#app[data-tab=list] #list,#app[data-tab=brain] #mind,#app[data-tab=room] #room,#app[data-tab=jarvis] #jarvis,#app[data-tab=screens] #screens,#app[data-tab=mockups] #mockups,#app[data-tab=machines] #machines,#app[data-tab=picks] #picks,#app[data-tab=tasks] #tasks,#app[data-tab=progress] #progress{display:block;animation:rise .42s var(--soft)}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
 .note{display:flex;gap:10px;align-items:flex-start;background:var(--glass);border:1px solid var(--rim);border-radius:18px;padding:12px 14px;font-size:14px;margin:4px 0 14px}
 
@@ -352,3 +352,18 @@ dialog img{display:block;max-width:96vw;max-height:94dvh;border-radius:18px;tran
 .wsep { width: 1px; height: 26px; background: currentColor; opacity: .2; margin: 0 4px; }
 .wchip[aria-pressed=true] { background: #efe9df; color: #14171a; border-color: transparent; }
 #workon .primary:not(:disabled) { background: #e8774b; color: #14171a; border-color: transparent; }
+
+/* only the newest (4h0): which version, and when */
+.rvold{margin:10px 0 0}#mocks .made{padding:0 4px;font-size:13px}
+
+/* Tasks (4h2): the same boxes as the list, the same bar as an account's card */
+#tasks{max-width:1100px}#tasks .lsum .far{margin-top:14px}#tasks>details{margin-top:12px}#tasks summary{flex-wrap:wrap}#tasks summary .far{flex:1 1 100%;margin:0}#tasks .far .bar{display:block;flex:1 1 auto;width:100%;margin:0}#tasks .items{padding:0 8px 8px}
+#tasks .items details{border:0;border-radius:16px;background:none}#tasks .items details+details{border-top:1px solid #ffffff14}#tasks .items details[open]{background:#ffffff0d}#tasks .items summary{min-height:56px;padding:12px 8px;gap:8px 12px;font:600 16px/1.35 var(--sans);align-items:flex-start}#tasks .items summary>span:nth-child(2){flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.tmore{display:grid;gap:10px;padding:0 8px 14px;justify-items:start}.tmore ul{display:grid;gap:8px}.tmore li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;font-size:15px;overflow-wrap:anywhere}.tmore li .ic{width:20px;height:20px;color:var(--ok)}.tmore li small{display:block;color:var(--warn);font-size:13px}
+@media(min-width:1000px){nav{max-height:calc(100dvh - 24px);overflow-y:auto;scrollbar-width:none}} /* more rooms than a low window has room for: the menu scrolls */
+
+/* Progress (4h3): better is green, worse is amber, and the word says it too */
+#progress{max-width:1100px}#progress section>details,.pnone{margin-top:10px}.outs2{display:flex;flex-wrap:wrap;gap:8px}.pill.better{background:#4ee0a12e;color:var(--ok)}.pill.worse{background:#ffb4542e;color:var(--warn)}
+.pnone{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;border:1px dashed var(--rim);border-radius:var(--r-card,20px);color:var(--ink-2);font-size:15px}
+.prows{display:grid;padding:0 16px 8px}.prows li{display:grid;gap:8px;padding:14px 0;border-top:1px solid #ffffff14;overflow-wrap:anywhere}.prows li>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.prows .better .pill{background:#4ee0a12e;color:var(--ok)}.prows .worse .pill{background:#ffb4542e;color:var(--warn)}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:16px;font-weight:600}.nums small{display:block;margin-bottom:2px;color:var(--ink-2);font-size:13px;font-weight:500}.phow{display:grid;gap:10px;padding:0 16px 14px}.ptools{padding:0}

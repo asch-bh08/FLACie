@@ -5,6 +5,7 @@
 //   pick.mjs mark <mockup.html> ...    puts the labels and arrows in: data-diff="Two or three words" on each thing that differs (a page drawn by a script: window.DIFFS = {'.css': 'Two or three words'}), and this draws them (4c2)
 //   pick.mjs answered <id> <choice>    the owner answered it in a chat: it leaves the pick page (their words go in with said.mjs, never in here)
 //   pick.mjs built <id> <commit>    the picked one is built (writes "built" into the question file in this folder: commit and land it)
+//   A new round is a new file with the next number: library.json, library-2.json. The Hub shows only the newest one; the older leaves by itself (4h0)
 //   Two files that ask the same thing name each other in "with": an answer to one takes the other off the page (4e5)
 // {"id":"song-menu","item":"3u4","title":"Song menu","question":"Which menu?","options":[{"key":"A","name":"Sheet","what":"how it differs, one line","mockup":"docs/mockups/song-menu/a.html"}],"recommend":"A"}
 import fs from 'node:fs';
@@ -12,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BRANCH, ID, REPO, Refused, clean, cli, gitIn } from './lib.mjs';
 import { said } from './said.mjs';
+import { newestPicks } from '../hub/public/links.js';
 
 export const PICK = /^[a-z0-9][a-z0-9-]{1,40}$/;
 const MOCK = /^(docs|design)\/(?!private\/)(?!.*\.\.)[\w./-]{1,150}\.html$/;
@@ -48,7 +50,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await cli(asy
     const git = gitIn(REPO); git(['fetch', '-q', 'origin', BRANCH]); const names = git(['ls-tree', '--name-only', 'FETCH_HEAD', 'docs/picks/']).out.split('\n').filter(Boolean).map((n) => path.posix.basename(n));
     const file = process.env.SQUAD_PICKS || path.join(process.env.SQUAD_SHOT_DIR || '.', '..', '..', 'picks.json'); let answers = {}; try { answers = Object.fromEntries(JSON.parse(fs.readFileSync(file, 'utf8')).map((a) => [a.id, a])); } catch { console.log('(no answers from the Hub on this PC yet)'); }
     const all = picksFrom(names, (n) => { const r = git(['show', `FETCH_HEAD:docs/picks/${n}`], { must: false }); if (!r.ok) throw new Error('none'); return r.out; }, answers);
-    for (const p of all) console.log(`${p.state.toUpperCase()} ${p.id}${p.item ? ` (${p.item})` : ''}: ${p.title}${p.answer ? ` -> ${p.answer.choice}${p.answer.note ? ` | owner's note: ${p.answer.note}` : ''}` : ''}`);
+    const now = newestPicks(all);
+    for (const p of all) console.log(`${now.includes(p) ? p.state.toUpperCase() : 'REPLACED (a newer round is up)'} ${p.id}${p.item ? ` (${p.item})` : ''}: ${p.title}${p.answer ? ` -> ${p.answer.choice}${p.answer.note ? ` | owner's note: ${p.answer.note}` : ''}` : ''}`);
     if (!all.length) console.log('no picks yet'); const l = said(12); if (l.length) console.log(`\nWhat the owner said lately, to anyone (said.mjs list has more):\n${l.join('\n')}`); return 0;
   }
   if (cmd === 'check') { const p = checkPick(JSON.parse(fs.readFileSync(x, 'utf8'))); if (path.basename(x) !== `${p.id}.json`) throw new Refused(`name it docs/picks/${p.id}.json`); for (const o of p.options) if (o.mockup && !fs.existsSync(path.join(REPO, o.mockup))) throw new Refused(`missing ${o.mockup}`); if (!p.answered) for (const o of p.options) if (o.mockup) { const h = fs.readFileSync(path.join(REPO, o.mockup.replace(/#.*$/, '')), 'utf8'); if (!/data-diff=|window\.DIFFS ?=/.test(h.replace(/<script>\/\* callouts:[\s\S]*?<\/script>/, '')) || !h.includes('/* callouts:')) throw new Refused(`${o.mockup} does not show what is different: put data-diff="Two or three words" on each thing that differs, then pick.mjs mark it`); } console.log('good: commit it with its mockups and land it'); return 0; }

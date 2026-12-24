@@ -1,6 +1,6 @@
 // Three small pages and sheets: Screens (live pictures), Mockups, and the choice of page for a screenshot.
 import { bySubject } from './links.js';
-import { $, EASE, ago, btn, calm, el, icon, iconBtn, text } from './ui.js';
+import { $, EASE, ago, btn, calm, day, el, icon, iconBtn, text } from './ui.js';
 
 // ---------- Screens. A PC only sends pictures while this tab is open, visible and looking at it.
 export function screens({ api, zoom, accounts, name, colour }) {
@@ -83,9 +83,9 @@ export function mockups({ api, repo }) {
   const link = (f) => { const r = repo(); return r && el('a', { className: 'btn', href: `${r.url}/blob/${r.branch}/${f.path.split('/').map(encodeURIComponent).join('/')}`, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), 'In the repo'); };
   async function load() {
     const r = await api('mockups'); if (r.error) return text($('#mcount'), r.error);
-    at = wanted = r.at; text($('#mcount'), r.files.length ? `${r.files.length} mockup${r.files.length === 1 ? '' : 's'}, newest first. Tap one to see it full size${r.left ? `. ${r.left} more only open in the repo` : ''}` : 'The mockups show up when their PC is on.');
+    at = wanted = r.at; text($('#mcount'), r.files.length ? `${r.files.length} mockup${r.files.length === 1 ? '' : 's'}, newest first. Tap one to see it full size${r.old ? `. Older rounds and answered ones are left out` : ''}${r.left ? `. ${r.left} more only open in the repo` : ''}` : 'The mockups show up when their PC is on.');
     box.replaceChildren(...bySubject(r.files).map(({ subject, files }) => el('section', {}, el('h2', { className: 'section' }, subject, el('small', {}, `${files.length} ${subject === 'Other pages' ? `page${files.length === 1 ? '' : 's'}` : 'versions'}`)),
-      el('div', { className: 'mocks' }, ...files.map((f, n) => el('button', { type: 'button', onclick: (e) => viewer(files.map((x) => ({ ...x, title: subject === 'Other pages' ? x.name : `${subject} ${x.name}` })), n, { from: e.currentTarget, link }) }, thumb(f), el('b', {}, f.name)))))));
+      el('div', { className: 'mocks' }, ...files.map((f, n) => el('button', { type: 'button', onclick: (e) => viewer(files.map((x) => ({ ...x, title: subject === 'Other pages' ? x.name : `${subject} ${x.name}` })), n, { from: e.currentTarget, link }) }, thumb(f), el('b', {}, f.name), el('small', { className: 'soft made' }, `Round ${f.round}${f.made ? `, ${day(f.made)}` : ''}`)))))));
   }
   return { show(v) { shown = v; if (v && (at < 0 || at !== wanted)) load(); }, fresh(t) { wanted = t; if (shown && t !== at) load(); }, clear() { at = -1; box.replaceChildren(); $('#mock').close(); } };
 }

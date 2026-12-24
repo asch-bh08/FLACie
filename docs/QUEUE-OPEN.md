@@ -63,7 +63,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3x6** (owner, 21 Dec ~23:11): So: The Hub's Brain must be properly interactive like Obsidian, and tasks tick off live in the Hub as the accounts finish them, along with everything else in the goal
 - [ ] **3x3** (owner, 21 Dec ~22:09): So: When an account hits its limit another can pick up its work at once, no waiting; works with any number of accounts (1, 2, 3, add more later, or one at a time)
 - [ ] **3x0** (owner, 21 Dec ~21:54): So: The 3 accounts must never get in each other's way: claims, separate files, one deploy/beta/emulator at a time, safe merging.
-- [ ] **3w6** (owner, 21 Dec ~21:37): So: BUG: FLACie at the new plain address loads forever (Home stuck on 'Loading your music').
 - [ ] **3w4** (owner, 21 Dec ~21:35): So: These three become guidance, not hard rules (do better if better). Lossless: not a target any more; as many songs lossless as reasonable, without intensive 24/7 downloading. Radio stations: define clearly what they are inside the app and on web (users should understand).
 - [ ] **3w2** (owner, 21 Dec ~21:32): So: Decision: frank's plain address AND :8443 both stay FLACie; ntfy lives on another port (it's on :10000); new phone builds use the plain no-port address.
 - [ ] **3v7** (owner, 21 Dec ~21:26): So: One public address with no port number (plain https://..., not :8443); find why it's on two addresses/ports and settle on one. Protect the squad app with a strong login, maybe signing in with the Jellyfin account.

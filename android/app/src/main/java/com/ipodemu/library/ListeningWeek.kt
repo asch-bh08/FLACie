@@ -16,4 +16,10 @@ object ListeningWeek {
     fun words(minutes: Int, artist: String?, artists: Int): String = if (minutes < 1) "Nothing played this week yet" else
         (if (minutes < 60) "$minutes min" else if (minutes % 60 == 0) "${minutes / 60} h" else "${minutes / 60} h ${minutes % 60} min") + " of music this week" +
             (if (artists > 1 && !artist.isNullOrEmpty()) ", $artist the most" else "")
+
+    /** The same [line] for a small corner (4j5): "41 min this week" and, under it, "mostly Radiohead". */
+    fun short(line: String): String {
+        val p = line.replace(" of music this week", " this week").split(", ", limit = 2)
+        return if (p.size < 2) p[0] else p[0] + "\nmostly " + p[1].removeSuffix(" the most")
+    }
 }

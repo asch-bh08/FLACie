@@ -336,7 +336,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         string? json;
         try { json = await js.InvokeAsync<string?>("flacie.unstash", stashKey); } catch (Exception) { return; }
         if (string.IsNullOrEmpty(json)) return;
-        // the page reloaded itself after a server restart (flacie.recoverReload): what was playing plays on, from where the browser had got to
+        // the page reloaded itself (flacie.recoverReload): the song is back at the second the browser had got to. Paused after a server restart (4j6); only a
+        // page that broke while the server was there plays on
         string? recover = null;
         try { recover = await js.InvokeAsync<string?>("flacie.takeRecover"); } catch (Exception) { }
         for (var i = 0; i < 180 && s.Library.Songs.Count == 0; i++) await Task.Delay(500);
@@ -349,17 +350,20 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             if (tracks.Count == 0) return;
             Shuffle = r.TryGetProperty("s", out var sh) && sh.GetBoolean(); Repeat = r.TryGetProperty("r", out var rp) ? rp.GetInt32() : 0;
             // the list was saved in play order: it is played as it stands, not shuffled again
-            var at = r.GetProperty("p").GetDouble(); var paused = true;
+            var at = r.GetProperty("p").GetDouble(); var paused = true; var cut = false;
             if (!string.IsNullOrEmpty(recover))
             {
                 using var rd = System.Text.Json.JsonDocument.Parse(recover);
                 paused = !rd.RootElement.GetProperty("playing").GetBoolean();
+                cut = rd.RootElement.TryGetProperty("cut", out var c) && c.GetBoolean();
                 if (rd.RootElement.GetProperty("t").GetDouble() is var t0 && t0 > 0) at = t0;
             }
             // a station has no second to go back to: it is joined where it is now (asked for its 300th second, the browser waited for it in silence; 2c9)
             if (tracks[Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1)] is var was && LiveRadio.IsLive(was)) at = 0;
             var contextId = r.TryGetProperty("x", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.String ? x.GetString() : null;
             await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, Context, contextId, keepOrder: true);
+            // it played when the server went away: why it is quiet now, in the phone's words (ServerAway.SAYS)
+            if (cut && paused) Problem?.Invoke("FLACie was away for a moment. Press play to go on.");
         }
         catch (Exception) { }
     }

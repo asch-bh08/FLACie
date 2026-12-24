@@ -267,12 +267,13 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier, bo
                 val dur = app.player.durationMs; val frac = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f
                 if (frac > 0f) drawArc(main, -90f, 360f * frac, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }, contentAlignment = Alignment.Center) {
-                ArtImage(t.artKey, Modifier.size(26.dp).then(if (nav != null) Modifier.sharedCoverFrom("chip", nav) else Modifier), thumb = true, circle = true)
+                ArtImage(t.artKey, Modifier.size(26.dp).then(if (nav != null) Modifier.sharedCoverFrom("chip", nav, 13.dp) else Modifier), thumb = true, circle = true)
                 if (!words) PlayingBars(snap.playing, main, Modifier.align(Alignment.BottomEnd).size(10.dp))
             }
             if (words) {
-                // a name too long for the chip rolls round slowly (Modifier.basicMarquee moves only text wider than its box)
-                androidx.compose.foundation.text.BasicText("${t.title} · ${t.artist}", Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp),
+                // a name too long for the chip rolls round slowly while the song plays (Modifier.basicMarquee moves only text wider than its box); paused it rests, or the page
+                // was drawn forty times a second for nothing (24 Dec)
+                androidx.compose.foundation.text.BasicText("${t.title} · ${t.artist}", Modifier.weight(1f).then(if (snap.playing) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp) else Modifier),
                     style = androidx.compose.ui.text.TextStyle(fontFamily = DesignFonts.sans, color = Palette.ink, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, softWrap = false)
                 PlayingBars(snap.playing, main, Modifier.size(width = 12.dp, height = 12.dp))
             }

@@ -3,22 +3,22 @@
   {
    "name": "The cover is never behind a graph",
    "web": "seen at 1440 and 390: the cover has its own place over the graph; 4d6-viz-cover spec passes",
-   "phone": null
+   "phone": "walk viz (GitHub 51640250571), 28 and 13 of 13 passed, pictures looked at: on Stereo, Ribbons, Waveform and Loudness the cover stands above or beside the graph, never behind it"
   },
   {
    "name": "Stereo is a full one: it fills its room",
    "web": "2e9-stereo spec: over 70 % of the width and 80 % of the height, centred, at five sizes",
-   "phone": null
+   "phone": "walk viz (GitHub 51640250571), 28 and 13 of 13 passed, pictures looked at: Stereo has a wide meter on each side, the disc in the middle and the mono to wide line, edge to edge"
   },
   {
    "name": "Easy to switch when one is open: arrows that stay in one place",
    "web": "2e9-stereo spec: both arrows 44 px or more and on the same spot over six graphs, at five sizes",
-   "phone": null
+   "phone": "walk viz (GitHub 51640250571), 28 and 13 of 13 passed, pictures looked at: both arrows 126 x 126 px on the same spot over four graphs"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "2e9-stereo spec at 320, 390, 820, 1440 and 1920; the header no longer wraps at 320",
-   "phone": null
+   "phone": "walk viz (GitHub 51640250571), 28 and 13 of 13 passed, pictures looked at: 320 and 360 dp, text 1.0 and 1.3, the switch and the graphs whole"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

@@ -70,28 +70,31 @@ public static class IpodModels
     public static string Lighten(string c, double t) => Mix(c, "#FFFFFF", t);
     public static string Darken(string c, double t) => Mix(c, "#000000", t);
 
-    static IpodWheelStyle Tinted(string baseColor, string? label = null) => new(
-        Lighten(baseColor, 0.55), Lighten(baseColor, 0.12), Darken(baseColor, 0.25), Lighten(baseColor, 0.6), baseColor, Darken(baseColor, 0.25), label ?? Darken(baseColor, 0.5));
-
     static readonly IpodWheelStyle WhiteWheel = new("#FFFFFF", "#D9DBE0", "#B4B7BE", "#F7F8FA", "#CDD0D6", "#A9ACB4", "#7C8087");
-    static readonly IpodWheelStyle ClassicWheel = new("#FDFDFD", "#E2E2E4", "#B9B9BD", "#FAFAFA", "#DADADD", "#B0B0B5", "#9A9A9F");
+    /// <summary>The white iPods from the 4th generation to the video and the first nano: a grey wheel lettered in white, a white button in it (24 Dec, 4h4, against photographs:
+    /// it was white lettered in grey, which is the metal ones').</summary>
+    static readonly IpodWheelStyle GreyWheel = new("#BDC0C7", "#ACAFB8", "#9A9DA6", "#FFFFFF", "#ECECEF", "#A4A7AF", "#FFFFFF");
+    /// <summary>The minis' wheel: off-white whatever the body's colour (24 Dec, 4h4).</summary>
+    static IpodWheelStyle MiniWheel(string label) => new("#F5F5F3", "#E2E2E2", "#B2B3B6", "#F7F7F5", "#E6E6E5", "#B4B5B8", label);
+    /// <summary>A white wheel round a button of the body's own metal: the 2nd to 5th nanos and the last classics (24 Dec, 4h4).</summary>
+    static IpodWheelStyle BodyButton(IpodWheelStyle wheel, string light, string dark) => wheel with { CenterLight = light, CenterDark = dark, CenterEdge = Darken(dark, 0.3) };
     static readonly IpodWheelStyle DarkWheel = new("#3D3F46", "#1B1C20", "#08080A", "#34363C", "#131417", "#050506", "#B7BAC2");
 
     const string DefaultBezel = "#050506", DefaultBackdrop = "#0B0C0E";
 
     static IpodColor Metal(string name, string baseColor, IpodWheelStyle? wheel = null) =>
-        new(name, Lighten(baseColor, 0.38), Darken(baseColor, 0.1), Darken(baseColor, 0.4), wheel ?? WhiteWheel, false, DefaultBezel, DefaultBackdrop);
-    /// <summary>An iPod mini: a pale wheel tinted with the body's colour, lettered in the given colour.</summary>
-    static IpodColor TintedMetal(string name, string baseColor, string label) => Metal(name, baseColor, Tinted(Lighten(baseColor, 0.62), label));
+        new(name, Lighten(baseColor, 0.38), Darken(baseColor, 0.1), Darken(baseColor, 0.4), wheel ?? BodyButton(WhiteWheel, Lighten(baseColor, 0.3), Darken(baseColor, 0.04)), false, DefaultBezel, DefaultBackdrop);
+    /// <summary>An iPod mini: an off-white wheel lettered in the given colour.</summary>
+    static IpodColor TintedMetal(string name, string baseColor, string label) => Metal(name, baseColor, MiniWheel(label));
     /// <summary>The 1st generation mini: muted colours, the wheel lettered in grey.</summary>
     static IpodColor Mini1(string name, string baseColor) => TintedMetal(name, baseColor, "#8E9096");
     /// <summary>The 2nd generation mini: saturated colours, the wheel lettered in the colour of the body (the silver one stays grey).</summary>
     static IpodColor Mini2(string name, string baseColor) => TintedMetal(name, baseColor, Darken(baseColor, 0.08));
-    static IpodColor Black(bool darkUi) => new("Black", "#44464D", "#17181B", "#000000", DarkWheel, darkUi, "#000000", "#1A1B1E");
+    static IpodColor Black(bool darkUi) => new("Black", "#44464D", "#17181B", "#000000", darkUi ? BodyButton(DarkWheel, "#5A5C63", "#383A40") : DarkWheel, darkUi, "#000000", "#1A1B1E");   // (the metal ones' button is the body's grey)
     static IpodColor TouchMetal(string name, string baseColor) => new(name, Lighten(baseColor, 0.34), Darken(baseColor, 0.08), Darken(baseColor, 0.4), WhiteWheel, false, DefaultBezel, DefaultBackdrop);
 
-    static readonly IpodColor Silver = new("Silver", "#E9EAED", "#BCBEC4", "#8C8F96", WhiteWheel, false, DefaultBezel, DefaultBackdrop);
-    static readonly IpodColor White = new("White", "#FFFFFF", "#DBDBDE", "#9C9CA1", ClassicWheel, false, DefaultBezel, DefaultBackdrop);
+    static readonly IpodColor Silver = new("Silver", "#E3E4E7", "#BEC0C6", "#8C8F96", BodyButton(WhiteWheel, "#E6E7EA", "#C3C5CA"), false, DefaultBezel, DefaultBackdrop);
+    static readonly IpodColor White = new("White", "#FFFFFF", "#DBDBDE", "#9C9CA1", GreyWheel, false, DefaultBezel, DefaultBackdrop);
     static readonly IpodColor Cream = new("White", "#FBFAF5", "#E0DED3", "#A9A79C", WhiteWheel, false, "#3A3B38", DefaultBackdrop);
     /// <summary>The black-and-red edition's wheel and select button: solid red, lettered in near-black.</summary>
     static readonly IpodWheelStyle U2Wheel = new("#C4252B", "#C1272D", "#8A1A1F", "#C6272D", "#BE252B", "#8A1A1F", "#1A1A1C");
@@ -108,7 +111,7 @@ public static class IpodModels
     static IpodColor Front(IpodColor c) => c with { Bezel = WhiteFront };
     static readonly IpodColor WSilver = Front(TSilver5), WGold = Front(TGold), WPink = Front(TPink), WBlue = Front(TBlue), WRed = Front(TRed), WYellow = Front(TYellow);
 
-    static readonly IpodRect NanoScreen = new(0.1125, 0.088, 0.8875, 0.5245), ClassicScreen = new(0.115, 0.05, 0.885, 0.395), NanoTall = new(0.105, 0.06, 0.895, 0.51),
+    static readonly IpodRect NanoScreen = new(0.1125, 0.088, 0.8875, 0.5245), ClassicScreen = new(0.093, 0.052, 0.907, 0.4166), NanoTall = new(0.105, 0.06, 0.895, 0.51),
         SlimScreen = new(0.125, 0.06, 0.875, 0.317), Mono1 = new(0.15, 0.06, 0.85, 0.396), Mono4 = new(0.171, 0.07, 0.829, 0.384), MiniScreen = new(0.175, 0.06, 0.825, 0.349);
 
     static IpodModel Click(string id, string name, string group, int gen, int year, IpodFamily fam, double aspect, IpodRect screen, double wcy, double wr, double radius, double bezel,
@@ -120,23 +123,23 @@ public static class IpodModels
 
     public static readonly IReadOnlyList<IpodModel> All =
     [
-        Click("ipod1", "Classic (1st gen)", Classic, 1, 2001, IpodFamily.Mono, 0.6, Mono1, 0.7, 0.36, 0.07, 0.03, [Cream], "The original: 5 GB, mechanical scroll wheel and a mono screen.", controls: IpodControls.ScrollWheel),
-        Click("ipod2", "Classic (2nd gen)", Classic, 2, 2002, IpodFamily.Mono, 0.6, Mono1, 0.7, 0.36, 0.07, 0.03, [Cream], "Up to 20 GB and Windows support, with a touch-sensitive wheel.", controls: IpodControls.TouchWheel),
+        Click("ipod1", "Classic (1st gen)", Classic, 1, 2001, IpodFamily.Mono, 0.6, Mono1, 0.7, 0.36, 0.07, 0.014, [Cream], "The original: 5 GB, mechanical scroll wheel and a mono screen.", controls: IpodControls.ScrollWheel),
+        Click("ipod2", "Classic (2nd gen)", Classic, 2, 2002, IpodFamily.Mono, 0.6, Mono1, 0.7, 0.36, 0.07, 0.014, [Cream], "Up to 20 GB and Windows support, with a touch-sensitive wheel.", controls: IpodControls.TouchWheel),
         // (the 3rd generation's wheel is smaller and lower than the click wheel's: the row of buttons sits between it and the screen)
-        Click("ipod3", "Classic (3rd gen)", Classic, 3, 2003, IpodFamily.Mono, 0.605, Mono4, 0.735, 0.275, 0.085, 0.028, [White], "Thinner, with a touch-sensitive wheel and dock connector.", controls: IpodControls.TouchRow),
-        Click("ipod4", "Classic (4th gen)", Classic, 4, 2004, IpodFamily.Mono, 0.597, Mono4, 0.70, 0.31, 0.085, 0.028, [White, U2], "The buttons move into the wheel. Mono screen, plus a black-and-red edition."),
-        Click("video5", "Video (5th gen)", Classic, 5, 2005, IpodFamily.Video, 0.597, ClassicScreen, 0.703, 0.335, 0.085, 0.028, [White, Black(false)], "Colour 2.5\" screen and video playback."),
-        Click("classic6", "Classic (6th gen)", Classic, 6, 2007, IpodFamily.Nano, 0.597, ClassicScreen, 0.703, 0.335, 0.085, 0.028, [Silver, Black(true)], "All-metal 160 GB classic with the modern menus and covers."),
-        Click("classic7", "Classic (7th gen)", Classic, 7, 2009, IpodFamily.Nano, 0.597, ClassicScreen, 0.703, 0.335, 0.085, 0.028, [Silver, Black(true)], "The last classic: 160 GB, thinner, same great menus."),
-        Click("mini", "Mini (1st gen)", Mini, 1, 2004, IpodFamily.Mono, 0.556, MiniScreen, 0.665, 0.35, 0.1, 0.03,
+        Click("ipod3", "Classic (3rd gen)", Classic, 3, 2003, IpodFamily.Mono, 0.605, Mono4, 0.735, 0.275, 0.1, 0.012, [White], "Thinner, with a touch-sensitive wheel and dock connector.", controls: IpodControls.TouchRow),
+        Click("ipod4", "Classic (4th gen)", Classic, 4, 2004, IpodFamily.Mono, 0.597, Mono4, 0.70, 0.31, 0.105, 0.012, [White, U2], "The buttons move into the wheel. Mono screen, plus a black-and-red edition."),
+        Click("video5", "Video (5th gen)", Classic, 5, 2005, IpodFamily.Video, 0.597, ClassicScreen, 0.703, 0.335, 0.1, 0.014, [White, Black(false)], "Colour 2.5\" screen and video playback."),
+        Click("classic6", "Classic (6th gen)", Classic, 6, 2007, IpodFamily.Nano, 0.597, ClassicScreen, 0.703, 0.335, 0.1, 0.014, [Silver, Black(true)], "All-metal 160 GB classic with the modern menus and covers."),
+        Click("classic7", "Classic (7th gen)", Classic, 7, 2009, IpodFamily.Nano, 0.597, ClassicScreen, 0.703, 0.335, 0.1, 0.014, [Silver, Black(true)], "The last classic: 160 GB, thinner, same great menus."),
+        Click("mini", "Mini (1st gen)", Mini, 1, 2004, IpodFamily.Mono, 0.556, MiniScreen, 0.665, 0.35, 0.06, 0.012,
             [Mini1("Silver", "#B4B7BD"), Mini1("Blue", "#8DB5DA"), Mini1("Green", "#A5C98E"), Mini1("Pink", "#E3A5C3"), Mini1("Gold", "#D2BA7E")], "Small aluminium body in five colours."),
-        Click("mini2", "Mini (2nd gen)", Mini, 2, 2005, IpodFamily.Mono, 0.556, MiniScreen, 0.665, 0.35, 0.1, 0.03,
+        Click("mini2", "Mini (2nd gen)", Mini, 2, 2005, IpodFamily.Mono, 0.556, MiniScreen, 0.665, 0.35, 0.06, 0.012,
             [Mini2("Silver", "#B4B7BD"), Mini2("Blue", "#3F8FD6"), Mini2("Green", "#5DB83C"), Mini2("Pink", "#E7609F")], "Longer battery life, brighter colours and a wheel lettered to match."),
-        Click("nano1", "Nano (1st gen)", Nano, 1, 2005, IpodFamily.Video, 0.457, SlimScreen, 0.66, 0.32, 0.1, 0.03, [White, Black(false)], "Pencil-thin flash player that replaced the mini."),
-        Click("nano2", "Nano (2nd gen)", Nano, 2, 2006, IpodFamily.Video, 0.451, SlimScreen, 0.66, 0.32, 0.09, 0.03, [Silver, Blue, Green, Pink, Red, Black(false)], "Anodised aluminium in six colours, black among them."),
-        Click("nano3", "Nano (3rd gen)", Nano, 3, 2007, IpodFamily.Nano, 0.751, NanoScreen, 0.777, 0.245, 0.075, 0.022, [Silver, Black(true), Blue, Green, Red], "The squat \"fatty\" nano with the menus and preview pane."),
-        Click("nano4", "Nano (4th gen)", Nano, 4, 2008, IpodFamily.Nano, 0.43, NanoTall, 0.745, 0.33, 0.12, 0.03, [Silver, Black(true), Purple, Blue, Green, Yellow, Orange, Red, Pink], "Tall and curved, with a portrait screen.", portrait: true),
-        Click("nano5", "Nano (5th gen)", Nano, 5, 2009, IpodFamily.Nano, 0.43, new IpodRect(0.105, 0.055, 0.895, 0.585), 0.775, 0.33, 0.12, 0.03, [Silver, Black(true), Purple, Blue, Green, Yellow, Orange, Red, Pink], "Adds a video camera. Nine colours.", portrait: true),
+        Click("nano1", "Nano (1st gen)", Nano, 1, 2005, IpodFamily.Video, 0.457, SlimScreen, 0.66, 0.32, 0.1, 0.02, [White, Black(false)], "Pencil-thin flash player that replaced the mini."),
+        Click("nano2", "Nano (2nd gen)", Nano, 2, 2006, IpodFamily.Video, 0.451, SlimScreen, 0.66, 0.32, 0.065, 0.02, [Silver, Blue, Green, Pink, Red, Black(false)], "Anodised aluminium in six colours, black among them."),
+        Click("nano3", "Nano (3rd gen)", Nano, 3, 2007, IpodFamily.Nano, 0.751, NanoScreen, 0.777, 0.245, 0.1, 0.03, [Silver, Black(true), Blue, Green, Red], "The squat \"fatty\" nano with the menus and preview pane."),
+        Click("nano4", "Nano (4th gen)", Nano, 4, 2008, IpodFamily.Nano, 0.43, NanoTall, 0.745, 0.33, 0.055, 0.02, [Silver, Black(true), Purple, Blue, Green, Yellow, Orange, Red, Pink], "Tall and curved, with a portrait screen.", portrait: true),
+        Click("nano5", "Nano (5th gen)", Nano, 5, 2009, IpodFamily.Nano, 0.43, new IpodRect(0.105, 0.055, 0.895, 0.585), 0.775, 0.33, 0.055, 0.02, [Silver, Black(true), Purple, Blue, Green, Yellow, Orange, Red, Pink], "Adds a video camera. Nine colours.", portrait: true),
         TouchModel("nano6", "Nano (6th gen)", Nano, 6, 2010, 0.94, new IpodRect(0.13, 0.1522, 0.87, 0.8478), 0.12,
             [TouchSilver, TouchBlack, TouchMetal("Blue", "#6FA6D8"), TouchMetal("Green", "#83BE62"), TouchMetal("Orange", "#E48A3C"), TouchMetal("Pink", "#E9A6B4"), TouchMetal("Red", "#C8323C")], "A tiny multi-touch clip. No wheel at all.", home: false),
         TouchModel("nano7", "Nano (7th gen)", Nano, 7, 2012, 0.518, new IpodRect(0.119, 0.083, 0.881, 0.79349), 0.13,

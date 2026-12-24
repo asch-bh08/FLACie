@@ -300,7 +300,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 28f, color = InfoInk)
                     Box(Modifier.clip(RoundedCornerShape(50)).background(if (mode == "rate") Color(0x1FFFFFFF) else accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                        MonoLabel(if (mode == "rate") "From the file" else "● Live", size = 10.5f, color = if (mode == "rate") InfoDim else accent)
+                        MonoLabel(if (mode == "rate") "From the file" else "● Live", size = 11f, color = if (mode == "rate") InfoDim else accent)
                     }
                     // the graph on the whole screen (owner, 8 Nov): this button, or a tap on the graph
                     if (mode != "rate") {
@@ -440,7 +440,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
         Column(Modifier.fillMaxSize().unfold("graph", pop.u).background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
-                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 10.5f, color = accent) }
+                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 11f, color = accent) }
                 Spacer(Modifier.width(12.dp))
                 // the ✕ alone in a round button, as Car mode's and Song info's close (owner, 29 Nov: one close everywhere, no word on the obvious)
                 Box(
@@ -603,7 +603,7 @@ private fun FileGlance(info: AudioInfo, toneC: Color, width: Float) {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 MonoLabel(v, size = 20f, color = InfoInk, upper = false)
-                MonoLabel(k, size = 9.5f, color = InfoDim)
+                MonoLabel(k, size = 11f, color = InfoDim)
             }
             // a short last row keeps its tiles the same width as the row above
             repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
@@ -720,7 +720,7 @@ private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color
         MonoLabel(title, size = 11f, color = InfoDim)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((k, v) in shown) Column(if (v!!.length > 22) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.47f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                MonoLabel(k, size = 10f, color = InfoDim)
+                MonoLabel(k, size = 11f, color = InfoDim)
                 KitTxt(v, KitStyle.SMALL, ipod = 14.5f, color = InfoInk, maxLines = 4)
             }
         }

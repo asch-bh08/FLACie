@@ -293,8 +293,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                     Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Glass).clickable { tip = false; app.prefs.playerTips = 3 }
                         .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SText("Swipe sideways for Lyrics, Info and Up next, or tap the buttons below", Modifier.weight(1f), size = 12.5f, color = Ink, maxLines = 2)
-                    SText("OK", Modifier.padding(start = 12.dp), size = 13f, weight = FontWeight.Bold, color = Ink)
+                    SText("Swipe sideways for Lyrics, Info and Up next, or tap the buttons below", Modifier.weight(1f), size = 14f, color = Ink, maxLines = 2)
+                    SText("OK", Modifier.padding(start = 12.dp), size = 14f, weight = FontWeight.Bold, color = Ink)
                 }
                 // Lyrics, More, Info and Add: secondary actions, so they take the bottom strip (above the gesture bar) instead of leaving it empty;
                 // on its side the phone has them at the foot of the controls' column instead; with room for none of them More is beside the heart
@@ -615,7 +615,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         // a running sleep timer stays in sight: Options alone would hide it
         if (sleepLeft != null) SleepChip(sleepLeft) { nav.sheet = sleepSheet(app) }
         // the speed is shown when it is not normal, for the same reason
-        if (snap.speed != 1f) SText(com.ipodemu.playback.SpeedPolicy.label(snap.speed), Modifier.lively().padding(end = 8.dp).clickable { nav.sheet = speedSheet(app) }, size = 13f, weight = FontWeight.Bold, color = p.main.value)
+        if (snap.speed != 1f) SText(com.ipodemu.playback.SpeedPolicy.label(snap.speed), Modifier.lively().padding(end = 8.dp).clickable { nav.sheet = speedSheet(app) }, size = 14f, weight = FontWeight.Bold, color = p.main.value)
         // the DJ and the mic, back up here and bigger than before b122 (owner, 8 Nov): white when off, the cover's colour when on
         snap.dj?.let { dj ->
             DjPlainButton(dj, { nav.sheet = djPanelSheet(app, nav) }, { openDjSettings(nav) }, p.main.value, big, glass = true)
@@ -655,7 +655,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
         val live = com.ipodemu.library.LiveRadio.isLive(t)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // live radio: the red LIVE RADIO line with the station's name, the song on air as the title under it (owner, 13 Dec)
-            if (live) LiveRadioLine(t, size = 13.5f)
+            if (live) LiveRadioLine(t, size = 14f)
             // one of FLACie's own live stations: the song as ever, LIVE and the station over it, who is listening under it (owner, 1w2)
             val station = app.stations.view
             if (station != null) StationLine(station.name)
@@ -677,7 +677,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // the artist has this line to itself (owner, 21 Dec, 3t2)
             if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
-            }, size = 15.5f, weight = FontWeight.Bold)
+            }, size = 16f, weight = FontWeight.Bold)
             // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
@@ -914,7 +914,7 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(Modifier.size(4.dp, 14.dp).clip(RoundedCornerShape(2.dp)).background(ListenGold))
-            SText("Carried on from Listen · %d:%02d".format(carried / 60_000, carried / 1000 % 60), size = 13f, weight = FontWeight.SemiBold, color = ListenGold)
+            SText("Carried on from Listen · %d:%02d".format(carried / 60_000, carried / 1000 % 60), size = 14f, weight = FontWeight.SemiBold, color = ListenGold)
         }
     }
 }
@@ -1925,7 +1925,7 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
         val onInk = Color(DesignColour.readableOn(p.main.value.toArgb()))
         GlyphIcon(g, Modifier.size(28.dp), if (on) onInk else p.toneFg.value)
         // the word under it, as the web's tile; two short lines at most, never cut with "…" (owner's rule)
-        if (word != null) SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 12f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
+        if (word != null) SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 11f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
     }
 }
 
@@ -2093,7 +2093,7 @@ private fun RemoteTitle(s: com.ipodemu.library.JellyfinConnect.Session, p: Sleev
             maxLines = if (s.title.length > SleeveText.LONG_TITLE) maxOf(fit.titleLines, 3) else fit.titleLines, spacing = -.01f, lineHeight = .98f)
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SText(s.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically), size = 17f, weight = FontWeight.Bold)
+            SText(s.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically), size = 16f, weight = FontWeight.Bold)
             if (fit.chips) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SleeveChip(com.ipodemu.library.WhereYouWere.kind(s.device), p.tone.value, p.toneFg.value)
                 if (s.paused) SleeveChip("Paused", Color(0x3D000000), Ink)
@@ -2114,7 +2114,7 @@ private fun RemotePlayHere(p: SleevePalette, onClick: () -> Unit) {
     ) {
         GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), fg)
         Spacer(Modifier.width(9.dp))
-        SText("Play here", size = 15f, weight = FontWeight.SemiBold, color = fg)
+        SText("Play here", size = 16f, weight = FontWeight.SemiBold, color = fg)
     }
 }
 
@@ -2136,7 +2136,7 @@ private fun SleeveRepeatLine(t: Track) {
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(Glyph.REPEAT_ONE, Modifier.size(22.dp), Ink.copy(alpha = .85f))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            SText("ON REPEAT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText("ON REPEAT", size = 11f, color = Ink.copy(alpha = .6f), maxLines = 1)
             SText(if (total > 1) "Played $total times in all" else "Repeating this song", size = 14f, color = Ink, maxLines = 1)
         }
         // the times round: numbered beads, the one playing now lit
@@ -2158,8 +2158,8 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
     if (slim) {
         Row(Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))
             .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
-            SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 12.dp), size = 13.5f, color = Ink, maxLines = 1)
+            SText("UP NEXT", size = 11f, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 12.dp), size = 14f, color = Ink, maxLines = 1)
             GlyphIcon(Glyph.QUEUE, Modifier.size(18.dp), Ink.copy(alpha = .7f))
         }
         return
@@ -2169,7 +2169,7 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
         .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(next.artKey, Modifier.size(36.dp), corner = 7.dp, thumb = true)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText("UP NEXT", size = 11f, color = Ink.copy(alpha = .6f), maxLines = 1)
             SText("${next.title} · ${next.artist}", size = 14f, color = Ink, maxLines = 1)
         }
         GlyphIcon(Glyph.QUEUE, Modifier.size(20.dp), Ink.copy(alpha = .7f))

@@ -30,6 +30,7 @@ class BarDragTest {
     }
     @Test fun the_words_of_the_bar_are_gone_before_those_of_the_chip_come() {
         for (i in 0..100) { val k = i / 100f; assertTrue("both at $k", BarDrag.barWords(k) < .03f || BarDrag.chipWords(k) == 0f) }
+        for (i in 0..100) { val k = i / 100f; assertTrue("nearly empty at $k", k in .1f..<.24f || maxOf(BarDrag.barWords(k), BarDrag.chipWords(k)) > .3f) }   // only a moment without words
         assertEquals(1f, BarDrag.barWords(0f), 0f); assertEquals(1f, BarDrag.chipWords(1f), 0f); assertEquals(1f, BarDrag.chipBody(1f), 0f); assertEquals(0f, BarDrag.chipBody(.5f), 0f)
     }
     @Test fun its_shape_stays_under_the_finger_and_inside_the_bar() {

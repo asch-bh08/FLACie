@@ -16,7 +16,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const here = path.dirname(fileURLToPath(import.meta.url)), PKG = 'app.flacie', PORT = Number(arg('port', 8297)), SHOTS = arg('shots', '.'), ROUNDS = Number(arg('rounds', 2)), OLD = arg('old', '');
 const PAGES = arg('pages', 'songs,albums,artists,playlist').split(',');
 if (arg('adb')) setAdb(arg('adb')); requireEmulator();
-const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '6000'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '6000', ...(flag('long') ? ['--long', '1'] : [])], { stdio: 'ignore', windowsHide: true });
 const anim = (v) => { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} ${v}`, { quiet: true }); };
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } try { anim(0); } catch { } });
 const MOCK = `http://127.0.0.1:${PORT}`; for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }

@@ -3,27 +3,27 @@
   {
    "name": "A page takes the colour of its cover",
    "web": "3u8-theme-colour.spec: an album wears its own colour",
-   "phone": null
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: an album wears its cover's colour (cover 339, tabs 348), another album its own"
   },
   {
    "name": "Home follows Now Playing; plain pages the last cover",
    "web": "3u8-theme-colour.spec: Settings goes back to the song's colour",
-   "phone": null
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: Home follows the song (218), a plain page the cover seen last (348)"
   },
   {
    "name": "The bar keeps the song's colour and never clashes",
    "web": "3u8-theme-colour.spec: the bar keeps the song's, two near colours become one, all equally light",
-   "phone": null
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: the bar keeps the song's 218 on an album of 348"
   },
   {
    "name": "Menus wear the page's colour",
    "web": "3u8-theme-hard: page and account menus at 320, 820 and 1920 px; the page's More seen in its cover's brown",
-   "phone": null
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: the album's menu 338 beside the album's 348"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3u8-theme-hard and 3u8-theme-colour: a cover that never comes, offline, grey and many-coloured covers",
-   "phone": null
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: nothing playing yet, a grey cover, offline after a restart"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",

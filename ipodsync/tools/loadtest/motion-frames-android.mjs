@@ -1,5 +1,5 @@
 // Is the phone's motion as smooth and as quick as before (3f7, 3f5, 3f3, 3e8)? Two or more builds in turn on one emulator, the same steps for each:
-// a song's menu and the account opened, the Songs list flung, the bar carried, the chip pulled, all with a song playing. Numbers from Android's own frame clock
+// a song's menu and the account opened, the player opened, the Songs list flung, the bar carried, the chip pulled, all with a song playing. Numbers from Android's own frame clock
 // (gfxinfo framestats), so what adb takes does not count. GitHub's emulators draw in software: only a PC's say anything about lag.
 //   on GitHub, the newest beta beside this branch, each order on an emulator of its own (the app thread's numbers compare there too):
 //   check.mjs --walk "motion-frames-android.mjs --rounds 1" "motion-frames-android.mjs --rounds 1 --first new"
@@ -106,6 +106,8 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
     if ((dump() ?? []).some((n) => /^Close Now Playing$/.test(label(n)))) { if (++taps > 5) throw new Error('Songs flung: Now Playing opened six times'); key('KEYCODE_BACK'); await sleep(1300); i--; } else if (i > 0) keep(name, 'Songs flung', f);
   }
   if (taps) console.log(`NOTE ${name}: ${taps} of the flings came as a tap`);
+  // the player growing out of the bar, its cover flying into the big one (24 Dec: the flight no longer lays the whole app out twice)
+  await openEach(name, 'player opened', () => there(/\. Open Now Playing$/, 'the bar'), (u) => has(u, 'Close Now Playing'));
   await nav('Home'); await sleep(2500);
   await openEach(name, 'account', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));
   if (mediaSession().state !== 3) console.log(`NOTE ${name} round ${r + 1}: the song had stopped before the end`);

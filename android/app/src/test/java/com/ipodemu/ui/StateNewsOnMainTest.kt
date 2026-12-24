@@ -30,6 +30,16 @@ import java.util.concurrent.ConcurrentLinkedQueue
 /** What a first layout waits for when it does not come: Android's own frame machinery, read from inside (24 Dec, twice on GitHub and never here). */
 object FirstLayout {
     private fun Any.get(name: String): Any? = generateSequence<Class<*>>(javaClass) { it.superclass }.firstNotNullOfOrNull { c -> runCatching { c.getDeclaredField(name) }.getOrNull() }?.apply { isAccessible = true }?.get(this)
+    /** Why Compose's test library says "busy" while the page stands (24 Dec: laid out, nothing asked of Android, and still 60 s of waiting). */
+    fun busy(rule: Any): String {
+        fun <T> t(f: () -> T): Any? = runCatching(f).getOrElse { "? ${it.javaClass.simpleName}" }
+        val env = t { rule.get("environment") }; val rec = t { env?.get("recomposer") }; val idle = t { env?.get("composeIdlingResource") }; val clock = t { env?.get("mainClockImpl") }
+        val lists = listOf("snapshotInvalidations", "compositionInvalidations", "compositionsAwaitingApply", "movableContentAwaitingInsert", "concurrentCompositionsOutstanding", "frameClockPaused", "isClosed", "errorState")
+        val threads = Thread.getAllStackTraces().filter { (th, st) -> th !== Thread.currentThread() && st.any { "compose" in it.className || "ipodemu" in it.className } }.entries.take(6).joinToString { (th, st) -> "${th.name} ${th.state} ${st.take(3).joinToString("<") { "${it.className.substringAfterLast('.')}.${it.methodName}" }}" }
+        return "says=${t { idle?.javaClass?.getMethod("getDiagnosticMessageIfBusy")?.apply { isAccessible = true }?.invoke(idle) }} notifying=${t { Snapshot.Companion.javaClass.getMethod("isApplyObserverNotificationPending").invoke(Snapshot.Companion) }} changes=${t { Snapshot.current.hasPendingChanges() }} " +
+            "recomposer=${t { (rec as androidx.compose.runtime.Recomposer).let { "${it.currentState.value} work=${it.hasPendingWork} count=${it.changeCount}" } }} ${lists.joinToString(" ") { n -> "$n=${t { rec?.get(n) }.toString().take(80)}" }} " +
+            "clock=${t { (clock as androidx.compose.ui.test.MainTestClock).let { "${it.currentTime} auto=${it.autoAdvance}" } }} | threads: $threads"
+    }
     fun stuck(): String = runCatching {
         val c = android.view.Choreographer.getInstance(); val wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)!!
         val roots = (wm.get("mRoots") as List<*>).filterNotNull().joinToString { r ->
@@ -57,7 +67,7 @@ class StateNewsOnMainTest {
         val watch = Snapshot.registerApplyObserver { changed, _ -> if (state in changed && Looper.myLooper() != Looper.getMainLooper()) elsewhere += Thread.currentThread().name }
         try {
             try { rule.setContent { Box(Modifier.size(20.dp)); if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } } }
-            catch (e: Exception) { throw AssertionError("the first layout never came: ${FirstLayout.stuck()}", e) }
+            catch (e: Exception) { throw AssertionError("the page never came to rest: ${e.message?.take(300)} | ${FirstLayout.busy(rule)} | ${FirstLayout.stuck()}", e) }
             go.value = true
             rule.waitUntil(20_000) { done == 50 }
         } finally { watch.dispose() }

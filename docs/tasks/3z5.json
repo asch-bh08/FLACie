@@ -13,12 +13,12 @@
   {
    "name": "Synced lyrics are right by themselves: the whole song is heard, one offset or one per stretch",
    "web": "same spec: every line heard 0.4 s late, moved by 400 ms by itself, the old nudge gone",
-   "phone": null
+   "phone": "lyrics-timing usual, GitHub 51494764373: lines 1.2 s later as heard, the old nudge gone; stretch by stretch 0.7 and 2.6 s"
   },
   {
    "name": "Songs judged before are heard again",
    "web": "same spec: an answer from an older rule is heard once more",
-   "phone": null
+   "phone": "same walk: a song heard again shows its old times until then, and the open page moves its lines by itself"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Liked songs' top has the picked one's cover that plays, Shuffle and More, as albums and playlists",
-   "web": null,
+   "web": "4e0-liked-cover.spec and 4e9-cover-is-play.spec: the cover plays and pauses, Shuffle and More without boxes",
    "phone": null
   },
   {
    "name": "New before and after pictures, web and phone",
-   "web": null,
+   "web": "before and after at 390 and 1440 sent to the report",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "same specs at phone and PC size; seen at 390 and 1440",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "looked at both, 390 and 1440: as an album's top, nothing touches",
    "phone": null
   }
  ]

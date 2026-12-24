@@ -57,7 +57,6 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
 
     override fun open(dataSpec: DataSpec): Long {
         usingSmb = dataSpec.uri.scheme == "smb"
-        android.util.Log.i("TapSound", "open-$priority-${dataSpec.uri.path?.takeLast(20)}@${dataSpec.position} ${android.os.SystemClock.uptimeMillis()}")
         if (usingSmb) {
             val nasCtx = NasSmb.context(prefs.nasUsername, prefs.nasPassword, prefs.nasDomain)
             val file = jcifs.smb.SmbFile(dataSpec.uri.toString(), nasCtx)
@@ -93,7 +92,7 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
         if (!jellyfin) return http.open(if (LiveRadio.idOf(uriStr) == null) dataSpec else dataSpec.buildUpon().setUri(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs, StreamSupport.nextLine(), StreamSupport.liveOf)).build())
         return com.ipodemu.library.JellyfinNet.gate.withPermitBlocking(priority, "stream", { e ->
             (e as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
-        }) { android.util.Log.i("TapSound", "let-in-$priority ${android.os.SystemClock.uptimeMillis()}"); http.open(dataSpec).also { android.util.Log.i("TapSound", "answer-$priority ${android.os.SystemClock.uptimeMillis()}") } }
+        }) { http.open(dataSpec) }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
@@ -1106,7 +1105,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             // again the fetcher stops, so the two never share the line (or fetch the same stretch twice)
             override fun onIsLoadingChanged(isLoading: Boolean) { schedulePrefetch() }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                android.util.Log.i("TapSound", "playing$isPlaying ${android.os.SystemClock.uptimeMillis()}")
                 meter.playing(isPlaying, android.os.SystemClock.elapsedRealtime())
                 handler.removeCallbacks(persistTick); handler.removeCallbacks(headsSoon); if (isPlaying) handler.postDelayed(headsSoon, PrefetchPlan.HEAD_LOOK_MS)
                 if (isPlaying) handler.postDelayed(persistTick, 5_000L) else persistNow()
@@ -1134,7 +1132,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) onAutoAdvance?.invoke()
             }
             override fun onPlaybackStateChanged(state: Int) {
-                android.util.Log.i("TapSound", "state$state ${android.os.SystemClock.uptimeMillis()}")
                 // READY -> BUFFERING while playing is a stall (the stream ran dry); a seek or a track change is not
                 if (state == Player.STATE_BUFFERING && lastState == Player.STATE_READY && exo.playWhenReady && !seeking && exo.currentPosition > 1000) registerStall()
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
@@ -1767,7 +1764,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         private set
 
     fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null) {
-        android.util.Log.i("TapSound", "play ${android.os.SystemClock.uptimeMillis()}")
         contextName = context; listenFrom = from
         // counted so a closed mini bar comes back when another song is picked (MiniDock)
         plays++
@@ -1794,16 +1790,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val order = if (exo.shuffleModeEnabled) OfflineFirst.order(ruled(QueueShuffle.start(first.size, chosen, weight = lean { first.getOrNull(it) }), 1) { first.getOrNull(it) }, { i -> items[i].localConfiguration?.uri?.scheme.let { it == "file" || it == "content" } }, sig, keepFirst = chosen != 0) else null
         val firstIndex = order?.firstOrNull() ?: chosen
         if (firstIndex != chosen) Diag.add("queue", "${sig.name.lowercase()} signal: the downloaded songs play first")
-        android.util.Log.i("TapSound", "items${items.size} ${android.os.SystemClock.uptimeMillis()}")
         exo.setMediaItems(items, firstIndex, 0L)
-        android.util.Log.i("TapSound", "set ${android.os.SystemClock.uptimeMillis()}")
         // on shuffle: the chosen song first, then every other song (the player's own order for new items put the first song anywhere, skipping the
         // songs before it, and Autoplay's recommendations came after a few Nexts: owner, 6 Nov)
         // (what is fetched ahead was planned inside setMediaItems on the player's own order: planned again on this one)
         if (order != null) { setShuffleOrderQuiet(order); adaptUpcoming(); schedulePrefetch() }
         exo.prepare()
         exo.play()
-        android.util.Log.i("TapSound", "prepared ${android.os.SystemClock.uptimeMillis()}")
         djAsk()
         // started from a playlist or album: the DJ says so over the first song, "Shuffling Pop" or "Playing Pop" (once per queue start; a shuffle toggled later says nothing)
         // a song played from Search or Home: with First song on the DJ introduces it (owner, 6 Nov: "…")
@@ -1904,7 +1897,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         return if (i == C.INDEX_UNSET) (if (forward) 0 else from) else i
     }
     private fun skip(forward: Boolean): Boolean {
-        android.util.Log.i("TapSound", "skip ${android.os.SystemClock.uptimeMillis()}")
         val r = burst.press(android.os.SystemClock.uptimeMillis(), exo.currentMediaItemIndex) { from -> stepIndex(from, forward) }
         if (r == SkipBurst.Press.ACT_NOW) return false
         if (r == SkipBurst.Press.MOVED) { handler.removeCallbacks(commitBurst); handler.postDelayed(commitBurst, SETTLE_MS); fire() }

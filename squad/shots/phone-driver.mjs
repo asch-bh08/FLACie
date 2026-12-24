@@ -311,7 +311,11 @@ const go = {
         check(`${page}, ${what}: the name is on the screen, inside it`, !!name && name.x1 >= 0 && name.x2 <= w, name ? `${dp(name.x1)}-${dp(name.x2)} of ${dp(w)}` : title);
         const at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), more = at(/^More$/), play = u.find((x) => /^Play$/.test(label(x)) && x.w > 44 * px && x.cy < h * .6), small = [at(/^Shuffle$/), at(/^Share$/), more].filter(Boolean);
         // on its side the header is a column beside the songs with buttons of its own: there Play is whole on the first screen (under a cover of nearly the full height it was below it, 23 Dec)
-        if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen'); }
+        if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen');
+          // the same three icons as upright: an album had lost Share and More there, a playlist had boxes with words (24 Dec). A low phone may have to scroll to them
+          const row = (n) => [/^Shuffle$/, /^Share$/, /^More$/].map((re) => n.find((x) => re.test(label(x)) && x.w > 20 && x.cx < w * .5 && x.h >= 46 * px)); let r = row(u);
+          for (let k = 0; k < 3 && !r.every(Boolean); k++) { const sx = Math.round(w * .2); sh(`input swipe ${sx} ${Math.round(h * .62)} ${sx} ${Math.round(h * .3)} 500`); await sleep(1500); r = row(dump() || []); if (k === 0) pic(`${slug}-lower`); }
+          check(`${page}, ${what}: Shuffle, Share and More in one row under the name, as upright`, r.every((x) => x && Math.abs(x.cy - r[0].cy) < 4 && dp(x.w) <= 60), r.map((x) => x ? `${dp(x.w)}x${dp(x.h)} at ${dp(x.x1)},${dp(x.y1)}` : 'missing').join('; ')); }
         else {
           const says = `${play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${dp(play.x1)},${dp(play.y1)}` : 'no Play'}, small ${small.map((x) => `${dp(x.w)} at ${dp(x.x1)},${dp(x.y1)}`).join('; ')}`;
           // 4e9: Play is round on the corner of the cover, left of the name, and clear of the first song

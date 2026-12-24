@@ -360,12 +360,15 @@ window.flacie = (() => {
   // back in between waited for the next try (24 Dec).
   let liveAsking = false, liveUp = 0;
   const livePatience = () => liveUp ? (liveConnectAt > liveUp ? 6000 : 1200) : audio.readyState < 1 ? (liveTries <= 5 ? 2000 : 6000) : LIVE_DEAD;
-  const liveClear = () => {
+  // Asked once, all five could go over dead connections: nobody had an answer, and the next try waited two seconds on another dead one (24 Dec). So they are
+  // asked again, a few times, until one is answered or sound comes in.
+  const liveClear = (more) => {
     if (liveAsking || !isLive(audio.src) || !liveJoined) return;
-    liveAsking = true;
-    Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1000) }))).then((all) => { liveAsking = false; liveUp = all.some((x) => x.status === "fulfilled" && x.value.ok) ? performance.now() : 0; });
+    liveAsking = true; const asked = performance.now(), left = typeof more === "number" ? more : 5;
+    Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1000) }))).then((all) => { liveAsking = false; liveUp = all.some((x) => x.status === "fulfilled" && x.value.ok) ? performance.now() : 0;
+      if (!liveUp && left && !audio.paused && !(liveCameAt > asked)) setTimeout(() => { if (!audio.paused && !(liveCameAt > asked)) liveClear(left - 1); }, Math.max(0, 1000 - (performance.now() - asked))); });
   };
-  audio.addEventListener("stalled", liveClear);
+  audio.addEventListener("stalled", () => liveClear());
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;

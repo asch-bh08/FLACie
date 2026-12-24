@@ -156,6 +156,23 @@ object FullPage {
 val LocalFullPage = compositionLocalOf { false }
 
 /** One of the page's round actions; [custom] draws it itself (an album's download button, which shows its progress). */
+/** Shuffle, Share and More: three quiet icons under a page's name (4e9, as the web's PageButtons); the rest of [actions], then [more], is in More's menu. */
+@Composable
+fun QuietRow(art: String?, title: String, kind: String, nav: PlayerNav, since: Long, actions: List<PageAction>, more: List<SheetItem>, modifier: Modifier = Modifier) {
+    val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        row.forEachIndexed { i, a ->
+            Box(Modifier.landsButton(since, i + 1)) {
+                if (a.custom != null) Box(Modifier.size(FullPage.ROUND.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
+                else BoxButton(a.glyph, a.label, a.onClick, on = a.on)
+            }
+        }
+        Box(Modifier.landsButton(since, row.size + 1)) {
+            BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
+        }
+    }
+}
+
 class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, val custom: (@Composable () -> Unit)? = null, val onClick: () -> Unit)
 
 /**
@@ -262,21 +279,7 @@ internal fun FullPageScaffold(
         if (liked) PageCover(art, playFill) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
         if (across.isNotEmpty()) CoverBand(across, FullPage.bandHeight(cfg.screenHeightDp.toFloat()).dp) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
         val buttons: @Composable (Modifier) -> Unit = { place ->
-                // Shuffle, Share and More: three quiet icons under the name (4e9, as the web's PageButtons)
-                Row(place.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val sq = FullPage.ROUND
-                    val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
-                    row.forEachIndexed { i, a ->
-                        Box(Modifier.landsButton(since, i + 1)) {
-                            if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
-                            else BoxButton(a.glyph, a.label, a.onClick, on = a.on)
-                        }
-                    }
-                    Box(Modifier.landsButton(since, row.size + 1)) {
-                        BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
-                    }
-                }
+                QuietRow(art, title, kind, nav, since, actions, more, place.fillMaxWidth())
         }
         val header: @Composable () -> Unit = {
             Column {

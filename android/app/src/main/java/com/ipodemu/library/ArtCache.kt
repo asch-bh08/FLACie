@@ -492,6 +492,9 @@ class ArtCache(private val dir: File) {
         }
     }
 
+    /** Android is short of memory and FLACie is out of sight: the covers used longest ago go, the newest third stays, so what is on the page is still there. */
+    fun trimMemory() { synchronized(this) { mem.trimToSize(mem.maxSize() / 3) } }
+
     @Synchronized fun forgetMisses() { missing.clear(); fetchFailed.clear() }
 
     /** The best picture on disk for notifications and the lock screen: the Now Playing size when it was fetched, else the row size; null when neither is there. */

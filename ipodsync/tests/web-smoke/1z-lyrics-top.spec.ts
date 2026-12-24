@@ -17,6 +17,8 @@ for (const [name, w, h] of [['PC', 1440, 900], ['tablet', 900, 1100], ['phone', 
     await page.getByRole('link', { name: /Brass Album/ }).first().click();
     await page.locator('.tracks .track-main').first().click();
     await page.locator('.player [aria-label="Open Now Playing"]').first().click();
+    // (paused: a test song lasts three seconds, and on a busy machine the next one began before this one's words were in, over and over: 24 Dec)
+    await page.locator('.ls').getByRole('button', { name: 'Pause', exact: true }).first().click();
     await page.locator('[role=tab][aria-label="Lyrics"]:visible, [role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
     await expect(page.locator('.ls-lyrics li').first()).toBeVisible({ timeout: 15_000 });
     const seen = await page.evaluate(async () => {

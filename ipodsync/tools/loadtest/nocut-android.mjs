@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, label, find, tapNode, tapAt, typeText, key, shot, dump, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, label, find, tapNode, tapAt, drag, typeText, key, shot, dump, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { seedProfile, signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
 
@@ -59,7 +59,7 @@ for (const dp of [412, 360, 320]) {
   sh(`wm size ${Math.round(dp * dens / 160)}x2400`, { quiet: true }); await sleep(2500);
   // Home: the top, then a few screens down
   tapNav('Home'); await sleep(2000);
-  for (let i = 0; i < 5; i++) { sh('input swipe 540 700 540 1700 150'); await sleep(250); }
+  for (let i = 0; i < 5; i++) { drag(540, 700, 540, 1700); await sleep(250); }
   await sleep(1200); page('home-top', dp, await dumpSure());
   sh('input swipe 540 1700 540 700 400'); await sleep(1500); page('home-2', dp, await dumpSure());
   sh('input swipe 540 1700 540 700 400'); await sleep(1500); page('home-3', dp, await dumpSure());
@@ -87,7 +87,7 @@ for (const dp of [412, 360, 320]) {
   // Settings, top and further down
   if (tapNav('Settings')) {
     await sleep(2000);
-    for (let i = 0; i < 4; i++) { sh('input swipe 540 700 540 1700 150'); await sleep(250); }
+    for (let i = 0; i < 4; i++) { drag(540, 700, 540, 1700); await sleep(250); }
     await sleep(800); page('settings', dp, await dumpSure());
     sh('input swipe 540 1700 540 600 400'); await sleep(1300); page('settings-2', dp, await dumpSure());
   }

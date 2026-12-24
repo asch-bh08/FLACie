@@ -74,7 +74,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.stamp }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', mockups.d.at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', picks.shown().at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -167,7 +167,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     }
     if (p === '/agent/board' && req.method === 'POST') {
       let b; try { b = JSON.parse((await read(req, 1024 * KB)).toString('utf8')); } catch (e) { throw e instanceof Http ? e : new Http(400, 'Not JSON.'); }
-      squad.setBoard(host, b); picks.set(b.picks); squad.file.flush(); picks.file.flush();
+      squad.setBoard(host, b); picks.set(b.picks); review.setPages(b.pages); squad.file.flush(); picks.file.flush();
       return send(res, 200, { ok: true });
     }
     if (p === '/agent/notes' && req.method === 'POST') {
@@ -272,7 +272,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       }
       if (p === '/api/mockups' || p.startsWith('/api/mockup/') || p.startsWith('/api/screen/')) {
         if (!tailnet) throw new Http(403, 'This shows with Tailscale on.');
-        if (p === '/api/mockups') return send(res, 200, mockups.d, renew);
+        if (p === '/api/mockups') return send(res, 200, picks.shown(), renew);
         const at = p.lastIndexOf('/') + 1, what = p.slice(at), screen = p.startsWith('/api/screen/');
         const body = screen ? KINDS.includes(what) && screens.get(p.slice('/api/screen/'.length, at - 1), what)?.img : mockups.read(what);
         if (!body) throw new Http(404, 'Nothing here right now.');

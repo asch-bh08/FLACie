@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "First visit and every opening: less to fetch, to read and to run before the page is there",
-   "web": null,
+   "web": "open-speed.mjs, 80 ms and 10 Mbit: Library live 1093 to 823 ms on a first visit, 648 to 462 opened again; Settings 1036 to 766 and 742 to 546; 4i2-script-bundle 4 passed",
    "phone": null
   },
   {
@@ -12,7 +12,7 @@
   },
   {
    "name": "Radio, Search and Settings open at once",
-   "web": null,
+   "web": "server-bench: Radio 5 ms, Settings 5 ms, Search 293 to 9 ms (other words 321 to 131); six search specs, 17 passed",
    "phone": null
   },
   {

@@ -45,8 +45,11 @@ public class SearchDrawSpeedTests(ITestOutputHelper output)
     [InlineData("Mötley Crüe", "motely", true)]
     [InlineData("Metallica", "megadeth", false)]
     [InlineData("???", "metallica", false)]
-    public void A_word_with_a_typo_is_found_with_accents_and_signs_or_without(string name, string typed, bool found) =>
+    public void A_word_with_a_typo_is_found_with_accents_and_signs_or_without(string name, string typed, bool found)
+    {
         Assert.Equal(found, Matching.FuzzyHit(Matching.SearchWords(typed), name));
+        Assert.Equal(found, Matching.FuzzyHit(Matching.SearchWords(typed), new SearchRank.Doc(name, "", "")));   // the kept words answer the same
+    }
 
     [Fact]
     public void Nothing_matches_and_the_close_ones_are_read_once()

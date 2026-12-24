@@ -10,6 +10,7 @@ import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const ONLY = new RegExp(arg('only', '.'), 'i'), QUICK = process.argv.includes('--quick'), DIR = arg('dir'), ITEMS = Number(arg('items', 30000)), OUT = arg('out'), MP = 8396, WP = 5490, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`;
+if (!DIR || !fs.existsSync(path.join(DIR, 'FLACie.Server.dll'))) { console.error('--dir <publish dir> is needed: dotnet publish ipodsync/src/FLACie.Server -c Release -o <dir>'); process.exit(2); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), got = {};
 const put = (k, v) => { got[k] = Math.round(v * 10) / 10; console.log(`${k}: ${got[k]}`); };
 const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];

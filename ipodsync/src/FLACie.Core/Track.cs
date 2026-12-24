@@ -177,17 +177,34 @@ public static partial class Matching
         foreach (var w in words)
         {
             if (hay.Contains(w)) continue;
-            var tol = w.Length <= 3 ? 0 : w.Length <= 7 ? 1 : 2;
+            var tol = TyposFor(w);
             if (tol == 0) return false;
             if (tokens is null) { tokens = []; foreach (var x in folded.Split(' ', StringSplitOptions.RemoveEmptyEntries)) if (LettersOnly(x) is { Length: > 0 } l) tokens.Add(l); }
             var ok = false;
             foreach (var t in tokens)
             {
-                if (Math.Abs(t.Length - w.Length) > tol + 2) continue;
-                // the whole word, or its start (a word still being typed: "metalic" against "metallica")
-                if (Typos(w, t, tol) <= tol || (t.Length > w.Length && Typos(w, t[..w.Length], tol) <= tol)) { ok = true; break; }
+                if (Near(w, t, tol)) { ok = true; break; }
             }
             if (!ok) return false;
+        }
+        return true;
+    }
+
+    static int TyposFor(string w) => w.Length <= 3 ? 0 : w.Length <= 7 ? 1 : 2;
+    /// <summary>The whole word, or its start (a word still being typed: "metalic" against "metallica"), within [tol] typos.</summary>
+    static bool Near(string w, string t, int tol) => Math.Abs(t.Length - w.Length) <= tol + 2
+        && (Typos(w, t, tol) <= tol || (t.Length > w.Length && Typos(w, t.AsSpan(0, w.Length), tol) <= tol));
+
+    /// <summary><see cref="FuzzyHit"/> for a song, album or artist whose words are kept for searching: nothing is taken apart again (4i2, 24 Dec).</summary>
+    public static bool FuzzyHit(IReadOnlyList<string> words, SearchRank.Doc d)
+    {
+        if (words.Count == 0) return false;
+        foreach (var w in words)
+        {
+            if (d.All.Contains(w, StringComparison.Ordinal)) continue;
+            var tol = TyposFor(w);
+            if (tol == 0 || !(Any(d.Title) || Any(d.Artist) || Any(d.Album))) return false;
+            bool Any(string[] tokens) { foreach (var t in tokens) if (Near(w, t, tol)) return true; return false; }
         }
         return true;
     }
@@ -224,7 +241,7 @@ public static partial class Matching
     }
 
     /// <summary>Edit distance counting a swap of two neighbouring letters as one change; gives up (returns more than <paramref name="max"/>) early.</summary>
-    private static int Typos(string a, string b, int max)
+    private static int Typos(ReadOnlySpan<char> a, ReadOnlySpan<char> b, int max)
     {
         if (Math.Abs(a.Length - b.Length) > max) return max + 1;
         var n = b.Length + 1; Span<int> all = n <= 64 ? stackalloc int[3 * n] : new int[3 * n]; all.Clear();

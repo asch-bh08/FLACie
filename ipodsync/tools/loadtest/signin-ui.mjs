@@ -10,8 +10,10 @@ const field = (n) => n?.find((x) => /EditText/.test(x.cls));
 export async function typeAddress(ui, server) {
   // typed keys go through the emulator's own keyboard first, and on a slow machine that swallows them (23 Dec: nothing, or the first half of the
   // address, nine times in a row): it is switched off while the address is typed, so each letter goes straight to the box
+  // (every one of them: with only the first off Android brought up voice typing in its place, and its panel took the letters, 24 Dec)
   const ime = sh('settings get secure default_input_method', { quiet: true }).trim(), hasIme = /^[\w.]+\/[\w.]+$/.test(ime);
-  if (hasIme) { sh(`ime disable ${ime}`, { quiet: true }); await sleep(800); }
+  const imes = hasIme ? sh('ime list -s', { quiet: true }).split(/\s+/).filter((x) => /^[\w.]+\/[\w.]+$/.test(x) && x !== ime) : [];
+  if (hasIme) { for (const x of [...imes, ime]) sh(`ime disable ${x}`, { quiet: true }); await sleep(800); }
   try { for (let i = 0; ; i++) {
     // (the box can be away for a moment: a dialog over it, or a screen read while it was being drawn. Read again, and said in words if it stays away; it was
     // "reading 'cx' of undefined" and the walk stopped before its first check, 23 Dec)
@@ -35,7 +37,7 @@ export async function typeAddress(ui, server) {
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 60000, 1000); if (!ui) throw new Error('the Quick Connect button went away after the address was typed');
   tapNode(find(ui, 'Sign in with Quick Connect')); await sleep(800);
-  } finally { if (hasIme) { sh(`ime enable ${ime}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
+  } finally { if (hasIme) { for (const x of [...imes, ime]) sh(`ime enable ${x}`, { quiet: true }); sh(`ime set ${ime}`, { quiet: true }); } }
 }
 
 export async function signIn(server) {

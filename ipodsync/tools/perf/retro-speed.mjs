@@ -16,12 +16,24 @@ const browser = await chromium.launch(), mid = (a) => [...a].sort((x, y) => x - 
 const sides = await Promise.all(['a', 'b'].map(async (k) => {
   const W = await free(), base = `http://127.0.0.1:${W}`;
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.resolve(arg(k)), stdio: 'ignore', env: { ...process.env, ASPNETCORE_URLS: base, FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: path.join(tmp, k), FLACIE_WEB_PLAYLISTS: 'off', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:9', FLACIE_RATE_SCALE: '50' } }));
-  await up(`${base}/healthz`); const page = await (await browser.newContext({ baseURL: base, viewport: { width: 1366, height: 768 } })).newPage();
+  await up(`${base}/healthz`); const page = await (await browser.newContext({ baseURL: base, viewport: process.argv.includes('--scenes') ? { width: 390, height: 844 } : { width: 1366, height: 768 } })).newPage();
   await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.evaluate((m) => localStorage.setItem('flacie.ipod', JSON.stringify({ model: m, look: 1, scene: 0 })), model);
   const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable'); return { k, page, cdp, open: [], step: [] };
 }));
 const cpu = async (s) => { const m = Object.fromEntries((await s.cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])); return (m.ScriptDuration + m.LayoutDuration + m.RecalcStyleDuration) * 1000; };
+// --scenes: the other players instead of the iPod: ms from the address to a picture that is really drawn, and all of the page's work a second while it stands (4h4)
+if (process.argv.includes('--scenes')) {
+  const names = ['car', 'hifi', 'boombox', 'minidisc', 'discman'], got = {};
+  for (let r = -1; r < rounds; r++) for (const [i, name] of names.entries()) for (const s of (r + i) % 2 ? sides : [...sides].reverse()) {
+    await s.page.evaluate((k) => localStorage.setItem('flacie.ipod', JSON.stringify({ model: 'classic6', look: 0, scene: k, panel: false })), i + 1);
+    const t = Date.now(); await s.page.goto('/retro'); await s.page.locator(`[data-testid=retro][data-scene=${name}] [data-ctl=play]`).first().waitFor(); const there = Date.now() - t; await s.page.screenshot(); const drawn = Date.now() - t;
+    await s.page.waitForTimeout(300); const all = async () => (await s.cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value * 1000, w = await all(); await s.page.waitForTimeout(1000); const work = await all() - w;
+    if (r >= 0) { const g = (got[name] ??= { a: [], b: [] })[s.k]; g.push([there, drawn, work]); }
+  }
+  for (const name of names) for (const k of ['a', 'b']) console.log(`${k} ${name}: there ${mid(got[name][k].map((x) => x[0]))}, drawn ${mid(got[name][k].map((x) => x[1]))} ms (${got[name][k].map((x) => x[1]).join(', ')}), standing ${mid(got[name][k].map((x) => x[2])).toFixed(0)} ms of work a second`);
+  await browser.close(); process.exit(0);
+}
 for (let r = -1; r < rounds; r++) for (const s of r % 2 ? sides : [...sides].reverse()) {   // (round -1 warms both up)
   const t = Date.now(); await s.page.goto('/retro'); await s.page.getByTestId('ipod-list').waitFor(); const open = Date.now() - t;
   await s.page.getByTestId('ipod-keys').focus(); await s.page.waitForTimeout(700);

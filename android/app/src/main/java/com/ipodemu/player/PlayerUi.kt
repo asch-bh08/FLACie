@@ -3013,7 +3013,9 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         Row(Modifier.entranceRise(since, 5), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date
             // no More: Rename, Remove duplicates and Delete are on the Edit page (owner, 26 Nov)
-            if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
+            // an empty playlist in the new look: the same quiet More as every other page, not a bar across the card (24 Dec, 4e9)
+            if (playlistId != null && plain && tracks.isEmpty()) BoxButton(Glyph.MORE, "More", { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = true) }, Modifier.offset(x = -((FullPage.ROUND - 22f) / 2).dp))
+            else if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
             // a quiet word, apart from the icons (owner, 30 Nov: Clear all looked like one of them); still asks first
             if (kind == "Liked songs" && !liked && tracks.isNotEmpty()) Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {

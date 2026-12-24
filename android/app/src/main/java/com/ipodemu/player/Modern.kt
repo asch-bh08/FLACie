@@ -470,3 +470,15 @@ object LibMore {
     const val TEST = "Check your headphones and speakers"
     const val RETRO = "Play on a classic iPod, a boombox or a desk"
 }
+
+/** Whose place in the page is kept (24 Dec, 4e9). Going back to a page finds it where it was left; so do the main tabs. A page that was closed starts at its
+ *  top the next time: kept for ever, a playlist opened again began half way down, without its cover, Play and Shuffle. */
+object PageKeep {
+    fun key(depth: Int, s: Screen): String = "$depth:$s"
+
+    /** Of the pages with a place kept, those no longer under or on the screen. The first page of the stack is a tab: its place stays. */
+    fun gone(kept: Collection<String>, stack: List<Screen>): List<String> {
+        val open = stack.mapIndexedTo(HashSet()) { i, s -> key(i + 1, s) }
+        return kept.filter { !it.startsWith("1:") && it !in open }
+    }
+}

@@ -1,5 +1,5 @@
 // One of phone-shot.mjs's pages as a walk, so GitHub's emulators can take its pictures and run its checks (23 Dec: this PC's emulator was too slow to sign in):
-//   node squad/test/check.mjs --walk "page-android.mjs --page song-menu" "page-android.mjs --page long-play" --no-wait
+//   node squad/test/check.mjs --walk "page-android.mjs --page song-menu" "page-android.mjs --page long-play --only album,artist,playlist" --no-wait
 const at = process.argv.indexOf('--page');
 if (at < 0) { console.log('Error: name a page, --page song-menu'); process.exit(2); }
 process.env.SQUAD_PHONE_PAGE = process.argv[at + 1];
@@ -18,7 +18,7 @@ else {
     await new Promise((ok) => setTimeout(ok, 15000)); const mine = path.join(shots, which); fs.mkdirSync(mine, { recursive: true });
     const args = process.argv.slice(2).filter((a, i, l) => a !== '--old' && l[i - 1] !== '--old').map((a, i, l) => l[i - 1] === '--shots' ? mine : a);
     const w = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', timeout: 14 * 60000 });
-    for (const l of (w.stdout + w.stderr).split('\n').filter(Boolean)) console.log(`${which}: ${l}`); if (which === 'new') code = w.status ?? 1;
+    for (const l of (w.stdout + w.stderr).split('\n').filter(Boolean)) console.log(`${which}: ${which === 'old' ? l.replace(/^FAIL /, 'LACKS ') : l}`); /* what the last release cannot do yet is no failure of this build (24 Dec: five of them stood in the list of red tests) */ if (which === 'new') code = w.status ?? 1;
   }
   process.exit(code);
 }

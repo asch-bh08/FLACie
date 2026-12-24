@@ -35,6 +35,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
     const play = page.locator('.car-play');
     const box = await play.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(72);
+    // (the page's parts rise into place one after another, 18 px and a little smaller at first: measured half way, the lowest row was 8 px under the window's edge, 24 Dec)
+    await page.locator('main.content').evaluate((m) => Promise.all(m.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => { }))));
     // every button inside the window, nothing runs off the side
     // (which one and where is said, with the song: "false" alone told nothing on 24 Dec)
     expect(await page.evaluate(() => [...document.querySelectorAll('.car button')].filter((b) => { const r = b.getBoundingClientRect(); return !(r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= -1); }).map((b) => { const r = b.getBoundingClientRect(); return `${b.getAttribute('aria-label') ?? b.className} ${Math.round(r.left)},${Math.round(r.top)}-${Math.round(r.right)},${Math.round(r.bottom)} with "${document.querySelector('.car-title')?.textContent}"`; }))).toEqual([]);

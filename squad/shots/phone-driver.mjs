@@ -325,6 +325,8 @@ const go = {
     await library(); await tap(/^Nothing yet/, 300, 1e9, true); const none = await waitUi((n) => n.some((x) => /^Nothing in this playlist yet/.test(label(x))), 12000, 700); pic('empty');
     check('an empty playlist: its name and what to do are there', !!none && none.some((x) => /^Nothing yet$/.test(label(x))) && none.some((x) => /^Find songs to add$/.test(label(x))), texts().slice(0, 14).join(' | ')); await leave();
     const whole = (u) => !!u && [/^Play$/, /^Shuffle$/, /^Share$/, /^More$/].every((r) => u.some((x) => r.test(label(x)) && x.w > 20));
+    // left while it was scrolled down and opened again: from the top, with its cover and buttons (it began where it was left, 24 Dec)
+    check('opened again, the playlist starts at its top', whole(await list(/^Late night drive/)), texts().slice(0, 12).join(' | ')); pic('again'); await leave();
     await fetch(`${MOCK}/__profile?name=slow`); check('a slow server: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('slow'); await leave(); await fetch(`${MOCK}/__profile?name=fast`);
     sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(3000);
     try { check('no connection: the playlist opens with its whole top', whole(await list(/^Late night drive/))); pic('offline'); tapNode(at(/^Play$/)); await sleep(4000); pic('offline-play'); console.log('no connection, Play pressed:', texts().slice(0, 30).join(' | ')); check('no connection: the page stands after Play', texts().includes('Shuffle')); }
@@ -345,8 +347,10 @@ const go = {
     const list = (re, name) => async () => { title = name; for (let i = 0; i < 4; i++) { await library(); await tap(re, 300, 1e9, true); const n = await waitUi((x) => x.some((y) => /^Back$/.test(label(y))) && x.some((y) => label(y).startsWith(name.split(',')[0]) && y.y1 < 1000 && y.x1 > 100), 9000, 700); if (n) return; key('KEYCODE_BACK'); await sleep(1500); } fail('the list ' + name); };
     const PAGES = [['album', async () => { await go.albums(); await openTile(/Album \d+/); }], ['artist', async () => { await go.artists(); await openTile(/Artist \d+/); }],
       ['playlist', list(/^Late night drive/, 'Late night drive')], ['one-album', list(/^One record/, 'One record')], ['two-albums', list(/^Two of a kind/, 'Two of a kind')], ['long-name', list(/^Songs for a very long/, LONG_LIST)]];
-    for (const [page, openPage] of PAGES) {
-      await openPage(); await sleep(2500); if (page === 'album') pic('phone');
+    // --only album,artist,playlist: all six on five screens take just about the half hour a walk gets, and on 24 Dec it was stopped at the fifth with nothing wrong. Two walks side by side
+    const only = arg('only', '').split(',').filter(Boolean), wrong = only.filter((o) => !PAGES.some(([p]) => p === o)); if (wrong.length) fail('a page called ' + wrong.join(', '));
+    for (const [page, openPage] of PAGES.filter(([p]) => !only.length || only.includes(p))) {
+      await openPage(); await sleep(2500); if (page === (only[0] ?? 'album')) pic('phone');
       for (const [what, d, f, size] of SCREENS) {
         if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
         const slug = `${page}-${what.replace(/\W+/g, '-')}`; pic(slug);

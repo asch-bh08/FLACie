@@ -1298,8 +1298,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** There is something to carry on with: a queue in the player or one saved last time. */
     fun hasSavedQueue(): Boolean = hasQueue || queueFile.exists()
     /** At start-up: the queue, song and position of last time, paused (nothing plays by itself). Songs whose file is gone are dropped. */
-    /** [ahead]: the saved queue already read in beside the main thread (App.onCreate). */
-    fun restoreQueue(ahead: com.ipodemu.Ahead<QueueStore.Saved?>? = null) {
+    /** [ahead]: the saved queue already read in beside the main thread (App.onCreate). [session] false: the media session is started later, by [startSession]. */
+    fun restoreQueue(ahead: com.ipodemu.Ahead<QueueStore.Saved?>? = null, session: Boolean = true) {
         if (hasQueue) return
         try {
             val s = (if (ahead != null) ahead.get() else QueueStore.read(queueFile)) ?: return
@@ -1311,9 +1311,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
             setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false
-            ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
+            if (session) ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
         } catch (_: Exception) {}
     }
+    /** The paused session of the queue the app came back with (see [restoreQueue]); nothing without a queue, or when it runs already. */
+    fun startSession() { if (hasQueue) ensureService() }
 
     /** On a live station its own order plays: shuffle and repeat rest until it is left, and Autoplay adds nothing. */
     @Volatile var onStation = false; private set

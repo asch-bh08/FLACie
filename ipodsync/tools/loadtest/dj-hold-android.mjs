@@ -33,6 +33,9 @@ const box = is(/^Ask the DJ how to do something/), shut = is(/^Close the DJ help
 const tab = (n, w) => n.filter((x) => label(x) === w).sort((a, b) => b.cy - a.cy)[0];
 const hold = async (at, ms = 1000) => { sh(`input swipe ${at.cx} ${at.cy} ${at.cx} ${at.cy} ${ms}`); return waitUi((n) => n.some(box), 9000, 700); };
 // (Back only when a keyboard is up: this emulator may have none, and then it means the page)
+// where the keyboard begins, or 0 without one: a box "on the screen" lay behind it for two days (24 Dec)
+const keysTop = () => { if (!/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) return 0; const t = /touchable region=SkRegion\(\((-?\d+),(\d+),/.exec(sh('dumpsys window InputMethod', { quiet: true })); return t ? Number(t[2]) : -1; };
+const overKeys = async (name) => { await sleep(1500); const top = keysTop(), b = (await dumpSure()).find(box), foot = b ? b.cy + b.h / 2 : 0; check(`${name}: ...above the keyboard`, !!b && (top === 0 || top > 0 && foot <= top), `box down to ${foot}, keyboard from ${top || 'nowhere'}`); };
 const keysAway = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(900); } };
 const close = async () => { let n = await dumpSure(); const x = n.find(shut); if (x) tapNode(x); n = await waitUi((v) => !v.some(box), 6000, 700); return !!n; };
 
@@ -42,9 +45,9 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
   tapNav('Library'); await sleep(2500);
   let n = await dumpSure(); const s = tab(n, 'Search');
   if (!s) { check(`${name}: Search is in the tabs`, false, n.map(label).filter(Boolean).slice(-10).join(' | ')); continue; }
-  n = await hold(s); shot(S(`hold-${size ? 'small' : 'usual'}`));
+  n = await hold(s);
   const b = n?.find(box);
-  check(`${name}: Search held opens the question box`, !!b);
+  check(`${name}: Search held opens the question box`, !!b); await overKeys(name); shot(S(`hold-${size ? 'small' : 'usual'}`));
   check(`${name}: ...all on the screen`, !!b && b.cx - b.w / 2 >= 0 && b.cx + b.w / 2 <= w && b.cy > 0 && b.cy < h, b ? `${b.cx},${b.cy} ${b.w}x${b.h}` : '');
   await keysAway();
   check(`${name}: closed again`, await close());
@@ -53,7 +56,7 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
 sh('wm size 2208x1840'); sh('wm density 420'); await sleep(5000);
 {
   let n = await dumpSure(); const s = n.filter((x) => label(x) === 'Search').sort((a, b) => a.cx - b.cx)[0];
-  n = s && await hold(s); shot(S('hold-wide')); const b = n?.find(box);
+  n = s && await hold(s); const b = n?.find(box); await overKeys('wide'); shot(S('hold-wide'));
   check('wide: Search in the rail held opens the box beside it', !!b && s.cx < 260 && b.cx - b.w / 2 > s.cx && b.cx - b.w / 2 < 480 && Math.abs(b.cy - s.cy) < 260, b ? `Search ${s.cx},${s.cy} box ${b.cx},${b.cy} ${b.w}x${b.h}` : 'no box');
   await keysAway(); check('wide: closed again', await close());
 }
@@ -63,7 +66,7 @@ for (const c of ['wm size reset', 'wm density reset', 'settings put system font_
   let n = await dumpSure(); const b = n.find(button);
   if (b) { sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 1000`); n = await waitUi((v) => v.some(is(/^Turn it off$/)), 8000, 700); const off = n?.find(is(/^Turn it off$/)); if (off) tapNode(off); await sleep(1500); }
   n = await dumpSure(); check('the button is off', !!b && !n.some(button));
-  const s = tab(n, 'Search'); n = s && await hold(s); shot(S('hold-off')); check('off: Search held still asks', !!n);
+  const s = tab(n, 'Search'); n = s && await hold(s); check('off: Search held still asks', !!n); await overKeys('off'); shot(S('hold-off'));
   // Back closes the box and stays on the page
   await keysAway(); key('KEYCODE_BACK'); n = await waitUi((v) => !v.some(box), 6000, 700); check('Back closes the box, the page stays', !!n && !!tab(n, 'Search') && !n.some(search));
   n = await dumpSure(); check('off: closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));

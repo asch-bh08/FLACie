@@ -38,32 +38,32 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3t9-hard-cases.spec: every scene with nothing playing, a very long name and no connection",
-   "phone": null
+   "phone": "walks 51536237134 and 51532373075: offline every song and iPod still opens; a long name scrolls; scenes with nothing in them (3t9-hard-cases.spec, the same pages)"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "every player and iPod photographed and looked at on 320x568, 390x844 and 1440x900, all whole; 3t9-scenes-drawn at 1920 too",
-   "phone": null
+   "phone": "walk 51536237134 fits: small phone with big text and a tablet, whole; five players and 11 iPods whole at 411x914 (51532373075, looked at)"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "retro-speed.mjs --scenes, 4 rounds old beside new: processor work to open: car, hi-fi, boombox 9 to 11 % more (about 90 ms of 1000), MiniDisc 27 % less, CD player the same; standing still about even",
-   "phone": null
+   "phone": "the web's own pages: retro-speed --sharp 2.6: opening hi-fi 15, boombox 17 % more, disc player same, within this PC's noise (10-27 %); standing 79 against 119 ms. Beta 111's players stayed empty"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "iPod.js: one Classic only. Here eleven iPods with their own systems and six players; gap closed with fresh eyes: real wiring, scales on every knob, keys with whole words",
-   "phone": null
+   "phone": "the same pages as on the web (iPod.js: one Classic only); on the phone they also play the app's own songs, EQ, sleep timer and stars (51536237134)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "the players are wired and marked as the real ones: earphones on the remote, fan and air scales, 33 on the free corner",
-   "phone": null
+   "phone": "wired and marked as the real ones, seen in the phone's pictures of 51536154982"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
    "web": "Sonnet helper, 14 findings on 24 Dec: the drawing faults fixed the same morning (3t9-scenes-drawn.spec); the arm has its weight already, the aluminium's grain is on purpose",
-   "phone": null
+   "phone": "Sonnet helper's 14 findings are fixed in the shared pages and seen on the phone in 51536154982"
   }
  ]
 }

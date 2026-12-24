@@ -24,14 +24,16 @@ const sides = await Promise.all(['a', 'b'].map(async (k) => {
 const cpu = async (s) => { const m = Object.fromEntries((await s.cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])); return (m.ScriptDuration + m.LayoutDuration + m.RecalcStyleDuration) * 1000; };
 // --scenes: the other players instead of the iPod: ms from the address to a picture that is really drawn, and all of the page's work a second while it stands (4h4)
 if (process.argv.includes('--scenes')) {
-  const names = ['car', 'hifi', 'boombox', 'minidisc', 'discman'], got = {};
-  for (let r = -1; r < rounds; r++) for (const [i, name] of names.entries()) for (const s of (r + i) % 2 ? sides : [...sides].reverse()) {
+  // every process of the browser, painting and pictures too: a busy PC makes the clock late, not this
+  const root = await browser.newBrowserCDPSession(), browserCpu = async () => (await root.send('SystemInfo.getProcessInfo')).processInfo.reduce((n, p) => n + p.cpuTime, 0) * 1000;
+  const all5 = ['car', 'hifi', 'boombox', 'minidisc', 'discman'], names = arg('only', all5.join()).split(','), got = {};
+  for (let r = -1; r < rounds; r++) for (const [i, name] of names.map((n) => [all5.indexOf(n), n])) for (const s of (r + i) % 2 ? sides : [...sides].reverse()) {
     await s.page.evaluate((k) => localStorage.setItem('flacie.ipod', JSON.stringify({ model: 'classic6', look: 0, scene: k, panel: false })), i + 1);
-    const t = Date.now(); await s.page.goto('/retro'); await s.page.locator(`[data-testid=retro][data-scene=${name}] [data-ctl=play]`).first().waitFor(); const there = Date.now() - t; await s.page.screenshot(); const drawn = Date.now() - t;
+    const c0 = await browserCpu(); const t = Date.now(); await s.page.goto('/retro'); await s.page.locator(`[data-testid=retro][data-scene=${name}] [data-ctl=play]`).first().waitFor(); const there = Date.now() - t; await s.page.screenshot(); const drawn = Date.now() - t; const cost = await browserCpu() - c0;
     await s.page.waitForTimeout(300); const all = async () => (await s.cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value * 1000, w = await all(); await s.page.waitForTimeout(1000); const work = await all() - w;
-    if (r >= 0) { const g = (got[name] ??= { a: [], b: [] })[s.k]; g.push([there, drawn, work]); }
+    if (r >= 0) { const g = (got[name] ??= { a: [], b: [] })[s.k]; g.push([there, drawn, work, cost]); }
   }
-  for (const name of names) for (const k of ['a', 'b']) console.log(`${k} ${name}: there ${mid(got[name][k].map((x) => x[0]))}, drawn ${mid(got[name][k].map((x) => x[1]))} ms (${got[name][k].map((x) => x[1]).join(', ')}), standing ${mid(got[name][k].map((x) => x[2])).toFixed(0)} ms of work a second`);
+  for (const name of names) for (const k of ['a', 'b']) console.log(`${k} ${name}: there ${mid(got[name][k].map((x) => x[0]))}, drawn ${mid(got[name][k].map((x) => x[1]))} ms, quickest ${Math.min(...got[name][k].map((x) => x[1]))} (${got[name][k].map((x) => x[1]).join(', ')}), standing ${mid(got[name][k].map((x) => x[2])).toFixed(0)} ms of work a second, opening costs the whole browser ${mid(got[name][k].map((x) => x[3])).toFixed(0)} ms of processor`);
   await browser.close(); process.exit(0);
 }
 for (let r = -1; r < rounds; r++) for (const s of r % 2 ? sides : [...sides].reverse()) {   // (round -1 warms both up)

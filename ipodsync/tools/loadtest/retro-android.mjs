@@ -74,7 +74,11 @@ check('signed in', await signIn(`http://10.0.2.2:${PORT}`)); await dismissGuide(
 adb(['root'], { quiet: true }); await sleep(4000); adb(['wait-for-device'], { quiet: true });
 // a song first, so the iPods have something playing, then Retro as a person opens it
 tapNav('Library'); await sleep(2500);
-{ const n = await waitUi((v) => v.some((x) => /^Songs/.test(label(x))), 20_000, 900), s = n?.find((x) => /^Songs/.test(label(x))); if (s) { tapNode(s); await sleep(3500); const w = sh('wm size').match(/(\d+)x(\d+)/); tapAt(+w[1] * .4, +w[2] * .5); await sleep(3500); } }
+{ const n = await waitUi((v) => v.some((x) => /^Songs/.test(label(x))), 20_000, 900), s = n?.find((x) => /^Songs/.test(label(x))); if (s) { tapNode(s); await sleep(3500);
+    // (a song by its name, and heard: the middle of the screen was no song in beta 111, and its empty players were timed against ones that played, 24 Dec)
+    const plays = () => /state=PlaybackState \{state=(PLAYING|3)/.test(String(sh('dumpsys media_session', { quiet: true })));
+    for (let k = 0; k < 4 && !plays(); k++) { const h = +sh('wm size').match(/(\d+)x(\d+)/)[2], l = (await waitUi((v) => v.some((x) => /^Song \d+$/.test(label(x))), 10_000, 900))?.filter((x) => /^Song \d+$/.test(label(x)) && x.cy > h * .3 && x.cy < h * .7); if (l?.length) tapNode(l[0]); await sleep(4000); }
+    check('a song plays', plays()); } }
 key('KEYCODE_BACK'); await sleep(1200); tapNav('Library'); await sleep(2000);
 { let tile = null; for (let i = 0; i < 7 && !tile; i++) { const n = await dumpSure(); tile = n?.find((x) => /^Retro\b/.test(label(x))); if (!tile) { sh('input swipe 500 1500 500 700 400'); await sleep(1300); } }
   check('Retro is in the Library', !!tile); if (tile) tapNode(tile); }
@@ -89,7 +93,7 @@ try {
     const from = Date.now(); await js(`localStorage.setItem('flacie.ipod', JSON.stringify({ model: 'classic6', look: 0, scene: ${k + 1}, panel: false })); location.reload()`).catch(() => { }); await sleep(1500);
     check(`${scene}: opens`, await until(`document.querySelector('[data-testid=retro][data-scene=${scene}] [data-ctl=play]')`, 90_000), `${Date.now() - from} ms with the page's own start`);
     // drawn, not only there: the emulator has no graphics card, and a picture 2.5 s later still showed the scene before (24 Dec). Twelve frames come only after the first was drawn
-    await js(`await new Promise((ok) => { let n = 0; const f = () => ++n > 12 ? ok() : requestAnimationFrame(f); f(); })`); console.log(`MEASURE ${scene}: drawn ${Date.now() - from} ms after the page's own start`); await sleep(2500);
+    const frames = (n) => js(`await new Promise((ok) => { let n = 0; const f = () => ++n > ${n} ? ok() : requestAnimationFrame(f); f(); })`); await frames(3); const drawn = Date.now() - from; await frames(12); console.log(`MEASURE ${scene}: drawn ${drawn} ms after the page's own start, then ${Math.round((Date.now() - from - drawn) / 12)} ms a frame, ${JSON.parse(await app('state')).pl ? 'a song playing' : 'no song playing'}`); await sleep(2500);
     const cut = await js(`const u = ${q('retro-unit')}, b = u.getBoundingClientRect(); return b.width > 100 && document.documentElement.scrollWidth <= innerWidth + 1 ? '' : [b.left, b.right, innerWidth, document.documentElement.scrollWidth].join()`); check(`${scene}: nothing beside the screen`, cut === '', cut); S(`look-${scene}`);
     const on = async () => JSON.parse(await app('state')).pl, was = await on(), press1 = () => js(`document.querySelector('[data-testid=retro] [data-ctl=play]').click()`), turned = async (to) => { for (let i = 0; i < 30; i++) { if (!!await on() === to) return true; await sleep(200); } return false; };
     await press1(); const a = await turned(!was); await press1(); check(`${scene}: Play stops and starts the app's song`, a && await turned(!!was), `it was ${was ? 'playing' : 'paused'}`);

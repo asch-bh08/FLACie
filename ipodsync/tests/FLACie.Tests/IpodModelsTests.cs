@@ -191,8 +191,8 @@ public class IpodMenusTests
         Assert.Equal("Browse", IpodMenus.MusicTitle(M("ipod3"))); Assert.Equal("Music", IpodMenus.MusicTitle(M("ipod4"))); Assert.Equal("Music", IpodMenus.MusicTitle(M("classic6")));
         Assert.Equal(["Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("ipod3"))));
         Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("ipod4"))));
-        Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres", "Covers"], L(IpodMenus.Music(M("video5"))));
-        Assert.Equal(["Covers", "Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("classic6"))));   // (at the top there, as in 2007)
+        Assert.Equal(["Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("video5"))));   // (Cover Flow came in 2007)
+        Assert.Equal(["Cover Flow", "Playlists", "Artists", "Albums", "Songs", "Genres"], L(IpodMenus.Music(M("classic6"))));   // (at the top there, as in 2007)
     }
 
     [Fact] public void TheSleepTimerAndTheEqAreListsWithATick()

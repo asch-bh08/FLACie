@@ -22,14 +22,14 @@ await fetch(`${MOCK}/__profile?name=fast`);
 if (DJ_PAGES.includes(PAGE)) await fetch(`${MOCK}/__dj?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
 const LIBRARY = ['library-page', 'library-long', 'library-speed'].includes(PAGE);
-if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'long-play' || PAGE === 'top-more' || LIBRARY || PAGE === 'liked-page') {
+if (PAGE === 'playlist' || PAGE === 'home' || PAGE === 'home-speed' || PAGE === 'long-play' || PAGE === 'top-more' || LIBRARY || PAGE === 'liked-page') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
   // songs of just [k] albums, turn about, for the playlists whose covers are looked at (4a5)
   // (the made-up albums have only a few of these songs each: the fullest first, up to four from each)
   const byAlbum = Object.values(items.filter((x) => x.Album).reduce((m, x) => ((m[`${x.AlbumArtist} ${x.Album}`] ??= []).push(x), m), {})).sort((a, b) => b.length - a.length);
   const ofAlbums = (k) => byAlbum.slice(0, k).flatMap((a) => a.slice(0, 4)).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
-  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: LIBRARY || PAGE === 'liked-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-long' ? ['Songs For A Very Long Journey Through The Mountains At Night', 'Kitchen', 'Long runs'] : LIBRARY ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', /* (a name that rolls draws for ever: with it in sight "standing still" was never, 24 Dec) */ PAGE === 'library-speed' ? 'Mountains' : 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })).concat(PAGE === 'top-more' ? [{ id: 'none', n: 'Nothing yet', m: Date.now() - 9000, jf: null, tracks: [] }] : []).concat(PAGE === 'long-play' ? [['One record', 1], ['Two of a kind', 2], [LONG_LIST, 5]].map(([n, k], i) => ({ id: `albums${i}`, n, m: Date.now() - (i + 1) * 1000, jf: null, tracks: ofAlbums(k) })) : []) });
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: LIBRARY || PAGE === 'liked-page' ? tracks.map((t, i) => ({ ...t, w: Date.now() - i })) : [], playlists: (PAGE === 'library-long' ? ['Songs For A Very Long Journey Through The Mountains At Night', 'Kitchen', 'Long runs'] : LIBRARY ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', /* (a name that rolls draws for ever: with it in sight "standing still" was never, 24 Dec) */ PAGE === 'library-speed' ? 'Mountains' : 'Songs For A Very Long Journey Through The Mountains At Night', 'Gym', 'Focus', 'Rain', 'Party', 'Old favourites', 'Garden'] : PAGE === 'home' || PAGE === 'home-speed' ? ['Late night drive', 'Kitchen', 'Long runs', 'Sunday', 'Old favourites'] : ['Late night drive']).map((n, i) => ({ id: `shot${i}`, n, m: Date.now() - i * 1000, jf: null, tracks: [...tracks.slice(i * 3), ...tracks.slice(0, i * 3)] })).concat(PAGE === 'top-more' ? [{ id: 'none', n: 'Nothing yet', m: Date.now() - 9000, jf: null, tracks: [] }] : []).concat(PAGE === 'long-play' ? [['One record', 1], ['Two of a kind', 2], [LONG_LIST, 5]].map(([n, k], i) => ({ id: `albums${i}`, n, m: Date.now() - (i + 1) * 1000, jf: null, tracks: ofAlbums(k) })) : []) });
 }
 requireEmulator(); await requireMock(MOCK);
 
@@ -223,6 +223,22 @@ const go = {
     if (!(med(count) > 0)) console.log('FAIL the scrolling was not measured:', JSON.stringify(sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).slice(0, 300)));   // it said "passed" with no number at all (23 Dec)
     process.exit(first.length && med(count) > 0 ? 0 : 1);
   },
+  // the same for Home (4e8): opened from the Library's tab, then scrolled
+  'home-speed': async () => {
+    const { frames, touched, med } = clocks(), tab = () => (dump() || []).filter((x) => /^(Home|Library)$/.test(label(x))), at = (l) => tab().find((x) => label(x) === l);
+    await library(); await sleep(3000); { const h = at('Home'); if (h) tapNode(h); } await sleep(8000); shot(path.join(arg('shots', '.'), 'phone.png'));
+    const home = at('Home'), lib = at('Library'); if (!home || !lib) fail('the tabs'); const first = [], still = [];
+    for (let i = 0; i < 11; i++) { tapNode(lib); await sleep(2500); tapAt(540, 20); await sleep(400); /* the status bar: Android writes a touch down only when it goes to another window than the last one, and both tabs are in FLACie's (nothing was measured, 51441352955) */ sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(home); await sleep(2800); const t = touched(), f = frames().filter((x) => x > t && x < t + 2500); if (f.length && i > 1) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } }
+    console.log(`opening: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`);
+    const janky = [], p90 = [], p99 = [], count = [];
+    for (let k = 0; k < 4; k++) { sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); for (const [y1, y2] of [[1700, 700], [1700, 700], [1700, 700], [700, 1700], [700, 1700], [700, 1700]]) { sh(`input swipe 540 ${y1} 540 ${y2} 500`); await sleep(300); } await sleep(700);
+      if ((dump() || []).some((x) => label(x) === 'Back')) { key('KEYCODE_BACK'); await sleep(1500); continue; }
+      const g = sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }), n = (re) => Number(re.exec(g)?.[1] ?? NaN); if (k > 0) { count.push(n(/Total frames rendered: (\d+)/)); janky.push(n(/Janky frames: \d+ \(([\d.]+)%/)); p90.push(n(/90th percentile: (\d+)ms/)); p99.push(n(/99th percentile: (\d+)ms/)); } }
+    console.log(`scrolling: janky ${med(janky)} % (${janky.join(', ')}), 90th ${med(p90)} ms (${p90.join(', ')}), 99th ${med(p99)} ms (${p99.join(', ')}), frames ${count.join(', ')}`);
+    if (!(med(count) > 0)) console.log('what Android says of it:', sh('logcat -d -b events,system', { quiet: true }).split('\n').filter((l) => /am_(proc_died|kill|crash|anr|low_memory)|lowmemorykiller|app\.flacie.*(died|killed|has died|ANR)/i.test(l)).slice(-12).join('\n'));
+    if (!(med(count) > 0)) console.log('FAIL the scrolling was not measured:', JSON.stringify(sh(`dumpsys gfxinfo ${PKG} framestats`, { quiet: true }).slice(0, 300)));   // it said "passed" with no number at all (23 Dec)
+    process.exit(first.length && med(count) > 0 ? 0 : 1);
+  },
   // the visualisers (4d6): the wall, the breathing cover's switch, one opened with it and one without, and it is remembered after a restart
   visuals: async () => {
     const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
@@ -294,13 +310,17 @@ const go = {
     const { frames, touched, med } = clocks(), texts = () => (dump() || []).map(label).filter(Boolean), at = (re, u = dump() || []) => u.find((x) => re.test(label(x)) && x.w > 20);
     const onPage = (t = 15000) => waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Shuffle$/.test(label(x)) && x.w > 20), t, 600);
     // (a page opened before keeps its place: back to its top, or the bar stands where the icons are looked for, 24 Dec)
-    const list = async (re) => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Song \d+$/.test(label(x))), 15000, 600)) return null; for (let i = 0; i < 4; i++) { sh('input swipe 540 900 540 1700 200'); await sleep(400); } return onPage(); };
+    // (only when the top is out of sight, and slowly: quick swipes for nothing on a busy emulator arrived as a tap where they ended, and song 7 played, 24 Dec)
+    const topInSight = () => (dump() || []).some((x) => /^Shuffle$/.test(label(x)) && x.w > 20 && x.cy > 300);
+    const list = async (re) => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((n) => n.some((x) => /^Back$/.test(label(x))) && n.some((x) => /^Song \d+$/.test(label(x))), 15000, 600)) return null; for (let i = 0; i < 5 && !topInSight(); i++) { sh('input swipe 540 900 540 1700 700'); await sleep(900); } return onPage(); };
     const leave = async () => { for (let i = 0; i < 5 && !(dump() || []).some((x) => /^(Library|Explore)$/.test(label(x)) && x.cy > 1800); i++) { key('KEYCODE_BACK'); await sleep(1200); } };
     // opening: from the touch to the first frame and to the last one, the first two rounds left out
     await go.albums(); await sleep(4000); const tile = (await waitUi((n) => n.some((x) => /Album \d+/.test(label(x)) && x.cy > 600), 10000, 700))?.find((x) => /Album \d+/.test(label(x)) && x.cy > 600); if (!tile) fail('an album');
-    const first = [], still = [];
-    for (let i = 0; i < 9; i++) { sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(tile); await sleep(2200); const t = touched(), f = frames().filter((x) => x > t && x < t + 2000); if (i > 1 && f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); } if (!i && !await onPage()) fail('the album page'); key('KEYCODE_BACK'); await sleep(1600); }
+    const first = [], still = []; let drew = '';
+    for (let i = 0; i < 9; i++) { sh('logcat -b events -c', { quiet: true }); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); tapNode(tile); await sleep(2200); const t = touched(), f = frames().filter((x) => x > t && x < t + 2000); if (i > 1 && f.length) { first.push(Math.round(f[0] - t)); still.push(Math.round(f.at(-1) - t)); drew = f.map((x) => Math.round(x - t)).join(' '); } if (!i && !await onPage()) fail('the album page'); key('KEYCODE_BACK'); await sleep(1600); }
     console.log(`MEASURE opening an album: first answer ${med(first)} ms (${first.join(', ')}), standing still ${med(still)} ms (${still.join(', ')})`); check('the opening was measured', first.length > 3);
+    // (what keeps a page drawing is seen in when its frames come: each half second, a song that plays; all the time, something that moves)
+    console.log(`  the last opening's frames at ${drew} ms; animations ${String(sh('settings get global animator_duration_scale', { quiet: true })).trim()}, playing ${/state=PlaybackState \{state=(PLAYING|3)/.test(String(sh('dumpsys media_session', { quiet: true })))}`);
     if (!await list(/^Late night drive/)) fail('the playlist'); await sleep(2500); pic('phone');
     const janky = [], p90 = [], count = [];
     for (let k = 0; k < 5; k++) { sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); for (const [y1, y2] of [[1600, 700], [1600, 700], [700, 1600], [700, 1600]]) { sh(`input swipe 540 ${y1} 540 ${y2} 400`); await sleep(300); } await sleep(600); const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }), n = (re) => Number(re.exec(g)?.[1] ?? NaN); if (k) { count.push(n(/Total frames rendered: (\d+)/)); janky.push(n(/Janky frames: \d+ \(([\d.]+)%/)); p90.push(n(/90th percentile: (\d+)ms/)); } }

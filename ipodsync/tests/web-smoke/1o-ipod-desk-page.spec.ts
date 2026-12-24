@@ -240,7 +240,7 @@ test.describe.serial('desk look on /ipod', () => {
   test('a mouse drags the tilted touch iPod\'s list as far as the pointer goes (along the iPod)', async ({ page }) => {
     await signIn(page); await page.setViewportSize({ width: 1600, height: 900 });
     await openDesk(page, { model: 'touch5', look: 2 });
-    await page.locator('.ios-grid .ios-app[data-app="music"]').click();
+    await page.locator('.ios-home .ios-app[data-app="music"]').click();
     const list = page.getByTestId('ios-list'); await expect(page.getByTestId('ios-row').first()).toBeVisible();
     const lb = (await list.boundingBox())!, zoom = await page.locator('.ipod-fit').evaluate((e) => parseFloat(getComputedStyle(e).zoom) || 1);
     const x = lb.x + lb.width / 2, y = lb.y + lb.height * 0.8, D = 200;

@@ -22,7 +22,7 @@ let failed = 0, passed = 0;
 const check = (name, ok, info = '') => { ok ? passed++ : failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const songs = (are) => fetch(`${MOCK}/__songs?are=${are}`), said = (n) => (n ?? []).map(label).filter(Boolean).slice(0, 10).join(' | ');
 const LOADING = /^Loading your music/, SLOW = /^Jellyfin is taking a long time to answer/, waits = (n) => n.some((x) => LOADING.test(label(x)) || SLOW.test(label(x)));
-const there = (n) => !waits(n) && n.some((x) => /^(Quick picks|Song \d+|Album \d+.*)$/.test(label(x)));
+const there = (n) => !waits(n) && n.some((x) => /^(Quick picks|Song \d+.*|Album \d+.*)$/.test(label(x)));
 const words = (re, ms) => waitUi((n) => n.some((x) => re.test(label(x))), ms, 700);
 
 for (const are of ['held', 'failing']) {
@@ -44,7 +44,10 @@ for (const are of ['held', 'failing']) {
   }
   await sleep(are === 'held' ? 3000 : 500);
   // nobody touches the phone from here on
-  await songs('there'); const t0 = Date.now(); n = await waitUi(there, 45_000, 700);
-  check(`${are}: the songs come by themselves once it answers`, !!n, n ? `${((Date.now() - t0) / 1000).toFixed(0)} s` : said(await dumpSure())); shot(path.join(SHOTS, `there-${are}.png`));
+  await songs('there'); const t0 = Date.now(); n = await waitUi((x) => x.length > 5 && !waits(x), 45_000, 700); const took = Date.now() - t0;
+  // (a first visit has the welcome and the setup guide above the songs: down past them, one screen at a time)
+  for (let i = 0; n && !there(n) && i < 8; i++) { const [w, h] = /(\d+)x(\d+)/.exec(sh('wm size', { quiet: true })).slice(1).map(Number); sh(`input swipe ${w >> 1} ${Math.round(h * .7)} ${w >> 1} ${Math.round(h * .3)} 500`); await sleep(1500); n = await dumpSure(); }
+  if (n && !there(n)) { failed++; console.log(`FAIL ${are}: a song is on the page  (${said(n)})`); }
+  check(`${are}: the songs come by themselves once it answers`, !!n, n ? `${(took / 1000).toFixed(0)} s` : said(await dumpSure())); shot(path.join(SHOTS, `there-${are}.png`));
 }
 console.log(`first-songs: ${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

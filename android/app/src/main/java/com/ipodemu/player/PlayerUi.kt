@@ -2468,20 +2468,10 @@ private fun likedActions(app: App, nav: PlayerNav, tracks: List<Track>, title: S
     })
 }
 
-/**
- * 0z option C on the phone (owner, 13 Dec; FullPageUi.kt): the cover edge to edge, the name, one facts line (a playlist's four stat tiles are this
- * line now), then Play and the round buttons in one row; what does not fit is in the bar's ⋯. Every action the old header had is still here:
- * Play, Shuffle, Download (a playlist's download options, an album's keep offline), Edit, Share, the DJ, an album's artist, an artist's albums,
- * and the songs' list keeps Select, Fetch all, the missing songs and Recommended songs.
- */
+/** What a page can do: Shuffle, Share and the rest, and what is only in its More. The same upright and beside the songs (there the header had buttons of its own, 24 Dec). */
 @Composable
-private fun DetailFullPage(
-    kind: DetailKind, art: String?, title: String, subtitle: String, info: String, tracks: List<Track>, nav: PlayerNav, snap: PlayerSnap, userId: String?,
-    kindLabel: String, djKey: String?, since: Long, listLook: Boolean, missing: List<Pair<String, String>>, missingBefore: Map<Int, List<Pair<String, String>>>,
-    recs: (@Composable () -> Unit)?, cascade: Cascade, notHere: Int,
-) {
+private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, nav: PlayerNav, userId: String?, djKey: String?): Pair<List<PageAction>, List<SheetItem>> {
     val app = LocalApp.current
-    val cols = rememberCoverColours(art)
     val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
     val listId = userId ?: "folder:$title"
     val keep = app.offline.keepStatus(tracks)   // reads the downloads' revision: the download button follows them
@@ -2522,6 +2512,25 @@ private fun DetailFullPage(
         if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
         if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, radioFrom, title) } else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
+    return actions to more
+}
+
+/**
+ * 0z option C on the phone (owner, 13 Dec; FullPageUi.kt): the cover edge to edge, the name, one facts line (a playlist's four stat tiles are this
+ * line now), then Play and the round buttons in one row; what does not fit is in the bar's ⋯. Every action the old header had is still here:
+ * Play, Shuffle, Download (a playlist's download options, an album's keep offline), Edit, Share, the DJ, an album's artist, an artist's albums,
+ * and the songs' list keeps Select, Fetch all, the missing songs and Recommended songs.
+ */
+@Composable
+private fun DetailFullPage(
+    kind: DetailKind, art: String?, title: String, subtitle: String, info: String, tracks: List<Track>, nav: PlayerNav, snap: PlayerSnap, userId: String?,
+    kindLabel: String, djKey: String?, since: Long, listLook: Boolean, missing: List<Pair<String, String>>, missingBefore: Map<Int, List<Pair<String, String>>>,
+    recs: (@Composable () -> Unit)?, cascade: Cascade, notHere: Int,
+) {
+    val app = LocalApp.current
+    val cols = rememberCoverColours(art)
+    val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
+    val (actions, more) = pageActions(kind, title, tracks, nav, userId, djKey)
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
@@ -2762,7 +2771,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         val cols = rememberCoverColours(art)
         // on its side the cover is small, so Play and Shuffle are on the first screen; the title stays under 50 sp as drawn (DetailFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+        val cap = DetailFit.sideCover(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
         // a tablet's side column has room for more (4a4)
         val big = FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat()) && kind != "Artist" && kind != "Liked songs"
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
@@ -2787,16 +2796,15 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // on a phone on its side the name stands beside the cover, as on the upright page: under it the buttons went half under the playing bar (24 Dec, 4e9)
         if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { picture(); words(Modifier.weight(1f)) }
         else { picture(); words(Modifier) }
-        // (a phone on its side has no room for a row more: Keep offline stands beside them)
-        val keepHere = isKind(kind, "Album") && DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+        // an album and an artist have the upright page's three icons, Shuffle, Share and More (Keep offline, Play next, Radio and the rest are in More)
+        val page = if (isKind(kind, "Album")) DetailKind.ALBUM else if (kind == "Artist") DetailKind.ARTIST else null
+        if (page != null && tracks.isNotEmpty()) { val (actions, more) = pageActions(page, title, tracks, nav, null, djKey)
+            PageIcons(title, kind, art, actions, more, nav, since, Modifier.fillMaxWidth().offset(x = (-13).dp)) }
         // Shuffle and Share as quiet icons under the name (4e9); Shuffle is shuffled, whatever the shuffle switch was
-        if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4).offset(x = (-13).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        else if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4).offset(x = (-13).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             BoxButton(Glyph.SHUFFLE, "Shuffle", { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
             if (SLOT_ROW_KINDS.any { isKind(kind, it) }) BoxButton(Glyph.SHARE, "Share", { shareSongs(app, "playlist", title, tracks) })
-            if (keepHere) KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f))
         }
-        // what is not obvious keeps its words, on its own row (an album's Keep offline)
-        if (tracks.isNotEmpty() && isKind(kind, "Album") && !keepHere) Row(Modifier.fillMaxWidth().entranceRise(since, 5)) { KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f)) }
     } else {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(art, Modifier.size(104.dp).albumHeaderCover(art, nav), corner = 12.dp)
@@ -2884,12 +2892,14 @@ private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistI
 private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, facts: String, tracks: List<Track>, nav: PlayerNav, playlistId: String?, kind: String, djKey: String?, since: Long) {
     val app = LocalApp.current
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+    val cap = DetailFit.sideCover(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
     val isList = kind == "Playlist"
     val listId = playlistId ?: "folder:$title"
     val newLook = Looks.on("playlist")
     // Liked songs beside its songs has the upright page's top (4h7): the name, one line of facts, Shuffle and More without boxes; it had a wide Shuffle and a heart with no words
     val liked = kind == "Liked songs" && newLook
+    // ...and so has a playlist (4e9): it kept a bold name, four boxes with words and four numbers, unlike every other page (24 Dec)
+    val plain = liked || (isList && newLook)
     PlaylistHeroCard(look, art) {
         // NEW LOOK "playlist" (owner, 3 Dec: "…", the web's): the cover (four of its albums' covers when it has four) big
         // in the middle, the name in the bold sans, four numbers, Play across the card and the rest under it. Off: the small cover beside the name
@@ -2901,7 +2911,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             val wide = cardW >= 520.dp
             // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
             val big = isList && FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())   // a tablet (4a4)
-            val side = when { big -> minOf(cardW - FullPage.PLAY_EDGE.dp, 240.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW - FullPage.PLAY_EDGE.dp, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
+            val side = when { big -> minOf(cardW - FullPage.PLAY_EDGE.dp, 240.dp, cap.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW - FullPage.PLAY_EDGE.dp, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
             // Shuffle alone (Favourites) is a whole row across the card under the cover, not a slot in the name's column (owner, 4 Dec)
             val onlyShuffle = !isList && !(playlistId != null && djKey != null && app.player.djAvailable)
@@ -2919,22 +2929,20 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                 }
                 // (on a phone on its side it stays beside the cover, however narrow: under it the buttons went half under the playing bar, 24 Dec)
                 Column(Modifier.widthIn(min = if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) 90.dp else 150.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (liked) { val actions = likedActions(app, nav, tracks, title, djKey)
-                        SerifTitle(title, size = FullPage.heroTitleSp(false, cfg.fontScale, cardW < 255.dp), maxLines = 3)
+                    if (plain) {
+                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, cardW < 340.dp), maxLines = if (liked) 3 else 4)
                         KindFacts(kind, FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }), size = 14f, upper = false, maxLines = 3, mono = false)
-                        // (Shuffle's drawing under the name's first letter)
-                        if (tracks.isNotEmpty()) Row(Modifier.offset(x = -((FullPage.ROUND - 22f) / 2).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            BoxButton(Glyph.SHUFFLE, "Shuffle", actions.first().onClick)
-                            BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", actions.drop(1).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } }, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
-                        }
                     } else {
                     KitTxt(title, KitStyle.BODY, ipod = if (big) (if (title.length > 24) 24f else 32f) else if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
                     KindFacts(kind, "")
                     }
                 }
             }
+            // the page's three icons, under the cover and the name (beside a cover there is no room for three); Shuffle's drawing under the cover's edge
+            if (plain && tracks.isNotEmpty()) { val (actions, more) = pageActions(if (liked) DetailKind.FAVORITES else if (playlistId != null) DetailKind.USER else DetailKind.FOLDER, title, tracks, nav, playlistId, djKey)
+                PageIcons(title, kind, art, actions, more, nav, since, Modifier.offset(x = -((FullPage.ROUND - 22f) / 2).dp)) }
             // the quieter buttons across the whole card, each with its word under it (owner, 6 Dec: "…"); the Download one opens the download options
-            if (tracks.isNotEmpty() && !onlyShuffle && !liked) {
+            if (tracks.isNotEmpty() && !onlyShuffle && !plain) {
                 val toolBg = LocalScheme.current.onBg.copy(alpha = .12f); val toolFg = LocalScheme.current.onBg
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
@@ -2949,9 +2957,9 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     if (playlistId != null && djKey != null && app.player.djAvailable) PlTool("DJ") { PlaylistDjChip(djKey, slot = it, accent = look.accent) }
                 }
             }
-            if (tracks.isNotEmpty() && onlyShuffle && !liked) IconMain(Glyph.SHUFFLE, "Shuffle", LocalScheme.current.onBg.copy(alpha = .12f), LocalScheme.current.onBg,
+            if (tracks.isNotEmpty() && onlyShuffle && !plain) IconMain(Glyph.SHUFFLE, "Shuffle", LocalScheme.current.onBg.copy(alpha = .12f), LocalScheme.current.onBg,
                 { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.fillMaxWidth().heightIn(min = 48.dp))
-            if (liked) { } else if (tracks.isNotEmpty()) {
+            if (plain) { } else if (tracks.isNotEmpty()) {
                 val stats = remember(tracks) {
                     val ms = tracks.sumOf { it.durationMs }; val min = (ms / 60_000).toInt()
                     listOf("Songs" to "${tracks.size}", "Length" to (if (min >= 60) "${min / 60} h ${min % 60}" else "$min min"),
@@ -3015,7 +3023,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             }
         }
         // "Download new songs added" is on the Edit page, with the playlist's other settings
-        if (isList && tracks.isNotEmpty() && playlistId == null) KeepNewSongsSwitch(tracks, listId)
+        if (isList && !plain && tracks.isNotEmpty() && playlistId == null) KeepNewSongsSwitch(tracks, listId)
     }
 }
 

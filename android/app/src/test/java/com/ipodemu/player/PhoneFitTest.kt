@@ -118,6 +118,10 @@ class PhoneFitTest {
             // the bar over the page (72 dp), 16 around and between, the name on one line, the artist, and Play whole
             assertTrue("$w x $h", 72f + 16f + DetailFit.coverCap(w, h) + 16f + 50f + 4f + 22f + 16f + 56f <= h)
         }
+        // a tablet on its side: the bar over the page, the cover, a name of two lines, the artist, the facts, the three icons, and the playing bar with the edge under it
+        for (h in 680..1200 step 20) if (DetailFit.twoPane(1600f, h.toFloat())) assertTrue("1600 x $h", 118f + DetailFit.sideCover(1600f, h.toFloat()) + 16f + 104f + 4f + 22f + 6f + 20f + 16f + 48f + 136f <= h)
+        assertEquals(230f, DetailFit.sideCover(1600f, 720f)); assertEquals(132f, DetailFit.sideCover(960f, 600f)); assertEquals(300f, DetailFit.sideCover(1366f, 1000f))
+        assertTrue(DetailFit.lowSide(960f, 600f)); assertEquals(DetailFit.coverCap(914f, 412f), DetailFit.sideCover(914f, 412f))
         assertEquals(88f, DetailFit.coverCap(568f, 280f))
         assertEquals(300f, DetailFit.coverCap(1280f, 800f))
     }

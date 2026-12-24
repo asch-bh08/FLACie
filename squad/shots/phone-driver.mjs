@@ -93,7 +93,7 @@ const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
   // (what each look saw is said when it is not found: only the last one was, the top of the page again, 24 Dec)
   // (down until the page stands still, its foot: at 320 dp with big text the Library is longer than the eleven swipes it got, 24 Dec)
   const way = []; let up = false, before = '';
-  for (let i = 0; i < (scroll ? 44 : 6); i++) { const u = dump(), l = (u ?? []).filter((x) => label(x)), n = l.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY), hid = l.find((x) => re.test(label(x))); way.push(!l.length ? 'nothing read' : hid && !n ? `there at ${hid.cy}, wanted ${minY}-${maxY}` : label(l[Math.min(l.length - 1, 3)]).slice(0, 18)); if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { const now = l.map((x) => `${label(x)}@${x.cy}`).join('|'); if (i >= 22 || (l.length && now === before)) up = true; before = up ? '' : now; sh(up ? 'input swipe 540 900 540 1400 500' : 'input swipe 540 1600 540 900 400'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
+  for (let i = 0; i < (scroll ? 44 : 6); i++) { const u = dump(), l = (u ?? []).filter((x) => label(x)), n = l.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY), hid = l.find((x) => re.test(label(x))); way.push(!l.length ? 'nothing read' : hid && !n ? `there at ${hid.cy}, wanted ${minY}-${maxY}` : label(l[Math.min(l.length - 1, 3)]).slice(0, 18)); if (n && scroll) { const m = (dump() ?? []).find((x) => re.test(label(x)) && Math.abs(x.cy - n.cy) < 3 && Math.abs(x.cx - n.cx) < 3); if (!m) { way.push('still gliding'); await sleep(500); continue; } } /* (tapped where it was seen, while the page still glided: a neighbour or nothing got the tap, 24 Dec) */ if (n) { tapNode(n); await sleep(2500); return; } if (scroll) { const now = l.map((x) => `${label(x)}@${x.cy}`).join('|'); if (i >= 22 || (l.length && now === before)) up = true; before = up ? '' : now; sh(up ? 'input swipe 540 900 540 1400 500' : 'input swipe 540 1600 540 900 400'); if (i >= 3 && maxY < 1e9) maxY = roomAbove(); } await sleep(1200); }
   console.log('on screen:', (dump() || []).map(label).filter(Boolean).slice(0, 30).join(' | ')); console.log('on the way:', way.join(' > ')); fail(String(re));
 };
 // The first visit's welcome, setup guide and tip never get into a picture (4c0): put away on Home, then back to the top.
@@ -296,7 +296,7 @@ const go = {
     const reset = async () => { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); };
     let title = '';
     const openTile = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y)) && y.cy > 600), 8000, 800); title = n ? label(n.find((y) => re.test(label(y)) && y.cy > 600)) : ''; await tap(re, 600); };
-    const list = (re, name) => async () => { await library(); await tap(re, 300, 1e9, true); title = name; };
+    const list = (re, name) => async () => { await library(); await tap(re, 300, 1e9, true); if (!await waitUi((x) => x.some((y) => /^Back$/.test(label(y))), 8000, 800)) { console.log(`${name} did not open at the first tap: ${(dump() || []).map(label).filter(Boolean).slice(0, 12).join(' | ')}`); pic('not-open'); fail(`the page of ${name}`); } title = name; };
     const PAGES = [['album', async () => { await go.albums(); await openTile(/Album \d+/); }], ['artist', async () => { await go.artists(); await openTile(/Artist \d+/); }],
       ['playlist', list(/^Late night drive/, 'Late night drive')], ['one-album', list(/^One record/, 'One record')], ['two-albums', list(/^Two of a kind/, 'Two of a kind')], ['long-name', list(/^Songs for a very long/, LONG_LIST)]];
     for (const [page, openPage] of PAGES) {
@@ -315,7 +315,7 @@ const go = {
         if (what.endsWith('on its side')) { const p = u.find((x) => /^Play$/.test(label(x)) && x.h > 40 * px); check(`${page}, ${what}: Play is whole on the first screen`, !!p && p.y2 <= h, p ? `to ${p.y2} of ${h}, ${dp(p.w)}x${dp(p.h)} dp` : 'no Play on the screen');
           // ...and so is Shuffle: the page's own buttons went half under the playing bar on a phone on its side (24 Dec)
           const s = small.find((x) => /^Shuffle$/.test(label(x))); check(`${page}, ${what}: Shuffle is whole above the playing bar`, !!s && dp(s.h) >= 40, s ? `${dp(s.w)}x${dp(s.h)} dp at ${dp(s.y1)} of ${dp(h)}` : 'no Shuffle on the screen');
-          if (page === 'album') check(`${page}, ${what}: Share and Keep offline are there too`, small.some((x) => /^Share$/.test(label(x))) && u.some((x) => /offline|on this phone|Keep/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 30).join(' | ').slice(0, 300)); }
+          if (page === 'album') check(`${page}, ${what}: Share and More are there too, whole`, ['Share', 'More'].every((b) => small.some((x) => label(x) === b && dp(x.h) >= 40)), u.map(label).filter(Boolean).slice(0, 30).join(' | ').slice(0, 300)); }
         else {
           const says = `${play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${dp(play.x1)},${dp(play.y1)}` : 'no Play'}, small ${small.map((x) => `${dp(x.w)} at ${dp(x.x1)},${dp(x.y1)}`).join('; ')}`;
           // 4e9: Play is round on the corner of the cover, left of the name, and clear of the first song

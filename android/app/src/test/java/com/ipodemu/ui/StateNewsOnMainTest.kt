@@ -23,6 +23,22 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * (Home's mood covers). A page with a shared cover throws at that ("multithreaded access to SnapshotStateObserver"). On a phone the news always comes on the
  * main thread, so the tests do the same: see ApplyingContinuationInterceptor$SendApplyContinuation.java in this source set.
  */
+/** What a first layout waits for when it does not come: Android's own frame machinery, read from inside (24 Dec, twice on GitHub and never here). */
+object FirstLayout {
+    private fun Any.get(name: String): Any? = generateSequence<Class<*>>(javaClass) { it.superclass }.firstNotNullOfOrNull { c -> runCatching { c.getDeclaredField(name) }.getOrNull() }?.apply { isAccessible = true }?.get(this)
+    fun stuck(): String = runCatching {
+        val c = android.view.Choreographer.getInstance(); val wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)!!
+        val roots = (wm.get("mRoots") as List<*>).filterNotNull().joinToString { r ->
+            val tree = ArrayList<String>(); fun walk(v: android.view.View) { tree += "${v.javaClass.simpleName}${if (v.isLayoutRequested) "*" else ""}${if (v.isAttachedToWindow) "" else "-"} ${v.width}x${v.height}"; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
+            (r.get("mView") as? android.view.View)?.let(::walk)
+            "root traversal=${r.get("mTraversalScheduled")} layout=${r.get("mLayoutRequested")} stopped=${r.get("mStopped")} first=${r.get("mFirst")} choreographer=${if (r.get("mChoreographer") === c) "ours" else "ANOTHER"} [${tree.joinToString(" > ")}]"
+        }
+        val q = android.os.Looper.getMainLooper().queue; var m = q.get("mMessages") as android.os.Message?; val waits = ArrayList<String>()
+        while (m != null && waits.size < 8) { waits += "${m.`when`} ${m.target?.javaClass?.simpleName ?: "BARRIER"} ${m.callback?.javaClass?.name ?: m.what}${if (m.isAsynchronous) " async" else ""}"; m = m.get("next") as android.os.Message? }
+        "now=${android.os.SystemClock.uptimeMillis()} frameScheduled=${c.get("mFrameScheduled")} vsyncPending=${c.get("mDisplayEventReceiver")?.get("mHavePendingVsync")} lastFrame=${c.get("mLastFrameTimeNanos")} | $roots | queue: $waits"
+    }.getOrElse { "could not be read: $it" }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class StateNewsOnMainTest {
@@ -35,7 +51,8 @@ class StateNewsOnMainTest {
         val state = mutableIntStateOf(0); val go = mutableStateOf(false); val elsewhere = ConcurrentLinkedQueue<String>(); var done = 0
         val watch = Snapshot.registerApplyObserver { changed, _ -> if (state in changed && Looper.myLooper() != Looper.getMainLooper()) elsewhere += Thread.currentThread().name }
         try {
-            rule.setContent { if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } }
+            try { rule.setContent { if (go.value) LaunchedEffect(Unit) { repeat(50) { withContext(Dispatchers.Default) { state.intValue++ }; done++ } } } }
+            catch (e: Exception) { throw AssertionError("the first layout never came: ${FirstLayout.stuck()}", e) }
             go.value = true
             rule.waitUntil(20_000) { done == 50 }
         } finally { watch.dispose() }

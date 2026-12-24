@@ -206,12 +206,6 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
         popular = found ?: try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, "", "") } } catch (_: Exception) { emptyList() }
         popular?.let(LiveRadio::remember)
     }
-    // the stations on the dial: yours, the ones you play most, local ones, then the popular ones, and one found further down that plays
-    val places = remember { HashMap<String, Int>() }
-    val dial = remember(SavedStations.list, frequent, local, popular, snap.track?.path) {
-        val l = SavedStations.list + frequent + local.orEmpty().take(12) + popular.orEmpty().take(40) + listOfNotNull(app.player.current?.takeIf(LiveRadio::isLive)?.let(LiveRadio::stationOf))
-        if (l.isEmpty() && popular == null) null else Dial.keepPlaces(l, places)
-    }
     // two big cards to a row, as the web's phone width
     fun androidx.compose.foundation.lazy.LazyListScope.cards(key: String, list: List<LiveRadio.Station>, from: List<LiveRadio.Station>) =
         items(list.distinctBy { it.id }.chunked(2), key = { key + it.first().id }) { pair ->
@@ -262,8 +256,6 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 }
                 return@LazyColumn
             }
-            // the tuner (4i4, 24 Dec): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it
-            item("tune") { RadioTune(dial, own, seeds, snap) }
             // FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first
             if (!own.isNullOrEmpty()) {
                 item("own-h") { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -398,7 +390,7 @@ private var radioAsk: kotlinx.coroutines.Job? = null
 
 /** "Start a radio" plays at once, as on the web (it opened the station's page, 23 Dec, 4d7): the station kept on the phone, else the server's, else one made
  *  from the library, so it also works without a connection. The songs are the library's own; the Radio page offers the rest. A second tap replaces the first. */
-internal fun startRadio(app: com.ipodemu.App, from: String, name: String, playAs: String? = null) {
+internal fun startRadio(app: com.ipodemu.App, from: String, name: String) {
     app.ui.say("Starting a radio from “$name”…")
     radioAsk?.cancel()
     radioAsk = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -412,7 +404,7 @@ internal fun startRadio(app: com.ipodemu.App, from: String, name: String, playAs
             songs(fresh.firstOrNull()).takeIf { it.second.isNotEmpty() } ?: songs(RadioStations.fromLibrary(from, app.library.tracks))
         }
         if (queue.isEmpty()) app.ui.say("No radio for “$name” yet", warn = true)
-        else { app.player.play(queue, 0, context = playAs ?: st!!.name); app.ui.say("Radio from “$name”") }
+        else { app.player.play(queue, 0, context = st!!.name); app.ui.say("Radio from “$name”") }
     }
 }
 

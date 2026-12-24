@@ -118,7 +118,7 @@ internal fun StationTile(st: Stations.Tile, nav: PlayerNav, modifier: Modifier =
 
 /** The stations, asked for now and again while a page shows them (what is on, and who listens, moves on). Null = not answered yet. */
 @Composable
-internal fun rememberStations(everyMs: Long = 20_000): List<Stations.Tile>? {
+internal fun rememberStations(): List<Stations.Tile>? {
     val app = LocalApp.current
     var list by remember { mutableStateOf(lastStations) }
     SeenEffect(Unit) {
@@ -127,7 +127,7 @@ internal fun rememberStations(everyMs: Long = 20_000): List<Stations.Tile>? {
         while (true) {
             val got = try { withContext(Dispatchers.IO) { web.stations() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (got != null) { list = got; lastStations = got } else if (list == null) list = emptyList()
-            delay(if (got == null) minOf(8_000, everyMs) else everyMs)
+            delay(if (got == null) 8_000 else 20_000)
         }
     }
     return list

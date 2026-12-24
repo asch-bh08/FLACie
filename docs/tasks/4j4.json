@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "The real big cover breathes softly with the music",
-   "web": null,
+   "web": "4d6-viz-cover.spec: the big cover swells 0.6 to 2.6 percent with a beat and rests between",
    "phone": null
   },
   {
    "name": "No cover in, behind or above any graph, at any size; the graphs take that room",
-   "web": null,
+   "web": "4d6-viz-cover.spec: no picture in any graph, one canvas that fills its room, for three graphs at three sizes; the picture layer behind the graphs is gone from the code",
    "phone": null
   },
   {
    "name": "The switch turns the breathing on or off, on by default",
-   "web": null,
+   "web": "same spec: on by default, off rests, kept after a reload",
    "phone": null
   },
   {

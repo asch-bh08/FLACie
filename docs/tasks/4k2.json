@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Play is the normal round button in the middle of the last square; heart and two covers stay",
-   "web": null,
+   "web": "4e0-liked-cover.spec passes: the page button for Play stands in the middle of the last square, heart and two covers stay",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "4e0-liked-cover.spec at 390, 320, 820, 1440 and 2560 wide",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "before and after on the Hub, phone and wide window, looked at",
    "phone": null
   }
  ]

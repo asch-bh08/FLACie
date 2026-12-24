@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4h5** (owner, 24 Dec ~01:25): So: Home, wide windows: the right column starts lower, and the room above it at the top right gets a welcome with something useful (greeting, listening numbers or the weather); the same where the phone app's Home is wide (follows 4f0)
 - [ ] **4h4** (owner, 24 Dec ~01:25): So: Retro, web and phone: every iPod drawn as close to the real one as can be (body, wheel, screen, menus), and the other players and scenes (hi-fi, portable CD player, desk, car and the rest) made realistic (follows 3t9)
 - [ ] **4h3** (owner, 24 Dec ~01:09): So: A Progress room in the Hub: measured numbers before and after per version (speed, memory, start, scrolling, tests), what improved and what got worse
 - [ ] **4h2** (owner, 24 Dec ~01:09): So: A room in the Hub with every task and how far it is in percent, the whole and per part, counted from its checklist

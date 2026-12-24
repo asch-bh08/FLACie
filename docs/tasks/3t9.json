@@ -38,7 +38,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "retro-speed.mjs, old and new build taking turns, 7 rounds: opens in 168 ms (was 147, each ranging from about 100 to 390 on this busy PC); a step of the wheel 1.01 ms of work (was 1.35)",
-   "phone": null
+   "phone": "walk 51536237134: a step of the wheel 15.3 ms of work on GitHub's emulator, an iPod there 2.3 to 4.2 s after the tap; the pages are the web's, where a step got lighter"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

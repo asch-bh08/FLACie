@@ -136,7 +136,7 @@ const dad = { Id: 'u2', Name: 'Dad', Policy: { IsAdministrator: false } };
 const jfLists = new Map();
 const listDeletes = [];
 const isDad = (req) => /Token="mock-token-dad"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token-dad';
-let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
+let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} }, dadPrefs = { ...prefs, CustomPrefs: {} };   // (Dad's account is his own)
 
 // ---- stats ----
 const newStats = () => ({ total: 0, byKind: {}, inFlight: 0, peakInFlight: 0, peakPerSecond: 0, throttled: 0, failed: 0, since: Date.now(), imageVariants: {}, imageUrls: 0, imageRepeats: 0, notModified: 0,
@@ -202,7 +202,9 @@ const jamPause = (g) => { g.pos = jamAt(g); g.on = false; jamCommand(g, 'Pause',
 const jamJoined = (g, token) => jamTell(token, { GroupId: g.id, Type: 'GroupJoined', Data: { GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' } });
 
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
-let listsDown = false;
+// as Jellyfin: one's own, those open to everyone and those shared with you by name; of any other you are told nothing
+const seesList = (l, req) => { const me = isDad(req) ? 'u2' : 'u1'; return (l.Owner ?? 'u1') === me || !!l.IsPublic || (l.Users ?? []).some((x) => x.UserId === me); };
+let listsDown = false, listsRefused = false;
 const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const authed = (req, u) => isDad(req) || /Token="mock-token"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token' || u.searchParams.get('ApiKey') === 'mock-token' || u.searchParams.get('api_key') === 'mock-token';
@@ -216,6 +218,9 @@ http.createServer(async (req, res) => {
     avgLatencyMs: stats.latencyN ? Math.round(stats.latencyMsSum / stats.latencyN) : 0 });
   // ?down=1: the account and its playlists cannot be saved, as with a server that is away; down=0 it is back (2d1)
   if (p === '/__playlists' && q.has('down')) listsDown = q.get('down') === '1';
+  // ?refuse=1: Jellyfin answers and says no to every change of a playlist (403)
+  if (p === '/__playlists' && q.has('refuse')) listsRefused = q.get('refuse') === '1';
+  if (listsRefused && m === 'POST' && p.startsWith('/Playlists')) { await readBody(req); return json(res, 403, {}); }
   if (listsDown && m !== 'GET' && /^\/(Playlists|DisplayPreferences)/.test(p)) { await readBody(req); return json(res, 503, {}); }
   if (p === '/__playlists') return json(res, 200, [...jfLists.values()]);
   // ?drop=tester&hold=ms: that person's line breaks, and a new one is refused for so long (3h2)
@@ -345,6 +350,7 @@ http.createServer(async (req, res) => {
     const sh = (l.Users ?? []).find((x) => x.UserId === um[2]); return sh ? json(res, 200, sh) : json(res, 404, {});
   } }
   { const pm = /^\/Playlists\/([^/]+)(\/Items)?$/.exec(p); if (pm && jfLists.has(pm[1])) {
+    if (!seesList(jfLists.get(pm[1]), req)) return json(res, 404, {});
     const l = jfLists.get(pm[1]);
     if (!pm[2] && m === 'GET') return json(res, 200, { OpenAccess: !!l.IsPublic, Shares: l.Users ?? [], ItemIds: l.Ids });
     if (m !== 'GET') l.writes = (l.writes ?? 0) + 1;
@@ -352,8 +358,9 @@ http.createServer(async (req, res) => {
     if (pm[2] && m === 'GET') return json(res, 200, { Items: l.Ids.map((x) => ({ Id: x, Type: 'Audio', PlaylistItemId: 'e' + x })), TotalRecordCount: l.Ids.length });
     if (pm[2]) { await readBody(req); return json(res, 204); }
   } }
+  if (p.startsWith('/DisplayPreferences/') && isDad(req)) { if (m === 'POST') { dadPrefs = JSON.parse((await readBody(req)) || '{}'); return json(res, 204); } return json(res, 200, dadPrefs); }
   if (p.startsWith('/DisplayPreferences/')) { if (m === 'POST') { prefs = JSON.parse((await readBody(req)) || '{}'); return json(res, 204); } return json(res, 200, prefs); }
-  if (p === '/Users/u1/Items') {
+  if (p === '/Users/u1/Items' || (p === '/Users/u2/Items' && isDad(req))) {
     if (q.get('Filters') === 'IsPlayed' && PLAYED > 0) {
       // the first n songs, played a few times each, three days ago (older than the six hours Quick picks keep a just-played song out)
       const when = new Date(Date.now() - 3 * 86_400_000).toISOString();
@@ -362,7 +369,7 @@ http.createServer(async (req, res) => {
     }
     if (q.get('Filters') === 'IsPlayed' || q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
     // the account's playlists in Jellyfin: the ones the phone made here (else a sync takes them for deleted on the server and drops them)
-    if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: [...jfLists.values()].map((l) => ({ Id: l.Id, Name: l.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: jfLists.size });
+    if (q.get('IncludeItemTypes') === 'Playlist') { const l0 = [...jfLists.values()].filter((l) => seesList(l, req)); return json(res, 200, { Items: l0.map((l) => ({ Id: l.Id, Name: l.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: l0.length }); }
     if (q.get('IncludeItemTypes') !== 'Audio') return json(res, 200, { Items: [], TotalRecordCount: 0 });
     while (songsAre === 'held' && !req.destroyed) await sleep(150);
     if (songsAre === 'failing') return json(res, 503, {});

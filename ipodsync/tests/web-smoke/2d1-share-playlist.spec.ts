@@ -117,6 +117,11 @@ test('shared on the web alone: the other person has it at once, and taken back i
   // back again: it goes by itself and the words go too, with nothing pressed (it tries again about once a minute)
   await expect(sheet.getByTestId('share-late')).toHaveCount(0, { timeout: 100_000 }); await expect(theirs).toBeVisible({ timeout: 10_000 });
   await sheet.getByRole('button', { name: /Shared with guest/ }).click(); await expect(anywhere).toHaveCount(0, { timeout: 15_000 });
+  // Jellyfin says no (25 Dec, 1y5): said as it is, not as a server that is away; the next change it takes ends it
+  try { await request.get(`${MOCK}/__lists?refuse=1`); await sheet.getByRole('button', { name: 'Share with guest' }).click(); await expect(sheet.getByTestId('share-refused')).toBeVisible({ timeout: 15_000 }); await expect(sheet.getByTestId('share-late')).toHaveCount(0);
+    await s.setViewportSize({ width: 320, height: 568 }); await s.waitForTimeout(400); expect(await sheet.evaluate((e) => e.scrollWidth > e.clientWidth + 1)).toBe(false); await s.screenshot({ path: 'test-results/share-refused-320.png' }); await s.setViewportSize({ width: 1280, height: 800 });
+  } finally { await request.get(`${MOCK}/__lists?refuse=0`); }
+  await sheet.getByRole('button', { name: /Shared with guest/ }).click(); await expect(sheet.getByTestId('share-refused')).toHaveCount(0, { timeout: 15_000 }); await expect(anywhere).toHaveCount(0);
   const at = await lists(); const l = at.lists.find((x) => x.Name === name)!; expect(l.OpenAccess).toBe(false); expect(l.Shares).toEqual([]);
   // nobody wrote a playlist that is not their own
   expect(at.writes.filter(([who, , what]) => at.lists.some((x) => x.Name === what && x.owner !== who))).toEqual([]);

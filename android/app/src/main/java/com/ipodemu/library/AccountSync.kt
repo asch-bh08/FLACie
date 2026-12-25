@@ -49,6 +49,8 @@ class AccountSync(private val app: App) {
     /** This Jellyfin cannot share a playlist (from before 10.9). */
     var cannotShare by mutableStateOf(false); private set
     @Volatile private var listsLeft = false
+    /** Playlists whose sharing Jellyfin turned down (by their id here): the Share sheet says so. */
+    var turnedDown by mutableStateOf<Set<String>>(emptySet()); private set
     private var qcJob: Job? = null
     /** The newest profile copy pulled; whatever other apps keep in it (FLACie Web's play history) is written back untouched. */
     @Volatile private var lastRemote: JSONObject? = null
@@ -498,6 +500,9 @@ class AccountSync(private val app: App) {
     }
 
 
+    /** How many of its songs Jellyfin does not have, so the people it is shared with do not get them; 0 while the songs are not read yet. */
+    fun notOnJellyfin(pl: UserPlaylist): Int = if (app.library.jellyfinTracks.isEmpty()) 0 else pl.paths.toList().count { jellyfinIdFor(it) == null }
+
     /** The account user's own playlists on the server (made in Jellyfin or mirrored from here), as playable paths. */
     private suspend fun pullJellyfinPlaylists() {
         val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId
@@ -539,6 +544,22 @@ class AccountSync(private val app: App) {
     /** The people a playlist is shared with, as Jellyfin takes them: they can play it. One who was allowed to change it in Jellyfin ([editors]) still is, as on the web. */
     private fun shares(pl: UserPlaylist, editors: Set<String> = emptySet()) = JSONArray().also { a -> pl.with.forEach { a.put(JSONObject().put("UserId", it).put("CanEdit", PlaylistMerge.plainId(it) in editors)) } }
 
+    /** The Jellyfin playlist FLACie Web has just made for this one, asked for right before making it here; null when there is none. */
+    private suspend fun copyThere(name: String, ids: List<String>): String? {
+        val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId; val ud = app.userData
+        val (c, t) = http("GET", "$base/Users/$uid/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName", token, null)
+        if (c !in 200..299) throw IOException("HTTP $c")   // (not known: tried again, never made twice)
+        val taken = (synchronized(ud) { ud.playlists.mapNotNull { it.jfId } } + synchronized(ud.deletedPlaylistJf) { ud.deletedPlaylistJf.toList() }).map { PlaylistMerge.plainId(it) }.toSet()
+        val all = JSONObject(t).optJSONArray("Items") ?: return null
+        for (i in 0 until all.length()) {
+            val o = all.getJSONObject(i); val id = o.optString("Id")
+            if (o.optString("Name") != name || id.isEmpty() || PlaylistMerge.plainId(id) in taken) continue
+            val (pc, pt) = http("GET", "$base/Playlists/$id", token, null); val (uc, ut) = http("GET", "$base/Playlists/$id/Users/$uid", token, null)
+            if (PlaylistMerge.isCopyOf(ids, pc, pt, uc, ut, uid)) return id
+        }
+        return null
+    }
+
     private suspend fun mirrorPlaylists() {
         val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId
         // the stored ids point at playlists on the account's server; a different Jellyfin can't be mirrored to
@@ -553,14 +574,16 @@ class AccountSync(private val app: App) {
             ud.touchedExternally()
         }
         val snapshot = synchronized(ud) { ud.playlists.map { Triple(it, it.name, it.paths.toList()) } }
-        var mirrored = 0; var old = false
+        var mirrored = 0; var old = false; val no = HashSet<String>()
         for ((pl, name, paths) in snapshot) {
             // someone else's playlist: its songs, name and sharing are theirs to change (Jellyfin refuses most of it anyway)
             if (pl.theirs) continue
             // a song the playlist lists twice is in the Jellyfin copy twice: an imported playlist is exactly its source (owner, 7 Nov)
             val ids = paths.mapNotNull { jellyfinIdFor(it) }
             try {
-                var jf = pl.jfId
+                // (an empty one, or one with none of its songs on Jellyfin, is made too once somebody is to see it, as on the web; not before the songs are read)
+                val known = paths.isEmpty() || app.library.jellyfinTracks.isNotEmpty(); val makes = PlaylistMerge.makesCopy(ids.size, known, pl.pub, pl.with.size)
+                var jf = pl.jfId ?: if (makes) copyThere(name, ids) else null
                 if (jf != null) {
                     val (c, t) = http("GET", "$base/Playlists/$jf/Items?userId=$uid", token, null)
                     answered(c)
@@ -579,23 +602,21 @@ class AccountSync(private val app: App) {
                         val (ec, et) = if (pl.with.isEmpty()) 404 to "" else http("GET", "$base/Playlists/$jf", token, null)
                         answered(ec); if (ec >= 500 || ec == 429 || ec <= 0) continue
                         val (sc, _) = http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", pl.pub).put("Users", shares(pl, PlaylistMerge.editorsOf(ec, et))).toString())
-                        answered(sc); if (sc == 404 || sc == 405) old = true
+                        answered(sc); if (sc == 404 || sc == 405) old = true; if (sc == 403) no += pl.id
                     }
                 }
-                // (an empty one, or one with none of its songs on Jellyfin, is made too once somebody is to see it, as on the web; not before the songs are read)
-                val known = paths.isEmpty() || app.library.jellyfinTracks.isNotEmpty()
                 if (jf == null && ids.isEmpty() && (pl.pub || pl.with.isNotEmpty()) && !known) left = true
-                if (jf == null && PlaylistMerge.makesCopy(ids.size, known, pl.pub, pl.with.size)) {
+                if (jf == null && makes) {
                     val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio").put("IsPublic", pl.pub).put("Users", shares(pl))
                     val (c, t) = http("POST", "$base/Playlists", token, body.toString())
-                    answered(c)
+                    answered(c); if (c == 403) no += pl.id
                     if (c in 200..299) jf = JSONObject(t).optString("Id").ifBlank { null }
                 }
                 if (jf != pl.jfId) { pl.jfId = jf; ud.touchedExternally() }
                 if (jf != null) mirrored++
             } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; left = true /* offline: the profile copy still carries it; tried again */ }
         }
-        listsLeft = left; cannotShare = old
+        listsLeft = left; cannotShare = old; turnedDown = no
         lastMirrored = mirrored
         try { moveDjSwitches() } catch (_: Exception) { /* FLACie Web unreachable: tried again on the next sync */ }
     }

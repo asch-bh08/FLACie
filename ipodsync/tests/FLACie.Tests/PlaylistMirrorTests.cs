@@ -18,7 +18,7 @@ public class PlaylistMirrorTests
     sealed class Server : HttpMessageHandler
     {
         public readonly List<List> Lists = []; public readonly ConcurrentDictionary<string, string> Profiles = new(); public readonly List<string> Writes = [];
-        public bool Down, Shut; int next;
+        public bool Down, Shut, Refuse; public Action? Listed; int next;
         static HttpResponseMessage Say(HttpStatusCode c, string json = "") => new(c) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         public List Add(string owner, string name, bool open = false, string[]? shares = null, params string[] ids) { var l = new List { Id = "pl" + ++next, Name = name, Owner = owner, Open = open, Shares = [.. shares ?? []], Ids = [.. ids] }; Lists.Add(l); return l; }
 
@@ -36,8 +36,12 @@ public class PlaylistMirrorTests
                 }
                 bool Sees(List l) => l.Owner == who || l.Open || l.Shares.Contains(who);
                 if (Down && path.Contains("/Playlists")) return Say(HttpStatusCode.BadRequest);
+                if (Refuse && path.Contains("/Playlists") && r.Method == HttpMethod.Post) return Say(HttpStatusCode.Forbidden);
                 if (path.EndsWith("/Items") && q.Contains("IncludeItemTypes=Playlist"))
-                    return Say(HttpStatusCode.OK, new JsonObject { ["Items"] = new JsonArray(Lists.Where(Sees).Select(l => (JsonNode)new JsonObject { ["Id"] = l.Id, ["Name"] = l.Name, ["MediaType"] = "Audio" }).ToArray()) }.ToJsonString());
+                {
+                    var now = Say(HttpStatusCode.OK, new JsonObject { ["Items"] = new JsonArray(Lists.Where(Sees).Select(l => (JsonNode)new JsonObject { ["Id"] = l.Id, ["Name"] = l.Name, ["MediaType"] = "Audio" }).ToArray()) }.ToJsonString());
+                    var then = Listed; Listed = null; then?.Invoke(); return now;
+                }
                 if (path.EndsWith("/Items") && q.Contains("IncludeItemTypes=Audio"))
                 {
                     var songs = q.Contains("StartIndex=0") || !q.Contains("StartIndex") ? Enumerable.Range(1, 5).Select(i => (JsonNode)new JsonObject { ["Id"] = $"{i:d32}", ["Name"] = "Song " + i, ["AlbumArtist"] = "Artist", ["Album"] = "Album", ["MediaType"] = "Audio", ["RunTimeTicks"] = 2_000_000_000L }).ToArray() : [];
@@ -136,6 +140,29 @@ public class PlaylistMirrorTests
         Assert.Single(at.Lists); Assert.Equal(at.Lists[0].Id, dad.Playlists.Single().JellyfinId);
     }
 
+    /// <summary>At the first sign-in the phone makes its copy just after the web has read Jellyfin's playlists: there were two of the same name, and the one that was shared was not the one the phone kept.</summary>
+    [Fact]
+    public async Task A_copy_the_phone_makes_while_the_web_looks_is_taken_up_too()
+    {
+        var at = new Server(); at.Profiles["dad"] = Account(Kept("trip", "Trip", null, false, 1, 2));
+        at.Listed = () => at.Add("dad", "Trip", false, null, $"{1:d32}", $"{2:d32}");
+        var (dad, _) = await In(at, "dad");
+        Assert.Single(at.Lists); Assert.Equal(at.Lists[0].Id, dad.Playlists.Single().JellyfinId);
+    }
+
+    /// <summary>A refusal is not a server that is away: it is said as it is, not asked again every minute, and goes once Jellyfin takes the next change (25 Dec, 1y5).</summary>
+    [Fact]
+    public async Task What_Jellyfin_refuses_is_said_and_not_asked_again_by_itself()
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad");
+        var p = dad.CreatePlaylist("Refused"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); Assert.True(await dad.SaveSharedAsync(dj, p.Id));
+        at.Refuse = true; dad.SharePlaylist(p.Id, "sam", true); Assert.False(await dad.SaveSharedAsync(dj, p.Id));
+        Assert.True(dad.TurnedDown(p.Id)); Assert.False(dad.StillToGo(p.Id)); Assert.False(dad.ListsBehind);
+        at.Refuse = false; dad.SetPlaylistPublic(p.Id, true); Assert.True(await dad.SaveSharedAsync(dj, p.Id)); Assert.False(dad.TurnedDown(p.Id)); Assert.Equal(["sam"], at.Lists.Single().Shares);
+        // a new one that is refused says so too
+        at.Refuse = true; var q = dad.CreatePlaylist("New"); dad.SetPlaylistPublic(q.Id, true); Assert.False(await dad.SaveSharedAsync(dj, q.Id)); Assert.True(dad.TurnedDown(q.Id));
+    }
+
     [Fact]
     public async Task One_made_in_Jellyfin_shows_here_stays_private_and_follows_Jellyfin()
     {
@@ -207,6 +234,15 @@ public class PlaylistMirrorTests
             await In(at, "dad"); Assert.Equal(1, told);
         }
         finally { UserSession.ListsShared = null; }
+    }
+
+    /// <summary>A song only on the owner's own files does not reach the others: the Share sheet counts it (25 Dec, 1y5).</summary>
+    [Fact]
+    public async Task Songs_the_others_do_not_get_are_counted()
+    {
+        var at = new Server(); var l = Kept("p1", "Mixed", null, false, 1, 2);
+        ((JsonArray)l["tracks"]!).Add(new JsonObject { ["p"] = "/music/own.flac", ["t"] = "Only here", ["a"] = "Nobody" }); at.Profiles["dad"] = Account(l);
+        var (dad, _) = await In(at, "dad"); Assert.Equal(1, dad.NotOnJellyfin(dad.Playlists.Single(p => p.Id == "p1")));
     }
 
     [Fact]

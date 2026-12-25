@@ -27,21 +27,26 @@
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "as 2d1 part 10: open with its people within 1 s, checked by the spec",
    "phone": null
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "as 2d1 part 11 (Spotify: a link only; here a name, at once, and back per person)",
+   "phone": "as 2d1 part 11 (Spotify: a link only; here a name, at once, and back per person)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "as 2d1 part 12: says when nobody sees it yet and sends it by itself",
    "phone": null
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "as 2d1 part 13: one round for both, 25 Dec",
+   "phone": null
+  },
+  {
+   "name": "What the sheet leaves out: songs that are not on Jellyfin (the other gets a shorter list), a refusal by Jellyfin, who shared a list with you",
    "web": null,
    "phone": null
   }

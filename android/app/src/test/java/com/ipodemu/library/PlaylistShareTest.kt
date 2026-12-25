@@ -72,4 +72,21 @@ class PlaylistShareTest {
         PlaylistMerge.fromJellyfin(lists, server, 1000L, emptySet(), emptySet(), HashMap()); assertEquals("New name", lists[0].name); assertEquals(0, lists[0].paths.size)
         PlaylistMerge.fromJellyfin(lists, server, 3000L, emptySet(), emptySet(), HashMap()); assertEquals("Old name", lists[0].name)
     }
+
+    /** FLACie Web made the copy a moment ago: taken up, not made a second time. Not one of somebody else, nor another playlist of the same name. */
+    @Test fun aCopyTheWebMadeIsTakenUp() {
+        val own = """{"CanEdit":true}"""; fun list(vararg ids: String, shares: String = "") = """{"OpenAccess":false,"Shares":[$shares],"ItemIds":[${ids.joinToString(",") { "\"$it\"" }}]}"""
+        assertEquals(true, PlaylistMerge.isCopyOf(listOf("a1", "b2"), 200, list("A1", "b2"), 200, own, "me"))
+        assertEquals(true, PlaylistMerge.isCopyOf(listOf("a1"), 200, list(), 200, own, "me"))
+        assertEquals(false, PlaylistMerge.isCopyOf(listOf("a1"), 200, list("a1", "c3"), 200, own, "me"))
+        assertEquals(false, PlaylistMerge.isCopyOf(listOf("a1"), 200, list("a1", shares = """{"UserId":"me","CanEdit":true}"""), 200, own, "me"))
+        assertEquals(false, PlaylistMerge.isCopyOf(listOf("a1"), 200, list("a1"), 404, "", "me"))
+        assertEquals(false, PlaylistMerge.isCopyOf(listOf("a1"), 404, "", 404, "", "me"))
+    }
+
+    @Test fun songsTheOthersDoNotGetAreSaid() {
+        assertEquals(null, PlaylistMerge.missingWords(0, 5))
+        assertEquals("1 song is not on Jellyfin, so other people don't get it.", PlaylistMerge.missingWords(1, 5))
+        assertEquals("These songs are not on Jellyfin, so other people don't get them.", PlaylistMerge.missingWords(5, 5))
+    }
 }

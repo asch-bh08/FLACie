@@ -84,6 +84,10 @@ object PlaylistMerge {
         return o.optBoolean("OpenAccess", false) to List(shares?.length() ?: 0) { shares!!.optJSONObject(it)?.optString("UserId").orEmpty() }.filter { it.isNotEmpty() }
     }
 
+    /** What the Share sheet says when [away] of [all] songs are not on Jellyfin; null when they all are. The same words as the web's. */
+    fun missingWords(away: Int, all: Int): String? = if (away <= 0) null else
+        (if (away == 1) "1 song is" else if (away == all) "These songs are" else "$away songs are") + " not on Jellyfin, so other people don't get " + (if (away == 1) "it" else "them") + "."
+
     fun plainId(id: String) = id.replace("-", "").lowercase()
 
     /** Who was allowed to change a playlist in Jellyfin itself (GET /Playlists/{id}): sharing it from here must not take that away. */
@@ -91,6 +95,17 @@ object PlaylistMerge {
         if (playlistCode !in 200..299) return emptySet()
         val shares = try { org.json.JSONObject(playlistJson).optJSONArray("Shares") } catch (_: Exception) { null } ?: return emptySet()
         return (0 until shares.length()).mapNotNull { shares.optJSONObject(it) }.filter { it.optBoolean("CanEdit", false) }.map { plainId(it.optString("UserId")) }.toSet()
+    }
+
+    /**
+     * May a Jellyfin playlist of the same name be taken as this playlist's copy (FLACie Web made it a moment ago)? Only the account's own, and only when its songs are all in this
+     * one: another playlist that happens to have the name keeps its own. The web's rule; without it a first sign-in made two of each (2d1, 25 Dec).
+     */
+    fun isCopyOf(ids: Collection<String>, playlistCode: Int, playlistJson: String, userCode: Int, userJson: String, me: String): Boolean {
+        if (playlistCode !in 200..299 || !ownedByMe(playlistCode, playlistJson, userCode, userJson, me)) return false
+        val there = try { org.json.JSONObject(playlistJson).optJSONArray("ItemIds") } catch (_: Exception) { null } ?: return false
+        val want = ids.map { plainId(it) }.toSet()
+        return (0 until there.length()).all { plainId(there.optString(it)) in want }
     }
 
     /** Whether a playlist without a Jellyfin copy gets one now: with songs always; without, once somebody else is to see it and the songs are known ([known]). */

@@ -256,6 +256,8 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
     var problem by remember { mutableStateOf<String?>(null) }
     var pub by remember { mutableStateOf(p.pub) }
     val with = remember { mutableStateListOf<String>().also { it.addAll(p.with) } }
+    var away by remember { mutableStateOf(0) }
+    LaunchedEffect(p.id, p.paths.size) { away = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.account.notOnJellyfin(p) } }
     LaunchedEffect(Unit) { app.account.otherUsers { users, err -> people = users; problem = err } }
     val pop = rememberPopMove(onClose); val u = pop.u
     @Suppress("NAME_SHADOWING") val onClose = pop.close
@@ -281,7 +283,9 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                 }
                 // what is not true yet is said, as on the web, and goes away by itself once the server has it
                 if (app.account.cannotShare) KitTxt("This Jellyfin is too old to share playlists: it needs version 10.9 or newer.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
+                else if (p.id in app.account.turnedDown) KitTxt("Jellyfin turned this change down, so nobody sees it.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
                 else if (app.account.notSent) KitTxt("Jellyfin isn't answering, so nobody sees this change yet. FLACie keeps trying.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
+                com.ipodemu.library.PlaylistMerge.missingWords(if (pub || with.isNotEmpty()) away else 0, p.paths.size)?.let { KitTxt(it, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp)) }
                 KitTxt("Or share it with people, one by one:", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 val list = people
                 when {

@@ -172,7 +172,7 @@ let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
 // one owner, whom it never names, open or not, shared by name; nobody else may change one. GET /__lists says what is there and who wrote it.
 const pair = { u5: { Id: 'u5', Name: 'sharer', Policy: { IsAdministrator: false } }, u6: { Id: 'u6', Name: 'guest', Policy: { IsAdministrator: false } } };
 const pairPrefs = { u5: { CustomPrefs: {} }, u6: { CustomPrefs: {} } };
-let pairLists = [], pairWrites = [], pairN = 0, pairDown = false;
+let pairLists = [], pairWrites = [], pairN = 0, pairDown = false, pairRefused = false;
 async function pairAsks(who, p, q, m, req, res) {
   const sees = (l) => l.owner === who || l.OpenAccess || l.Shares.some((s) => s.UserId === who);
   if (p === '/Users/Me') return json(res, 200, pair[who]);
@@ -180,6 +180,7 @@ async function pairAsks(who, p, q, m, req, res) {
   if (p === '/Users/u1/Items' && q.get('IncludeItemTypes') === 'Playlist') { const l = pairLists.filter(sees); return json(res, 200, { Items: l.map((x) => ({ Id: x.Id, Name: x.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: l.length }); }
   const [, a, id, sub] = p.split('/');
   if (a === 'Playlists' && pairDown) return json(res, 400, { error: 'away' });
+  if (a === 'Playlists' && pairRefused && m === 'POST') { await readBody(req); return json(res, 403, {}); }
   if (a === 'Playlists' && !id && m === 'POST') {
     const b = JSON.parse(await readBody(req)); const l = { Id: `pair${++pairN}`, owner: who, Name: b.Name, OpenAccess: b.IsPublic ?? true, Shares: b.Users ?? [], ItemIds: b.Ids ?? [] };
     pairLists.push(l); pairWrites.push([who, 'makes', b.Name]); return json(res, 200, { Id: l.Id });
@@ -263,7 +264,7 @@ http
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });
     // GET /__lists: the sharer's and guest's playlists and every write to them; ?down=1 no playlist can be read or written, down=0 again
-    if (p === '/__lists') { if (q.has('down')) pairDown = q.get('down') === '1'; return json(res, 200, { lists: pairLists, writes: pairWrites }); }
+    if (p === '/__lists') { if (q.has('down')) pairDown = q.get('down') === '1'; if (q.has('refuse')) pairRefused = q.get('refuse') === '1'; return json(res, 200, { lists: pairLists, writes: pairWrites }); }
     // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes them all away.
     // ?public=1&name=..&ids=s4,s5 adds one u9 made public for everyone, shared with nobody by name (3d2: listed with the tester's own); &times=100 has those songs a hundred times over (3y8)
     if (p === '/__theirs') {

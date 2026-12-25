@@ -21,7 +21,11 @@ public sealed partial class UserSession
     /// <summary>The account itself could not be saved: saved again with the next try, or the phone would not know the Jellyfin copy and make a second one.</summary>
     bool unsaved;
     /// <summary>This playlist is not on Jellyfin as it is here, and a try to bring it there failed (the Share sheet says so until it is).</summary>
-    public bool StillToGo(string id) => ListsBehind && (unsaved || (ListNow(id) is { } p && !Done(p)));
+    public bool StillToGo(string id) => ListsBehind && (unsaved || (ListNow(id) is { } p && !Done(p) && !Refused(p)));
+    /// <summary>Jellyfin refused this playlist as it is here (403): nobody sees the change, and asking again by itself would not help. Tried again once it is changed, or with the next full look.</summary>
+    public bool TurnedDown(string id) => ListNow(id) is { } p && Refused(p);
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> refused = new();
+    bool Refused(Playlist p) => refused.TryGetValue(p.Id, out var was) && was == Stamp(p);
     /// <summary>This Jellyfin cannot share a playlist at all (from before 10.9).</summary>
     public bool CannotShare => cannotShare;
 
@@ -73,6 +77,8 @@ public sealed partial class UserSession
         var ids = p.Entries.Select(e => lib.Resolve(e.Path, e.Title, e.Artist)).Select(t => t is null ? null : t.JellyfinId is { Length: > 0 } id ? id : CopyOnJellyfin(lib, t)).OfType<string>().ToList();
         return ids.Count == 0 ? null : ids;   // (none of its songs is on Jellyfin: nothing to say about its songs there)
     }
+    /// <summary>How many of its songs Jellyfin does not have, so the people it is shared with do not get them (the Share sheet says so); 0 while that is not known.</summary>
+    public int NotOnJellyfin(Playlist p) => Jellyfin is null || !SongsKnown ? 0 : p.Entries.Count - (SongIds(p)?.Count ?? 0);
     /// <summary>The library has been read to its end: in the first load the songs come in pages, and a playlist would be written with only those so far.</summary>
     bool SongsKnown => LoadedAt != default && Library.All.Any(t => t.Source == TrackSource.Jellyfin);
     (Library Of, Dictionary<string, string> Ids)? copies;
@@ -106,13 +112,13 @@ public sealed partial class UserSession
         await syncing.WaitAsync(ct);
         try { if (await CarryAsync(jf, null, ct, looked ? null : id) || unsaved) await PushAsync(jf, ct); }
         finally { syncing.Release(); }
-        return Jellyfin is null || ListNow(id) is not { } p || (Done(p) && !unsaved);
+        return Jellyfin is null || ListNow(id) is not { } p || (Done(p) && !unsaved && !Refused(p));
     }
 
     /// <summary>Carries what changed in a moment, in the background; many changes together go once.</summary>
     void CarrySoon(JellyfinClient jf)
     {
-        if (Jellyfin is null || !looked || cannotShare || (Pending().Count == 0 && OwnLists().All(Done)) || Interlocked.Exchange(ref carrySoon, 1) == 1) return;
+        if (Jellyfin is null || !looked || cannotShare || (Pending().Count == 0 && OwnLists().All(p => Done(p) || Refused(p))) || Interlocked.Exchange(ref carrySoon, 1) == 1) return;
         _ = Task.Run(async () =>
         {
             try { await Task.Delay(CarryAfterMs); Volatile.Write(ref carrySoon, 0); await CarryListsAsync(jf); }
@@ -141,12 +147,14 @@ public sealed partial class UserSession
         if (Jellyfin is not { } a) return;
         // (not for long: the account itself still has to be saved)
         using var soon = CancellationTokenSource.CreateLinkedTokenSource(ct); soon.CancelAfter(TimeSpan.FromSeconds(8));
-        foreach (var p in OwnLists().Where(p => p.JellyfinId is null && !Done(p)))
-            try { await MakeCopyAsync(jf, a, p, null, soon.Token); } catch (Exception) when (!ct.IsCancellationRequested) { ListsBehind = true; return; }
+        foreach (var p in OwnLists().Where(p => p.JellyfinId is null && !Done(p) && !Refused(p)))
+            try { await MakeCopyAsync(jf, a, p, soon.Token); }
+            catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.Forbidden) { refused[p.Id] = Stamp(p); }
+            catch (Exception) when (!ct.IsCancellationRequested) { ListsBehind = true; return; }
     }
 
     /// <summary>The playlist's Jellyfin copy: one the phone made that the account does not name yet, else a new one. False when there is nothing to put in it.</summary>
-    async Task<bool> MakeCopyAsync(JellyfinClient jf, JellyfinAccount a, Playlist p, IReadOnlyList<ServerPlaylist>? server, CancellationToken ct)
+    async Task<bool> MakeCopyAsync(JellyfinClient jf, JellyfinAccount a, Playlist p, CancellationToken ct)
     {
         var ids = SongIds(p);
         if (ids is null or { Count: 0 } && !p.Public && p.With.Count == 0) return false;   // empty and nobody else's business yet
@@ -154,8 +162,9 @@ public sealed partial class UserSession
         ids ??= [];
         var linked = ReadPlaylists().Select(x => Norm(x.JellyfinId)).Where(x => x.Length > 0).ToHashSet();
         var want = ids.Select(Norm).ToHashSet();
+        // (asked now, not taken from a list read a while ago: at the first sign-in the phone makes its copies at the same moment, and there were two of each, 25 Dec)
         // (only one whose songs are all in this one: another playlist that happens to have the same name keeps its own)
-        var there = (server ?? await jf.ServerPlaylistsAsync(a, p.Name, ct)).FirstOrDefault(x => x is { Known: true, Mine: true } && x.Name == p.Name && !linked.Contains(Norm(x.Id)) && x.ItemIds.All(i => want.Contains(Norm(i))));
+        var there = (await jf.ServerPlaylistsAsync(a, p.Name, ct)).FirstOrDefault(x => x is { Known: true, Mine: true } && x.Name == p.Name && !linked.Contains(Norm(x.Id)) && x.ItemIds.All(i => want.Contains(Norm(i))));
         if (there is not null) { SetJellyfinId(p.Id, there.Id); await WriteAsync(jf, a, p with { JellyfinId = there.Id }, there, ct); return true; }
         var made = await jf.PostAsync(a, "/Playlists", new JsonObject
         {
@@ -173,6 +182,7 @@ public sealed partial class UserSession
     /// <param name="songs">How many of its songs are there; null when that was not looked at.</param>
     void Carried(Playlist p, int? songs)
     {
+        refused.TryRemove(p.Id, out _);
         if (songs is { } n && n >= p.Entries.Count) thin.TryRemove(p.Id, out _); else thin[p.Id] = Library;
         (bool Open, string[] With) was; bool known, same;
         lock (carried)
@@ -234,17 +244,17 @@ public sealed partial class UserSession
         if (server is not null) changed |= TakeIn(server);
         foreach (var p in OwnLists().Where(p => only is null || p.Id == only))
         {
-            if (server is null && Done(p)) continue;
+            if (server is null && (Done(p) || Refused(p))) continue;
             bool edited; lock (carried) edited = carried.TryGetValue(p.Id, out var was) && was != Stamp(p);
             if (p.Modified <= 1 && p.Id == "jf" + p.JellyfinId) { LeaveAlone(p); continue; }   // (made in Jellyfin and never changed here: it follows Jellyfin)
             try
             {
-                if (p.JellyfinId is not { } id) { changed |= await MakeCopyAsync(jf, a, p, server, ct); if (ListNow(p.Id) is { JellyfinId: null }) LeaveAlone(p); continue; }
+                if (p.JellyfinId is not { } id) { changed |= await MakeCopyAsync(jf, a, p, ct); if (ListNow(p.Id) is { JellyfinId: null }) LeaveAlone(p); continue; }
                 var there = server?.FirstOrDefault(x => x.Known && Norm(x.Id) == Norm(id)) ?? await jf.ServerPlaylistAsync(a, id, ct);
                 if (there is null)
                 {
                     // Jellyfin has it no longer. Changed here since it did: made again; else it was deleted there, and is left alone
-                    if (edited) { SetJellyfinId(p.Id, null); changed = true; await MakeCopyAsync(jf, a, p with { JellyfinId = null }, server, ct); }
+                    if (edited) { SetJellyfinId(p.Id, null); changed = true; await MakeCopyAsync(jf, a, p with { JellyfinId = null }, ct); }
                     else if (p.Id == "jf" + id) { notMine.TryAdd(Norm(id), 0); changed |= DropForeign(); }
                     else LeaveAlone(p);
                     continue;
@@ -254,6 +264,7 @@ public sealed partial class UserSession
                 await WriteAsync(jf, a, p, there, ct);
             }
             catch (UnauthorizedAccessException) { behind = true; break; }
+            catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.Forbidden) { if (ListNow(p.Id) is { } now) refused[p.Id] = Stamp(now); }
             catch (Exception) when (!ct.IsCancellationRequested) { behind = true; }
         }
         ListsBehind = behind || Pending().Count > 0;

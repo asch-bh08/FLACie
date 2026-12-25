@@ -288,8 +288,17 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
 
     /** Starts the worker if there is something to do and it is not already running. */
     fun kick() {
-        synchronized(lock) { if (worker?.isActive == true || index.pendingCount == 0) return; worker = scope.launch { runWorker() } }
+        synchronized(lock) {
+            if (index.pendingCount == 0) return
+            again = true; if (worker?.isActive == true && running) return
+            running = true
+            // a press on Resume while the worker was just stopping was lost, and nothing came down until the next one (25 Dec): it looks once more before it goes
+            worker = scope.launch { try { do runWorker() while (synchronized(lock) { (again && index.pendingCount > 0 && !prefs.offlinePaused).also { running = it } }) } finally { synchronized(lock) { if (worker === coroutineContext[kotlinx.coroutines.Job]) running = false } } }
+        }
     }
+
+    /** [again]: asked for work since the worker last looked; [running]: it will still look again. Both under [lock]. */
+    private var again = false; private var running = false
 
     private suspend fun runWorker() {
         startService()
@@ -297,7 +306,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
             var idleChecks = 0
             saved = 0
             while (scope.isActive) {
-                val first = synchronized(lock) { index.next() } ?: break
+                val first = synchronized(lock) { again = false; index.next() } ?: break
                 val reason = waitReason()
                 // "Wi-Fi only" on mobile data: a small favourite or single song still comes down (within the day's allowance); playlists wait
                 val small = if (reason == WAIT_WIFI) synchronized(lock) { index.nextWhere { OfflineMath.okOnData(it, prefs.offlineDataToday(), prefs.offlineKbps) } } else null

@@ -564,8 +564,6 @@ else
     }
     List<CatalogAlbum> webAlbums = [];
     bool webBusy, webPaused;
-    /// <summary>The catalog's songs are in (or could not be asked): an empty page says so now. The albums can take many seconds more, and the page stood blank (25 Dec).</summary>
-    bool songsIn;
     CancellationTokenSource? pending;
     Action? onJobs;
 

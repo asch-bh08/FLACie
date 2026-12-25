@@ -29,10 +29,10 @@ const live = async (page: Page) => { await expect(page.locator('html[data-live]'
 /** Counts what comes over the line, as it comes (packed). A cover is the library's own weight, not the app's: left out of the bytes, counted as a question. */
 async function meter(page: Page) {
   const cdp = await page.context().newCDPSession(page); await cdp.send('Network.enable'); await cdp.send('Performance.enable');
-  const kind = new Map<string, string>(); let kb = 0, asks = 0; const names: string[] = [];
-  cdp.on('Network.requestWillBeSent', (e) => { if (/^(data|blob):/.test(e.request.url)) return; asks++; kind.set(e.requestId, e.type ?? ''); names.push(new URL(e.request.url).pathname); });
-  cdp.on('Network.loadingFinished', (e) => { if (!['Image', 'Media'].includes(kind.get(e.requestId) ?? '')) kb += e.encodedDataLength / 1024; });
-  return { cdp, take: () => { const r = { kb, asks, names: names.splice(0) }; kb = asks = 0; return r; } };
+  const kind = new Map<string, string>(); let kb = 0, asks = 0; const names: string[] = [], path = new Map<string, string>(); let big: [number, string][] = [];
+  cdp.on('Network.requestWillBeSent', (e) => { if (/^(data|blob):/.test(e.request.url)) return; asks++; kind.set(e.requestId, e.type ?? ''); names.push(new URL(e.request.url).pathname); path.set(e.requestId, new URL(e.request.url).pathname); });
+  cdp.on('Network.loadingFinished', (e) => { if (!['Image', 'Media'].includes(kind.get(e.requestId) ?? '')) { kb += e.encodedDataLength / 1024; big.push([Math.round(e.encodedDataLength / 1024), path.get(e.requestId) ?? '?']); } });
+  return { cdp, take: () => { const r = { kb, asks, names: names.splice(0), big: big.sort((a, b) => b[0] - a[0]).slice(0, 8).map(([k, n]) => `${k} KB ${n}`).join(', ') }; kb = asks = 0; big = []; return r; } };
 }
 const metric = async (cdp: CDPSession, n: string) => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === n)!.value;
 const busy = async (page: Page, cdp: CDPSession, secs: number) => { const a = await metric(cdp, 'TaskDuration'); await page.waitForTimeout(secs * 1000); return (await metric(cdp, 'TaskDuration') - a) / secs * 100; };
@@ -42,7 +42,7 @@ test('opening the website stays light: what is fetched and how often it asks', a
   const m = await meter(page); await signIn(page);
   const first = m.take(); under('first visit KB', first.kb, LIMIT.firstKb); under('first visit requests', first.asks, LIMIT.firstAsks);
   await page.goto('/'); await live(page);
-  const again = m.take(); under('Home again KB', again.kb, LIMIT.againKb); under('Home again requests', again.asks, LIMIT.againAsks);
+  const again = m.take(); under('Home again KB', again.kb, LIMIT.againKb); console.log('first visit, the heaviest: ' + first.big + '\nHome again, the heaviest: ' + again.big); under('Home again requests', again.asks, LIMIT.againAsks);
   for (const p of ['/library', '/songs', '/albums', '/search', '/radio', '/settings']) { await page.goto(p); await live(page); under(`${p} KB`, m.take().kb, LIMIT.pageKb); }
 });
 

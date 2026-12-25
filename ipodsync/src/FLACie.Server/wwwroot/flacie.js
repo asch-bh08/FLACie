@@ -1539,8 +1539,6 @@ window.flacie = (() => {
   // the Invite list (jams, live stations) has no layer behind it: a tap outside or Escape presses its own button again (3v2, 22 Dec: only that button closed it)
   const closeInvite = () => document.querySelector(".inv:has(> .inv-pop) > button[aria-expanded=true]")?.click();
   document.addEventListener("pointerdown", e => { if (!e.target.closest(".inv")) closeInvite(); }, true);
-  // a page's More card closes itself on Escape while it has the focus; just after one of its choices was pressed and drawn away the focus is nowhere, and Escape did nothing (25 Dec)
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.target.closest?.(".page-buttons")) document.querySelector(".page-buttons .pb-more > button[aria-expanded=true]")?.click(); });
   // a reload keeps the #now-playing in the address but not the player; drop it
   if (location.hash === "#now-playing") history.replaceState(null, "", location.pathname + location.search);
   // ---- mini player (picture in picture): the cover, the title and a few controls in a small window that stays on top when you switch tabs or apps ----

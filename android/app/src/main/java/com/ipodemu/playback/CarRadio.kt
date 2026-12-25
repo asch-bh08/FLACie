@@ -42,16 +42,25 @@ object CarRadio {
         return lists.get(key) { fetch().also(LiveRadio::remember) }
     }
 
-    fun stations(app: App, list: String): List<LiveRadio.Station> {
+    fun stations(app: App, list: String): List<LiveRadio.Station> =
+        if (list == BrowseTree.SAVED) saved(app) else fromWeb(app, list)?.let { (key, fetch) -> cached(app, key, fetch) } ?: emptyList()
+
+    /** What to ask the web for one of the tab's lists: the name it is kept under and the asking; null when there is nothing to ask. */
+    private fun fromWeb(app: App, list: String): Pair<String, () -> List<LiveRadio.Station>>? {
         val web = FlacieWebClient(app.prefs)
         return when (list) {
-            BrowseTree.SAVED -> saved(app)
-            BrowseTree.LOCAL -> area(app)?.let { r -> if (!web.available) emptyList() else cached(app, "local:$r") { web.radioLocal(country(), r) } } ?: emptyList()
-            BrowseTree.POPULAR -> cached(app, "popular") {
+            BrowseTree.LOCAL -> area(app)?.takeIf { web.available }?.let { r -> "local:$r" to { web.radioLocal(country(), r) } }
+            BrowseTree.POPULAR -> "popular" to {
                 (if (web.available) try { web.radioLive(country(), "", "") } catch (_: Exception) { emptyList() } else emptyList()).ifEmpty { LiveRadio.fetch(country(), "", "") }
             }
-            else -> emptyList()
+            else -> null
         }
+    }
+
+    /** The tab is being opened: all its lists are asked for at once. One after the other they held it for up to three waits on a weak line (3r9, 25 Dec). */
+    fun coming(app: App) {
+        online = { app.player.online() }
+        for (l in listOf(BrowseTree.LOCAL, BrowseTree.POPULAR)) fromWeb(app, l)?.let { (key, fetch) -> lists.start(key) { fetch().also(LiveRadio::remember) } }
     }
 
     /** Your stations: the phone's copy, loaded once from the phone and the server when the Radio page hasn't been opened yet. */

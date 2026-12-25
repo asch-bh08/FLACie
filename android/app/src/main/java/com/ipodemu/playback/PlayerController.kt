@@ -198,6 +198,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** What was tapped in the car has threads of its own: it stood behind every playlist's cover being fetched as the car connected, and one slow radio (3r9). */
     private val carExec = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "car-play").also { it.isDaemon = true } }
     private val picks = CarPicks()
+    /** The Play the car sends right behind a pick whose songs are still being found ([CarPicks.takesPlay]). */
+    internal fun pickTakesPlay() = picks.takesPlay()
     private fun isBrowseId(id: String) = BrowseTree.isPlayId(id) || BrowseTree.parseAsk(id) != null
     /** A controller (Android Auto, a head unit, a voice command) asked to play browse items: the songs of the list they come from are queued here with the normal player, so the queue, history and everything else behave as if it was played in the app. */
     /** [done]: called once the new queue is in the player (or nothing will be), so the car is told about the new queue only when it is there. */
@@ -207,16 +209,25 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // later over the song that was picked since (owner, 14 Dec: "…")
         // (and of two taps the newest one plays, whichever loads first)
         val asked = plays; val askedAt = android.os.SystemClock.elapsedRealtime(); val pick = picks.begin()
+        // words asked for before this are dropped now, not when this one is loaded: their answer came in between, played, and this pick was then thrown away
+        cancelAsk()
         fun stillWanted() = picks.newest(pick) && plays == asked && android.os.SystemClock.elapsedRealtime() - askedAt < 45_000
         // the queue of last time, put back paused; the play that follows carries on with it
         if (id == BrowseTree.RESUME) { restoreQueue(); if (!hasQueue) carNote("Nothing to carry on with yet"); done(); return true }
         // a car voice request: the DJ understands it; when FLACie Web can't be reached, the first song that matches, as before
         BrowseTree.parseAsk(id)?.let { q ->
-            askDj(BrowseTree.askWords(q)) { a ->
+            picks.loads(pick)
+            fun ask() = askDj(BrowseTree.askWords(q)) { a ->
+                picks.ended(pick)
                 if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") carExec.execute {
                     val r = try { BrowseTree.searchPlay(q, AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
                     if (r != null) handler.post { if (stillWanted()) play(r.tracks, r.index) }
                 }
+            }
+            // a car that started FLACie with the words: with no songs loaded nothing it asked for was found
+            if (App.of(ctx).library.loaded) ask() else carExec.execute {
+                CoverWait.until({ App.of(ctx).library.loaded || !picks.newest(pick) }, 20_000)
+                handler.post { if (stillWanted()) ask() }
             }
             done()
             return true
@@ -232,6 +243,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             return true
         }
         if (!isBrowseId(id)) return false.also { done() }
+        picks.loads(pick)
         carExec.execute {
             // a car that started FLACie cold: wait for the library (as its lists do) before turning a playlist into songs. Asked at once, only the
             // songs a playlist had saved enough about survived: Shuffle on a 54-song playlist queued 20 (owner, 2 Nov)
@@ -245,6 +257,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val key = BrowseTree.playlistOf(id)?.let { pl -> try { App.of(ctx).userData.playlists.toList().firstOrNull { it.id == pl }?.let { it.jfId ?: it.id } } catch (_: Exception) { null } }
             Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "NOT loaded"})")
             handler.post {
+                picks.ended(pick)
                 if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked && picks.newest(pick)) carNote("That took too long to load, so it didn't start") }
                 else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key, from = BrowseTree.listenFrom(id))
                 // nothing to play: said on the car's screen, not silence (owner, 25 Nov: the car's buttons "…")

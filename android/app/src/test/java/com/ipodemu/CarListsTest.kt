@@ -79,6 +79,46 @@ class CarListsTest {
         assertFalse("the first one, loaded at last, does not play", p.newest(a)); assertTrue(p.newest(b))
     }
 
+    // 25 Dec: three slow stations or searches held every thread a tap is answered on
+    @Test fun radio_and_searches_waiting_for_the_web_leave_the_other_taps_free() {
+        val c = CarLists(); val hold = CountDownLatch(1); val answered = CountDownLatch(1)
+        for (id in listOf(BrowseTree.RADIO, "search:blur", "more:99:search:blur")) repeat(3) { c.lane(id, libraryLoaded = true).execute { hold.await() } }
+        repeat(4) { c.lane(BrowseTree.ALBUMS, libraryLoaded = false).execute { hold.await() } }
+        c.lane(BrowseTree.ALBUMS, libraryLoaded = true).execute { answered.countDown() }
+        assertTrue(answered.await(2, TimeUnit.SECONDS)); hold.countDown(); c.close()
+    }
+    @Test fun a_list_opened_again_is_among_the_newest() {
+        val c = CarLists(); c.opens("pl:first"); repeat(CarLists.OPEN_MAX - 1) { c.opens("al:$it") }
+        c.opens("pl:first"); c.opens("al:new")
+        assertEquals(CarLists.OPEN_MAX, c.opened().size); assertEquals(listOf("pl:first", "al:new"), c.opened().takeLast(2)); assertFalse("al:0" in c.opened()); c.close()
+    }
+    @Test fun looks_at_the_lists_do_not_pile_up_during_a_sync() {
+        val c = CarLists(); val hold = CountDownLatch(1); val began = CountDownLatch(1); val over = CountDownLatch(1); val seen = java.util.Collections.synchronizedList(ArrayList<String>())
+        c.lookAgain(listOf("first")) { began.countDown(); hold.await(); seen += it }
+        assertTrue(began.await(2, TimeUnit.SECONDS))
+        for (n in 1..5) c.lookAgain(listOf("change $n")) { seen += it }
+        c.slow.execute { over.countDown() }; hold.countDown(); assertTrue(over.await(2, TimeUnit.SECONDS))
+        assertEquals("one look for the five changes, at the newest lists", listOf("first", "change 5"), seen.toList()); c.close()
+    }
+    // the car sends Play behind every pick: it started the old queue while the picked songs were still being found
+    @Test fun the_play_behind_a_pick_does_not_start_the_old_queue() {
+        var t = 0L; val p = com.ipodemu.playback.CarPicks { t }
+        assertFalse("nothing picked: Play is Play", p.takesPlay())
+        p.loads(p.begin()); assertTrue(p.takesPlay()); assertFalse("the driver presses Play again: that one counts", p.takesPlay())
+        val done = p.begin(); p.loads(done); p.ended(done); assertFalse("its songs are in: Play goes on with them", p.takesPlay())
+        p.loads(p.begin()); t += com.ipodemu.playback.CarPicks.PLAY_FOLLOWS_MS; assertFalse("long after the pick", p.takesPlay())
+        val old = p.begin(); p.loads(old); val new = p.begin(); p.loads(new); p.ended(old); assertTrue("the older pick ending leaves the newer one loading", p.takesPlay())
+        p.loads(p.begin()); p.begin(); assertFalse("Continue picked since: its Play starts it", p.takesPlay())
+    }
+    @Test fun a_new_pick_finishes_the_slow_one_before_it_once() {
+        val later = ArrayList<() -> Unit>(); val ends = ArrayList<String>(); val turns = com.ipodemu.playback.CarTurns { later += it }
+        val a = turns.take { ends += "a" }; assertTrue(later.isEmpty())
+        val b = turns.take { ends += "b" }; assertTrue("not before the new one is handed over", ends.isEmpty())
+        later.forEach { it() }; assertEquals(listOf("a"), ends)
+        a(); assertEquals("the slow one, loaded at last, ends nothing twice", listOf("a"), ends)
+        b(); assertEquals(listOf("a", "b"), ends)
+    }
+
     private fun <T> web(wait: Long = 150, now: () -> Long = { 0L }, online: () -> Boolean = { true }, late: (String) -> Unit = {}) = com.ipodemu.playback.WebLists<T>(wait, 1000, online, now, late)
     @Test fun a_slow_station_list_does_not_hold_the_tab_and_is_told_when_it_comes() {
         val hold = CountDownLatch(1); val told = CountDownLatch(1); val w = web<String>(late = { told.countDown() })
@@ -86,6 +126,12 @@ class CarListsTest {
         assertEquals(emptyList<String>(), w.get("popular") { hold.await(); listOf("Radio 1") }); assertTrue(System.currentTimeMillis() - t0 < 1500)
         hold.countDown(); assertTrue(told.await(2, TimeUnit.SECONDS))
         assertEquals(listOf("Radio 1"), w.get("popular") { error("not asked again") })
+    }
+    @Test fun lists_asked_for_together_are_waited_for_once() {
+        val hold = CountDownLatch(1); val w = web<String>(wait = 600, now = { System.nanoTime() / 1_000_000 }); val keys = listOf("local", "popular", "names", "more")
+        for (k in keys) w.start(k) { hold.await(); listOf(k) }
+        val t0 = System.nanoTime(); for (k in keys) assertEquals(emptyList<String>(), w.get(k) { error("asked already") })
+        val ms = (System.nanoTime() - t0) / 1_000_000; assertTrue("four slow lists took $ms ms, one wait is 600", ms < 1500); hold.countDown()
     }
     @Test fun an_old_list_is_given_at_once_and_fetched_behind_it() {
         var t = 0L; val told = CountDownLatch(1); val w = web<String>(now = { t }, late = { told.countDown() })

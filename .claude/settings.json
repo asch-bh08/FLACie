@@ -3,7 +3,9 @@
     "PreToolUse": [
       { "matcher": "Bash|PowerShell", "hooks": [
         { "type": "command", "if": "Bash(*sleep*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-waiting.mjs\"", "timeout": 20 },
-        { "type": "command", "if": "PowerShell(*sleep*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-waiting.mjs\"", "timeout": 20 }
+        { "type": "command", "if": "PowerShell(*sleep*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-waiting.mjs\"", "timeout": 20 },
+        { "type": "command", "if": "Bash(*ui/living-sleeve*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/release-still.mjs\"", "timeout": 30 },
+        { "type": "command", "if": "PowerShell(*ui/living-sleeve*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/release-still.mjs\"", "timeout": 30 }
       ] }
     ]
   }

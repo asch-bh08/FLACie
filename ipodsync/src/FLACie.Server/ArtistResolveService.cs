@@ -62,7 +62,9 @@ public sealed class ArtistResolveService(string? file, Func<DateTime> now)
         public int MbRules { get; set; }
     }
     const int MbRules = 2, SaveEvery = 20;
-    readonly State state = Fresh(Load(file));
+    readonly KeptFile<State> kept = new(file);
+    State? stateRead;
+    State state => LazyInitializer.EnsureInitialized(ref stateRead, () => Fresh(kept.Load() ?? new()));
 
     static State Fresh(State s)
     {
@@ -200,19 +202,15 @@ public sealed class ArtistResolveService(string? file, Func<DateTime> now)
         return n;
     }
 
-    void Save()
+    // a file that could not be read at the start: above all the kept values its changes can be undone with
+    void Save() => kept.Save(() => state, state, old =>
     {
-        if (file is null) return;
-        try { string json; lock (state) json = JsonSerializer.Serialize(state); Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file + ".tmp", json); File.Move(file + ".tmp", file, true); }
-        catch (IOException) { }
-    }
-
-    static State Load(string? file)
-    {
-        try { if (file is not null && File.Exists(file) && JsonSerializer.Deserialize<State>(File.ReadAllText(file)) is { } s) return s; }
-        catch (Exception e) when (e is IOException or JsonException) { }
-        return new();
-    }
+        lock (state)
+        {
+            state.Done.InsertRange(0, old.Done); state.Left = state.Left.Union(old.Left).ToList(); state.Approved |= old.Approved; state.Approver ??= old.Approver;
+            foreach (var (k, v) in old.Catalog) state.Catalog.TryAdd(k, v);
+        }
+    });
 }
 
 /// <summary>F24: once the owner approved the list, new songs are checked every 15 minutes (after the library syncs) with the approver's Jellyfin login.</summary>

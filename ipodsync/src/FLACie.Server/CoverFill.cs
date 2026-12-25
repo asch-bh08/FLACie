@@ -14,17 +14,16 @@ public sealed class CoverFill(CoverStore covers, Func<string, string, string, Ca
     static readonly TimeSpan NoneKept = TimeSpan.FromDays(7);
     readonly Func<DateTime> now = clock ?? (() => DateTime.UtcNow);
 
+    // a week's memory, and the pass makes it again: no copy, but never written over while it can't be read
+    readonly KeptFile<Dictionary<string, DateTime>> kept = new(noneFile, copy: false);
     Dictionary<string, DateTime> ReadNone()
     {
-        try { if (noneFile is not null && File.Exists(noneFile)) return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(noneFile))!.Where(x => now() - x.Value < NoneKept).ToDictionary(); }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException) { }
-        return [];
+        return kept.Load()?.Where(x => now() - x.Value < NoneKept).ToDictionary() ?? [];
     }
 
     void SaveNone(Dictionary<string, DateTime> none)
     {
-        if (noneFile is null) return;
-        try { File.WriteAllText(noneFile + ".new", System.Text.Json.JsonSerializer.Serialize(none)); File.Move(noneFile + ".new", noneFile, true); } catch (IOException) { }
+        kept.Save(() => none, adopt: d => { foreach (var (k, v) in d) none.TryAdd(k, v); });
     }
 
     readonly Func<TimeSpan, CancellationToken, Task> wait = delay ?? Task.Delay;

@@ -46,7 +46,7 @@ public sealed class WhereStore(DataPaths paths)
     /// <summary>Inside a song the device has moved on from, states this far apart are still kept (a long mix keeps more than its last minute).</summary>
     public static readonly long SpacingMs = 10 * 60_000;
 
-    sealed class Account { public readonly object Gate = new(); public List<WhereState>? States; }
+    sealed class Account { public readonly object Gate = new(); public List<WhereState>? States; public KeptFile<FileModel>? File; }
     readonly ConcurrentDictionary<string, Account> accounts = new();
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -75,7 +75,7 @@ public sealed class WhereStore(DataPaths paths)
             }
             list.Add(s);
             a.States = Compact(list, now);
-            Save(account, a.States);
+            Save(a, a.States);
             return true;
         }
     }
@@ -134,17 +134,18 @@ public sealed class WhereStore(DataPaths paths)
         var list = new List<WhereState>();
         try
         {
-            var f = FileOf(account);
-            if (File.Exists(f) && JsonSerializer.Deserialize<FileModel>(File.ReadAllText(f), Json) is { } m)
+            // a day's convenience, not a record anyone relies on: no copy, a damaged file is kept aside and it starts again
+            a.File ??= new KeptFile<FileModel>(FileOf(account), Json, copy: false);
+            if (a.File.Load() is { } m)
                 foreach (var x in m.States ?? [])
                     list.Add(new WhereState(x.Id, x.At, x.DeviceId, x.Device, x.Kind, x.Title, x.Artist, x.Album, x.ArtKey, x.ItemId, x.Path, x.PositionMs, x.DurationMs, x.Paused,
                         m.Queues?.GetValueOrDefault(x.Q ?? "") ?? [], x.Index, x.Context));
         }
-        catch (Exception) { }   // a damaged file starts again empty: this is a convenience, not a record anyone relies on
+        catch (Exception) { }
         return a.States = list.OrderBy(x => x.At).ToList();
     }
 
-    void Save(string account, List<WhereState> list)
+    void Save(Account a, List<WhereState> list)
     {
         var queues = new Dictionary<string, List<string>>();
         var states = new List<FileState>(list.Count);
@@ -154,9 +155,7 @@ public sealed class WhereStore(DataPaths paths)
             queues.TryAdd(k, x.Queue.ToList());
             states.Add(new FileState(x.Id, x.At, x.DeviceId, x.Device, x.Kind, x.Title, x.Artist, x.Album, x.ArtKey, x.ItemId, x.Path, x.PositionMs, x.DurationMs, x.Paused, k, x.Index, x.Context));
         }
-        var f = FileOf(account);
-        try { File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(new FileModel(queues, states), Json)); File.Move(f + ".tmp", f, overwrite: true); }
-        catch (Exception) { }
+        a.File?.Save(() => new FileModel(queues, states));
     }
 
     /// <summary>A report from a device, cut to the limits and stamped with the server's time. Null when it says nothing is playing.</summary>

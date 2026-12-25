@@ -60,7 +60,9 @@ public sealed record CleanupRecord(DateTime AtUtc, string User, string File, str
 public sealed class LibraryCleanupRun(Func<UserSession, (long Free, long Total)?> space, Func<UserSession, IFileMover> mover, string? root, string? logFile, Func<DateTime> now)
 {
     public const int HoldDays = 30, Keep = 500;
-    readonly List<CleanupRecord> moved = Load(logFile);
+    readonly KeptFile<List<CleanupRecord>> kept = new(logFile);
+    List<CleanupRecord>? movedRead;
+    List<CleanupRecord> moved => LazyInitializer.EnsureInitialized(ref movedRead, () => kept.Load() ?? []);
     public IReadOnlyList<CleanupRecord> Moved { get { lock (moved) return moved.ToList(); } }
 
     /// <summary>The file's path under the file mover's root, or null when it is not under it.</summary>
@@ -104,18 +106,7 @@ public sealed class LibraryCleanupRun(Func<UserSession, (long Free, long Total)?
         return n;
     }
 
-    void Save()
-    {
-        if (logFile is null) return;
-        try { Directory.CreateDirectory(Path.GetDirectoryName(logFile)!); lock (moved) SafeFile.Write(logFile, System.Text.Json.JsonSerializer.Serialize(moved)); } catch (IOException) { }
-    }
-
-    static List<CleanupRecord> Load(string? file)
-    {
-        try { if (file is not null && File.Exists(file) && System.Text.Json.JsonSerializer.Deserialize<List<CleanupRecord>>(File.ReadAllText(file)) is { } l) return l; }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException) { }
-        return [];
-    }
+    void Save() => kept.Save(() => moved, moved, d => { lock (moved) moved.InsertRange(0, d); });
 }
 
 /// <summary>Runs the clean-up for every signed-in library with download services, every six hours (it does nothing while the disk has room).</summary>

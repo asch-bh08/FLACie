@@ -43,7 +43,7 @@ public sealed class UserSession
     {
         get
         {
-            if (!privateRead) { privateRead = true; try { if (PrivateFile is { } f && File.Exists(f) && long.TryParse(File.ReadAllText(f), out var ticks)) privateUntil = new DateTime(ticks, DateTimeKind.Utc); } catch (Exception) { } }
+            if (!privateRead) { privateRead = true; try { if (PrivateFile is { } f && File.Exists(f) && long.TryParse(SafeFile.Again(() => File.ReadAllText(f)), out var ticks)) privateUntil = new DateTime(ticks, DateTimeKind.Utc); } catch (Exception) { } }
             return privateUntil;
         }
     }
@@ -420,6 +420,7 @@ public sealed class UserSession
     /// <summary>The account is an administrator of its Jellyfin server.</summary>
     public bool IsAdmin { get; private set; }
     /// <summary>Asks Jellyfin whether this account administers it; false when Jellyfin did not answer (then <see cref="IsAdmin"/> is left as it was).</summary>
+    public Task<bool> CheckAdminAsync(JellyfinClient jf, CancellationToken ct) => Jellyfin is { } a ? CheckAdminAsync(jf, a, ct) : Task.FromResult(false);
     async Task<bool> CheckAdminAsync(JellyfinClient jf, JellyfinAccount a, CancellationToken ct)
     {
         try { IsAdmin = (await jf.GetAsync(a, "/Users/Me", ct))?["Policy"]?["IsAdministrator"]?.GetValue<bool>() == true; return true; }

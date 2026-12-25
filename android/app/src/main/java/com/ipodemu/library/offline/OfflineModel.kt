@@ -49,6 +49,8 @@ class OfflineEntry(
  */
 class OfflineIndex {
     private val map = LinkedHashMap<String, OfflineEntry>()
+    /** The file it was read from, when it was: it knows whether the list could be read at all (4k3). */
+    var file: com.ipodemu.library.KeptText? = null
 
     val entries: List<OfflineEntry> get() = map.values.toList()
     val size: Int get() = map.size

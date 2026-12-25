@@ -73,31 +73,15 @@ public sealed partial record ShuffleRules(bool NoShuffle = false, bool SpreadArt
 /// <summary>Each account's <see cref="ShuffleRules"/>, kept in a small JSON file ([file] null: only in memory, the tests and the Windows app).</summary>
 public sealed class ShuffleRuleBook(string? file = null)
 {
-    readonly ConcurrentDictionary<string, ShuffleRules> all = Read(file);
-
-    static ConcurrentDictionary<string, ShuffleRules> Read(string? file)
-    {
-        try
-        {
-            if (file is not null && File.Exists(file) && System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, ShuffleRules>>(File.ReadAllText(file)) is { } d)
-                return new(d, StringComparer.Ordinal);
-        }
-        catch (Exception) { }
-        return new(StringComparer.Ordinal);
-    }
+    readonly KeptFile<Dictionary<string, ShuffleRules>> kept = new(file);
+    ConcurrentDictionary<string, ShuffleRules>? read;
+    ConcurrentDictionary<string, ShuffleRules> all => LazyInitializer.EnsureInitialized(ref read, () => new(kept.Load() ?? [], StringComparer.Ordinal));
 
     public ShuffleRules For(string account) => all.TryGetValue(account, out var r) ? r : new();
 
     public void Set(string account, ShuffleRules rules)
     {
         all[account] = rules;
-        if (file is null) return;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file + ".tmp", System.Text.Json.JsonSerializer.Serialize(all.ToDictionary(k => k.Key, k => k.Value)));
-            File.Move(file + ".tmp", file, true);
-        }
-        catch (Exception) { }
+        kept.Save(() => all.ToDictionary(k => k.Key, k => k.Value), adopt: d => { foreach (var (k, v) in d) all.TryAdd(k, v); });
     }
 }

@@ -670,7 +670,6 @@ private fun SongFacts(t: Track, toneC: Color, lyricsSource: String?, onRadio: Bo
         "Added" to (if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) com.ipodemu.library.InfoLines.added(t.mtime) else null),
         "Played" to played,
         "Loudness" to com.ipodemu.library.InfoLines.loudness(AudioFacts.of(t)?.gainDb),
-        "In your library" to if (!onRadio) null else if (cloud) "No" else "Yes",
         "Lyrics" to lyricsSource,
     ), if (onRadio) "Song on air" else "Song", toneC)
 }

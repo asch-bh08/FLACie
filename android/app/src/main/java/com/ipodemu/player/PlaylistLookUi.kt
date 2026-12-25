@@ -61,7 +61,7 @@ val LocalNoHearts = compositionLocalOf { false }
 
 /** One song's Edit-mode buttons: download, remove, and the ≡ handle to press and drag it up or down (owner, 26 Nov: as in Spotify). [handle] carries the drag. */
 @Composable
-fun PlaylistEditButtons(downloaded: Boolean, handle: Modifier, onDownload: () -> Unit, onRemove: () -> Unit) {
+fun PlaylistEditButtons(downloaded: Boolean, handle: Modifier, onDownload: () -> Unit, onRemove: () -> Unit, editable: Boolean = true) {
     val sc = LocalScheme.current
     // 48 dp targets in the kit's rounded square, as the web's Edit page (owner, 27 Nov: bigger ✕ and ≡)
     @Composable fun b(icon: Glyph, desc: String, enabled: Boolean, tint: Color = sc.onBg, onClick: () -> Unit) {
@@ -72,10 +72,13 @@ fun PlaylistEditButtons(downloaded: Boolean, handle: Modifier, onDownload: () ->
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         b(Glyph.DOWNLOADED, if (downloaded) "Offline" else "Save offline", !downloaded, tint = if (downloaded) Color(0xFF6BD58A) else sc.onBg, onClick = onDownload)
-        b(Glyph.CLOSE, "Remove from playlist", true, onClick = onRemove)
-        // the handle reads as one: grip lines on a glass square
-        Box(handle.size(Kit.touch).clip(RoundedCornerShape(Kit.rButtonSmall)).background(Kit.glassFill).semantics { contentDescription = "Hold and drag to move" }, contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyph.LIST, Modifier.size(22.dp), sc.onBg)
+        // somebody else's: only the download is this phone's to do
+        if (editable) {
+            b(Glyph.CLOSE, "Remove from playlist", true, onClick = onRemove)
+            // the handle reads as one: grip lines on a glass square
+            Box(handle.size(Kit.touch).clip(RoundedCornerShape(Kit.rButtonSmall)).background(Kit.glassFill).semantics { contentDescription = "Hold and drag to move" }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.LIST, Modifier.size(22.dp), sc.onBg)
+            }
         }
     }
 }

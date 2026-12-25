@@ -1026,7 +1026,7 @@ internal fun playlistPicker(app: App, nav: PlayerNav, t0: Track): SheetSpec {
     // on the kit (owner, 26 Nov: the old list was outdated): New playlist first, then each playlist as a list row with its cover and its size;
     // one that already has the song says so and is ticked
     items += SheetItem("New playlist…", Glyph.PLUS, tile = true) { nav.nameDialog = { name -> val p = ud.createPlaylist(name, t.path); app.ui.say("Added “${t.title}” to $name", "Undo") { ud.removeFromPlaylist(p.id, t.path) } } }
-    shownPlaylists(app).forEach { p ->
+    com.ipodemu.library.SharedWithYou.editable(shownPlaylists(app)).forEach { p ->
         // the cover from the first few songs only: this list is built on the tap that opens it
         val cover = com.ipodemu.playback.BrowseTree.playlistCover(p.paths.asSequence().take(8).mapNotNull { app.library.resolve(it, ud.meta[it]) }.toList())
         val has = t.path in p.paths
@@ -1962,7 +1962,7 @@ private fun SelectBar(songs: List<Track>, nav: PlayerNav, modifier: Modifier, al
             DesignChip("Add to queue", false, { if (songs.isNotEmpty()) { songs.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${n(songs.size)} to the queue"); done() } })
             DesignChip("Add to playlist", false, {
                 if (songs.isEmpty()) return@DesignChip
-                nav.sheet = SheetSpec("Add ${n(songs.size)} to", null, shownPlaylists(app).map { pl ->
+                nav.sheet = SheetSpec("Add ${n(songs.size)} to", null, com.ipodemu.library.SharedWithYou.editable(shownPlaylists(app)).map { pl ->
                     SheetItem(pl.name, Glyph.LIST) { songs.forEach { app.userData.addToPlaylist(pl.id, it.path) }; app.ui.say("Added ${n(songs.size)} to ${pl.name}"); done() }
                 })
             })
@@ -2277,13 +2277,7 @@ private fun PlaylistsList(nav: PlayerNav) {
             // a cover already on disk, else one a server can supply; a local key with no file behind it shows nothing
             val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
             IpodRow({ nav.push(Screen.Detail(DetailKind.USER, p.id)) },
-                onLong = { nav.sheet = SheetSpec(p.name, songCount(p.paths.size), listOfNotNull(
-                    // share the Jellyfin copy with someone else on the same server (it then shows in their Jellyfin and FLACie)
-                    SheetItem("Share", Glyph.SHARE) { app.ui.sharingPlaylist = p.id },
-                    SheetItem("Delete playlist", Glyph.CLOSE) {
-                    nav.sheet = SheetSpec("Delete “${p.name}”?", if (p.jfId != null) "It is also deleted from your account" else null, listOf(
-                        SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(p.id) }, SheetItem("Keep it", Glyph.CHECK) {}))
-                })) },
+                onLong = { nav.sheet = playlistSheet(app, nav, p) },
                 height = 56.dp, leading = { ArtImage(first, Modifier.size(44.dp), thumb = true, corner = 10.dp) },
                 trailing = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { DownloadedListMark(p.paths); CountChevron(p.paths.size) } }) { hi ->
                 KitTxt(p.name, KitStyle.BODY, ipod = 17f, color = if (hi) Color.White else sc.onBg, weight = FontWeight.Medium)
@@ -2455,7 +2449,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             return@Column
         }
         // "Recommended songs" below the songs, only on the person's own playlists (PlaylistRecsUi.kt)
-        val recs: (@Composable () -> Unit)? = userId?.takeIf { d.kind == DetailKind.USER }?.let { id -> @Composable { PlaylistRecsSection(id, tracks, title) } }
+        val recs: (@Composable () -> Unit)? = userId?.takeIf { d.kind == DetailKind.USER && !isTheirs(app, it) }?.let { id -> @Composable { PlaylistRecsSection(id, tracks, title) } }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // two panes from 560 dp (a landscape phone beside the rail), the header's column scrolling: it was cut off at the bottom (DetailFit)
             val wide = DetailFit.twoPane(maxWidth.value, maxHeight.value)
@@ -2933,14 +2927,18 @@ private fun sharePlaylistOrLink(app: App, id: String?, title: String, tracks: Li
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
 private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = SheetSpec(title, "Playlist", listOfNotNull(
     if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null,
-    SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
-    SheetItem("Remove duplicates", Glyph.CHECK) {
+    // (somebody else's is theirs to rename or tidy, as on the web; Delete stays: it only takes it off this phone)
+    if (isTheirs(app, playlistId)) null else SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
+    if (isTheirs(app, playlistId)) null else SheetItem("Remove duplicates", Glyph.CHECK) {
         val ud = app.userData
         val n = ud.removeDuplicates(playlistId) { p -> app.library.resolve(p, ud.meta[p])?.matchKey ?: p }
         app.ui.say(if (n == 0) "No duplicates in this playlist" else "Removed $n duplicate${if (n == 1) "" else "s"}", warn = n == 0)
     },
     SheetItem("Delete playlist", Glyph.CLOSE) { nav.sheet = SheetSpec("Delete “$title”?", null, listOf(SheetItem("Delete", Glyph.CLOSE) { app.userData.deletePlaylist(playlistId); nav.pop() }, SheetItem("Keep it", Glyph.BACK) {})) },
 ))
+
+/** A playlist somebody else made (shared with you, or public): its songs and name are not changed from here (they were back, or gone, at the next sync; 1y5). */
+private fun isTheirs(app: App, id: String) = app.userData.playlists.any { it.id == id && it.theirs }
 
 /**
  * A playlist's or Favourites' hero, the web's .pl-hero (design-i-playlists.css): a glass card with the cover blurred behind it, the cover, a mono kind label,
@@ -4584,7 +4582,7 @@ fun recentDownloads(app: com.ipodemu.App): List<Track> {
 /** Per-song actions on a playlist page: move it up/down/to the top, or take it out (with Undo). */
 private fun playlistSongItems(app: App, id: String, t: Track): List<SheetItem> {
     val ud = app.userData; val lib = app.library
-    val p = ud.playlists.firstOrNull { it.id == id } ?: return emptyList()
+    val p = ud.playlists.firstOrNull { it.id == id && !it.theirs } ?: return emptyList()
     val i = p.paths.indexOfFirst { it == t.path || lib.resolve(it, ud.meta[it])?.path == t.path }
     if (i < 0) return emptyList()
     val items = ArrayList<SheetItem>()
@@ -4902,6 +4900,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
     val sc = LocalScheme.current
     val libRev = rememberLibRev(lib)
     val pl = ud.playlists.firstOrNull { it.id == id }
+    val theirs = pl?.theirs == true
     val tracks = remember(id, libRev, ud.rev) { ud.visiblePaths(id).mapNotNull { p -> lib.resolve(p, ud.meta[p]) } }
     // a copy of the order that follows the finger, keyed by song so the row being dragged keeps its gesture as it changes place
     var order by remember(tracks) { mutableStateOf(tracks.withIndex().map { (k, t) -> "${t.path}#$k" to t }) }
@@ -4928,9 +4927,9 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         KitTxt(pl.name, KitStyle.SECTION, ipod = 20f, weight = FontWeight.SemiBold, maxLines = 3)
-                        KitTxt("${songCount(tracks.size)} · hold ≡ and drag to move a song", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
+                        KitTxt(if (theirs) "${songCount(tracks.size)} · only its maker can change it" else "${songCount(tracks.size)} · hold ≡ and drag to move a song", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                     }
-                    SmallButton("Rename", { nav.nameDialogRename = pl.name; nav.nameDialog = { n -> ud.rename(id, n) } }, icon = Glyph.PENCIL)
+                    if (!theirs) SmallButton("Rename", { nav.nameDialogRename = pl.name; nav.nameDialog = { n -> ud.rename(id, n) } }, icon = Glyph.PENCIL)
                 }
             }
             // the playlist's own settings and actions, which used to hide behind More on its page
@@ -4938,7 +4937,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                 Column(Modifier.padding(start = 4.dp, end = 8.dp, bottom = 12.dp)) {
                     if (tracks.isNotEmpty()) KeepNewSongsSwitch(tracks, id)
                     androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DesignChip("Remove duplicates", false, {
+                        if (!theirs) DesignChip("Remove duplicates", false, {
                             val n = ud.removeDuplicates(id) { p -> lib.resolve(p, ud.meta[p])?.matchKey ?: p }
                             app.ui.say(if (n == 0) "No duplicates in this playlist" else "Removed $n duplicate${if (n == 1) "" else "s"}", warn = n == 0)
                         }, icon = Glyph.CHECK)
@@ -4970,7 +4969,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                         when { order.size == 1 -> RoundedCornerShape(18.dp); i == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp); i == order.lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp); else -> RoundedCornerShape(0.dp) })
                     .drawBehind { if (i > 0 && !dragging) drawLine(sc.onBg.copy(alpha = .08f), androidx.compose.ui.geometry.Offset(12.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(size.width - 12.dp.toPx(), 0f), 1.dp.toPx()) }
                     .onSizeChanged { rowH = it.height.toFloat() }
-                    .semantics { customActions = listOfNotNull(
+                    .semantics { if (!theirs) customActions = listOfNotNull(
                         if (i > 0) androidx.compose.ui.semantics.CustomAccessibilityAction("Move up") { step(-1) } else null,
                         if (i < order.lastIndex) androidx.compose.ui.semantics.CustomAccessibilityAction("Move down") { step(1) } else null) }
                     .padding(start = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -4979,7 +4978,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                         KitTxt(t.title, KitStyle.BODY, ipod = 16f, weight = FontWeight.SemiBold, maxLines = 1)
                         KitTxt(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2)
                     }
-                    PlaylistEditButtons(downloaded = done, handle = Modifier.pointerInput(k) {
+                    PlaylistEditButtons(downloaded = done, editable = !theirs, handle = Modifier.pointerInput(k) {
                         detectDragGestures(
                             onDragStart = { dragKey = k; dragDy = 0f; dragFrom = order.indexOfFirst { it.first == k } },
                             onDragEnd = { drop() }, onDragCancel = { drop() },

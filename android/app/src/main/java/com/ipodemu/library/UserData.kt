@@ -27,7 +27,9 @@ class UserPlaylist(val id: String, var name: String, val paths: MutableList<Stri
 class UserData(dir: File) {
     constructor(ctx: Context) : this(ctx.filesDir)
     companion object { const val PLAY_LOG_MAX = 3000 }
-    private val file = File(dir, "userdata.json")
+    /** The file as it was last checked, so it is read into an object once and not twice when the app opens (4k3, 14,000 songs). */
+    @Volatile private var checked: Pair<String, JSONObject>? = null
+    private val kept = KeptText(File(dir, "userdata.json"), { checked = it to JSONObject(it); true })
     /** The playlists as the account held them when it was last read or saved ([PlaylistSync]). */
     val held = PlaylistSync.Held(File(dir, "account-lists.json"))
     val favorites = LinkedHashSet<String>()
@@ -228,9 +230,10 @@ class UserData(dir: File) {
     }
 
     /** The last [PlaylistMerge.BACKUPS] deleted playlists (name and songs), so one can be recovered by hand (no screen for it yet). */
-    private val backupFile = File(dir, "playlist-backups.json")
+    private val backups = KeptText(File(dir, "playlist-backups.json"), { org.json.JSONArray(it); true })   // (it was written in place: the app stopped half way lost all of them, 4k3)
     private fun backUp(p: UserPlaylist) {
-        try { backupFile.writeText(PlaylistMerge.withBackup(if (backupFile.exists()) backupFile.readText() else null, p.id, p.name, p.jfId, p.paths.toList(), System.currentTimeMillis())) } catch (_: Exception) { }
+        val songs = p.paths.toList(); val at = System.currentTimeMillis()
+        ioThread.execute { try { backups.write(PlaylistMerge.withBackup(backups.read(), p.id, p.name, p.jfId, songs, at)) } catch (_: Exception) { } }
     }
 
     fun deletePlaylist(id: String) {
@@ -324,6 +327,9 @@ class UserData(dir: File) {
      * next person's sign-in merged it into their own account.
      */
     fun clearPersonal() {
+        // the files go now, not with the save that follows: that one can fail or never come, and a file that could not be read would have been joined to the
+        // emptied lists (4k3). What was on its way in or out belongs to the person before ([person]).
+        person++; kept.discard()
         favorites.clear(); favAt.clear(); favGone.clear(); playlists.clear(); recents.clear(); recentAt.clear(); downloads.clear(); plays.clear(); synchronized(playLog) { playLog.clear() }; meta.clear()
         deletedPlaylists.clear(); deletedPlaylistJf.clear(); ratings.load(null); held.clear()
         favStates.values.forEach { it.value = false }
@@ -347,23 +353,41 @@ class UserData(dir: File) {
 
     private fun load() {
         try {
-            if (!file.exists()) return
-            val o = JSONObject(file.readText())
-            ratings.load(o.optJSONArray("ratings"))
-            o.optJSONArray("fav")?.let { a -> for (i in 0 until a.length()) favorites.add(a.getString(i)) }
-            o.optJSONObject("favat")?.let { m -> m.keys().forEach { k -> favAt[k] = m.optLong(k) } }
+            // could not be read at the start and now it can (4k3): taken in on the main thread, where everything here is changed, then saved together with
+            // what was changed meanwhile
+            kept.late = { text -> val whose = person; val join = { if (whose == person) { take(text, late = true); kept.adopted(); refreshFavStates(); changed() } }; main?.post(join) ?: join() }
+            kept.read()?.let { take(it, late = false) }
+            kept.older()?.let { take(it, late = true) }   // (moved aside in an earlier run because it could not be read)
+        } catch (_: Exception) {}
+    }
+
+    /** What was saved, put into the empty lists at the start, or ([late]) joined to what is there: what was changed or taken away meanwhile stays so. */
+    private fun take(saved: String, late: Boolean) {
+        try {
+            val o = checked?.takeIf { it.first === saved }?.second ?: JSONObject(saved)
+            checked = null
+            if (late) ratings.merge(ratings.parse(o.optJSONArray("ratings"))) else ratings.load(o.optJSONArray("ratings"))
+            val goneNow = favGone.mapTo(HashSet()) { it.p }; val listsNow = playlists.mapTo(HashSet(deletedPlaylists)) { it.id }; val downNow = downloads.mapTo(HashSet()) { it.path to it.time }
+            o.optJSONArray("fav")?.let { a -> for (i in 0 until a.length()) a.getString(i).let { if (it !in goneNow) favorites.add(it) } }
+            o.optJSONObject("favat")?.let { m -> m.keys().forEach { k -> if (k !in goneNow) favAt[k] = maxOf(m.optLong(k), favAt[k] ?: 0L) } }
             o.optJSONArray("favgone")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { g -> favGone.add(FavoriteSync.Fav(g.optString("p"), g.optString("t"), g.optString("a"), g.optLong("w"))) } }
-            o.optJSONObject("plays")?.let { p -> p.keys().forEach { k -> plays[k] = p.optInt(k) } }
-            o.optJSONArray("playlog")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { r -> playLog.add(PlayRecord(r.optString(0), r.optDouble(1), r.optDouble(2), r.optLong(3))) } }
-            o.optJSONArray("recent")?.let { a -> for (i in 0 until a.length()) recents.add(a.getString(i)) }
-            o.optJSONObject("recentat")?.let { m -> m.keys().forEach { k -> recentAt[k] = m.optLong(k) } }
-            o.optJSONArray("dl")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { d -> downloads.add(DownloadEntry(d.optString("a"), d.optString("t"), d.optString("al"), d.optString("p"), d.optLong("w"), d.optString("s"))) } }
-            o.optJSONObject("meta")?.let { m -> m.keys().forEach { k -> m.optJSONArray(k)?.let { v -> meta[k] = v.optString(0) to v.optString(1) } } }
+            o.optJSONObject("plays")?.let { p -> p.keys().forEach { k -> plays[k] = p.optInt(k) + (plays[k] ?: 0) } }
+            o.optJSONArray("playlog")?.let { a -> synchronized(playLog) { playLog.addAll(0, List(a.length()) { a.optJSONArray(it) }.filterNotNull().map { r -> PlayRecord(r.optString(0), r.optDouble(1), r.optDouble(2), r.optLong(3)) }) } }
+            o.optJSONArray("recent")?.let { a -> val have = recents.toHashSet(); for (i in 0 until a.length()) a.getString(i).let { if (it !in have) recents.add(it) } }
+            o.optJSONObject("recentat")?.let { m -> m.keys().forEach { k -> recentAt[k] = maxOf(m.optLong(k), recentAt[k] ?: 0L) } }
+            o.optJSONArray("dl")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { d -> if (d.optString("p") to d.optLong("w") !in downNow) downloads.add(DownloadEntry(d.optString("a"), d.optString("t"), d.optString("al"), d.optString("p"), d.optLong("w"), d.optString("s"))) } }
+            o.optJSONObject("meta")?.let { m -> m.keys().forEach { k -> m.optJSONArray(k)?.let { v -> if (k !in meta) meta[k] = v.optString(0) to v.optString(1) } } }
             o.optJSONArray("deleted")?.let { a -> for (i in 0 until a.length()) deletedPlaylists.add(a.getString(i)) }
             o.optJSONArray("deljf")?.let { a -> for (i in 0 until a.length()) deletedPlaylistJf.add(a.getString(i)) }
             o.optJSONArray("lists")?.let { a ->
                 for (i in 0 until a.length()) {
                     val p = a.getJSONObject(i)
+                    if (p.getString("id") in listsNow) {
+                        // the same playlist came in from the account meanwhile: the newer of the two stays, or songs added without a signal were lost
+                        val here = playlists.firstOrNull { it.id == p.getString("id") }
+                        if (here == null || here.mtime >= p.optLong("m", 0L)) continue
+                        playlists.remove(here)
+                    }
                     val paths = ArrayList<String>()
                     p.getJSONArray("p").let { pa -> for (j in 0 until pa.length()) paths.add(pa.getString(j)) }
                     playlists.add(UserPlaylist(p.getString("id"), p.getString("n"), paths, p.optLong("m", 0L), p.optString("jf").ifBlank { null },
@@ -379,6 +403,8 @@ class UserData(dir: File) {
     // (null in a JVM unit test, where there is no main thread: the save then runs straight away)
     private val main by lazy { try { android.os.Handler(android.os.Looper.getMainLooper()) } catch (_: RuntimeException) { null } }
     private var savePending = false
+    /** Counts the people signed in here one after another: what was started for one is dropped for the next. */
+    @Volatile private var person = 0
     private fun save() {
         if (savePending) return
         savePending = true
@@ -401,7 +427,8 @@ class UserData(dir: File) {
                     o.put("deljf", JSONArray(deletedPlaylistJf.toList()))
                 }
             } catch (_: Exception) { return@Runnable }
-            ioThread.execute { try { file.writeText(o.toString()) } catch (_: Exception) {} }
+            val whose = person
+            ioThread.execute { try { if (whose == person) kept.write(o.toString()) } catch (_: Exception) {} }
         }
         main?.postDelayed(write, 800) ?: write.run()
     }

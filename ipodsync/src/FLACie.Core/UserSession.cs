@@ -43,7 +43,7 @@ public sealed partial class UserSession
     {
         get
         {
-            if (!privateRead) { privateRead = true; try { if (PrivateFile is { } f && File.Exists(f) && long.TryParse(File.ReadAllText(f), out var ticks)) privateUntil = new DateTime(ticks, DateTimeKind.Utc); } catch (Exception) { } }
+            if (!privateRead) { privateRead = true; try { if (PrivateFile is { } f && File.Exists(f) && long.TryParse(SafeFile.Again(() => File.ReadAllText(f)), out var ticks)) privateUntil = new DateTime(ticks, DateTimeKind.Utc); } catch (Exception) { } }
             return privateUntil;
         }
     }
@@ -422,6 +422,7 @@ public sealed partial class UserSession
     /// <summary>The account is an administrator of its Jellyfin server.</summary>
     public bool IsAdmin { get; private set; }
     /// <summary>Asks Jellyfin whether this account administers it; false when Jellyfin did not answer (then <see cref="IsAdmin"/> is left as it was).</summary>
+    public Task<bool> CheckAdminAsync(JellyfinClient jf, CancellationToken ct) => Jellyfin is { } a ? CheckAdminAsync(jf, a, ct) : Task.FromResult(false);
     async Task<bool> CheckAdminAsync(JellyfinClient jf, JellyfinAccount a, CancellationToken ct)
     {
         try { IsAdmin = (await jf.GetAsync(a, "/Users/Me", ct))?["Policy"]?["IsAdministrator"]?.GetValue<bool>() == true; return true; }
@@ -713,9 +714,13 @@ public sealed partial class UserSession
     /// The lists are gone through once, not once per song (<see cref="OwnSongs"/>).</summary>
     public Func<Track, int> SearchBoost()
     {
-        var mine = Own;
-        return t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
+        // (the same one each time while the hearts and ratings are the same: Library.Search keeps its answers by it)
+        var mine = Own; if (boost is { } b && ReferenceEquals(b.For, mine)) return b.Boost;
+        Func<Track, int> now = t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
+        boost = new(mine, now); return now;
     }
+    sealed record BoostOf(object For, Func<Track, int> Boost);
+    volatile BoostOf? boost;
     /// <summary>This person's own song for search's Top result: a favourite, rated well, or played (the phone also counts one kept offline).</summary>
     public bool IsOwnSong(Track t) => SearchBoost()(t) > 0 || (t.JellyfinId is { } id && PlayStats.Any(p => p.Plays > 0 && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)));
     public bool IsFavorite(Track t) => Own.Favourite(t);

@@ -18,6 +18,10 @@ object CarText {
         return s.ifEmpty { title.trim() }
     }
 
+    /** No row of the car shows more letters than this; a longer name only made the whole list heavier ([BrowseTree.ANSWER_BYTES]). */
+    const val LONGEST = 200
+    fun cut(s: String): String = if (s.length <= LONGEST) s else s.take(LONGEST - 1).trimEnd() + "…"
+
     /** A station's name without its slogan ("Capital FM - London's No.1 Hit Music Station" is "Capital FM"); a short front is part of the name ("XS - Manchester"). */
     private val brackets = Regex("""\s*[(\[][^)\]]*[)\]]""")
     private val streamWords = Regex("""(\s+(\d+\s?k(bps)?|aac\+?|he-aac|mp3|ogg|opus|flac|hls))+\s*$""", RegexOption.IGNORE_CASE)

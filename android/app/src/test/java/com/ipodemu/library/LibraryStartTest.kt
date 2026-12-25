@@ -24,6 +24,18 @@ class LibraryStartTest {
         assertEquals(all.sortedWith(compareBy({ sortKey(it.album) }, { it.discNo }, { it.trackNo }, { sortKey(it.title) })), all.sortedWith(keys.albumOrder))
     }
 
+    /** 4i2, 25 Dec: the saved library is read from two files; the same song is then one object, not two. */
+    @Test fun aSongReadTwiceIsKeptOnce() {
+        val shown = List(300) { t(it, "Song $it", "Album ${it % 9}", 1, it) }
+        val fresh = shown.map { if (it.path == "p7") it.copy(title = "New name") else it.copy() } + t(999, "Extra", "Album", 1, 1)
+        val out = LibraryOpen.reuse(fresh, shown.associateBy { it.path })
+        assertEquals("nothing is changed by it", fresh, out)
+        assertEquals("all but the renamed and the new one", 299, out.count { o -> shown.any { it === o } })
+        assertTrue(LibraryOpen.same(shown, shown.map { it.copy() }))
+        assertTrue("one renamed is not the same", !LibraryOpen.same(shown, out.dropLast(1)))
+        assertTrue("another order is not the same", !LibraryOpen.same(shown, shown.reversed()))
+    }
+
     @Test fun theSameFixesAgainChangeNothing() {
         val some = """{"fixes":[{"id":"877e7bb10eec5eef416c403ebb265f65","album":"Impossible"}],"hidden":["aa"]}"""
         LibraryFixes.parse(some); val v = LibraryFixes.version

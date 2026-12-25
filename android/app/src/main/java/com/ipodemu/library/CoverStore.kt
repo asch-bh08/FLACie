@@ -281,5 +281,8 @@ enum class CoverPlan {
         /** The server sent [key] a new picture over a saved one: the other size is forgotten, and its file is to be deleted by the caller, so both
          *  sizes show the same picture (owner, 20 Dec, 3g4: one song, two albums' covers). Returns the other size's key. */
         fun newPicture(index: CoverIndex, key: String): String = otherSize(key).also { index.forgetFile(it) }
+        /** The server says [key]'s saved picture is no longer there (404): neither size keeps it, so no place goes on showing it beside one that shows
+         *  none (3g4, 25 Dec). Returns the other size's key; the caller deletes both files. */
+        fun gone(index: CoverIndex, key: String): String = otherSize(key).also { index.forgetFile(key); index.forgetFile(it); index.noPicture(key); index.noPicture(it) }
     }
 }

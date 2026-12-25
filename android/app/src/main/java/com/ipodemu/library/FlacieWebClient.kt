@@ -73,6 +73,8 @@ class FlacieWebClient(private val prefs: Prefs) {
         val downloads: Boolean = true, val bulk: Boolean = true,
         // recommended songs fetched on their own (owner, 1 Dec); a server from before says nothing, read as on
         val forYouOn: Boolean = true, val forYouPerDay: Int = 10, val forYouNote: String = "",
+        /** What to know before downloads stop for want of room, in the server's words; empty with plenty of room (3s4, 24 Dec). */
+        val musicLow: String = "",
     )
 
     companion object {
@@ -85,7 +87,8 @@ class FlacieWebClient(private val prefs: Prefs) {
                 st.optLong("musicFree", -1), st.optLong("musicTotal", -1), st.optInt("nasSongs"), st.optLong("nasBytes"),
                 o.optBoolean("downloads", true), o.optBoolean("bulk", true),
                 o.optJSONObject("forYou")?.optBoolean("enabled", true) ?: true, o.optJSONObject("forYou")?.optInt("perDay", 10) ?: 10,
-                o.optJSONObject("forYou")?.optString("lastNote")?.takeIf { it != "null" } ?: "")
+                o.optJSONObject("forYou")?.optString("lastNote")?.takeIf { it != "null" } ?: "",
+                st.optString("low").takeIf { it != "null" } ?: "")
         }
         fun parseImportSongs(t: String): ImportSongs {
             val o = JSONObject(t); val a = o.optJSONArray("songs") ?: JSONArray()
@@ -217,7 +220,10 @@ class FlacieWebClient(private val prefs: Prefs) {
             return try { if (c.responseCode == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
         }
         val c = open("/api/link?url=" + java.net.URLEncoder.encode(url, "UTF-8"), "GET").apply { connectTimeout = 4_000; readTimeout = 10_000 }
-        return try { if (c.responseCode == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
+        return try {
+            val code = c.responseCode; if (code >= 500) throw java.io.IOException("HTTP $code")   // the server is there but not well: not the link's fault
+            if (code == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null
+        } finally { c.disconnect() }
     }
 
     /** Asks FLACie Web for the song at a SoundCloud or YouTube link (`POST /api/download {url}`, owner 8 Nov); returns the job id. Throws [Refused] on a no. */
@@ -296,6 +302,8 @@ class FlacieWebClient(private val prefs: Prefs) {
     /** Who made the playlists others share with this account: { "<Jellyfin playlist id>": "Dad" } ([ListMakers], 4k5). */
     fun listMakers(): String = send("/api/playlists/owners", "GET")
 
+    /** Today's For You mixes, the ones the web shows ([DayMixes]). */
+    fun recommendMixes(): List<DayMixes.Sent> = DayMixes.parse(send("/api/recommend/mixes", "GET"))
     /** Home's shelves as the engine builds them. */
     fun recommendHome(): List<RecPick.Shelf> = RecPick.parseHome(send("/api/recommend/home", "GET"))
 

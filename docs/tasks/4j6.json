@@ -1,0 +1,64 @@
+{
+ "parts": [
+  {
+   "name": "After a server restart the song is there again, paused at its second, never playing by itself",
+   "web": "1h-recover.spec, 24 Dec, 5 of 5: FLACie killed and started again, the song is back paused at its second, nothing starts within 5 s",
+   "phone": "restart-android walk on GitHub's phone, 25 Dec (51716421126), 10 of 10: server gone 14 s and back, the paused song stays paused; a silent one waits, paused"
+  },
+  {
+   "name": "One tap on Play goes on from there",
+   "web": "same spec: one press on Play goes on from that second, after a restart while playing and while paused",
+   "phone": "restart-android walk on GitHub's phone, 25 Dec (51716421126), 10 of 10: one press on Play goes on once the server is back"
+  },
+  {
+   "name": "A paused song or station is never started by a retry or a new connection",
+   "web": "1h-recover.spec: a paused song whose line breaks is not started by the tries to get it back; 1z-radio-drops.spec: the same for a station; 25 of 25 here, 25 Dec",
+   "phone": "restart-android walk on GitHub's phone, 25 Dec (51720880895, commit 5cff2237d), 11 of 11, on the code with the pauses from the car and headset; WeakSignalTest and RemotePress in the phone unit tests"
+  },
+  {
+   "name": "A short drop while music plays carries on without a gap",
+   "web": "same spec: the line cut for 3 s while music plays, not one pause or start, at most 1 s off the clock",
+   "phone": "restart-android walk on GitHub's phone, 25 Dec (51716421126), 10 of 10: server gone 6 s, the song plays on from what the phone has; a short restart is waited out by itself"
+  },
+  {
+   "name": "A test that restarts the server, playing and paused",
+   "web": "1h-recover.spec kills and restarts a FLACie of its own, once playing and once paused",
+   "phone": "restart-android.mjs kills and restarts the server under the app, playing, paused and while a song is asked for"
+  },
+  {
+   "name": "The Windows app the same",
+   "web": "it shows the same FLACie Web, packaged beside it, with the same player script, so the same spec covers it; not run on Windows itself",
+   "phone": "none: the Windows app is no phone app"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "slow line and an error: 1h-recover (line cut 3 s, element in error), 1z-radio-drops; server gone 7 s and back; empty queue or long names: nothing new is drawn",
+   "phone": "restart-android walk: server gone, song not on the phone, back early and late; dead zones: WeakSignalTest. Empty queue or long names: nothing new is drawn"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "none: nothing is laid out anew; the one new line uses the player's own notice",
+   "phone": "none: nothing is laid out anew; the one new line uses the app's own notice"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "none: nothing runs on opening or scrolling, only when the server was away",
+   "phone": "none: nothing runs on opening or scrolling; one timer of ten seconds, only while a song that should play is silent"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Spotify on a PC: its users report that a short outage empties the song and the queue until the app is restarted; here song, queue and second are all kept",
+   "phone": "Spotify on Android: users report it starts by itself when the app is opened again or a car or Bluetooth drops; here a reopened app and a returned line leave it paused"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "music stopped by a restart: the page says FLACie was away and that Play goes on; paused by hand it says nothing (1h-recover.spec)",
+   "phone": "Pause from the car or a headset also counts between two tries, and the notice also comes in the car and goes when Play is pressed (RemotePress, WeakSignalTest)"
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "a helper's own walk (phone and PC, three restarts in a row, media key, lyrics open, radio): the notice stayed after Play was pressed; fixed, in 1h-recover.spec",
+   "phone": null
+  }
+ ]
+}

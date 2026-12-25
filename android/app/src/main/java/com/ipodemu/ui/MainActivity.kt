@@ -80,13 +80,15 @@ class MainActivity : ComponentActivity() {
                 } else AppRoot(this@MainActivity)
             }
         }
-        handleIntent(intent)
+        // only a new ask: Android hands the old one over again when it brings the app back from the recent apps after closing it, and "Carry on", "play ..." or a
+        // sound file opened hours ago then started the music by itself (4j6, 25 Dec)
+        if (savedInstanceState == null && (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIntent(intent)
         Boot.mark("MainActivity.onCreate end")
         window.decorView.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
             private var n = 0
             override fun onDraw() {
                 if (++n <= 3) Boot.mark("frame $n drawn")
-                if (n == 1) window.decorView.post { startLibrary() }   // loading the saved library competes with the first frame for the CPU: it starts once that is on screen
+                if (n == 1) window.decorView.post { startLibrary(); app.firstFrameDrawn() }   // loading the saved library competes with the first frame for the CPU: it starts once that is on screen
                 if (n >= 3) window.decorView.post { window.decorView.viewTreeObserver.removeOnDrawListener(this) }
             }
         })
@@ -109,7 +111,7 @@ class MainActivity : ComponentActivity() {
         // What's this song? answered in the background (RecogniseInBackground.kt): "Carry on from 1:42" / "Play from the start" on its notification
         // an invite's notification (2c6): Join, Not now, or a tap that shows its notice in the app
         if (intent?.action in setOf(InviteLine.JOIN, InviteLine.DISMISS, InviteLine.SHOW)) {
-            val inv = app.invites.byId(intent?.getStringExtra("id")) ?: app.ui.invite
+            val inv = app.invites.of(intent) ?: app.ui.invite
             if (inv != null) when (intent?.action) { InviteLine.JOIN -> app.invites.join(inv); InviteLine.DISMISS -> app.invites.clear(inv); else -> app.ui.invite = inv }
             intent?.action = null; return
         }
@@ -147,9 +149,12 @@ class MainActivity : ComponentActivity() {
         }
         // the downloads notice was tapped: Offline music
         if (intent?.getStringExtra(com.ipodemu.library.offline.OfflineManager.EXTRA_OPEN) == "downloads") { app.ui.openDownloadsRequest++; intent.removeExtra(com.ipodemu.library.offline.OfflineManager.EXTRA_OPEN); return }
-        // "Share" from Spotify or Deezer: only a playlist or album link is taken (anything else shared as text is ignored), and it is only put in the link box
+        // "Share" from Spotify or Deezer: a playlist or album link is put in the link box; a song's, an artist's or a short link opens Search, which reads it (1d2, 25 Dec:
+        // a song shared to FLACie opened the app and nothing more). Other text is ignored
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            com.ipodemu.library.LinkImport.recognise(intent.getStringExtra(Intent.EXTRA_TEXT))?.let { app.ui.sharedLink = it; app.ui.sharedLinkRequest++ }
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+            com.ipodemu.library.LinkImport.recognise(text)?.let { app.ui.sharedLink = it; app.ui.sharedLinkRequest++ }
+                ?: com.ipodemu.library.LinkAnswers.sharedLink(text, app.prefs.flacieWebUrl)?.let { app.ui.searchQuery = it; app.ui.openRequest = com.ipodemu.UiState.OPEN_SEARCH }
             intent.action = null
             return
         }

@@ -48,6 +48,8 @@ class UiState(private val prefs: Prefs) {
     var carOpen by mutableStateOf(false)
     /** Search text, kept while switching tabs. */
     var searchQuery by mutableStateOf("")
+    /** The song a pasted link named, for as long as the search box holds the search for it (1d2). */
+    var linkedSong by mutableStateOf<com.ipodemu.library.LinkAnswers.Song?>(null)
     var viewMode by mutableIntStateOf(0)
         private set
     var model by mutableStateOf(prefs.model)

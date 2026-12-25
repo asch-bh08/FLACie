@@ -96,6 +96,12 @@ for (const [artist, album, year, titles] of prodigy) {
       DateCreated: new Date(Date.UTC(2024, 6, 1 + n % 28)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' });
   });
 }
+// VERSIONS=1 (4j7-after-one-song.spec.ts, on a mock of its own): a single that holds only its own versions, one under the remixer's name, and an album with two of one song
+if (process.env.VERSIONS) for (const [by, album, titles] of [
+  ['Lab Joy', 'Dreamer', ['Dreamer (Radio Edit)', 'Dreamer (Club Mix)', 'Dreamer Extended Mix', 'Dreamer (Loveland Remix)']],
+  ['Nova Lane', 'Night Roads', ['Signals', 'Long Way Down', 'Long Way Down (Live)', 'Paper Moon']],
+]) titles.forEach((t, i) => songs.push({ Id: `p9${album === 'Dreamer' ? 1 : 2}${i}`, Name: t, Artists: [t.includes('Loveland') ? 'Loveland' : by], AlbumArtist: by, Album: album, AlbumId: `val-${album.replace(/\W/g, '')}`, IndexNumber: i + 1, ParentIndexNumber: 1,
+  RunTimeTicks: (200 + i * 11) * 10_000_000, ProductionYear: 1994, Path: `/music/${by}/${album}/0${i + 1} ${t}.flac`, Genres: ['Electronic'], DateCreated: new Date(Date.UTC(2024, 6, 1 + i)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' }));
 // like a real Jellyfin: every item names its album's picture (AlbumPrimaryImageTag) as well as its own, and says when it was last saved
 const saved0 = new Date(Date.UTC(2025, 5, 1)).toISOString();
 for (const x of songs) { x.AlbumPrimaryImageTag = 'at-' + x.AlbumId; x.DateLastSaved = saved0; }
@@ -140,7 +146,8 @@ const radioAsks = [], radioPlays = []; let radioDown = false, radioRefused = 0;
 let longSession = false, sessionPaused = false, sessionDeaf = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
 let noLyrics = new Set(), heldLyrics = null, untimedWords = new Set(['s7']);
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
-const wordless = 's40';
+// (s40 gets made-by-ear words from 1z-made-lyrics, and the server keeps them: a spec that needs a song without any takes s39, which no spec makes words for; 4j8, 25 Dec)
+const wordless = ['s40', 's39'];
 const streamLog = [];
 const counts = { sessions: 0, usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
@@ -301,6 +308,8 @@ http
         st('lab-gb-sync', 'Lab Sync UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 2),
         // 2a9: the same sound, but the station never names the song (with /__tunes?on=1)
         st('lab-gb-quiet', 'Lab Quiet UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 1)];
+      // more than a list of stations shows at first, for whoever searches "many" (1f5-show-more.spec.ts)
+      if (name === 'many') return json(res, 200, Array.from({ length: 40 }, (_, i) => st('lab-many-' + i, `Lab Many ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 40 - i)));
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
       if ('lab wave'.includes(name) && name.length > 5) all = [...all, ...Array.from({ length: 40 }, (_, i) => st('lab-wave-' + i, `Lab Wave ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 60 - i))];   // more than one page of them (1f5)
@@ -308,7 +317,7 @@ http
       return json(res, 200, all);
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
-    if (p === '/__tunes') { tunes = q.get('on') === '1'; return json(res, 200, { tunes, read: [...staticReads] }); }
+    if (p === '/__tunes') { tunes = q.get('on') === '1'; if (q.get('forget')) staticReads.clear(); return json(res, 200, { tunes, read: [...staticReads] }); }
     if (p === '/__radio/live/lab-gb-sync' || p === '/__radio/live/lab-gb-quiet') {
       const named = p.endsWith('sync'); radioPlays.push(p.slice(14));
       const snd = syncSound(), per = 16000; let sec = 0;
@@ -441,7 +450,7 @@ http
     // every song has synced lyrics, a line every 0.6 s (Jellyfin's shape: Start in 100 ns ticks); the iPod desk writes them into its journal
     const lyricsM = /^\/Audio\/([^/]+)\/Lyrics$/.exec(p);
     if (lyricsM && heldLyrics?.id === lyricsM[1]) await heldLyrics.come;
-    if (lyricsM && (lyricsM[1] === wordless || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
+    if (lyricsM && (wordless.includes(lyricsM[1]) || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
     // Meridian 7's lyrics have no times, as many files' do (3l4)
     if (lyricsM && untimedWords.has(lyricsM[1])) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
     // Lab 1: a line every 3 s, the same words as 1z-radio-breaks puts on disk. The server keeps a song's words in memory, so whichever test asks first must get the same ones.
@@ -465,7 +474,7 @@ http
     }
     if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d|9\d\d)|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      const id = p.split('/')[2], src = tunes ? tuneOf(id) : wav; if (tunes && /static=true/.test(req.url)) staticReads.add(id);
+      const id = p.split('/')[2], src = tunes ? tuneOf(id) : wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;
       if (hang === 'next' && !hungId) hungId = id;
       if (hungId === id) { counts.streamHung++; return; }   // never answered: the request stays open until the caller lets go

@@ -246,4 +246,34 @@ public class EngineTests
             Assert.True(picks.FindIndex(p => p.Track == hit) < picks.FindIndex(p => p.Track == other));
         }
     }
+
+    /// <summary>25 Dec (4j7): after one song none of its own versions, also not under the remixer's name or without brackets, and none of two versions of another song.</summary>
+    [Theory]
+    [InlineData("Dreamer", "Livin' Joy")]
+    [InlineData("Dreamer (Club Mix)", "Livin' Joy")]   // a single that holds only its mixes: what plays is one itself
+    public void After_a_song_come_other_songs_never_its_own_versions(string title, string artist)
+    {
+        var on = Song(title, artist, "Dance");
+        Track[] own = [Song("Dreamer Extended Mix", "Livin' Joy", "Dance"), Song("Dreamer (Armin Remix)", "Armin", "Dance"), Song("Dreamer - Live", "Livin' Joy", "Dance"), Song("Dreamer Dub Mix", "Some DJ", "Dance"), Song("Dreamer (Radio Edit)", "Livin' Joy", "Dance")];
+        Track[] twice = [Song("Follow Me", "Jam", "Dance"), Song("Follow Me Extended Mix", "DJ Who", "Dance")];
+        var others = Enumerable.Range(1, 6).Select(i => Song("Other " + (char)('A' + i), "Artist " + i, "Dance")).ToList();
+        Track[] all = [on, .. own, .. twice, .. others];
+        var picks = Next(all, all.Select(t => Heard(t, 5)).ToList(), all.ToDictionary(t => t, _ => Club), [on], new EngineOptions(Take: 12),
+            related: [new CatalogSong("Bootlegger", "Dreamer Bootleg", "x", null, 200_000, 1, 1)]);
+        Assert.DoesNotContain(picks, p => (p.Track?.Title ?? p.New!.Title).StartsWith("Dreamer"));
+        Assert.Single(picks, p => p.Track is { } t && t.Title.StartsWith("Follow Me"));
+        Assert.True(others.All(o => Has(picks, o)), "the other songs come instead");
+    }
+
+    /// <summary>25 Dec (4j7): a club mix goes on with mixes and songs, never with a live take of something else; after a live take other live ones may come.</summary>
+    [Theory]
+    [InlineData("Dreamer (Club Mix)", "Follow Me (Extended Mix)", "Long Way Down (Live)")]
+    [InlineData("Dreamer (Live)", "Long Way Down (Live)", "Follow Me (Extended Mix)")]
+    public void A_queue_of_versions_goes_on_with_its_own_kind(string playing, string comes, string stays)
+    {
+        var on = Song(playing, "Livin' Joy", "Dance");
+        Track[] all = [on, Song("Follow Me (Extended Mix)", "Jam", "Dance"), Song("Long Way Down (Live)", "Nova", "Dance"), Song("Plain", "Third", "Dance")];
+        var picks = Next(all, all.Select(t => Heard(t, 5)).ToList(), all.ToDictionary(t => t, _ => Club), [on], new EngineOptions(Take: 12));
+        Assert.Contains(picks, p => p.Track?.Title == comes); Assert.DoesNotContain(picks, p => p.Track?.Title == stays); Assert.Contains(picks, p => p.Track?.Title == "Plain");
+    }
 }

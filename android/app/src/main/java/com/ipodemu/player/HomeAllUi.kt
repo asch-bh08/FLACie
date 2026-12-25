@@ -51,7 +51,7 @@ fun HomeAllScreen(id: String, nav: PlayerNav) {
     val lib = app.library
     val shelf = if (id == HomeAll.MIXES || id == HomeAll.ARTISTS) null else HomeCache.last?.shelves?.firstOrNull { it.id == id }
     val mixes by produceState(emptyList<com.ipodemu.library.Mix>(), id) {
-        if (id == HomeAll.MIXES) value = kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.Recommender.mixes(lib, app.userData) } catch (_: Exception) { emptyList() } }
+        if (id == HomeAll.MIXES) value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app) } catch (_: Exception) { emptyList() } }
     }
     val artists by produceState(emptyList<Pair<String, String?>>(), id) {
         if (id == HomeAll.ARTISTS) value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }

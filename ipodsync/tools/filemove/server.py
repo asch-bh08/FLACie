@@ -1,3 +1,4 @@
+import errno
 import http.server
 import json
 import time
@@ -22,6 +23,32 @@ REPLACED = ".flacie-replaced"
 ROUTES = ["move", "fetch", "probe", "carry-tags", "ytdl", "file", "retire", "purge", "playlist", "artist-sets", "find-sets", "find-tracks", "shazam", "resolve"]
 MAX_FETCH = 700 * 1024 * 1024
 YTDL_BASE = "http://172.17.0.1:8091"
+
+
+def put(src, dst):
+    """Moves a file to its name in one step, or not at all. From another disk (slskd's downloads often are) it is copied first, beside its place as .part: a disk
+    that ran full on the way left half a song in the library under its finished name (24 Dec)."""
+    try:
+        os.rename(src, dst)
+        return
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+    tmp = dst + ".part"
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    os.remove(src)
+
+
+def failed(e, code):
+    """(status, words) for an error: a full disk is 507, so FLACie says that and not "not found"."""
+    full = isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT)
+    return (507, {"error": "no space left on the music disk"}) if full else (code, {"error": str(e)})
 
 
 def check_public(url):
@@ -87,10 +114,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not os.path.isfile(src):
                 raise FileNotFoundError(f"source not found: {body['from']}")
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.move(src, dst)
+            put(src, dst)
             self._reply(200, {"ok": True})
         except Exception as e:
-            self._reply(400, {"error": str(e)})
+            self._reply(*failed(e, 400))
 
     def _forward(self, path):
         """POST /ytdl, /probe, /carry-tags (an upgrade's old tags and cover onto its new copy, 10 Dec), /playlist, /artist-sets, /find-sets, /find-tracks, /shazam (a heard clip, as bytes; 7 Dec) and /resolve (a stream link, 9 Dec): forwards to the flacie-ytdl container (yt-dlp and ffprobe). The caller's key is passed on as is."""
@@ -160,10 +187,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 n += 1
                 dst = f"{base} ({n}){ext}"
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.move(src, dst)
+            put(src, dst)
             self._reply(200, {"ok": True, "to": os.path.relpath(dst, ROOT).replace(os.sep, "/")})
         except Exception as e:
-            self._reply(500, {"error": str(e)})
+            self._reply(*failed(e, 500))
 
     def _fetch(self):
         """POST /fetch {"url": "https://...", "to": "relative/path.ext"}: downloads a public https file straight into the library.
@@ -200,7 +227,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Exception as e:
             if tmp and os.path.exists(tmp):
                 os.remove(tmp)
-            self._reply(400, {"error": str(e)})
+            self._reply(*failed(e, 400))
 
     def do_GET(self):
         if not self._authed():

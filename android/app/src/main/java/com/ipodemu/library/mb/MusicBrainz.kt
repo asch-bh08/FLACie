@@ -193,14 +193,18 @@ class MbChoice(val mbid: String, val title: String, val artist: String, val albu
 
 class MbOverlay(private val file: File) {
     private var map: LinkedHashMap<String, MbChoice>? = null
+    private val kept = com.ipodemu.library.KeptText(file, { JSONObject(it); true }).also { k -> k.late = { text -> val old = read(text); for ((key, c) in old) load().putIfAbsent(key, c); k.adopted(); save() } }
     private fun load(): LinkedHashMap<String, MbChoice> {
         map?.let { return it }
+        return read(try { kept.read() } catch (_: Exception) { null }).also { m -> kept.older()?.let { for ((key, c) in read(it)) m.putIfAbsent(key, c) }; map = m }
+    }
+    private fun read(text: String?): LinkedHashMap<String, MbChoice> {
         val m = LinkedHashMap<String, MbChoice>()
         try {
-            if (file.exists()) { val o = JSONObject(file.readText()); for (k in o.keys()) { val c = o.getJSONObject(k)
+            if (text != null) { val o = JSONObject(text); for (k in o.keys()) { val c = o.getJSONObject(k)
                 m[k] = MbChoice(c.getString("m"), c.optString("t"), c.optString("a"), c.optString("al"), c.optString("r").ifEmpty { null }, c.optString("g").ifEmpty { null }, if (c.has("y")) c.optInt("y") else null, c.optLong("c")) } }
-        } catch (_: Exception) { m.clear() }
-        map = m; return m
+        } catch (_: Exception) { }
+        return m
     }
 
     @Synchronized fun get(key: String): MbChoice? = load()[key]
@@ -210,7 +214,7 @@ class MbOverlay(private val file: File) {
     private fun save() {
         try {
             val o = JSONObject(); for ((k, c) in load()) o.put(k, JSONObject().put("m", c.mbid).put("t", c.title).put("a", c.artist).put("al", c.album).put("r", c.releaseMbid ?: "").put("g", c.releaseGroupMbid ?: "").also { j -> c.year?.let { j.put("y", it) } }.put("c", c.chosenMs))
-            file.parentFile?.mkdirs(); val tmp = File(file.path + ".tmp"); tmp.writeText(o.toString()); if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+            file.parentFile?.mkdirs(); kept.write(o.toString())
         } catch (_: Exception) {}
     }
 }

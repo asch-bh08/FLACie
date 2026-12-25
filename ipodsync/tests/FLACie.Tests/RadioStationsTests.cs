@@ -38,6 +38,16 @@ public class RadioStationsTests
         Assert.Equal(["b", "a", "d", "c", "e"], pool.Select(t => t.Title));
     }
 
+    /// <summary>24 Dec (3w4): an hour of a station, recorded and put in somebody's playlist, stood in a mix as one song.</summary>
+    [Fact]
+    public void a_long_recording_is_never_a_song_of_a_mix()
+    {
+        WebPlaylist list(string id) => new("soundcloud", id, "dance " + id, WebPlaylistKind.Other, "", [new("Dance station, one hour", "Somebody", 3_600_000), new("A song", "B", 200_000), new("No length known", "C")]);
+        Assert.Equal(["A song", "No length known"], RadioStations.For("dance", [list("1"), list("2")], None)[0].Songs.Select(t => t.Title));
+        Track own(string title, long ms) => new("/" + title, title, "Dance Act", "Al", "Dance Act", 1, 1, ms, 0, null, 0, TrackSource.Jellyfin);
+        Assert.Equal(["Short"], RadioStations.FromLibrary("dance", [own("Short", 200_000), own("Whole show", 3_600_000)])!.Songs.Select(t => t.Title));
+    }
+
     [Fact]
     // owner, 13 Dec: "…": owning a song never moves it up a station
     public void owning_a_song_never_moves_it_up_the_station()

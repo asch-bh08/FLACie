@@ -200,7 +200,8 @@ public sealed class TasteProfile
     static string Dec(Track t) => t.Year >= 1900 ? decNames.GetOrAdd(t.Year / 10 * 10, d => d.ToString()) : "";
     // the album key is remembered per song, and ends in "|" when the album name has nothing left once cleaned (working that out each time was slow)
     static bool HasAlbum(Track t) => !t.AlbumKey.EndsWith('|');
-    static string Gen(Track t) => t.Genre.Length == 0 ? "" : genNames.Count < 10_000 ? genNames.GetOrAdd(t.Genre, g => g.Trim().ToLowerInvariant()) : t.Genre.Trim().ToLowerInvariant();
+    // (looked up first: Count takes every lock of the table, and was asked for each song of the library, half the time of a recommendation; 4i2, 24 Dec)
+    static string Gen(Track t) => t.Genre.Length == 0 ? "" : genNames.TryGetValue(t.Genre, out var g) ? g : genNames.Count < 10_000 ? genNames.GetOrAdd(t.Genre, x => x.Trim().ToLowerInvariant()) : t.Genre.Trim().ToLowerInvariant();
 
     void Add(Track t, double w)
     {

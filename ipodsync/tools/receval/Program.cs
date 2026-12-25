@@ -5,6 +5,12 @@
 //
 // Listening comes from listen/<account>.jsonl when an account has a log; otherwise from jellyfin/plays.tsv (user, time, Jellyfin item id: the
 // playback lines of Jellyfin's activity log, exported read-only). vibe.json is used when there is one; without it the engine goes on genre and artist.
+//
+// RECEVAL_MIXES=1: every For You mix of every account as it is today, with its songs, to be read by a person (4j9): how many artists, the most songs by one,
+// songs there twice in another version. The rules before 4j9: the same on a checkout from before it, built with -p:DefineConstants=OLD_MIXES.
+// RECEVAL_ROWS=1: Home's rows measured (4j9): of the songs each row offered on each of the last 30 days, how many were played that day, beside picks made blindly; and
+// where plays came from and how they ended, before and since 23 December. Only names of rows and numbers: these may be written down elsewhere.
+// What the mixes print is somebody's listening: it stays on the PC it was made on.
 using System.Globalization;
 using System.Text.Json;
 using FLACie.Core;
@@ -20,8 +26,8 @@ var libs = new Dictionary<string, Library>();
 var libDir = Path.Combine(dir, "library");
 if (!Directory.Exists(libDir)) Console.WriteLine("missing: library/ (no libraries, nothing to evaluate)");
 else
-    foreach (var f in Directory.EnumerateFiles(libDir, "*.v2.json"))
-        try { if (JsonSerializer.Deserialize<List<Track>>(File.ReadAllText(f)) is { } songs) libs[Path.GetFileName(f)[..^".v2.json".Length]] = new Library(songs); }
+    foreach (var f in Directory.EnumerateFiles(libDir, "*.v3.json"))
+        try { if (JsonSerializer.Deserialize<List<Track>>(File.ReadAllText(f)) is { } songs) libs[Path.GetFileName(f)[..^".v3.json".Length]] = new Library(songs); }
         catch (Exception e) when (e is JsonException or IOException or NotSupportedException) { Console.WriteLine($"skipped damaged library {Path.GetFileName(f)}: {e.Message}"); }
 var vibeFile = Path.Combine(dir, "vibe.json");
 var vibes = new Dictionary<string, Vibe>();
@@ -71,6 +77,8 @@ if (accounts.Count == 0 && File.Exists(tsv))
 foreach (var (name, lib, events) in accounts)
 {
     var ordered = events.OrderBy(e => e.At).ToList();
+    if (Environment.GetEnvironmentVariable("RECEVAL_MIXES") is not null) { Mixes(name, lib, ordered); continue; }
+    if (Environment.GetEnvironmentVariable("RECEVAL_ROWS") is not null) { Rows(name, lib, ordered); continue; }
     // RECEVAL_FEATURES=<file prefix>: every play with how it ended and what was known of the song just before it, as a table (what tells a skip from a finish?)
     if (Environment.GetEnvironmentVariable("RECEVAL_FEATURES") is { Length: > 0 } prefix)
     {
@@ -150,3 +158,41 @@ foreach (var (name, lib, events) in accounts)
     Console.WriteLine($"{name}: {cases.Count} cases from {ordered.Count} events, old {old:0.000} ({Hits(old)}/{cases.Count}), new {neu:0.000} ({Hits(neu)}/{cases.Count}), ratio {(old > 0 ? (neu / old).ToString("0.00") : "n/a (old has no hits)")}");
 }
 return 0;
+
+void Mixes(string name, Library lib, List<ListenEvent> ordered)
+{
+    var counts = new Dictionary<string, int>(StringComparer.Ordinal); var recents = new List<string>();
+    foreach (var e in Enumerable.Reverse(ordered))
+    {
+        if (e.Kind != ListenKind.Play || ListenClass.IsSkip(e) || lib.Resolve(e.Path, e.Title, e.Artist) is not { } t) continue;
+        counts[t.Path] = counts.GetValueOrDefault(t.Path) + 1; if (counts[t.Path] == 1) recents.Add(t.Path);
+    }
+    var now = ordered.Count > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ordered[^1].At).UtcDateTime : DateTime.UtcNow;
+#if OLD_MIXES
+    var mixes = ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now));
+#else
+    var tp = new TasteProfile(lib, [], [], [], now, events: ordered);
+    var mixes = ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now), new(tp.ArtistsTogether, null, t => vibes.GetValueOrDefault(t.Path), NewShare.Of(ordered)));
+#endif
+    Console.WriteLine($"== {name}: {lib.Songs.Count} songs, {recents.Count} different ones played, {mixes.Count} mixes");
+    foreach (var m in mixes)
+    {
+        var by = m.Tracks.GroupBy(t => Matching.PrimaryArtist(t.Artist)).ToList();
+        Console.WriteLine($"-- {m.Title} ({m.Subtitle}): {m.Tracks.Count} songs, {by.Count} artists, at most {by.Select(g => g.Count()).DefaultIfEmpty(0).Max()} by one, {m.Tracks.Count - m.Tracks.DistinctBy(Matching.SongKey).Count()} again in another version, {m.Tracks.Count(t => counts.ContainsKey(t.Path))} played before");
+        foreach (var t in m.Tracks) Console.WriteLine($"   {t.Artist} - {t.Title} [{t.Genre}, {t.Year}]");
+    }
+}
+
+void Rows(string name, Library lib, List<ListenEvent> ordered)
+{
+    var (rows, chance) = RecEval.HomeRows(ordered, (before, now) =>
+    {
+        var history = Enumerable.Reverse(before).Where(e => e.Kind == ListenKind.Play).DistinctBy(e => Matching.MatchKey(e.Title, e.Artist)).Take(200).Select(e => new PlayedEntry(e.Path, e.Title, e.Artist, e.At)).ToList();
+        return HomeBuilder.Build(lib, history, [], [], now, [], null, before, t => vibes.GetValueOrDefault(t.Path)).Select(s => (s.Id, s.Tracks.Concat(s.Albums.SelectMany(a => a.Tracks))));
+    }, 30, lib.Songs.Count);
+    Console.WriteLine($"== {name}: {lib.Songs.Count} songs; of a hundred songs offered, how many were played that day (blind picks: {chance:0.00})");
+    foreach (var r in rows) Console.WriteLine($"   {r.Id,-28} {r.PerHundred,6:0.0}   {r.Played} of {r.Songs} in {r.Days} days");
+    var cut = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+    foreach (var (when, part) in new[] { ("before 23 Dec", ordered.Where(e => e.At < cut)), ("since 23 Dec", ordered.Where(e => e.At >= cut)) })
+        foreach (var p in RecEval.ByPlace(part)) Console.WriteLine($"   {when,-14} {p.From,-22} {p.Plays,5} plays, {100.0 * p.Finished / p.Plays,3:0} % finished, {100.0 * p.Skipped / p.Plays,3:0} % skipped");
+}

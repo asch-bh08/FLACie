@@ -1284,8 +1284,11 @@ internal fun shareTrack(ctx: android.content.Context, t: Track) = shareSongs(ctx
  */
 internal fun shareSongs(ctx: android.content.Context, kind: String, name: String, songs: List<Track>) {
     val app = com.ipodemu.App.of(ctx)
-    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-        val link = com.ipodemu.library.ShareLinks.create(app.prefs, kind, name, songs)
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+        // the share sheet waits for the server's link: a press that would leave the screen as it was says what it is doing (3e8, 25 Dec)
+        val link = com.ipodemu.library.ShareLinks.saidWhenSlow(com.ipodemu.library.ShareLinks.SLOW_MS, { app.ui.say("Getting the link…") }) {
+            com.ipodemu.library.ShareLinks.create(app.prefs, kind, name, songs)
+        }
         val one = songs.firstOrNull()
         val text = when {
             link != null && kind == "song" && one != null -> "${one.title} by ${one.artist}: $link"
@@ -1296,11 +1299,9 @@ internal fun shareSongs(ctx: android.content.Context, kind: String, name: String
         // a subject too, so apps that file shared text (email, notes) name it after the song rather than "text"
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
             .putExtra(android.content.Intent.EXTRA_SUBJECT, name).putExtra(android.content.Intent.EXTRA_TITLE, name)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-            // no link: say why, rather than quietly sending only the name
-            if (link == null) app.ui.say(if (app.prefs.flacieWebUrl.isBlank()) "No link: open FLACie on the web once so this phone learns its address" else "Couldn't reach FLACie Web for a link: sharing the name", warn = true)
-            try { ctx.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
-        }
+        // no link: say why, rather than quietly sending only the name
+        if (link == null) app.ui.say(if (app.prefs.flacieWebUrl.isBlank()) "No link: open FLACie on the web once so this phone learns its address" else "Couldn't reach FLACie Web for a link: sharing the name", warn = true)
+        try { ctx.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
     }
 }
 
@@ -1507,7 +1508,10 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             }
             // owner, 12 Dec: "…": the lines fade into both edges instead of being sliced
             Column(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()
+            // measured, as the room over the first line goes by the card's height (1n7, 25 Dec)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val over = LyricsFit.over(maxHeight.value, if (big) 14f else 8f, if (big) 32f else 24f).dp
+            LazyColumn(Modifier.fillMaxSize()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -1517,7 +1521,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .08f to Color.Black, .84f to Color.Black, 1f to Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                 }, state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
-                item { Spacer(Modifier.height(if (big) 32.dp else 24.dp)) }
+                item { Spacer(Modifier.height(over)) }
                 itemsIndexed(l.lines) { i, line ->
                     val cur = l.synced && i == current
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
@@ -1545,6 +1549,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     )
                 }
                 item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
+            }
             }
             // the timing check: only there once asked for in the More menu (23 Dec, 3z5), then under the words and never scrolled away with them until it is
             // closed or the song ends (as on the web): a tenth of a second at a time, held down
@@ -1711,7 +1716,8 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
         val blur = android.os.Build.VERSION.SDK_INT >= 31
         // the cover washed across the page: blurred where Android can (12+), else only faint so it reads as colour, not a picture
         // (dimmer since 10 Dec evening, owner: "…")
-        ArtImage(t.artKey, Modifier.matchParentSize().graphicsLayer { alpha = if (blur) .36f else .12f }.then(if (blur) Modifier.blur(80.dp) else Modifier), thumb = true, corner = 0.dp)
+        // never behind a graph (4j4, 24 Dec): the calm ground is the Visualisers', which has the cover's colours alone
+        if (!calm) ArtImage(t.artKey, Modifier.matchParentSize().graphicsLayer { alpha = if (blur) .36f else .12f }.then(if (blur) Modifier.blur(80.dp) else Modifier), thumb = true, corner = 0.dp)
         Box(Modifier.matchParentSize().background(Color(0x8C000000)))
         SleeveAura(p, playing && !calm, Modifier.matchParentSize(), levels.takeIf { live }, tick)
         // darker toward the edges and the foot

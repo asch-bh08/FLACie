@@ -24,7 +24,7 @@ public sealed class FormatIndex
     /// <summary>Songs whose read gave nothing usable: how many times in a row, and the earliest time to try again (<see cref="ProbeBackoff"/>). Kept on disk.</summary>
     public sealed record Miss(int Fails, DateTime Next);
     readonly ConcurrentDictionary<string, Miss> misses = new();
-    readonly string file, missFile;
+    readonly KeptFile<Dictionary<string, AudioFacts>> kept; readonly KeptFile<Dictionary<string, Miss>> keptMisses;
     int dirty, missDirty;
     public int Count => facts.Count;
     /// <summary>Another number after every fact that came in: what was made of them before is old.</summary>
@@ -34,14 +34,13 @@ public sealed class FormatIndex
 
     public FormatIndex(DataPaths paths)
     {
-        file = Path.Combine(paths.Root, "audiofacts.json");
-        missFile = Path.Combine(paths.Root, "audiofacts-misses.json");
-        try { if (File.Exists(file) && JsonSerializer.Deserialize<Dictionary<string, AudioFacts>>(File.ReadAllText(file)) is { } d) foreach (var (k, v) in d) facts[k] = v; }
-        catch (Exception) { /* a damaged cache is just re-probed */ }
-        try { if (File.Exists(missFile) && JsonSerializer.Deserialize<Dictionary<string, Miss>>(File.ReadAllText(missFile)) is { } m) foreach (var (k, v) in m) misses[k] = v; }
-        catch (Exception) { }
+        kept = new(Path.Combine(paths.Root, "audiofacts.json"), count: d => d.Count);
+        keptMisses = new(Path.Combine(paths.Root, "audiofacts-misses.json"), copy: false);   // only when to try again
+        kept.Load(Add); keptMisses.Load(Add);
         Current = this;
     }
+    void Add(Dictionary<string, AudioFacts> d) { foreach (var (k, v) in d) facts.TryAdd(k, v); }
+    void Add(Dictionary<string, Miss> d) { foreach (var (k, v) in d) if (!facts.ContainsKey(k)) misses.TryAdd(k, v); }
 
     /// <summary>True when the song has no real read and is not waiting out a back-off: the background probe may try it now.</summary>
     public bool Due(Track t, DateTime now) => !misses.TryGetValue(Key(t), out var m) || now >= m.Next;
@@ -85,12 +84,8 @@ public sealed class FormatIndex
 
     public void Flush()
     {
-        if (Interlocked.Exchange(ref dirty, 0) != 0)
-            try { var tmp = file + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(facts)); File.Move(tmp, file, true); }
-            catch (Exception) { Interlocked.Exchange(ref dirty, 1); }
-        if (Interlocked.Exchange(ref missDirty, 0) != 0)
-            try { var tmp = missFile + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(misses)); File.Move(tmp, missFile, true); }
-            catch (Exception) { Interlocked.Exchange(ref missDirty, 1); }
+        if (Interlocked.Exchange(ref dirty, 0) != 0 && !kept.Save(() => new(facts), adopt: Add)) Interlocked.Exchange(ref dirty, 1);
+        if (Interlocked.Exchange(ref missDirty, 0) != 0 && !keptMisses.Save(() => new(misses), adopt: Add)) Interlocked.Exchange(ref missDirty, 1);
     }
 }
 

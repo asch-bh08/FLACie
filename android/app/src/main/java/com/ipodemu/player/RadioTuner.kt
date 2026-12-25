@@ -171,7 +171,7 @@ internal fun RadioTuner(stops: List<DialStop>, on: String?, modifier: Modifier =
 
 /** ● ON AIR, LIVE or MIX, over a station's name. */
 @Composable
-internal fun AirWord(word: String, dot: Boolean, modifier: Modifier = Modifier, size: Float = 12f) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun AirWord(word: String, dot: Boolean, modifier: Modifier = Modifier, size: Float = 11f) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     if (dot) Box(Modifier.size(8.dp).clip(CircleShape).background(LiveRed))
     KitTxt(word, KitStyle.SMALL, ipod = size, weight = FontWeight.ExtraBold)
 }

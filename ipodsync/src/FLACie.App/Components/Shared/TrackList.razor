@@ -81,9 +81,10 @@
 @code {
     bool plusMenu;
     // a long list is drawn as far as it is scrolled (3y8, 22 Dec: a genre or playlist of thousands of songs was drawn whole, on the server too, again at every change)
-    const int Whole = 120, Step = 60; int shown = Step, watched; string? shownFor; ElementReference restEl; DotNetObjectReference<TrackList>? self;
+    // (60 to begin with, then a few at a time: 60 rows put in at once held a slow PC up for a tenth of a second, 4i2)
+    const int Whole = 120, First = 60, Step = 15; int shown = First, watched; string? shownFor; ElementReference restEl; DotNetObjectReference<TrackList>? self;
     int Drawn => Tracks.Count <= Whole ? Tracks.Count : Math.Min(Tracks.Count, shown);
-    protected override void OnParametersSet() { base.OnParametersSet(); if (shownFor != PlayContext) { shownFor = PlayContext; shown = Step; watched = 0; } }
+    protected override void OnParametersSet() { base.OnParametersSet(); if (shownFor != PlayContext) { shownFor = PlayContext; shown = First; watched = 0; } }
     /// <summary>The end of what is drawn is near: [rows] more are needed to fill the screen (all of them when the scroll bar was pulled to the end).</summary>
     [JSInvokable] public Task More(int rows) => InvokeAsync(() => { if (Drawn >= Tracks.Count) return; shown += Math.Max(Step, rows); StateHasChanged(); });
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -140,6 +141,8 @@
     [Parameter] public string? PlayContext { get; set; }
     /// <summary>The playlist the list is (its DJ key), so the playlist's DJ switch counts for what plays from it.</summary>
     [Parameter] public string? PlayContextId { get; set; }
+    /// <summary>A list FLACie put together (a genre, a mix), not a person: one song pressed in it is not followed by its own other versions (4j7).</summary>
+    [Parameter] public bool Found { get; set; }
     [Parameter] public bool ShowAlbum { get; set; } = true;
     /// <summary>A small word before the artist saying what the row is ("Song"), for search results that mix kinds (owner, 7 Nov: "…").</summary>
     [Parameter] public string? KindTag { get; set; }
@@ -188,6 +191,8 @@
         // songs thumbed down here are not queued behind the one pressed
         var whole = All ?? Tracks;
         var list = gone.Count == 0 ? whole : whole.Where(x => !gone.Contains(x.Path)).ToList();
-        return Player.Play(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), PlayContext, PlayContextId);
+        // one song of an album or single: its own other versions do not come after it (4j7); Play on the page plays them all
+        var (after, at) = AutoplaySpread.Pressed(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), found: Found);
+        return Player.Play(after, at, PlayContext, PlayContextId);
     }
 }

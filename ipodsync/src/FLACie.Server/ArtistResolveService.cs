@@ -62,7 +62,9 @@ public sealed class ArtistResolveService(string? file, Func<DateTime> now)
         public int MbRules { get; set; }
     }
     const int MbRules = 2, SaveEvery = 20;
-    readonly State state = Fresh(Load(file));
+    readonly KeptFile<State> kept = new(file);
+    State? stateRead;
+    State state => LazyInitializer.EnsureInitialized(ref stateRead, () => Fresh(kept.Load() ?? new()));
 
     static State Fresh(State s)
     {
@@ -145,7 +147,7 @@ public sealed class ArtistResolveService(string? file, Func<DateTime> now)
     /// <summary>The owner approved the list: each change is written to Jellyfin, the values Jellyfin had kept first. Returns how many were written.</summary>
     public async Task<int> ApproveAsync(IArtistWriter writer, CancellationToken ct, string? approver = null)
     {
-        List<ArtistChange> todo; lock (state) { todo = state.Pending.ToList(); state.Approved = true; state.Approver = approver ?? state.Approver; }
+        List<ArtistChange> todo; lock (state) { todo = state.Pending.ToList(); state.Approved = true; ended = false; state.Approver = approver ?? state.Approver; }
         var n = await WriteAsync(writer, todo, ct);
         lock (state) state.Pending = [];
         Save();
@@ -195,24 +197,21 @@ public sealed class ArtistResolveService(string? file, Func<DateTime> now)
             n++;
         }
         // undoing everything also ends the approval: new songs are no longer fixed by themselves
-        if (itemId is null) lock (state) state.Approved = false;
+        if (itemId is null) lock (state) { state.Approved = false; ended = true; }
         Save();
         return n;
     }
 
-    void Save()
+    bool ended;   // undone while the file could not be read: the approval in it does not come back with it
+    // a file that could not be read at the start: above all the kept values its changes can be undone with
+    void Save() => kept.Save(() => state, state, old =>
     {
-        if (file is null) return;
-        try { string json; lock (state) json = JsonSerializer.Serialize(state); Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file + ".tmp", json); File.Move(file + ".tmp", file, true); }
-        catch (IOException) { }
-    }
-
-    static State Load(string? file)
-    {
-        try { if (file is not null && File.Exists(file) && JsonSerializer.Deserialize<State>(File.ReadAllText(file)) is { } s) return s; }
-        catch (Exception e) when (e is IOException or JsonException) { }
-        return new();
-    }
+        lock (state)
+        {
+            state.Done.InsertRange(0, old.Done); state.Left = state.Left.Union(old.Left).ToList(); state.Approved |= old.Approved && !ended; state.Approver ??= old.Approver;
+            foreach (var (k, v) in old.Catalog) state.Catalog.TryAdd(k, v);
+        }
+    });
 }
 
 /// <summary>F24: once the owner approved the list, new songs are checked every 15 minutes (after the library syncs) with the approver's Jellyfin login.</summary>

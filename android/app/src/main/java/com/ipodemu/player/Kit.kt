@@ -204,12 +204,12 @@ private fun titleString(lead: String, last: String) = androidx.compose.ui.text.b
     pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)); append(last); pop()
 }
 
-/** Running text and row titles: sans 16 (SemiBold for a row's title). */
+/** Running text and row titles: sans 15 (SemiBold for a row's title). */
 @Composable
 fun Body(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBg, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start, onTooLong: (() -> Unit)? = null) =
     KitTextLine(text, KitText.body(color, weight, align), modifier, maxLines, onTooLong)
 
-/** Second lines, notes and hints: sans 14, dim. */
+/** Second lines, notes and hints: sans 13, dim. */
 @Composable
 fun Small(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBgDim, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start, onTooLong: (() -> Unit)? = null) =
     KitTextLine(text, KitText.small(color, weight, align), modifier, maxLines, onTooLong)
@@ -347,7 +347,7 @@ fun Slot(
             GlyphIcon(icon, Modifier.size(22.dp), fg)
             if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
                 .clip(RoundedCornerShape(8.dp)).background(LocalScheme.current.accent).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.text.BasicText(if (badge > 99) "99+" else "$badge", style = TextStyle(color = Kit.bg, fontSize = 10.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
+                androidx.compose.foundation.text.BasicText(if (badge > 99) "99+" else "$badge", style = TextStyle(color = Kit.bg, fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
             }
         }
         NoCutText(word, style = TextStyle(color = fg, fontSize = 13.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))

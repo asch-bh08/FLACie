@@ -97,10 +97,14 @@ for (const secs of [1, 5, 20])
 test('the line is held for 20 s, and cut for 5 s a little later', async () => {
   test.setTimeout(200_000); await listen('line held 20 s', 40, () => line.hold(20)); within(await listen('then cut 5 s', 30, () => line.lose(5)), 1);
 });
-test('FLACie is restarted while listening', async () => {
-  test.setTimeout(200_000); let away = 0;
-  const r = await listen('FLACie restarted', 60, async () => { const t = Date.now(); await stopWeb(); await sl(4000); await startWeb(); away = (Date.now() - t) / 1000; });
-  console.log(`FLACie was away for ${away.toFixed(1)} s`); within(r, Math.max(0, away - 10) + 6); if (r.secs > 1) await cause(/: FLACie was started again/);
+// (4j6, 24 Dec: the page that comes back after a restart never plays by itself)
+test('FLACie is restarted while listening: the station is there again, paused, and Play brings it back', async () => {
+  test.setTimeout(200_000);
+  await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 1; }, { timeout: 40_000 }).toBe(true);
+  const back = page.waitForEvent('load', { timeout: 90_000 }); await stopWeb(); await sl(4000); await startWeb(); await back;
+  const play = page.getByRole('button', { name: 'Play', exact: true }).first(); await play.waitFor({ timeout: 40_000 }); await sl(6000);
+  expect((await look()).quiet, 'nothing plays by itself').toBe(true);
+  await play.click(); await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 1; }, { timeout: 20_000 }).toBe(true);
 });
 test('in the background: hung up on, the line cut, all of it as in front', async () => {
   test.setTimeout(200_000);

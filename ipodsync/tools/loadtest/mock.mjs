@@ -85,6 +85,12 @@ if (Number(arg('untagged', 0)) !== 0) {
     bare(2, 'Lone Tagless', {}),
   );
 }
+// --versions 1 (4j7, one-song-android.mjs): a single that holds only its own versions, one under the remixer's name, and an album with one song twice. The web's mock has the same under other names: these are words no real song has, or Search, which asks the internet on GitHub's machines, opens a real one (25 Dec).
+if (Number(arg('versions', 0)) !== 0) {
+  let j = 0; for (const [n, by, album, titles] of [[0, 'Lab Joy', 'Zorvanka', ['Zorvanka (Radio Edit)', 'Zorvanka (Club Mix)', 'Zorvanka Extended Mix', 'Zorvanka (Loveland Remix)']], [1, 'Nova Lane', 'Quillbarrow', ['Signals', 'Long Way Down', 'Long Way Down (Live)', 'Paper Moon']]])
+    titles.forEach((t, i) => songs.push({ Id: hex(N + 200 + j++), Name: t, Artists: [t.includes('Loveland') ? 'Loveland' : by], AlbumArtist: by, Album: album, AlbumId: hex(2_000_200 + n), IndexNumber: i + 1, ParentIndexNumber: 1, RunTimeTicks: (200 + i * 11) * 10_000_000,
+      ProductionYear: 1994, Path: `/music/${by}/${album}/0${i + 1} ${t}.flac`, Genres: ['Electronic'], DateCreated: new Date(base + i * 60_000).toISOString(), DateLastSaved: new Date(base + i * 60_000).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio', Type: 'Audio', _kind: kinds[0] }));
+}
 // --also "Artist|Album|Title|track;...": songs of a real album, so the catalogue knows the rest of it (1o0: an album with songs the library lacks)
 for (const [j, x] of arg('also', '').split(';').filter(Boolean).entries()) { const [a, al, t, n] = x.split('|');
   songs.push({ Id: hex(N + 200 + j), Name: t, Artists: [a], AlbumArtist: a, Album: al, AlbumId: hex(2_000_200), IndexNumber: Number(n), ParentIndexNumber: 1, RunTimeTicks: 240 * 10_000_000, Path: `/music/${a}/${al}/${n} ${t}.flac`,
@@ -172,6 +178,7 @@ const sockets = new Set();
 let songsHeld = false;   // the song list is kept back until it is let go (lively-android.mjs, 8F)
 let lyr = { asked: 0 }, noWords = false, lyricsMoved = 0, lyricsOn = false, qcHold = false;
 const remix = { on: false, asked: [], at: 0 };
+let mixesAsked = 0, mixes = null;   // null: no FLACie Web with mixes; else the number its songs start at (/__mixes?from=)
 let djOn = null;   // null: no FLACie Web, so no DJ; else whether the DJ talks
 const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
   'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
@@ -291,6 +298,11 @@ http.createServer(async (req, res) => {
     return json(res, 200, { lyrics: lyricsOn }); }
   // GET /__remix?web=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, with a remix studio that makes a version in about 6 s (3r1); ?asked=1 says what was asked
   if (p === '/__remix') { if (q.get('web')) { remix.on = true; prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, remix); }
+  // GET /__mixes?web=http://10.0.2.2:PORT&from=100: this server is also the account's FLACie Web there and sends today's mixes, songs from that number on (4j9, mixes-android.mjs);
+  // another from= later: the same mixes with other songs in them, as a server would send that had worked them out anew
+  if (p === '/__mixes') { if (q.has('from')) mixes = Number(q.get('from')); if (q.get('web')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; return json(res, 200, { from: mixes, asked: mixesAsked }); }
+  if (mixes !== null && p === '/api/recommend/mixes') { mixesAsked++; return json(res, 200, { mixes: [['daily0', 'Daily Mix 1', 0], ['daily1', 'Daily Mix 2', 30]].map(([id, title, at]) => ({ id, title, subtitle: 'From the server',
+    tracks: songs.slice(mixes + at, mixes + at + 30).map((x) => ({ path: 'jf:' + x.Id, title: x.Name, artist: x.Artists[0] })) })) }); }
   // GET /__dj?web=http://10.0.2.2:PORT[&on=1]: this server is also the account's FLACie Web there, with a DJ (off unless on=1), so the player's bars show its
   // DJ and microphone buttons as at home (4d4); nothing is ever said
   if (p === '/__dj') { if (q.get('web')) { djOn = q.get('on') === '1'; const had = JSON.parse(prefs.CustomPrefs?.['ipodplayer.profile'] ?? '{"v":1}'); prefs.CustomPrefs = { ...prefs.CustomPrefs, 'ipodplayer.profile': JSON.stringify({ ...had, updated: Date.now(), services: { ...had.services, flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, { on: djOn }); }

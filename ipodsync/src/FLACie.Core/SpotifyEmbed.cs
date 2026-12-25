@@ -88,7 +88,7 @@ public sealed class WebSourceGate(Func<DateTime> now)
     public static readonly TimeSpan Gap = TimeSpan.FromSeconds(1), Rest = TimeSpan.FromHours(6);
     readonly Dictionary<string, DateTime> last = [], restUntil = [];
     readonly HashSet<string> off = [];
-    bool loaded;
+    bool loaded; KeptFile<List<string>>? kept;
 
     /// <summary>Where the switches are kept (Server admin), or null to keep them in memory only.</summary>
     public string? File { get; init; }
@@ -99,15 +99,15 @@ public sealed class WebSourceGate(Func<DateTime> now)
         {
             Load();
             if (on) off.Remove(source); else off.Add(source);
-            try { if (File is not null) { Directory.CreateDirectory(Path.GetDirectoryName(File)!); SafeFile.Write(File, JsonSerializer.Serialize(off)); } } catch (IOException) { }
+            // a file that could not be read before: the other sources it had off stay off
+            kept!.Save(() => [.. off], adopt: l => off.UnionWith(l.Where(x => x != source)));
         }
     }
 
     void Load()
     {
         if (loaded) return; loaded = true;
-        try { if (File is not null && System.IO.File.Exists(File) && JsonSerializer.Deserialize<List<string>>(System.IO.File.ReadAllText(File)) is { } l) off.UnionWith(l); }
-        catch (Exception e) when (e is IOException or JsonException) { }
+        kept = new(File); off.UnionWith(kept.Load() ?? []);
     }
     public bool IsOn(string source) { lock (off) { Load(); return !off.Contains(source); } }
 
@@ -138,7 +138,9 @@ public sealed class WebPlaylistStore(string? file, Func<DateTime> now)
     public const int Max = 2000;
     public static readonly TimeSpan Unused = TimeSpan.FromDays(30), Stale = TimeSpan.FromDays(1), Refresh = TimeSpan.FromDays(7);
     sealed record Entry(WebPlaylist List, DateTime Fetched, DateTime Used);
-    readonly Dictionary<string, Entry> lists = Load(file);
+    readonly KeptFile<List<Entry>> kept = new(file, copy: false);   // lists read from the web, read again when they are opened
+    Dictionary<string, Entry>? read;
+    Dictionary<string, Entry> lists => LazyInitializer.EnsureInitialized(ref read, () => ByKey(kept.Load() ?? []));
 
     static string Key(string source, string id) => source + ":" + id;
     public int Count { get { lock (lists) return lists.Count; } }
@@ -172,20 +174,9 @@ public sealed class WebPlaylistStore(string? file, Func<DateTime> now)
 
     public void Save()
     {
-        if (file is null) return;
-        List<Entry> snap; lock (lists) { Prune(); snap = lists.Values.ToList(); }
-        try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(snap)); File.Move(file + ".tmp", file, true); }
-        catch (IOException) { }
+        kept.Save(() => { Prune(); return lists.Values.ToList(); }, lists, l => { lock (lists) foreach (var (k, e) in ByKey(l)) lists.TryAdd(k, e); });
     }
 
-    static Dictionary<string, Entry> Load(string? file)
-    {
-        try
-        {
-            if (file is not null && File.Exists(file) && JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(file)) is { } saved)
-                return saved.Take(Max).GroupBy(e => Key(e.List.Source, e.List.Id)).ToDictionary(g => g.Key, g => g.First());   // (the same list saved twice threw)
-        }
-        catch (Exception e) when (e is IOException or JsonException) { }
-        return [];
-    }
+    static Dictionary<string, Entry> ByKey(List<Entry> saved) =>
+        saved.Take(Max).GroupBy(e => Key(e.List.Source, e.List.Id)).ToDictionary(g => g.Key, g => g.First());   // (the same list saved twice threw)
 }

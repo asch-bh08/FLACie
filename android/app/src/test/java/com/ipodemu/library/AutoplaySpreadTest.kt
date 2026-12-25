@@ -2,6 +2,7 @@ package com.ipodemu.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Same rules as the web's AutoplaySpread: one version of a song; no song dropped for its artist (owner, 5 Dec), a new song not straight after its own artist. */
@@ -51,5 +52,46 @@ class AutoplaySpreadTest {
         val vocal = t("Dreamer (Janice Robinson Vocal)", "Livin' Joy", "/3"); val prince = t("Dreamer", "Prince", "/4")
         assertEquals(listOf(plain, prince), AutoplaySpread.oneVersion(listOf(mix, prince, plain, vocal)))
         assertEquals(listOf(vocal), AutoplaySpread.oneVersion(listOf(vocal)))
+    }
+
+    /** 25 Dec (4j7): the same titles as the server's AutoplaySpreadTests. */
+    @Test fun `a queue knows a song by its title without the version`() {
+        for ((title, key) in listOf("Dreamer Extended Mix" to "dreamer", "Dreamer (Armin Remix)" to "dreamer", "Dreamer - Live at Wembley" to "dreamer", "Dreamer Club Edit" to "dreamer",
+            "Dreamer 12 Inch Mix" to "dreamer", "Ignition Remix" to "ignition", "Dreamers" to "dreamers", "Long Live" to "long live", "Club Can't Handle Me" to "club can t handle me", "Remix" to "remix"))
+            assertEquals(title, key, tuneKey(title))
+    }
+
+    /** 25 Dec (4j7), the same as the web's One_song_pressed_on_an_album_leaves_out_its_own_other_versions. */
+    @Test fun oneSongPressedOnAnAlbumLeavesOutItsOwnOtherVersions() {
+        fun on(title: String, album: String) = Track(path = "/$album/$title", title = title, artist = "Livin' Joy", album = album, albumArtist = "Livin' Joy", genre = "", trackNo = 1, discNo = 1,
+            durationMs = 200_000, year = 1994, isMusic = true, artKey = null, mtime = 0, size = 0)
+        fun said(r: Pair<List<Track>, Int>) = "${r.second}: " + r.first.joinToString { it.title }
+        val single = listOf(on("Dreamer (Radio Edit)", "Dreamer"), on("Dreamer (Club Mix)", "Dreamer"), on("Dreamer Dub", "Dreamer"))
+        assertEquals("0: Dreamer (Club Mix)", said(AutoplaySpread.pressed(single, 1)))
+        val album = listOf("Follow the Rules", "Dreamer (Club Mix)", "Dreamer", "Don't Stop Movin'", "Dreamer - Live").map { on(it, "Don't Stop Movin'") }
+        assertEquals("1: Follow the Rules, Dreamer, Don't Stop Movin'", said(AutoplaySpread.pressed(album, 2)))
+        assertEquals(album to 3, AutoplaySpread.pressed(album, 3))
+        val playlist = listOf(on("Dreamer", "One"), on("Dreamer (Club Mix)", "Two")); assertEquals(playlist to 0, AutoplaySpread.pressed(playlist, 0))
+        // the parts of one work are not versions of each other: the rest of it follows the one pressed
+        for (titles in listOf(listOf("Symphony No. 5 - I. Allegro", "Symphony No. 5 - II. Andante"), listOf("The Wall (Part 1)", "The Wall (Part 2)"),
+            listOf("The Book - Chapter 1", "The Book - Chapter 2"), listOf("Suite - I. Prelude (Live)", "Suite - II. Dance (Live)"))) {
+            val work = titles.map { on(it, "One Work") }; assertEquals(work to 0, AutoplaySpread.pressed(work, 0))
+        }
+        val az = listOf(on("Dream On", "Zero"), on("Dreamer", "One"), on("Dreamer (Club Mix)", "Two"), on("Dreamers", "Three"))
+        assertEquals("1: Dream On, Dreamer, Dreamers", said(AutoplaySpread.pressed(az, 1, found = true)))
+        val skits = listOf(on("Interlude", "One"), on("Song", "One"), on("Interlude", "One")); assertEquals(skits to 0, AutoplaySpread.pressed(skits, 0))
+        for ((title, key) in listOf("Dreamer - Skrillex Edit" to "dreamer", "Dreamer (Sped Up)" to "dreamer", "Dreamer (Original)" to "dreamer", "Dreamer – Live" to "dreamer",
+            "Song feat. X (Part 2)" to "song part 2", "Medley - Live and Let Die" to "medley live and let die", "Sgt. Pepper (Reprise)" to "sgt pepper reprise",
+            "Dreamer (feat. Janice) (2009 Remaster)" to "dreamer", "The Wall (Part 2) [Live]" to "the wall part 2", "!!!" to "!!!"))
+            assertEquals(title, key, pieceKey(title))
+    }
+
+    /** 25 Dec (4j7): the rule runs at the press, so it may cost nothing to notice, on all songs A to Z as well. */
+    @Test fun theRuleIsQuickOnAWholeLibrary() {
+        val all = (0 until 30_000).map { Track(path = "/$it", title = if (it % 10 == 0) "Dream $it (Club Mix)" else "Word$it Song", artist = "A${it % 900}", album = "B${it % 3000}", albumArtist = "", genre = "",
+            trackNo = 1, discNo = 1, durationMs = 200_000, year = 0, isMusic = true, artKey = null, mtime = 0, size = 0) }
+        AutoplaySpread.pressed(all, 20, found = true)
+        val ms = (1..5).minOf { n -> val t0 = System.nanoTime(); AutoplaySpread.pressed(all, n * 10, found = true); (System.nanoTime() - t0) / 1_000_000.0 }
+        println("pressed on 30,000 songs: $ms ms"); assertTrue("$ms ms", ms < 250)
     }
 }

@@ -120,6 +120,40 @@ public static partial class Matching
         return (core.Length > 0 ? core : TitleOrSigns(title)) + "|" + PrimaryArtist(artist);
     }
 
+    /// <summary>
+    /// What a queue calls one song (4j7, 25 Dec): its title without brackets, without what follows " - ", and without a version written plainly behind it
+    /// ("Dreamer Extended Mix"), whoever it is credited to: a remix often stands under the remixer's name, so <see cref="SongKey(string, string)"/> took it for
+    /// another song and it was played right after the song itself. Two different songs with one title are held apart too, which costs a queue nothing.
+    /// Only for what plays next: search, albums and "other versions" go by SongKey.
+    /// </summary>
+    public static string TuneKey(string title)
+    {
+        var core = SongKey(title, ""); core = core[..core.LastIndexOf('|')];
+        var bare = VersionTail().Replace(core, "");
+        return bare.Length > 0 ? bare : core;
+    }
+    /// <summary>One piece on an album, whatever its version (4j7): as <see cref="TuneKey(string)"/>, but only what names a version is left out. "Symphony No. 5 - I. Allegro"
+    /// and "- II. Andante", "Part 1" and "Part 2" and a book's chapters are pieces of their own, and each has to follow the one before it.</summary>
+    public static string PieceKey(string title)
+    {
+        var left = BracketedPart().Replace(FeatHere().Replace(title.Replace(" – ", " - ").Replace(" — ", " - "), ""), m => VersionNote(m.Groups[1].Value) ? " " : m.Value).Split(" - ");
+        var core = NormTitle(string.Join(" ", left.Where((p, i) => i == 0 || !VersionNote(p))));
+        var bare = VersionTail().Replace(core, "");
+        return bare.Length > 0 ? bare : core.Length > 0 ? core : TitleOrSigns(title);
+    }
+    /// <summary>What a bracket or the words after " - " say of a version. "Live and Let Die" in a medley, "Club Tropicana" and a "Reprise" are pieces, not notes.</summary>
+    static bool VersionNote(string part) => PlainNote().IsMatch(part) || PieceNote().IsMatch(part);
+    [GeneratedRegex(@"\s+(?:feat\.?|ft\.?|featuring)\s[^(\[]*?(?=\s*[(\[]|\s-\s|$)", RegexOptions.IgnoreCase)] private static partial Regex FeatHere();
+    /// <summary>Titles an album gives to several pieces: two interludes are not one song.</summary>
+    public static bool NoNameOfItsOwn(string pieceKey) => PlainPiece().IsMatch(pieceKey);
+    [GeneratedRegex(@"^(?:intro|outro|interlude|skit|prelude|untitled|hidden track|track \d+)$")] private static partial Regex PlainPiece();
+    [GeneratedRegex(@"\b(?:re?mix(?:ed)?|dub|acoustic|instrumental|extended|rework|bootleg|vip|unplugged|demo|karaoke|a ?cappella|acapella|re-?original|re-?recorded|version|edit|sped[ -]up|slowed|nightcore)\b|\bvocal\s*$|^\s*(?:original|club)\s*$|^\s*live(?:\s+(?:version|session|\d.*))?\s*$|\blive\s+(?:at|in|from|on)\b|\blive\s*$", RegexOptions.IgnoreCase)] private static partial Regex PieceNote();
+
+    public static string TuneKey(Track t) => tuneKeys.GetValue(t, x => TuneKey(x.Title));
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, string> tuneKeys = new();
+    [GeneratedRegex(@"(?:\s+(?:extended|radio|club|original|single|album|short|video|vocal|dance|house|main|full|long|\d+|inch|dub|mix|remix|instrumental|acoustic))*\s+(?:mix|remix|edit|dub|version|instrumental|acoustic|rework|bootleg|vip)$")]
+    private static partial Regex VersionTail();
+
     /// <summary>The artist whose folder the file is in ("…/The Free/The Free - Lover On The Line.flac" -> "free"), as <see cref="PrimaryArtist"/> spells it,
     /// or "": a download filed under its artist whose tag names a compilation ("90's Eurodance") is still that artist's song (owner, 7 Nov).</summary>
     public static string FolderArtist(Track t)
@@ -172,22 +206,39 @@ public static partial class Matching
     {
         if (words.Count == 0) return false;
         var folded = Fold(string.Join(' ', fields));
-        var hay = new string(folded.Where(char.IsLetterOrDigit).ToArray());
+        var hay = LettersOnly(folded);
         List<string>? tokens = null;
         foreach (var w in words)
         {
             if (hay.Contains(w)) continue;
-            var tol = w.Length <= 3 ? 0 : w.Length <= 7 ? 1 : 2;
+            var tol = TyposFor(w);
             if (tol == 0) return false;
-            tokens ??= folded.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => new string(x.Where(char.IsLetterOrDigit).ToArray())).Where(x => x.Length > 0).ToList();
+            if (tokens is null) { tokens = []; foreach (var x in folded.Split(' ', StringSplitOptions.RemoveEmptyEntries)) if (LettersOnly(x) is { Length: > 0 } l) tokens.Add(l); }
             var ok = false;
             foreach (var t in tokens)
             {
-                if (Math.Abs(t.Length - w.Length) > tol + 2) continue;
-                // the whole word, or its start (a word still being typed: "metalic" against "metallica")
-                if (Typos(w, t, tol) <= tol || (t.Length > w.Length && Typos(w, t[..w.Length], tol) <= tol)) { ok = true; break; }
+                if (Near(w, t, tol)) { ok = true; break; }
             }
             if (!ok) return false;
+        }
+        return true;
+    }
+
+    static int TyposFor(string w) => w.Length <= 3 ? 0 : w.Length <= 7 ? 1 : 2;
+    /// <summary>The whole word, or its start (a word still being typed: "metalic" against "metallica"), within [tol] typos.</summary>
+    static bool Near(string w, string t, int tol) => Math.Abs(t.Length - w.Length) <= tol + 2
+        && (Typos(w, t, tol) <= tol || (t.Length > w.Length && Typos(w, t.AsSpan(0, w.Length), tol) <= tol));
+
+    /// <summary><see cref="FuzzyHit"/> for a song, album or artist whose words are kept for searching: nothing is taken apart again (4i2, 24 Dec).</summary>
+    public static bool FuzzyHit(IReadOnlyList<string> words, SearchRank.Doc d)
+    {
+        if (words.Count == 0) return false;
+        foreach (var w in words)
+        {
+            if (d.All.Contains(w, StringComparison.Ordinal)) continue;
+            var tol = TyposFor(w);
+            if (tol == 0 || !(Any(d.Title) || Any(d.Artist) || Any(d.Album))) return false;
+            bool Any(string[] tokens) { foreach (var t in tokens) if (Near(w, t, tol)) return true; return false; }
         }
         return true;
     }
@@ -224,10 +275,11 @@ public static partial class Matching
     }
 
     /// <summary>Edit distance counting a swap of two neighbouring letters as one change; gives up (returns more than <paramref name="max"/>) early.</summary>
-    private static int Typos(string a, string b, int max)
+    private static int Typos(ReadOnlySpan<char> a, ReadOnlySpan<char> b, int max)
     {
         if (Math.Abs(a.Length - b.Length) > max) return max + 1;
-        var prev2 = new int[b.Length + 1]; var prev = new int[b.Length + 1]; var cur = new int[b.Length + 1];
+        var n = b.Length + 1; Span<int> all = n <= 64 ? stackalloc int[3 * n] : new int[3 * n]; all.Clear();
+        var prev2 = all[..n]; var prev = all[n..(2 * n)]; var cur = all[(2 * n)..];
         for (var j = 0; j <= b.Length; j++) prev[j] = j;
         for (var i = 1; i <= a.Length; i++)
         {
@@ -240,13 +292,21 @@ public static partial class Matching
                 cur[j] = v; if (v < best) best = v;
             }
             if (best > max) return max + 1;
-            (prev2, prev, cur) = (prev, cur, prev2);
+            var free = prev2; prev2 = prev; prev = cur; cur = free;
         }
         return prev[b.Length];
     }
 
+    static string LettersOnly(string s)
+    {
+        var n = 0; foreach (var c in s) if (char.IsLetterOrDigit(c)) n++;
+        return n == s.Length ? s : string.Create(n, s, static (to, from) => { var i = 0; foreach (var c in from) if (char.IsLetterOrDigit(c)) to[i++] = c; });
+    }
+
     private static string Fold(string s)
     {
+        // (plain letters have no accents to take apart: most names, and a search with a typo asks this of every song; 4i2)
+        if (System.Text.Ascii.IsValid(s)) { s = s.ToLowerInvariant(); return s.AsSpan().IndexOfAny('&', '+') < 0 ? s : s.Replace("&", " and ").Replace("+", " and "); }
         var d = s.ToLowerInvariant().Replace("&", " and ").Replace("+", " and ").Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(d.Length);
         foreach (var c in d) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);

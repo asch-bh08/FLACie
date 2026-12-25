@@ -56,6 +56,12 @@ class App : Application() {
         com.ipodemu.ui.CrashActivity.watch(this)
         Boot.mark("Application.onCreate start")
         prefs = Prefs(this)
+        // the saved files the first screen stands on, read side by side while this thread builds the library and the player (24 Dec, 4i2): each is asked for
+        // below where it was read before, and waited for there, so nothing is ever shown without them
+        val files = filesDir
+        val dataAhead = Ahead("start-data") { com.ipodemu.library.UserData(files) }
+        val queueAhead = Ahead("start-queue") { com.ipodemu.playback.QueueStore.read(File(files, "queue.json")) }
+        val offlineAhead = Ahead("start-offline") { com.ipodemu.library.offline.OfflineManager.readIndex(files) }
         com.ipodemu.player.Looks.off = prefs.oldLooks.filter { com.ipodemu.player.Looks.known(it) }.toSet()
         // the old cover folder (covers changed in Jellyfin showed stale): covers are fetched again, into a new one; deleted off the main thread
         bg.launch { File(filesDir, "art").deleteRecursively() }
@@ -67,13 +73,16 @@ class App : Application() {
         art.start()
         com.ipodemu.library.JellyfinNet.startLogging()
         library = Boot.span("Library()") { Library(this, art) }
-        player = Boot.span("PlayerController()") { PlayerController(this, prefs) }
         // the first screen's songs and covers come from this small file and the cover cache, not from the whole saved library
-        homeSnapshot = Boot.span("home snapshot read") { com.ipodemu.library.HomeSnapshot.read(File(filesDir, "home.json")) }
-        homeSnapshot?.let { art.warm(com.ipodemu.library.HomeSnapshot.coverKeys(it)) }
+        // (once the library has told the cover cache where covers come from; its covers start coming off the disk while the player is made)
+        // (the covers a person chose are known first, or the one they replaced is what is kept in memory; MbService puts its own in place of this below)
+        art.pins = com.ipodemu.library.mb.CoverPins(File(files, "art-pins"))
+        val homeAhead = Ahead("start-home") { com.ipodemu.library.HomeSnapshot.read(File(files, "home.json"))?.also { art.warm(com.ipodemu.library.HomeSnapshot.coverKeys(it)) } }
+        player = Boot.span("PlayerController()") { PlayerController(this, prefs) }
+        homeSnapshot = Boot.span("home snapshot read") { homeAhead.get() }
         ui = UiState(prefs)
         // the player asks the offline library which songs are on the phone while it rebuilds the queue: it must exist first
-        offline = com.ipodemu.library.offline.OfflineManager(this, prefs)
+        offline = com.ipodemu.library.offline.OfflineManager(this, prefs) { offlineAhead.get() }
         // downloads give way while a streamed song is coming in, and a finished one plays from the phone wherever it waits in the queue
         offline.yieldTo = { player.streamNeedsLine }
         offline.onDone = { path ->
@@ -83,8 +92,8 @@ class App : Application() {
         }
         offline.onAllSaved = { words -> android.os.Handler(android.os.Looper.getMainLooper()).post { ui.say(words) } }
         mb = com.ipodemu.library.mb.MbService(this, prefs, art)
-        Boot.span("restoreQueue") { player.restoreQueue(); player.restoreSleepTimer() }
-        userData = com.ipodemu.library.UserData(this)
+        Boot.span("restoreQueue") { player.restoreQueue(queueAhead, session = false); player.restoreSleepTimer() }
+        userData = Boot.span("playlists and history read") { dataAhead.get() }
         listMakers = com.ipodemu.library.ListMakers(File(filesDir, "list-makers.json"))
         userData.say = { text, undo -> ui.say(text, "Undo") { undo() } }
         // favourites kept offline follow the favourites list (a pause first, so a run of taps is one change)
@@ -146,8 +155,18 @@ class App : Application() {
         library.tags.seed(userData.downloads.map { Triple(it.title, it.artist, it.time) }, System.currentTimeMillis())
         // pick up changes made on other devices (playlists, newly added services) every launch
         account.sync(background = true)
+        // never later than this: opened by the widget, a tile or a car there is no first frame to wait for
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ firstFrameDrawn() }, 2500)
         Boot.mark("Application.onCreate end")
     }
+
+    private var settled = false
+    /**
+     * The first frame is on screen (MainActivity), or none is coming: what it had to wait for and does not show. The media session of last time's queue: making
+     * it stood before the first frame, and the service loads the whole library as it starts, which MainActivity holds back until that frame for a reason
+     * (24 Dec, 4i2). Playing something, a media button or a car starts the service at once, as before.
+     */
+    fun firstFrameDrawn() { if (settled) return; settled = true; Boot.mark("first frame drawn: the media session"); player.startSession() }
 
     /** A rating is also written to Jellyfin as the item's own rating (0 to 10); the newer endpoint first, the older one when the server does not have it. Best effort. */
     private fun rateOnJellyfin(t: com.ipodemu.library.Track, stars: Int) {
@@ -166,6 +185,11 @@ class App : Application() {
         }
     }
 
+    /** Where the queue came from, for the listening log and the saved queue: its playlist, else where it was started, else its name. */
+    fun queueFrom(): String? = player.contextName?.let { n -> userData.playlists.firstOrNull { it.name == n }?.let { it.jfId ?: it.id } } ?: player.listenFrom
+        // Favourites, an album, a queue from the car: two thirds of the car's plays said nothing, so Autoplay learnt nothing from them (16 Dec)
+        ?: player.contextName?.takeIf { it.isNotBlank() }?.let { "list:$it" }
+
     /**
      * Keeps one listening event and sends what is waiting. A Play's context is the playlist it came from, "autoplay" for Autoplay's songs, else
      * where the queue was started ("search", "home"). Nothing here can stop or slow playback: a failure only leaves the event in the file for later.
@@ -174,10 +198,7 @@ class App : Application() {
         if (!t.isMusic) return
         if (com.ipodemu.playback.PrivateSession.keepsOut(kind) && com.ipodemu.playback.PrivateSession.on(prefs.privateUntil)) return
         try {
-            val ctx = context ?: if (kind != com.ipodemu.library.ListenKind.PLAY) null else if (autoplay.isAutoplay(t)) "autoplay"
-                else player.contextName?.let { n -> userData.playlists.firstOrNull { it.name == n }?.let { it.jfId ?: it.id } } ?: player.listenFrom
-                    // Favourites, an album, a queue from the car: two thirds of the car's plays said nothing, so Autoplay learnt nothing from them (16 Dec)
-                    ?: player.contextName?.takeIf { it.isNotBlank() }?.let { "list:$it" }
+            val ctx = context ?: if (kind != com.ipodemu.library.ListenKind.PLAY) null else if (autoplay.isAutoplay(t) || player.addedByAutoplay(t.path)) "autoplay" else queueFrom()
             val e = com.ipodemu.library.ListenEventJson.of(kind, t, heard, ctx, surface = if (player.carControllers > 0) "car" else "phone")
             val owner = prefs.accountUserId
             if (owner.isBlank()) return

@@ -484,7 +484,7 @@
                 @for (var i = 0; i < album.Count; i++)
                 {
                     var at = i; var on = album[i].Path == t.Path;
-                    <div class="np-song @(on ? "on" : "")" data-testid="ios-np-song" @onclick='() => Player.Play(album, at, "iPod")'><i>@if (on) { <Icon Name="play" Size="11" /> }</i><em>@(i + 1).</em><b>@album[i].Title</b><small>@IpodContent.Time(album[i].DurationMs / 1000.0)</small></div>
+                    <div class="np-song @(on ? "on" : "")" data-testid="ios-np-song" @onclick='() => PlayOne(album, at)'><i>@if (on) { <Icon Name="play" Size="11" /> }</i><em>@(i + 1).</em><b>@album[i].Title</b><small>@IpodContent.Time(album[i].DurationMs / 1000.0)</small></div>
                 }
             </div>
         </div>;
@@ -669,6 +669,8 @@
 
     void SetTab(int i) { tab = i; levels.Clear(); limit = 80; from = 0; }
 
+    /// <summary>One song pressed: not followed by its own other versions (4j7).</summary>
+    Task PlayOne(IReadOnlyList<Track> list, int i) { var (after, at) = AutoplaySpread.Pressed(list, i); return Player.Play(after, at, "iPod"); }
     async Task Tap(IpodRow row)
     {
         var cur = Cur.L;
@@ -680,7 +682,7 @@
         if (next is not null) Push(new Lv(next));
         else if (play is not null)
         {
-            if (play.Shuffle) await Player.ShuffleAll(play.List, "iPod"); else await Player.Play(play.List, play.Index, "iPod");
+            if (play.Shuffle) await Player.ShuffleAll(play.List, "iPod"); else await PlayOne(play.List, play.Index);
             ShowNow();
         }
     }

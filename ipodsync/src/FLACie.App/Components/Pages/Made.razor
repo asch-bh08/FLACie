@@ -49,7 +49,7 @@ else
             </div>
         </div>
     </header>
-    <TrackList Tracks="songs" Waiting="waiting" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@m.Name" />
+    <TrackList Tracks="songs" Waiting="waiting" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@m.Name" Found="true" />
 }
 @code {
     [Parameter] public string Id { get; set; } = "";
@@ -62,7 +62,7 @@ else
         if (Lib.Songs.Count == 0) return null;
         var id = Uri.UnescapeDataString(Id);
         // a For You mix from Home (3d3): today's, from this person's listening, as the phone's mix page
-        if (id.StartsWith("foryou:")) return ForYouMixes.Find(Session, Lib, id["foryou:".Length..], DateTime.UtcNow, AppHost.ListenLog(Session)) is { } fy
+        if (id.StartsWith("foryou:")) return ForYouMixes.Find(Session, Lib, id["foryou:".Length..], DateTime.UtcNow, AppHost.ListenLog(Session), AppHost.Vibe, AppHost.Related) is { } fy
             ? new MadePlaylist(id, fy.Title, fy.Subtitle, fy.ArtKey, fy.Tracks.Select(t => t.Path).ToList()) : null;
         if (!id.StartsWith("web:")) return MadePlaylists.Find(MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow), id);
         // F23: a list from outside: the songs the library has, in the list's order
@@ -82,6 +82,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         if (savedFor != Id) { savedFor = Id; savedId = null; web = null; }
+        if (!RendererInfo.IsInteractive) return;   // the page as the server draws it does not wait for what is asked online here: the live one asks (4i2, 24 Dec)
         // a SoundCloud set is known by name until it is opened: its songs are read now (F25.3)
         if (List() is not null && web is { Tracks.Count: 0 } && AppHost.WebPlaylists is { } w) web = await w.FillAsync(Session, web, CancellationToken.None);
         // opening a list from outside asks for its missing songs, once per visit

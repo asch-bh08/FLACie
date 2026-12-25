@@ -36,6 +36,7 @@ html:not(.old-playlist) body main .page-c .pb-play.pb-play.pb-play.pb-play, html
 .page-c .pb-play::before { content: ""; position: absolute; right: 8px; bottom: 8px; width: var(--hd); height: var(--hd); border-radius: 14px; }
 .page-c.page-artist .pb-play::before { border-radius: 50%; }
 .page-c .pb-play:disabled { cursor: default !important; }
+.page-c .pb-play:disabled svg { opacity: var(--k-disabled); }   /* nothing to play: faint like Shuffle beside it, the disc stays whole over the cover (25 Dec, 4g9) */
 /* the ring of the keyboard goes round the button that is seen */
 .page-c .pb-play:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px !important; }
 @media (hover: hover) { .page-c .pb-play:not(:disabled):hover svg { scale: 1.14; } }

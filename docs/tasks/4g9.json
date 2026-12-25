@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "Finished asks are ticked off with proof",
-   "web": null,
-   "phone": null
+   "web": "67 asks closed since 24 Dec 01:07 (one 'Queue: <id> done' commit each); of the open checklists none has every part proven, 4d1 was the last and is closed 25 Dec",
+   "phone": "the same list for both sides; a task with an open phone part cannot be closed (done.mjs refuses), 15 such are named by task.mjs waiting"
   },
   {
    "name": "A well rounded beta is out (149.112), better than 111",
-   "web": null,
-   "phone": null
+   "web": "the website's half of the same work, smoke test 51700158620 green at the beta's own commit 06c59090c",
+   "phone": "b149.112 out 25 Dec 01:39; its smoke 30 of 30 on the emulator (111: 29 of 29); two crashes of 111 on Home gone; 2 red unit tests repaired before it went (ea81054d4)"
   },
   {
    "name": "The website has the same",
@@ -27,7 +27,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "4g9-small-phone: a mix at 4 sizes and Now Playing's row at 8 (320 to 900 wide), seen in before and after pictures; fit.mjs over the pages at 320, S22 and PC: 0 new problems",
    "phone": null
   },
   {
@@ -37,18 +37,18 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: this ask is about proof, a release and the size checks, not one feature another app has",
+   "phone": "none: this ask is about proof, a release and the size checks, not one feature another app has"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "the size check now fails when a page is added and not looked at (pages.mjs, split.test.mjs); Play on a page with nothing to play is faint, tested in 4g9-small-phone",
+   "phone": "PhoneFitTest.everyPageIsWalked fails when a new page is left out of the size check; 9 pages were never looked at before"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "a helper read the pictures of all pages at 3 sizes: 12 remarks; mix top, cut title, play row and unusable Play fixed, the rest is as meant (home gesture's room, a title that rolls)",
+   "phone": "none: the one helper round was on pictures of the web at phone sizes; its faults were looked up in the phone's code: row scales with 10 dp gaps, the mix button is in the flow, no Play without songs"
   }
  ]
 }

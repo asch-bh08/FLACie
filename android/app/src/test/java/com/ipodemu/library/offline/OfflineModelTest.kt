@@ -254,4 +254,11 @@ class OfflineModelTest {
         assertEquals(OfflineMath.keyOf(old.path), ix.remove(OfflineMath.keyOf(better.path))?.key)
         assertEquals(0, ix.size)
     }
+
+    @Test fun a_full_phone_is_told_apart_from_a_bad_song() {
+        assertTrue(OfflineMath.phoneFull("write failed: ENOSPC (No space left on device)"))
+        assertTrue(OfflineMath.phoneFull("/storage/emulated/0/x.part: open failed: EDQUOT (Disk quota exceeded)"))
+        assertTrue(OfflineMath.phoneFull("No space left on device"))
+        for (other in listOf(null, "http 404", "incomplete (1 of 2 bytes)", "network changed")) assertFalse(OfflineMath.phoneFull(other))
+    }
 }

@@ -1,63 +1,98 @@
-// Link search on the phone (queue item 3): an address pasted into Search is a link, never words. One FLACie can't read says so, and nothing
-// else shows: no kind chips, no result rows (a URL searched as text showed junk rows). Sign-in as lyrics-look-android.mjs.
+// A link in the phone's Search is a link, never words (queue item 3; 1d2, 25 Dec):
+//   - one song link each of Spotify, Apple Music, YouTube and SoundCloud: that very song as the Top result, with its cover, also when the catalogue doesn't know it
+//   - an address FLACie can't read says so, and nothing else shows: no kind chips, no result rows (an address searched as text showed junk)
+//   - the hard cases, as 1d2-links.spec.ts on the web: a slow catalogue, a slow service, one that is down, a very long name on the smallest phone, with big text and on a tablet
+//   node squad/test/check.mjs --walk "link-search-android.mjs"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapAt, tapNode, typeText, key, shot, waitUi } from './adbui.mjs';
+import { PKG, signIn, seedProfile, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
+import { freePort } from './radio-lab.mjs';
+import { LINK_SONGS } from './link-lab.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/link-search');
-setAdb(arg('adb', ''));
-fs.mkdirSync(SHOTS, { recursive: true });
-const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
-process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
-for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
-await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1`);
+const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const SHOTS = arg('shots', '.'); setAdb(arg('adb', '')); requireEmulator(); fs.mkdirSync(SHOTS, { recursive: true });
+const kids = []; process.on('exit', () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } });
+const waitOk = async (url) => { for (let i = 0; i < 200; i++) { try { if ((await fetch(url)).ok) return; } catch { } await sleep(300); } throw new Error('did not start: ' + url); };
+const PORT = await freePort(), WEB = await freePort(), FM = await freePort(), MOCK = `http://127.0.0.1:${PORT}`, data = path.join(here, '.data-links');
+kids.push(spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '200'], { stdio: 'ignore', windowsHide: true }));
+await waitOk(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
+// the phone fetches the cover itself, from the service: one picture that is really there, for all four
+kids.push(spawn(process.execPath, [path.join(here, 'link-lab-serve.mjs'), '--port', String(FM), '--art', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'], { stdio: 'ignore', windowsHide: true }));
+/** How the services are from now on: slowLink, slowCatalogue, down, name ({}: well again). */
+const mood = async (m) => { for (let i = 0; ; i++) try { const res = await fetch(`http://127.0.0.1:${FM}/__mood`, { method: 'POST', body: JSON.stringify(m) }); if (!res.ok) throw new Error(`services: ${res.status}`); return; } catch (e) { if (i > 20) throw e; await sleep(300); } };
+await mood({});
+fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: 'ignore', env: { ...process.env, ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK,
+  FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off', FLACIE_HUM_URL: 'off', FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${FM}` } }));
+await waitOk(`http://127.0.0.1:${WEB}/healthz`);
+await seedProfile(MOCK, { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } });
 
-const results = [];
-const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
-const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`link-search: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
-
-requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
+let bad = 0, n = 0; const words = () => (dump() ?? []).map(label).filter(Boolean).slice(0, 14).join(' | ');
+const check = (name, yes, info = '') => { n++; if (!yes) { bad++; shot(path.join(SHOTS, `failed-${n}.png`)); } console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info && !yes ? `  (${info})` : ''}`); return yes; };
+const done = () => { console.log(`link-search: ${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0); };
+/** How many clearly different colours stand in a part of the screen: a cover has dozens, an empty place one or two. */
+function colours(x0, y0, x1, y1) {
+  const b = adb(['exec-out', 'screencap'], { buffer: true }), w = b.readUInt32LE(0), h = b.readUInt32LE(4), at = b.length - w * h * 4, seen = new Set();
+  for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) { const o = at + (y * w + x) * 4; seen.add(`${b[o] >> 4},${b[o + 1] >> 4},${b[o + 2] >> 4}`); } return seen.size;
 }
-key('KEYCODE_BACK'); await sleep(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
-check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
-await sleep(5000);
-{ const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
+async function paste(text) {
+  for (let i = 0; i < 3; i++) {
+    tapNav('Search'); await sleep(1500); const u = await dumpSure(), clear = u.find((x) => label(x) === 'Clear search'); if (clear) { tapNode(clear); await sleep(800); }
+    const v = await dumpSure(), box = v.find((x) => /EditText/.test(x.cls) && x.cy < 1100) ?? v.find((x) => /^Songs, albums/.test(label(x))); if (!box) continue;
+    tapAt(box.cx, box.cy); await sleep(800); typeText(text); await sleep(600); key('KEYCODE_BACK'); return true;
+  }
+  return false;
+}
 
-const nav = find(dump() ?? [], 'Search', { minY: 2000 }); if (nav) tapNode(nav); await sleep(1500);
-const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
-const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls) && x.cy < 800);
-check('the search box', !!box);
-if (!box) done();
-tapAt(box.cx, box.cy); await sleep(800);
-typeText('https://example.org/harbour/song-3'); await sleep(800); key('KEYCODE_BACK');
-const u = await waitUi((n) => n.some((x) => /couldn't read that link/i.test(label(x))), 15000, 800);
-await sleep(3000);
-const now = dump() ?? [];
-shot(path.join(SHOTS, '1-unknown-link.png'));
-check("an unknown address says FLACie couldn't read it", !!u);
-check('no kind chips', !now.some((x) => /^(Songs|Artists|Albums|Playlists)$/.test(label(x)) && x.cy > 300 && x.cy < 900), now.map(label).filter(Boolean).slice(0, 12).join(' | '));
-check('no result rows', !now.some((x) => /^Song \d+$/.test(label(x)) || /^All results for/.test(label(x))));
+if (!check('signed in', await signIn(`http://10.0.2.2:${PORT}`))) done();
+await dismissGuide(); await sleep(8000);
+
+for (const s of LINK_SONGS) {
+  const is = (x) => label(x).startsWith(`Top result: ${s.title} by ${s.artist}`);
+  await paste(s.link); const u = await waitUi((v) => v.some(is), 30000, 1000), top = u?.find(is);
+  if (!check(`${s.service}: that very song is the Top result`, !!top, words())) continue;
+  let many = 0; for (let i = 0; i < 8 && many < 12; i++) { await sleep(1500); const c = (dump() ?? []).find(is) ?? top, y = c.cy - 60; many = Math.max(many, colours(90, y - 90, 330, y + 90)); }
+  shot(path.join(SHOTS, `link-${s.service.toLowerCase().replace(/ /g, '-')}.png`)); check(`${s.service}: with its cover`, many >= 12, `${many} colours where the cover is`);
+  const now = dump() ?? []; check(`${s.service}: the address is not searched for`, !now.some((x) => /couldn't read that link/i.test(label(x)) || (label(x).includes(new URL(s.link).hostname) && !/EditText/.test(x.cls))), now.map(label).filter(Boolean).slice(0, 14).join(' | '));
+}
+
+// shared from another app, words round it, as Spotify's Share does
+{ const s = LINK_SONGS[0]; tapNav('Home'); await sleep(1500);
+  sh(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Listen to this: ${s.link}' -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  check('a song shared from another app is the Top result too', !!await waitUi((v) => v.some((x) => label(x).startsWith(`Top result: ${s.title} by ${s.artist}`)), 30000, 1000), words()); shot(path.join(SHOTS, 'shared.png')); }
+
+// ---- the hard cases (25 Dec) ----
+const S = LINK_SONGS[0], CANT = /couldn't read that link/i, isTop = (t) => (x) => label(x).startsWith(`Top result: ${t}`);
+await mood({ slowCatalogue: 25000 });
+{ await paste(S.link); const t0 = Date.now(), u = await waitUi((v) => v.some(isTop(S.title)), 20000, 500), ms = Date.now() - t0; check('the linked song stands there while the catalogue is still looking', !!u && ms < 20000, words()); console.log(`(linked song seen after ${ms} ms, the catalogue takes 25000)`); }
+await mood({ slowLink: 3000 });
+{ await paste(S.link); let said = false; const t0 = Date.now(); let u = null; while (!u && Date.now() - t0 < 40000) { const v = dump() ?? []; said ||= v.some((x) => CANT.test(label(x))); if (v.some(isTop(S.title))) u = v; else await sleep(500); }
+  check('a slow service: the song comes, and never first that it could not be read', !!u && !said, `${u ? 'came' : 'did not come'}, said it could not: ${said}; ${words()}`); }
+await mood({ down: true });
+await paste(S.link); check('a service that is down is said in words', !!await waitUi((v) => v.some((x) => CANT.test(label(x))), 25000, 800), words()); shot(path.join(SHOTS, 'service-down.png'));
+await paste(LINK_SONGS[3].link); check('an upload keeps the names in its address', !!await waitUi((v) => v.some(isTop(LINK_SONGS[3].title)), 25000, 800), words());
+await mood({}); await paste(S.link); check('and once it is back the song is there', !!await waitUi((v) => v.some(isTop(S.title)), 25000, 800), words());
+
+const LONG = 'The Very Long Evening Walk Along the Harbour Wall and Everything That Was Said There Before Winter (Extended Anniversary Version)'; await mood({ name: LONG });
+const usual = () => sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); process.on('exit', usual);
+for (const [name, wm, dpi, font] of [['the smallest phone', '720x1280', 360, '1.0'], ['text twice as big', '1080x2400', 420, '2.0'], ['a tablet', '1600x2560', 320, '1.0']]) {
+  sh(`wm size ${wm}; wm density ${dpi}; settings put system font_scale ${font}`, { quiet: true }); await sleep(5000);
+  // brought in as a share: no keyboard and no place on the screen is needed for it
+  tapNav('Home'); await sleep(1500); sh(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${S.link}' -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  const long = isTop('The Very Long Evening Walk'), u = await waitUi((v) => v.some(long), 40000, 1000), wide = Number(wm.split('x')[0]); await sleep(1500); const v = dump() ?? u ?? [];
+  if (!check(`a very long name on ${name}`, !!u, words())) continue;
+  const play = v.find((x) => /^Play The Very Long/.test(label(x))), more = v.find((x) => /^More for The Very Long/.test(label(x))); shot(path.join(SHOTS, `long-${name.replace(/ /g, '-')}.png`));
+  check(`Play and More stay on ${name}`, !!play && !!more && [play, more].every((x) => x.cx > 20 && x.cx < wide - 20) && play.cx !== more.cx, `Play at ${play?.cx}, More at ${more?.cx}, ${wide} wide; ${words()}`);
+}
+usual(); await mood({}); await sleep(5000);
+
+await paste('https://example.org/harbour/song-3');
+check("an unknown address says FLACie couldn't read it", !!await waitUi((v) => v.some((x) => /couldn't read that link/i.test(label(x))), 15000, 800), words());
+await sleep(3000); const now = dump() ?? []; shot(path.join(SHOTS, 'unknown-link.png'));
+check('no kind chips', !now.some((x) => /^(Songs|Artists|Albums|Playlists)$/.test(label(x)) && x.cy > 300 && x.cy < 900), words());
+check('no result rows', !now.some((x) => /^Song \d+$/.test(label(x)) || /^All results for/.test(label(x)) || /^Top result: /.test(label(x))), words());
 done();

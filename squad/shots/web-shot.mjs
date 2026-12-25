@@ -1,5 +1,5 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--light] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
+//   node squad/shots/web-shot.mjs --page /albums|/playlist|/shared --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--light] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
 // --at: how far from the top of the screen --to stands (90).
 // --css: more rules on the page (a mockup's "gone"). --rects: prints where these are, for a mockup's labels.
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
@@ -89,10 +89,12 @@ await cli(async () => {
       fs.rmSync(data, { recursive: true, force: true });
       const M = await freePort(), W = await freePort(), closed = await freePort(), mock = `http://127.0.0.1:${M}`, base = `http://127.0.0.1:${W}`;
       await up(`${mock}/__mock`, start(process.execPath, ['mock-jellyfin.mjs', '--shots'], web, { PORT: String(M) }, 'mock.log'), 'the mock library', async (r) => r.ok && (await r.json())?.mock === true);
+      // a pasted link (/search?q=<the link>): the pretended services of link-lab.mjs answer it (1d2)
+      const linksAt = /^\/search\?q=https?(:|%3A)/i.test(page) ? await freePort() : null; if (linksAt) { const { linkServices } = await import('../../ipodsync/tools/loadtest/link-lab.mjs'); await new Promise((ok) => linkServices().listen(linksAt, '127.0.0.1', ok).unref()); }
       // every address the server could call is pinned to the mock or to a closed port here (as playwright.config.ts does)
       await up(`${base}/healthz`, start('dotnet', ['FLACie.Server.dll'], pub, {
         ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
-        FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${closed}`,
+        FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${linksAt ?? closed}`,
         FLACIE_DOWNLOADS: 'on', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50' }, 'web.log'), 'the web app');
 
       // the Library of somebody who uses it (4a3): hearts and playlists; an empty account shows nothing of the page
@@ -105,6 +107,7 @@ await cli(async () => {
       browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
         .catch((e) => { throw new Refused(/Executable doesn't exist/.test(e.message) ? 'No Chromium here: run "npx playwright install chromium" in ipodsync/tests/web-smoke' : `the browser did not start: ${e.message.split('\n')[0]}`, 3); });
       const ctx = await browser.newContext({ ...SIZES[size], baseURL: base });
+      if (linksAt) await ctx.route('**/art/ex**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng('harbour') }));
       await ctx.route((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
       // --covers: every cover a made-up album cover that looks like a real one (the mock's are one see-through dot), for pages that show or wear their cover
       if (flag('covers')) await ctx.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng(new URL(r.request().url()).pathname) }));
@@ -125,6 +128,11 @@ await cli(async () => {
         await live('/playlists'); await p.getByLabel('New playlist name').fill('Late Night Drive'); await p.getByRole('button', { name: 'Create' }).click(); await p.waitForURL(/\/playlist\//); at = new URL(p.url()).pathname;
         await live('/albums'); const albums = await p.locator('main a[href^="/album/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))].slice(0, 4));
         for (const a of albums) { await live(a); await p.getByRole('button', { name: /^More for / }).first().click(); await p.getByRole('menuitem', { name: 'Add to playlist' }).first().click(); await p.getByRole('menuitem', { name: 'Add to Late Night Drive' }).click(); await p.waitForTimeout(400); }
+      }
+      if (page === '/shared') {   // a playlist somebody shared with a link (1o6)
+        const all = (await (await fetch(`${mock}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=60`, { headers: { authorization: 'MediaBrowser Token="mock-token"' } })).json()).Items;
+        const made = await (await ctx.request.post('/api/share', { data: { kind: 'playlist', name: 'Late Night Drive', entries: [0, 9, 18, 27, 36, 45].map((i) => all[i % all.length]).map((x) => ({ p: 'x', t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist })) } })).json();
+        at = '/s/' + String(made.url ?? made.id).split('/').pop();
       }
       if (page === '/favorites') {   // nobody has liked anything here: six songs of different albums, or the page shows none of what it is about (4e1)
         const ws = p.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 15000 }).catch(() => null); await p.goto('/songs'); await ws; await p.waitForTimeout(1200);
@@ -152,7 +160,8 @@ await cli(async () => {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
         // (on a busy PC the welcome came after the two seconds it was waited for above, 24 Dec: put away here as well)
         { const w = p.locator('section.welcome').getByRole('button', { name: 'Got it' }); if (await w.isVisible().catch(() => false)) { await w.click(); await p.locator('section.welcome').waitFor({ state: 'detached', timeout: 8000 }).catch(() => { }); await p.waitForTimeout(800); } }
-        for (const s of ['.admin-guide', 'section.welcome', '.djh-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
+        { const t = p.locator('#ls-tip').getByRole('button', { name: 'OK' }); if (await t.isVisible().catch(() => false)) { await t.click(); await p.waitForTimeout(500); } }   // Now Playing's own tip (25 Dec, 4g9)
+        for (const s of ['.admin-guide', 'section.welcome', '.djh-tip', '#ls-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
       }
       if (arg('css')) { await p.addStyleTag({ content: arg('css') }); await p.waitForTimeout(500); }
       if (arg('rects')) for (const c of arg('rects').split(';;')) console.log(`rect ${c.trim()}: ${JSON.stringify(await p.locator(c.trim()).first().boundingBox({ timeout: 3000 }).catch(() => null))}`);

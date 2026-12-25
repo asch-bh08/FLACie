@@ -11,7 +11,7 @@
   background: radial-gradient(circle at 32% 28%, hsl(var(--rt-h) 85% 62%) 0%, hsl(var(--rt-h) 70% 34%) 38%, hsl(var(--rt-h) 40% 9%) 82%);
   box-shadow: 0 14px 34px -16px hsl(var(--rt-h) 80% 40% / .8); transition: transform .35s cubic-bezier(.2,.9,.25,1.25), box-shadow .35s; }
 .radio-tile:hover .radio-cover, .radio-tile:focus-visible .radio-cover { transform: translateY(-6px) scale(1.03); box-shadow: 0 24px 44px -16px hsl(var(--rt-h) 80% 45% / .95); }
-.radio-tag { position: absolute; top: 10px; left: 10px; padding: 3px 7px; border-radius: 6px; background: #0000005c; color: #fff; font: 600 10px/1 'DM Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+.radio-tag { position: absolute; top: 10px; left: 10px; padding: 3px 7px; border-radius: 6px; background: #0000005c; color: #fff; font: 600 var(--k-type-label)/1 'DM Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
 .radio-cover-name { position: absolute; left: 12px; right: 12px; bottom: 12px; color: #fff; font-weight: 800; font-size: clamp(16px, 1.6vw, 21px); line-height: 1.1; overflow-wrap: anywhere; text-shadow: 0 2px 12px #0008; }
 .radio-tile-name { font-weight: 700; font-size: var(--k-type-body); overflow-wrap: anywhere; }
 .radio-tile-sub { font-size: 13px; opacity: .68; overflow-wrap: anywhere; }

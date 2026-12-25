@@ -156,10 +156,16 @@ private fun tileOf(i: InfinityItem, lists: List<InfinityItem>): HomeTop.Tile {
     return HomeTop.Tile(i.key, kind, i.title, i.sub, i.artKey, i.rows, play = i.play, shuffle = i.shuffle, fromDial = true)
 }
 
+/** One song pressed: its album goes on after it, without that song's own other versions (4j7); an album's own tile plays all of it. */
+private fun pressSong(app: App, list: List<Track>, i: Int, title: String, found: Boolean = false) {
+    val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(list, i, found)
+    app.player.play(after, at, null, title, from = "home")
+}
 private fun playTile(app: App, tile: HomeTop.Tile) {
     tile.play?.let { it(); return }
     val l = tile.songs(); if (l.isEmpty()) return
-    app.player.play(l, HomeTop.startIndex(tile, l), null, tile.title, from = "home")
+    val i = HomeTop.startIndex(tile, l)
+    if (tile.start != null) pressSong(app, l, i, tile.title) else app.player.play(l, i, null, tile.title, from = "home")
 }
 private fun shuffleTile(app: App, tile: HomeTop.Tile) {
     tile.shuffle?.let { it(); return }
@@ -168,7 +174,7 @@ private fun shuffleTile(app: App, tile: HomeTop.Tile) {
 /** A song played last, not in the player any more: its album from it. */
 private fun playFrom(app: App, t: Track) {
     val al = albumOf(app, t)
-    app.player.play(al, al.indexOfFirst { it.path == t.path }.coerceAtLeast(0), null, t.album.ifBlank { t.title }, from = "home")
+    pressSong(app, al, al.indexOfFirst { it.path == t.path }.coerceAtLeast(0), t.album.ifBlank { t.title })
 }
 private fun albumOf(app: App, t: Track): List<Track> =
     if (t.album.isBlank()) listOf(t) else app.library.albums().firstOrNull { g -> g.tracks.firstOrNull()?.albumKey == t.albumKey }?.tracks?.takeIf { it.isNotEmpty() } ?: listOf(t)
@@ -193,8 +199,8 @@ private fun openOf(tile: HomeTop.Tile, nav: PlayerNav): (() -> Unit)? {
 @Composable
 private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, page: (() -> Unit)?, wide: Boolean = false, backToNow: () -> Unit) {
     val app = LocalApp.current
-    val all = remember(tile.key) { try { tile.songs() } catch (_: Exception) { emptyList() } }
-    val start = { i: Int -> app.player.play(all, i, null, tile.title, from = "home") }
+    val all = remember(tile.key) { try { tile.songs().let { l -> if (tile.start != null) com.ipodemu.library.AutoplaySpread.pressed(l, HomeTop.startIndex(tile, l)).first else l } } catch (_: Exception) { emptyList() } }
+    val start = { i: Int -> pressSong(app, all, i, tile.title, found = !tile.key.startsWith("pl:") && !tile.fromDial) }
     if (!wide) PickedName(tile, nav, snap, spins, page, false, backToNow)
     // a song's own card starts at that song: the two lines are the ones a tap on the cover plays
     val from = HomeTop.startIndex(tile, all)
@@ -207,7 +213,7 @@ private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spi
 private fun PickedName(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, page: (() -> Unit)?, wide: Boolean, backToNow: () -> Unit) {
     val app = LocalApp.current
     val all = remember(tile.key) { try { tile.songs() } catch (_: Exception) { emptyList() } }
-    val start = { i: Int -> app.player.play(all, i, null, tile.title, from = "home") }
+    val start = { i: Int -> pressSong(app, all, i, tile.title, found = !tile.key.startsWith("pl:") && !tile.fromDial) }
     val ways = buildList {
         (openOf(tile, nav) ?: page)?.let { add(Triple(Glyph.CHEVRON, "Open its page", it)) }
         if (snap.track != null) add(Triple(Glyph.WAVE, "Back to what's playing", backToNow))
@@ -228,8 +234,8 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
         if (wide) WideSongs("now:" + t.path, t, listOf(t) + up.map { it.second }, up.size, 0, { up[it] }, nav, snap) { qi -> app.player.skipTo(qi) }
         else ShortSongs(up.take(2), nav, snap) { qi -> app.player.skipTo(qi) }
     } else {
-        val al = remember(t.path) { albumOf(app, t) }
-        val start = { i: Int -> app.player.play(al, i, null, t.album.ifBlank { t.title }, from = "home") }
+        val al = remember(t.path) { albumOf(app, t).let { l -> com.ipodemu.library.AutoplaySpread.pressed(l, l.indexOfFirst { it.path == t.path }).first } }
+        val start = { i: Int -> pressSong(app, al, i, t.album.ifBlank { t.title }) }
         val from = al.indexOfFirst { it.path == t.path }.coerceAtLeast(0)
         if (wide) WideSongs("last:" + t.path, t, al, al.size, from, { it to al[it] }, nav, snap, play = start)
         else ShortSongs(HomeTop.firstTwo(al.size, from).map { it to al[it] }, nav, snap, start)
@@ -246,7 +252,7 @@ private fun NowName(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
     else {
         val al = remember(t.path) { albumOf(app, t) }
         NameRow(t.title, about, spins, "last:" + t.path,
-            list = { nav.sheet = SheetSpec(t.album.ifBlank { t.title }, t.artist.ifBlank { null }, emptyList(), icon = Glyph.LIST, body = { SheetSongs(al, nav, "last:" + t.path) { i -> nav.sheet = null; app.player.play(al, i, null, t.album.ifBlank { t.title }, from = "home") } }) },
+            list = { nav.sheet = SheetSpec(t.album.ifBlank { t.title }, t.artist.ifBlank { null }, emptyList(), icon = Glyph.LIST, body = { SheetSongs(al, nav, "last:" + t.path) { i -> nav.sheet = null; pressSong(app, al, i, t.album.ifBlank { t.title }) } }) },
             shuffle = { if (al.isNotEmpty()) app.player.shuffleAll(al) }, wide = wide)
     }
 }

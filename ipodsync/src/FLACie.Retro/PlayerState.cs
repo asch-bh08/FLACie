@@ -89,7 +89,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (session is not null) foreach (var h in session.History.Take(40)) seen.Add(Matching.MatchKey(h.Title, h.Artist));
         // another version of a song queued or heard is the same song (owner, 12 Nov: "Dreamer", its 7-inch Mix and its Janice Robinson Vocal in a row)
         var heardSongs = HeardSongs(cur);
-        bool Fresh(Track t) => t.DurationMs is 0 or > 40_000 && !seen.Contains(Matching.MatchKey(t)) && !heardSongs.Contains(Matching.SongKey(t.Title, t.Artist));
+        bool Fresh(Track t) => t.DurationMs is 0 or > 40_000 && !seen.Contains(Matching.MatchKey(t)) && !heardSongs.Contains(Matching.TuneKey(t));
         var res = new List<Track>(); var taken = new HashSet<string>();
         void Take(IEnumerable<Track> src, int max)
         {
@@ -97,7 +97,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             foreach (var t in src)
             {
                 if (n >= max || res.Count >= 10) return;
-                if (!Fresh(t) || !taken.Add(Matching.SongKey(t.Title, t.Artist))) continue;
+                if (!Fresh(t) || !taken.Add(Matching.TuneKey(t))) continue;
                 res.Add(t); n++;
             }
         }
@@ -116,12 +116,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         autoplayWhy = why; autoplayNext = next;
     }
 
-    /// <summary>The songs (any version: <see cref="Matching.SongKey"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
+    /// <summary>The songs (any version: <see cref="Matching.TuneKey(string)"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
     HashSet<string> HeardSongs(Track cur)
     {
-        var keys = Queue.Select(t => Matching.SongKey(t.Title, t.Artist)).ToHashSet();
-        keys.Add(Matching.SongKey(cur.Title, cur.Artist));
-        if (session is not null) foreach (var h in session.History.Take(40)) keys.Add(Matching.SongKey(h.Title, h.Artist));
+        var keys = Queue.Select(Matching.TuneKey).ToHashSet();
+        keys.Add(Matching.TuneKey(cur));
+        if (session is not null) foreach (var h in session.History.Take(40)) keys.Add(Matching.TuneKey(h.Title));
         return keys;
     }
 
@@ -190,12 +190,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (RetroHost.RecommendNext is not { } ask || session is not { } s || UpNext(2).Count() > 1) return asIs;
         if (enginePath != cur.Path) { enginePath = cur.Path; enginePicks = null; _ = AskEngineAsync(ask, s, cur.Path); return asIs; }
         if (enginePicks is not { } engine) return asIs;
-        var fresh = AutoplaySpread.OneVersion(engine.Where(p => !seen.Contains(Matching.MatchKey(p.Track))), p => p.Track.Title, p => p.Track.Artist, HeardSongs(cur)).Take(10).ToList();
+        var fresh = AutoplaySpread.OneVersion(engine.Where(p => !seen.Contains(Matching.MatchKey(p.Track))), p => p.Track.Title, HeardSongs(cur)).Take(10).ToList();
         if (fresh.Count == 0) return asIs;
         // songs fetched just now for this Autoplay stay at the front (they carry their "Recently downloaded" tag), the engine's picks follow
         var fetched = own.Where(t => fetchedKeys.ContainsKey(Matching.MatchKey(t))).ToList();
         fresh = fresh.Where(p => !fetched.Any(f => f.Path == p.Track.Path)).ToList();
-        return (SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, t => t.Artist, []), cur).Take(10).ToList(),
+        return (SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, []), cur).Take(10).ToList(),
             fresh.ToDictionary(p => p.Track.Path, p => p.Why, StringComparer.Ordinal));
     }
 
@@ -239,7 +239,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             var s = session;
             // one version of a song only, and none of one already queued or heard (owner, 12 Nov: three Dreamers in a row)
             var never = Never();
-            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null && !never.Contains(Matching.MatchKey(x.Title, x.Artist))), x => x.Title, x => x.Artist, HeardSongs(seed)),
+            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null && !never.Contains(Matching.MatchKey(x.Title, x.Artist))), x => x.Title, HeardSongs(seed)),
                 x => x.Artist, seed.Artist).Take(8).ToList();
             foreach (var m in missing) fetchedKeys[Matching.MatchKey(m.Title, m.Artist)] = 1;
             // the suggestions play after what is left of the queue: how many songs come first decides quick or Hi-Res for each (smart downloads)
@@ -336,7 +336,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         string? json;
         try { json = await js.InvokeAsync<string?>("flacie.unstash", stashKey); } catch (Exception) { return; }
         if (string.IsNullOrEmpty(json)) return;
-        // the page reloaded itself after a server restart (flacie.recoverReload): what was playing plays on, from where the browser had got to
+        // the page reloaded itself (flacie.recoverReload): the song is back at the second the browser had got to. Paused after a server restart (4j6); only a
+        // page that broke while the server was there plays on
         string? recover = null;
         try { recover = await js.InvokeAsync<string?>("flacie.takeRecover"); } catch (Exception) { }
         for (var i = 0; i < 180 && s.Library.Songs.Count == 0; i++) await Task.Delay(500);
@@ -349,17 +350,20 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             if (tracks.Count == 0) return;
             Shuffle = r.TryGetProperty("s", out var sh) && sh.GetBoolean(); Repeat = r.TryGetProperty("r", out var rp) ? rp.GetInt32() : 0;
             // the list was saved in play order: it is played as it stands, not shuffled again
-            var at = r.GetProperty("p").GetDouble(); var paused = true;
+            var at = r.GetProperty("p").GetDouble(); var paused = true; var cut = false;
             if (!string.IsNullOrEmpty(recover))
             {
                 using var rd = System.Text.Json.JsonDocument.Parse(recover);
                 paused = !rd.RootElement.GetProperty("playing").GetBoolean();
+                cut = rd.RootElement.TryGetProperty("cut", out var c) && c.GetBoolean();
                 if (rd.RootElement.GetProperty("t").GetDouble() is var t0 && t0 > 0) at = t0;
             }
             // a station has no second to go back to: it is joined where it is now (asked for its 300th second, the browser waited for it in silence; 2c9)
             if (tracks[Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1)] is var was && LiveRadio.IsLive(was)) at = 0;
             var contextId = r.TryGetProperty("x", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.String ? x.GetString() : null;
-            await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, r.TryGetProperty("c", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String ? c.GetString() : Context, contextId, keepOrder: true);
+            await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, r.TryGetProperty("c", out var from) && from.ValueKind == System.Text.Json.JsonValueKind.String ? from.GetString() : Context, contextId, keepOrder: true);
+            // it played when the server went away: why it is quiet now, in the phone's words (ServerAway.SAYS)
+            if (cut && paused && !Playing) Problem?.Invoke(AwaySays);
         }
         catch (Exception) { }
     }
@@ -729,7 +733,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The browser ran out of live sound: written to the server's log, so a drop can be told from a station that stopped (owner, 17 Dec, 1z8).</summary>
     [JSInvokable] public void OnLiveDry(double at) => RetroHost.LiveDry?.Invoke(Current?.Title ?? "", at, LiveBehind);
     [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
-    [JSInvokable] public void OnState(bool playing) { Playing = playing; if (playing) SleepRanOut(); PlayTick(); Changed?.Invoke(); }
+    [JSInvokable] public void OnState(bool playing) { Playing = playing; if (playing) { SleepRanOut(); ProblemOver?.Invoke(AwaySays); } PlayTick(); Changed?.Invoke(); }
+    /// <summary>Said after a restart that stopped the music (4j6). Gone as soon as it plays: "press play" is not left standing once it was pressed.</summary>
+    public const string AwaySays = "FLACie was away for a moment. Press play to go on.";
+    public event Action<string>? ProblemOver;
     [JSInvokable] public async Task OnEnded()
     {
         if (SleepEndsHere()) { ClearPlace(); await SleepFireAsync(); return; }

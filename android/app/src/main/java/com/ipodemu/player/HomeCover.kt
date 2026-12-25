@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 /** The sums behind [HomeCover]. Pure, unit-tested. */
@@ -67,11 +69,17 @@ object HomeCoverPlan {
 internal object HomeCoverSpot {
     var item: LayoutCoordinates? = null
     val foot = mutableIntStateOf(0)
+    /** How far the dial's item starts under the page's top, from the last time Home was open: forgotten, every opening drew the picture at a guessed height and
+     *  laid it out again at the right one a frame later (25 Dec, 4g9). */
+    var gap: Int? = null
     fun placed(cover: LayoutCoordinates) {
         val i = item?.takeIf { it.isAttached } ?: return
         if (cover.isAttached) foot.intValue = i.localPositionOf(cover, Offset(0f, cover.size.height.toFloat())).y.roundToInt()
     }
 }
+
+/** How long the big cover has to stand still before the picture behind it takes its height from it. */
+private const val SETTLE_MS = 300L
 
 /**
  * The cover itself behind the top of Home, fading out into the page's own colour (22 Dec, 3z7), as the web's .home-cover: sharp, edge to edge, up under the
@@ -82,12 +90,16 @@ internal fun HomeCover(artKey: String?, list: LazyListState) {
     val dens = LocalDensity.current; val conf = LocalConfiguration.current
     val bar = WindowInsets.statusBars.getTop(dens)
     // how far the dial's item starts under the page's top, seen while both are on screen (at the top of the page)
-    var gap by remember { mutableStateOf<Int?>(null) }
+    var gap by remember { mutableStateOf(HomeCoverSpot.gap) }
     LaunchedEffect(list) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.let { seen -> val hero = seen.firstOrNull { it.key == "hero" }; val dial = seen.firstOrNull { it.key == "infinity" }; if (hero != null && dial != null) dial.offset - hero.offset else null } }
-            .collect { if (it != null) gap = it }
+            .collect { if (it != null) { gap = it; HomeCoverSpot.gap = it } }
     }
-    val foot = gap?.let { g -> HomeCoverSpot.foot.intValue.takeIf { it > 0 }?.let { (g + it) / dens.density } }
+    // the cover's foot once it stands: while the page rises in it is read a little off, again and again, and every time the whole picture was laid out and its
+    // layer made anew (25 Dec, 4g9: Home's own work on opening was 147 ms with the picture and 78 without)
+    var stands by remember { mutableIntStateOf(HomeCoverSpot.foot.intValue) }
+    LaunchedEffect(Unit) { snapshotFlow { HomeCoverSpot.foot.intValue }.collectLatest { if (stands > 0) delay(SETTLE_MS); stands = it } }
+    val foot = gap?.let { g -> stands.takeIf { it > 0 }?.let { (g + it) / dens.density } }
     val height = with(dens) { bar.toDp() } + HomeCoverPlan.height(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat(), foot).dp
     val page = Palette.bg
     val shade = remember(page) { Brush.verticalGradient(0f to page.copy(alpha = .62f), .26f to page.copy(alpha = .36f), 1f to page.copy(alpha = .5f)) }

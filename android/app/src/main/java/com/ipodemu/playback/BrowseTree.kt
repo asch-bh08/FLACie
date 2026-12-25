@@ -56,6 +56,10 @@ interface BrowseSource {
     fun song(path: String): Track? = allSongs().firstOrNull { it.path == path }
     /** A station the car was given earlier, also when its list has changed since. */
     fun station(id: String): LiveRadio.Station? = null
+    /** The Radio tab is coming: its lists from the web are asked for now, all at once. */
+    fun radioComing() {}
+    /** Nothing can be fetched now: only what is on the phone plays. */
+    fun offline(): Boolean = false
     /** A search is coming: what must be asked of the web is asked now, all at once. */
     fun searchComing(query: String) {}
     /** FLACie Web's address when stations play through it (it then says the song on air), "" when they play from their own address. */
@@ -182,6 +186,12 @@ object BrowseTree {
             else -> null
         }?.takeIf { it.isNotBlank() }
     }
+    /** Where a pick in the car came from when its list has no name of its own ([listName]), for the listening log (4j9): "home" for Home's shelves, "search" for
+     *  a song found by searching, which stands in no list. */
+    fun listenFrom(mediaId: String): String? {
+        val list = when { mediaId.startsWith("s:") -> mediaId.removePrefix("s:").substringBefore(SEP, ""); mediaId.startsWith("all:") -> mediaId.removePrefix("all:"); mediaId.startsWith("shuf:") -> mediaId.removePrefix("shuf:"); else -> mediaId }
+        return when { list == HOME || list == QUICK || list == RECENT || list == POPULAR -> "home"; mediaId.startsWith("s:") && (list.isEmpty() || list.startsWith("voice:")) -> "search"; list == FAVORITES -> "list:Liked songs"; else -> null }
+    }
     /** A "Shuffle" row of a list: its songs are played on shuffle. */
     fun shuffles(mediaId: String) = mediaId.startsWith("shuf:")
     /** The shuffle mode a car tile sets: Shuffle on, Play all off (in order, as its name says: owner, 6 Nov, Play all after a shuffle played shuffled),
@@ -204,6 +214,7 @@ object BrowseTree {
      * A station shows its logo (the radio mark when it has none) and where it is from; a mix the cover of one of its songs.
      */
     private fun radio(src: BrowseSource): List<BrowseNode> {
+        src.radioComing()
         fun stations(list: String, group: String) = src.stations(list).take(RADIO_EACH).map { stationNode(list, it, group) }
         val area = src.localArea()?.takeIf { it.isNotBlank() }
         return stations(SAVED, "Your stations") + stations(LOCAL, if (area != null) "Local radio · $area" else "Local radio") + stations(POPULAR, "Popular near you") +
@@ -229,8 +240,8 @@ object BrowseTree {
      * Quick picks (Shuffle all, then the engine's picks), Your playlists as covers, Recently played, then Your music (Offline music and Favourites).
      */
     private fun home(src: BrowseSource): List<BrowseNode> {
-        val mine = "Your music"; val lately = "Recently played"; val lists = "Your playlists"; val picks = "Quick picks"; val carry = "Continue"
-        val cont = src.resume()?.let { t -> BrowseNode(RESUME, t.title, CarLabel.line("Continue", t.artist, null), browsable = false, playable = true, artKey = t.artKey, path = t.path, group = carry, icon = "ic_car_play", cover = true) }
+        val mine = "Your music"; val lately = "Recently played"; val lists = "Your playlists"; val picks = "Quick picks"
+        val cont = resumeNode(src)
         fun asCover(n: BrowseNode, group: String) = BrowseNode(n.id, n.title, n.subtitle, false, true, n.artKey, n.path, group = group, cover = true, offline = n.offline)
         return listOfNotNull(cont) +
             BrowseNode(SHUFFLE, "Shuffle all", "Your whole library", browsable = false, playable = true, artKey = null, group = picks, icon = "ic_car_shuffle") +
@@ -239,6 +250,9 @@ object BrowseTree {
             src.recent().take(HOME_RECENT).map { asCover(songNode(src, RECENT, it), lately) } +
             downloadsFolder(src, mine) + folder(FAVORITES, "Liked songs", "ic_car_favourites", group = mine)
     }
+
+    private fun resumeNode(src: BrowseSource): BrowseNode? =
+        src.resume()?.let { t -> BrowseNode(RESUME, t.title, CarLabel.line("Continue", t.artist, null), browsable = false, playable = true, artKey = t.artKey, path = t.path, group = "Continue", icon = "ic_car_play", cover = true) }
 
     /** The Downloads folder, saying how many songs are on the phone (nothing in the subtitle when none are). */
     private fun downloadsFolder(src: BrowseSource, group: String?): BrowseNode {
@@ -320,8 +334,8 @@ object BrowseTree {
     /** The children of [parent], page [page] (0-based) of up to [pageSize] (at most [MAX_PAGE]); empty for a song or an id it does not know. */
     fun children(parent: String, page: Int, pageSize: Int, src: BrowseSource): List<BrowseNode> = page(all(parent, src), page, pageSize)
 
-    /** The whole of a list, before it is cut into the pages the car asks for. */
-    fun all(parent: String, src: BrowseSource): List<BrowseNode> = when {
+    /** The whole of a list, before it is cut into the pages the car asks for. [whole]: where a letter or the rest of a list takes that list from. */
+    fun all(parent: String, src: BrowseSource, whole: (String) -> List<BrowseNode> = { all(it, src) }): List<BrowseNode> = when {
             parent == ROOT -> root()
             parent == HOME -> home(src)
             parent == RADIO -> radio(src)
@@ -333,12 +347,12 @@ object BrowseTree {
             parent == DOWNLOADED_SONGS -> src.downloaded().let { t -> if (t.isEmpty()) emptyList() else buttons(parent) + t.map { songNode(src, parent, it) } }
             parent == PLAYLISTS -> playlistNodes(src)
             parent == ALBUMS -> src.downloadedAlbums().mapTo(HashSet()) { it.tracks.firstOrNull()?.albumKey ?: it.name }.let { dl -> sorted(src.albums()).map { g -> albumNode(g, offline = (g.tracks.firstOrNull()?.albumKey ?: g.name) in dl) } }
-            parent == ARTISTS -> sorted(mergedArtists(src)).map { g -> BrowseNode(artistId(g.name), g.name, songs(g.tracks.size), browsable = true, playable = true, artKey = g.artKey, grid = true, icon = "ic_car_artists") }
+            parent == ARTISTS -> sorted(mergedArtists(src)).map { g -> artistNode(g) }
             parent.startsWith("pl:") || parent.startsWith("al:") || parent.startsWith("ar:") ->
                 songsOf(parent, src).let { t -> if (t.isEmpty()) emptyList() else buttons(parent) + t.map { songNode(src, parent, it) } }
             parent.startsWith("search:") -> searchAll(parent.removePrefix("search:"), src)
-            parent.startsWith(AZ) -> parent.removePrefix(AZ).let { b -> all(b.substringBefore(':'), src).filter { letter(it.title) == b.substringAfter(':') } }
-            parent.startsWith(MORE) -> moreOf(parent)?.let { (from, list) -> all(list, src).drop(from) } ?: emptyList()
+            parent.startsWith(AZ) -> parent.removePrefix(AZ).let { b -> whole(b.substringBefore(':')).filter { letter(it.title) == b.substringAfter(':') } }
+            parent.startsWith(MORE) -> moreOf(parent)?.let { (from, list) -> whole(list).drop(from) } ?: emptyList()
             else -> emptyList()
         }
 
@@ -350,15 +364,49 @@ object BrowseTree {
         if (pageSize <= MAX_PAGE) page(all, page, pageSize) else if (page > 0) emptyList() else fit(parent, all)
 
     private fun fit(parent: String, all: List<BrowseNode>): List<BrowseNode> {
-        if (all.size <= MAX_PAGE) return all
-        if (parent == ALBUMS || parent == ARTISTS) return all.groupBy { letter(it.title) }.toSortedMap(compareBy({ it == OTHER }, { it })).map { (l, of) ->
+        val room = room(all)
+        if (all.size <= MAX_PAGE && room >= all.size) return all
+        if (all.size > MAX_PAGE && (parent == ALBUMS || parent == ARTISTS)) return all.groupBy { letter(it.title) }.toSortedMap(compareBy({ it == OTHER }, { it })).map { (l, of) ->
             BrowseNode("$AZ$parent:$l", l, count(of.size, if (parent == ALBUMS) "album" else "artist"), browsable = true, playable = false, artKey = of.firstNotNullOfOrNull { it.artKey },
                 grid = true, icon = if (parent == ALBUMS) "ic_car_albums" else "ic_car_artists") }
         val (from, list) = moreOf(parent) ?: (0 to parent)
-        val shown = MAX_PAGE - 1
+        val shown = minOf(MAX_PAGE - 1, room).coerceAtLeast(1)
         return all.take(shown) + BrowseNode("$MORE${from + shown}:$list", "Show more", "${all.size - shown} more", browsable = true, playable = false, artKey = null,
             grid = all.first().grid, icon = "ic_car_library")
     }
+    // Media3 stops an answer to the car at 256 KB and says nothing of it: songs with long names in deep folders ended early, and "Show more", the last
+    // row, was the first to go (3r9, 25 Dec). An answer stays below that by what its rows weigh, and the rest is behind Show more
+    const val ANSWER_BYTES = 220_000
+    /** A row without its words: the names of its fields, its buttons and marks. */
+    private const val ROW_BYTES = 1_200
+    /** About what a row takes in the answer, on the high side: two bytes for each letter, and a cover's address is written out in % signs. */
+    internal fun weigh(n: BrowseNode): Int = ROW_BYTES + 2 * (n.id.length + minOf(n.title.length, CarText.LONGEST) + minOf(n.subtitle?.length ?: 0, CarText.LONGEST) + (n.group?.length ?: 0) +
+        (n.artKey?.let { k -> if (k.startsWith("http", true)) k.length * 3 / 2 + 8 else k.fold(0) { sum, c -> sum + (if (c.code > 127) 9 else if (c.isLetterOrDigit() || c == '-' || c == '_') 1 else 3) } } ?: 0))
+    /** How many rows from the front fit in one answer. */
+    private fun room(rows: List<BrowseNode>): Int { var left = ANSWER_BYTES - ROW_BYTES * 2; var n = 0; for (r in rows) { left -= weigh(r); if (left < 0) break; n++ }; return n }
+
+    /** A list that can be opened: the car may follow it, to be told when it changes. */
+    fun isFolder(id: String) = id in FOLDERS || listOf("pl:", "al:", "ar:", AZ, MORE, "search:").any { id.startsWith(it) }
+    private val FOLDERS = setOf(ROOT, HOME, RADIO, LIBRARY, QUICK, RECENT, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
+
+    /** One row by its id, as its list shows it. A song is looked up by itself: its whole list used to be made for it, and a search done again. */
+    fun item(id: String, src: BrowseSource): BrowseNode? = when {
+        id == ROOT -> BrowseNode(ROOT, "FLACie", null, browsable = true, playable = false, artKey = null)
+        id == RESUME -> resumeNode(src)
+        id.startsWith("s:") -> songOf(id, src)?.let { songItem(id, it, src) }
+        id.startsWith("pl:") -> playlistNodes(src).firstOrNull { it.id == id }
+        id.startsWith("al:") -> id.removePrefix("al:").let { key -> src.albums().firstOrNull { g -> g.tracks.firstOrNull()?.albumKey == key || g.name == key } }?.let { albumNode(it, offline = false) }
+        id.startsWith("ar:") -> id.removePrefix("ar:").let { name -> mergedArtists(src).firstOrNull { it.name == name } }?.let { artistNode(it) }
+        id.startsWith("mix:") -> id.removePrefix("mix:").let { q -> mixNode(q, src.mixes().firstOrNull { it.first == q }?.second ?: CarText.mixName(q), null, src.mixCover(q), null) }
+        else -> (root() + library(src)).firstOrNull { it.id == id } ?: resolve(id, src)?.let { r -> r.tracks.getOrNull(r.index) }?.let { songItem(id, it, src) }
+    }
+    private fun songItem(id: String, t: Track, src: BrowseSource) =
+        BrowseNode(id, t.title, songLine(t, src).ifEmpty { null }, false, true, t.artKey, t.path, offline = src.isDownloaded(t.path))
+    private fun artistNode(g: Group) = BrowseNode(artistId(g.name), g.name, songs(g.tracks.size), browsable = true, playable = true, artKey = g.artKey, grid = true, icon = "ic_car_artists")
+
+    /** Plays with no signal: downloaded, or the phone's own music. */
+    fun onPhone(t: Track, src: BrowseSource) = t.source == com.ipodemu.library.TrackSource.LOCAL || src.isDownloaded(t.path)
+
     private fun moreOf(id: String): Pair<Int, String>? =
         if (!id.startsWith(MORE)) null else id.removePrefix(MORE).let { b -> b.substringBefore(':').toIntOrNull()?.let { it to b.substringAfter(':') } }
     private const val OTHER = "Other"
@@ -409,7 +457,9 @@ object BrowseTree {
             val i = list.indexOfFirst { it.path == path }
             // the car still shows the list as it was: the song tapped plays, then the list as it is now (it said "Nothing to play there yet")
             if (i < 0) return src.song(path)?.let { window(listOf(it) + list, 0) }
-            return window(list, i)
+            // one song pressed is not followed by its own other versions (4j7): the rest of its single, or the other mixes a search found
+            if (parent.startsWith("al:")) return com.ipodemu.library.AutoplaySpread.pressed(list, i).let { (after, at) -> window(after, at) }
+            return if (parent.startsWith("search:")) oneTune(list, i) else window(list, i)
         }
         if (mediaId.startsWith("all:")) return songsOf(mediaId.removePrefix("all:"), src).takeIf { it.isNotEmpty() }?.let { window(it, 0) }
         if (mediaId.startsWith("shuf:")) return songsOf(mediaId.removePrefix("shuf:"), src).takeIf { it.isNotEmpty() }?.let { window(it.shuffled(), 0) }
@@ -419,7 +469,8 @@ object BrowseTree {
 
     private fun songsOf(id: String, src: BrowseSource): List<Track> = when {
         id == QUICK -> src.quickPicks(); id == RECENT -> src.recent(); id == FAVORITES -> src.favorites(); id == DOWNLOADED || id == DOWNLOADED_SONGS -> src.downloaded()
-        id == SHUFFLE -> src.allSongs().shuffled().take(MAX_QUEUE)
+        // with no signal what is on the phone comes first: of a big library the thousand songs drawn held next to none that could play
+        id == SHUFFLE -> src.allSongs().shuffled().let { all -> if (!src.offline()) all else all.partition { onPhone(it, src) }.let { (here, away) -> here + away } }.take(MAX_QUEUE)
         id.startsWith("pl:") -> src.playlistTracks(id.removePrefix("pl:")); id.startsWith("al:") -> albumTracks(id, src); id.startsWith("ar:") -> artistTracks(id, src)
         id.startsWith("search:") -> src.search(id.removePrefix("search:"))
         id.startsWith("mix:") -> src.mixTracks(id.removePrefix("mix:")).take(MAX_QUEUE)
@@ -431,6 +482,9 @@ object BrowseTree {
     /** The stations of one of Radio's lists, or of a search ("find:" and the words). */
     private fun stationsOf(list: String, src: BrowseSource): List<LiveRadio.Station> =
         if (list.startsWith("find:")) src.findStations(list.removePrefix("find:")) else src.stations(list)
+
+    /** The song at [index] and the others found with it, without that song's own other versions. */
+    private fun oneTune(list: List<Track>, index: Int): Resolved = com.ipodemu.library.AutoplaySpread.pressed(list, index, found = true).let { (after, at) -> window(after, at) }
 
     /** At most [MAX_QUEUE] songs, with the chosen one inside them. */
     private fun window(list: List<Track>, index: Int): Resolved {
@@ -475,7 +529,7 @@ object BrowseTree {
         src.playlists().firstOrNull { it.second.trim().lowercase() == q }?.let { play(playlistId(it.first))?.let { r -> return r } }
         mergedArtists(src).firstOrNull { it.name.trim().lowercase() == q }?.let { play(artistId(it.name))?.let { r -> return r } }
         src.albums().firstOrNull { it.name.trim().lowercase() == q }?.let { g -> play(albumId(g.tracks.firstOrNull()?.albumKey ?: g.name))?.let { r -> return r } }
-        src.search(uncensor(query.trim())).takeIf { it.isNotEmpty() }?.let { return window(it, 0) }
+        src.search(uncensor(query.trim())).takeIf { it.isNotEmpty() }?.let { return oneTune(it, 0) }
         src.playlists().firstOrNull { it.second.lowercase().contains(q) }?.let { play(playlistId(it.first))?.let { r -> return r } }
         mergedArtists(src).firstOrNull { it.name.lowercase().contains(q) }?.let { play(artistId(it.name))?.let { r -> return r } }
         return src.albums().firstOrNull { it.name.lowercase().contains(q) }?.let { g -> play(albumId(g.tracks.firstOrNull()?.albumKey ?: g.name)) }

@@ -16,6 +16,12 @@ class AutoplaySourceTest {
         {"path":null,"title":"Fresh","artist":"Other","album":"New LP","durationMs":180000,"isNew":true,"why":"New from Other"},
         {"path":"/gone.flac","title":"Missing","artist":"Nobody","album":"","durationMs":1,"isNew":false,"why":null}]}"""
 
+    /** 3s4: a catalog that answers with nothing leaves the phone's own picks in place. */
+    @Test fun an_empty_answer_leaves_the_phones_own_picks() {
+        for (answer in listOf("{}", """{"picks":[]}""")) assertNull(AutoplaySource.choose({ RecPick.parseNext(answer) }, { null }, seen = emptySet()))
+        for (answer in listOf("{}", """{"shelves":[]}""")) assertNull(HomeShelves.fromServer(RecPick.parseHome(answer), { null }, emptyList()))
+    }
+
     @Test fun Autoplay_uses_the_server_and_falls_back_offline() {
         val one = song("One")
         // the server's path is not the phone's: the song is found by title and artist
@@ -28,12 +34,12 @@ class AutoplaySourceTest {
         // server down: null, and Autoplay uses today's picks
         assertNull(AutoplaySource.choose({ throw IOException("no signal") }, resolve, seen = emptySet()))
         // nothing usable from the server: today's picks too
-        assertNull(AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { null }, seen = setOf(matchKey("Fresh", "Other"))))
+        assertNull(AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { null }, seen = setOf(tuneKey("Fresh"))))
     }
 
     @Test fun Songs_already_queued_or_heard_lately_are_left_out() {
         val one = song("One")
-        val plan = AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { p -> if (p.title == "One") one else null }, seen = setOf(one.matchKey))!!
+        val plan = AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { p -> if (p.title == "One") one else null }, seen = setOf(one.tuneKey))!!
         assertEquals(emptyList<Track>(), plan.tracks)
         assertEquals(listOf("Fresh"), plan.fresh.map { it.title })
     }

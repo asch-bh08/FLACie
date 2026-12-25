@@ -41,7 +41,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (loadedFor == List.Id || List.Entries.Count == 0) return;
+        if (loadedFor == List.Id || List.Entries.Count == 0 || !RendererInfo.IsInteractive) return;   // (worked out from the whole library: once, for the live page, not for the drawn one before it as well; 4i2)
         loadedFor = List.Id; skip = 0;
         await Load();
     }

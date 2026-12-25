@@ -73,7 +73,7 @@ const bar = hideBtn(await dumpSure());
 check('the bar shows', !!bar); if (!bar) { snapAt('1-no-bar'); done(); }
 const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
 const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
-const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
+const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)\b/.test(label(x)));
 /** Down to the wall's end, where the breathing cover's switch is (4j0): the wall scrolls in its own part of the page, above the song's name. */
 const toSwitch = async () => { let u = await dumpSure(); for (let i = 0; i < 12 && !(breathing(u)?.h > 60); i++) { drag(540, 1100, 540, 480); await sleep(1100); u = await dumpSure(); } return breathing(u); };
 const onWall = (u) => !at(u, 'Ribbons') && u.filter((x) => /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectrogram|Loudness|Circle|Waveform|Orbit|Skyline|Dust|Bars|Aura|Stereo)$/.test(label(x))).length >= 2;
@@ -145,7 +145,7 @@ tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt
 for (let i = 0; i < 8 && !(at(u2 = await dumpSure(), 'Spectrum') && find(u2, 'Full screen')); i++) await sleep(1000);
 check('Back closes the full screen', !!at(u2, 'Spectrum') && !!find(u2, 'Full screen'));
 tapAt(540, 900); for (let i = 0; i < 5; i++) { await sleep(1500); if (onWall(u2 = await dumpSure())) break; } snapAt('9a-after-tap'); check('a tap returns to the wall', onWall(u2) && !at(u2, 'Spectrum'), u2.map(label).filter(Boolean).slice(0, 12).join(' | '));
-{ const m = await toSwitch(), v = await dumpSure(), rate = v.find((x) => /^Bit rate, /.test(label(x))); snapAt('9b-switch'); check('the breathing cover is the last row, under Bit rate, on', !!m && /on$/.test(label(m)) && !!rate && m.cy > rate.cy, m ? `${m.w}x${m.h} at ${m.cy}, Bit rate at ${rate?.cy}` : 'not there'); }
+{ const m = await toSwitch(), v = await dumpSure(), rate = v.find((x) => /^Bit rate, /.test(label(x))); snapAt('9b-switch'); check('the breathing cover is the last row, under Bit rate, on', !!m && /^Breathing cover, on\b/.test(label(m)) && !!rate && m.cy > rate.cy, m ? `${m.w}x${m.h} at ${m.cy}, Bit rate at ${rate?.cy}` : 'not there'); }
 
 }
 
@@ -213,13 +213,13 @@ if (does('off')) {
     return toSwitch();
   };
   let m = await wall(); if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); }
-  check('the breathing cover switches off', !!m && /off$/.test(label(m)));
+  check('the breathing cover switches off', !!m && /^Breathing cover, off\b/.test(label(m)));
   for (let i = 0; i < 8 && !tile(await dumpSure(), 'Ribbons'); i++) { drag(540, 500, 540, 1150); await sleep(1000); }
   const r = tile(await dumpSure(), 'Ribbons'); if (r) { tapNode(r); await sleep(2500); } check('Ribbons opens, no cover behind it', !!at(await dumpSure(), 'Ribbons')); snapAt('10-ribbons-no-cover');
   await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
   if (!hideBtn(await dumpSure())) await playSong(0);
-  m = await wall(); snapAt('11-still-off'); check('it is still off after FLACie was closed', !!m && /off$/.test(label(m)));
-  if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); } check('and switches on again', !!m && /on$/.test(label(m)));
+  m = await wall(); snapAt('11-still-off'); check('it is still off after FLACie was closed', !!m && /^Breathing cover, off\b/.test(label(m)));
+  if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); } check('and switches on again', !!m && /^Breathing cover, on\b/.test(label(m)));
 }
 done();

@@ -25,6 +25,23 @@ graphics card), taking turns, against the stand-in Jellyfin with 13,000 songs. M
 Server memory at the end differs from run to run (483 to 488 MB in one, 477 to 321 in the other): not to be judged on. The first Home after a
 restart was read once only.
 
+## Home and Radio on the web, 25 Dec (4i4)
+`every-page.mjs` on one GitHub machine, the two in turns, 13,000 songs, middle of 3 rounds (run 51774646409). Before = just before the radio dial (7035c8175); after =
+25 Dec, dial repaired (37fc656b0's web). In between, the dial's first version was heavier: scrolling Home 91 % busy against 72, Radio drawn after 468 ms against 180.
+
+| What | Before | After |
+|---|---|---|
+| Radio drawn, phone size | 148 ms | **54 ms** |
+| Radio drawn, PC | 434 ms | **286 ms** |
+| Home drawn, phone size | 590 ms | **544 ms** |
+| Home drawn, PC | 882 ms | 830 ms: within the spread |
+| Scrolling Home, phone size: time busy | 52 % | **45 %** |
+| Scrolling Home, PC: time busy | 66 % | 65 %: the same |
+| Scrolling Radio: time busy | 3 % | 3 %: the same |
+
+- Home: moving the DJ button out of the way of each Play while the page scrolled. The button is gone (4k8).
+- Radio: the dial waited for the live connection, the time zone and the station list, and then for the page's entrance. It is in the page's first answer now.
+
 ## The live server, 22 Dec 10:10
 Memory 3.4 GB, as on 16 Dec (3.37 GB). Processor about 1 % of a core with nothing playing. The same app holds 0.3 to 0.5 GB in the test, so the rest comes
 from what only the live server has: not found yet (3u5).

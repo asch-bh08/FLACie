@@ -44,3 +44,10 @@ test('Now Playing: the row of buttons stands evenly round Play, with room betwee
     expect.soft(b[2].width, at + 'Play is the biggest').toBeGreaterThan(b[1].width + 8);
   });
 });
+
+test('a page with nothing to play: Play is as faint as Shuffle beside it', async ({ page }) => {
+  await signIn(page); await page.goto('/favorites'); await expect(page.locator('.page-c .pb-play')).toBeVisible();
+  // (other specs like songs in this library: both are switched off here, as the page does with no songs)
+  const faint = await page.evaluate(() => ['.page-c .pb-play', '.page-c .page-buttons button'].map((q) => { const b = document.querySelector<HTMLButtonElement>(q)!; b.disabled = true; return Number(getComputedStyle(b).opacity) * Number(getComputedStyle(b.querySelector('svg')!).opacity); }));
+  expect(faint[0]).toBeCloseTo(faint[1], 2); expect(faint[0]).toBeLessThan(.6);
+});

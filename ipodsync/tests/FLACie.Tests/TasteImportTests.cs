@@ -87,6 +87,24 @@ public class TasteImportTests
         var none = TasteImport.ToHistory(TasteImport.Read("watch-history.json", YouTubeMusic), (_, _) => null);
         Assert.Equal(0, none.Matched); Assert.Equal(1, none.Missing);
     }
+
+    // 1r1, 25 Dec: what was brought in fades as real listening comes. Two hundred old plays of one song against five of another this week
+    [Fact] public void New_real_plays_outweigh_a_long_brought_in_history()
+    {
+        var now = new DateTime(2026, 12, 25, 12, 0, 0, DateTimeKind.Utc); long At(double days) => new DateTimeOffset(now.AddDays(-days)).ToUnixTimeMilliseconds();
+        var old = T("Old One", "Yesterday Band"); var fresh = T("New One", "Today Band"); var rest = Enumerable.Range(0, 30).Select(n => T($"Other {n}", $"Band {n}")).ToList();
+        var (events, _, _) = TasteImport.ToHistory(new("Spotify", Enumerable.Range(0, 200).Select(n => new TasteImport.Play("Yesterday Band", "Old One", At(400 + n), 200)).ToList()), (_, _) => old);
+        var brought = events.ToList(); var lib = new Library([old, fresh, .. rest]);
+        List<string> Row(IReadOnlyList<ListenEvent> l) => HomeBuilder.Build(lib, [], [], [], now, events: l).First(s => s.Id == "frequently-played").Tracks.Select(t => t.Title).ToList();
+        Assert.Equal(["Old One"], Row(brought));   // nothing newer yet: what was brought in is the start
+        var both = brought.Concat(Enumerable.Range(0, 5).Select(n => new ListenEvent($"r{n}", ListenKind.Play, At(n + 1), fresh.Path, fresh.Title, fresh.Artist, 200, 200, "search"))).ToList();
+        Assert.Equal(["New One", "Old One"], Row(both));
+        var taste = HomeBuilder.Taste(lib, [], [], [], now, [], null, both);
+        Assert.True(taste.Heat(fresh) > 0.5 && taste.Heat(old) < 0.01, $"{taste.Heat(fresh)} {taste.Heat(old)}");
+        var next = Engine.Next(lib, taste, _ => null, [], [], now.Hour, new EngineOptions(Take: 32, Seed: 1, RecentHours: 1)).Where(p => p.Track is not null).ToList();
+        int At1(Track t) => next.FindIndex(p => p.Track!.Path == t.Path) is >= 0 and var i ? i : 99;
+        Assert.True(At1(fresh) < At1(old), string.Join(", ", next.Select(p => $"{p.Track!.Title} {p.Score:0.00}")));
+    }
 }
 
 public class TasteImportHostTests : IDisposable

@@ -284,14 +284,14 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         KitTxt("Make public", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
-                        KitTxt(if (pub) (if (p.id in app.account.turnedDown || app.account.notSent) "For everyone on this server, once Jellyfin has taken it" else "Everyone on this server can see it") else "Only you, and the people below", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
+                        KitTxt(if (pub) (if (p.id in app.account.turnedDown || app.account.isLate(p)) "For everyone on this server, once Jellyfin has taken it" else "Everyone on this server can see it") else "Only you, and the people below", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
                     }
                     SwitchPill(pub)
                 }
                 // what is not true yet is said, as on the web, and goes away by itself once the server has it
                 if (app.account.cannotShare) KitTxt("This Jellyfin is too old to share playlists: it needs version 10.9 or newer.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
                 else if (p.id in app.account.turnedDown) KitTxt("Jellyfin turned this change down, so nobody sees it.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
-                else if (app.account.notSent) KitTxt("Jellyfin isn't answering, so nobody sees this change yet. FLACie keeps trying.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
+                else if (app.account.isLate(p)) KitTxt("Jellyfin isn't answering, so nobody sees this change yet. FLACie keeps trying.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
                 com.ipodemu.library.PlaylistMerge.missingWords(if (pub || with.isNotEmpty()) away else 0, p.paths.size)?.let { KitTxt(it, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp)) }
                 KitTxt("Or share it with people, one by one:", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 val list = people

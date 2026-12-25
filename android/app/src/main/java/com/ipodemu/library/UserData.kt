@@ -150,8 +150,11 @@ class UserData(dir: File) {
         playlists.add(p); changed(); return p
     }
 
+    /** The playlist [id] when it is this person's to change. Somebody else's is not: a change to it stayed on this account alone, while the shelf says only they can change it (2d1, 25 Dec). */
+    private fun own(id: String): UserPlaylist? = playlists.firstOrNull { it.id == id && !it.theirs }
+
     fun addToPlaylist(id: String, path: String) {
-        playlists.firstOrNull { it.id == id }?.let { if (path !in it.paths) { it.paths.add(path); listened(ListenKind.PLAYLIST_ADD, path, it.jfId ?: it.id) }; it.mtime = System.currentTimeMillis(); changed() }
+        own(id)?.let { if (path !in it.paths) { it.paths.add(path); listened(ListenKind.PLAYLIST_ADD, path, it.jfId ?: it.id) }; it.mtime = System.currentTimeMillis(); changed() }
     }
 
     /** A song taken out of a playlist page that is not gone yet: it stays pending for [UNDO_MS] so Undo brings it back untouched, then the removal is applied. */
@@ -163,7 +166,7 @@ class UserData(dir: File) {
     /** Starts a removal that Undo can cancel (see [PendingRemoval]); a removal already pending is applied first. Returns the song, or null. */
     fun removeLater(id: String, index: Int): String? {
         commitPending()
-        val path = playlists.firstOrNull { it.id == id }?.paths?.getOrNull(index) ?: return null
+        val path = own(id)?.paths?.getOrNull(index) ?: return null
         val pr = PendingRemoval(id, path, index)
         pending = pr; rev++
         pendingHandler.postDelayed({ if (pending === pr) commitPending() }, UNDO_MS)
@@ -189,20 +192,20 @@ class UserData(dir: File) {
     }
 
     /** Takes the song at [index] out (the Undo puts it back with [insertAt]). */
-    fun removeAt(id: String, index: Int): String? = playlists.firstOrNull { it.id == id }?.let { p ->
+    fun removeAt(id: String, index: Int): String? = own(id)?.let { p ->
         commitPending()
         if (index !in p.paths.indices) null else p.paths.removeAt(index).also { p.mtime = System.currentTimeMillis(); changed() }
     }
 
     fun insertAt(id: String, index: Int, path: String) {
         commitPending()
-        playlists.firstOrNull { it.id == id }?.let { it.paths.add(index.coerceIn(0, it.paths.size), path); it.mtime = System.currentTimeMillis(); changed() }
+        own(id)?.let { it.paths.add(index.coerceIn(0, it.paths.size), path); it.mtime = System.currentTimeMillis(); changed() }
     }
 
     /** Moves the song at [from] to [to] (up or down in the list). */
     fun move(id: String, from: Int, to: Int) {
         commitPending()
-        playlists.firstOrNull { it.id == id }?.let { p ->
+        own(id)?.let { p ->
             if (from !in p.paths.indices || to !in p.paths.indices || from == to) return
             p.paths.add(to, p.paths.removeAt(from)); p.mtime = System.currentTimeMillis(); changed()
         }
@@ -211,7 +214,7 @@ class UserData(dir: File) {
     /** Drops later copies of a song already in the playlist ([keyOf] says what counts as the same song); returns how many went. */
     fun removeDuplicates(id: String, keyOf: (String) -> String): Int {
         commitPending()
-        val p = playlists.firstOrNull { it.id == id } ?: return 0
+        val p = own(id) ?: return 0
         val seen = HashSet<String>(); val keep = ArrayList<String>()
         for (path in p.paths) if (seen.add(keyOf(path))) keep.add(path)
         val removed = p.paths.size - keep.size
@@ -221,7 +224,7 @@ class UserData(dir: File) {
 
     fun removeFromPlaylist(id: String, path: String) {
         commitPending()
-        playlists.firstOrNull { it.id == id }?.let { if (it.paths.remove(path)) listened(ListenKind.PLAYLIST_REMOVE, path, it.jfId ?: it.id); it.mtime = System.currentTimeMillis(); changed() }
+        own(id)?.let { if (it.paths.remove(path)) listened(ListenKind.PLAYLIST_REMOVE, path, it.jfId ?: it.id); it.mtime = System.currentTimeMillis(); changed() }
     }
 
     /** The last [PlaylistMerge.BACKUPS] deleted playlists (name and songs), so one can be recovered by hand (no screen for it yet). */
@@ -239,14 +242,14 @@ class UserData(dir: File) {
     }
 
     /** Make public (owner, 17 Dec, 2d1): everyone on the server, or back to the person's own. */
-    fun setPublic(id: String, on: Boolean) { playlists.firstOrNull { it.id == id }?.let { it.pub = on; it.mtime = System.currentTimeMillis() }; changed() }
+    fun setPublic(id: String, on: Boolean) { own(id)?.let { it.pub = on; it.mtime = System.currentTimeMillis() }; changed() }
     /** Shares a playlist with one person (their Jellyfin user id), or stops. */
     fun share(id: String, jfUserId: String, on: Boolean) {
-        val p = playlists.firstOrNull { it.id == id } ?: return
+        val p = own(id) ?: return
         if (on == (jfUserId in p.with)) return
         p.with = if (on) p.with + jfUserId else p.with - jfUserId; p.mtime = System.currentTimeMillis(); changed()
     }
-    fun rename(id: String, name: String) { playlists.firstOrNull { it.id == id }?.let { it.name = name.trim().ifEmpty { "Playlist" }; it.mtime = System.currentTimeMillis() }; changed() }
+    fun rename(id: String, name: String) { own(id)?.let { it.name = name.trim().ifEmpty { "Playlist" }; it.mtime = System.currentTimeMillis() }; changed() }
 
     /** Saves a change made by the sync itself (e.g. a new Jellyfin playlist id) without triggering another push. */
     fun touchedExternally() { android.os.Handler(android.os.Looper.getMainLooper()).post { changed(sync = false) } }
@@ -311,8 +314,8 @@ class UserData(dir: File) {
     /** The account's own Jellyfin playlists (see AccountSync.pullJellyfinPlaylists): new ones are added, and ones not edited here
      * since the last sync take the server's name and tracks; ones deleted on the server go, unless edited here since. */
     /** A playlist deleted here whose Jellyfin copy is still to delete is never brought back by it (owner, 2 Nov: the TEST-* playlists kept returning). */
-    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet(), sharing: Map<String, Pair<Boolean, List<String>>> = emptyMap()) {
-        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta, theirs, toMe, sharing)
+    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet(), sharing: Map<String, Pair<Boolean, List<String>>> = emptyMap(), unread: Set<String> = emptySet()) {
+        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta, theirs, toMe, sharing, unread)
         changed(sync = false)
     }
     /**

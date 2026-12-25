@@ -51,6 +51,37 @@ class SomeoneElsesPlaylistTest {
         dir.deleteRecursively()
     }
 
+    private fun song(n: Int) = "http://jf/Audio/${"b".repeat(31)}$n/stream" to ("Song $n" to "Artist")
+
+    /** 2d1, 25 Dec: only an empty one was ever filled, so what the owner added, took out or renamed later never came. */
+    @Test fun someoneElsesFollowsItsOwnerAndMineDoesNotFollowJellyfin() {
+        val lists = arrayListOf(UserPlaylist("jfx", "Dan's mix", arrayListOf(song(1).first), 5L, "x", theirs = true), UserPlaylist("u1", "Mine", arrayListOf(song(1).first), 5L, "y"))
+        PlaylistMerge.fromJellyfin(lists, listOf(ServerList("x", "Dan's new mix", listOf(song(2), song(3))), ServerList("y", "Other", listOf(song(2)))), 1000L, emptySet(), emptySet(), HashMap(), setOf("x"))
+        assertEquals("Dan's new mix", lists[0].name); assertEquals(listOf(song(2).first, song(3).first), lists[0].paths.toList())
+        assertEquals("Mine", lists[1].name); assertEquals(listOf(song(1).first), lists[1].paths.toList())
+        PlaylistMerge.fromJellyfin(lists, listOf(ServerList("x", "Dan's new mix", emptyList()), ServerList("y", "Other", emptyList())), 1000L, emptySet(), emptySet(), HashMap(), setOf("x"))
+        assertEquals("emptied by its owner", 0, lists[0].paths.size)
+    }
+
+    /** 2d1, 25 Dec: a playlist whose songs the server would not give just then was taken for deleted, with the songs only this phone has. */
+    @Test fun oneThatCouldNotBeReadStays() {
+        val lists = arrayListOf(UserPlaylist("u1", "Mine", arrayListOf("smb://nas/one.flac"), 5L, "x"), UserPlaylist("u2", "Gone", arrayListOf(song(1).first), 5L, "y"))
+        PlaylistMerge.fromJellyfin(lists, emptyList(), 1000L, emptySet(), emptySet(), HashMap(), unread = setOf("x"))
+        assertEquals(listOf("u1"), lists.map { it.id }); assertEquals(listOf("smb://nas/one.flac"), lists[0].paths.toList())
+    }
+
+    @Test fun someoneElsesIsNotChangedHere() {
+        val dir = kotlin.io.path.createTempDirectory("theirs").toFile(); val ud = UserData(dir)
+        ud.playlists.add(UserPlaylist("t", "Dan's mix", arrayListOf("a", "b", "a"), 5L, "x", pub = false, theirs = true))
+        ud.addToPlaylist("t", "c"); ud.removeFromPlaylist("t", "a"); ud.removeAt("t", 0); ud.insertAt("t", 0, "d"); ud.move("t", 0, 1); ud.rename("t", "Mine now"); ud.setPublic("t", true); ud.share("t", "u9", true)
+        assertEquals(0, ud.removeDuplicates("t") { it }); assertEquals(null, ud.removeLater("t", 0))
+        DjPlaylistEdits(ud).rename("Dan's mix", "The DJ's")
+        val p = ud.playlists.single { it.id == "t" }
+        assertEquals("Dan's mix", p.name); assertEquals(listOf("a", "b", "a"), p.paths.toList()); assertEquals(5L, p.mtime); assertFalse(p.pub); assertTrue(p.with.isEmpty())
+        DjPlaylistEdits(ud).add("Dan's mix", listOf("c")); assertEquals("the DJ makes one of your own", 2, ud.playlists.size)
+        dir.deleteRecursively()
+    }
+
     @Test fun theMirrorNeverWritesToSomeoneElsesPlaylist() {
         val src = File("src/main/java/com/ipodemu/library/AccountSync.kt").readText()
         val mirror = src.substringAfter("private suspend fun mirrorPlaylists()").substringBefore("\n    private ")

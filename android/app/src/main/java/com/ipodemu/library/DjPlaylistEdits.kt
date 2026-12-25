@@ -5,7 +5,7 @@ package com.ipodemu.library
  * FLACie Web the same way. A name is matched ignoring case; a playlist that is missing is made when songs are added to it.
  */
 class DjPlaylistEdits(private val ud: UserData) {
-    private fun find(name: String): UserPlaylist? = ud.playlists.firstOrNull { it.name.trim().equals(name.trim(), ignoreCase = true) }
+    private fun find(name: String): UserPlaylist? = ud.playlists.firstOrNull { !it.theirs && it.name.trim().equals(name.trim(), ignoreCase = true) }
 
     private fun findOrMake(name: String): UserPlaylist = find(name) ?: ud.createPlaylist(name)
 

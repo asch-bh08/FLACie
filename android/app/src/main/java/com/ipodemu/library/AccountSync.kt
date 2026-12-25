@@ -46,6 +46,9 @@ class AccountSync(private val app: App) {
     var refused by mutableStateOf(false); private set
     /** A change made here is not on the server yet (it was away): the Share sheet says so, and it is sent again by itself. */
     var notSent by mutableStateOf(false); private set
+    /** Whether that is so for this playlist: one nobody touched says nothing (2d1, 25 Dec). */
+    fun isLate(p: UserPlaylist) = p.id in listsLate || notSent && p.mtime > prefs.accountSyncedAt
+    private var listsLate by mutableStateOf<Set<String>>(emptySet())
     /** This Jellyfin cannot share a playlist (from before 10.9). */
     var cannotShare by mutableStateOf(false); private set
     @Volatile private var listsLeft = false
@@ -524,7 +527,7 @@ class AccountSync(private val app: App) {
         val out = ArrayList<Triple<String, String, List<Pair<String, Pair<String, String>>>>>()
         val theirs = HashSet<String>()
         val toMe = HashSet<String>()
-        val sharing = HashMap<String, Pair<Boolean, List<String>>>()
+        val sharing = HashMap<String, Pair<Boolean, List<String>>>(); val unread = HashSet<String>()
         for (i in 0 until arr.length()) {
             val pl = arr.getJSONObject(i)
             if (pl.optString("MediaType").let { it.isNotEmpty() && it != "Audio" }) continue
@@ -537,7 +540,7 @@ class AccountSync(private val app: App) {
             if (PlaylistMerge.sharedToMe(pc, pt, uid)) toMe += id
             PlaylistMerge.sharingOf(pc, pt)?.let { sharing[id] = it }
             val (ic, it2) = http("GET", "$base/Playlists/$id/Items?userId=$uid", token, null)
-            if (ic !in 200..299) continue
+            if (ic !in 200..299) { unread += id; continue }
             val items = JSONObject(it2).optJSONArray("Items") ?: JSONArray()
             val tracks = (0 until items.length()).map { items.getJSONObject(it) }.filter { it.optString("Type") == "Audio" }.map { o ->
                 val tid = o.getString("Id")
@@ -547,7 +550,7 @@ class AccountSync(private val app: App) {
             out += Triple(id, pl.optString("Name").ifBlank { "Playlist" }, tracks)
         }
         val since = prefs.accountSyncedAt
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing) }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing, unread) }
         // who made the ones others share (4k5): only asked when there are any, and never worth failing the sync for
         if (theirs.isNotEmpty() && FlacieWebClient(prefs).available) try { val said = FlacieWebClient(prefs).listMakers(); kotlinx.coroutines.withContext(Dispatchers.Main) { app.listMakers.take(uid, said) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
@@ -578,8 +581,8 @@ class AccountSync(private val app: App) {
         val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId
         // the stored ids point at playlists on the account's server; a different Jellyfin can't be mirrored to
         val ud = app.userData
-        var left = false
-        fun answered(c: Int) { if (c >= 500 || c == 429 || c <= 0) left = true }
+        var left = false; val late = HashSet<String>(); var at = ""
+        fun answered(c: Int) { if (c >= 500 || c == 429 || c <= 0) { left = true; late += at } }
         // each tombstone stays until Jellyfin says the playlist is gone (done or 404): one dropped after a failed delete let the next sync bring it back
         val tombs = synchronized(ud.deletedPlaylistJf) { ud.deletedPlaylistJf.toList() }
         if (tombs.isNotEmpty()) {
@@ -592,6 +595,7 @@ class AccountSync(private val app: App) {
         for ((pl, name, paths) in snapshot) {
             // someone else's playlist: its songs, name and sharing are theirs to change (Jellyfin refuses most of it anyway)
             if (pl.theirs) continue
+            at = pl.id
             // a song the playlist lists twice is in the Jellyfin copy twice: an imported playlist is exactly its source (owner, 7 Nov)
             val ids = paths.mapNotNull { jellyfinIdFor(it) }
             try {
@@ -619,7 +623,7 @@ class AccountSync(private val app: App) {
                         answered(sc); if (sc == 404 || sc == 405) old = true; if (sc == 403) no += pl.id
                     }
                 }
-                if (jf == null && ids.isEmpty() && (pl.pub || pl.with.isNotEmpty()) && !known) left = true
+                if (jf == null && ids.isEmpty() && (pl.pub || pl.with.isNotEmpty()) && !known) { left = true; late += at }
                 if (jf == null && makes) {
                     val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio").put("IsPublic", pl.pub).put("Users", shares(pl))
                     val (c, t) = http("POST", "$base/Playlists", token, body.toString())
@@ -631,9 +635,9 @@ class AccountSync(private val app: App) {
                 }
                 if (jf != pl.jfId) { pl.jfId = jf; ud.touchedExternally() }
                 if (jf != null) mirrored++
-            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; left = true /* offline: the profile copy still carries it; tried again */ }
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; left = true; late += at /* offline: the profile copy still carries it; tried again */ }
         }
-        listsLeft = left; cannotShare = old; turnedDown = no
+        listsLeft = left; listsLate = late - ""; cannotShare = old; turnedDown = no
         lastMirrored = mirrored
         try { moveDjSwitches() } catch (_: Exception) { /* FLACie Web unreachable: tried again on the next sync */ }
     }

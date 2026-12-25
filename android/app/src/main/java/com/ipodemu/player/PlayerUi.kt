@@ -1024,7 +1024,7 @@ internal fun playlistPicker(app: App, nav: PlayerNav, t0: Track): SheetSpec {
     // on the kit (owner, 26 Nov: the old list was outdated): New playlist first, then each playlist as a list row with its cover and its size;
     // one that already has the song says so and is ticked
     items += SheetItem("New playlist…", Glyph.PLUS, tile = true) { nav.nameDialog = { name -> val p = ud.createPlaylist(name, t.path); app.ui.say("Added “${t.title}” to $name", "Undo") { ud.removeFromPlaylist(p.id, t.path) } } }
-    shownPlaylists(app).forEach { p ->
+    ownPlaylists(app).forEach { p ->
         // the cover from the first few songs only: this list is built on the tap that opens it
         val cover = com.ipodemu.playback.BrowseTree.playlistCover(p.paths.asSequence().take(8).mapNotNull { app.library.resolve(it, ud.meta[it]) }.toList())
         val has = t.path in p.paths
@@ -1956,7 +1956,7 @@ private fun SelectBar(songs: List<Track>, nav: PlayerNav, modifier: Modifier, al
             DesignChip("Add to queue", false, { if (songs.isNotEmpty()) { songs.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${n(songs.size)} to the queue"); done() } })
             DesignChip("Add to playlist", false, {
                 if (songs.isEmpty()) return@DesignChip
-                nav.sheet = SheetSpec("Add ${n(songs.size)} to", null, shownPlaylists(app).map { pl ->
+                nav.sheet = SheetSpec("Add ${n(songs.size)} to", null, ownPlaylists(app).map { pl ->
                     SheetItem(pl.name, Glyph.LIST) { songs.forEach { app.userData.addToPlaylist(pl.id, it.path) }; app.ui.say("Added ${n(songs.size)} to ${pl.name}"); done() }
                 })
             })
@@ -2449,7 +2449,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             return@Column
         }
         // "Recommended songs" below the songs, only on the person's own playlists (PlaylistRecsUi.kt)
-        val recs: (@Composable () -> Unit)? = userId?.takeIf { d.kind == DetailKind.USER }?.let { id -> @Composable { PlaylistRecsSection(id, tracks, title) } }
+        val recs: (@Composable () -> Unit)? = userId?.takeIf { d.kind == DetailKind.USER && !isTheirs(app, it) }?.let { id -> @Composable { PlaylistRecsSection(id, tracks, title) } }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // two panes from 560 dp (a landscape phone beside the rail), the header's column scrolling: it was cut off at the bottom (DetailFit)
             val wide = DetailFit.twoPane(maxWidth.value, maxHeight.value)
@@ -2527,7 +2527,7 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
             askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
         })
         // its own page, so it is plain you are editing (owner, 26 Nov)
-        if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
+        if (kind == DetailKind.USER && userId != null && !isTheirs(app, userId)) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         // your own playlist: Make public and people (2d1); anything else: a link
         add(PageAction("Share", Glyph.SHARE) { sharePlaylistOrLink(app, userId.takeIf { kind == DetailKind.USER }, title, tracks) })
         // an imported playlist: what came in and what is still to come, as the web's button
@@ -2544,6 +2544,8 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
         // the DJ on this playlist, its word says its state (in More as on the web, 3j9); keeping new songs is in Save offline
         if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
         if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, radioFrom, title) } else null,
+        // somebody else's has no Edit page to delete it on: it only goes from this person's own Library
+        if (kind == DetailKind.USER && userId != null && isTheirs(app, userId)) takeOff(app, nav, title, userId) else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
     return actions to more
 }
@@ -2908,13 +2910,21 @@ internal fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, list
     ))
 }
 
+private fun isTheirs(app: App, id: String) = app.userData.playlists.any { it.id == id && it.theirs }
+private fun takeOff(app: App, nav: PlayerNav, title: String, id: String) = SheetItem("Remove from my Library", Glyph.CLOSE) {
+    nav.sheet = SheetSpec("Remove “$title” from your Library?", "Its owner keeps it, and so does everyone else.", listOf(SheetItem("Remove", Glyph.CLOSE) { app.userData.deletePlaylist(id); nav.pop() }, SheetItem("Keep it", Glyph.BACK) {}))
+}
+
 /** Share on a playlist: your own opens Make public and the people; somebody else's is theirs to share, so a link to its songs, as on the web (it said "Shared" and nothing was sent; 25 Dec, 2d1). */
 private fun sharePlaylistOrLink(app: App, id: String?, title: String, tracks: List<Track>) {
-    if (id != null && app.userData.playlists.none { it.id == id && it.theirs }) app.ui.sharingPlaylist = id else shareSongs(app, "playlist", title, tracks)
+    // (without a Jellyfin account nothing carries it to the others, and the sheet said everyone sees it: the link then)
+    if (id != null && app.prefs.hasJellyfinAccount && !isTheirs(app, id)) app.ui.sharingPlaylist = id else shareSongs(app, "playlist", title, tracks)
 }
 
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
-private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = SheetSpec(title, "Playlist", listOfNotNull(
+private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = if (isTheirs(app, playlistId)) SheetSpec(title, "Playlist", listOfNotNull(
+    if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null, takeOff(app, nav, title, playlistId)))
+else SheetSpec(title, "Playlist", listOfNotNull(
     if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null,
     SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
     SheetItem("Remove duplicates", Glyph.CHECK) {
@@ -2991,7 +3001,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
                     // Favourites gets Share too (13 Dec plan D2, as the web)
                     if (isList || kind == "Liked songs") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
-                    if (kind == "Playlist" && playlistId != null) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
+                    if (kind == "Playlist" && playlistId != null && !isTheirs(app, playlistId)) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
                     // the download options behind ⋯ as "Keep on this phone" (13 Dec plan D2: one ⋯ menu, as the web's)
                     if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOfNotNull(
                         SheetItem("Keep on this phone", Glyph.DOWNLOADED) { nav.sheet = downloadOptions(app, nav, tracks, listId, title) },
@@ -3041,7 +3051,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
             if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { sharePlaylistOrLink(app, playlistId.takeIf { kind == "Playlist" }, title, tracks) }, Modifier.weight(1f))
             // its own page, so it is plain you are editing (owner, 26 Nov: "…")
-            if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
+            if (kind == "Playlist" && playlistId != null && !isTheirs(app, playlistId)) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
             // Save offline and the DJ on the same row (owner, 2 Dec: the offline button sat alone on a row of its own)
             if (isList) KeepOfflineChip(tracks, nav, listId, title, slot = Modifier.weight(1f))
             if (playlistId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, slot = Modifier.weight(1f), accent = look.accent)
@@ -4547,6 +4557,8 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
  * folder/m3u-derived groups only while browsing an iPod in Sync mode. */
 fun shownPlaylists(app: com.ipodemu.App): List<com.ipodemu.library.UserPlaylist> =
     app.prefs.hiddenPlaylists.let { hidden -> app.userData.playlists.toList().filter { it.id !in hidden } }
+/** The ones a song can be put in: somebody else's is theirs to change (2d1). */
+fun ownPlaylists(app: com.ipodemu.App) = shownPlaylists(app).filter { !it.theirs }
 fun shownFolderPlaylists(app: com.ipodemu.App): List<com.ipodemu.library.Group> =
     if (app.library.source == com.ipodemu.library.Library.Source.SYNC) app.library.playlists() else emptyList()
 
@@ -4567,7 +4579,7 @@ fun recentDownloads(app: com.ipodemu.App): List<Track> {
 /** Per-song actions on a playlist page: move it up/down/to the top, or take it out (with Undo). */
 private fun playlistSongItems(app: App, id: String, t: Track): List<SheetItem> {
     val ud = app.userData; val lib = app.library
-    val p = ud.playlists.firstOrNull { it.id == id } ?: return emptyList()
+    val p = ud.playlists.firstOrNull { it.id == id && !it.theirs } ?: return emptyList()
     val i = p.paths.indexOfFirst { it == t.path || lib.resolve(it, ud.meta[it])?.path == t.path }
     if (i < 0) return emptyList()
     val items = ArrayList<SheetItem>()

@@ -49,7 +49,7 @@ export const SCREENS = [
   [/\/player\/DjHelperUi\.kt$|\/playback\/DjAsk\w*\.kt$|\/library\/DjPlaylistEdits\.kt$/, 'dj-hold dj-helper dial'],
   [/\/(player|playback)\/(Dj\w*|MicTurn|MicTiming|VoicePlay|PopLook)\.kt$/, 'dj dj-helper dj-hold'],
   [/\/(StationsUi|Stations|StationPlayer)\.kt$/, 'stations invites'],
-  [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-drops sweep-radio'],
+  [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],
   [/\/(TogetherUi|JamUi|Jam)\.kt$/, 'jam-line sweep-jam'],
   [/\/(InviteUi|InviteLine|Invites|InvitePace)\.kt$/, 'invites sweep-jam'],
   [/\/library\/ShareLinks\.kt$/, 'share'],
@@ -64,6 +64,7 @@ export const SCREENS = [
   [/\/player\/(LoginUi|JellyfinMark|JellyfinSetup|IpodPicker)\.kt$|\/library\/Jellyfin(Auth|Discovery)\.kt$/, 'signin-steps first-tap first-songs'],
   [/\/(AccountUi|AccountCatcher|PermissionUi|PermissionPlan)\.kt$/, 'night phone-bits'],
   [/\/player\/SettingsUi\.kt$/, 'offline night a11y'],
+  [/\/playback\/(CarActions|CarRadio|PlaybackService)\.kt$/, 'radio-places car'],   // the buttons on the notification
   [/\/playback\/(Car\w*|Browse\w*|AppBrowseSource)\.kt$|\/src\/androidTest\//, 'car playlists'],
   [/\/(theme|input|nav)\/|\/ui\/(RetroActivity|IpodView|Feedback)\.kt$|\/IpodEngine\.kt$/, 'retro'],
   [/\/ui\/CrashActivity\.kt$/, 'pages'],

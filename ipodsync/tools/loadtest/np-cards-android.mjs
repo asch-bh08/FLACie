@@ -3,7 +3,7 @@
 //   1n7  the lyrics use the whole card: the first line within a tenth of its height, lines seen down to 84 %, faded out at both edges
 //   1n8  no hard band behind the status bar or the gesture bar, on Lyrics and with a graph
 //   4d2  Jellyfin's mark beside the quality, and no source word
-//   node squad/test/check.mjs --walk "np-cards-android.mjs"
+//   node squad/test/check.mjs --walk "np-cards-android.mjs"      (all five sizes; --sizes phone,tablet for some, as walks-for.mjs runs it in two parts)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +14,7 @@ import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const ONLY = arg('sizes', '').split(',').filter(Boolean);
 const PORT = Number(arg('port', 8397)), SHOTS = arg('shots', 'C:/wt/android-shots/np-cards'), PKG = 'app.flacie';
 setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
 const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
@@ -238,7 +239,7 @@ await sleep(4000); measure(); await welcomeAway();
   await sleep(1500); await pause();
 }
 
-for (const [size, px, density, font, wide] of [['phone', null, 0, 1, false], ['smallest', '720x1280', 360, 1, false], ['smallest-big-text', '720x1280', 360, 2, false], ['tablet', '1600x2560', 320, 1, false], ['tablet-lying', '2560x1600', 320, 1, true]]) {
+for (const [size, px, density, font, wide] of [['phone', null, 0, 1, false], ['smallest', '720x1280', 360, 1, false], ['smallest-big-text', '720x1280', 360, 2, false], ['tablet', '1600x2560', 320, 1, false], ['tablet-lying', '2560x1600', 320, 1, true]].filter((s) => !ONLY.length || ONLY.includes(s[0]))) {
   if (px) {
     // FLACie closed whole before the screen or the text size changes
     await pause(); sh(`am force-stop ${PKG}`); await sleep(600);

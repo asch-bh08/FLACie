@@ -1,7 +1,8 @@
 // Long lists on the phone start short and open by a press (1f5): Search's songs, Radio's stations, and the songs of a station's own page. Show more, then more,
 // then all of them; a press on a row plays the whole list, not only the rows shown. At the phone's own size, then the first press again on the smallest
 // phone (usual and the biggest text) and on a tablet. The FLACie Web it runs has a mix made beforehand (radio-stations.json) and forty pretend stations.
-//   node squad/test/check.mjs --walk "show-more-android.mjs"
+//   node squad/test/check.mjs --walk "show-more-android.mjs --sizes phone,tablet" "show-more-android.mjs --sizes smallest,smallest-big-text"
+// (in two parts: all four sizes ran past the half hour a walk has, 25 Dec)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -69,7 +70,8 @@ async function main() {
   // a tab: the lowest thing with exactly its name (a tablet may have them in a rail at the side)
   const tapNav = async (name) => { const n = (await waitUi((x) => x.some((y) => label(y) === name), 20000, 800) ?? []).filter((x) => label(x) === name).sort((a, b) => b.cy - a.cy || a.cx - b.cx)[0]; if (n) tapNode(n); await sleep(2000); return !!n; };
   // (a finger that moves on its way: `input swipe` arrives as a tap on a slow emulator)
-  const down = () => drag(W / 2, H * .68, W / 2, H * .38), up = () => drag(W / 2, H * .35, W / 2, H * .8);
+  // (from .6 of the height: at .68 the finger came down on the player's bar of the smallest phone, and no page scrolled, 25 Dec)
+  const down = () => drag(W / 2, H * .6, W / 2, H * .3), up = () => drag(W / 2, H * .35, W / 2, H * .8);
   // clear of the top bar, and of the player's bar and the tabs under the list
   const inSight = (x) => x.cy > H * .1 && x.cy < H - 150 * DP;
   const whole = (b) => b.x1 >= 0 && b.x2 <= W && b.w > 0 && b.h > 0;
@@ -83,10 +85,18 @@ async function main() {
 
   // 1. Search: more than four songs called this
   async function search(size) {
-    check(`${size}, Search opens`, await tapNav('Search'));
-    const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 15000, 800);
-    const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy);
-    await sleep(800); typeText('song 1'); await sleep(1500); await keyboardAway(); await sleep(1500); step(`${size}-1-search`);
+    // Search itself, by its own field: with big text the press on the tab once left Home there, and the words went into Home's box (25 Dec)
+    const isBox = (x) => /^Songs, albums/.test(label(x));
+    let open = false; for (let i = 0; i < 3 && !open; i++) { await tapNav('Search'); open = !!await waitUi((n) => n.some(isBox), 10000, 800); }
+    if (!check(`${size}, Search opens`, open)) return;
+    // the words read back and typed again: after a new screen size the first press opened no keyboard and nothing was typed (25 Dec)
+    const written = () => (dump() ?? []).some((x) => /EditText/.test(x.cls) && x.text === 'song 1');
+    for (let i = 0; i < 3 && !written(); i++) {
+      const c = (dump() ?? []).find((x) => label(x) === 'Clear search'); if (c) { tapNode(c); await sleep(800); }
+      const box = (dump() ?? []).find(isBox); if (box) tapAt(box.cx, box.cy); await sleep(1500); typeText('song 1'); await sleep(1500);
+    }
+    if (!check(`${size}, the words stand in Search's field`, written())) return;
+    await keyboardAway(); await sleep(1500); step(`${size}-1-search`);
     // (beside a Top result the few songs end in See all songs, which opens them all; else in Show more)
     const first = await reach((u) => u.find((x) => /^(Show more|See all songs)$/.test(label(x)) && inSight(x)), 16);
     if (!check(`${size}, Search: the songs end in a button that opens the rest`, first && whole(first), first ? label(first) : 'no button')) return;
@@ -140,7 +150,7 @@ async function main() {
     tapNode(d); await sleep(1800); const e = await seen(); step(`${size}-3-station-all`); check(`${size}, the station: ...and no button is left`, !e, e ? label(e) : '');
     // the same page, from its top, on the sizes the loop below does not have (a common phone with big text, the open fold) and past no side
     for (let i = 0; i < 12; i++) { up(); await sleep(300); }
-    await fitsEverywhere({ name: 'station', there: /^Song 3\b/, check, shots: SHOTS });
+    await fitsEverywhere({ name: 'station', there: /^Song 3\b/, check, shots: SHOTS, at: [0.6, 0.3] });   // (clear of the player's bar, as down())
   }
 
   /** FLACie closed whole before the screen or the text size changes. */
@@ -153,7 +163,8 @@ async function main() {
 
   measure(); await sleep(12000);   // the library and the account sync (FLACie Web's address)
   await tapNav('Home'); await welcomeAway();
-  for (const [size, px, density, font] of [['phone', null, 0, 1], ['smallest', '720x1280', 360, 1], ['smallest-big-text', '720x1280', 360, 2], ['tablet', '1600x2560', 320, 1]]) {
+  const sizes = arg('sizes', 'phone,smallest,smallest-big-text,tablet').split(',');
+  for (const [size, px, density, font] of [['phone', null, 0, 1], ['smallest', '720x1280', 360, 1], ['smallest-big-text', '720x1280', 360, 2], ['tablet', '1600x2560', 320, 1]].filter((x) => sizes.includes(x[0]))) {
     if (size !== 'phone') await setScreen(px, density, font);
     await search(size);
     await launch(); await radio(size);

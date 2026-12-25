@@ -82,6 +82,7 @@ export const NOTHING = [/^android\/app\/src\/test\//, /^android\/app\/src\/main\
 
 /** A walk that is run in parts, or needs a word more to start. A push takes the first part, the night all of them. */
 export const PARTS = {
+  'show-more-android.mjs': ['--sizes phone,tablet', '--sizes smallest,smallest-big-text'],   // (all four ran past the half hour)
   'np-cards-android.mjs': ['--sizes phone,smallest,smallest-big-text', '--sizes tablet,tablet-lying'],   // (five sizes come close to the half hour a walk has)
   'lyrics-timing-android.mjs': ['--part usual', '--part hard', '--part sizes'],
   'page-android.mjs': ['--page song-menu', '--page liked-page', '--page library-page', '--page long-play'],

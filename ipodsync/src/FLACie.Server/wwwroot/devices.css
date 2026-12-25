@@ -49,6 +49,7 @@ main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the 
 .dv-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .dv-what b { font-weight: 600; font-size: var(--k-type-body); line-height: 1.25; overflow-wrap: anywhere; }
 .dv-what small { color: var(--dim); font-size: var(--k-type-meta); line-height: 1.35; overflow-wrap: anywhere; }
+.dv-what small svg { display: inline-block; vertical-align: -2px; margin-right: 6px; }
 
 /* ---- "Where you were": one list of all devices' moments, newest first; a press carries on from there ---- */
 .dv-filter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }

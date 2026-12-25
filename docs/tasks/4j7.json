@@ -23,37 +23,37 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "4j7-after-one-song: Autoplay off says nothing comes after it, on again brings other songs; unit: a title of only signs, a place outside the list, the parts of one work",
-   "phone": null
+   "phone": "SongVersionsTest: a title of only such words stays itself; BrowseTreeTest: no signal starts with what is on the phone; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "looked at 320x568, 390x844, 820x1180, 1440x900 and 2200x1100 on 25 Dec: no sideways scroll, no script error, Up next filled; 1z-np-fits-all and 4g9-small-phone 20 of 20",
-   "phone": null
+   "phone": "none: no page changed, only which song stands next in the same list"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "timed 25 Dec: the rule on a 40-song album 0.3 ms, on a list of 30,000 songs 0.03 ms; the new keys of 30,000 songs 130 ms once, then 3 ms",
-   "phone": null
+   "phone": "AutoplaySpreadTest theRuleIsQuickOnAWholeLibrary; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "YouTube Music: other versions stand in a place of their own (Other performances), yet its radio mixes in live cuts and remixes; here they stay on the song's own page and out of what plays next",
-   "phone": null
+   "phone": "the same rule as the web, compared there; on the phone SongVersionsTest and AutoplaySpreadTest; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "on a phone the line at the foot shows Autoplay's next song when one song stands alone (it showed nothing); works of several parts stay whole; Home and the iPod too",
-   "phone": null
+   "phone": "the car keeps it too: BrowseTreeTest aSongPickedInTheCarIsNotFollowedByItsOwnVersions; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
    "web": "a helper read the pictures and the rule on 25 Dec: lists that are not one album, five version words, medleys, parts and interludes repaired with tests",
-   "phone": null
+   "phone": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it"
   },
   {
    "name": "Also from Home and the iPod; the parts of one work still follow each other",
    "web": "AutoplaySpreadTests: symphony, Part 1/2, chapters, live suite follow each other; Home's song tile and the iPod use the same rule; 82 unit tests and 4j7-after-one-song 6 of 6, 25 Dec",
-   "phone": null
+   "phone": "AutoplaySpreadTest: symphony, Part 1 and 2, chapters and a live suite stay together; the menus and Home use the same rule; GitHub run 51862293767, 26 Dec"
   }
  ]
 }

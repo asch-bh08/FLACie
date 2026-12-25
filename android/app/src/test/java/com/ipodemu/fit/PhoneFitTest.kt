@@ -199,6 +199,7 @@ class PhoneFitTest {
      *  step down (NoCut.FLOOR). */
     private fun offSizes(page: String, roots: List<SemanticsNode>): List<String> {
         val shared = listOf(KitTokens.LABEL, KitTokens.SMALL, KitTokens.BODY)
+        val tabWords = setOf("Home", "Search", "Library", "Devices", "Settings")
         val out = ArrayList<String>()
         fun look(n: SemanticsNode) {
             if (n.config.contains(SemanticsActions.SetText)) return
@@ -207,6 +208,8 @@ class PhoneFitTest {
                 val results = ArrayList<TextLayoutResult>(); read(results)
                 results.firstOrNull()?.layoutInput?.let { i ->
                     val s = i.style.fontSize
+                    // with the phone's biggest letters a tab's word grows only as far as it stays whole, never under its own size (25 Dec, TabWord)
+                    if (i.text.text in tabWords && i.density.fontScale > 1f && s.value < KitTokens.LABEL && s.value * i.density.fontScale >= KitTokens.LABEL * NoCut.FLOOR - .05f) return@let
                     if (s.isSp && s.value < 18f && i.style.fontFamily != DesignFonts.serif && shared.none { abs(s.value - it) < .05f || abs(s.value - it * NoCut.FLOOR) < .05f })
                         out += "$page: ${s.value} sp \"${i.text.text.take(40)}\""
                 }

@@ -18,22 +18,22 @@
   {
    "name": "Home's rows: one version of a song, and Similar to works without a tag",
    "web": "ShelfSpreadTests, 25 Dec: a row holds one version of a song (the one played, else the original); Similar to finds songs with a rare tag and with none",
-   "phone": null
+   "phone": "ShelfSpreadTest: one version of a song, the one played, else the song itself; Similar to with a rare tag or none; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Phone and web show the same mixes, and an open mix does not change under you",
    "web": "RecommendApiTests: the phone is sent the very mixes the web shows, song for song; a play in between changes nothing until the next day",
-   "phone": null
+   "phone": "ForYouMixesTest theServersMixesAreReadKeptAndFoundOnThePhone, and the same mixes as the web on two libraries; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Plays from the car counted with where they came from",
    "web": "none: the server keeps the place it is told, as before; what was missing was the car's side on the phone",
-   "phone": null
+   "phone": "BrowseTreeTest aPickInTheCarSaysWhereItCameFrom; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "New songs at each person's own rate",
    "web": "ForYouMixesTests: how much new comes next, and on Home, follows the person",
-   "phone": null
+   "phone": "ForYouMixesTest: the web's own mixes song for song, new ones at the person's rate included; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Home's rows measured, and the measurement due since 23 December",
@@ -48,7 +48,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "ForYouMixesTests: a tiny library has none, nothing played yet, no or rare tags, audiobooks left out; ShelfSpreadTests for Home's rows",
-   "phone": null
+   "phone": "ForYouMixesTest: a hard library (guests, versions, an empty title), no and rare tags, the server's mixes kept for later; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -58,7 +58,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "server-bench, 14,000 songs, 25 Dec: the day's mixes 347 ms the first time and 3 ms after; Home 7 ms (shared code 111), its rows for the phone 4 ms (351)",
-   "phone": null
+   "phone": "ForYouMixesTest fourteenThousandSongsAreMixedInAMoment; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

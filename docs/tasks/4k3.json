@@ -48,7 +48,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "none: a file is read once at the start and written in the background; no page waits for it",
-   "phone": null
+   "phone": "none: only the server changed; the phone asks and gets the same answers"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

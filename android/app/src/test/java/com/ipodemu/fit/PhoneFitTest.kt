@@ -222,7 +222,7 @@ class PhoneFitTest {
         val known = javaClass.getResourceAsStream("/fit-phone-baseline.txt")?.bufferedReader()?.readLines()?.map { it.trim() }?.filter { it.isNotEmpty() && !it.startsWith("#") }?.toSet() ?: emptySet()
         val fresh = lines.filterIndexed { i, _ -> found[i] !in known }
         println("fit-phone $size: ${found.size} problems, ${fresh.size} new\n  " + fresh.joinToString("\n  "))
-        if (fresh.isNotEmpty()) throw AssertionError("fit-phone $size: ${fresh.size} problems (list in app/build/fit-phone/$size.txt):\n" + fresh.joinToString("\n"))
+        if (fresh.isNotEmpty()) throw AssertionError("fit-phone $size: ${fresh.size} problems (list in app/build/fit-phone/$size.txt): " + fresh.joinToString(" | "))   // (one line: GitHub's note keeps only the first)
     }
 
     private fun go(s: Screen) { val nav = FitHooks.nav ?: error("no nav"); nav.stack.clear(); nav.stack.add(Screen.Home); if (s != Screen.Home) nav.stack.add(s) }

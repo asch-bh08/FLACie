@@ -34,7 +34,8 @@ class SleeveGroundTest {
         val pictures = ground.lines().filter { "ArtImage(" in it }
         assertEquals(1, pictures.size)
         assertTrue(pictures[0], pictures[0].trim().startsWith("if (!calm) ArtImage("))
-        val calls = Regex("SleeveLyricsGround\\(.*").findAll(src).map { it.value }.filter { "t: Track" !in it && "\"viz\"" in it }.toList()
+        // (whole lines: "viz" stands before the call, so the part from the call on never had it and the list was always empty)
+        val calls = src.lines().filter { "SleeveLyricsGround(" in it && "t: Track" !in it && "\"viz\"" in it }
         assertTrue(calls.toString(), calls.isNotEmpty() && calls.all { "calm = true" in it })
     }
 }

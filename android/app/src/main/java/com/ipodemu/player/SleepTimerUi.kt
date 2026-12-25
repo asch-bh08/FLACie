@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,10 +35,12 @@ fun formatSleepLeft(ms: Long): String {
 fun rememberSleepLeft(app: App): String? {
     var mode by remember { mutableStateOf(app.player.sleepMode) }
     DisposableEffect(app) { val un = app.player.observe { mode = app.player.sleepMode }; onDispose { un() } }
-    val label by produceState<String?>(if (mode == com.ipodemu.playback.SleepMode.OFF) null else sleepStatus(app), mode) {
-        if (mode == com.ipodemu.playback.SleepMode.OFF) { value = null; return@produceState }
-        while (true) {
-            value = sleepStatus(app)
+    val off = mode == com.ipodemu.playback.SleepMode.OFF
+    var label by remember(mode) { mutableStateOf(if (off) null else sleepStatus(app)) }
+    // (only while it can be seen: the timer itself runs in the player)
+    SeenEffect(mode) {
+        while (!off) {
+            label = sleepStatus(app)
             delay(if ((app.player.sleepRemainingOrNull ?: Long.MAX_VALUE) > 60_000L) 10_000L else 1_000L)
         }
     }

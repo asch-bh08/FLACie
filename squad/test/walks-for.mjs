@@ -23,7 +23,7 @@ export const SCREENS = [
   [/\/player\/ForYou\w*\.kt$|\/(QuickPicks|Recommend|MadeLists)\.kt$/, 'pl dial home-short'],
   [/\/(HomeSnapshot|ListeningWeek|FirstSongs)\.kt$/, 'first-songs home-short'],
   [/\/(ListenQueue|HistorySync|PlayCounts|PlaysReporter)\.kt$/, 'listen-again'],
-  [/\/library\/(DayMixes|ForYouMixes|GenreFamily)\.kt$|\/player\/ShelfUi\.kt$/, 'dial home-short pl'],
+  [/\/library\/(DayMixes|ForYouMixes|GenreFamily)\.kt$|\/player\/ShelfUi\.kt$/, 'mixes pl dial'],
   [/\/library\/(Autoplay\w*|SongVersions)\.kt$/, 'one-song smoke'],
   [/\/library\/(Cover\w*|ArtCache|NasCover|WebCovers|RemoteArtFiles)\.kt$/, 'home-cover list-scroll look'],
   [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'cold-start starts restart'],

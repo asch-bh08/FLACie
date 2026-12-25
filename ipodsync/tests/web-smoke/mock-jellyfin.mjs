@@ -146,8 +146,8 @@ const radioAsks = [], radioPlays = [];
 let longSession = false, sessionPaused = false, sessionDeaf = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
 let noLyrics = new Set(), heldLyrics = null;
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
-// (s40 gets made-by-ear words from 1z-made-lyrics, and the server keeps them: a spec that needs a song without any takes s38; 4j8, 25 Dec)
-const wordless = ['s40', 's38'];
+// (s40 gets made-by-ear words from 1z-made-lyrics, and the server keeps them: a spec that needs a song without any takes s39, which no spec makes words for; 4j8, 25 Dec)
+const wordless = ['s40', 's39'];
 const streamLog = [];
 const counts = { sessions: 0, usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use

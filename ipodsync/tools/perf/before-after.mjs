@@ -46,7 +46,7 @@ async function round(which, n) {
       put('whole library in after sign-in (ms)', Date.now() - t0); put('server CPU for that first sync (s)', cpu(web.pid) - c0);
     });
     for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 2000 }).catch(() => { }); }
-    await sleep(START ? 5000 : 12000);
+    await sleep(START ? 5000 : 35000);   // (15 s after its start the server packs its joined files smaller, once: that is not rest, 25 Dec)
     const idleA = cpu(web.pid); await sleep(8000); put('server CPU, idle (% of a core)', (cpu(web.pid) - idleA) / 8 * 100); put('server memory after first sync (MB)', rss(web.pid));
     // pages, opened afresh: when the server's first byte came and when the biggest thing on the page was drawn
     const pages = { Home: '/', Library: '/library', Songs: '/songs', Albums: '/albums', Artists: '/artists', Radio: '/radio', Settings: '/settings', Search: '/search?q=song%205' };

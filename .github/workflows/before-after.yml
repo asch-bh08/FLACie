@@ -6,11 +6,12 @@ on:
 permissions:
   contents: read
 concurrency: { group: "bench-${{ github.ref }}", cancel-in-progress: true }
-env: { BEFORE: "66941a51bbb678ea62dae35e5095f6069acacf6f", OLD_APK: v1.0.0-b149.82, NEW_APK: v1.0.0-b149.110 }
+env: { BEFORE: "66941a51bbb678ea62dae35e5095f6069acacf6f", OLD_APK: v1.0.0-b149.82, NEW_APK: v1.0.0-b149.113 }
 jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: [pages, line] } }   # pages: every number, fast line; line: opening it from a phone away from home (80 ms, 10 Mbit)
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -21,14 +22,21 @@ jobs:
       - run: |
           echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
           git worktree add -q /tmp/old "$BEFORE"; cp global.json /tmp/old/
-          dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub-after --nologo -v q | grep -E "error" || true
-          (cd /tmp/old && dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub-before --nologo -v q | grep -E "error" || true)
+          dotnet publish ipodsync/src/FLACie.Server -c Release -r linux-x64 --self-contained false -p:PublishReadyToRun=true -o /tmp/pub-after --nologo -v q | grep -E "error" || true
+          (cd /tmp/old && dotnet publish ipodsync/src/FLACie.Server -c Release -r linux-x64 --self-contained false -p:PublishReadyToRun=true -o /tmp/pub-before --nologo -v q | grep -E "error" || true)
+          # (compiled ahead, as the released image is: without it a first page was slower the more code there was, 25 Dec)
           du -sm /tmp/pub-before /tmp/pub-after
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
-      - run: node ipodsync/tools/perf/before-after.mjs --before /tmp/pub-before --after /tmp/pub-after --rounds 5
+      - if: matrix.part == 'pages'
+        run: node ipodsync/tools/perf/before-after.mjs --before /tmp/pub-before --after /tmp/pub-after --rounds 5 | tee /tmp/out.txt
+      - if: matrix.part == 'line'
+        run: node ipodsync/tools/perf/open-speed.mjs --before /tmp/pub-before --after /tmp/pub-after --rounds 5 --items 13000 --pages "/,/library,/songs,/albums,/search?q=song" | tee /tmp/out.txt
+      - run: |
+          grep -E '^(ROW|\|)' /tmp/out.txt | split -l 14 - /tmp/part-
+          for f in /tmp/part-*; do echo "::notice title=${{ matrix.part }}::$(awk '{printf "%s%%0A", $0}' "$f")"; done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: web, path: before-after.json, retention-days: 7 }
+        with: { name: "web-${{ matrix.part }}", path: /tmp/out.txt, retention-days: 7 }
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 40

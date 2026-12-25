@@ -52,7 +52,7 @@ export const SCREENS = [
   [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-drops sweep-radio'],
   [/\/(TogetherUi|JamUi|Jam)\.kt$/, 'jam-line sweep-jam'],
   [/\/(InviteUi|InviteLine|Invites|InvitePace)\.kt$/, 'invites sweep-jam'],
-  [/\/library\/ShareLinks\.kt$/, 'share'],
+  [/\/library\/(ShareLinks|ListsLate)\.kt$/, 'share'],
   [/\/(DevicesUi|RemoteUi|WhereReporter|WhereYouWere)\.kt$/, 'devices phone-bits'],
   [/\/(Recognise\w*|TapToEar|HeardMatch)\.kt$/, 'recognise'],
   // settings, looks, signing in, the car

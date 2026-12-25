@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Plays imported from another service count less as more is really played here, half after 50 plays",
-   "web": null,
-   "phone": null
+   "web": "TasteImportTests: with 50 real plays an imported one counts half; Home, the DJ and the radio read the same number",
+   "phone": "none: the server counts for both, the phone shows what it answers"
   },
   {
    "name": "Settings says so",
-   "web": null,
+   "web": "1y7-taste-import.spec 3 passed; read on the page",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "1y7 spec at 320 and 1440; read at 320: every line whole",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "looked at the row at 320: one sentence more than before, nothing else moved",
    "phone": null
   }
  ]

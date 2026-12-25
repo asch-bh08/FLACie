@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "The ground behind the Jellyfin mark follows the theme and the mark stays readable",
-   "web": null,
+   "web": "1w-np-quality-row.spec: five theme colours give five grounds, mark at least 4.5 to 1 on each",
    "phone": null
   },
   {
    "name": "No sign left of the quality words",
-   "web": null,
+   "web": "looked at Now Playing at 390 and 1280: the quality's words start the row, no sign before them",
    "phone": null
   },
   {

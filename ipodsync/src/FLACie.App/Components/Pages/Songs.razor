@@ -15,8 +15,9 @@
     @* (the first screen of songs is in the page itself, in the page as the server draws it too: the list below them only learns what is in sight from the browser, so it
        stood empty for a trip there and back, 0.2 to 0.3 s, 4i2) *@
     @foreach (var row in rows.Take(First)) { @SongRow(row) }
-    @* (each song keeps its own row as the list moves: without the key every row on the screen was written over with the next song at every step, 4i2) *@
-    <Virtualize Items="rest" Context="row" ItemSize="62">@SongRow(row)</Virtualize>
+    @* (each song keeps its own row as the list moves: without the key every row on the screen was written over with the next song at every step, 4i2;
+       handed over as it is: called inside the list it sits one level deeper, where the list does not see its key and draws every row anew) *@
+    <Virtualize Items="rest" ItemSize="62" ChildContent="SongRow" />
 </div>
 @code {
     const int First = 20;

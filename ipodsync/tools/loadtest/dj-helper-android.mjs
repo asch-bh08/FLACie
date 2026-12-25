@@ -82,15 +82,15 @@ async function main() {
   const on = async (title, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) if (hear().title === title) return true; return false; };
 
   const ask = async (words) => {
-    if (!texts().includes('Close the DJ helper')) { if (!await tapWord(/^Ask the DJ how$/)) return false; await sleep(1200); }
+    if (!texts().includes('Close the DJ helper')) { const s = (dump() ?? []).filter((x) => label(x) === 'Search').sort((a, b) => b.cy - a.cy)[0]; if (!s) return false; sh(`input swipe ${s.cx} ${s.cy} ${s.cx} ${s.cy} 1000`); await sleep(1500); }
     const f = (await waitUi((x) => x.some((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls) && y.cy > 600), 8000, 600) ?? []).filter((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls)).sort((m, n) => n.cy - m.cy)[0];   // the helper's field is the lowest; Search's is at the top
     if (!f) return false;
     tapNode(f); await sleep(500); key('KEYCODE_MOVE_END'); for (let k = 0; k < 4; k++) key('KEYCODE_DEL '.repeat(12)); typeText(words); await sleep(600);
     key('KEYCODE_BACK'); await sleep(700);
     return await tapWord(/^Show me$/);
   };
-  // 1. its button is on Home, above the tabs
-  check('the DJ button is on Home', !!(await waitUi((x) => has(x, 'Ask the DJ how'), 20000, 800)));
+  // 1. no button of its own on Home: Search held asks it (4k8, 25 Dec)
+  check('Home is there with Search, without a DJ button', !!(await waitUi((x) => x.some((y) => label(y) === 'Search'), 20000, 800)) && !texts().includes('Ask the DJ how'));
   step('1-home');
   // 2. something it can't show: it says what it can
   check('asked', await ask('what is the meaning of life')); await sleep(2500);
@@ -113,7 +113,7 @@ async function main() {
   step('3-sleep');
   // 5. closing it takes the light away
   check('it closes', await tapWord(/^Close the DJ helper$/)); await sleep(1500);
-  check('closed: its button is back', texts().includes('Ask the DJ how'));
+  check('closed: nothing of it stays', !texts().some((t) => /^(Ask the DJ how|Close the DJ helper)/.test(t)));
   // 6. the lit button pressed: the light and the question box go, they lay over what it opened (23 Dec, 3z5)
   const away = () => { const t = texts(); return !t.some((x) => /^Shown here:/.test(x)) && !t.includes('Close the DJ helper'); };
   check('asked for a playlist again', await ask('how do I make a playlist')); await sleep(3500);

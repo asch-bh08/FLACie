@@ -2,7 +2,7 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**817 controls on the web, 887 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**813 controls on the web, 885 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
 Named in a test: 69 % on the web, 65 % on the phone.
 
@@ -181,8 +181,7 @@ Part of: Playlists
 | Import a playlist | open | 1y-home |
 | Create | send | 1z-playlists |
 | New playlist name | set | 1z-playlists |
-| From by · / song / songs | open | - |
-| Shared … / From by · / song / songs | open | 3d2-public-playlists |
+| From by · / p.Entries.Count (p.Entries.Count == 1 ? (2 places) | open | - |
 
 ## Radio.razor
 
@@ -214,7 +213,7 @@ Part of: Radio from a song or artist
 | Playing / Play | tap | 1d-g2 |
 | Saved | open | 1h-queue |
 | Save as playlist | tap | 2e5-save-all |
-| Only songs I have | tap | 3v2-station-search |
+| Play only the … in my library | tap | 3v2-station-search |
 | Save files | tap | 2e5-save-all |
 | no words: () => { st = o; shown = null; } | tap | - |
 | no words: station-more | tap | 3v2-station-search |
@@ -341,14 +340,10 @@ Part of: DJ helper
 
 | Control | How | Test |
 |---|---|---|
-| Hide it for now | tap | 3s6-dj-quiet |
-| Move it to the other side | tap | 3s6-dj-quiet |
-| What can it do? | tap | - |
-| Turn it off | tap | 3s6-dj-quiet |
+| Close the DJ helper | tap | 2g5-dj-helper |
 | Show me | send | 2g5-dj-helper |
 | Ask the DJ how to do something | set | 2g5-dj-helper |
 | Do it | tap | 2g5-dj-helper |
-| Close the DJ helper / Ask the DJ how | tap | 2g5-dj-helper |
 
 ## DjMic.razor
 
@@ -570,7 +565,7 @@ Part of: Live radio
 
 | Control | How | Test |
 |---|---|---|
-| RADIO / own / LIVE / ON AIR | open | 1z-radio-drops |
+| RADIO / own / LIVE / LIVE STATION | open | 1z-radio-drops |
 | Next station | tap | 4i4-tuner |
 | Stop / Play | tap | 1-pages |
 
@@ -1175,7 +1170,7 @@ Part of: Fade between songs, Look and feel, Bring your listening, Library kept u
 | no words: Set Look (3 places) | tap | - |
 | no words: Set Look (4 places) | change | - |
 | data-testid= | change | 1m-ipod |
-| DJ button The small headset at the bottom of every page: ask it how to do anything. Hold it to move it or hide | change | - |
+| Ask the DJ how to do something now | tap | - |
 | Reset look and feel | tap | - |
 | New look: … | change | - |
 | Account details | open | - |
@@ -1507,10 +1502,8 @@ Part of: DJ helper
 | Show me | tap | dj-helper-android |
 | Do it | tap | dj-helper-android |
 | no words: helpSpot | press or drag | - |
-| no words: DjOption | tap | - |
 | no words: ask | tap | - |
-| no words: ask | press or drag | - |
-| no words: ask | tap, hold | - |
+| Ask your DJ | tap | - |
 
 ## DjMicUi.kt
 
@@ -1598,7 +1591,7 @@ Part of: Explore, Charts
 | Letter … | tap | PhoneFit |
 | Clear all | tap | - |
 | Shuffle | tap | BrowseTreeTest |
-| Clear search | tap | - |
+| Clear search | tap | album-missing-android |
 | no words: openSpecs | tap | - |
 | All | tap | common word |
 
@@ -1926,7 +1919,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Close (2 places) | tap | common word |
 | Paused | tap | StationsTest |
 | no words: LivingSleeveBody | tap | - |
-| Back to the cover (2 places) | tap | phone-bits-android |
+| Back to the cover (2 places) | tap | info-copy-android |
 | no words: GlassButton | tap | - |
 | no words: SleeveTopBar | tap | - |
 | no words: SleeveTitle | tap | - |
@@ -2225,7 +2218,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | no words: DropRow | tap | - |
 | no words: AlbumCard (2 places) | tap | - |
 | no words: TrackCard | tap | - |
-| Clear search | tap | - |
+| Clear search | tap | album-missing-android |
 | Create (2 places) | tap | JellyfinListingTest |
 | New playlist | tap | dj-helper-android |
 | no words: PlaylistCard | tap, hold | - |
@@ -2318,7 +2311,7 @@ Part of: Live radio
 | All | tap | common word |
 | Show more stations | tap | - |
 | Playing / Play | tap | CarRadioTreeTest |
-| Only songs I have | tap | - |
+| Play only the … in my library | tap | - |
 | … Radio | tap | common word |
 | no words: head | tap | - |
 | no words: PopularStationCard | tap | - |
@@ -2373,7 +2366,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 |---|---|---|
 | On | switch | common word |
 | Autoplay | tap | AutoplaySourceTest |
-| Fetch ahead | tap | DjClearTest |
+| Fetch ahead | tap | - |
 | Songs in other apps | tap | recognise-android |
 | Fetch songs for you | tap | - |
 | Download on this phone when FLACie Web can't | tap | - |
@@ -2421,7 +2414,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Cover colours in the player | tap | - |
 | Compact lists | tap | - |
 | Format and source badges | tap | - |
-| DJ button | tap | DjAskTest |
+| Ask the DJ how | tap | DjClearTest |
 | Player at the top | tap | MiniDockTest |
 | Animations | tap | MotionFollowsSystemTest |
 | Reset look and feel | tap | - |
@@ -2706,8 +2699,8 @@ Part of: Home screen widget
 | keys | Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, in |
 | tap | ...and so does the question box: it lay over the menu that the button opened (23 Dec, 3z5) |
 | tap | A page tapped while the signal is gone: the address changed and nothing else did, for up to half a minute, unt |
-| press or drag | (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty tim |
-| wheel | (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty tim |
+| press or drag | the page wears the colour of the station under the needle (4k7) |
+| wheel | the page wears the colour of the station under the needle (4k7) |
 | tap | the end of a drag is not a tap on the station under the mouse |
 | keys (ArrowRight, ArrowLeft, Home, End) | the end of a drag is not a tap on the station under the mouse |
 

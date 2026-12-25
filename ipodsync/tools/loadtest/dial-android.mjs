@@ -101,21 +101,8 @@ if (both) {
   tapNode(st.mid); await sleep(5000); h = await dumpSure(); const s = state(h); shot(S('5-playing'));
   check('one tap on the big cover plays', /^Pause /.test(s.key) || h.some((x) => label(x) === 'Pause'), s.key);
 }
-// 8. the DJ button
-{
-  const dj = () => h.find((x) => (x.desc || '') === 'Ask the DJ how'); const words = () => h.map(label);
-  const hold = async () => { const b = dj(); swipe(b.cx, b.cy, b.cx, b.cy, 900); await sleep(1200); h = await dumpSure(); };
-  await sleep(3000); shot(S('6-dj-quiet')); check('the DJ button is there', !!dj());
-  if (dj()) {
-    const x0 = dj().cx; await hold(); shot(S('7-dj-options'));
-    check('a hold has its options', ['Hide it for now', 'Move it to the other side', 'What can it do?', 'Turn it off'].every((w) => words().includes(w)));
-    const pick = async (w) => { const o = h.find((x) => label(x) === w); if (o) tapNode(o); await sleep(1200); h = await dumpSure(); };
-    await pick('Move it to the other side'); check('it moves to the left', !!dj() && dj().cx < 540 && x0 > 540, `${x0} -> ${dj()?.cx}`);
-    await hold(); await pick('Hide it for now'); check('hidden', !dj()); await pick('Undo'); check('Undo has it back', !!dj());
-    if (dj()) { await hold(); await pick('Move it to the other side'); }
-    if (dj()) { await hold(); await pick('Turn it off'); check('turned off it is gone', !dj()); await pick('Undo'); check('Undo turns it on again', !!dj()); }
-  }
-}
+// 8. no DJ button floats over Home (4k8, 25 Dec)
+{ await sleep(1500); h = await dumpSure(); shot(S('6-no-dj')); check('no DJ button on Home', !h.some((x) => /^(Ask the DJ how|Close the DJ helper)$/.test(x.desc || ''))); }
 // 9. the line above a shelf (3u2): the title opens the list, its one Play plays the row and turns into Pause, a second press pauses
 {
   const seen = async (re) => { for (let i = 0; i < 14; i++) { h = await dumpSure(); const n = h.find((x) => re.test(x.desc || '') && x.cy > 300 && x.cy < 1500); if (n) return n; swipe(540, 1500, 540, 1050, 500); await sleep(900); } return null; };

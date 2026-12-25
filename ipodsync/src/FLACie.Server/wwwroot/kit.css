@@ -112,7 +112,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .badge.ls-chip.ls-from { color: var(--np-accent); }
 @supports (color: oklch(from red max(l, .7) c h)) { .badge.ls-chip.ls-from { color: oklch(from var(--np-accent) max(l, .68) c h); } }
 /* its ground follows the theme too (4k9): the same colour, deep, so the mark reads on it */
-.badge.ls-chip.ls-from { background: color-mix(in srgb, var(--np-accent) 18%, #0d0f12); padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
+.badge.ls-chip.ls-from { background: color-mix(in srgb, var(--np-accent) 22%, #0d0f12); padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
 .jf-mark { display: block; flex: none; }
 /* beside the mark in the smallest windows the letters stand closer, so the quality is whole (its last letter ran out of its chip, 23 Dec) */
 @media (max-width: 360px), (max-height: 430px) { .ls-chips:has(> .ls-from) > .badge.ls-chip.fmt { letter-spacing: 0; } }

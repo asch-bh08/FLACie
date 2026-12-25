@@ -58,7 +58,7 @@ export const SCREENS = [
   // settings, looks, signing in, the car
   [/\/player\/CarMode\.kt$|\/autosim\//, 'car'],
   [/\/player\/(HeadphoneTestUi|AudioChecks|EqUi)\.kt$|\/playback\/(Tone\w*|SharedEq|DjEq)\.kt$/, 'audio-test retro'],
-  [/\/(ThemeColour|CoverBand|ContrastClamp)\.kt$/, 'theme-colour now-playing'],
+  [/\/(ThemeColour|CoverBand|ContrastClamp)\.kt$/, 'theme-colour one-colour now-playing'],
   [/\/(Offline\w*|Download\w*|SmartDownload|OnPhone|DownloadsView)\.kt$|\/library\/offline\//, 'offline pages'],
   [/\/(SignalUi|Signal|WeakSignal|NextBuffer|StreamQuality|LosslessSwap|WebRetry|SyncRetry)\.kt$/, 'weak offline'],
   [/\/player\/(LoginUi|JellyfinMark|JellyfinSetup|IpodPicker)\.kt$|\/library\/Jellyfin(Auth|Discovery)\.kt$/, 'signin-steps first-tap first-songs'],

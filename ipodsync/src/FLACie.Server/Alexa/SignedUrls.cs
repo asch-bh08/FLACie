@@ -39,8 +39,9 @@ public sealed class AlexaUrlSigner(byte[] secret, Func<DateTime> clock)
     /// <summary>32 random bytes kept in a file in the data dir (written to a temp file and moved into place, so a crash never leaves half a key).</summary>
     public static byte[] LoadOrCreateSecret(string path)
     {
-        try { if (File.Exists(path)) { var b = File.ReadAllBytes(path); if (b.Length == 32) return b; } } catch { }
         var key = RandomNumberGenerator.GetBytes(32);
+        try { if (File.Exists(path)) { var b = FLACie.Core.SafeFile.Again(() => File.ReadAllBytes(path)); if (b.Length == 32) return b; } }
+        catch (Exception) { return key; }   // it can't be read just now: another key until the next start, the kept one is not written over (4k3)
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var tmp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
         File.WriteAllBytes(tmp, key);

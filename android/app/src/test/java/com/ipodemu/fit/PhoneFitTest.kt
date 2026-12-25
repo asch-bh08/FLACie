@@ -60,6 +60,15 @@ class PhoneFitTest {
         gate("every-width", all.keys.toList(), lines)
     }
 
+    /** A page added to the app has to be added to the walk above too: before 25 Dec eight of them were never looked at (4g9). */
+    @Test fun everyPageIsWalked() {
+        val here = File("src/test/java/com/ipodemu/fit/PhoneFitTest.kt").readText()
+        val pages = Screen::class.java.declaredClasses.filter { Screen::class.java.isAssignableFrom(it) }.map { it.simpleName }
+        assert(pages.size > 25) { "only ${pages.size} pages found in Screen" }
+        val missing = pages.filterNot { Regex("go\\(Screen\\.$it\\b").containsMatchIn(here) }
+        if (missing.isNotEmpty()) throw AssertionError("the size check never opens: ${missing.joinToString(", ")}")
+    }
+
     private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false): List<String> {
         RuntimeEnvironment.setQualifiers(qualifiers)
         if (font != 1f) RuntimeEnvironment.setFontScale(font)
@@ -76,6 +85,10 @@ class PhoneFitTest {
             rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }
             rule.waitForIdle()
             val album = songs.first()
+            val online = com.ipodemu.library.WebCatalog.Song("The Very Long Named Orchestra of Somewhere feat. Somebody Else", "Feel The Heat Of The Night 2003 (2003 Radio Cut)",
+                "Feel The Heat Of The Night: The Greatest Hits 1990-2003", null, 225_000, 1, 1, year = "2003")
+            com.ipodemu.library.MadeLists.opened["fit"] = com.ipodemu.library.MadeLists.Full("fit", "Songs for a very long drive home on a Sunday evening", "Made for you, new every day",
+                songs.take(25).map { com.ipodemu.library.RecPick(it.path, it.title, it.artist, it.album, it.durationMs, false, null) })
             val pages: List<Pair<String, () -> Unit>> = if (quiet) listOf(
                 "genres" to { go(Screen.Lib(LibKind.GENRES)) },
                 "genre" to { go(Screen.Detail(DetailKind.GENRE, "Eurodance")) },
@@ -93,6 +106,16 @@ class PhoneFitTest {
                 "jam" to { go(Screen.Jam) },
                 "invite" to { go(Screen.Together(invite = true)) },
                 "licences" to { go(Screen.Legal(privacy = false)) },
+                // (25 Dec, 4g9: the pages opened from a search, a mix, an import or See all)
+                "privacy" to { go(Screen.Legal(privacy = true)) },
+                "made" to { go(Screen.Made("fit", "Songs for a very long drive home on a Sunday evening")) },
+                "online-song" to { go(Screen.CatalogSong(online, listOf(online.copy(title = online.title + " (Club Mix)"), online.copy(title = "Short")))) },
+                "online-album" to { go(Screen.CatalogAlbum(com.ipodemu.library.WebCatalog.Album(0, online.artist, online.album, null, 12, "2003"))) },
+                "import-songs" to { go(Screen.ImportSongs("fit")) },
+                "radio-station" to { go(Screen.RadioStation("Eurodance")) },
+                "all-mixes" to { go(Screen.HomeAll("mixes")) },
+                "all-artists" to { go(Screen.HomeAll("artists")) },
+                "new-songs" to { go(Screen.Detail(DetailKind.DOWNLOADS)) },
             ) else listOf(
                 "home" to { go(Screen.Home) },
                 "search" to { go(Screen.Search) },

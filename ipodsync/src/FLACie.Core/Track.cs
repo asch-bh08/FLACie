@@ -120,6 +120,23 @@ public static partial class Matching
         return (core.Length > 0 ? core : TitleOrSigns(title)) + "|" + PrimaryArtist(artist);
     }
 
+    /// <summary>
+    /// What a queue calls one song (4j7, 25 Dec): its title without brackets, without what follows " - ", and without a version written plainly behind it
+    /// ("Dreamer Extended Mix"), whoever it is credited to: a remix often stands under the remixer's name, so <see cref="SongKey(string, string)"/> took it for
+    /// another song and it was played right after the song itself. Two different songs with one title are held apart too, which costs a queue nothing.
+    /// Only for what plays next: search, albums and "other versions" go by SongKey.
+    /// </summary>
+    public static string TuneKey(string title)
+    {
+        var core = SongKey(title, ""); core = core[..core.LastIndexOf('|')];
+        var bare = VersionTail().Replace(core, "");
+        return bare.Length > 0 ? bare : core;
+    }
+    public static string TuneKey(Track t) => tuneKeys.GetValue(t, x => TuneKey(x.Title));
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, string> tuneKeys = new();
+    [GeneratedRegex(@"(?:\s+(?:extended|radio|club|original|single|album|short|video|vocal|dance|house|main|full|long|\d+|inch|dub|mix|remix|instrumental|acoustic))*\s+(?:mix|remix|edit|dub|version|instrumental|acoustic|rework|bootleg|vip)$")]
+    private static partial Regex VersionTail();
+
     /// <summary>The artist whose folder the file is in ("…/The Free/The Free - Lover On The Line.flac" -> "free"), as <see cref="PrimaryArtist"/> spells it,
     /// or "": a download filed under its artist whose tag names a compilation ("90's Eurodance") is still that artist's song (owner, 7 Nov).</summary>
     public static string FolderArtist(Track t)

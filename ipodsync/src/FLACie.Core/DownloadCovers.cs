@@ -11,18 +11,15 @@ public sealed class DownloadCovers
 {
     public static DownloadCovers? Current { get; set; }
 
-    readonly string path;
+    readonly KeptFile<Dictionary<string, string>> kept;
     readonly object lk = new();
     Dictionary<string, string>? byKey;
 
-    public DownloadCovers(string path) { this.path = path; }
+    public DownloadCovers(string path) { kept = new(path); }
 
     Dictionary<string, string> Load()
     {
-        if (byKey is not null) return byKey;
-        try { byKey = File.Exists(path) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? [] : []; }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { byKey = []; }
-        return byKey;
+        return byKey ??= kept.Load() ?? [];
     }
 
     /// <summary>Remembers [artUrl] (a catalogue picture's http(s) address) as the cover of that song.</summary>
@@ -35,14 +32,7 @@ public sealed class DownloadCovers
             var m = Load();
             if (m.TryGetValue(key, out var had) && had == artUrl) return;
             m[key] = artUrl;
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                var tmp = path + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(m));
-                File.Move(tmp, path, true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            kept.Save(() => m, adopt: d => { foreach (var (k, v) in d) m.TryAdd(k, v); });
         }
     }
 

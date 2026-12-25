@@ -114,6 +114,21 @@ object ServerAway {
 }
 
 /**
+ * Play or Pause from the car, a headset, the lock screen or a watch. Between two tries to get a lost station or song back the player is in error, which the app
+ * shows as "not playing" while it is still meant to play: a Pause pressed then was dropped, and the sound started by itself when the line was back (4j6, 25 Dec).
+ */
+object RemotePress {
+    enum class Do { TOGGLE, PAUSE, NOTHING }
+
+    /** [wantsToPlay]: what the app's own button shows; [playWhenReady]: whether the player would start as soon as it can. */
+    fun of(play: Boolean, wantsToPlay: Boolean, playWhenReady: Boolean): Do = when {
+        play != wantsToPlay -> Do.TOGGLE
+        !play && playWhenReady -> Do.PAUSE
+        else -> Do.NOTHING
+    }
+}
+
+/**
  * The songs fetched ahead into the disk cache, so a dead zone is covered by audio already on the phone. The player itself reads ahead through the same
  * cache as soon as the playing song is in (up to ten minutes), so the fetcher only starts when the player has stopped loading for now: it never takes
  * the line from the song that is playing. Any connection, mobile data too (two songs ahead, three on Wi-Fi), unless the person chose "Data saver".

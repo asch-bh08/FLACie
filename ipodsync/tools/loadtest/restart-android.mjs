@@ -52,4 +52,11 @@ shot(path.join(SHOTS, 'waits.png'));
 await up(); let began = false; for (let i = 0; i < 80 && !began; i++) { began = plays(); await sleep(250); }
 check('the server is back: nothing plays by itself', !began);
 key('KEYCODE_MEDIA_PLAY'); check('one press on Play goes on', await until(plays, 12000), `state ${mediaSession().state}`);
-shot(path.join(SHOTS, 'plays.png')); done();
+shot(path.join(SHOTS, 'plays.png'));
+
+// Pause pressed while the song is still being tried for (25 Dec): it counts
+key('KEYCODE_MEDIA_PAUSE'); await until(() => mediaSession().state === 2, 5000);
+await down(); song = await tapFar(); await sleep(4000); key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); await up();
+began = false; for (let i = 0; i < 60 && !began; i++) { began = plays(); await sleep(250); }
+check('paused while it was being tried for: it stays paused when the server is back', !!song && !began, `${song}, state ${mediaSession().state}`);
+done();

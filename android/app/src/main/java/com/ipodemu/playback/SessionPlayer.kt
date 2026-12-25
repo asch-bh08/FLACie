@@ -135,7 +135,11 @@ class SessionPlayer(
     private val done: ListenableFuture<*> get() = Futures.immediateVoidFuture()
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        if (playWhenReady != c.wantsToPlay) c.toggle()
+        when (RemotePress.of(playWhenReady, c.wantsToPlay, c.exo.playWhenReady)) {
+            RemotePress.Do.TOGGLE -> c.toggle()
+            RemotePress.Do.PAUSE -> c.pause()
+            RemotePress.Do.NOTHING -> Unit
+        }
         return done
     }
 

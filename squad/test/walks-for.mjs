@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { onlyVersion } from '../../ipodsync/tools/loadtest/smoke-groups.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), DIR = 'ipodsync/tools/loadtest', FLOW = 'phone-auto.yml';
-/** GitHub's emulators at once; and how many of them may go to walks that were red in the run before. */
-export const MOST = 6, AGAIN = 3;
+/** GitHub's emulators at once, so the most walks a change starts. What was red goes again whole, however many, and a change still gets this many of its own beside it. */
+export const MOST = 6, OWN = 3;
 export const WALK = /^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/;
 
 /** [files, the walks that look at them]: the closest walk first. The first row that knows a file is the one that counts, so the narrow rows stand above the wide ones. */
@@ -23,6 +23,11 @@ export const SCREENS = [
   [/\/player\/ForYou\w*\.kt$|\/(QuickPicks|Recommend|MadeLists)\.kt$/, 'pl dial home-short'],
   [/\/(HomeSnapshot|ListeningWeek|FirstSongs)\.kt$/, 'first-songs home-short'],
   [/\/(ListenQueue|HistorySync|PlayCounts|PlaysReporter)\.kt$/, 'listen-again'],
+  [/\/library\/(DayMixes|ForYouMixes|GenreFamily)\.kt$|\/player\/ShelfUi\.kt$/, 'dial home-short pl'],
+  [/\/library\/(Autoplay\w*|SongVersions)\.kt$/, 'one-song smoke'],
+  [/\/library\/(Cover\w*|ArtCache|NasCover|WebCovers|RemoteArtFiles)\.kt$/, 'home-cover list-scroll look'],
+  [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'cold-start starts restart'],
+  [/\/library\/(Favou?rite\w*|RatingStore|UserData)\.kt$/, 'page:liked-page smoke'],
   // the player, its bar and what lies over it
   [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing wide-tabs motion'],
   [/\/player\/(MiniDock|HoldBar|MotionPicks|Lively\w*|AliveMotion)\.kt$/, 'chip-rest dock lively'],
@@ -51,6 +56,7 @@ export const SCREENS = [
   [/\/(DevicesUi|RemoteUi|WhereReporter|WhereYouWere)\.kt$/, 'devices phone-bits'],
   [/\/(Recognise\w*|TapToEar|HeardMatch)\.kt$/, 'recognise'],
   // settings, looks, signing in, the car
+  [/\/player\/CarMode\.kt$|\/autosim\//, 'car'],
   [/\/player\/(HeadphoneTestUi|AudioChecks|EqUi)\.kt$|\/playback\/(Tone\w*|SharedEq|DjEq)\.kt$/, 'audio-test retro'],
   [/\/(ThemeColour|CoverBand|ContrastClamp)\.kt$/, 'theme-colour now-playing'],
   [/\/(Offline\w*|Download\w*|SmartDownload|OnPhone|DownloadsView)\.kt$|\/library\/offline\//, 'offline pages'],
@@ -66,10 +72,10 @@ export const SCREENS = [
   [/\/player\/(PlayerUi|Modern|Kit\w*|Style|AppRoot|Widgets)\.kt$/, 'smoke sweep a11y'],
   [/\/(App|Boot)\.kt$|\/ui\/MainActivity\.kt$|AndroidManifest\.xml$|proguard/, 'smoke starts'],
   [/\/playback\//, 'smoke weak'],
-  [/\/library\/(Jellyfin\w*|Sync\w*|Library\w*|Scanner)\.kt$/, 'smoke first-songs'],
+  [/\/library\/(Kept\w*|Jellyfin\w*|Sync\w*|Library\w*|Scanner)\.kt$/, 'smoke first-songs'],
 ];
 /** What no walk can say anything about: the unit tests run at the same push (web-smoke.yml), and words about the app. */
-export const NOTHING = [/^android\/app\/src\/test\//, /\.md$/];
+export const NOTHING = [/^android\/app\/src\/test\//, /^android\/app\/src\/main\/fonts-licence\//, /^android\/tools\//, /\.md$/];
 
 /** A walk that is run in parts, or needs a word more to start. A push takes the first part, the night all of them. */
 export const PARTS = {
@@ -107,16 +113,16 @@ export function walksFor(files, { disk = walksOnDisk(), red = [], most = MOST } 
   const add = (w) => { if (on(w) && !order.includes(w)) order.push(w); };
   for (const f of files) {
     const own = f.startsWith(DIR + '/') ? path.posix.basename(f) : null;
-    if (own) { if (/-android\.mjs$/.test(own)) add(line(own.replace(/-android\.mjs$/, ''))); else if (/^(adbui|signin-ui|mock)\.mjs$/.test(own)) rows.push([line('smoke')]); continue; }
+    if (own) { if (/-android\.mjs$/.test(own)) add(line(own.replace(/-android\.mjs$/, ''))); else if (/^(adbui|signin-ui|mock|require-mock)\.mjs$/.test(own)) rows.push([line('smoke')]); continue; }
     if (!f.startsWith('android/')) continue;
     const w = walksOf(f)?.filter(on); if (w === undefined || (!w.length && walksOf(f).length)) { unknown.push(f); rows.push([line('smoke')]); } else if (w.length) rows.push(w);
   }
-  for (const w of red.slice(0, AGAIN)) add(w);
+  const own = order.length; for (const w of red) add(w); const again = order.length - own;   // (all of them: a green run without one would take it off the Hub's list unrepaired)
   for (let i = 0; rows.some((r) => i < r.length); i++) {
     const asked = new Map(); for (const r of rows) if (r[i]) asked.set(r[i], (asked.get(r[i]) ?? 0) + 1);
     for (const [w] of [...asked].sort((a, b) => b[1] - a[1])) add(w);
   }
-  return { run: order.slice(0, most), later: order.slice(most), unknown };
+  const n = Math.max(most, again + OWN); return { run: order.slice(0, n), later: order.slice(n), unknown };
 }
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).trim();

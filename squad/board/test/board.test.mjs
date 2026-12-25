@@ -1,4 +1,6 @@
 // node --test squad/board/test/     Everything runs on throwaway repos in the temp folder with a local bare "origin": never the real checkout or GitHub.
+import { frozen } from '../claim.mjs';
+import { landing, waits } from '../../../.claude/hooks/release-still.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -195,6 +197,24 @@ test('claim: refusals, takeover, list', async () => {
   const l = JSON.parse((await claim('c1', 'list', '--json')).out); assert.deepEqual(l.map((r) => [r.who, r.items.join()]), [['account 1', '3p5,3p7'], ['a2', '3b2'], ['a3', '3b1']]); assert.equal(l[2].area, 'phone home');
   assert.equal((await claim('c2', 'takeover', 'a2', 'account-1', 'x;y')).code, 1);
   assert.equal((await claim('c2', 'release', 'a2')).out, 'RELEASED a2');
+});
+test('a release stands still: its line outlives every claim, only its maker opens it, and only app code waits (4k4)', async () => {
+  assert.equal((await claim('c1', 'freeze', 'a1', 'beta 113 and the website')).code, 0); const now = () => show('docs/waves/NOW.md');
+  await claim('c1', 'claim', 'a1', '3b8', 'phone'); await claim('c1', 'claim', 'a1', '3b9', 'web'); await claim('c1', 'release', 'a1');
+  assert.equal(frozen(now()), 'a1', 'still frozen after a new claim and a release'); assert.match((await claim('c2', 'list')).out, /^FREEZE a1 since .*: beta 113/);
+  assert.equal((await claim('c2', 'open', 'a2', 'x')).code, 2, 'not theirs'); assert.equal((await claim('c1', 'open', 'a1', 'beta 113 is out')).code, 0);
+  assert.equal(frozen(now()), null); assert.equal(now().match(/^(FREEZE|OPEN)/gm).length, 1, 'one line, never both');
+  assert.equal(frozen('a2 | 4g9 | FREEZE a2 96b2ac56f (beta) | since 24 Dec 23:13\n'), 'a2', 'the old way of writing it');
+  const l = (c) => landing(c, '/w');
+  assert.deepEqual(l('git fetch -q && cd sub && git push origin HEAD:ui/living-sleeve'), { from: 'HEAD', dir: path.resolve('/w', 'sub'), fix: false, makes: false }); assert.equal(l('git -C /x push -q origin ui/living-sleeve').dir, path.resolve('/x'));
+  assert.equal(l('git push origin HEAD:squad/a1; git log origin/ui/living-sleeve'), null); assert.equal(l('RELEASE_FIX=1 git push origin HEAD:refs/heads/ui/living-sleeve').fix, true);
+  for (const c of ['(cd /x && git push origin HEAD:ui/living-sleeve)', 'if true; then git push origin HEAD:ui/living-sleeve; fi', 'x=$(git push origin HEAD:ui/living-sleeve 2>&1)', 'timeout 60 git push origin "HEAD:ui/living-sleeve"',
+    'git -c a=b push origin HEAD:ui/living-sleeve>/tmp/x', 'git push origin \\\n  HEAD:ui/living-sleeve']) assert.equal(l(c)?.from, 'HEAD', c);
+  assert.equal(l('git -C "/x y" push origin HEAD:ui/living-sleeve').dir, path.resolve('/x y')); assert.equal(l('git commit -m "x; git push origin ui/living-sleeve"'), null, 'the words of a commit');
+  assert.match(waits('a2', 'a1', l('git merge work/x && git push origin HEAD:ui/living-sleeve'), []), /command of its own/); assert.match(waits('a2', 'a1', l('cd "$X" && git push origin HEAD:ui/living-sleeve'), null), /folder written out/);
+  assert.equal(frozen('OPEN since x: y\na2 | 4g9 | FREEZE a2 (beta) | since 24 Dec\n'), null, 'open again, whatever an old line says');
+  const p1 = l('git push origin HEAD:ui/living-sleeve'); assert.match(waits('a2', 'a1', p1, ['android/x.kt']), /stands still/);
+  for (const [by, me, x, files] of [[null, 'a1', p1, ['android/x']], ['a1', 'a1', p1, ['android/x']], ['a2', 'a1', p1, []], ['a2', 'a1', { ...p1, fix: true }, ['android/x']]]) assert.equal(waits(by, me, x, files), '');
 });
 
 test('the percentage counts only the new goal, and only real work (22 Dec)', async () => {

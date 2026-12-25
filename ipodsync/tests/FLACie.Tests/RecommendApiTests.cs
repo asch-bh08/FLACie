@@ -190,6 +190,18 @@ public class RecommendApiTests : IDisposable
         Assert.Contains(row.GetProperty("tracks").EnumerateArray(), t => t.GetProperty("isNew").GetBoolean() && t.GetProperty("path").ValueKind == JsonValueKind.Null);
     }
 
+    // 4j9, 25 Dec: the phone worked its own mixes out, by other rules, and a mix changed while it was open
+    [Fact] public void The_phone_is_sent_the_mixes_the_web_shows_and_they_stay_all_day()
+    {
+        var lib = Big(2_000); var me = Person("mixes"); var events = Plays(lib, 120);
+        List<(string Id, string Songs)> Sent(IReadOnlyList<ListenEvent> log, DateTime at) => JsonSerializer.SerializeToElement(((IValueHttpResult)RecommendApi.Mixes(me, lib, log, _ => null, _ => [], at)).Value).GetProperty("mixes")
+            .EnumerateArray().Select(m => (m.GetProperty("id").GetString()!, string.Join(",", m.GetProperty("tracks").EnumerateArray().Select(t => t.GetProperty("path").GetString())))).ToList();
+        var phone = Sent(events, Now); Assert.Contains(phone, m => m.Id == "daily0");
+        foreach (var (id, songs) in phone) Assert.Equal(songs, string.Join(",", ForYouMixes.Find(me, lib, id, Now, events)!.Tracks.Select(t => t.Path)));
+        Assert.Equal(phone, Sent([.. events, ListenEvent.Of(ListenKind.Play, lib.Songs[7], 200, 200)], Now.AddHours(3)));   // a play in between changes nothing until tomorrow
+        Assert.NotEqual(phone, Sent(events, Now.AddDays(1)));
+    }
+
     [Fact] public async Task Home_is_kept_until_something_it_comes_from_changes()
     {
         var lib = Big(3_000); var events = Plays(lib, 100); IReadOnlyList<JfPlay> counts = [];

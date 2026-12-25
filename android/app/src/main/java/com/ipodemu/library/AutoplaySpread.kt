@@ -36,6 +36,16 @@ object AutoplaySpread {
         return s[s.size - 1 - (autoSoFar - 1) % s.size]
     }
 
+    /** What plays after one song pressed at [index] in the list of an album or single: the rest of it, without that song's own other versions (4j7, 25 Dec: a
+     *  single that holds only its remixes played them all). Play on the album plays everything, and a playlist is left as it was made. The web's Pressed. */
+    fun pressed(list: List<Track>, index: Int): Pair<List<Track>, Int> {
+        val on = list.getOrNull(index) ?: return list to index
+        val album = on.albumNormC; val tune = on.tuneKey
+        if (list.size < 2 || album.isEmpty() || list.any { it.albumNormC != album }) return list to index
+        val left = list.filterIndexed { i, t -> i == index || t.tuneKey != tune }
+        return if (left.size == list.size) list to index else left to list.take(index).count { it.tuneKey != tune }
+    }
+
     /** Search: a song's mixes and versions found by one search show as one row, the plain version where the best ranked of them was (owner, 13 Nov:
      *  "…"); the web's Library.OneVersion. */
     fun oneVersion(ranked: List<Track>): List<Track> {

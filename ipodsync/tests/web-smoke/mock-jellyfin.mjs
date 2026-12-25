@@ -96,6 +96,12 @@ for (const [artist, album, year, titles] of prodigy) {
       DateCreated: new Date(Date.UTC(2024, 6, 1 + n % 28)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' });
   });
 }
+// VERSIONS=1 (4j7-after-one-song.spec.ts, on a mock of its own): a single that holds only its own versions, one under the remixer's name, and an album with two of one song
+if (process.env.VERSIONS) for (const [by, album, titles] of [
+  ['Lab Joy', 'Dreamer', ['Dreamer (Radio Edit)', 'Dreamer (Club Mix)', 'Dreamer Extended Mix', 'Dreamer (Loveland Remix)']],
+  ['Nova Lane', 'Night Roads', ['Signals', 'Long Way Down', 'Long Way Down (Live)', 'Paper Moon']],
+]) titles.forEach((t, i) => songs.push({ Id: `p9${album === 'Dreamer' ? 1 : 2}${i}`, Name: t, Artists: [t.includes('Loveland') ? 'Loveland' : by], AlbumArtist: by, Album: album, AlbumId: `val-${album.replace(/\W/g, '')}`, IndexNumber: i + 1, ParentIndexNumber: 1,
+  RunTimeTicks: (200 + i * 11) * 10_000_000, ProductionYear: 1994, Path: `/music/${by}/${album}/0${i + 1} ${t}.flac`, Genres: ['Electronic'], DateCreated: new Date(Date.UTC(2024, 6, 1 + i)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' }));
 // like a real Jellyfin: every item names its album's picture (AlbumPrimaryImageTag) as well as its own, and says when it was last saved
 const saved0 = new Date(Date.UTC(2025, 5, 1)).toISOString();
 for (const x of songs) { x.AlbumPrimaryImageTag = 'at-' + x.AlbumId; x.DateLastSaved = saved0; }
@@ -140,7 +146,8 @@ const radioAsks = [], radioPlays = [];
 let longSession = false, sessionPaused = false, sessionDeaf = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
 let noLyrics = new Set(), heldLyrics = null;
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
-const wordless = 's40';
+// (s40 gets made-by-ear words from 1z-made-lyrics, and the server keeps them: a spec that needs a song without any takes s38; 4j8, 25 Dec)
+const wordless = ['s40', 's38'];
 const streamLog = [];
 const counts = { sessions: 0, usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
@@ -403,7 +410,7 @@ http
     // every song has synced lyrics, a line every 0.6 s (Jellyfin's shape: Start in 100 ns ticks); the iPod desk writes them into its journal
     const lyricsM = /^\/Audio\/([^/]+)\/Lyrics$/.exec(p);
     if (lyricsM && heldLyrics?.id === lyricsM[1]) await heldLyrics.come;
-    if (lyricsM && (lyricsM[1] === wordless || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
+    if (lyricsM && (wordless.includes(lyricsM[1]) || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
     // Meridian 7's lyrics have no times, as many files' do (3l4)
     if (lyricsM && lyricsM[1] === 's7') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
     // Lab 1: a line every 3 s, the same words as 1z-radio-breaks puts on disk. The server keeps a song's words in memory, so whichever test asks first must get the same ones.

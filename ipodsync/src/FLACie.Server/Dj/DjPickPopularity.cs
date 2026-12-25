@@ -11,7 +11,7 @@ namespace FLACie.Server.Dj;
 public sealed class DjPickPopularity
 {
     readonly Func<string, string, CancellationToken, Task<long?>> rank;
-    readonly string? file;
+    readonly KeptFile<Dictionary<string, long>> kept;
     readonly ConcurrentDictionary<string, long> known = new();
     readonly SemaphoreSlim saving = new(1, 1);
 
@@ -19,10 +19,10 @@ public sealed class DjPickPopularity
 
     public DjPickPopularity(Func<string, string, CancellationToken, Task<long?>> rank, string? file)
     {
-        this.rank = rank; this.file = file;
-        try { if (file is not null && File.Exists(file) && JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(file)) is { } saved) foreach (var (k, v) in saved) known[k] = v; }
-        catch (Exception e) when (e is IOException or JsonException) { }
+        this.rank = rank; kept = new(file, count: d => d.Count);
+        kept.Load(Add);
     }
+    void Add(Dictionary<string, long> d) { foreach (var (k, v) in d) known.TryAdd(k, v); }
 
     static string Key(Track t) => Matching.MatchKey(t);
 
@@ -38,11 +38,10 @@ public sealed class DjPickPopularity
         {
             if (await rank(t.Artist, t.Title, ct) is { } r) { known[Key(t)] = r; added = true; }
         }));
-        if (added && file is not null)
+        if (added)
         {
             await saving.WaitAsync(ct);
-            try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); await File.WriteAllTextAsync(file + ".tmp", JsonSerializer.Serialize(known), ct); File.Move(file + ".tmp", file, true); }
-            catch (IOException) { }
+            try { kept.Save(() => new Dictionary<string, long>(known), adopt: Add); }
             finally { saving.Release(); }
         }
     }

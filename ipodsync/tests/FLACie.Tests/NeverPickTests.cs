@@ -47,7 +47,10 @@ public class NeverPickTests : IDisposable
         var me = new UserSession("local", null, null) { Id = "np" };
         var plain = ForYouMixes.For(me, Lib, Now); var mixes = ForYouMixes.For(me, Lib, Now, log);
         Assert.NotEmpty(mixes);
-        foreach (var m in mixes) Assert.Equal(plain.Single(p => p.Id == m.Id).Tracks.Where(t => !never.Contains(t)), m.Tracks);   // the rest as on the phone
+        Assert.All(mixes, m => Assert.DoesNotContain(m.Tracks, never.Contains));
+        // and another song takes its place (4j9): a mix is as long as what is left allows, not the old one with holes in it
+        foreach (var m in mixes) if (plain.FirstOrDefault(p => p.Id == m.Id) is { } p) Assert.True(m.Tracks.Count >= p.Tracks.Count(t => !never.Contains(t)), $"{m.Id}: {m.Tracks.Count}");
+        Assert.Equal(18, mixes.Single(m => m.Id == "genre:rock").Tracks.Count);
     }
 
     sealed class Js : IJSRuntime

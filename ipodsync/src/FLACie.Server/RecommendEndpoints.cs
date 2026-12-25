@@ -4,6 +4,7 @@ namespace FLACie.Server;
 
 /// <summary>
 /// GET /api/recommend/next?session=[path],[path],…&amp;n=10: what to play after the songs played so far (the last one is playing now).
+/// GET /api/recommend/mixes: today's For You mixes, the very ones the web shows (4j9).
 /// GET /api/recommend/home: the shelves the web Home shows, for the phone. Both are worked out from the account's listening log, its
 /// library and the songs' vibes; the online related list is used only as far as it is already cached, so neither ever waits on it.
 /// </summary>
@@ -16,6 +17,9 @@ public static class RecommendEndpoints
 
         app.MapGet("/api/recommend/home", async (HttpContext ctx, SessionStore store, JellyfinClient jf, ListenLogStore log, VibeIndex vibes, RelatedCache related) =>
             RecommendApi.Home(RecommendApi.InputsOf(await ApiEndpoints.CallerAsync(ctx, store, jf), log, vibes, related), DateTime.UtcNow, ctx));
+
+        app.MapGet("/api/recommend/mixes", async (HttpContext ctx, SessionStore store, JellyfinClient jf, ListenLogStore log, VibeIndex vibes, RelatedCache related) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? RecommendApi.Mixes(s, s.Library, log.Exists(s) ? log.Read(s) : null, vibes.Of, t => related.Peek(t.Artist, t.Title), DateTime.UtcNow, ctx) : Results.Unauthorized());
 
         app.MapGet("/api/recommend/playlist", async (HttpContext ctx, string? id, int? n, int? skip, SessionStore store, JellyfinClient jf, VibeIndex vibes) =>
             PlaylistRecsApi.Get(await ApiEndpoints.CallerAsync(ctx, store, jf), id, n, skip, vibes.Of));
@@ -50,14 +54,8 @@ public static class RecommendApi
         var played = session.Select(i.Lib.ByPath).OfType<Track>().ToList();
         var related = played.Count > 0 ? i.Related.Peek(played[^1].Artist, played[^1].Title) : [];
         var taste = HomeBuilder.Taste(i.Lib, i.History, i.Favourites, i.Playlists, utcNow, i.Jellyfin, null, i.Events);
-        return Engine.Next(i.Lib, taste, i.Vibe, played, related.ToList(), utcNow, new EngineOptions(Take: Math.Clamp(n, 1, 50), Seed: seed, NewShare: AutoplayNewShare));
+        return Engine.Next(i.Lib, taste, i.Vibe, played, related.ToList(), utcNow, new EngineOptions(Take: Math.Clamp(n, 1, 50), Seed: seed, NewShare: NewShare.Next(i.Events)));
     }
-
-    /// <summary>
-    /// What comes next in a queue leans on songs the person knows: replaying the owner's listening (tools/receval, 9 Dec), a fifth new songs found the
-    /// song really played next 80 times in 800, half new songs 67. Home keeps half, since finding new music is what it is for.
-    /// </summary>
-    public const double AutoplayNewShare = 0.2;
 
     /// <summary>[ctx]: who asked, so it is sent packed (60 KB, each time the phone's Home is made).</summary>
     public static IResult Home(Inputs? i, DateTime utcNow, HttpContext? ctx = null)
@@ -73,6 +71,13 @@ public static class RecommendApi
                 albums = s.Albums.Select(a => new { name = a.Name, artist = a.Tracks.Count > 0 ? a.Tracks[0].AlbumArtist : "", songs = a.Tracks.Select(t => t.Path) }),
             }),
         };
+        return ctx is null ? Results.Ok(answer) : PhoneTable.Answer(ctx, answer);
+    }
+
+    /// <summary>Today's For You mixes, as Home and a mix's page on the web have them (the same call, so the same answer all day).</summary>
+    public static IResult Mixes(UserSession s, Library lib, IReadOnlyList<ListenEvent>? events, Func<Track, Vibe?> vibe, Func<Track, IReadOnlyList<CatalogSong>> related, DateTime utcNow, HttpContext? ctx = null)
+    {
+        var answer = new { mixes = ForYouMixes.For(s, lib, utcNow, events, vibe, related).Select(m => new { id = m.Id, title = m.Title, subtitle = m.Subtitle, tracks = m.Tracks.Select(t => new { path = t.Path, title = t.Title, artist = t.Artist }) }) };
         return ctx is null ? Results.Ok(answer) : PhoneTable.Answer(ctx, answer);
     }
 

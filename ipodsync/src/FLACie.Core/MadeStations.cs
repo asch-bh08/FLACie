@@ -24,7 +24,7 @@ public sealed class MadeStations(string? file = null)
     {
         if (file is null) return;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        SafeFile.Write(file, JsonSerializer.Serialize(list));
+        SafeFile.WriteKept(file, JsonSerializer.Serialize(list));
     }
 
     static string Key(string name) => StationSongs.IdOf(name);

@@ -58,7 +58,7 @@ public sealed class DownloadLog(DataPaths paths)
             var f = FileOf(id);
             if (File.Exists(f))
             {
-                var lines = File.ReadAllLines(f);
+                var lines = SafeFile.Again(() => File.ReadAllLines(f));   // (only ever appended to, so a log that can't be read is never lost)
                 foreach (var line in lines.Reverse().Take(Keep))
                     try { if (JsonSerializer.Deserialize<DownloadRecord>(line, Json) is { } r) list.Add(r); } catch (Exception) { }
                 // the file only ever grows by appending: cut it back to the newest ones when it has got long

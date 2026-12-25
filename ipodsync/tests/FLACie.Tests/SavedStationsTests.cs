@@ -38,7 +38,8 @@ public class SavedStationsTests
             var made = new MadeStations(Path.Combine(dir, "made.json")); made.Make("srv", "u1", "Dad", "Mine", []);
             var again = new MadeStations(Path.Combine(dir, "made.json"));
             FileStream Hold(string f) => new(Path.Combine(dir, f), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            using (Hold("s/acc1.json")) using (Hold("p/acc1.json")) using (Hold("made.json"))
+            // neither the file nor its good copy (4k3): refused, nothing is written
+            using (Hold("s/acc1.json")) using (Hold("p/acc1.json")) using (Hold("made.json")) using (Hold("s/acc1.json.bak")) using (Hold("p/acc1.json.bak")) using (Hold("made.json.bak"))
             {
                 Assert.ThrowsAny<IOException>(() => s.Set("acc1", St("b"), true));
                 Assert.ThrowsAny<IOException>(() => plays.Played("acc1", St("b"), DateTime.UtcNow));
@@ -46,9 +47,15 @@ public class SavedStationsTests
             }
             s.Set("acc1", St("b"), true); plays.Played("acc1", St("b"), DateTime.UtcNow); again.Make("srv", "u2", "Mum", "Hers", []);
             Assert.Equal(2, s.For("acc1").Count); Assert.Equal(2, plays.Top("acc1", 9).Count); Assert.Equal(2, again.For("srv").Count);
-            // damaged: started afresh, the old file kept beside it
+            // damaged: goes on from the good copy with every station still there, the damaged file kept beside it
             File.WriteAllText(Path.Combine(dir, "s", "acc1.json"), "[{\"Id\":"); s.Set("acc1", St("c"), true);
-            Assert.Single(s.For("acc1")); Assert.True(File.Exists(Path.Combine(dir, "s", "acc1.json.damaged")));
+            Assert.Equal(3, s.For("acc1").Count); Assert.Single(Directory.GetFiles(Path.Combine(dir, "s"), "acc1.json.damaged-*"));
+            // only the file can't be read: the copy has the whole list, so nothing is lost
+            if (!OperatingSystem.IsWindows())
+            {
+                using (Hold("s/acc1.json")) s.Set("acc1", St("d"), true);
+                Assert.Equal(4, s.For("acc1").Count);
+            }
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }

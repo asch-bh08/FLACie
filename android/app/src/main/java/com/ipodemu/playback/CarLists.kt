@@ -83,7 +83,7 @@ class CarLists(private val now: () -> Long = System::currentTimeMillis) {
         private const val MAX = 24
         const val OPEN_MAX = 60
         fun asksWeb(id: String) = id == BrowseTree.RADIO || id.startsWith("search:") || (id.startsWith("more:") && ":search:" in id)
-        fun keeps(id: String) = id == BrowseTree.ALBUMS || id == BrowseTree.ARTISTS || id == BrowseTree.PLAYLISTS || id == BrowseTree.FAVORITES || id == BrowseTree.RECENT ||
+        fun keeps(id: String) = id == BrowseTree.ALBUMS || id == BrowseTree.ARTISTS || id == BrowseTree.PLAYLISTS || id == BrowseTree.FAVORITES || id == BrowseTree.RECENT || id == BrowseTree.ADDED ||
             id.startsWith("pl:") || id.startsWith("al:") || id.startsWith("ar:") || id.startsWith("search:")
         /** All that the car draws of a list. */
         fun sign(nodes: List<BrowseNode>): Int = nodes.fold(nodes.size) { h, n -> 31 * h + arrayOf(n.id, n.title, n.subtitle, n.artKey, n.offline, n.group).contentHashCode() }
@@ -141,13 +141,16 @@ class CarTurns(private val later: (() -> Unit) -> Unit) {
 /**
  * Lists from the web for the car, which must never wait for the web long: a list had before is given at once and fetched again behind it, a new one is waited for
  * [waitMs] from when it was asked (lists asked at the same time are waited for together, not one after the other), and when it comes later than that [late]
- * says which, so the car can be told to look again. Nothing is asked with no signal.
+ * says which, so the car can be told to look again. Nothing is asked with no signal. After a wait that ran out (the server is away, the line is weak) the next
+ * lists are waited for [SHORT_MS] only, for [AWAY_MS] or until one comes: every search and every opening of Radio stood still for the whole wait again (3r9, 25 Dec).
  */
 class WebLists<T>(private val waitMs: Long, private val freshMs: Long, private val online: () -> Boolean, private val now: () -> Long = System::currentTimeMillis, private val late: (String) -> Unit = {}) {
     private class Kept<T>(val at: Long, val list: List<T>)
     private val kept = ConcurrentHashMap<String, Kept<T>>()
     private class Flight<T>(val at: Long, val list: java.util.concurrent.CompletableFuture<List<T>>)
     private val flying = ConcurrentHashMap<String, Flight<T>>()
+    /** When a wait last ran out; null once a list came. */
+    @Volatile private var awaySince: Long? = null
 
     /** Asks for the list if it is not here or old, without waiting; null when there is nothing to wait for. */
     fun start(key: String, fetch: () -> List<T>): java.util.concurrent.CompletableFuture<List<T>>? {
@@ -156,7 +159,7 @@ class WebLists<T>(private val waitMs: Long, private val freshMs: Long, private v
         return flying.computeIfAbsent(key) { Flight(now(), java.util.concurrent.CompletableFuture.supplyAsync({
             try {
                 val got = try { fetch() } catch (_: Exception) { emptyList() }
-                if (got.isNotEmpty()) { if (kept.size > 200) kept.clear(); kept[key] = Kept(now(), got) }
+                if (got.isNotEmpty()) { awaySince = null; if (kept.size > 200) kept.clear(); kept[key] = Kept(now(), got) }
                 got
             } finally { flying.remove(key) }
         }, threads)) }.list
@@ -165,11 +168,15 @@ class WebLists<T>(private val waitMs: Long, private val freshMs: Long, private v
     fun get(key: String, fetch: () -> List<T>): List<T> {
         val had = kept[key]?.list
         val f = start(key, fetch) ?: return kept[key]?.list ?: emptyList()
-        val left = (waitMs - (now() - (flying[key]?.at ?: now()))).coerceIn(0L, waitMs)
-        if (had == null) try { return f.get(left, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Exception) { }
+        val most = if (awaySince?.let { now() - it in 0 until AWAY_MS } == true) minOf(SHORT_MS, waitMs) else waitMs
+        val left = (most - (now() - (flying[key]?.at ?: now()))).coerceIn(0L, most)
+        if (had == null) try { return f.get(left, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: java.util.concurrent.TimeoutException) { awaySince = now() } catch (_: Exception) { }
         f.thenAccept { if (it.isNotEmpty() && it != had) late(key) }
         return had ?: emptyList()
     }
 
-    private companion object { val threads: java.util.concurrent.ExecutorService = Executors.newCachedThreadPool { r -> Thread(r, "car-web").also { it.isDaemon = true } } }
+    companion object {
+        const val SHORT_MS = 300L; const val AWAY_MS = 30_000L
+        private val threads: java.util.concurrent.ExecutorService = Executors.newCachedThreadPool { r -> Thread(r, "car-web").also { it.isDaemon = true } }
+    }
 }

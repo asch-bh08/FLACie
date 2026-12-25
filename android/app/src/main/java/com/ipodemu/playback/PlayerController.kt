@@ -247,7 +247,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         carExec.execute {
             // a car that started FLACie cold: wait for the library (as its lists do) before turning a playlist into songs. Asked at once, only the
             // songs a playlist had saved enough about survived: Shuffle on a 54-song playlist queued 20 (owner, 2 Nov)
-            CoverWait.until({ App.of(ctx).library.loaded || !picks.newest(pick) }, 20_000)
+            CarReady.list(App.of(ctx), id) { picks.newest(pick) }
             if (!picks.newest(pick)) { handler.post { done() }; return@execute }
             val src = AppBrowseSource(App.of(ctx))
             val r = try { BrowseTree.resolve(id, src) } catch (_: Exception) { null }
@@ -255,7 +255,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val name = try { BrowseTree.listName(id, src) } catch (_: Exception) { null }
             // a playlist picked in the car keeps its DJ switch (the key is the Jellyfin playlist id when it has one, as on the phone's own screens)
             val key = BrowseTree.playlistOf(id)?.let { pl -> try { App.of(ctx).userData.playlists.toList().firstOrNull { it.id == pl }?.let { it.jfId ?: it.id } } catch (_: Exception) { null } }
-            Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "NOT loaded"})")
+            Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "as last saved"})")
             handler.post {
                 picks.ended(pick)
                 if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked && picks.newest(pick)) carNote("That took too long to load, so it didn't start") }
@@ -472,8 +472,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      *  placeholder, and the owner's playlists showed as grey squares). */
     private fun warmCarCovers() = kotlin.concurrent.thread(name = "car-covers", isDaemon = true, priority = Thread.MIN_PRIORITY) {
         try {
-            val app = App.of(ctx); val src = AppBrowseSource(app)
-            for ((id, _) in src.playlists()) src.playlistSummary(id).second?.let { k -> kotlinx.coroutines.runBlocking { app.art.load(k, priority = com.ipodemu.library.Priority.BACKGROUND) } }
+            val app = App.of(ctx)
+            CarReady.covers(app) { k -> kotlinx.coroutines.runBlocking { app.art.load(k, priority = com.ipodemu.library.Priority.BACKGROUND) } }
         } catch (_: Exception) { }
     }
     val djSurface: DjSurface get() = if (carControllers > 0) DjSurface.AUTO else DjSurface.PHONE

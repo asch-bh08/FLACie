@@ -655,8 +655,8 @@ else
     {
         if (linkWords is null || linkSong is not { } ls || Lib.Find(ls.Title, ls.Artist) is not null) return songs;
         var key = SearchLayout.CopyKey(ls.Title, ls.Artist);
-        var same = songs.FirstOrDefault(w => SearchLayout.CopyKey(w.Title, w.Artist) == key) ?? ls;
-        return [same, .. songs.Where(w => !ReferenceEquals(w, same) && SearchLayout.CopyKey(w.Title, w.Artist) != key)];
+        var same = songs.FirstOrDefault(w => SearchLayout.CopyKey(w.Title, w.Artist) == key) is { } theirs ? theirs with { ArtUrl = theirs.ArtUrl ?? ls.ArtUrl } : ls;   // a copy without a cover keeps the link's
+        return [same, .. songs.Where(w => SearchLayout.CopyKey(w.Title, w.Artist) != key)];
     }
 
     /// <summary>[found] with the songs being fetched right now that the search names first: they are there at once, and play as they arrive.</summary>

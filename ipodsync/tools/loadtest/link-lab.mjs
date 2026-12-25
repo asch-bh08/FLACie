@@ -8,14 +8,18 @@ export const LINK_SONGS = [
   { service: 'YouTube', link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Slow Comet', artist: 'Nova Lane', art: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' },
   { service: 'SoundCloud', link: 'https://soundcloud.com/nova-lane/copper-rain', title: 'Copper Rain', artist: 'Nova Lane', art: 'https://i1.sndcdn.com/artworks-x-t500x500.jpg' },
 ];
-/** [art]: one picture for all of them, for a phone that really fetches it. */
-export function linkServices({ art } = {}) {
+/** [art]: one picture for all of them, for a phone that really fetches it. [mood] can be changed while it runs: slowCatalogue and slowLink in ms, down (no
+ *  service answers), name (Spotify's song is called this). */
+export function linkServices({ art, mood = {} } = {}) {
   const [spotify, apple, youtube, soundcloud] = LINK_SONGS.map((s) => ({ ...s, art: art ?? s.art }));
-  return http.createServer((req, res) => {
+  return http.createServer(async (req, res) => {
     const p = new URL(req.url, 'http://x').pathname, json = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const link = /^\/(open\.spotify\.com|www\.youtube\.com|soundcloud\.com|itunes\.apple\.com\/lookup)/.test(p), wait = link ? mood.slowLink : mood.slowCatalogue;
+    if (wait) await new Promise((ok) => setTimeout(ok, wait));
+    if (link && mood.down) { res.writeHead(503); return res.end(); }
     if (p.startsWith('/open.spotify.com/embed/track/')) {
       res.writeHead(200, { 'content-type': 'text/html' });
-      return res.end(`<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { data: { entity: { type: 'track', name: spotify.title, duration: 180000, artists: [{ name: spotify.artist }],
+      return res.end(`<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { data: { entity: { type: 'track', name: mood.name ?? spotify.title, duration: 180000, artists: [{ name: spotify.artist }],
         coverArt: { sources: [{ url: spotify.art, height: 640 }] } } } } } } })}</script></html>`);
     }
     if (p === '/itunes.apple.com/lookup') return json({ results: [{ wrapperType: 'track', trackName: apple.title, artistName: apple.artist, trackTimeMillis: 200000, artworkUrl100: apple.art.replace('600x600', '100x100') }] });

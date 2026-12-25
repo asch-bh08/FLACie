@@ -116,9 +116,9 @@ object MiniFit {
         val base = if (short) 58f else 66f
         var titleSp = 20f
         var tag = true
-        fun text() = titleSp * 1.05f * fs + fitLine(12.5f, fs) + (if (tag) fitLine(11f, fs) else 0f)
+        fun text() = titleSp * 1.05f * fs + fitLine(KitTokens.TYPE_META, fs) + (if (tag) fitLine(11f, fs) else 0f)
         if (text() > base - 8f) tag = false
-        if (text() > base - 8f) titleSp = 17f
+        if (text() > base - 7f) titleSp = KitTokens.TYPE_ITEM   // (7, not the tag line's 8: the half sp the second line grew by does not shrink the title sooner)
         val height = max(base, min(text() + 10f, base + GROW))
         // the row: outer and inner padding, the ✕ at the left, the cover, the column's padding, then previous, play (52) and next: the playback
         // controls always stay (owner, 7 Dec: "…"); Devices, the mic and the DJ give way first

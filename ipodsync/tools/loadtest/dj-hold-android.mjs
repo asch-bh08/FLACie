@@ -1,5 +1,5 @@
 // Search held in the phone's tabs asks the DJ (4d1, 23 Dec; Modern.kt, DjHelperUi.kt): the question box opens, the page stays, a short press still goes to
-// Search, and it works while the DJ's own button is off. At the usual size and on a small phone with big text. Prints PASS/FAIL lines and a total.
+// Search, and no button of the DJ's own stands on a page (4k8, 25 Dec); Settings asks it too. At the usual size and on a small phone with big text. Prints PASS/FAIL lines and a total.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,16 +65,16 @@ sh('wm size 2208x1840'); sh('wm density 420'); await sleep(5000);
   check('wide: Search in the rail held opens the box beside it', !!b && s.cx < 260 && b.cx - b.w / 2 > s.cx && b.cx - b.w / 2 < 480 && Math.abs(b.cy - s.cy) < 260, b ? `Search ${s.cx},${s.cy} box ${b.cx},${b.cy} ${b.w}x${b.h}` : 'no box');
   await clear('wide', 'hold-wide'); await keysAway(); check('wide: closed again', await close());
 }
-// the button off by its own menu: the hold still asks, and nothing stays on the page afterwards
+// no button of its own on any page, and nothing stays on one afterwards (4k8)
 for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); await sleep(4000);
 {
-  let n = await dumpSure(); const b = n.find(button);
-  if (b) { sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 1000`); n = await waitUi((v) => v.some(is(/^Turn it off$/)), 8000, 700); const off = n?.find(is(/^Turn it off$/)); if (off) tapNode(off); await sleep(1500); }
-  n = await dumpSure(); check('the button is off', !!b && !n.some(button));
-  const s = tab(n, 'Search'); n = s && await hold(s); shot(S('hold-off')); check('off: Search held still asks', !!n);
+  let n; const on = [];
+  for (const t of ['Home', 'Library', 'Devices', 'Settings']) { tapNav(t); await sleep(2500); n = await dumpSure(); if (n.some(button) || n.some(is(/^Close the DJ helper/))) on.push(t); }
+  check('no DJ button on any page', !on.length, on.join());
+  const s = tab(n, 'Search'); n = s && await hold(s); shot(S('hold-settings')); check('Search held on Settings asks', !!n);
   // Back closes the box and stays on the page
   await keysAway(); key('KEYCODE_BACK'); n = await waitUi((v) => !v.some(box), 6000, 700); check('Back closes the box, the page stays', !!n && !!tab(n, 'Search') && !n.some(search));
-  n = await dumpSure(); check('off: closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));
+  n = await dumpSure(); check('closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));
   if (s) tapNode(s); n = await waitUi((v) => v.some(search), 9000, 700); check('a short press goes to Search', !!n && !n.some(box), (n ?? await dumpSure()).map(label).filter(Boolean).slice(0, 8).join(' | '));
 }
 done();

@@ -94,16 +94,16 @@ async function main() {
 
   // Home: the strip is there before anything was played, and opens Radio
   ui = await waitUi((n) => !!strip(n), 40000, 1200); check('Home has the radio at its top', !!strip(ui), label(strip(ui) ?? {})); pic('1-home');
-  if (strip(ui)) tapNode(strip(ui)); ui = await waitUi((n) => has(n, 'Turn the dial'), 30000, 1200);
+  if (strip(ui)) tapNode(strip(ui)); ui = await waitUi((n) => has(n, 'turn the dial'), 30000, 1200);
   check('the strip opens Radio with its dial', !!ui); pic('2-radio');
   for (const k of ['DAB radio', 'Live stations', 'Mixes']) check(`a kind: ${k}`, has(ui, k));
   // the dial: a swipe to the left goes on to a later station, which plays
   const dialY = () => { const n = dump() ?? []; const s = n.find((x) => /^Stations: swipe/.test(label(x))) ?? stops(n)[0]; return s?.cy ?? 900; };
   let y = dialY(); await sleep(1500);
-  drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR') && !has(n, 'Turn the dial'), 20000, 700);
+  drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR') && !has(n, 'turn the dial'), 20000, 700);
   check('a swipe along the dial starts the station it stops on', !!ui); await sleep(2500); pic('3-tuned'); const first = hear();
   check('and it is heard', first.playing, JSON.stringify(first));
-  const nowName = () => { const n = dump() ?? [], air = n.find((x) => label(x) === 'ON AIR' && x.cy > y); return label(n.filter((x) => air && x.cy > air.cy && x.cy < air.cy + 120 && x.cx < 700)[0] ?? {}); };
+  const nowName = () => { const n = dump() ?? [], air = n.find((x) => label(x) === 'ON AIR' && x.cy > y); return label(n.filter((x) => air && x.cy > air.cy && x.cy < air.cy + 220 && x.cx < 700)[0] ?? {}); };
   const a = nowName(); drag(700, y, 380, y); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
   ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
   // the other kinds

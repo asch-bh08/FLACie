@@ -57,20 +57,7 @@ let u = await look(), m = big(u); pic('home'); check('the big cover is there', !
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
 // (24 Dec: a phone says no greeting until its place is chosen, 4j5)
 check('nothing stands over the tabs', !u.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
-// 4j1: wherever Home is scrolled to, the DJ button lies on no Play button (at rest too: it lay on the one beside Mixes for you)
-async function djClear(when) {
-  const on = []; let met = 0;
-  for (let i = 0; i < 14; i++) {
-    const v = await look(), dj = v.find((x) => /\bDJ\b/.test(label(x)) && x.clickable && x.w < 200), plays = v.filter((x) => /^(Play|Pause) /.test(label(x)) && x.clickable && x.w < 200 && x.cy > 300 && x.cy < 2100);
-    if (dj) for (const p of plays) { if (Math.abs(p.cy - dj.cy) < 130 && p.x2 > 850) met++; if (gap(p, dj) < 0) on.push(`${label(p)} at ${p.cy}`); }
-    if (i === 0 && !dj) on.push('no DJ button found');
-    drag(300, 1500, 300, 1420); await sleep(500);
-  }
-  check(`the DJ button lies on no Play button, ${when}`, !on.length, on.join('; ') || `${met} came past it`);
-  // (a swipe that a slow emulator turned into a tap picked the cover under it, 25 Dec: a drag always moves)
-  for (let i = 0; i < 3; i++) drag(300, 900, 300, 1700); await sleep(1500);
-}
-await djClear('nothing playing');
+check('no DJ button floats over Home (4k8)', !u.some((x) => /^Ask the DJ how$/.test(label(x))));
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);
 { const l = by(u, 'Its songs'), s = by(u, 'Shuffle'); check('the list at the left, Shuffle at the right, one line', !!l && !!s && l.cx < m.cx && s.cx > m.cx && Math.abs(l.cy - s.cy) < 8); }
@@ -102,7 +89,6 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
   sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);
   const v = await look(), b = big(v), W = Number(size.split('x')[0]), d = dens / 160; pic(name); const l = by(v, 'Its songs'), s = by(v, 'Shuffle');
   check(`${name}: whole, nothing touching`, !!b && !!l && !!s && [l, s, ...ring(v, b)].every((x) => gap(b, x) >= 7 * d && x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= W), b ? `${[l, s, ...ring(v, b)].map((x) => x ? Math.round(gap(b, x) / d) : '?').join(', ')} dp` : 'no big cover');
-  { const dj = by(v, 'Ask the DJ how'), on = dj && [l, s].filter((x) => x && Math.abs(x.cx - dj.cx) < (x.w + dj.w) / 2 && Math.abs(x.cy - dj.cy) < (x.h + dj.h) / 2); check(`${name}: the DJ button lies on neither the list nor Shuffle`, !dj || !on.length, dj ? `DJ at ${dj.cx},${dj.cy}, Shuffle at ${s?.cx},${s?.cy}` : 'no DJ button'); }
   // 4e8: an unfolded phone or a tablet, as the web: the buttons in one row under the half circle, Play too, and the name with more songs beside it
   if (name === 'unfolded') { const w = ['Shuffle', 'Play', 'Pause', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);
     check('unfolded: a row of buttons under the half circle', w.length >= 4 && Math.max(...w.map((x) => x.cy + x.h / 2)) - Math.min(...w.map((x) => x.cy + x.h / 2)) < 60 && w.some((x) => /^(Play|Pause)$/.test(label(x))), w.map((x) => `${label(x)} ${Math.round(x.cx)},${Math.round(x.cy)}`).join(' | '));

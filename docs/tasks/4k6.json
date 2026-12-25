@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "The button says what it does and how many songs it plays; hidden when Play does the same",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "The line under the title says how many are in the library",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "New before and after",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

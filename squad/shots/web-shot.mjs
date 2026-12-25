@@ -151,7 +151,8 @@ await cli(async () => {
         await p.locator('.djh-tip').waitFor({ state: 'detached', timeout: 15000 }).catch(() => { });
         // (on a busy PC the welcome came after the two seconds it was waited for above, 24 Dec: put away here as well)
         { const w = p.locator('section.welcome').getByRole('button', { name: 'Got it' }); if (await w.isVisible().catch(() => false)) { await w.click(); await p.locator('section.welcome').waitFor({ state: 'detached', timeout: 8000 }).catch(() => { }); await p.waitForTimeout(800); } }
-        for (const s of ['.admin-guide', 'section.welcome', '.djh-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
+        { const t = p.locator('#ls-tip').getByRole('button', { name: 'OK' }); if (await t.isVisible().catch(() => false)) { await t.click(); await p.waitForTimeout(500); } }   // Now Playing's own tip (25 Dec, 4g9)
+        for (const s of ['.admin-guide', 'section.welcome', '.djh-tip', '#ls-tip']) if (await p.locator(s).first().isVisible().catch(() => false)) throw new Refused(`${s} is still on the page: no picture with a prompt in it`);
       }
       if (arg('css')) { await p.addStyleTag({ content: arg('css') }); await p.waitForTimeout(500); }
       if (arg('rects')) for (const c of arg('rects').split(';;')) console.log(`rect ${c.trim()}: ${JSON.stringify(await p.locator(c.trim()).first().boundingBox({ timeout: 3000 }).catch(() => null))}`);

@@ -155,7 +155,7 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 119. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 120. Install through SideStore (decision)  [3r0, 21 Dec ~20:51]
 
-## 11. Hub and the three accounts (14)
+## 11. Hub and the three accounts (13)
 
 121. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
 122. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
@@ -168,22 +168,21 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 129. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
 130. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
 131. One public address, no port; strong login (Jellyfin + second step)  [3v7, 21 Dec ~21:26]
-132. Reach the squad app through the Funnel?  [3v6, 21 Dec ~21:25]
-133. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
-134. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
+132. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
+133. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
 ## 12. Behind the scenes: checks, tools, private notes (8)
 
-135. Security checklist: apply what fits (started)  [3a6, web]
-136. Close items only after real checks; find phone gaps  [3p4, 21 Dec ~19:15]
-137. Audit of the 18 Dec list against live web and beta  [3i7, 20 Dec ~19:18]
-138. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-139. Re-check every queue item ever against the real code (started)  [1y1, 17 Dec ~14:11]
-140. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-141. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
-142. Your words out of the public history (done here, GitHub still has to clear old copies)  [3y6, 22 Dec ~09:22]
+134. Security checklist: apply what fits (started)  [3a6, web]
+135. Close items only after real checks; find phone gaps  [3p4, 21 Dec ~19:15]
+136. Audit of the 18 Dec list against live web and beta  [3i7, 20 Dec ~19:18]
+137. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+138. Re-check every queue item ever against the real code (started)  [1y1, 17 Dec ~14:11]
+139. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+140. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+141. Your words out of the public history (done here, GitHub still has to clear old copies)  [3y6, 22 Dec ~09:22]
 
 ## 13. Waits for you, or guides the work (2)
 
-143. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-144. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+142. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+143. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

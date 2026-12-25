@@ -1,0 +1,98 @@
+// What a tap on the website feels like from a phone away from home (4l1, 25 Dec): from the finger to the first new thing on the screen, to the whole page, to sound.
+//   node tap-speed.mjs --dir <publish dir> [--before <publish dir>] [--latency 80] [--mbit 10] [--rounds 3] [--items 13000] [--only "Albums"] [--out file.json]
+// The line is slowed by a small relay between the browser and the server, not by the browser: the browser's own throttle leaves the live connection (a
+// WebSocket), which carries every tap, at full speed. Local mock server only. Windows and Linux. About a minute for one build.
+//   new    the page's words are other words than before the tap      whole  nothing in it changed any more and its covers in sight are in
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireMock } from '../loadtest/require-mock.mjs';
+const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('dir')]].filter(([, d]) => d)), LATENCY = +arg('latency', 80), MBIT = +arg('mbit', 10), ROUNDS = +arg('rounds', 3), ITEMS = +arg('items', 13000), ONLY = arg('only', ''), OUT = arg('out', '');
+const { chromium } = createRequire(path.resolve(arg('smoke', path.join(here, '../../tests/web-smoke')), 'package.json'))('@playwright/test');
+const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean);
+const up = async (u) => { for (let i = 0; i < 400; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(100); } throw new Error('not up ' + u); };
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2; };
+const got = {}, put = (w, k, v) => { if (Number.isFinite(v)) ((got[k] ??= {})[w] ??= []).push(v); };
+
+/** A line of LATENCY there and back and MBIT down, a quarter of that up, shared by everything that goes over it. */
+function relay(from, to) {
+  const lane = (mbit) => { let free = 0; return (out, b) => { const now = performance.now(); free = Math.max(free, now) + b.length * 8 / (mbit * 1000); setTimeout(() => { if (!out.destroyed) out.write(b); }, free - now + LATENCY / 2); }; };
+  const down = lane(MBIT), upw = lane(MBIT / 4);
+  const s = net.createServer((c) => {
+    c.setNoDelay(true); const o = net.connect(to, '127.0.0.1'); o.setNoDelay(true);
+    c.on('data', (b) => upw(o, b)); o.on('data', (b) => down(c, b));
+    const end = (x) => () => setTimeout(() => x.end(), LATENCY / 2 + 50); c.on('end', end(o)); o.on('end', end(c)); c.on('error', () => o.destroy()); o.on('error', () => c.destroy());
+  });
+  return new Promise((ok) => s.listen(from, '127.0.0.1', ok));
+}
+
+// in the page: what happened when, counted from the finger
+const watch = () => {
+  const A = window.Audio; window.Audio = function (...a) { const el = new A(...a); (window.__audios ||= []).push(el); return el; }; window.Audio.prototype = A.prototype;
+  const words = () => { const m = document.querySelector('.np.ls') ?? document.querySelector('main'); return m ? m.textContent.replace(/\s+/g, ' ').slice(0, 1500) : ''; };
+  const covers = () => [...document.images].every((i) => { if (i.complete) return true; const r = i.getBoundingClientRect(); return !(r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth); });
+  const sound = () => (window.__audios || []).find((a) => !a.paused && a.currentTime > 0 && a.readyState > 2);
+  window.__arm = () => {
+    const was = words(), src = sound()?.src; let t0 = 0, last = 0; const r = window.__r = {};
+    const ob = new MutationObserver((l) => { if (l.some((m) => m.target.nodeType !== 1 || !m.target.closest('.player, .ls-seek, .topbar'))) last = performance.now(); }); const main = document.querySelector('.app') ?? document.body;
+    const start = (e) => { if (t0) return; t0 = e.timeStamp || performance.now(); last = t0; ob.observe(main, { childList: true, subtree: true, characterData: true }); requestAnimationFrame(look); };
+    const look = () => { const now = performance.now();
+      if (r.fresh === undefined && words() !== was) r.fresh = now - t0;
+      const s = sound(); if (r.sound === undefined && s && s.src !== src) r.sound = now - t0;
+      if (!covers()) last = now;
+      if (r.fresh !== undefined && now - last > 700) { r.whole = Math.max(last - t0, r.fresh); r.done = true; }
+      if (now - t0 < 9000 && !(r.done && (r.sound !== undefined || now - t0 > 2500))) requestAnimationFrame(look); else { r.over = true; ob.disconnect(); }
+    };
+    for (const k of ['pointerup', 'keydown']) addEventListener(k, start, { capture: true, once: true }); window.__start = () => start({ timeStamp: performance.now() });
+  };
+};
+
+async function build(which, i) {
+  const MP = 8420 + i * 10, WP = MP + 1, LP = MP + 2, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-tap-')); dirs.push(data); const MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${LP}`;
+  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
+  kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${WP}`, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+    FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
+  await up(`http://127.0.0.1:${WP}/healthz`); await relay(LP, WP);
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await ctx.addInitScript(watch);
+  const page = await ctx.newPage();
+  await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.goto(web + '/songs'); await sleep(6000);
+  const go = async (p) => { await page.goto(web + p); await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 15000 }); for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 1000 }).catch(() => { }); } await sleep(700); };
+  const step = async (name, tap, { sound = false } = {}) => {
+    if (ONLY && !name.includes(ONLY)) return tap();
+    await page.evaluate(() => window.__arm()); await tap(); await page.waitForFunction(() => window.__r.over || window.__r.done && (window.__r.sound !== undefined || !window.__needs), null, { timeout: 12000, polling: 50 }).catch(() => { });
+    if (sound) await page.waitForFunction(() => window.__r.sound !== undefined, null, { timeout: 5000, polling: 50 }).catch(() => { });
+    const r = await page.evaluate(() => window.__r); if (sound) put(which, `${name}: sound`, r.sound); else { put(which, `${name}: new`, r.fresh); put(which, `${name}: whole`, r.whole); } await sleep(250);
+  };
+  const tab = (h) => () => page.locator(`.rail-main a[href="${h}"]`).tap();
+  return { round: async () => {
+    await go('/');
+    await step('Library tab', tab('/library'));
+    await step('Songs from Library', () => page.locator('main a[href="/songs"]').first().tap());
+    await step('Back to Library', () => page.evaluate(() => { window.__start(); history.back(); }));
+    await step('Albums from Library', () => page.locator('main a[href="/albums"]').first().tap());
+    await step('An album', () => page.locator('main a[href^="/album/"]').nth(2).tap());
+    await step('Back to Albums', () => page.evaluate(() => { window.__start(); history.back(); }));
+    await step('Search tab', tab('/search'));
+    const box = page.locator('.topbar input, main input[type="search"], main input[type="text"]').filter({ visible: true }).first(); await box.tap(); await sleep(400);
+    await step('A letter in Search', () => page.keyboard.type('s')); await step('More letters', () => page.keyboard.type('ong 12', { delay: 60 }));
+    await step('Home tab', tab('/'));
+    await go('/songs');
+    await step('A song', () => page.locator('.track button.track-main').nth(3).tap(), { sound: true });
+    await step('Next song', () => page.getByRole('button', { name: /^Next/ }).filter({ visible: true }).first().tap(), { sound: true });
+    await step('Now Playing opens', () => page.getByRole('button', { name: 'Open Now Playing' }).tap());
+  }, close: () => browser.close() };
+}
+const names = Object.keys(DIRS), b = Object.fromEntries(await Promise.all(names.map(async (w, i) => [w, await build(w, i)])));
+for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? [...names].reverse() : names) try { await b[w].round(); } catch (e) { console.log(`  ${w} round ${i + 1}: ${String(e.message).split('\n')[0]}`); }
+const c = (a) => a ? `${Math.round(median(a))} (${Math.round(Math.min(...a))} to ${Math.round(Math.max(...a))})` : '-';
+console.log(`${LATENCY} ms there and back, ${MBIT} Mbit, ${ROUNDS} rounds, ms: middle (lowest to highest)`); for (const [k, v] of Object.entries(got)) console.log(`| ${k} |${names.map((w) => ` ${c(v[w])} |`).join('')}`);
+if (OUT) fs.writeFileSync(OUT, JSON.stringify(got));
+for (const w of names) await b[w].close(); clean(); await sleep(400); for (const d of dirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch { } process.exit(0);

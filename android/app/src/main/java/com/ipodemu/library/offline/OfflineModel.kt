@@ -265,6 +265,12 @@ object OfflineMath {
         else -> null
     }
 
+    /**
+     * Whether a copy [recheck] turned down can still be played while there is no signal: a song that stops early is better than silence in a dead zone. So its file
+     * stays until its successor has come down whole (1h7, 25 Dec: it was deleted at once, and with the server gone the song was lost). An error page or a scrap is no song.
+     */
+    fun playsMeanwhile(length: Long, head: ByteArray): Boolean = length >= 200_000L && head.isNotEmpty() && head[0] != '<'.code.toByte() && head[0] != '{'.code.toByte()
+
     fun orphans(files: List<String>, index: OfflineIndex): List<String> {
         val owned = HashSet<String>()
         for (e in index.entries) { owned += stem(fileName(e.key, "x")) }

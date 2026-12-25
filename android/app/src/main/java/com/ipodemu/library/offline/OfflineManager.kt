@@ -134,6 +134,14 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         return fileFor(e).takeIf { it.exists() && it.length() > 0 }
     }
 
+    /** The song's older copy, turned down by the check ([recheckAll]) and kept until the new one is here: for no signal only, as it stops early. Null when there is none. */
+    fun olderCopy(t: Track): File? {
+        val e = synchronized(lock) { index[OfflineMath.keyOf(t.path)] } ?: return null
+        if (e.state == OfflineState.DONE || e.ext.isEmpty()) return null
+        return fileFor(e).takeIf { OfflineMath.playsMeanwhile(it.length(), headOf(it)) }
+    }
+    private fun headOf(f: File): ByteArray = try { f.inputStream().use { i -> ByteArray(16).let { b -> val n = i.read(b); if (n > 0) b.copyOf(n) else ByteArray(0) } } } catch (_: Exception) { ByteArray(0) }
+
     /**
      * The state of a song's download, or null when it is not in the list. Reads the list only (no disk, and it does not subscribe to [rev]): the downloaded mark of a row
      * asks this inside a derived state that watches [rev] itself, so a row redraws only when its own mark changes, not on every progress tick.
@@ -250,14 +258,15 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         for (e in done) {
             val f = fileFor(e)
             val why = try {
-                val head = if (f.exists()) f.inputStream().use { i -> ByteArray(16).let { b -> val n = i.read(b); if (n > 0) b.copyOf(n) else ByteArray(0) } } else ByteArray(0)
+                val head = headOf(f)
                 val whole = !f.exists() || e.kbps <= 0 || OfflineQuality.whole(tailOf(f), e.durationMs)
                 OfflineMath.recheck(f.exists(), f.length(), e.total, head, whole)
             } catch (x: Exception) { "could not read it (${x.message})" }
             if (why != null) {
                 bad++
                 Log.i("FLACie", "offline check: ${e.title}: $why, fetching it again")
-                f.delete()
+                // what still plays stays until the new copy has taken its place ([finish]); see [olderCopy]
+                if (!OfflineMath.playsMeanwhile(f.length(), headOf(f))) f.delete()
                 synchronized(lock) { e.state = OfflineState.QUEUED; e.bytes = 0; e.error = null }
             }
         }
@@ -358,7 +367,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
                     changed()
                     // the server lost the song (Jellyfin gave the file a new id): the library's copy of it is downloaded instead, once (owner, 2 Nov: Moves Like Jagger)
                     lost?.let { l -> relocate?.invoke(l)?.takeIf { OfflineMath.refetchAs(l.error, l.path, it.path) }?.let { t ->
-                        com.ipodemu.playback.Diag.add("download", "\"${l.title}\" lost on the server: fetching its new copy"); moveTo(l.key, t.path); remove(l.path); enqueue(listOf(t), l.reason) } }
+                        com.ipodemu.playback.Diag.add("download", "\"${l.title}\" lost on the server: fetching its new copy"); moveTo(l.key, t.path); val older = olderCopy(l.toTrack()); if (older != null) handOver(older, l, t); remove(l.path); enqueue(listOf(t), l.reason); if (older != null) synchronized(lock) { index[OfflineMath.keyOf(t.path)]?.let { if (it.ext.isEmpty()) it.ext = l.ext }; save() } } }
                     delay(if (tries >= 3) 500L else 4_000L * tries)
                 }
             }
@@ -370,6 +379,12 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
             try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTE_ID) } catch (_: Exception) {}
             changed()
         }
+    }
+
+    /** The copy of [l] that still plays goes to the name [t] has here: the song has a new number on the server, and the copy stands until that one is down (1h7). */
+    private fun handOver(older: File, l: OfflineEntry, t: Track) {
+        val to = File(dir, OfflineMath.fileName(OfflineMath.keyOf(t.path), l.ext))
+        if (!to.exists()) older.renameTo(to)
     }
 
     private val failures = HashMap<String, Int>()
@@ -422,7 +437,6 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
     }
 
     private fun stream(e: OfflineEntry, conn: HttpURLConnection, part: File, append: Boolean, startAt: Long, total: Long) {
-        if (e.ext.isEmpty()) e.ext = OfflineMath.extensionFor(conn.contentType, conn.getHeaderField("Content-Disposition"))
         synchronized(lock) { e.total = total; e.bytes = startAt }
         var written = startAt; var lastTick = 0L
         conn.inputStream.use { input ->
@@ -448,15 +462,19 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
     private fun tailOf(f: File): ByteArray = java.io.RandomAccessFile(f, "r").use { r -> val n = minOf(r.length(), 70_000L).toInt(); ByteArray(n).also { r.seek(r.length() - n); r.readFully(it) } }
 
     private fun finish(e: OfflineEntry, part: File, bytes: Long, conn: HttpURLConnection) {
-        if (e.ext.isEmpty()) e.ext = OfflineMath.extensionFor(conn.contentType, conn.getHeaderField("Content-Disposition"))
+        val older = if (e.ext.isEmpty()) null else fileFor(e)
         val expected = if (e.total > 0) e.total else bytes
         if (part.length() != expected) throw IOException("incomplete (${part.length()} of $expected bytes)")
         if (e.kbps > 0 && !OfflineQuality.whole(tailOf(part), e.durationMs)) { part.delete(); throw IOException("incomplete (the copy stopped early)") }
+        // named by what the server sent this time: an older copy under this song's name may be of another kind (a FLAC fetched again as Opus)
+        val ext = OfflineMath.extensionFor(conn.contentType, conn.getHeaderField("Content-Disposition"))
+        if (e.ext.isEmpty() || ext != "bin") e.ext = ext
         val dest = fileFor(e)
         if (!part.renameTo(dest)) { dest.delete(); if (!part.renameTo(dest)) throw IOException("could not save the file") }
         synchronized(lock) {
             if (index[e.key] == null) { dest.delete(); return }   // removed while it downloaded
             e.state = OfflineState.DONE; e.bytes = dest.length(); e.total = dest.length(); e.error = null
+            if (older != null && older != dest) older.delete()   // the copy that stood in for it
             // a bigger copy has taken over (3j7): the older one's file goes now, not before
             index.upgraded(e)?.let { old -> fileFor(old).delete(); partFor(old).delete() }
             save()

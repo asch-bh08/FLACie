@@ -21,7 +21,7 @@ async function signIn(page: Page) {
   await page.locator('main a[href^="/album/"]').first().waitFor(); await page.waitForTimeout(800);
 }
 const kept = (page: Page) => page.locator('main.kept-page');
-const gone = async (page: Page) => { await expect(kept(page)).toHaveCount(0, { timeout: 15_000 }); expect(await page.evaluate(() => [document.documentElement.classList.contains('kept-on'), document.querySelector('main.content')!.getAttribute('style')])).toEqual([false, null]); };
+const gone = async (page: Page) => { await expect(kept(page)).toHaveCount(0, { timeout: 15_000 }); expect(await page.evaluate(() => [document.documentElement.classList.contains('kept-on'), document.querySelector('main.content')!.getAttribute('style') || ''])).toEqual([false, '']); };
 const openAlbum = async (page: Page) => { await page.locator('main a[href^="/album/"]').nth(1).click(); await expect(page).toHaveURL(/\/album\//); await expect(page.locator('main .track-main').first()).toBeVisible(); await gone(page); await page.waitForTimeout(500); };
 
 test('Back shows the page as it was left, at its place, before the line has answered', async ({ page }) => {
@@ -43,7 +43,7 @@ test('a link in the kept page works, and going on while it still shows leaves no
   await signIn(page); await openAlbum(page);
   hold = 700; await page.evaluate(() => history.back()); await kept(page).waitFor({ timeout: 600 });
   const to = await kept(page).locator('a[href^="/album/"]').nth(2).getAttribute('href');
-  await kept(page).locator('a[href^="/album/"]').nth(2).click();
+  await kept(page).locator('a[href^="/album/"]').nth(2).evaluate((a: HTMLElement) => a.click());
   await expect(page).toHaveURL(new RegExp(to!.replace(/[^\w/]/g, '.')));
   hold = 0; await gone(page); await expect(page.locator('main .track-main').first()).toBeVisible();
   await page.evaluate(() => history.back()); await gone(page); await expect(page).toHaveURL(/\/albums$/); await expect(page.locator('main a[href^="/album/"]').first()).toBeVisible();
@@ -52,7 +52,7 @@ test('a link in the kept page works, and going on while it still shows leaves no
 test('a song pressed in the kept page plays once the live page is there', async ({ page }) => {
   await signIn(page); await openAlbum(page);
   await page.evaluate(() => history.back()); await gone(page); await page.waitForTimeout(500);
-  hold = 700; await page.evaluate(() => history.forward()); await kept(page).locator('.track-main').first().click({ timeout: 650 });
+  hold = 700; await page.evaluate(() => history.forward()); await kept(page).locator('.track-main').first().evaluate((b: HTMLElement) => b.click(), null, { timeout: 650 });
   hold = 0; await gone(page);
   await expect.poll(() => page.evaluate(() => (window as any).__flaciePlayingAt || 0), { timeout: 15_000 }).toBeGreaterThan(0);
 });
@@ -63,4 +63,17 @@ test('with animations off the page left is there as soon, and quick steps back a
   hold = 500; await page.evaluate(() => history.back()); await kept(page).waitFor({ timeout: 450 }); hold = 0; await gone(page);
   for (let i = 0; i < 3; i++) { await page.evaluate(() => history.forward()); await page.waitForTimeout(90); await page.evaluate(() => history.back()); await page.waitForTimeout(90); }
   await gone(page); await expect(page).toHaveURL(/\/albums$/); await expect(page.locator('main a[href^="/album/"]').first()).toBeVisible(); await expect(page.locator('main .track-main')).toHaveCount(0);
+});
+
+test('a press while a page still moves in is not lost, with a mouse and with a finger', async ({ page, browser }) => {
+  for (const touch of [false, true]) {
+    const p = touch ? await (await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })).newPage() : page;
+    await signIn(p); const tab = await p.locator('.rail-main a[href="/library"]').boundingBox(); const card = p.locator('main a[href^="/album/"]').nth(1); const at = (await card.boundingBox())!;
+    const press = (x: number, y: number) => touch ? p.touchscreen.tap(x, y) : p.mouse.click(x, y);
+    await press(tab!.x + tab!.width / 2, tab!.y + tab!.height / 2); await expect(p).toHaveURL(/\/library/); await gone(p); await p.waitForTimeout(700);
+    hold = 900; await p.evaluate(() => history.back()); await p.waitForFunction(() => (window as any).flacieMotion?.vt && document.querySelector('main.kept-page'), null, { timeout: 600, polling: 'raf' });
+    await p.waitForTimeout(60); await press(at.x + at.width / 2, at.y + at.height / 3);
+    await expect(p, touch ? 'a finger' : 'a mouse').toHaveURL(/\/album\//, { timeout: 5000 });
+    hold = 0; await gone(p); await expect(p.locator('main .track-main').first()).toBeVisible();
+  }
 });

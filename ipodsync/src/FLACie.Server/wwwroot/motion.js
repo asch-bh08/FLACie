@@ -176,6 +176,14 @@
     const b = e.target.closest("button, [role=button], input"); if (!b || e.target.closest("a[href]")) return;
     e.stopPropagation(); shown.press = window.flacie?.pressOf?.(b) ?? null;
   }, true);
+  // a press while a page moves in counts (4l1): the browser lays its picture over the page for that third of a second, and the press landed on nothing. The
+  // move ends at once and what is under the finger gets it (a mouse's press began on the picture, so its click is passed on)
+  let cut = 0;
+  addEventListener("pointerdown", e => { cut = 0; if (M.vt && e.target === root) { cut = performance.now(); M.vt.skipTransition(); } }, { capture: true, passive: true });
+  addEventListener("click", e => {
+    if (!cut || e.target !== root || performance.now() - cut > 900) return; cut = 0;
+    const b = document.elementFromPoint(e.clientX, e.clientY)?.closest("a[href], button, [role=button], input, label"); if (b) { e.stopPropagation(); b.click(); b.matches("input") && b.focus(); }
+  }, true);
   // the tab pressed is lit at once
   const lit = () => { const to = document.querySelector(`.rail-main a[href="${CSS.escape(location.pathname)}"]`); if (!to || to.classList.contains("active")) return; for (const a of document.querySelectorAll(".rail-main a")) a.classList.toggle("active", a === to); };
 

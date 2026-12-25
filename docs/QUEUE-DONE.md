@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4b4** [DONE: by a3, in force: ACCOUNT-RULES.md and release.mjs with its test] (owner, 22 Dec ~22:04): So: Before a release: every failing test is looked into, then fixed or marked as a feature that needs a review
 - [x] **4b3** [DONE: by a3, in force: squad/hub/lib/flow.mjs, flow.test.mjs] (owner, 22 Dec ~22:04): So: Workflow: nothing stalls, fails or drags without the Hub saying so and acting on it; progress of each job is clear
 - [x] **4h3** [DONE: by a2, 1d0497953, live on the Hub] (owner, 24 Dec ~01:09): So: A Progress room in the Hub: measured numbers before and after per version (speed, memory, start, scrolling, tests), what improved and what got worse
 - [x] **4h2** [DONE: by a2, 1d0497953, live on the Hub] (owner, 24 Dec ~01:09): So: A room in the Hub with every task and how far it is in percent, the whole and per part, counted from its checklist

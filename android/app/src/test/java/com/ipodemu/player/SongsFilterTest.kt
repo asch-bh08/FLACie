@@ -19,4 +19,30 @@ class SongsFilterTest {
     @Test fun the_album_counts_too() = assertEquals(listOf("Firestarter"), SongsFilter.match(songs, "fat land").map { it.title })
 
     @Test fun a_word_nowhere_matches_nothing() = assertEquals(0, SongsFilter.match(songs, "prodigy blitz").size)
+
+    private val many = List(2000) { t("Song ${it % 90}", listOf("The Prodigy", "Moby", "Orbital", "Leftfield")[it % 4], "Album ${it % 37}") }
+
+    /** 4i2, 25 Dec: every letter typed made the text of all songs again. */
+    @Test fun typing_makes_each_songs_text_once_and_looks_through_less_each_time() {
+        val f = SongsFinder(); var before = many.size
+        for (q in listOf("m", "mo", "mob", "moby", "moby ", "moby 1", "moby 12")) {
+            assertEquals(q, SongsFilter.match(many, q), f.match(many, q))
+            assertEquals("every text once", many.size, f.made)
+            org.junit.Assert.assertTrue("$q looked through ${f.looked}", f.looked <= before)
+            before = f.match(many, q).size
+        }
+    }
+
+    /** Whatever is typed, taken away or pasted, and whichever list it is, it finds what the plain look finds. */
+    @Test fun it_always_finds_what_the_plain_look_finds() {
+        val f = SongsFinder(); val other = many.filter { it.artist != "Moby" }
+        for (q in listOf("orb", "or", "orbital 3", "3 orbital", "prodigy", "PRODIGY album", "alb pro", "", "x", "xy", "moby", "o", "b o"))
+            for (l in listOf(many, other, many)) assertEquals("$q in ${l.size}", SongsFilter.match(l, q), f.match(l, q))
+    }
+
+    @Test fun the_artist_order_is_the_same() {
+        val key = { s: String -> com.ipodemu.library.sortKey(s) }
+        val some = many + t("x", "", "The Album") + t("y", "a tribe", "An Album")
+        assertEquals(some.sortedWith(compareBy({ key(it.artist.ifEmpty { "~" }) }, { key(it.album) }, { it.discNo }, { it.trackNo })), songsByArtist(some))
+    }
 }

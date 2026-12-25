@@ -12,6 +12,31 @@ class OfflineSpeedTest {
     private fun song(i: Int, id: Int = i) = Track("http://jf/Audio/${"%032x".format(id)}/stream?static=true", "Song $i", "Artist ${i % 200}", "Album ${i % 400}", "Artist ${i % 200}", "", 1, 1,
         200_000, 2010, true, null, 0, 8_000_000, TrackSource.JELLYFIN)
 
+    /** 4i2, 25 Dec: the saved list was read into objects twice at every start, once to see that it is whole and once to take it in. */
+    @Test fun theSavedListIsReadIntoObjectsOnce() {
+        val dir = java.nio.file.Files.createTempDirectory("offline").toFile()
+        try {
+            val ix = OfflineIndex(); for (i in 0 until 50) ix.add(song(i), OfflineReason.FAVORITE, 0L)
+            java.io.File(dir, "offline.json").writeText(ix.encode())
+            val once = com.ipodemu.library.OneParse()
+            assertEquals(50, OfflineManager.readIndex(dir, once).size)
+            assertEquals(1, once.parses)
+            // a broken file is still no list, and one that is not there costs nothing
+            java.io.File(dir, "offline.json").writeText("{\"v\":1,\"e\":[")
+            assertEquals(0, OfflineManager.readIndex(dir).size)
+            java.io.File(dir, "offline.json").delete()
+            val none = com.ipodemu.library.OneParse()
+            assertEquals(0, OfflineManager.readIndex(dir, none).size); assertEquals(0, none.parses)
+        } finally { dir.deleteRecursively() }
+    }
+
+    /** What the check read is let go once the start is over: the file is kept for good, the objects of its whole text are not. */
+    @Test fun nothingOfTheReadStaysInMemory() {
+        val once = com.ipodemu.library.OneParse(); val text = "{\"v\":1}"
+        once.close(); once.whole(text); once.take(text)
+        assertEquals("not kept, so read again", 2, once.parses)
+    }
+
     @Test fun thousandsOfSongsAreLookedAtQuickly() {
         val ix = OfflineIndex()
         val t0 = System.nanoTime()

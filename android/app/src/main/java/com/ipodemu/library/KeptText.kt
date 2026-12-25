@@ -6,6 +6,22 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
+ * The check "is this whole text JSON?" and the reading of it are one parse, not two (4i2, 25 Dec: offline.json was read into objects twice at every start). [close] when
+ * the start is over: the owner keeps the file for good, and the objects of the last look would stay in memory with it.
+ */
+class OneParse {
+    private var last: Pair<String, org.json.JSONObject>? = null
+    private var open = true
+    /** How many texts were read into objects (for the test). */
+    var parses = 0; private set
+    @Synchronized fun whole(text: String): Boolean { val o = parse(text); if (open) last = text to o; return true }
+    /** The objects of [text]: those of the check when it was this very text. Throws when it is no JSON. */
+    @Synchronized fun take(text: String): org.json.JSONObject = (last?.takeIf { it.first === text }?.second ?: parse(text)).also { last = null }
+    @Synchronized fun close() { open = false; last = null }
+    private fun parse(text: String): org.json.JSONObject { parses++; return org.json.JSONObject(text) }
+}
+
+/**
  * A file the phone can't do without (likes, playlists, what is saved offline), as text (4k3, 24 Dec; the server's twin is KeptFile in SafeFile.cs). Written
  * whole or not at all, with a good copy beside it (.bak). Damaged: kept aside, and the copy is used. It can't be read just now: nothing is written over it
  * until it can, because what was started with nothing would be saved as "nothing". [whole] says whether a text is a complete one; it may throw.

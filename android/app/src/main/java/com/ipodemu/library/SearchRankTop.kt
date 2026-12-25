@@ -7,18 +7,18 @@ package com.ipodemu.library
  */
 object SearchRankTop {
     fun artist(artists: List<Group>, query: String, plays: Map<String, Int>): Group? {
-        val q = key(query)
+        val q = key(SearchRank.words(query))
         if (q.isEmpty()) return null
         fun played(g: Group) = g.tracks.sumOf { plays[it.matchKey] ?: 0 }
         val exact = SearchRank.words(query).joinToString(" ")
-        return artists.filter { key(it.name) == q }
-            .sortedWith(compareByDescending<Group> { played(it) }.thenByDescending { it.tracks.size }.thenByDescending { SearchRank.words(it.name).joinToString(" ") == exact })
+        return artists.filter { key(it.nameWords) == q }
+            .sortedWith(compareByDescending<Group> { played(it) }.thenByDescending { it.tracks.size }.thenByDescending { it.nameWords.joinToString(" ") == exact })
             .firstOrNull()
     }
 
     /** The name's words without a leading "the" ("" when that is all there is). */
-    private fun key(s: String): String {
-        val w = SearchRank.words(s).joinToString(" ")
+    private fun key(words: List<String>): String {
+        val w = words.joinToString(" ")
         return if (w.startsWith("the ")) w.substring(4) else if (w == "the") "" else w
     }
 }

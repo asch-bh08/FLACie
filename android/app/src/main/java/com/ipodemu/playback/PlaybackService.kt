@@ -106,19 +106,19 @@ class PlaybackService : MediaLibraryService() {
         ).also { it.onChange = { refreshLayout(force = true) } }
     }
 
-    /** Off the main thread. [needsLibrary]: the car started FLACie and its songs are still being read: that wait gets a thread of its own. */
-    private fun <T> async(needsLibrary: Boolean = false, block: () -> T): ListenableFuture<T> {
+    /** Off the main thread, once the library is there (the car may just have started FLACie), on the threads for the list [id] ([CarLists.lane]). */
+    private fun <T> async(id: String, block: () -> T): ListenableFuture<T> {
         val f = SettableFuture.create<T>()
-        (if (needsLibrary && !App.of(this).library.loaded) cars.waiting else cars.answers).execute { try { f.set(block()) } catch (e: Throwable) { f.setException(e) } }
+        cars.lane(id, App.of(this).library.loaded).execute { try { f.set(block()) } catch (e: Throwable) { f.setException(e) } }
         return f
     }
 
     private fun nodeItem(n: BrowseNode): MediaItem {
         // a folder drawn as a cover (album, playlist, artist, even one with no picture yet) is only opened, not played straight off: Android Auto draws a grid of covers only for folders that
         // can't be played, and showed albums and playlists as plain lists before. Its songs still play (and queue the rest) from inside it; voice still plays it whole
-        val md = MediaMetadata.Builder().setTitle(n.title).setIsBrowsable(n.browsable).setIsPlayable(n.playable && !(n.browsable && (n.grid || n.cover)))
+        val md = MediaMetadata.Builder().setTitle(CarText.cut(n.title)).setIsBrowsable(n.browsable).setIsPlayable(n.playable && !(n.browsable && (n.grid || n.cover)))
             .setMediaType(if (n.browsable) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
-        n.subtitle?.let { md.setSubtitle(it); if (!n.browsable) md.setArtist(it) }
+        n.subtitle?.let(CarText::cut)?.let { md.setSubtitle(it); if (!n.browsable) md.setArtist(it) }
         (CarArt.uri(n.artKey) ?: n.icon?.let { android.net.Uri.parse("android.resource://$packageName/drawable/$it") })?.let { md.setArtworkUri(it) }
         // what the car draws: this folder's contents as big covers or a list, the heading a row sits under, and a tick on a song kept on the phone
         val extras = Bundle()
@@ -199,17 +199,18 @@ class PlaybackService : MediaLibraryService() {
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             // the tabs themselves are always the same four: never behind anything
             if (parentId == BrowseTree.ROOT) Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(BrowseTree.page(BrowseTree.root(), page, pageSize).map(::nodeItem)), params))
-            else async(needsLibrary = true) {
+            else async(parentId) {
                 val app = App.of(this@PlaybackService); val t0 = android.os.SystemClock.elapsedRealtime()
                 // the car keeps its first answer (telling it to look again did not refresh an open playlist): wait for the library rather than answer "No items"
                 CoverWait.until({ app.library.loaded }, 20_000)
-                val all = cars.all(parentId) { BrowseTree.all(parentId, AppBrowseSource(app)) }
+                cars.opens(parentId)   // before it is made: a station list that came in meanwhile was told to nobody
+                val all = cars.tree(parentId, AppBrowseSource(app))
                 val nodes = BrowseTree.answer(parentId, all, page, pageSize)
                 cars.gave(parentId, all)
-                opened.add(parentId)
                 // the covers of this page are fetched in the background, so the next look finds them
                 // (a station's logo from the web comes through ArtProvider's own fetch, not the library's covers)
-                app.art.warmAround(nodes.mapNotNull { it.artKey?.takeIf { k -> !k.startsWith("http", ignoreCase = true) } }, emptyList())
+                // (to the phone's storage only, which is where the car reads them: a hundred of them opened in memory pushed out the covers on the phone's screen)
+                for (n in nodes) n.artKey?.takeIf { k -> !k.startsWith("http", ignoreCase = true) }?.let { app.art.prefetch(it) }
                 val answer = LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map(::nodeItem)), params)
                 // how long the driver waited, so a slow list can be found (the log on the phone gets the ones over a second)
                 val ms = android.os.SystemClock.elapsedRealtime() - t0
@@ -219,17 +220,28 @@ class PlaybackService : MediaLibraryService() {
             }
 
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
-            async {
-                val src = AppBrowseSource(App.of(this@PlaybackService))
-                val node = BrowseTree.root().firstOrNull { it.id == mediaId }
-                    ?: (if (mediaId == BrowseTree.RESUME) BrowseTree.children(BrowseTree.HOME, 0, 1, src).firstOrNull { it.id == mediaId } else null)
-                    ?: BrowseTree.resolve(mediaId, src)?.let { r -> r.tracks.getOrNull(r.index) }?.let { t -> BrowseNode(mediaId, t.title, BrowseTree.songLine(t, src).ifEmpty { null }, false, true, t.artKey, t.path, offline = src.isDownloaded(t.path)) }
+            async(mediaId) {
+                val app = App.of(this@PlaybackService)
+                CoverWait.until({ app.library.loaded }, 20_000)
+                val node = BrowseTree.item(mediaId, AppBrowseSource(app))
                 if (node == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) else LibraryResult.ofItem(nodeItem(node), null)
             }
 
+        /**
+         * The car follows a list it opened, to be told when it changes. Left to itself Media3 asks [onGetItem] first and stops following when that isn't a
+         * folder: only the four tabs were, so an album, a playlist, Liked songs or Recently played kept what it first showed, empty or old, for the whole drive
+         * (3r9, 25 Dec).
+         */
+        override fun onSubscribe(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
+            if (!BrowseTree.isFolder(parentId)) return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+            // a browser of Media3's own reads the list when it is told of it (the car's older kind reads it by itself)
+            if (browser.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) session.notifyChildrenChanged(browser, parentId, Int.MAX_VALUE, params)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
         // the car waits for "results ready" before it asks for them: without it the search spun for ever
         override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> =
-            async(needsLibrary = true) {
+            async("search:$query") {
                 val app = App.of(this@PlaybackService)
                 CoverWait.until({ app.library.loaded }, 20_000)
                 val n = found(app, query).size
@@ -238,7 +250,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
         override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            async(needsLibrary = true) { LibraryResult.ofItemList(ImmutableList.copyOf(BrowseTree.answer("search:" + query.trim(), found(App.of(this@PlaybackService), query), page, pageSize).map(::nodeItem)), params) }
+            async("search:$query") { LibraryResult.ofItemList(ImmutableList.copyOf(BrowseTree.answer("search:" + query.trim(), found(App.of(this@PlaybackService), query), page, pageSize).map(::nodeItem)), params) }
         /** The search is done once: it used to be done again, the web's part too, for the answer itself. */
         private fun found(app: App, query: String) = cars.all("search:" + query.trim()) { BrowseTree.searchAll(query, AppBrowseSource(app)) }
 
@@ -250,13 +262,17 @@ class PlaybackService : MediaLibraryService() {
                 Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(MediaItem.Builder().setMediaId(BrowseTree.RESUME).build()), 0, androidx.media3.common.C.TIME_UNSET))
             else Futures.immediateFailedFuture(UnsupportedOperationException("nothing to carry on with"))
 
-        override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            async(needsLibrary = mediaItems.any { it.mediaId.isEmpty() }) {
+        override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val turn = cars.asks.begin()
+            // a tap on a row goes straight to the player, which finds its songs: it stood in line behind the lists being made
+            if (mediaItems.none { it.mediaId.isEmpty() }) return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs))
+            val f = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            cars.waiting.execute { try {
                 val app = App.of(this@PlaybackService); val src = AppBrowseSource(app)
                 val out = mediaItems.map { item ->
                     val q = item.requestMetadata.searchQuery
                     // "play music on FLACie", with no words of what: something plays (Android asks this of every app); nothing did
-                    if (item.mediaId.isEmpty() && q != null && q.isBlank()) return@map item.buildUpon().setMediaId(if (app.player.hasSavedQueue()) BrowseTree.RESUME else BrowseTree.SHUFFLE).build()
+                    if (item.mediaId.isEmpty() && q != null && q.isBlank()) return@map item.buildUpon().setMediaId(if (app.player.carryOnSong() != null) BrowseTree.RESUME else BrowseTree.SHUFFLE).build()
                     if (item.mediaId.isEmpty() && !q.isNullOrBlank() && !app.player.djAvailable) CoverWait.until({ app.library.loaded }, 20_000)
                     if (item.mediaId.isEmpty() && !q.isNullOrBlank() && App.of(this@PlaybackService).player.djAvailable) item.buildUpon().setMediaId(BrowseTree.askId(q)).build()
                     else if (item.mediaId.isEmpty() && !q.isNullOrBlank()) {
@@ -264,14 +280,18 @@ class PlaybackService : MediaLibraryService() {
                         if (first != null) item.buildUpon().setMediaId(BrowseTree.voiceId(q, first.path)).build() else item
                     } else item
                 }
-                MediaSession.MediaItemsWithStartPosition(out, startIndex, startPositionMs)
-            }
+                // (given on the main thread, where the taps come in: something picked since is never played over)
+                main.post { if (cars.asks.newest(turn)) f.set(MediaSession.MediaItemsWithStartPosition(out, startIndex, startPositionMs)) else f.setException(IllegalStateException("something else was picked since")) }
+            } catch (e: Throwable) { f.setException(e) } }
+            return f
+        }
     }
 
     /** Play next or Add to queue on a song's row in the car. */
     private fun rowAction(action: String, mediaId: String): ListenableFuture<SessionResult> {
         val app = App.of(this); val f = SettableFuture.create<SessionResult>()
-        cars.answers.execute {
+        cars.lane(mediaId, app.library.loaded).execute {
+            CoverWait.until({ app.library.loaded }, 20_000)
             val t = try { BrowseTree.songOf(mediaId, AppBrowseSource(app)) } catch (_: Exception) { null }
             main.post {
                 val ok = try { if (t == null) false else { if (action == CarActions.PLAY_NEXT) app.player.addNext(t) else app.player.addToQueue(t); true } } catch (e: Exception) {
@@ -306,7 +326,7 @@ class PlaybackService : MediaLibraryService() {
         // it is loading does nothing)
         app.library.start()
         // a station list that came after the car was answered
-        CarRadio.onNews = { main.post { if (BrowseTree.RADIO in opened) session?.notifyChildrenChanged(BrowseTree.RADIO, BrowseTree.MAX_PAGE, null) } }
+        CarRadio.onNews = { main.post { if (BrowseTree.RADIO in cars.opened()) session?.notifyChildrenChanged(BrowseTree.RADIO, BrowseTree.MAX_PAGE, null) } }
         val revs = scope.launch { androidx.compose.runtime.snapshotFlow { app.userData.rev }.collect { listsChanged() } }
         val unPlayer = unobserve
         unobserve = { unPlayer?.invoke(); unLib(); revs.cancel() }
@@ -314,8 +334,6 @@ class PlaybackService : MediaLibraryService() {
 
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    /** The lists the car has asked for, in order, so they can be refreshed too. */
-    private val opened = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
     private val tellCar = Runnable {
         val s = session ?: return@Runnable
         val src = AppBrowseSource(App.of(this))
@@ -323,12 +341,13 @@ class PlaybackService : MediaLibraryService() {
         // (not a list nobody has opened: with no car at all, every heart and every song started had the whole library's lists made again. Not Radio either: it isn't
         // from the library, and it says so itself when its lists have changed)
         cars.telling()
-        val ids = synchronized(opened) { opened.toList() }.filter { it != BrowseTree.RADIO }.takeLast(60)
-        cars.slow.execute { for (id in ids) {
-            val all = try { cars.all(id) { BrowseTree.all(id, src) } } catch (_: Exception) { continue }
+        // (and only the ones it still follows: one it has left is read afresh when it is opened again)
+        val ids = cars.opened().filter { it != BrowseTree.RADIO && s.getSubscribedControllers(it).isNotEmpty() }
+        cars.lookAgain(ids) { id ->
+            val all = try { cars.tree(id, src) } catch (_: Exception) { return@lookAgain }
             // only what really changed: a heart used to send the car back to every list it had ever opened
             if (cars.differs(id, all)) { android.util.Log.d("FLACieCar", "changed $id"); s.notifyChildrenChanged(id, all.size.coerceAtMost(BrowseTree.MAX_PAGE), null) }
-        } }
+        }
     }
     private fun listsChanged() { cars.changed(); main.removeCallbacks(tellCar); main.postDelayed(tellCar, cars.tellIn()) }
 

@@ -165,9 +165,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingsIndexRow(Glyph.CASSETTE, "Retro", null) { openRetro(ctx) }
                         if (canAdmin) {
                             // the songs coming in now (1o8): how many, on the row that opens them
-                            val coming by androidx.compose.runtime.produceState(0) {
-                                while (true) { value = app.library.runningDownloads.size + (try { app.offline.pendingCount } catch (_: Exception) { 0 }); kotlinx.coroutines.delay(1000) }
-                            }
+                            val coming by seenEvery(1000L) { app.library.runningDownloads.size + (try { app.offline.pendingCount } catch (_: Exception) { 0 }) }
                             SettingsIndexRow(Glyph.DOWNLOAD, "Downloads", if (coming > 0) "$coming coming in" else null) { ui.downloadsOpen = true }
                             SettingsIndexRow(Glyph.GEAR, "Server admin", null) { nav.push(Screen.Dashboard) }
                         }

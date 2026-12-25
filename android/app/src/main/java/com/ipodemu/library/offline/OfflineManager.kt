@@ -103,7 +103,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
                 // (a list that could not be read owns nothing: every saved song would go as nobody's, 4k3; nor does one begun anew after the old one was put
                 // aside, now or in an earlier run: some room lost is better than somebody's songs)
                 val files = if (keptIndex.unreadable || keptIndex.setAside) emptyList() else dir.list()?.toList() ?: emptyList()
-                for (f in OfflineMath.orphans(files, snapshotIndex())) File(dir, f).delete()
+                // (looked at in place: writing the whole list out and reading it back for its names held the lock the first page waits for, 4i2)
+                for (f in synchronized(lock) { OfflineMath.orphans(files, index) }) File(dir, f).delete()
             } catch (_: Exception) {}
             recheckAll()
         }
@@ -114,8 +115,6 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTE_ID) } catch (_: Exception) {}
         if (index.pendingCount > 0) kick()
     }
-
-    private fun snapshotIndex(): OfflineIndex = synchronized(lock) { OfflineIndex.decode(index.encode()) }
 
     // ---- what the rest of the app asks -----------------------------------------------------------------------------------------------
 
@@ -568,9 +567,11 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         /** MainActivity's extra: which screen to open ("downloads"). */
         const val EXTRA_OPEN = "open"
         private const val INDEX_FILE = "offline.json"
-        fun keptIndex(files: File) = com.ipodemu.library.KeptText(File(files, INDEX_FILE), { org.json.JSONObject(it); true })
+        fun keptIndex(files: File, once: com.ipodemu.library.OneParse = com.ipodemu.library.OneParse().apply { close() }) = com.ipodemu.library.KeptText(File(files, INDEX_FILE), { once.whole(it) })
         /** The saved list in the app's folder [files]; an empty one when there is none or it can't be read ([OfflineIndex.file] knows which). Safe off the main thread. */
-        fun readIndex(files: File): OfflineIndex = keptIndex(files).let { k -> OfflineIndex.decode(try { k.read() } catch (_: Exception) { null }).also { i -> k.older()?.let { i.join(OfflineIndex.decode(it)) }; i.file = k } }
+        fun readIndex(files: File, once: com.ipodemu.library.OneParse = com.ipodemu.library.OneParse()): OfflineIndex = keptIndex(files, once).let { k ->
+            OfflineIndex.decode(try { k.read() } catch (_: Exception) { null }, once).also { i -> k.older()?.let { i.join(OfflineIndex.decode(it, once)) }; once.close(); i.file = k }
+        }
     }
 }
 

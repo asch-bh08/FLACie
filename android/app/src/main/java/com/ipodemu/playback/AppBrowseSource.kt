@@ -57,13 +57,15 @@ class AppBrowseSource(private val app: App) : BrowseSource {
         // spaces ignored too ("golddust" finds "Gold Dust", as the phone's Search); with no signal only the songs on the phone, which can play (owner, 5 Dec:
         // search in the car offline)
         val glued = q.replace(" ", "")
-        val offline = !app.player.online()
+        val offline = offline()
         fun hit(t: Track) = t.title.lowercase().contains(q) || t.artist.lowercase().contains(q) || t.album.lowercase().contains(q) ||
             (glued.length >= 3 && t.title.lowercase().replace(" ", "").contains(glued))
-        return app.library.songs().asSequence().filter { (!offline || app.offline.isDownloaded(it.path)) && hit(it) }.take(50).toList()
+        return app.library.songs().asSequence().filter { (!offline || BrowseTree.onPhone(it, this)) && hit(it) }.take(50).toList()
     }
 
     // Radio, as the phone's Radio page has it (owner, 13 Dec, queue 1d0)
+    override fun offline() = !app.player.online()
+    override fun radioComing() = CarRadio.coming(app)
     override fun stations(list: String) = CarRadio.stations(app, list)
     override fun localArea() = CarRadio.area(app)
     override fun mixes() = CarRadio.mixes(app)

@@ -154,7 +154,7 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
             com.ipodemu.library.AudioFacts.refresh(adminWeb, factsFile)
             // version names, songs' own albums and the hidden second copies, from FLACie Web (owner, 13 Nov)
             val fixesFile = java.io.File(app.filesDir, "library-fixes.json")
-            com.ipodemu.library.LibraryFixes.load(fixesFile); app.library.fixesCame()
+            com.ipodemu.library.LibraryFixes.loadOnce(fixesFile); app.library.fixesCame()
             com.ipodemu.library.LibraryFixes.refresh(adminWeb, fixesFile); app.library.fixesCame()
         }
 

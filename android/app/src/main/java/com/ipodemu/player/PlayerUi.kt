@@ -643,8 +643,9 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         is Screen.Detail -> DetailScreen(screen, nav, snap)
         is Screen.EditPlaylist -> EditPlaylistScreen(screen.id, nav, snap)
         is Screen.Made -> MadeScreen(screen, nav, snap)
-        is Screen.CatalogSong -> CatalogSongScreen(screen, nav, snap)
-        is Screen.CatalogAlbum -> CatalogAlbumScreen(screen, nav, snap)
+        // found online: its cover's colour as an album in the library wears it, the marks and Play too (1o6, 25 Dec)
+        is Screen.CatalogSong -> CoverColouredIf(LocalStyle.current.modern, screen.song.artUrl) { CatalogSongScreen(screen, nav, snap) }
+        is Screen.CatalogAlbum -> CoverColouredIf(LocalStyle.current.modern, screen.album.artUrl) { CatalogAlbumScreen(screen, nav, snap) }
         Screen.Search -> SearchScreen(nav, snap)
         Screen.Queue -> QueueScreen(nav, snap)
         Screen.Settings -> SettingsScreen(nav)

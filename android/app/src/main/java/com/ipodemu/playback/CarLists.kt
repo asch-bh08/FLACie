@@ -41,7 +41,8 @@ class CarLists(private val now: () -> Long = System::currentTimeMillis) {
         return nodes
     }
 
-    /** A list of the tree. A letter of the albums, or the rest behind Show more, is cut from the kept list, not from one made again for each. */
+    /** A list of the tree. A letter of the albums, or the rest behind Show more, is cut from the kept list, not from one made again for each. The cut itself
+     *  is not kept: with [MAX] of them the whole cache was emptied, the albums with it, and they were sorted again (a library with most letters, 25 Dec). */
     fun tree(id: String, src: BrowseSource): List<BrowseNode> = all(id) { BrowseTree.all(id, src) { tree(it, src) } }
 
     private val openIds = LinkedHashSet<String>()
@@ -83,7 +84,7 @@ class CarLists(private val now: () -> Long = System::currentTimeMillis) {
         const val OPEN_MAX = 60
         fun asksWeb(id: String) = id == BrowseTree.RADIO || id.startsWith("search:") || (id.startsWith("more:") && ":search:" in id)
         fun keeps(id: String) = id == BrowseTree.ALBUMS || id == BrowseTree.ARTISTS || id == BrowseTree.PLAYLISTS || id == BrowseTree.FAVORITES || id == BrowseTree.RECENT ||
-            id.startsWith("pl:") || id.startsWith("al:") || id.startsWith("ar:") || id.startsWith("az:") || id.startsWith("search:")
+            id.startsWith("pl:") || id.startsWith("al:") || id.startsWith("ar:") || id.startsWith("search:")
         /** All that the car draws of a list. */
         fun sign(nodes: List<BrowseNode>): Int = nodes.fold(nodes.size) { h, n -> 31 * h + arrayOf(n.id, n.title, n.subtitle, n.artKey, n.offline, n.group).contentHashCode() }
         private fun pool(name: String, n: Int, priority: Int) = Executors.newFixedThreadPool(n) { r -> Thread(r, name).also { it.isDaemon = true; it.priority = priority } }

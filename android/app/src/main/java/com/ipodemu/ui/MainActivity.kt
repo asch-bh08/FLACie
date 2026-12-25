@@ -149,9 +149,12 @@ class MainActivity : ComponentActivity() {
         }
         // the downloads notice was tapped: Offline music
         if (intent?.getStringExtra(com.ipodemu.library.offline.OfflineManager.EXTRA_OPEN) == "downloads") { app.ui.openDownloadsRequest++; intent.removeExtra(com.ipodemu.library.offline.OfflineManager.EXTRA_OPEN); return }
-        // "Share" from Spotify or Deezer: only a playlist or album link is taken (anything else shared as text is ignored), and it is only put in the link box
+        // "Share" from Spotify or Deezer: a playlist or album link is put in the link box; a song's, an artist's or a short link opens Search, which reads it (1d2, 25 Dec:
+        // a song shared to FLACie opened the app and nothing more). Other text is ignored
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            com.ipodemu.library.LinkImport.recognise(intent.getStringExtra(Intent.EXTRA_TEXT))?.let { app.ui.sharedLink = it; app.ui.sharedLinkRequest++ }
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+            com.ipodemu.library.LinkImport.recognise(text)?.let { app.ui.sharedLink = it; app.ui.sharedLinkRequest++ }
+                ?: com.ipodemu.library.LinkAnswers.sharedLink(text, app.prefs.flacieWebUrl)?.let { app.ui.searchQuery = it; app.ui.openRequest = com.ipodemu.UiState.OPEN_SEARCH }
             intent.action = null
             return
         }

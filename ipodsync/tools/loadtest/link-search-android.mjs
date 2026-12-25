@@ -6,8 +6,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sleep, setAdb, dump, label, tapAt, tapNode, typeText, key, shot, waitUi } from './adbui.mjs';
-import { signIn, seedProfile, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapAt, tapNode, typeText, key, shot, waitUi } from './adbui.mjs';
+import { PKG, signIn, seedProfile, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 import { freePort } from './radio-lab.mjs';
 import { LINK_SONGS, linkServices } from './link-lab.mjs';
@@ -55,6 +55,11 @@ for (const s of LINK_SONGS) {
   shot(path.join(SHOTS, `link-${s.service.toLowerCase().replace(/ /g, '-')}.png`)); check(`${s.service}: with its cover`, many >= 12, `${many} colours where the cover is`);
   const now = dump() ?? []; check(`${s.service}: the address is not searched for`, !now.some((x) => /couldn't read that link/i.test(label(x)) || (label(x).includes(new URL(s.link).hostname) && !/EditText/.test(x.cls))), now.map(label).filter(Boolean).slice(0, 14).join(' | '));
 }
+
+// shared from another app, words round it, as Spotify's Share does
+{ const s = LINK_SONGS[0]; tapNav('Home'); await sleep(1500);
+  sh(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Listen to this: ${s.link}' -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  check('a song shared from another app is the Top result too', !!await waitUi((v) => v.some((x) => label(x).startsWith(`Top result: ${s.title} by ${s.artist}`)), 30000, 1000), words()); shot(path.join(SHOTS, 'shared.png')); }
 
 await paste('https://example.org/harbour/song-3');
 check("an unknown address says FLACie couldn't read it", !!await waitUi((v) => v.some((x) => /couldn't read that link/i.test(label(x))), 15000, 800), words());

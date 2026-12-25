@@ -34,6 +34,9 @@ object LinkAnswers {
         return ("https://" + m.value).takeIf(::looksLikeLink)
     }
 
+    /** The link in what another app shared, when Search can read it (a music service's, or a list shared from [server]); any other text or address is null. */
+    fun sharedLink(text: String?, server: String): String? = text?.let(::linkIn)?.takeIf { knownService(it) || shareId(it, server) != null }
+
     /** A song link (not an exact upload) is searched as the song: its name and its lead artist (owner, 13 Dec: "…"). */
     fun searchFor(s: Song): String =
         "${s.title} ${s.artist.split(Regex("""\s+(feat\.?|ft\.?|featuring|with|x|&)\s+|,|;""", RegexOption.IGNORE_CASE)).first().trim()}".trim()

@@ -222,9 +222,10 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             }
         }
     fun androidx.compose.foundation.lazy.LazyListScope.head(key: String, title: String, sub: String? = null) =
-        item(key) { Column(Modifier.padding(top = 12.dp)) { KitTxt(title, KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); if (sub != null) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3) } }
+        item(key) { Column(Modifier.padding(top = 12.dp)) { Section(title, maxLines = 2); if (sub != null) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3) } }
     // Radio reworked (queue 1c9, night of 13-14 Dec; the web's /radio the same): one box finds a live station or makes a mix; then your stations,
     // local radio, popular near you, mixes for you, and everything else under Browse all. Every earlier control is kept.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { nav.glowHue = null } }
     FramePage(nav, "Radio") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -264,12 +265,12 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 return@LazyColumn
             }
             // the tuner (4i4, 24 Dec): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it
-            item("tune") { RadioTune(dial, own, seeds, snap) { listsAgain++ } }
+            item("tune") { RadioTune(dial, own, seeds, places.entries.firstOrNull { it.value == 0 }?.key, snap, onHue = { nav.glowHue = it }) { listsAgain++ } }
             // FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first
             if (!own.isNullOrEmpty()) {
                 item("own-h") { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        KitTxt("Live stations", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
+                        Section("Live stations", maxLines = 2)
                         KitTxt("Your library, always on. Everyone hears the same second.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                     }
                     SmallButton("See all ${own.size}", { nav.push(Screen.Stations) })
@@ -477,11 +478,12 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true, covers = headCovers)
                     SerifTitle(st.name, maxLines = 3)
-                    KitTxt((if (st.lists > 0) (if (st.lists == 1) "From 1 playlist" else "From ${st.lists} playlists") else "From your library") + ", ${st.songs.size} songs. A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
-                    // (they wrap: at 320 dp with big text the second one was cut at the side; the DJ button keeps off them)
-                    androidx.compose.foundation.layout.FlowRow(Modifier.djMakesWay(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KitTxt((if (st.lists > 0) (if (st.lists == 1) "From 1 playlist" else "From ${st.lists} playlists") else "From your library") + ", ${st.songs.size} songs." + (if (have > 0 && have < st.songs.size) " $have ${if (have == 1) "is" else "are"} in your library; the rest ${if (web.available) "are streamed" else "need FLACie Web"}." else "") + " A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
+                    // (they wrap: at 320 dp with big text the second one was cut at the side)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton(if (playing) "Playing" else "Play", { queue(false).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, selected = true, icon = if (playing) Glyph.WAVE else Glyph.PLAY)
-                        if (have > 0) SmallButton("Only songs I have", { queue(true).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, icon = Glyph.CHECK)
+                        // 4k6: the same mix without what would be streamed; left out when Play does just that
+                        if (have > 0 && have < st.songs.size && web.available) SmallButton("Play only the $have in my library", { queue(true).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, icon = Glyph.CHECK)
                     }
                     if (list.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         list.forEachIndexed { i, o -> DesignChip(o.name, i == pick, { pick = i }) }

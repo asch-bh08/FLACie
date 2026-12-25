@@ -208,16 +208,12 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             // one tap drops the lot, at the end of the row (the web's Clear all)
             GlossPill("Clear all", { clearFilters() }, height = 32.dp)
         }
-        var boxBottom by remember { mutableStateOf(Float.NaN) }
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { boxBottom = it.boundsInWindow().bottom }) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // the first-letter index: a slim rail down the right edge, over the list. Only where each letter gets 14 dp: on a short screen, or with the
         // filters open, 28 letters were squeezed too small to hit (2 Dec walk), and there the letter is picked under Custom audio specs instead
-        // it stops above the floating DJ button (52 dp in the corner), which covered X, Y and Z (fit check, 20 Dec)
-        // and wherever the button really is: on a wide screen it sits higher, over the mini bar (DjSpot)
-        val railFoot = maxOf(76.dp, if (DjSpot.top.isNaN() || boxBottom.isNaN()) 0.dp else with(androidx.compose.ui.platform.LocalDensity.current) { (boxBottom - DjSpot.top).toDp() } + 8.dp)
-        val rail = !shortScreen && maxHeight - railFoot + 12.dp >= 14.dp * 28
+        val rail = !shortScreen && maxHeight - 4.dp >= 14.dp * 28
         if (rail) Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, top = 8.dp, bottom = railFoot).fillMaxHeight().width(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99111114)).padding(vertical = 4.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, top = 8.dp, bottom = 8.dp).fillMaxHeight().width(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99111114)).padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
         ) {
             for (l in listOf("") + listOf("#") + ('A'..'Z').map { it.toString() }) {

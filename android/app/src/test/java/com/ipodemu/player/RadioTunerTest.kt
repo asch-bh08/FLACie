@@ -26,10 +26,17 @@ class RadioTunerTest {
         assertEquals(1f, Dial.zoom(0f, 100f), .001f); assertEquals(.7f, Dial.zoom(1000f, 100f), .001f); assertTrue(Dial.zoom(60f, 100f) in .7f..1f)
     }
 
+    /** 4k7: the first one starts under the needle with stations on both sides. */
+    @Test fun stationsStandOnBothSidesOfTheNeedle() {
+        assertEquals(listOf(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8), (0..14).map(Dial::seat))
+        for (n in 1..40) { val l = (0 until n).toList(); val s = Dial.seated(l); assertEquals(l, s.sorted()); assertEquals("$n", 0, s[Dial.startOf(n)]) }
+    }
+
     @Test fun stationsKeepTheirPlaceWhenMoreComeIn() {
         val places = HashMap<String, Int>()
         assertEquals(listOf("a", "b"), Dial.keepPlaces(listOf(st("a"), st("b")), places).map { it.id })
-        // a star puts it first in the list, and local ones come in between: what is on the dial stays where it is
-        assertEquals(listOf("a", "b", "c"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
+        // a star puts it first in the list, and local ones come in between: what is on the dial stays where it is, the new one joins at an end
+        assertEquals(listOf("c", "a", "b"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
+        assertEquals(listOf("c", "a", "b", "d"), Dial.keepPlaces(listOf(st("d"), st("c"), st("a"), st("b")), places).map { it.id })
     }
 }

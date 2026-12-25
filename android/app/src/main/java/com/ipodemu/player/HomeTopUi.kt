@@ -430,18 +430,15 @@ private fun NameRow(title: String, about: List<String>, spins: Boolean, key: Str
     // said once, in the line that is there anyway, so nothing moves: then what it is again
     var hint by remember { mutableStateOf(spins && !app.prefs.spinKnown) }
     if (hint) LaunchedEffect(Unit) { kotlinx.coroutines.delay(HINT_MS); app.prefs.spinKnown = true; hint = false }
-    // the floating DJ button stays off these two, on whichever side it is
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DjSpot.keepClear.remove("home-list"); DjSpot.keepClear.remove("home-shuffle") } }
-    val clear = { k: String -> Modifier.onGloballyPositioned { DjSpot.keepClear[k] = it.boundsInWindow() } }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list, clear("home-list")) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list) else Spacer(Modifier.size(FullPage.ROUND.dp))
         val side = TextAlign.Center
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             SerifTitle(title, size = if (title.length > 19) 21f else 26f, maxLines = 3, align = side, italicWords = 0)
             KitTxt(if (hint && !app.prefs.spinKnown) HINT else about.filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = if (hint) sc.accent else sc.onBgDim, maxLines = 2, align = side)
         }
         // (on a wide screen Shuffle is one of the buttons under it)
-        if (shuffle != null && !wide) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, clear("home-shuffle"), on = shuffleOn) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (shuffle != null && !wide) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, on = shuffleOn) else Spacer(Modifier.size(FullPage.ROUND.dp))
     }
 }
 private const val HINT = "Tap to play, tap twice to spin"

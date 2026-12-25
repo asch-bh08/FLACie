@@ -192,7 +192,8 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
     }
     val coverAccent = look?.let { androidx.compose.ui.graphics.Color(it.cols.main) }
     val glow = androidx.compose.animation.animateColorAsState(
-        if (look == null || nav.nowPlaying || nav.top == Screen.Home) androidx.compose.ui.graphics.Color.Transparent else androidx.compose.ui.graphics.Color(look.cols.glow).copy(alpha = .75f),
+        if (nav.glowHue != null && !nav.nowPlaying) androidx.compose.ui.graphics.Color.hsl(nav.glowHue!!, .62f, .34f).copy(alpha = .75f)
+        else if (look == null || nav.nowPlaying || nav.top == Screen.Home) androidx.compose.ui.graphics.Color.Transparent else androidx.compose.ui.graphics.Color(look.cols.glow).copy(alpha = .75f),
         androidx.compose.animation.core.tween(if (Tweaks.motion) 400 else 0), label = "pageGlow")
     val dark = when (app.prefs.appearance) { 0 -> true; 1 -> false; else -> isSystemInDarkTheme() }
     val scheme = animatedScheme(if (modern) buildModernScheme(if (ui.dynamicColor && nav.nowPlaying) artColors else null, coverAccent) else buildScheme(style, artColors, if (style.mono) false else dark, ui.dynamicColor))

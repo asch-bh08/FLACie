@@ -92,7 +92,7 @@
 /* the phone's row: four equal slots, an icon over its word (as on Android) */
 .ls-slot, .ls-actions .np-more.p .ls-more-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; border: 0; border-radius: 18px;
   background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-label); font-weight: 600; cursor: pointer; }
-.ls-actions .ls-slot, .ls-actions .np-more.p { flex: 1 1 0; min-width: 0; }
+.ls-actions .ls-slot, .ls-actions .np-more.p { flex: 1 1 2px; min-width: 0; } /* (2px: a slot is never narrower than its border, More has none and came out 2px smaller, 25 Dec) */
 /* equal thirds: flex-basis 0 shares the room AFTER padding, so the padded slots came out 18 px wider than More (owner, 1 Dec); the gap from the
    edges lives on the label instead */
 .ls-actions .ls-slot { padding-inline: 0; }

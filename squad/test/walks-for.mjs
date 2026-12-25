@@ -23,6 +23,11 @@ export const SCREENS = [
   [/\/player\/ForYou\w*\.kt$|\/(QuickPicks|Recommend|MadeLists)\.kt$/, 'pl dial home-short'],
   [/\/(HomeSnapshot|ListeningWeek|FirstSongs)\.kt$/, 'first-songs home-short'],
   [/\/(ListenQueue|HistorySync|PlayCounts|PlaysReporter)\.kt$/, 'listen-again'],
+  [/\/library\/(DayMixes|ForYouMixes|GenreFamily)\.kt$|\/player\/ShelfUi\.kt$/, 'dial home-short pl'],
+  [/\/library\/(Autoplay\w*|SongVersions)\.kt$/, 'one-song smoke'],
+  [/\/library\/(Cover\w*|ArtCache|NasCover|WebCovers|RemoteArtFiles)\.kt$/, 'home-cover list-scroll look'],
+  [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'cold-start starts restart'],
+  [/\/library\/(Favou?rite\w*|RatingStore|UserData)\.kt$/, 'page:liked-page smoke'],
   // the player, its bar and what lies over it
   [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing wide-tabs motion'],
   [/\/player\/(MiniDock|HoldBar|MotionPicks|Lively\w*|AliveMotion)\.kt$/, 'chip-rest dock lively'],
@@ -51,6 +56,7 @@ export const SCREENS = [
   [/\/(DevicesUi|RemoteUi|WhereReporter|WhereYouWere)\.kt$/, 'devices phone-bits'],
   [/\/(Recognise\w*|TapToEar|HeardMatch)\.kt$/, 'recognise'],
   // settings, looks, signing in, the car
+  [/\/player\/CarMode\.kt$|\/autosim\//, 'car'],
   [/\/player\/(HeadphoneTestUi|AudioChecks|EqUi)\.kt$|\/playback\/(Tone\w*|SharedEq|DjEq)\.kt$/, 'audio-test retro'],
   [/\/(ThemeColour|CoverBand|ContrastClamp)\.kt$/, 'theme-colour now-playing'],
   [/\/(Offline\w*|Download\w*|SmartDownload|OnPhone|DownloadsView)\.kt$|\/library\/offline\//, 'offline pages'],
@@ -69,7 +75,7 @@ export const SCREENS = [
   [/\/library\/(Kept\w*|Jellyfin\w*|Sync\w*|Library\w*|Scanner)\.kt$/, 'smoke first-songs'],
 ];
 /** What no walk can say anything about: the unit tests run at the same push (web-smoke.yml), and words about the app. */
-export const NOTHING = [/^android\/app\/src\/test\//, /\.md$/];
+export const NOTHING = [/^android\/app\/src\/test\//, /^android\/app\/src\/main\/fonts-licence\//, /^android\/tools\//, /\.md$/];
 
 /** A walk that is run in parts, or needs a word more to start. A push takes the first part, the night all of them. */
 export const PARTS = {

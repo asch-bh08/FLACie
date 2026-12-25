@@ -1156,6 +1156,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             // a pause from anywhere (the app, the car, a headset, the sleep timer, losing audio focus for good) stops a line; playing again asks ahead
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (playWhenReady) djAsk() else djVoice?.stop()
+                // "press play to go on" is not left standing once it was pressed (4j6; with the screen off it was still to come up)
+                if (playWhenReady) App.of(ctx).ui.let { if (it.snack?.text == ServerAway.SAYS) it.snack = null }
                 // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
                 // (4j6, 24 Dec); a pause ends it, and Play gives it a new ten seconds
                 if (!playWhenReady) { stalledAt = -1L; handler.removeCallbacks(awayCheck) }
@@ -2297,7 +2299,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (!ServerAway.hold(stalledAt, serverAwayAt, android.os.SystemClock.elapsedRealtime(), liveNow, exo.playWhenReady)) { handler.postDelayed(this, 1_000L); return }
             stalledAt = -1L; exo.pause()
             Diag.add("stall", "the server is away: \"${current?.title}\" waits, paused")
-            App.of(ctx).ui.say(ServerAway.SAYS, warn = true)
+            App.of(ctx).ui.say(ServerAway.SAYS, warn = true); if (carControllers > 0) carNote(ServerAway.SAYS)
         }
     }
 

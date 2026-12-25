@@ -170,4 +170,13 @@ class WeakSignalTest {
         assertEquals(StartWatch.Act.LOCAL, StartWatch.act(loadingMs = StartWatch.LOCAL_WEAK_MS, online = true, freshTried = true, hasNext = true, localAhead = true))
         assertTrue(StartWatch.SKIP_MS > StartWatch.FRESH_MS)
     }
+
+    /** 25 Dec (4j6): Pause from the car or a headset between two tries to get the line back counts, so nothing starts by itself later. */
+    @Test fun `a pause from outside counts while the player is between two tries`() {
+        assertEquals(RemotePress.Do.PAUSE, RemotePress.of(play = false, wantsToPlay = false, playWhenReady = true))
+        assertEquals("plays", RemotePress.Do.TOGGLE, RemotePress.of(play = false, wantsToPlay = true, playWhenReady = true))
+        assertEquals("paused already", RemotePress.Do.NOTHING, RemotePress.of(play = false, wantsToPlay = false, playWhenReady = false))
+        assertEquals("Play when it gave up", RemotePress.Do.TOGGLE, RemotePress.of(play = true, wantsToPlay = false, playWhenReady = true))
+        assertEquals("plays already", RemotePress.Do.NOTHING, RemotePress.of(play = true, wantsToPlay = true, playWhenReady = true))
+    }
 }

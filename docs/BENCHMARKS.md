@@ -201,6 +201,16 @@ How long the old page is held once the browser has its picture of it, before the
 | Songs drawn / Albums drawn / Artists drawn | 60 / 116 / 96 ms | 80 / 140 / 156 ms: **slower**, though the server answers sooner |
 | Signing in to the first page | 277 ms | 452 ms: **slower** |
 
+- **Signing in and the lists, taken apart (run 51827049884, `first-moments.mjs`, 4 rounds in turns, 13,000 songs, code of 25 Dec 18:09):** the two rows above are not slower for the person who waits.
+
+| What | 16 Dec | 25 Dec |
+|---|---|---|
+| The first sign-in after a server start, from the press to Home | 264 ms (249 to 298) | 258 ms (254 to 260): the same |
+| A second person's sign-in | 282 ms (230 to 395) | **112 ms** (107 to 118) |
+| Files Home asks for at that moment | 33 | **9** |
+| Songs / Albums / Artists: first letters seen | 568 / 676 / 536 ms | **58 / 108 / 146 ms** |
+
+  The rows above timed one thing on each page. Why the sign-in read 452 ms there is not known; the whole measurement runs again on this code.
 - **The server at rest is not slower.** An earlier run said 18 to 20 % of a core. Followed second by second: 15 s after a start the server packs its joined scripts and styles
   smaller, once, at the lowest priority, and that ran in the middle of the measurement. From 35 s after the start it is 1.8 % (16 Dec: 2.0 %).
 

@@ -21,7 +21,8 @@ async function signIn(page: Page) {
   await page.locator('main a[href^="/album/"]').first().waitFor(); await page.waitForTimeout(800);
 }
 const kept = (page: Page) => page.locator('main.kept-page');
-const gone = async (page: Page) => { await expect(kept(page)).toHaveCount(0, { timeout: 15_000 }); expect(await page.evaluate(() => [document.documentElement.classList.contains('kept-on'), document.querySelector('main.content')!.getAttribute('style') || ''])).toEqual([false, '']); };
+// (all three read in one go, again until they hold: read one after the other, a copy that came in between was counted as gone and then found its class on; red once, 25 Dec)
+const gone = (page: Page) => expect.poll(() => page.evaluate(() => [document.querySelectorAll('main.kept-page').length, document.documentElement.classList.contains('kept-on'), document.querySelector('main.content:not(.kept-page)')?.getAttribute('style') || '']), { timeout: 15_000 }).toEqual([0, false, '']);
 const openAlbum = async (page: Page) => { await page.locator('main a[href^="/album/"]').nth(1).click(); await expect(page).toHaveURL(/\/album\//); await expect(page.locator('main .track-main').first()).toBeVisible(); await gone(page); await page.waitForTimeout(500); };
 
 test('Back shows the page as it was left, at its place, before the line has answered', async ({ page }) => {
@@ -46,7 +47,7 @@ test('a link in the kept page works, and going on while it still shows leaves no
   await kept(page).locator('a[href^="/album/"]').nth(2).evaluate((a: HTMLElement) => a.click());
   await expect(page).toHaveURL(new RegExp(to!.replace(/[^\w/]/g, '.')));
   hold = 0; await gone(page); await expect(page.locator('main .track-main').first()).toBeVisible();
-  await page.evaluate(() => history.back()); await gone(page); await expect(page).toHaveURL(/\/albums$/); await expect(page.locator('main a[href^="/album/"]').first()).toBeVisible();
+  await page.evaluate(() => history.back()); await expect(page).toHaveURL(/\/albums$/); await page.waitForTimeout(100); await gone(page); await expect(page.locator('main a[href^="/album/"]').first()).toBeVisible();
 });
 
 test('a song pressed in the kept page plays once the live page is there', async ({ page }) => {

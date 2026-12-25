@@ -30,4 +30,11 @@ class SearchHelloTest {
         assertEquals(emptyList<String>(), ListeningWeek.short(ListeningWeek.words(0, null, 0)))
         assertEquals(emptyList<String>(), ListeningWeek.short(""))
     }
+    @Test fun a_tabs_word_grows_as_far_as_it_stays_whole() {
+        val at = { w: Float, size: Float, big: Float -> TabWord.scale((w - 16f) / 5 - 4f, "Settings".length, size, big) }
+        assertEquals(1f, at(320f, 11f, 1f), .001f)                      // as it was
+        for (w in listOf(320f, 360f, 412f, 480f)) for (big in listOf(1.3f, 1.5f, 2f)) { val size = if (w < 380f) 11f else 12.5f; val k = at(w, size, big)
+            assertTrue("$w at $big: $k", k in 1f..big && 8 * size * k * .58f <= (w - 16f) / 5 - 4f + .1f) }
+        assertTrue(at(412f, 12.5f, 2f) > 1.2f)                          // it does grow where there is room
+    }
 }

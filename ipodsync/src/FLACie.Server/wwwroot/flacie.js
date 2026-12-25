@@ -4508,6 +4508,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   };
   // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
   const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
+  // ... and where the letters themselves end: their boxes leave another 1 to 3 px under them in each column, so lines that ended together looked uneven (1280x720, 25 Dec)
+  const ink = e => { const r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return low(e) + (a.height ? a.bottom - b.bottom : 0); };
   // two columns (a tablet): the songs' one is as high as the half circle with its buttons, or their last words stood up to 150 px apart (4i0)
   const trim = t => {
     const dial = t.querySelector(".htri-dial"), mid = t.querySelector(".htri-mid"); if (!dial || !mid || t.classList.contains("whole") || matchMedia("(max-width: 760px), (min-width: 1280px)").matches || dial.offsetTop !== mid.offsetTop) return;
@@ -4517,17 +4519,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const foot = t => {
     if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
     const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act > span"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
-    const labels = () => Math.max(...words.map(low)); let line = words.length ? labels() : 0;
+    const labels = () => Math.max(...words.map(ink)); let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
-      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(low)); return words.length ? labels() - line : 0; };
+      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(ink)); return words.length ? labels() - line : 0; };
       t.style.setProperty("--acts", put() + "px");
       // on a low window the half circle is as small as it gets, so the room under the buttons did not lift them: the block grows by what is left (1280x720, 24 Dec)
-      const left = put(); if (left > 0) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px"), put();
+      const left = put(); if (left > .5) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px"), put();
     }
     if (!last || !line) return;
     const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;
     // every row a little higher or lower, so the last one's words are there and the rows stay even
-    let row = at; for (let i = 0; i < 3; i++) { const d = line - low(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
+    let row = at; for (let i = 0; i < 3; i++) { const d = line - ink(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
     const mid = t.querySelector(".htri-mid"), over = low(last) - low(mid); if (over > 0) t.style.setProperty("--sink", over + "px");
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)

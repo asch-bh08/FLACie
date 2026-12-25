@@ -134,6 +134,7 @@
   const live = () => document.querySelector("main.content:not(.kept-page)"), at = () => location.pathname + location.search;
   let shown = null, url = at(), high = scrollY;   // url: the whole address (a search is a page of its own to come back to); high: how far down that page is
   addEventListener("scroll", () => { if (at() === url) high = scrollY; }, { passive: true });
+  const titleOf = d => { const t = d.querySelector(".topbar .frame-title:not(.kept-title)")?.cloneNode(true); t?.classList.add("kept-title"); return t; };
   const keep = url => {
     const m = live(); if (shown || !m || retro(url)) return;
     const n = m.getElementsByTagName("*").length;
@@ -142,9 +143,40 @@
     const c = m.cloneNode(true), h = m.offsetHeight; c.classList.add("kept-page"); c.removeAttribute("id");
     for (const e of c.querySelectorAll("[id], .m-ghost, .m-pill")) if (e.id) e.removeAttribute("id"); else e.remove();
     for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of [...e.attributes]) if (a.name.startsWith("_bl_")) e.removeAttribute(a.name);
-    pages.delete(url); pages.set(url, { copy: c, h, y: high, when: Date.now() }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
+    pages.delete(url); pages.set(url, { copy: c, h, y: high, when: Date.now(), title: titleOf(document) }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
   };
+  // a page not seen before (4l1): from the press on, the page as the server draws it is fetched, as a browser fetches a page; by the time the finger is up and
+  // the live line has been there and back, it is often in, and stands there as a kept page does until the live one takes its place
+  let ahead = null, held = null;
+  const fetchPage = to => {
+    const old = pages.get(to); if (to === at() || old && Date.now() - old.when < OLD || ahead?.url === to || navigator.connection?.saveData) return;
+    const a = ahead = { url: to, done: null };
+    a.done = fetch(to, { credentials: "same-origin", headers: { "X-Flacie-Ahead": "1" } }).then(r => r.ok && !r.redirected && /html/.test(r.headers.get("content-type") || "") ? r.text() : "").then(t => {
+      if (ahead === a) ahead = null; if (!t) return;
+      const d = new DOMParser().parseFromString(t, "text/html"), m = d.querySelector("main.content"), n = m ? m.getElementsByTagName("*").length : 0;
+      if (n < 12 || n > BIG || m.querySelector(".skel, [data-testid=page-problem], [aria-busy=true].page-wait, canvas, video, iframe, input[type=password]")) return;
+      const w = d.createTreeWalker(m, NodeFilter.SHOW_COMMENT), notes = []; while (w.nextNode()) notes.push(w.currentNode); for (const x of notes) x.remove();   // (Blazor's own marks)
+      for (const e of m.querySelectorAll("script, style, [id]")) if (/^(SCRIPT|STYLE)$/.test(e.tagName)) e.remove(); else e.removeAttribute("id");
+      const c = document.importNode(m, true), t2 = titleOf(d); c.classList.add("kept-page"); c.removeAttribute("id");
+      pages.delete(to); pages.set(to, { copy: c, h: 0, y: 0, when: Date.now(), title: t2 && document.importNode(t2, true) }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
+      M.ahead = (M.ahead || 0) + 1;
+    }).catch(() => { if (ahead === a) ahead = null; });
+  };
+  const pageOf = e => {
+    const a = e.target?.closest?.("a[href]"); if (!a || a.target || a.hasAttribute("download") || a.dataset.enhance === "false") return "";
+    const u = new URL(a.href, location.href); return u.origin !== location.origin || u.hash || retro(u.pathname) || /^\/(auth|login|api|stream|art|debug|alexa|settings|admin)\b/.test(u.pathname) ? "" : u.pathname + u.search;
+  };
+  const letGo = go => { const p = held; held = null; if (p) { clearTimeout(p.t); if (go) fetchPage(p.to); } };
+  document.addEventListener("pointerdown", e => {
+    letGo(false); if (e.button || !e.isPrimary) return; const to = pageOf(e); if (!to) return;
+    if (e.pointerType === "mouse") return fetchPage(to);
+    held = { to, x: e.clientX, y: e.clientY, t: setTimeout(() => letGo(true), 40) };   // (a finger that goes on to scroll fetches nothing)
+  }, { capture: true, passive: true });
+  document.addEventListener("pointermove", e => { if (held && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 8) letGo(false); }, { passive: true });
+  document.addEventListener("pointerup", () => letGo(true), { capture: true, passive: true });
+  document.addEventListener("pointercancel", () => letGo(false), { passive: true });
   const drop = () => {
+    document.querySelector(".kept-title")?.remove();
     if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style");
   };
   // the live page is in: it goes on where the copy's arrival is, so nothing begins again
@@ -158,8 +190,9 @@
   const offer = (url, back) => {
     const p = pages.get(url), m = live(); if (shown || !p || !m || Date.now() - p.when > OLD) return false;
     m.before(p.copy); m.style.cssText = `left:${p.copy.offsetLeft}px;top:${p.copy.offsetTop}px;width:${p.copy.offsetWidth}px`; root.classList.add("kept-on");
+    if (p.title) document.querySelector(".topbar .frame-title")?.before(p.title);
     scrollTo({ top: back ? p.y : 0, behavior: "instant" });
-    const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null };
+    const s = shown = { copy: p.copy, m, h: p.h || p.copy.offsetHeight, from: performance.now(), t: 0, late: 0, press: null, mo: null };
     // ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough for what is on the screen; its covers in
     // sight there, and standing still
     const ready = () => m.offsetHeight >= (performance.now() - s.from < 1200 ? s.h * .9 : Math.min(s.h * .9, scrollY + innerHeight * 1.1)) && [...m.querySelectorAll("img")].slice(0, 60).every(i => i.complete || i.getBoundingClientRect().top > innerHeight);
@@ -205,13 +238,19 @@
     if (document.querySelector(".np")) { drop(); return; }
     // no view transitions in this browser: the page's parts arrive as soon as the new page is put in (before it is drawn)
     M.slideFrom?.(from);
-    if (!vtOK()) { drop(); if (offer(at(), back)) { if (on()) choreo(); } else if (on()) arriveAt = performance.now(); return; }
+    if (!vtOK()) {
+      drop(); if (offer(at(), back)) { if (on()) choreo(); return; }
+      const a = ahead?.url === at() ? ahead : null; if (on()) arriveAt = performance.now();
+      a?.done.then(() => { if (at() === a.url && !came) offer(a.url, back); });
+      return;
+    }
     name(hero, "m-hero");
     const main = document.querySelector("main.content") || document.body, settled = watch(main, 40);
     slides = [];
     const vt = run("page", async () => {
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
-      drop(); const ready = offer(at(), back);
+      drop(); let ready = offer(at(), back); const a = !ready && ahead?.url === at() ? ahead : null;
+      if (a) { await Promise.race([a.done, settled(60, 320)]); ready = !came && at() === a.url && offer(a.url, back); }
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
       if (!ready) await settled(160, 320);
       const waiting = slides ?? []; slides = null;

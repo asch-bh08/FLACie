@@ -97,15 +97,18 @@ async function build(which, i) {
     if (sound) await page.waitForFunction(() => window.__r.sound !== undefined, null, { timeout: 5000, polling: 50 }).catch(() => { });
     const r = await page.evaluate(() => window.__r); if (sound) put(which, `${name}: sound`, r.sound); else { put(which, `${name}: new`, r.fresh); put(which, `${name}: whole`, r.whole); } await sleep(250); if (TRACE) { from = 0; console.log(`--- ${which} ${name}: ${JSON.stringify(r)}\n${seen.slice(0, 40).join('\n')}`); }
   };
-  const tab = (h) => () => page.locator(`.rail-main a[href="${h}"]`).tap();
+  // a finger: down, 80 ms, up (Playwright's own tap is down and up at once, which no finger does); counted from up
+  const touch = await ctx.newCDPSession(page), finger = async (l) => { await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(), points = [{ x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 60) }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points }); await sleep(80); await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const tab = (h) => () => finger(page.locator(`.rail-main a[href="${h}"]`));
   return { round: async () => {
     if (!/song/.test(ONLY || '')) {   // (only the song steps asked for: the rest is not walked)
     await go('/');
     await step('Library tab', tab('/library'));
-    await step('Songs from Library', () => page.locator('main a[href="/songs"]').first().tap());
+    await step('Songs from Library', () => finger(page.locator('main a[href="/songs"]').first()));
     await step('Back to Library', () => page.evaluate(() => { window.__start?.(); history.back(); }));
-    await step('Albums from Library', () => page.locator('main a[href="/albums"]').first().tap());
-    await step('An album', () => page.locator('main a[href^="/album/"]').nth(2).tap());
+    await step('Albums from Library', () => finger(page.locator('main a[href="/albums"]').first()));
+    await step('An album', () => finger(page.locator('main a[href^="/album/"]').nth(2)));
     await step('Back to Albums', () => page.evaluate(() => { window.__start?.(); history.back(); }));
     await step('Search tab', tab('/search'));
     const box = page.locator('.topbar input, main input[type="search"], main input[type="text"]').filter({ visible: true }).first(); await box.tap(); await sleep(400);
@@ -113,9 +116,9 @@ async function build(which, i) {
     await step('Home tab', tab('/'));
     }
     await go('/songs');
-    await step('A song', () => page.locator('.track button.track-main').nth(3).tap(), { sound: true });
-    await step('Next song', () => page.getByRole('button', { name: /^Next/ }).filter({ visible: true }).first().tap(), { sound: true });
-    await step('Now Playing opens', () => page.getByRole('button', { name: 'Open Now Playing' }).tap());
+    await step('A song', () => finger(page.locator('.track button.track-main').nth(3)), { sound: true });
+    await step('Next song', () => finger(page.getByRole('button', { name: /^Next/ }).filter({ visible: true }).first()), { sound: true });
+    await step('Now Playing opens', () => finger(page.getByRole('button', { name: 'Open Now Playing' })));
   }, close: () => browser.close() };
 }
 const names = Object.keys(DIRS), b = Object.fromEntries(await Promise.all(names.map(async (w, i) => [w, await build(w, i)])));

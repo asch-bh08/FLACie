@@ -77,3 +77,23 @@ test('a press while a page still moves in is not lost, with a mouse and with a f
     hold = 0; await gone(p); await expect(p.locator('main .track-main').first()).toBeVisible();
   }
 });
+
+test('a page not seen before is there from the press, with its title, while the live line is still on its way', async ({ page }) => {
+  await signIn(page);
+  const link = page.locator('main a[href^="/album/"]').nth(2), at = (await link.boundingBox())!;
+  const asked = page.waitForRequest((r) => r.headers()['x-flacie-ahead'] === '1'); hold = 1500;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 3); await page.mouse.down(); const r = await asked; expect((await r.response())!.status()).toBe(200);
+  await page.waitForTimeout(150); await page.mouse.up();
+  await expect(kept(page).locator('.track-main').first()).toBeVisible({ timeout: 1200 });
+  const title = page.locator('.topbar .kept-title'); if (await title.count()) expect((await kept(page).locator('h1').first().textContent())!).toContain((await title.textContent())!.trim());
+  hold = 0; await gone(page); await expect(page.locator('.kept-title')).toHaveCount(0); await expect(page.locator('main .track-main').first()).toBeVisible();
+});
+
+test('a finger that scrolls away from a link fetches nothing', async ({ page }) => {
+  await signIn(page); const asked: string[] = []; page.on('request', (r) => { if (r.headers()['x-flacie-ahead']) asked.push(r.url()); });
+  await page.locator('main a[href^="/album/"]').nth(2).evaluate(async (el) => {
+    const send = (t: string, dy: number) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, isPrimary: true, pointerType: 'touch', pointerId: 5, clientX: 60, clientY: 300 + dy }));
+    send('pointerdown', 0); send('pointermove', -20); await new Promise((ok) => setTimeout(ok, 80)); send('pointercancel', -20); await new Promise((ok) => setTimeout(ok, 300));
+  });
+  expect(asked).toEqual([]);
+});

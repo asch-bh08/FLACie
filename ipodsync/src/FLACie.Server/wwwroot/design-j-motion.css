@@ -13,6 +13,7 @@
    Only the page area takes part; the side menu, the top bar and the player stay still ---- */
 :root.vt-page main.content { view-transition-name: m-page; }
 /* the live page waits unseen behind the copy of it (motion.js, pages kept as they were left; 4l1) */
+:root.kept-on .topbar:has(.kept-title) .frame-title:not(.kept-title) { display: none; }
 :root.kept-on main.content:not(.kept-page) { position: absolute; margin: 0; visibility: hidden; pointer-events: none; view-transition-name: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; animation-timing-function: var(--m-ease); }
 ::view-transition-group(m-page) { animation-duration: 0s; }

@@ -105,6 +105,24 @@ public class PlaylistMirrorTests
         Assert.All(at.Writes, w => Assert.StartsWith("dad ", w));
     }
 
+    /// <summary>Background work waits for as long as anybody on the server is listening. Sharing did too, and kept every other save of the account waiting behind it (25 Dec).</summary>
+    [Fact]
+    public async Task Somebody_listening_holds_up_neither_sharing_nor_a_save()
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad"); var (sam, sj) = await In(at, "sam"); var soon = TimeSpan.FromSeconds(5);
+        dj.Gate.Streaming = sj.Gate.Streaming = () => true;
+        // the phone put it in the account, and FLACie Web hears of it
+        var p = dad.CreatePlaylist("Road trip"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); dad.SharePlaylist(p.Id, "sam", true);
+        await dad.CarryListsAsync(dj).WaitAsync(soon);
+        using (JellyfinGate.Use(GatePriority.Background)) await sam.RefreshSharedAsync(sj).WaitAsync(soon);   // (told from the other one's background work)
+        Assert.Equal("Road trip", Assert.Single(sam.SharedPlaylists).Name);
+        // a first look at everything, with one still to go, and a save beside it
+        var q = dad.CreatePlaylist("Second"); dad.AddToPlaylist(q.Id, dad.Library.ByPath(Song(2))!); dad.SharePlaylist(q.Id, "sam", true);
+        Task look; using (JellyfinGate.Use(GatePriority.Background)) look = dad.LookAtListsAsync(dj);
+        await dad.SaveAsync(dj).WaitAsync(soon); await look.WaitAsync(soon);
+        Assert.Equal(2, at.Lists.Count);
+    }
+
     [Fact]
     public async Task Make_public_a_new_name_other_songs_and_deleting_go_along()
     {

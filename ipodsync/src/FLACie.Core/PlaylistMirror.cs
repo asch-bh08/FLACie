@@ -52,6 +52,9 @@ public sealed partial class UserSession
     public async Task LookAtListsAsync(JellyfinClient jf, Task<List<ServerPlaylist>>? read = null, CancellationToken ct = default)
     {
         if (Jellyfin is not { } a) return;
+        // a look at everything may wait for its turn, but not with one to share still to go
+        using var prio = OwnLists().Any(p => p.JellyfinId is null && (p.Public || p.With.Count > 0)) ? JellyfinGate.Use(GatePriority.Visible) : null;
+        if (prio is not null) read = null;   // (that one may be waiting for its turn)
         try { await CarryListsAsync(jf, await (read ?? ReadServerListsAsync(jf, a, ct)), ct); looked = true; }
         catch (Exception) { ListsBehind = true; nextTry = DateTime.UtcNow.AddMinutes(1); }
     }
@@ -132,7 +135,8 @@ public sealed partial class UserSession
     public async Task CarryListsAsync(JellyfinClient jf, IReadOnlyList<ServerPlaylist>? server = null, CancellationToken ct = default)
     {
         if (!ProfileLoaded || Jellyfin is null) return;
-        using var prio = JellyfinGate.Use(GatePriority.Background);
+        // (somebody waits for this, and the account can save nothing else meanwhile: as background work it stood still for as long as anybody on the server was listening, 25 Dec)
+        using var prio = JellyfinGate.Use(GatePriority.Visible);
         await syncing.WaitAsync(ct);
         try { if (await CarryAsync(jf, server, ct) || unsaved) await PushAsync(jf, ct); }
         finally { syncing.Release(); }
@@ -338,6 +342,7 @@ public sealed partial class UserSession
     public async Task<bool> RefreshSharedAsync(JellyfinClient jf, CancellationToken ct = default)
     {
         if (Jellyfin is not { } a) return false;
+        using var prio = JellyfinGate.Use(GatePriority.Visible);   // (somebody has just shared one: it is told from the other one's background work)
         var before = sharedStamp;
         await ReadServerListsAsync(jf, a, ct);
         return sharedStamp != before;

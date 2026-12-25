@@ -26,7 +26,8 @@ await page.goto(base + '/login'); await page.locator('#jf-form summary').click()
 await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await sl(2500);
 const done = page.locator('.admin-guide').getByRole('button', { name: 'Done' }); if (await done.isVisible()) await done.click();
 await page.goto(`${base}/search?q=${encodeURIComponent(station)}`);
-const play = page.getByRole('button', { name: new RegExp(`^Play ${station.replace(/[^\w ]/g, '.')}`, 'i') }).first();
+// (from the stations, not a song of that name: "Groove Salad" played nothing for half an hour, 25 Dec)
+const play = page.locator('.sr-stations').getByRole('button', { name: new RegExp(`^Play ${station.replace(/[^\w ]/g, '.')}`, 'i') }).first();
 try { await play.waitFor(); } catch { console.log('no such station found; buttons:', (await page.getByRole('button', { name: /^Play / }).evaluateAll((e) => e.map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()))).slice(0, 12).join(' | ')); if (arg('shot')) await page.screenshot({ path: arg('shot'), type: 'jpeg', quality: 70 }); process.exit(1); }
 console.log('station:', await play.getAttribute('aria-label')); await play.click(); t0 = Date.now();
 const look = () => page.evaluate(() => { const a = [...(window.__played ?? [])].find((x) => /\/api\/radio\/live\//.test(x.currentSrc)); const b = document.querySelector('.player .bar-text');

@@ -35,7 +35,7 @@
         @foreach (var p in sharedToYou)
         {
             var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-            <a class="card" href="/playlist/@Uri.EscapeDataString(p.Id)"><span class="pl-shared-cover"><Cover ArtKey="@(art)" Class="square" /><span class="k-tag pl-shared-tag">Shared</span></span><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
+            <a class="card" href="/playlist/@Uri.EscapeDataString(p.Id)"><span class="pl-shared-cover"><Cover ArtKey="@(art)" Class="square" /><span class="k-tag pl-shared-tag">Shared</span></span><span class="card-title">@p.Name</span><span class="card-sub">@(Session.MadeBy(p) is { } by ? $"From {by} · " : "")@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
         }
     </div>
 }

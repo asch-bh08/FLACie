@@ -1319,7 +1319,12 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
                 // the new top (owner, 12 Dec, 0t): Playlists | Quick picks, the pick in the dial's centre, its songs or the queue under it
-                Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column { if (!LocalHardware.current) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)); HomeTopDial(picks, pls, nav, snap) } }
+                Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column {
+                    val strip = !LocalHardware.current; val under = Dial.stripUnder(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
+                    if (strip && !under) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                    HomeTopDial(picks, pls, nav, snap)
+                    if (strip && under) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
             if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {

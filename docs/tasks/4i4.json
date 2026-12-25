@@ -2,32 +2,32 @@
  "parts": [
   {
    "name": "The strip at the top of Home: the station on air with its song, one tap plays or stops, next station, a tap on it opens Radio",
-   "web": null,
+   "web": "4i4-tuner.spec: play, stop, next station and a tap opens Radio; whole at 320, 390, 820, 1440",
    "phone": null
   },
   {
    "name": "The tuner on the Radio page: three kinds (DAB radio, Live stations, Mixes) with a line that says what each is, drag or flick, the station that stops under the needle plays",
-   "web": null,
+   "web": "4i4-tuner.spec: a drag at 1440 and 390 tunes in to the station it stops on, nothing before; tap and arrow keys too; three kinds, each says what it is",
    "phone": null
   },
   {
    "name": "What is on under the tuner: ON AIR or LIVE, the song, its quality, Save and Stop",
-   "web": null,
+   "web": "4i4-tuner.spec: ON AIR, the name, Save puts it on the dial and in Your stations, Stop and Play",
    "phone": null
   },
   {
    "name": "The tuner in Now Playing while a station is on",
-   "web": null,
+   "web": "4i4-tuner.spec: the dial in Now Playing follows what plays, a tap on it changes station",
    "phone": null
   },
   {
    "name": "ON AIR in the player bar",
-   "web": null,
+   "web": "4i4-tuner.spec: ON AIR in the bar on another page, whole at 320 and 390",
    "phone": null
   },
   {
    "name": "Everything the Radio page had is still there: find or make a mix, your stations, frequently played, local radio, popular, mixes, browse all",
-   "web": null,
+   "web": "4i4-tuner.spec: find or make a mix, local radio, popular, mixes and browse all are there; live stations seen in the picture",
    "phone": null
   },
   {
@@ -42,7 +42,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "4i4-tuner.spec at 320, 360, 820, 1024, 1920: nothing wider than the screen, nothing cut, keys 44 or more",
    "phone": null
   },
   {
@@ -52,8 +52,8 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "BBC Sounds has the same dial on its Listen page; ours starts on the stations you saved and play, stands in the player too, and Home's strip starts one with a tap",
+   "phone": "same as the web: your stations first, the dial in the player, Home's strip"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",

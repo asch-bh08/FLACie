@@ -53,7 +53,7 @@
             </div>
             <p class="radio-say"><Icon Name="@(kind == "mix" ? "shuffle" : "radio")" Size="20" /><span>@Says</span></p>
             @if (stops is null) { <div class="tuner-empty" role="status">Finding stations…</div> }
-            else if (stops.Count == 0) { <div class="tuner-empty" role="status">@(kind == "own" ? "No live stations yet. They start once at least 12 songs in your library go together." : "The station list didn't answer. Try again in a minute.")</div> }
+            else if (stops.Count == 0) { <div class="tuner-empty" role="status"><p>@(kind == "own" ? "No live stations yet. They start once at least 12 songs in your library go together." : "The station list didn't answer.")</p>@if (kind == "dab") { <button type="button" class="btn" @onclick="ListsAgain">Try again</button> }</div> }
             else
             {
                 <RadioTuner @key="kind" @ref="tuner" Stops="stops" On="@on" Label="@KindName" OnTuned="Tune" />
@@ -121,7 +121,7 @@
             <h2 class="k-h2 radio-up">Popular@(country.Length > 0 ? " near you" : "")</h2>
             <p class="radio-sub">DAB radio: the real stations, on air now.</p>
             @if (popular is null) { <Skeleton Label="Finding stations…" /> }
-            else if (popular.Count == 0) { <p class="radio-none" role="status">The station list didn't answer. Try again in a minute.</p> }
+            else if (popular.Count == 0) { <p class="radio-none" role="status">The station list didn't answer. <button type="button" class="btn" @onclick="ListsAgain">Try again</button></p> }
             else { <div class="radio-pop" aria-label="Popular stations">@foreach (var st in popular.Take(15)) { @Card(st, popular) }</div> }
         </section>
 
@@ -359,6 +359,7 @@
         try { popular = AppHost.Radio is { } r ? await r.Live(country, "", "", CancellationToken.None) : []; } catch (Exception) { popular = []; }
         StateHasChanged();
     }
+    Task ListsAgain() => Task.WhenAll(LoadPopular(), LoadLocal());
     async Task FindLater() { var f = find; await Task.Delay(400); if (f == find) await Load(); }
 
     // the list it was picked from plays as the queue, so Next and Previous change station like a radio's buttons

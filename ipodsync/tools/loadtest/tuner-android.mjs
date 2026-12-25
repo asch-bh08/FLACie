@@ -6,7 +6,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, drag } from './adbui.mjs';
+import { welcomeAway } from './signin-ui.mjs';
 
 // a port of its own: the fit tool and other walks use 5391 too, and this one once joined their server's stations
 const free = () => new Promise((ok) => { const s = http.createServer(); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -66,6 +67,7 @@ async function main() {
   tapNode(find(ui, 'Sign in with Quick Connect'));
   await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
   const step = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
+  await sleep(3000); await welcomeAway();   // (the welcome card stood over Home the whole walk, 25 Dec)
   step('signed-in');
   const results = []; const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); return ok; };
   const texts = () => (dump() ?? []).map(label).filter(Boolean);
@@ -88,17 +90,17 @@ async function main() {
   // the dial: a swipe to the left goes on to a later station, which plays
   const dialY = () => { const n = dump() ?? []; const s = n.find((x) => /^Stations: swipe/.test(label(x))) ?? stops(n)[0]; return s?.cy ?? 900; };
   let y = dialY(); await sleep(1500);
-  sh(`input swipe 700 ${y} 380 ${y} 500`); ui = await waitUi((n) => has(n, 'ON AIR') && !has(n, 'Turn the dial'), 20000, 700);
+  drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR') && !has(n, 'Turn the dial'), 20000, 700);
   check('a swipe along the dial starts the station it stops on', !!ui); await sleep(2500); pic('3-tuned'); const first = hear();
   check('and it is heard', first.playing, JSON.stringify(first));
   const nowName = () => { const n = dump() ?? [], air = n.find((x) => label(x) === 'ON AIR' && x.cy > y); return label(n.filter((x) => air && x.cy > air.cy && x.cy < air.cy + 120 && x.cx < 700)[0] ?? {}); };
-  const a = nowName(); sh(`input swipe 700 ${y} 380 ${y} 500`); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
+  const a = nowName(); drag(700, y, 380, y); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
   ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
   // the other kinds
   if (await tapWord(/^Live stations$/)) { await sleep(2500); pic('4-live-stations'); check('Live stations says what it is', has(dump(), 'Everyone hears the same second')); }
   if (await tapWord(/^Mixes$/)) { await sleep(2000); pic('5-mixes'); check('Mixes says what it is', has(dump(), 'only for you')); }
   await tapWord(/^DAB radio$/); await sleep(1500);
-  sh(`input swipe 380 ${y} 700 ${y} 500`); await sleep(4500); const c = nowName();
+  drag(380, y, 700, y); await sleep(4500); const c = nowName();
   // Home again: the strip has the station, ON AIR in it and in the bar
   key('KEYCODE_BACK'); ui = await waitUi((n) => !!strip(n), 20000, 900); await sleep(1500); pic('6-home-on-air'); ui = dump();
   check('the strip shows the station on air', !!c && label(strip(ui) ?? {}).includes(c), `${label(strip(ui) ?? {})} / ${c}`);
@@ -107,7 +109,7 @@ async function main() {
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
   // Now Playing: the small dial
   await tapWord(/Open Now Playing/); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
-  if (dial) { const was = (ui ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; sh(`input swipe 700 ${dial.cy} 420 ${dial.cy} 500`); await sleep(4500); const is = (dump() ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next'); }
+  if (dial) { const was = (ui ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; drag(700, dial.cy, 420, dial.cy); await sleep(4500); const is = (dump() ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next'); }
   key('KEYCODE_BACK'); await sleep(1500);
   // other sizes: Home, Radio and the player
   for (const [n, size, dens, font] of [['320', '720x1280', 360, 1.0], ['320-big', '720x1280', 360, 1.3], ['s22-big', '1080x2340', 480, 1.3], ['open', '1812x2176', 400, 1.0]]) {

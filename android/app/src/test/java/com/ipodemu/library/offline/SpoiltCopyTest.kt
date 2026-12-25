@@ -45,10 +45,15 @@ class SpoiltCopyTest {
             } catch (_: Exception) { if (server.isClosed) return@thread }
         }
     }
-    @After fun close() = server.close()
+    // the clock of a test phone stands still just after its start, so "nobody touched the screen for 3 s" never came: each download waited its longest, 20 s, and only
+    // passed when a test before it had moved the clock (25 Dec)
+    init { com.ipodemu.library.tags.UserActivity.last = -60_000 }
+    @After fun close() { server.close(); com.ipodemu.library.tags.UserActivity.last = 0 }
 
     private fun song(id: String, title: String) = Track("$base/Audio/${id.repeat(32)}/stream?static=true", title, "Untagged Lab", "Quiet Album", "Untagged Lab", "", 1, 0, 180_000, 2011, true, null, 0, 0, TrackSource.JELLYFIN)
-    private fun until(what: String, ok: () -> Boolean) { val end = System.nanoTime() + 20_000_000_000L; while (!ok()) { check(System.nanoTime() < end) { "never: $what" }; Thread.sleep(20) } }
+    private val said = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+    /** [state]: what is seen on the way, told when it never comes. */
+    private fun until(what: String, state: () -> String = { "" }, ok: () -> Boolean) { val t0 = System.nanoTime(); while (!ok()) { state().let { if (said.add(it)) said.add("@${(System.nanoTime() - t0) / 1_000_000} ms") }; check(System.nanoTime() - t0 < 20_000_000_000L) { "never: $what; seen: ${said.joinToString(" | ")}" }; Thread.sleep(20) } }
     private fun prefs() = Prefs(ctx).also { it.offlinePaused = true; it.offlineWifiOnly = false; it.offlineAutoFavorites = true; it.jellyfinUrl = base }
     private fun saved(vararg songs: Pair<Track, ByteArray>) {
         val ix = OfflineIndex()
@@ -73,7 +78,7 @@ class SpoiltCopyTest {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) })
         p.offlinePaused = false; m.kick()
-        until("both fetched") { m.isDownloaded(short.path) && m.isDownloaded(page.path) }
+        until("both fetched", { m.statusLine + " " + m.entries.joinToString { "${it.title}: ${it.state} ${it.bytes}/${it.total} ${it.error ?: ""}" } + " waits: ${m.waitReason()}" }) { m.isDownloaded(short.path) && m.isDownloaded(page.path) }
         assertArrayEquals(whole, m.localFile(short)!!.readBytes()); assertArrayEquals(whole, m.localFile(page)!!.readBytes())
         assertArrayEquals(whole, goodFile.readBytes()); assertEquals("the good one was never written again", stamp, goodFile.lastModified())
         assertTrue(dir.list()!!.none { it.endsWith(".part") }); assertEquals(3, dir.list()!!.size)

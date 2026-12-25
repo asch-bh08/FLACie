@@ -74,8 +74,8 @@ test('the strip on Home: play, stop, the next station, and a tap opens Radio', a
   await strip.getByRole('button', { name: 'Next station' }).click(); await expect(play).not.toHaveAttribute('aria-label', `Stop ${dial[1]}`, { timeout: 15_000 });
   await expect(play).toHaveAttribute('aria-label', /^Stop /, { timeout: 15_000 }); await play.click(); await expect(play).toHaveAttribute('aria-label', /^Play /);
   for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1440, 900]]) {
-    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); const b = (await strip.boundingBox())!, dialTop = (await page.locator('.home-tri').boundingBox())!.y;
-    expect(b.x >= 0 && b.x + b.width <= w && b.height < 100 && b.y + b.height <= dialTop + 1, `${w}: ${JSON.stringify(b)} dial ${dialTop}`).toBe(true);
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); const b = (await strip.boundingBox())!, dialBox = (await page.locator('.htri-dial').boundingBox())!;
+    expect(b.x >= 0 && b.x + b.width <= w && b.height < 100 && (h < 620 ? b.y >= dialBox.y + dialBox.height : b.y + b.height <= dialBox.y + 1), `${w}: ${JSON.stringify(b)} dial ${JSON.stringify(dialBox)}`).toBe(true);
   }
   await strip.locator('.onair-open').click(); await expect(page).toHaveURL(/\/radio$/);
 });
@@ -116,4 +116,38 @@ test('whole at every size, and all the page had is still there', async ({ page }
   }
   await expect(page.locator('.radio-find')).toBeVisible();
   for (const n of ['Local radio', 'Popular stations', 'Mixes for you', 'Browse all DAB radio']) await expect(page.getByRole('region', { name: n })).toBeAttached();
+});
+
+test('the player bar says ON AIR on every page, whole on the smallest phone', async ({ page }) => {
+  await open(page, 390, 844); const dial = await names(page);
+  await page.locator('.tuner-stop').nth(1).click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library' }).click(); await expect(page.locator('.tuner')).toHaveCount(0); const bar = page.locator('.player .bar-live'); await expect(bar).toContainText('ON AIR', { timeout: 20_000 }); await expect(page.locator('.player')).toContainText(dial[1]);
+  for (const w of [320, 390]) { await page.setViewportSize({ width: w, height: 640 }); await page.waitForTimeout(250); const b = (await bar.boundingBox())!; expect(b.x >= 0 && b.x + b.width <= w && b.height < 24, `${w}: ${JSON.stringify(b)}`).toBe(true); }
+});
+
+test.describe('the station list is away', () => {
+  test.use({ locale: 'fr-FR', timezoneId: 'Europe/Paris' });   // (a country no other test asks for: a list that came once is kept a day)
+  test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__radio/down?on=0`); });
+  test('the dial says so, Try again brings the stations, and Mixes work meanwhile', async ({ page, request }) => {
+    await request.get(`${MOCK}/__radio/down?on=1`);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
+    await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.goto('/radio');
+    // (stations played or saved before still stand on the dial then, as they should; with none the dial itself says it: the same button)
+    const none = page.locator('.radio-none').filter({ hasText: "didn't answer" }), again = page.getByRole('button', { name: 'Try again' }).first(); await expect(none).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.tuner-empty', { hasText: 'Finding' })).toHaveCount(0); await expect(page.locator('.tuner-stop, .tuner-empty').first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Mixes' }).click(); await expect(page.locator('.tuner-stop').first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('tab', { name: 'DAB radio' }).click();
+    // still away: asked again and refused again, and only then is the list back (it came back while that second question was on its way, and there was nothing left to press)
+    const refused = async () => (await (await request.get(`${MOCK}/__radio/down?on=1`)).json()).refused as number; const first = await refused(); await again.click(); await expect.poll(refused).toBeGreaterThan(first);
+    let was = -1; await expect.poll(async () => { const n = await refused(), same = n === was; was = n; return same; }, { intervals: [600] }).toBe(true); await expect(none).toBeVisible({ timeout: 15_000 });
+    await request.get(`${MOCK}/__radio/down?on=0`); await again.click(); await expect(none).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('.tuner-stop').filter({ hasText: 'Lab Paris Jazz' })).toBeAttached({ timeout: 15_000 });
+  });
+});
+
+test("on a short phone Home's strip makes way for the picked one and its buttons", async ({ page }) => {
+  await open(page, 320, 568); await page.goto('/'); await setupDone(page); await expect(page.locator('.onair')).toBeVisible({ timeout: 20_000 }); await page.evaluate(() => scrollTo(0, 0));
+  const at = () => page.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(); return { strip: b('.onair').top, tri: b('.htri-dial').top, end: b('.htri-dial').bottom, picks: b('.htri-grid').top, buttons: b('.home-tri .ocap-act').bottom }; });
+  const small = await at(); expect(small.strip).toBeGreaterThanOrEqual(small.end); expect(small.strip).toBeLessThan(small.picks); expect(small.buttons).toBeLessThanOrEqual(568 - 62 - 66);   // (over the tabs and the player)
+  await page.setViewportSize({ width: 390, height: 664 }); await expect.poll(async () => { const a = await at(); return a.strip < a.tri; }).toBe(true);
 });

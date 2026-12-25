@@ -13,6 +13,10 @@ class RadioTunerTest {
         for ((name, face) in listOf("Capital FM" to "CF", "Radio 1" to "R1", "Heart 80s" to "H80", "Kiss" to "KI", "Radio 100.7" to "R10", "(Jazz) FM" to "JF", "!!!" to "FM", "" to "FM")) assertEquals(name, face, Dial.short(name))
     }
 
+    @Test fun homesStripMakesWayOnAShortScreenOnly() {
+        for ((height, under) in listOf(568 to true, 616 to true, 699 to true, 700 to false, 756 to false, 891 to false)) assertEquals("$height dp", under, Dial.stripUnder(height))
+    }
+
     @Test fun theNearestOneIsUnderTheNeedle() {
         assertEquals(1, Dial.nearest(listOf(Triple(0, 0, 100), Triple(1, 100, 100), Triple(2, 200, 100)), 160))
         assertEquals(null, Dial.nearest(emptyList(), 160))

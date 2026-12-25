@@ -15,6 +15,12 @@ async function signIn(page: Page) {
 }
 
 async function playLab(page: Page) {
+  // the songs are 3 seconds long and a busy computer took longer to reach Pause, so the next one was on (25 Dec): the page itself presses it once Lab 1's clock moves,
+  // and looks that it held (a press while the sound is only starting is played over)
+  await page.addInitScript(() => { if (sessionStorage.getItem('held')) return; let last = 0; const t = setInterval(() => {
+    const at = document.querySelector('.player .time-restart')?.textContent?.trim(); if (!at || at === '0:00') return;
+    const b = document.querySelector<HTMLElement>('.player button.play'); if (b?.getAttribute('aria-label') === 'Play') { if (Date.now() - last > 600) { clearInterval(t); sessionStorage.setItem('held', '1'); } }
+    else if (b && Date.now() - last > 600) { last = Date.now(); b.click(); } }, 40); });
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
@@ -43,10 +49,8 @@ test.describe.serial('Up next editing', () => {
     expect(await nowTitle(page)).toBe('Lab 1');
     expect(await upNext(page)).toEqual(['Lab 2', 'Lab 3', 'Lab 4', 'Lab 5', 'Lab 6', 'Lab 7', 'Lab 8']);
     await expect.poll(() => page.evaluate(() => (window as any).flacie.ready()), { timeout: 15_000 }).toBe(true);
-    const clock = async () => (await page.locator('.player .seek span').first().innerText()).trim();
-    // the mock's songs are 3 seconds long: pause, so the queue does not move on by itself while the edits are made
+    const clock = async () => (await page.locator('.player .time-restart').first().innerText()).trim();
     await expect.poll(clock, { timeout: 10_000 }).not.toBe('0:00');
-    await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
     await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
     const c0 = await clock();
     expect(c0).not.toBe('0:00');
@@ -105,7 +109,8 @@ test.describe.serial('Up next editing', () => {
     await signIn(page);
     await playLab(page);
     await openQueue(page);
-    await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
+    await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible({ timeout: 10_000 });   // (paused by playLab)
+    expect(await nowTitle(page)).toBe('Lab 1');
     await page.getByRole('button', { name: 'Move Lab 5 to the top of the queue' }).click();
     await expect.poll(() => upNext(page)).toEqual(['Lab 5', 'Lab 2', 'Lab 3', 'Lab 4', 'Lab 6', 'Lab 7', 'Lab 8']);
     await page.getByRole('button', { name: 'Save the queue as a playlist' }).click();

@@ -63,7 +63,9 @@ test('it fits: every size, long names, one song, none, a phone on its side, big 
       await page.setViewportSize({ width: w, height: h }); await page.evaluate((b) => { document.documentElement.style.fontSize = b ? '130%' : ''; scrollTo(0, 0); }, big); await page.waitForTimeout(300);
       const a = await look(page), at = `${url} ${w}x${h}${big ? ' big text' : ''}`;
       expect(a.side, `${at}: nothing beside the screen`).toBe(false);
-      expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual(url === '/favorites' ? [0, Math.round((a.play.b - a.play.t) - (a.cover.b - a.cover.t))] : [8, 8]);   // (Liked songs: Play is the top right one of four squares, 4i6)
+      // (Liked songs: a round Play in the middle of the last of its four squares, 4k2)
+      if (url === '/favorites') { const r = a.cover.r - a.play.r, b = a.cover.b - a.play.b, side = a.cover.r - a.cover.l; expect(Math.abs(r - b), `${at}: Play in the middle of the last square`).toBeLessThanOrEqual(1); expect(r >= 0 && r <= side * .1 && a.play.l >= (a.cover.l + a.cover.r) / 2, `${at}: Play in the last square, ${JSON.stringify([a.play, a.cover])}`).toBe(true); }
+      else expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual([8, 8]);
       expect(a.h1.l, `${at}: the name beside Play`).toBeGreaterThanOrEqual(a.play.r + 4); expect(a.h1.r, at).toBeLessThanOrEqual(w);
       expect(a.boxed, `${at}: plain icons on every page, Liked songs too (4h7)`).toBe(0);
       // "59 min" never as "59" and "min" on two lines: the facts break between one fact and the next (24 Dec)

@@ -136,7 +136,7 @@ const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.allo
   lab1.copy(pcm, 0, 10 * 16000, 150 * 16000);   // Lab 1 (2.5 min) from 10 s to its end (140 s), then quiet
   return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); })();
 let flakyFailed = false;
-const radioAsks = [], radioPlays = [];
+const radioAsks = [], radioPlays = []; let radioDown = false, radioRefused = 0;
 let longSession = false, sessionPaused = false, sessionDeaf = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
 let noLyrics = new Set(), heldLyrics = null;
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
@@ -250,7 +250,9 @@ http
       if (t && p === `/Playlists/${t.Id}/Users/u1` && m === 'GET') return t.Public ? json(res, 404, {}) : json(res, 200, { UserId: 'u1', CanEdit: false });
       if (t && p === `/Playlists/${t.Id}/Items` && m === 'GET') return json(res, 200, { Items: t.Ids.map((id) => songs.find((x) => x.Id === id)).filter(Boolean).map((x) => ({ ...x, Type: 'Audio' })), TotalRecordCount: t.Ids.length }); }
     // the radio station directory's stand-in (FLACIE_RADIO_DIRECTORY): radio-browser.info's answer shape, and an endless live stream
+    if (p === '/__radio/down') { radioDown = new URL(req.url, 'http://x').searchParams.get('on') === '1'; return json(res, 200, { refused: radioRefused }); }
     if (p === '/__radio/json/stations/search') {
+      if (radioDown) { radioRefused++; return json(res, 503, {}); }
       const u = new URL(req.url, 'http://x'); const cc = u.searchParams.get('countrycode') || ''; const tag = u.searchParams.get('tag') || ''; const name = (u.searchParams.get('name') || '').toLowerCase();
       radioAsks.push(u.search);
       const st = (id, n, c, cn, tags, votes) => ({ stationuuid: id, name: n, url_resolved: `http://127.0.0.1:${PORT}/__radio/live/${id}`, favicon: '', tags, country: cn, countrycode: c,

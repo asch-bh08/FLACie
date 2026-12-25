@@ -75,6 +75,9 @@ internal data class DialStop(val id: String, val name: String, val kind: DialKin
 
 /** The dial's rules, apart from its drawing (RadioTunerTest). */
 internal object Dial {
+    /** On a short screen Home's strip stands under the half circle: over it, it pushed the song list and Shuffle beside the name under the player (320 x 640, 25 Dec). */
+    fun stripUnder(screenHeight: Int): Boolean = screenHeight < 700
+
     /** What a station is called on its round face: its first letters, or the number it goes by (Capital FM: CF; Radio 1: R1). The web's RadioTuner.Short. */
     fun short(name: String): String {
         val w = name.split(' ', '-', '_', '.', '/', '(', ')', '&', ',').filter { it.isNotEmpty() && it[0].isLetterOrDigit() }

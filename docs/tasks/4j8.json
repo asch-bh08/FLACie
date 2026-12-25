@@ -27,12 +27,12 @@
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "measured 25 Dec, phone size, 7 rounds each, median: Lyrics readable 133 ms after the press (old build 129), settled 514 ms (516), no long task in any",
    "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "Spotify's web player: searched its forum, no break on opening lyrics reported, only lines half a second late; the gap was our 60 ms click, now 12 switches recorded clean",
    "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {

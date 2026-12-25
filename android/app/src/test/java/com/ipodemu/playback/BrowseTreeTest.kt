@@ -463,4 +463,14 @@ class BrowseTreeTest {
         list = list + Group("Abba", listOf(t(2, artist = "Abba")), null)
         assertEquals(listOf("Abba", "Blur"), BrowseTree.children(BrowseTree.ARTISTS, 0, 50, src).map { it.title })
     }
+
+    // the car tells the listening log where a play came from (4j9): Home's shelves, a search, the liked songs; a list with a name of its own is told by that name
+    @Test fun aPickInTheCarSaysWhereItCameFrom() {
+        for (shelf in listOf(BrowseTree.HOME, BrowseTree.QUICK, BrowseTree.RECENT, BrowseTree.POPULAR))
+            for (id in listOf("all:$shelf", "shuf:$shelf", BrowseTree.songId(shelf, "/a.flac"))) assertEquals(id, "home", BrowseTree.listenFrom(id))
+        assertEquals("search", BrowseTree.listenFrom(BrowseTree.voiceId("abba", "/a.flac")))
+        assertEquals("search", BrowseTree.listenFrom(BrowseTree.songId("", "/a.flac")))
+        assertEquals("list:Liked songs", BrowseTree.listenFrom("shuf:" + BrowseTree.FAVORITES))
+        assertEquals(null, BrowseTree.listenFrom(BrowseTree.songId(BrowseTree.albumId("x"), "/a.flac")))
+    }
 }

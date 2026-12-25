@@ -107,8 +107,12 @@ async function main() {
     if (b) { const was = label(b); tapNode(b); await sleep(1800); const next = (dump() ?? []).filter((x) => MORE.test(label(x))).map(label); step('2-radio-more'); check('Radio: a press shows more', !next.includes(was), `${was} -> ${next.join(',') || 'all shown'}`); } }
 
   // 3. a mix's own page: three songs, six, then all twenty (it stopped at forty with no button before)
-  for (let i = 0; i < 16 && !all(/^Find a station or make a mix$/).some((x) => x.cy > 200); i++) { sh('input swipe 540 700 540 1800 300'); await sleep(700); }
-  { const f = all(/^Find a station or make a mix$/).pop(); if (f) tapAt(f.cx, f.cy); await sleep(900); typeText('testmix'); await sleep(1500); await keyboardAway(); }
+  // (all of the field in sight, under the page's bar: its first edge was enough, and the press went beside it. Then the word is read back)
+  const field2 = () => all(/^Find a station or make a mix$/).filter((x) => x.cy > 340).pop(), typed = () => (dump() ?? []).some((x) => /testmix/.test(x.text ?? ''));
+  for (let i = 0; i < 30 && !field2(); i++) { sh('input swipe 540 700 540 1900 300'); await sleep(900); }
+  step('3-field'); check("back up at Radio's search field", !!field2());
+  for (let i = 0; i < 3 && !typed(); i++) { const f = field2(); if (f) tapAt(f.cx, f.cy); await sleep(1500); typeText('testmix'); await sleep(1500); }
+  check('the word stands in it', typed()); await keyboardAway(); step('3-typed');
   { let r = null; for (let i = 0; i < 8 && !r; i++) { r = (dump() ?? []).find((x) => /^testmix Radio$/.test(label(x)) && x.cy < 2050); if (!r) { down(); await sleep(900); } } if (r) tapNode(r); }
   const head = await waitUi((n) => has(n, 'Test Mix One') && has(n, 'COMING UP'), 40000, 1200); step('3-mix');
   check('the mix opens', !!head);

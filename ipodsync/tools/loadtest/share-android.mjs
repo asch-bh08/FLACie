@@ -146,7 +146,7 @@ async function main() {
   check('Library: a "Shared with you" heading with Dad\'s playlist under it, yours above', libOk && !!head && !!dads && dads.cy > head.cy && (!road || road.cy < head.cy),
     JSON.stringify({ head: head?.cy, dads: dads?.cy, road: road?.cy })); step('4-shared-head');
   // (25 Dec: the phone and the web had each made a copy at the first sign-in, and Library showed the playlist three times)
-  { const cards = u0.filter((y) => /^Road trip, \d/.test(label(y))).length; check('Library shows Road trip once', cards === 1, `${cards} times`); }
+  { const cards = u0.filter((y) => label(y) === 'Road trip').length; check('Library shows Road trip once', cards === 1, `${cards} times`); }
   // 5. Dad shares one more on the web, while this phone just lies there on Library: it comes by itself, and goes by itself when Dad takes it back (25 Dec, 2d1)
   const DAD = { ...TOKEN, 'X-Emby-Token': 'mock-token-dad' }, dadAt = `${MOCK}/DisplayPreferences/ipodplayer?userId=u2&client=ipodplayer`;
   const dadSays = async (change) => {
@@ -159,7 +159,11 @@ async function main() {
   check('one playlist under Shared with you to begin with', apart() === '1 playlist', apart());
   const said1 = Date.now();
   await dadSays((l) => l.push({ id: 'u-sunday', n: 'Sunday songs', m: Date.now(), jf: null, pub: false, with: ['u1'], tracks: two.map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: (x.Artists ?? [x.AlbumArtist])[0] })) }));
-  check('Dad shares on the web: it comes to the open phone by itself', !!await until(async () => apart() === '2 playlists', 60000), `${apart()}, ${Date.now() - said1} ms`); step('8-came');
+  const logged = webLog.length, came = !!await until(async () => apart() === '2 playlists', 60000);
+  // (where it stuck: in Jellyfin, at FLACie Web or on the phone)
+  if (!came) { log('in Jellyfin:', JSON.stringify((await (await fetch(`${MOCK}/__playlists`)).json()).map((x) => [x.Id, x.Name, x.Owner, x.IsPublic, x.Users?.map((u) => u.UserId)])));
+    log('asked of FLACie Web since:', webLog.slice(logged).join('').split('\n').filter((l) => /Request (starting|finished)|fail|warn|xception/.test(l)).map((l) => l.trim().slice(0, 170)).slice(-25).join('\n')); }
+  check('Dad shares on the web: it comes to the open phone by itself', came, `${apart()}, ${Date.now() - said1} ms`); step('8-came');
   const said2 = Date.now();
   await dadSays((l) => { for (const x of l) if (x.id === 'u-sunday') { x.with = []; x.m = Date.now(); } });
   check('Dad takes it back: gone from the open phone by itself', !!await until(async () => apart() === '1 playlist', 60000), `${apart()}, ${Date.now() - said2} ms`); step('9-went');

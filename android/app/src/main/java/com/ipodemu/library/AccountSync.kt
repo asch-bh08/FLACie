@@ -120,6 +120,7 @@ class AccountSync(private val app: App) {
         // the last profile pulled was this person's: its history must not go up with the next person's first push
         lastRemote = null
         signedIn = false; status = "Signed out"
+        lineJob?.cancel(); lineJob = null
         app.connect.refresh()
     }
 
@@ -134,7 +135,8 @@ class AccountSync(private val app: App) {
         prefs.dataOwner = prefs.accountUserId
         if (!prefs.hasNasAccount || prefs.accountKind != "nas") prefs.accountKind = "jellyfin"
         signedIn = true; refused = false
-        syncNow()
+        // (after the first sync: that brings FLACie Web's address)
+        try { syncNow() } finally { watchFromNow() }
     }
 
     // ---- profile sync -------------------------------------------------------------------------------------------
@@ -189,6 +191,7 @@ class AccountSync(private val app: App) {
     private var lineJob: Job? = null
     private var lineRev = ""
     fun startWatching() {
+        onScreen = true
         if (!prefs.signedIn || lineJob?.isActive == true) return
         lineJob = scope.launch {
             var noLine = false
@@ -207,7 +210,13 @@ class AccountSync(private val app: App) {
             }
         }
     }
-    fun stopWatching() { lineJob?.cancel(); lineJob = null }
+    fun stopWatching() { onScreen = false; lineJob?.cancel(); lineJob = null }
+    @Volatile private var onScreen = false
+    /**
+     * Just signed in: the line is opened now, for this account. It was only opened when the app came to the screen, which is before the first sign-in, so
+     * nothing changed elsewhere (a playlist somebody shared, a heart on the web) was heard until the app had been put away and opened again (2d1, 25 Dec).
+     */
+    private fun watchFromNow() { lineJob?.cancel(); lineJob = null; lineRev = ""; if (onScreen) startWatching() }
 
     private var pushJob: Job? = null
     /**
@@ -279,7 +288,7 @@ class AccountSync(private val app: App) {
         if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != who) { app.userData.clearPersonal(); app.forgetListens(); lastRemote = null }
         prefs.dataOwner = who
         signedIn = prefs.signedIn
-        syncNow()
+        try { syncNow() } finally { watchFromNow() }
         app.library.reconnectAll()
     }
 

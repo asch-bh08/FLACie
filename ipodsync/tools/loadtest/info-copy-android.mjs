@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -127,6 +128,8 @@ check('opened Song info (Quiet Copy)', await openInfo());
   check('Quiet Copy: Year shows 2011', s.has('YEAR') && s.has('2011'));
   check('Quiet Copy: Genre present (Ambient)', s.has('GENRE') && s.has('Ambient'));
   check('Quiet Copy: Track present (4)', s.has('TRACK') && s.has('4'));
+  await fitsEverywhere({ name: 'song-info', there: /^Quiet Album$/, check, shots: SHOTS, at: [0.36, 0.22],   // (the panel scrolls, not the page under it)
+    before: async () => { const u = dump() ?? []; if (!u.some((x) => /^Back to the cover$/.test(label(x)))) { const i = u.find((x) => label(x) === 'Song info'); if (i) { tapNode(i); await sleep(1500); } } } });   // (25 Dec)
 }
 await back();
 

@@ -6,6 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -122,6 +123,7 @@ async function main() {
   await fetch(`${MOCK}/__playlists?down=1`);
   const stop = (dump() ?? []).find((x) => label(x) === 'Shared with Dad, tap to stop'); if (stop) tapNode(stop);
   check('the server away: the sheet says nobody sees it yet', !!await until(async () => late(), 30000)); step('5-late');
+  check('...and does not say above it that everyone sees it', !texts().includes('Everyone on this server can see it'));
   check('and Dad still has it there', (await jfList())?.Users.some((u) => u.UserId === 'u2'));
   await fetch(`${MOCK}/__playlists?down=0`);
   check('back again: it goes by itself, Dad no longer has it', !!await until(async () => { const x = await jfList(); return x && x.Users.length === 0; }, 150000), JSON.stringify(await jfList()));
@@ -131,6 +133,7 @@ async function main() {
   await fetch(`${MOCK}/__playlists?refuse=1`);
   const again = (dump() ?? []).find((x) => label(x) === 'Share with Dad'); if (again) tapNode(again);
   check('refused: the sheet says Jellyfin turned it down', !!await until(async () => texts().some((x) => x.startsWith('Jellyfin turned this change down')), 30000) && !late()); step('7-refused');
+  check('...nor that everyone sees it', !texts().includes('Everyone on this server can see it'));
   await fetch(`${MOCK}/__playlists?refuse=0`);
   const off = (dump() ?? []).find((x) => label(x) === 'Shared with Dad, tap to stop'); if (off) tapNode(off);
   check('taken again: those words go', !!await until(async () => !texts().some((x) => x.startsWith('Jellyfin turned this change down')), 30000));
@@ -146,7 +149,7 @@ async function main() {
   check('Library: a "Shared with you" heading with Dad\'s playlist under it, yours above', libOk && !!head && !!dads && dads.cy > head.cy && (!road || road.cy < head.cy),
     JSON.stringify({ head: head?.cy, dads: dads?.cy, road: road?.cy })); step('4-shared-head');
   // (25 Dec: the phone and the web had each made a copy at the first sign-in, and Library showed the playlist three times)
-  { const cards = u0.filter((y) => /^Road trip, \d/.test(label(y))).length; check('Library shows Road trip once', cards === 1, `${cards} times`); }
+  { const cards = u0.filter((y) => label(y) === 'Road trip').length; check('Library shows Road trip once', cards === 1, `${cards} times`); }
   // 5. Dad shares one more on the web, while this phone just lies there on Library: it comes by itself, and goes by itself when Dad takes it back (25 Dec, 2d1)
   const DAD = { ...TOKEN, 'X-Emby-Token': 'mock-token-dad' }, dadAt = `${MOCK}/DisplayPreferences/ipodplayer?userId=u2&client=ipodplayer`;
   const dadSays = async (change) => {
@@ -159,7 +162,13 @@ async function main() {
   check('one playlist under Shared with you to begin with', apart() === '1 playlist', apart());
   const said1 = Date.now();
   await dadSays((l) => l.push({ id: 'u-sunday', n: 'Sunday songs', m: Date.now(), jf: null, pub: false, with: ['u1'], tracks: two.map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: (x.Artists ?? [x.AlbumArtist])[0] })) }));
-  check('Dad shares on the web: it comes to the open phone by itself', !!await until(async () => apart() === '2 playlists', 60000), `${apart()}, ${Date.now() - said1} ms`); step('8-came');
+  const logged = webLog.length, came = !!await until(async () => apart() === '2 playlists', 60000);
+  // (where it stuck: in Jellyfin, at FLACie Web or on the phone)
+  if (!came) { log('in Jellyfin:', JSON.stringify((await (await fetch(`${MOCK}/__playlists`)).json()).map((x) => [x.Id, x.Name, x.Owner, x.IsPublic, x.Users?.map((u) => u.UserId)])));
+    log('asked of FLACie Web since:', webLog.slice(logged).join('').split('\n').filter((l) => /Request (starting|finished)|fail|warn|xception/.test(l)).map((l) => l.trim().slice(0, 170)).slice(-25).join('\n')); }
+  check('Dad shares on the web: it comes to the open phone by itself', came, `${apart()}, ${Date.now() - said1} ms`); step('8-came');
+  // who made it (4k5): on its card, by the name the account has
+  check('its card says who shared it', !!await until(async () => texts().some((x) => /^From\s(?!undefined).+\s·\s\d+\ssongs?$/.test(x)), 20000), texts().filter((x) => /song/.test(x)).join(' | ').slice(0, 300));
   const said2 = Date.now();
   await dadSays((l) => { for (const x of l) if (x.id === 'u-sunday') { x.with = []; x.m = Date.now(); } });
   check('Dad takes it back: gone from the open phone by itself', !!await until(async () => apart() === '1 playlist', 60000), `${apart()}, ${Date.now() - said2} ms`); step('9-went');
@@ -176,6 +185,22 @@ async function main() {
   await sleep(3000);
   const after = await dadList(), dels = await (await fetch(`${MOCK}/__listdeletes`)).json();
   check("Dad's playlist is still in Jellyfin, untouched", !!after && after.writes === 0 && !dels.includes(dadId), JSON.stringify({ after, dels }));
+
+  // 6. who made it (4k5): on its page too, not on your own, there after a restart, and on every size (25 Dec)
+  await dadSays((l) => { const s = l.find((x) => x.id === 'u-sunday'); s.with = ['u1']; s.m = Date.now() + 1; });
+  const FROM = /^From\s(?!undefined)\S.*\s·\s\d+\ssongs?/;
+  const toLibrary = async () => { for (let i = 0; i < 4 && !(dump() ?? []).some((x) => /^Library$/.test(label(x)) && x.cy > 1900); i++) { key('KEYCODE_BACK'); await sleep(1200); } await tapWord(/^Library$/, 1900); await sleep(2000); };
+  // (each playlist's card: its name, and the line under it)
+  const cards = async () => { const m = new Map(); for (let k = 0; k < 5; k++) { const t = texts(); t.forEach((x, i) => { if (/^(Road trip|Sunday songs)$/.test(x)) m.set(x, t[i + 1] ?? ''); }); if (m.size === 2) break; sh('input swipe 540 1700 540 1100 400', { quiet: true }); await sleep(900); } return m; };
+  await toLibrary(); let c = new Map(); await until(async () => { c = await cards(); return FROM.test(c.get('Sunday songs') ?? ''); }, 60000);
+  check('shared again: its card says From and the name', FROM.test(c.get('Sunday songs') ?? ''), JSON.stringify([...c]));
+  check('your own says nobody', c.has('Road trip') && !/From\s/.test(c.get('Road trip')), JSON.stringify([...c]));
+  sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => n.some((x) => /^Library$/.test(label(x))), 60000, 900);
+  await toLibrary(); c = await cards(); check('there after a restart', FROM.test(c.get('Sunday songs') ?? ''), JSON.stringify([...c])); step('10-restart');
+  await fitsEverywhere({ name: 'from-card', there: FROM, check, shots: SHOTS });
+  await toLibrary(); await cards(); check('its page opens', await tapWord(/^Sunday songs$/)); await sleep(2500);
+  check('its page says who made it', texts().some((x) => /From\s(?!undefined)\S/.test(x)), texts().slice(0, 14).join(' | ')); step('11-page');
+  await fitsEverywhere({ name: 'from-page', there: /From\s(?!undefined)\S/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`share: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

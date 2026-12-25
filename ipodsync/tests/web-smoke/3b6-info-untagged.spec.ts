@@ -111,6 +111,7 @@ test.describe.serial('3b6: Info of a song with no tags', () => {
       const shown = await rowsOf(song);
       console.log(JSON.stringify(shown));
       expect(shown['Year'] ?? shown['Released']).toBe('2004');
+      await page.screenshot({ path: `test-results/shots/3b6-${page.viewportSize()!.width}.png` });   // (to look at)
       // tidy: the match is forgotten again, so the next run starts the same
       await page.getByRole('button', { name: 'Forget this match' }).click();
       await expect(page.locator('#mb-match')).toContainText('Not looked up yet');

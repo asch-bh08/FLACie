@@ -969,7 +969,7 @@ fun Color.readableInk(): Color = if (luminance() > 0.4f) Color(0xFF111114) else 
 @Composable
 fun HiResBadge(compact: Boolean = false) {
     Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFC857)).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 1.dp else 3.dp)) {
-        Txt("✦ Hi-Res", size = 11f, weight = FontWeight.ExtraBold, color = Color(0xFF2A1D00))
+        KitTxt("✦ Hi-Res", KitStyle.LABEL, ipod = 11f, weight = FontWeight.ExtraBold, color = Color(0xFF2A1D00))
     }
 }
 

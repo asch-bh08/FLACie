@@ -7,5 +7,5 @@ package com.ipodemu.player
 object TasteImportWords {
     const val TITLE = "Your listening from another app"
     const val HOW = "Spotify, YouTube Music, Last.fm or Apple Music: choose the listening history you downloaded from it (the file or its zip). " +
-        "The songs you have here count as played, so Home, the DJ and the radio know your taste."
+        "The songs you have here count as played, so Home, the DJ and the radio know your taste. The more you play here, the less they count."
 }

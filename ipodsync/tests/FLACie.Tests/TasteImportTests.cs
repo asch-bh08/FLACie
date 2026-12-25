@@ -107,6 +107,52 @@ public class TasteImportTests
     }
 }
 
+/// <summary>1r1: what comes from another service starts someone off, and gives way as they really listen here.</summary>
+public class TasteImportFadesTests
+{
+    static readonly DateTime Now = new(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc);
+    static long Ms(double daysAgo) => new DateTimeOffset(Now.AddDays(-daysAgo)).ToUnixTimeMilliseconds();
+    static Track T(string title, string artist) => new($"/m/{title}", title, artist, title + " LP", artist, 1, 1, 200_000, 2006, null, 1, TrackSource.Jellyfin, Genre: "Pop");
+    static ListenEvent Play(Track t, double daysAgo, bool brought = false) => new(Guid.NewGuid().ToString("N"), ListenKind.Play, Ms(daysAgo), t.Path, t.Title, t.Artist, 200, 200,
+        brought ? "import:spotify" : null, brought ? "import" : "phone");
+    static readonly Track A = T("Old Love", "Then"), B = T("New Love", "Now"), A2 = T("Old Other", "Then"), B2 = T("New Other", "Now");
+    static readonly List<Track> Rest = Enumerable.Range(0, 19).Select(i => T($"Song {i}", $"Artist {i}")).ToList();
+    static readonly Library Lib = new([A, B, A2, B2, .. Rest]);
+
+    static void Leads(List<ListenEvent> events, Track first, Track second)
+    {
+        Assert.Equal(first.Title, PlayCounts.Rank(events, Ms(0))[0].Title);
+        Assert.Equal(first.Title, HomeBuilder.Build(Lib, [], [], [], Now, null, null, events).Single(s => s.Id == "frequently-played").Tracks[0].Title);
+        var taste = new TasteProfile(Lib, [], [], [], Now, events: events);
+        Assert.True(taste.Known(first) > taste.Known(second), $"{taste.Known(first)} {taste.Known(second)}");
+        Assert.True(taste.Heat(first) >= taste.Heat(second)); Assert.True(taste.Artist(first) > taste.Artist(second));
+    }
+
+    [Fact] public void A_few_real_plays_of_now_outweigh_many_brought_in_from_long_ago() =>
+        Leads([.. Enumerable.Range(0, 200).Select(i => Play(A, 300 + i, true)), .. Enumerable.Range(0, 4).Select(i => Play(B, i))], B, A);
+
+    [Fact] public void On_the_first_day_what_was_brought_in_counts_in_full()
+    {
+        var events = Enumerable.Range(0, 30).Select(i => Play(A, i, true)).ToList();
+        Assert.Equal(1, PlayCounts.ImportWeight(events)); Leads([.. events, .. Enumerable.Range(0, 3).Select(i => Play(B, i))], A, B);
+    }
+
+    [Fact] public void The_more_is_really_played_here_the_less_a_fresh_import_counts()
+    {
+        // a month of one song from elsewhere, and after it 200 plays here, ten of them of B
+        var events = Enumerable.Range(0, 30).Select(i => Play(A, i, true)).Concat(Enumerable.Range(0, 10).Select(i => Play(B, i)))
+            .Concat(Rest.SelectMany(t => Enumerable.Range(0, 10).Select(i => Play(t, i + .5)))).ToList();
+        Assert.Equal(0.2, PlayCounts.ImportWeight(events), 3); Leads(events, B, A);
+        Assert.True(new TasteProfile(Lib, [], [], [], Now, events: events).Known(A) > 0);   // less, never nothing
+    }
+
+    [Fact] public void Skips_and_a_first_seed_are_no_real_listening_and_without_an_import_nothing_changes()
+    {
+        var own = new List<ListenEvent> { Play(B, 1) with { Heard = 5 }, Play(B, 2) with { Id = "seed:1" } };
+        Assert.Equal(1, PlayCounts.ImportWeight([.. own, Play(A, 1, true)])); Assert.Equal(1, PlayCounts.ImportWeight([Play(B, 1), Play(B, 2)]));
+    }
+}
+
 public class TasteImportHostTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("taste-").FullName;

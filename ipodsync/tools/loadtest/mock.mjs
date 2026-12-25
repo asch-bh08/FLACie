@@ -352,7 +352,7 @@ http.createServer(async (req, res) => {
   if (p === '/Users/Me') return json(res, 200, isDad(req) ? dad : me);
   if (p === '/Users' && m === 'GET') return json(res, 200, [me, dad]);
   // playlists in Jellyfin (the phone keeps a copy of each of the account's there): kept as they are sent, with IsPublic and Users
-  if (p === '/Playlists' && m === 'POST') { const b = JSON.parse((await readBody(req)) || '{}'); const id = 'pl' + (jfLists.size + 1); jfLists.set(id, { Id: id, Owner: isDad(req) ? 'u2' : 'u1', writes: 0, Name: b.Name, IsPublic: b.IsPublic, Users: b.Users ?? [], Ids: b.Ids ?? [] }); return json(res, 200, { Id: id }); }
+  if (p === '/Playlists' && m === 'POST') { const b = JSON.parse((await readBody(req)) || '{}'); const id = 'pl' + (jfLists.size + listDeletes.length + 1); jfLists.set(id, { Id: id, Made: new Date().toISOString(), Owner: isDad(req) ? 'u2' : 'u1', writes: 0, Name: b.Name, IsPublic: b.IsPublic, Users: b.Users ?? [], Ids: b.Ids ?? [] }); return json(res, 200, { Id: id }); }
   // a playlist deleted: gone from the list, and noted (the phone must never delete someone else's)
   { const dm = /^\/Items\/([^/]+)$/.exec(p); if (dm && m === 'DELETE' && jfLists.has(dm[1])) { listDeletes.push(dm[1]); jfLists.delete(dm[1]); return json(res, 204); } }
   // whose a playlist is, as Jellyfin 10.9+ says it: its Shares, and the caller's own permission (CanEdit for the owner, else their share or 404)
@@ -381,7 +381,7 @@ http.createServer(async (req, res) => {
     }
     if (q.get('Filters') === 'IsPlayed' || q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
     // the account's playlists in Jellyfin: the ones the phone made here (else a sync takes them for deleted on the server and drops them)
-    if (q.get('IncludeItemTypes') === 'Playlist') { const l0 = [...jfLists.values()].filter((l) => seesList(l, req)); return json(res, 200, { Items: l0.map((l) => ({ Id: l.Id, Name: l.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: l0.length }); }
+    if (q.get('IncludeItemTypes') === 'Playlist') { const l0 = [...jfLists.values()].filter((l) => seesList(l, req)); return json(res, 200, { Items: l0.map((l) => ({ Id: l.Id, Name: l.Name, Type: 'Playlist', MediaType: 'Audio', ...(l.Made && { DateCreated: l.Made }) })), TotalRecordCount: l0.length }); }
     if (q.get('IncludeItemTypes') !== 'Audio') return json(res, 200, { Items: [], TotalRecordCount: 0 });
     while (songsAre === 'held' && !req.destroyed) await sleep(150);
     if (songsAre === 'failing') return json(res, 503, {});

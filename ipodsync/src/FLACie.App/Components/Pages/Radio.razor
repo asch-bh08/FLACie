@@ -60,7 +60,7 @@
                 <div class="tuner-now" role="status">
                     <div>
                         @if (on is null) { <b>@(busy is { } b ? "Tuning in to " + b : "Turn the dial to start a station")</b> }
-                        else { <span class="tuner-air">@if (kind != "mix") { <i class="np-live-dot" aria-hidden="true"></i> }@air</span><b>@title</b> @if (line.Length > 0) { <small>@line</small> } }
+                        else { <span class="tuner-air">@if (kind != "mix" && Player.Playing) { <i class="np-live-dot" aria-hidden="true"></i> }@air</span><b>@title</b> @if (line.Length > 0) { <small>@line</small> } }
                     </div>
                     @if (kind == "dab" && on is { } sid && Known(sid) is { } st0)
                     {
@@ -218,10 +218,10 @@
     {
         if (id is null) return ("", "", "");
         static string Song(Track? t) => t is null ? "" : t.Artist.Length > 0 ? $"{t.Title} · {t.Artist}" : t.Title;
-        if (kind == "own") { var n = StationPlayer.For(Player).Now; return ("LIVE", n?.Name ?? "", Song(n?.Song)); }
+        if (kind == "own") { var n = StationPlayer.For(Player).Now; return (Player.Playing ? "LIVE" : "STOPPED", n?.Name ?? "", Song(n?.Song)); }
         if (kind == "mix") return ("MIX", Player.Context ?? "", Song(Player.Current));
         var st = Known(id);
-        return ("ON AIR", st?.Name ?? LiveRadio.NameOf(Player.Current!) ?? "", string.Join(" · ", new[] { Song(Player.Air), st?.Quality ?? "" }.Where(x => x.Length > 0)));
+        return (Player.Playing ? "ON AIR" : "STOPPED", st?.Name ?? LiveRadio.NameOf(Player.Current!) ?? "", string.Join(" · ", new[] { Song(Player.Air), st?.Quality ?? "" }.Where(x => x.Length > 0)));
     }
     /// <summary>The dial stopped on one (or it was tapped): it plays. A station turned past while another was still being tuned in is not played after it.</summary>
     int tuning;

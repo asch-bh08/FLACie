@@ -82,6 +82,9 @@ fun Modifier.sharedCover(corner: Dp): Modifier {
     return this.onPlaced { mine[0] = it; trip.big = it; trip.bigCorner = corner }.graphicsLayer { alpha = if (trip.flying()) 0f else 1f }
 }
 
+/** How round the flying cover is, in its own px: on the way from [r0] to [r1]. The flight swings a little past its end, and a corner under nothing stops the app (25 Dec). */
+internal fun flownCorner(r0: Float, r1: Float, at: Float, scale: Float): Float = ((r0 + (r1 - r0) * at) / scale.coerceAtLeast(.01f)).coerceAtLeast(0f)
+
 /** The flying cover itself, over the pages and the player. [moving]: the player is on its way in or out; at rest there is nothing here. */
 @Composable
 fun NpCoverLayer(trip: CoverTrip, artKey: String?, moving: Boolean) {
@@ -107,8 +110,8 @@ fun NpCoverLayer(trip: CoverTrip, artKey: String?, moving: Boolean) {
             scaleX = e.width / size.width; scaleY = e.height / size.height
             // as round as the cover it left, turning into the one it lands on (a round one: half its side)
             val r0 = trip.smallCorner?.let { with(density) { it.toPx() } } ?: 0f; val r1 = with(density) { trip.bigCorner.toPx() }
-            shape = RoundedCornerShape((r0 + (r1 - r0) * at) / scaleX.coerceAtLeast(.01f)); clip = true
-            shadowElevation = 24.dp.toPx() * at
+            shape = RoundedCornerShape(flownCorner(r0, r1, at, scaleX)); clip = true
+            shadowElevation = (24.dp.toPx() * at).coerceAtLeast(0f)
         }.testTag("flying cover"), corner = 0.dp, full = true)
     }
 }

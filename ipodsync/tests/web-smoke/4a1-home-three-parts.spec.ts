@@ -59,7 +59,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     if (w >= 1280 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
     if (w >= 1280 && (Math.abs(a.songs - a.tri) > 20 || /* (4i0: the last song's words are on the line, the foot of its row hangs under it; 4i0-home-one-line reads the words) */ Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
     if (w >= 1280 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
-    if (a.spread > 1 || a.high < 53 || a.high > 78 || a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);
+    if (a.spread > 1 || a.high < 53 || a.high > 78 || /* (4i0: up to 78 so that three songs end on the line; with 70 it was red whenever the picks were dealt that way, 25 Dec) */ a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);
     if (a.actRows !== 1 || a.actsOver || !a.under || a.uneven > 1) bad.push(`${w}: buttons`);
     if (a.boxes.length || !a.page) bad.push(`${w}: scroll boxes ${a.boxes}`);
     if (a.n % a.cols) bad.push(`${w}: ${a.n} cards in ${a.cols} columns`);

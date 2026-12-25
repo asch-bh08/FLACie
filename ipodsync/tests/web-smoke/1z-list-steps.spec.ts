@@ -71,3 +71,23 @@ test('Home shows Autoplay\'s next songs when nothing is queued', async ({ page }
   await expect(page.locator('.htri-queue li.track').first()).toBeVisible();
 });
 
+// 1f5 (reopened, 24 Dec): the rule was tested, not its use. The same check on the phone: show-more-android.mjs
+test('Search\'s songs and Radio\'s stations open by a press', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const songs = page.locator('section[aria-label="Songs"]'), rows = songs.locator('.tracks .track');
+  await expect(async () => { await page.goto('/search?q=lab%201'); await expect(rows.first()).toBeVisible({ timeout: 8000 }); }).toPass({ timeout: 40_000 });
+  const more = songs.locator('.sr-more');
+  await expect(more).toHaveText('See all songs');   // (beside a Top result, as on the phone)
+  const few = await rows.count(); expect(few).toBeLessThanOrEqual(8);
+  await more.click();
+  await expect(async () => expect(await page.locator('.tracks .track:visible').count()).toBeGreaterThan(few)).toPass({ timeout: 15_000 });
+  // what was searched for is still what is listed
+  for (const t of (await page.locator('.tracks .track:visible').allInnerTexts()).slice(0, 12)) expect(t).toMatch(/lab/i);
+
+  await page.goto('/radio');
+  const found = page.locator('.radio-found'), step = page.getByTestId('live-radio').locator('.radio-more');
+  await expect(async () => { await page.locator('.radio-find').fill(''); await page.locator('.radio-find').pressSequentially('lab wave'); await expect(step).toHaveText('Show all 40', { timeout: 6000 }); }).toPass({ timeout: 40_000 });
+  const start = await found.locator('> *').count(); expect(start).toBeLessThan(40);
+  await step.click(); await expect(found.locator('> *')).toHaveCount(40); await expect(step).toHaveCount(0);
+});

@@ -32,7 +32,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     const bar = page.locator('.player [aria-label="Open Now Playing"]').first();
     await bar.click();
     await expect(page.locator('.np.ls')).toBeVisible();
-    await page.locator('.np').getByRole('button', { name: 'Pause' }).first().click();   // the test songs last 3 s: a new one would swap the cover as it flies
+    await page.locator('.np .ls-transport').getByRole('button', { name: 'Pause' }).click();   // the test songs last 3 s: a new one would swap the cover as it flies
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `test-results/morph-${name}-open.png` });
     await catchFold(page);

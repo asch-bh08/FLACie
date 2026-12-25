@@ -112,7 +112,10 @@ fun DownloadTagLine(
 fun DownloadTagLine(
     t: Track, modifier: Modifier = Modifier, hi: Boolean = false, size: Float = KitTokens.TYPE_LABEL, align: TextAlign = TextAlign.Start,
     compact: Boolean = false, showNew: Boolean = true, pill: Boolean = false,
-) = DownloadTagLine(t.matchKey, DownloadTags.cloudAdded(t), modifier, hi, size, align, DownloadTags.isCloud(t), compact, showNew, pill)
+) {
+    if (com.ipodemu.library.LiveRadio.isLive(t)) return   // (a station is never downloaded: the bar said so, by the date its stream was put in the queue, 25 Dec)
+    DownloadTagLine(t.matchKey, DownloadTags.cloudAdded(t), modifier, hi, size, align, DownloadTags.isCloud(t), compact, showNew, pill)
+}
 
 /** Whether a tag line will show for this song right now: rows use it to make room for the extra line (a structural change only: it does not tick). */
 @Composable
@@ -124,5 +127,5 @@ fun isTagged(key: String, addedMs: Long?, cloud: Boolean = false, showNew: Boole
 }
 
 @Composable
-fun isTagged(t: Track, showNew: Boolean = true): Boolean = isTagged(t.matchKey, DownloadTags.cloudAdded(t), DownloadTags.isCloud(t), showNew)
+fun isTagged(t: Track, showNew: Boolean = true): Boolean = !com.ipodemu.library.LiveRadio.isLive(t) && isTagged(t.matchKey, DownloadTags.cloudAdded(t), DownloadTags.isCloud(t), showNew)
 

@@ -312,6 +312,7 @@ http
       if (name === 'many') return json(res, 200, Array.from({ length: 40 }, (_, i) => st('lab-many-' + i, `Lab Many ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 40 - i)));
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
+      if ('lab wave'.includes(name) && name.length > 5) all = [...all, ...Array.from({ length: 40 }, (_, i) => st('lab-wave-' + i, `Lab Wave ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 60 - i))];   // more than one page of them (1f5)
       if (name) all = all.filter((x) => x.name.toLowerCase().includes(name));
       return json(res, 200, all);
     }

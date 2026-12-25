@@ -142,7 +142,7 @@ data class SleeveColours(
             // the accent and the glow at one lightness and strength for every cover, the hue its own (3u8, as the web's)
             val own = col(h1, s1, .5)
             return SleeveColours(ThemeColour.evenly(own, .79, .13), col(h2, s2, .32), true, col(h3, s3, .16, .5), col(h3, s3, .26, .45), col(h3, s3, .92, .4),
-                h1, s1, ThemeColour.evenly(own, .42, .10))
+                h1, s1, ThemeColour.evenly(own, .395, .10))   // (.42 left a grey cover's quiet words at 4.3 to 1, 25 Dec)
         }
     }
 }

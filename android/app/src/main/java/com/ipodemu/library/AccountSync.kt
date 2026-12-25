@@ -129,6 +129,7 @@ class AccountSync(private val app: App) {
         app.invites.signedOut()
         com.ipodemu.player.SavedStations.forget(); com.ipodemu.player.FrequentStations.forget()
         signedIn = false; status = "Signed out"
+        lineJob?.cancel(); lineJob = null
         app.connect.refresh()
     }
 
@@ -143,7 +144,8 @@ class AccountSync(private val app: App) {
         prefs.dataOwner = prefs.accountUserId
         if (!prefs.hasNasAccount || prefs.accountKind != "nas") prefs.accountKind = "jellyfin"
         signedIn = true; refused = false
-        syncNow()
+        // (after the first sync: that brings FLACie Web's address)
+        try { syncNow() } finally { watchFromNow() }
     }
 
     // ---- profile sync -------------------------------------------------------------------------------------------
@@ -198,7 +200,7 @@ class AccountSync(private val app: App) {
     private var lineJob: Job? = null
     private var lineRev = ""
     fun startWatching() {
-        shown = true
+        onScreen = true
         if (!prefs.signedIn || lineJob?.isActive == true) return
         lineJob = scope.launch {
             var noLine = false
@@ -217,9 +219,13 @@ class AccountSync(private val app: App) {
             }
         }
     }
-    fun stopWatching() { shown = false; lineJob?.cancel(); lineJob = null }
-    /** The app is on the screen: signing in there opens the line at once, not only the next time the app is opened (3s4). */
-    private var shown = false
+    fun stopWatching() { onScreen = false; lineJob?.cancel(); lineJob = null }
+    @Volatile private var onScreen = false
+    /**
+     * Just signed in: the line is opened now, for this account. It was only opened when the app came to the screen, which is before the first sign-in, so
+     * nothing changed elsewhere (a playlist somebody shared, a heart on the web) was heard until the app had been put away and opened again (2d1, 25 Dec).
+     */
+    private fun watchFromNow() { lineJob?.cancel(); lineJob = null; lineRev = ""; if (onScreen) startWatching() }
 
     private var pushJob: Job? = null
     /**
@@ -260,7 +266,7 @@ class AccountSync(private val app: App) {
         push()
         status = "Synced" + if (restored > 0) ", restored $restored service connection${if (restored == 1) "" else "s"}" else ""
         // a sign-in (or a Jellyfin account restored from the NAS copy) brings Connect up
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh(); if (shown) startWatching() }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh() }
         // FLACie Web just became known (a new sign-in): the DJ's settings are fetched now, not when a queue starts, so the first song played is not
         // already past when they say the DJ is on
         // the shuffle rules told to the DJ (favourites first, no artist twice in a row): the shuffle button follows them too (queue item 14)
@@ -292,7 +298,7 @@ class AccountSync(private val app: App) {
         if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != who) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
         prefs.dataOwner = who
         signedIn = prefs.signedIn
-        syncNow()
+        try { syncNow() } finally { watchFromNow() }
         app.library.reconnectAll()
     }
 
@@ -584,21 +590,26 @@ class AccountSync(private val app: App) {
         }
         val since = prefs.accountSyncedAt
         kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing) }
+        // who made the ones others share (4k5): only asked when there are any, and never worth failing the sync for
+        if (theirs.isNotEmpty() && FlacieWebClient(prefs).available) try { val said = FlacieWebClient(prefs).listMakers(); kotlinx.coroutines.withContext(Dispatchers.Main) { app.listMakers.take(uid, said) } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
     }
 
     /** The people a playlist is shared with, as Jellyfin takes them: they can play it. One who was allowed to change it in Jellyfin ([editors]) still is, as on the web. */
     private fun shares(pl: UserPlaylist, editors: Set<String> = emptySet()) = JSONArray().also { a -> pl.with.forEach { a.put(JSONObject().put("UserId", it).put("CanEdit", PlaylistMerge.plainId(it) in editors)) } }
 
-    /** The Jellyfin playlist FLACie Web has just made for this one, asked for right before making it here; null when there is none. */
-    private suspend fun copyThere(name: String, ids: List<String>): String? {
+    /** The Jellyfin playlist FLACie Web has just made for this one, asked for right before making it here; null when there is none. With [made], the one just made here: only one that is older. */
+    private suspend fun copyThere(name: String, ids: List<String>, made: String? = null): String? {
         val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId; val ud = app.userData
-        val (c, t) = http("GET", "$base/Users/$uid/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName", token, null)
+        val (c, t) = http("GET", "$base/Users/$uid/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName&Fields=DateCreated", token, null)
         if (c !in 200..299) throw IOException("HTTP $c")   // (not known: tried again, never made twice)
         val taken = (synchronized(ud) { ud.playlists.mapNotNull { it.jfId } } + synchronized(ud.deletedPlaylistJf) { ud.deletedPlaylistJf.toList() }).map { PlaylistMerge.plainId(it) }.toSet()
         val all = JSONObject(t).optJSONArray("Items") ?: return null
+        val mineAt = if (made == null) "" else (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { PlaylistMerge.plainId(it.optString("Id")) == PlaylistMerge.plainId(made) }?.optString("DateCreated") ?: return null
         for (i in 0 until all.length()) {
             val o = all.getJSONObject(i); val id = o.optString("Id")
             if (o.optString("Name") != name || id.isEmpty() || PlaylistMerge.plainId(id) in taken) continue
+            if (made != null && !PlaylistMerge.madeBefore(o.optString("DateCreated"), id, mineAt, made)) continue
             val (pc, pt) = http("GET", "$base/Playlists/$id", token, null); val (uc, ut) = http("GET", "$base/Playlists/$id/Users/$uid", token, null)
             if (PlaylistMerge.isCopyOf(ids, pc, pt, uc, ut, uid)) return id
         }
@@ -656,6 +667,9 @@ class AccountSync(private val app: App) {
                     val (c, t) = http("POST", "$base/Playlists", token, body.toString())
                     answered(c); if (c == 403) no += pl.id
                     if (c in 200..299) jf = JSONObject(t).optString("Id").ifBlank { null }
+                    // FLACie Web made one in that same moment: the older one stays, the one made here just now goes (and what differs is written on the next go)
+                    val first = jf?.let { try { copyThere(name, ids, it) } catch (_: IOException) { null } catch (_: org.json.JSONException) { null } }
+                    if (first != null && http("DELETE", "$base/Items/$jf", token, null).first in 200..299) { jf = first; left = true }
                 }
                 if (jf != pl.jfId) { pl.jfId = jf; ud.touchedExternally() }
                 if (jf != null) mirrored++

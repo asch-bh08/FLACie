@@ -400,6 +400,7 @@ RadioService.Map(app);
 StationsApi.Map(app);
 app.MapApi();
 app.MapInvites();
+ListOwners.Shared = new(Path.Combine(app.Services.GetRequiredService<DataPaths>().Root, "list-owners.json"));
 { var st = app.Services.GetRequiredService<UserStateStore>(); var ss = app.Services.GetRequiredService<SessionStore>(); People.Of = u => InvitesApi.PeopleOf(u, st, ss.Active);
   var jfc = app.Services.GetRequiredService<JellyfinClient>(); People.ToShare = u => InvitesApi.ShareListAsync(u, st, ss.Active, jfc);
   UserSession.ListsShared = (from, people) => InvitesApi.LookAgain(from, people, ss.Active, jfc);

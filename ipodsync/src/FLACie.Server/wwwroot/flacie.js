@@ -170,7 +170,7 @@ window.flacie = (() => {
         const [one, two, back] = window.flacie.coverColours(px);
         const col = (b, l, smax = .85) => { const [r, gg, bb] = window.flacie.rgbOf(b.h / 360, b.s ? Math.min(smax, b.s) : 0, l); return `rgb(${r}, ${gg}, ${bb})`; };
         const own = window.flacie.rgbOf(one.h / 360, one.s ? Math.min(.85, one.s) : 0, .5);
-        done({ h: one.h, s: one.s, leads: one.s > 0 && one.lead >= LEAD, a: evenly(own, .79, .13), glow: evenly(own, .42, .1, .75), glowLight: evenly(own, .86, .08, .7), b: col(two, .32), from: 'cover', ground: col(back, .16, .5), tone: col(back, .26, .45), tonefg: col(back, .92, .4), pal: window.flacie.coverPalette(px) });
+        done({ h: one.h, s: one.s, leads: one.s > 0 && one.lead >= LEAD, a: evenly(own, .79, .13), glow: evenly(own, .395, .1, .75), glowLight: evenly(own, .86, .08, .7), b: col(two, .32), from: 'cover', ground: col(back, .16, .5), tone: col(back, .26, .45), tonefg: col(back, .92, .4), pal: window.flacie.coverPalette(px) });
       } catch { done(null); }
     };
     img.src = url;
@@ -4410,7 +4410,7 @@ flacie.djBtn = (() => {
       due = 0; let by = 0; const left = root.classList.contains("djb-left"), S = 48, G = 8;
       if (!el.classList.contains("open") && el.offsetParent !== undefined && el.offsetWidth) {
         const x = left ? el.offsetLeft : el.offsetLeft + el.offsetWidth - S, y = el.offsetTop + el.offsetHeight - S;
-        for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play, main .onair-keys")) {   // (Home's radio strip on a short phone stands low enough to meet it, 25 Dec)
+        for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play, main .onair-keys, main .tuner-now > button")) {   // (Home's radio strip on a short phone stands low enough to meet it, 25 Dec)
           const r = p.getBoundingClientRect(); if (!r.width || r.right + G <= x || r.left - G >= x + S) continue;
           const near = Math.min(1, Math.max(0, (G + S - Math.max(r.top - y - S, y - r.bottom)) / S));
           by = Math.max(by, near * near * (3 - 2 * near) * (left ? r.right + G - x : x + S - r.left + G));

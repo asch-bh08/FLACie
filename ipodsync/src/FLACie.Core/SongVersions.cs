@@ -78,11 +78,4 @@ public sealed partial class SongVersions
     /// <summary>The version of a song to take: the one played most, else the song itself over a remix or live take, its own album over a compilation.</summary>
     public static Track Best(IReadOnlyList<Track> versions, Func<Track, double> plays) => versions.Count == 1 ? versions[0]
         : versions.OrderByDescending(plays).ThenBy(t => Read(t).Song.Version).ThenBy(Matching.IsCompilation).ThenBy(t => t.Path, StringComparer.Ordinal).First();
-
-    /// <summary>One release that holds one song in its versions (a single with its remixes): two songs or more, no other among them.</summary>
-    public static bool OneSingle(IReadOnlyList<Track> songs)
-    {
-        if (songs.Count < 2) return false;
-        var first = Of(songs[0]); return first.Length > 0 && songs.All(t => t.Album == songs[0].Album && Of(t) == first);
-    }
 }

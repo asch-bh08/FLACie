@@ -38,12 +38,5 @@ class SongVersions(songs: Iterable<Track> = emptyList()) {
             val core = songKey(title, "").substringBeforeLast('|'); val cut = core.replace(tail, "")
             return if (cut.isNotEmpty() && cut != core) cut to true else core to recording(title).isNotEmpty()
         }
-
-        /** One release that holds one song in its versions (a single with its remixes): two songs or more, no other among them. */
-        fun oneSingle(songs: List<Track>): Boolean {
-            if (songs.size !in 2..60) return false
-            val first = base(songs[0].title).first
-            return first.isNotEmpty() && songs.all { it.album == songs[0].album && base(it.title).first == first }
-        }
     }
 }

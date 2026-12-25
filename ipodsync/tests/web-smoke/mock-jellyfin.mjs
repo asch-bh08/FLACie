@@ -47,11 +47,6 @@ for (let i = 0; i < Number(process.env.BIG_SONGS || 0); i++) {
   songs.push({ Id: `b${i}`, Name: `Big Song ${i}`, Artists: [`Big Artist ${a}`], AlbumArtist: `Big Artist ${a}`, Album: `Big Album ${i % 1200}`, AlbumId: `bal${i % 1200}`, IndexNumber: 1 + (i % 12), ParentIndexNumber: 1,
     RunTimeTicks: 2_000_000_000, ProductionYear: 1970 + (i % 50), Path: `/music/big/${i}.flac`, Genres: [genres[i % 5]], DateCreated: new Date(Date.UTC(2023, 0, 1) + i * 60_000).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' });
 }
-// REMIX_SINGLE=1 (4j7-after-one-song.spec.ts, which runs a library of its own): a dance single that holds one song in four versions, one named without
-// brackets and one filed under its remixer. Unset, nothing changes.
-if (process.env.REMIX_SINGLE) [['Paper Moon', 'Nadia Volt'], ['Paper Moon Extended Mix', 'Nadia Volt'], ['Paper Moon (Kilo Remix)', 'Kilo'], ['Paper Moon (Live)', 'Nadia Volt']].forEach(([Name, by], i) =>
-  songs.push({ Id: `s95${i}`, Name, Artists: [by], AlbumArtist: 'Nadia Volt', Album: 'Paper Moon', AlbumId: 'alMoon', IndexNumber: i + 1, ParentIndexNumber: 1, RunTimeTicks: 200 * 10_000_000, ProductionYear: 2003,
-    Path: `/music/Nadia Volt/Paper Moon/0${i + 1} ${Name}.flac`, Genres: ['Electronic'], DateCreated: new Date(Date.UTC(2024, 3, 1 + i)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' }));
 // ---- Hi-Res lab (1e-hires.spec.ts): exact MediaStreams, so the badge can be checked against the real facts. Deterministic, no randomness ----
 // [codec, container, bitDepth, sampleRate, bitRate bps, file name, expected badge]
 const labSpec = [

@@ -18,13 +18,4 @@ class SongVersionsTest {
     @Test fun aTitleThatIsOnlySuchWordsStaysItself() {
         assertEquals("remix", SongVersions.base("Remix").first); assertEquals("live", SongVersions.base("Live").first); assertEquals("in the mix", SongVersions.base("In the Mix").first)
     }
-    @Test fun aSingleWithItsRemixesIsOneSongAndAnAlbumIsNot() {
-        assertTrue(SongVersions.oneSingle(listOf(song("Dreamer", "A"), song("Dreamer (Club Mix)", "A"), song("Dreamer Dub Mix", "B"))))
-        assertFalse(SongVersions.oneSingle(listOf(song("Dreamer", "A"), song("Dreamer (Club Mix)", "A"), song("The B-Side", "A")))); assertFalse(SongVersions.oneSingle(listOf(song("Dreamer", "A"))))
-    }
-    @Test fun theServersPicksLeaveOutAVersionOfTheSongPlaying() {
-        val mix = song("Dreamer Club Mix", "Livin' Joy"); val other = song("Tune", "B"); val all = listOf(mix, other).associateBy { it.path }
-        val plan = AutoplaySource.choose({ all.values.map { RecPick(it.path, it.title, it.artist, "", 0, false, null) } }, { all[it.path] }, emptySet(), dreamer)!!
-        assertEquals(listOf(other), plan.tracks)
-    }
 }

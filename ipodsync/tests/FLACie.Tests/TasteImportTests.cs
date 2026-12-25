@@ -101,7 +101,7 @@ public class TasteImportTests
         Assert.Equal(["New One", "Old One"], Row(both));
         var taste = HomeBuilder.Taste(lib, [], [], [], now, [], null, both);
         Assert.True(taste.Heat(fresh) > 0.5 && taste.Heat(old) < 0.01, $"{taste.Heat(fresh)} {taste.Heat(old)}");
-        var next = Engine.Next(lib, taste, _ => null, [], [], now.Hour, new EngineOptions(Take: 32, Seed: 1, RecentHours: 1)).Where(p => p.Track is not null).ToList();
+        var next = Engine.Next(lib, taste, _ => null, [], [], now, new EngineOptions(Take: 32, Seed: 1, RecentHours: 1)).Where(p => p.Track is not null).ToList();
         int At1(Track t) => next.FindIndex(p => p.Track!.Path == t.Path) is >= 0 and var i ? i : 99;
         Assert.True(At1(fresh) < At1(old), string.Join(", ", next.Select(p => $"{p.Track!.Title} {p.Score:0.00}")));
     }

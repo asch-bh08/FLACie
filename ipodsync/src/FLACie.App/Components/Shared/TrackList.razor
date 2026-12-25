@@ -178,8 +178,6 @@
     {
         if (Player.Current?.Path == Tracks[i].Path) { if (!Player.Playing) return Player.Toggle(); Player.RequestFullScreen(); return Task.CompletedTask; }
         if (Single) return Player.Play([Tracks[i]], 0, PlayContext, PlayContextId);
-        // a single that holds one song and its remixes: the one pressed plays, then other songs that go with it (4j7). Its Play button still plays all of it
-        if (SongVersions.OneSingle(Tracks)) return Player.Play([Tracks[i]], 0, PlayContext, PlayContextId);
         // songs thumbed down here are not queued behind the one pressed
         var list = gone.Count == 0 ? Tracks : Tracks.Where(x => !gone.Contains(x.Path)).ToList();
         return Player.Play(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), PlayContext, PlayContextId);

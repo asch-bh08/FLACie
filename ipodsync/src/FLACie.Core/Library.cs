@@ -190,9 +190,9 @@ public sealed class Library
     }
     readonly Dictionary<string, IReadOnlyList<Track>> around = [];
 
-    /// <summary>Every song with its key (<see cref="Matching.MatchKey(Track)"/>) and its lead artist, made once a library: the engine reads all of them for every pick.</summary>
-    internal (Track Song, string Key, string Artist)[] Keyed => keyed ??= Songs.Select(t => (t, Matching.MatchKey(t), Matching.PrimaryArtist(t.Artist))).ToArray();
-    (Track, string, string)[]? keyed;
+    /// <summary>Every song with its keys (<see cref="Matching.MatchKey(Track)"/>, <see cref="Matching.SongKey(Track)"/>) and its lead artist, made once a library: the engine reads all of them for every pick.</summary>
+    internal (Track Song, string Key, string SongKey, string Artist)[] Keyed => keyed ??= Songs.Select(t => (t, Matching.MatchKey(t), Matching.SongKey(t), Matching.PrimaryArtist(t.Artist))).ToArray();
+    (Track, string, string, string)[]? keyed;
 
     /// <summary>The genres and the artists with the most songs, the biggest first: Radio's mixes. Counted once a library (every draw of Radio counted all songs twice, 3g1, 22 Dec).</summary>
     public IReadOnlyList<string> TopGenres => topGenres ??= Biggest(Songs.Select(t => t.Genre));

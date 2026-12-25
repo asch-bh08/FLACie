@@ -33,18 +33,4 @@ public class SongVersionsTests
         Assert.Equal("remix", SongVersions.Base("Remix").Title); Assert.Equal("live", SongVersions.Base("Live").Title); Assert.Equal("in the mix", SongVersions.Base("In the Mix").Title);
         Assert.False(new SongVersions([Song("Remix", "A")]).Has("Dub", "A"));
     }
-
-    [Fact]
-    public void A_single_with_its_remixes_is_one_song_and_an_album_is_not()
-    {
-        Assert.True(SongVersions.OneSingle([Song("Dreamer", "A"), Song("Dreamer (Club Mix)", "A"), Song("Dreamer Dub Mix", "B")]));
-        Assert.False(SongVersions.OneSingle([Song("Dreamer", "A"), Song("Dreamer (Club Mix)", "A"), Song("The B-Side", "A")])); Assert.False(SongVersions.OneSingle([Song("Dreamer", "A")]));
-    }
-
-    [Fact]
-    public void After_a_remix_come_other_songs_not_more_versions_of_it()
-    {
-        Assert.False(Engine.IsRemixQueue([Song("Dreamer (Club Mix)", "A")])); Assert.False(Engine.IsRemixQueue([Song("Dreamer (Club Mix)", "A"), Song("Dreamer (Dub)", "A")]));
-        Assert.True(Engine.IsRemixQueue([Song("Dreamer (Club Mix)", "A"), Song("Tune (Dub)", "B")]));
-    }
 }

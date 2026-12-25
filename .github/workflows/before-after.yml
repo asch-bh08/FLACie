@@ -10,7 +10,8 @@ env: { BEFORE: "66941a51bbb678ea62dae35e5095f6069acacf6f", OLD_APK: v1.0.0-b149.
 jobs:
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { machine: [1, 2] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -25,44 +26,10 @@ jobs:
           (cd /tmp/old && dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub-before --nologo -v q | grep -E "error" || true)
           du -sm /tmp/pub-before /tmp/pub-after
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
-      - run: node ipodsync/tools/perf/before-after.mjs --before /tmp/pub-before --after /tmp/pub-after --rounds 5
+      - run: |
+          node ipodsync/tools/perf/before-after.mjs --before /tmp/pub-before --after /tmp/pub-after --rounds 6 | tee /tmp/rows.txt
+          # (read without signing in: the rows stand on the run's page)
+          grep -E "ROW|FAILED" /tmp/rows.txt | split -l 14 - /tmp/part. ; for p in /tmp/part.*; do echo "::notice title=machine ${{ matrix.machine }}::$(sed 's/%/%25/g' $p | awk '{printf "%s%%0A", $0}')"; done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: web, path: before-after.json, retention-days: 7 }
-  phone:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { order: ["before after", "after before"] } }
-    env: { GH_TOKEN: "${{ github.token }}", ANDROID_AVD_HOME: /tmp/avd }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          mkdir -p $ANDROID_AVD_HOME; B=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $B/sdkmanager --licenses > /dev/null || true
-          $B/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
-          echo no | $B/avdmanager create avd -n bench -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
-          for t in $OLD_APK $NEW_APK; do gh release download $t -p '*.apk' -O /tmp/$t.apk; done; ls -l /tmp/*.apk
-          ls $ANDROID_AVD_HOME
-      - name: Start the emulator
-        timeout-minutes: 8
-        run: |
-          nohup $ANDROID_HOME/emulator/emulator -avd bench -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3 > /tmp/emu.log 2>&1 < /dev/null &
-          A=$ANDROID_HOME/platform-tools/adb; sleep 5; tail -5 /tmp/emu.log
-          for i in $(seq 1 150); do [ "$(timeout 10 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
-          tail -5 /tmp/emu.log; $A devices; $A shell wm size; sleep 20
-      - run: |
-          A=$ANDROID_HOME/platform-tools/adb
-          for w in ${{ matrix.order }}; do [ $w = before ] && T=$OLD_APK || T=$NEW_APK
-            $A uninstall app.flacie > /dev/null 2>&1 || true; $A install -r /tmp/$T.apk | tail -1; date
-            timeout 900 node ipodsync/tools/loadtest/run-android.mjs --label $w --adb $A --window 45 --scroll-seconds 20 --scenarios first-sync,cold-start,scrolling,idle,np-memory --shots /tmp/shots/$w --out /tmp/out/$w.json 2>&1 | cut -c1-400 || true
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: "phone-${{ strategy.job-index }}"
-          path: |
-            /tmp/out
-            /tmp/shots
-          retention-days: 7
+        with: { name: 'web-${{ matrix.machine }}', path: before-after.json, retention-days: 7 }

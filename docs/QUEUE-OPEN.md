@@ -47,7 +47,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4i0** (owner, 24 Dec ~11:41): So: Home, wide windows and an opened fold: no Play sign on the big cover (Play is the button under it; a tap on the cover still plays), and the random picks, the buttons and the last song end on one line (follows 4h5)
 - [ ] **4g9** (owner, 24 Dec ~01:07): So: Tick off finished asks with proof; a well rounded beta by the evening of 24 Dec; size checks that cover every phone so nothing is cut off
 - [ ] **4f9** (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing
-- [ ] **4e8** (owner, 23 Dec ~15:25): So: Home, wide windows: the buttons for what is picked stand in one row under the half circle, more than two of them; the right column is the name and its songs only (follows 4a1). Phone app: the same where its Home is wide
 - [ ] **4e6** (owner, 23 Dec ~13:01): So: Burn a CD that plays in the car: where the page is, the right settings, and the owner's 80s and 90s favourites on one 80 minute disc or two
 - [ ] **4e2** (owner, 23 Dec ~10:51): So: Devices page, web and phone: built as the new mockup that was picked (devices, A), the old page leaves Review (follows 3r8 and 4d0)
 - [ ] **4d4** (owner, 23 Dec ~01:08): So: Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything

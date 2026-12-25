@@ -51,9 +51,11 @@ const tab = (name) => there(new RegExp(`^${name}$`), 2000, 9999);
 /** All of it for the app as it is open now, with a queue and the song paused. A part that fails is said and the rest goes on; returns how many failed. */
 export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log } = {}) {
   let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 420)}`); } };
-  const mem = (when) => { const m = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
+  // what is no longer used is thrown away first (Android's own signal for it): Android does so when it likes, and one build read 57 MB of pictures, the other 256, by the moment alone (25 Dec)
+  const tidy = async () => { for (let i = 0; i < 2; i++) { sh(`su 0 kill -10 $(pidof ${pkg})`, { quiet: true }); await sleep(2500); } };
+  const mem = async (when) => { await tidy(); const m = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
   const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
-  mem('after opening');
+  await mem('after opening');
 
   // each gives what to tap, from the page it stands on; opened again after Back it is only looked for once more, where it stood
   const PAGES = [
@@ -100,5 +102,5 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
     key('KEYCODE_MEDIA_PAUSE'); say(line(name, 'tap to sound', got, 'ms'));
     if (got.every((x) => x == null)) throw new Error(`no song was heard to start; ${last}`);
   });
-  mem('after use'); return bad;
+  await mem('after use'); return bad;
 }

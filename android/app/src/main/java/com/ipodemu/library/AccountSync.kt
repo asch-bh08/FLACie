@@ -349,18 +349,25 @@ class AccountSync(private val app: App) {
     private suspend fun push() {
         var failure: Exception? = null; var jfFailed = false
         // (the account could not be read: it is not written over either, and the next try does both)
-        if (prefs.hasJellyfinAccount) try { foldIn() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e; jfFailed = true }
+        if (prefs.hasJellyfinAccount) try { foldIn() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e; jfFailed = true; listsNotTried() }
         val profile = buildProfile()
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
-        if (prefs.hasJellyfinAccount && !jfFailed) try { pushJellyfin(profile); seenProfile = profile.toString(); seenLooks = looksOf(profile) } catch (e: Exception) { failure = e; jfFailed = true }
-        // (only what Jellyfin did not get: a NAS that could not be written says nothing about who sees a playlist)
-        notSent = jfFailed || listsLeft
+        if (prefs.hasJellyfinAccount && !jfFailed) try { pushJellyfin(profile); seenProfile = profile.toString(); seenLooks = looksOf(profile) } catch (e: Exception) { failure = e }
         failure?.let { throw it }
         // (the profile as it was sent: a song added while it was on its way is a change since)
         profile.optJSONArray("playlists")?.let { app.userData.held.set(remoteLists(it).map { l -> l.id to l.copy() }) }
         prefs.accountSyncedAt = System.currentTimeMillis()
         // FLACie Web reads the account again now, so an open web page shows the change at once (owner, 3 Dec: "…")
         try { FlacieWebClient(prefs).takeIf { it.available }?.accountChanged() } catch (_: Exception) { }
+    }
+
+    private fun asTried(id: String, name: String, paths: List<String>, pub: Boolean, with: List<String>, mtime: Long) = ListsLate.Tried(id, ListsLate.stamp(name, paths, pub, with), mtime)
+
+    /** The account could not be read, so no playlist was sent either: those changed here since are late, and their Share sheets say so. */
+    private fun listsNotTried() {
+        val ud = app.userData
+        val tried = synchronized(ud) { ud.playlists.filter { !it.theirs }.map { asTried(it.id, it.name, it.paths.toList(), it.pub, it.with, it.mtime) } }
+        late = ListsLate.after(tried, tried.map { it.id }.toSet(), carried, late, prefs.accountSyncedAt).also { prefs.playlistsLate = it }
     }
 
     private suspend fun pushJellyfin(profile: JSONObject) {
@@ -634,7 +641,7 @@ class AccountSync(private val app: App) {
         val snapshot = synchronized(ud) { ud.playlists.map { Triple(it, it.name, it.paths.toList()) } }
         var mirrored = 0; var old = false; val no = HashSet<String>()
         // (as each was when tried: a change made while this runs is for the next try)
-        val tried = snapshot.filter { !it.first.theirs }.map { (pl, name, paths) -> ListsLate.Tried(pl.id, ListsLate.stamp(name, paths, pl.pub, pl.with), pl.mtime) }
+        val tried = snapshot.filter { !it.first.theirs }.map { (pl, name, paths) -> asTried(pl.id, name, paths, pl.pub, pl.with, pl.mtime) }
         val failed = HashSet<String>()
         for ((pl, name, paths) in snapshot) {
             // someone else's playlist: its songs, name and sharing are theirs to change (Jellyfin refuses most of it anyway)

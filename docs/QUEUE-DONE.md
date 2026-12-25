@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3e7** [DONE: by a3, check.mjs, smoke-groups.mjs with its test] [20 Dec re-check: PART web picks pages/specs from the change (fit --changed, affected-specs); phone smoke still runs all 29 (3g2)] (owner, 20 Dec ~10:55): So: tests should pick themselves from what changed - a change to Home or Now Playing runs only the Home/NP checks and sizes, not iPod, Jam, playlists, search (fit tool + specs + ship scripts)
 - [x] **4e4** [DONE: by a3, d493f0c9d, live in the Hub] (owner, 23 Dec ~12:50): So: Hub, the bars per part: a percentage of how far everything in it is; a half done task counts for half
 - [x] **3z6** [DONE: by a3, in force: runner.mjs keepFree with its test] (owner, 22 Dec ~20:35): So: Account 1 keeps about 20% of every 5-hour limit free for the managing chat; its weekly limit may be used up, the owner resets it
 - [x] **4b2** [DONE: by a3, 64693c310, live in the Hub] (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose

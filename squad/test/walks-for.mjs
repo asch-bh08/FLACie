@@ -66,7 +66,7 @@ export const SCREENS = [
   [/\/player\/(PlayerUi|Modern|Kit\w*|Style|AppRoot|Widgets)\.kt$/, 'smoke sweep a11y'],
   [/\/(App|Boot)\.kt$|\/ui\/MainActivity\.kt$|AndroidManifest\.xml$|proguard/, 'smoke starts'],
   [/\/playback\//, 'smoke weak'],
-  [/\/library\/(Jellyfin\w*|Sync\w*|Library\w*|Scanner)\.kt$/, 'smoke first-songs'],
+  [/\/library\/(Kept\w*|Jellyfin\w*|Sync\w*|Library\w*|Scanner)\.kt$/, 'smoke first-songs'],
 ];
 /** What no walk can say anything about: the unit tests run at the same push (web-smoke.yml), and words about the app. */
 export const NOTHING = [/^android\/app\/src\/test\//, /\.md$/];

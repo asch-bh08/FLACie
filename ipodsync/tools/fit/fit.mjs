@@ -244,6 +244,7 @@ async function openWindow(browser, state, [, w, h, zoom]) {
   await page.waitForTimeout(600);
   await page.locator('.player button[aria-label="Pause"]:visible').first().click({ timeout: 3000 }).catch(() => { });
   win.album = await page.evaluate(() => location.pathname);
+  if (pages.some((p) => p.route === ':made')) { await go(win, '/all/mixes'); await page.locator('a[href^="/made/"]').first().waitFor({ timeout: 15000 }).catch(() => { }); win.made = await page.evaluate(() => document.querySelector('a[href^="/made/"]')?.pathname); }
   return win;
 }
 // in-app navigation keeps the song (a full load starts a new session)
@@ -253,7 +254,7 @@ async function go({ page }, route) {
   await page.waitForFunction((r) => decodeURI(location.pathname) === decodeURI(r), route, { timeout: 15000 }).catch(() => { });
   await page.waitForTimeout(600);
 }
-function routeOf(win, p) { return p.route === ':album' ? win.album : p.route === ':playlist' ? playlistHref : p.route === ':playlist-edit' ? playlistHref + '/edit' : p.route; }
+function routeOf(win, p) { return p.route === ':album' ? win.album : p.route === ':playlist' ? playlistHref : p.route === ':playlist-edit' ? playlistHref + '/edit' : p.route === ':made' ? win.made : p.route; }
 async function tuck({ page }) { await page.locator('.player .bar-tuck-key').first().focus(); await page.keyboard.press('Enter'); await page.locator('.top-chip').first().waitFor({ timeout: 5000 }); await page.evaluate(() => document.activeElement?.blur()); }
 /** A page named as having no player bar really shows none: with one, its other states have to be looked at too. */
 async function noBar({ page }) { if (await page.locator('.player .bar-tuck-key').first().isVisible()) throw new Error('has a player bar, but pages.mjs says it has none'); }

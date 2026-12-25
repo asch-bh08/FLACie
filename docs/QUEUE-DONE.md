@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3o3** [DONE: by a3, NOT finished: joined into 3g1, which stays open and carries what is left] (owner, 21 Dec ~17:28): So: owner is waiting on the lag (3g0/3g1) and animation gaps (pauses/stutters in animations, 3i2); do them right after the two small builds, report what's found and fixed.
 - [x] **3i7** [DONE: by a3, NOT finished: joined into 4k0, which stays open and carries what is left] (owner, 20 Dec ~19:18): So: First a real audit of 2h7 + true-list against the live web, released beta and code, sent to the owner in plain words; then the newest HANDOFF Update list in order (tools, bugs, H popup/playlist/song-list in line with NP). ELI5 replies.
 - [x] **1y1** [DONE: by a3, NOT finished: joined into 4k0, which stays open and carries what is left] [20 Dec re-check: PART open items re-checked 20 Dec; ticked items not re-checked against code] [Recheck under way: 1u4, phone 1t9 and 1u0 confirmed fixed; rest to do] (owner, 17 Dec ~14:11): So: Go through EVERY queue item, ticked ones too, each part of what was asked against the real code on web AND phone (not the notes), reopen what is missing or half done, then build it all.
 - [x] **3p4** [DONE: by a3, NOT finished: joined into 4k0, which stays open and carries what is left] (owner, 21 Dec ~19:15): So: Mark done items as done only after really checking each (live web, released beta, code); and on the phone, actively look for gaps (things web has that phone lacks, or broken bits).

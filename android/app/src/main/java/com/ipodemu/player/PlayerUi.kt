@@ -737,7 +737,6 @@ fun TrackRow(
     // the web's label: the codec, Hi-Res, and a tick only when kept on this phone (owner, 13 Dec, 1b6/1b9)
     val fmtLabel = rememberRowLabel(t)
     val isCurrent = snap.track?.path == t.path
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     val rCode = app.prefs.swipeRowRight; val lCode = app.prefs.swipeRowLeft
     // built once per (track, favourite, settings): stable objects keep the row's pointer handlers from restarting
     val hw = LocalHardware.current   // the faithful device view has no swipe shortcuts

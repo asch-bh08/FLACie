@@ -314,7 +314,7 @@ http
       return json(res, 200, all);
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
-    if (p === '/__tunes') { tunes = q.get('on') === '1'; return json(res, 200, { tunes, read: [...staticReads] }); }
+    if (p === '/__tunes') { tunes = q.get('on') === '1'; if (q.get('forget')) staticReads.clear(); return json(res, 200, { tunes, read: [...staticReads] }); }
     if (p === '/__radio/live/lab-gb-sync' || p === '/__radio/live/lab-gb-quiet') {
       const named = p.endsWith('sync'); radioPlays.push(p.slice(14));
       const snd = syncSound(), per = 16000; let sec = 0;
@@ -471,7 +471,7 @@ http
     }
     if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d|9\d\d)|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      const id = p.split('/')[2], src = tunes ? tuneOf(id) : wav; if (tunes && /static=true/.test(req.url)) staticReads.add(id);
+      const id = p.split('/')[2], src = tunes ? tuneOf(id) : wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;
       if (hang === 'next' && !hungId) hungId = id;
       if (hungId === id) { counts.streamHung++; return; }   // never answered: the request stays open until the caller lets go

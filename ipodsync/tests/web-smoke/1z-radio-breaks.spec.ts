@@ -21,18 +21,22 @@ async function signIn(page: Page) {
 
 /** Makes FLACie Web learn the library again from the tunes (anything learned from the plain mock sound goes), and waits until Lab 1 is in its index. It
  *  starts two minutes after the server does, then looks every five; asking for a song's shape, as every player does, starts it at once, so it does not
- *  matter how long the server has been up. Nothing may play meanwhile: it never reads files beside a song someone hears. */
+ *  matter how long the server has been up. Nothing may play meanwhile: it never reads files beside a song someone hears.
+ *  Only a read by the learning itself counts, so the mock's list is emptied first: a spec that played Lab 1 with the tunes on (1z-song-start) was taken for it,
+ *  nothing was learned again and no station was ever known by its sound (25 Dec, run 51733932409: ready after four looks instead of a minute). */
+let learned = false;
 async function learn(page: Page, request: APIRequestContext) {
   const dir = path.join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'fingerprints'), index = path.join(dir, 'index3.fp');
-  await request.get(`${MOCK}/__tunes?on=1`);
+  await request.get(`${MOCK}/__tunes?on=1${learned ? '' : '&forget=1'}`);
   const read = async () => (await (await request.get(`${MOCK}/__tunes?on=1`)).json()).read.includes('h1');
-  let since = await read() ? 1 : 0;   // (an earlier test of this file may have done it)
+  let since = learned ? 1 : 0;   // (an earlier test of this file may have done it)
   if (!since) fs.rmSync(dir, { recursive: true, force: true });
   await expect.poll(async () => {
     await page.request.get('/api/wave?p=none&known=1');
     if (!since && await read()) since = Date.now();
     return since > 0 && fs.existsSync(index) && fs.statSync(index).mtimeMs > since;
   }, { timeout: 300_000, intervals: [2000] }).toBe(true);
+  learned = true;
 }
 
 // an ad break (the station names no song for 20 s) is covered with one of the songs it played, from the library, the DJ saying so, and the station
@@ -181,8 +185,10 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
     await page.goto('/radio');
     const live = page.getByRole('list', { name: 'DAB stations' });
     await expect(live).toBeVisible({ timeout: 20_000 });
-    await live.getByRole('button', { name: 'Play Lab Sync UK' }).click();
-    const t0 = Date.now();
+    // every line opened to the station, by the player or by a silent copy the page's glows would read: a second one takes the server's ear off the first (25 Dec)
+    const lines: string[] = []; page.on('request', (q) => { if (q.url().includes('/api/radio/live/lab-gb-sync')) lines.push(`${((Date.now() - t0) / 1000).toFixed(1)} s ${q.resourceType()} ${new URL(q.url()).search}`); });
+    let t0 = Date.now(); await live.getByRole('button', { name: 'Play Lab Sync UK' }).click();
+    t0 = Date.now();
     await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
     await page.locator('button[aria-label="Lyrics"]:visible').first().click({ timeout: 15_000 });
     await expect(page.locator('#lyrics li').first()).toContainText('mock lyric 1 for h1', { timeout: 45_000 }).catch(async (e) => {
@@ -195,7 +201,8 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
     const secs = (Date.now() - t0) / 1000;
     // by ear the song is ~10 s further on than the time since tuning in (a line every 3 s, so ~3 lines on); counted from tuning in it would not be
     console.log(`1s7 web: line ${cur + 1} lit ${secs.toFixed(1)} s after tuning in (by ear ~${Math.floor((secs + 10) / 3) + 1}, from tuning in ~${Math.floor(secs / 3) + 1})`);
-    expect(cur + 1).toBeGreaterThanOrEqual(Math.floor(secs / 3) + 2);
+    const sound = await page.evaluate(() => [...document.querySelectorAll('audio')].map((a) => `${a.duration} long, at ${a.currentTime.toFixed(1)}`).join('; '));
+    expect(cur + 1, `line ${cur + 1} lit ${secs.toFixed(1)} s after tuning in; lines to the station: ${lines.join(' | ')}; the page's sound: ${sound}`).toBeGreaterThanOrEqual(Math.floor(secs / 3) + 2);
     expect(cur + 1).toBeLessThanOrEqual(Math.floor((secs + 10) / 3) + 3);
   } finally { await request.get(`${MOCK}/__tunes?on=0`); }
 });

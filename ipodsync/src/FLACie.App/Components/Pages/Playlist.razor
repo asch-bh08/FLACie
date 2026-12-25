@@ -55,7 +55,7 @@ else
             {
                 var (head, last) = SplitTitle(p.Name); <h1>@head<i>@last</i></h1>
             }
-            <p class="sub pl-facts"><KindMark Kind="Playlist" Mark="playlists" />@(Session.MadeBy(p) is { } by ? $"From {by} · " : "")@KindMark.Whole($"{Counted(p, tracks.Count)} {(Counted(p, tracks.Count) == 1 ? "song" : "songs")}{(Length(tracks) is { Length: > 0 } len ? " · " + len : "")}")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")</p>
+            <p class="sub pl-facts"><KindMark Kind="Playlist" Mark="playlists" />@(Session.MadeBy(p) is { } by ? $"From {by} · " : "")@KindMark.Whole($"{Counted(p, tracks.Count, waiting, Session)} {(Counted(p, tracks.Count, waiting, Session) == 1 ? "song" : "songs")}{(Length(tracks) is { Length: > 0 } len ? " · " + len : "")}")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")</p>
             @{
                 var pbMissing = imp is not null || Session.Loading || Lib.Songs.Count == 0 ? [] : p.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList();
                 var pageItems = new List<PageButtons.Item>();
@@ -165,7 +165,7 @@ else
         Player.Play(RadioStations.Queue(songs.Select(x => new WebTrack(x.Title, x.Artist)), (t, a) => Lib.Find(t, a)), songs.TakeWhile(x => !ReferenceEquals(x, from)).Count(), name);
 
     /// <summary>How many songs the list has: those without a file here count too (4l0); not while the library is still coming in, or while an import still fetches them.</summary>
-    int Counted(UserPlaylist p, int here) => waiting is { Count: > 0 } || Session.Loading || Lib.Songs.Count == 0 ? here : here + p.Entries.Count(e => e.Title.Length > 0 && Session.ResolveEntry(e) is null);
+    static int Counted(FLACie.Core.Playlist p, int here, IReadOnlyList<WaitingSong>? waiting, UserSession Session) => waiting is { Count: > 0 } || Session.Loading || Session.Library.Songs.Count == 0 ? here : here + p.Entries.Count(e => e.Title.Length > 0 && Session.ResolveEntry(e) is null);
 
     static string Key(PlaylistEntry e) => Matching.MatchKey(e.Title, e.Artist);
     void Get(IReadOnlyCollection<PlaylistEntry> entries)

@@ -146,6 +146,17 @@ public class PlaylistMirrorTests
     }
 
     [Fact]
+    public async Task Deleted_in_Jellyfin_stays_deleted_there_until_it_is_changed_here()
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad");
+        var p = dad.CreatePlaylist("Gone"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); Assert.True(await dad.SaveSharedAsync(dj, p.Id));
+        at.Lists.Clear(); await dad.LookAtListsAsync(dj); await dad.LookAtListsAsync(dj);
+        Assert.Empty(at.Lists); Assert.Single(dad.Playlists);
+        dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(2))!); Assert.True(await dad.SaveSharedAsync(dj, p.Id));
+        Assert.Equal(2, at.Lists.Single().Ids.Count);
+    }
+
+    [Fact]
     public async Task Jellyfin_away_says_so_and_it_goes_later_by_itself()
     {
         var at = new Server(); var (dad, dj) = await In(at, "dad");

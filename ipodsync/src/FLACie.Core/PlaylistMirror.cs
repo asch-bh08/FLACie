@@ -62,10 +62,12 @@ public sealed partial class UserSession
     {
         if (p.Entries.Count == 0) return [];
         var lib = Library;
-        if (!lib.All.Any(t => t.Source == TrackSource.Jellyfin)) return null;
+        if (!SongsKnown) return null;
         var ids = p.Entries.Select(e => lib.Resolve(e.Path, e.Title, e.Artist)).Select(t => t is null ? null : t.JellyfinId is { Length: > 0 } id ? id : CopyOnJellyfin(lib, t)).OfType<string>().ToList();
         return ids.Count == 0 ? null : ids;   // (none of its songs is on Jellyfin: nothing to say about its songs there)
     }
+    /// <summary>The library has been read to its end: in the first load the songs come in pages, and a playlist would be written with only those so far.</summary>
+    bool SongsKnown => LoadedAt != default && Library.All.Any(t => t.Source == TrackSource.Jellyfin);
     (Library Of, Dictionary<string, string> Ids)? copies;
     /// <summary>A song played from the music drive that Jellyfin has too.</summary>
     string? CopyOnJellyfin(Library lib, Track t)
@@ -82,7 +84,13 @@ public sealed partial class UserSession
     /// <summary>All the account's playlists, also those of others the phone put in it.</summary>
     List<Playlist> OwnLists() => ReadPlaylists().Where(p => p.JellyfinId is not { } j || !notMine.ContainsKey(Norm(j))).ToList();
 
-    void SetJellyfinId(string id, string? jf) { lock (listLock) if (FindPlaylist(id) is { } o) o["jf"] = jf; }   // (its edit time stays: nothing of the playlist itself changed)
+    /// <summary>Set by the server: a playlist made here (its id) has its Jellyfin copy now (that id): what is kept under the one is found under the other from now on, as the DJ's switch.</summary>
+    public static Action<UserSession, string, string>? ListLinked { get; set; }
+    void SetJellyfinId(string id, string? jf)
+    {
+        lock (listLock) if (FindPlaylist(id) is { } o) o["jf"] = jf;   // (its edit time stays: nothing of the playlist itself changed)
+        if (jf is not null) try { ListLinked?.Invoke(this, id, jf); } catch (Exception) { }
+    }
 
     /// <summary>Saves the playlists and carries them to Jellyfin now: true when Jellyfin has them as they are here (the Share sheet says "Shared" only then).</summary>
     public async Task<bool> SaveSharedAsync(JellyfinClient jf, string id, CancellationToken ct = default)
@@ -135,7 +143,7 @@ public sealed partial class UserSession
     {
         var ids = SongIds(p);
         if (ids is null or { Count: 0 } && !p.Public && p.With.Count == 0) return false;   // empty and nobody else's business yet
-        if (ids is null && p.Entries.Count > 0 && !Library.All.Any(t => t.Source == TrackSource.Jellyfin)) throw new InvalidOperationException("the songs are not loaded yet");
+        if (ids is null && p.Entries.Count > 0 && !SongsKnown) throw new InvalidOperationException("the songs are not loaded yet");
         ids ??= [];
         var linked = ReadPlaylists().Select(x => Norm(x.JellyfinId)).Where(x => x.Length > 0).ToHashSet();
         var want = ids.Select(Norm).ToHashSet();
@@ -202,7 +210,7 @@ public sealed partial class UserSession
         foreach (var p in OwnLists().Where(p => only is null || p.Id == only))
         {
             if (server is null && Done(p)) continue;
-            bool before; lock (carried) before = carried.ContainsKey(p.Id);
+            bool edited; lock (carried) edited = carried.TryGetValue(p.Id, out var was) && was != Stamp(p);
             if (p.Modified <= 1 && p.Id == "jf" + p.JellyfinId) { LeaveAlone(p); continue; }   // (made in Jellyfin and never changed here: it follows Jellyfin)
             try
             {
@@ -211,7 +219,7 @@ public sealed partial class UserSession
                 if (there is null)
                 {
                     // Jellyfin has it no longer. Changed here since it did: made again; else it was deleted there, and is left alone
-                    if (before) { SetJellyfinId(p.Id, null); changed = true; await MakeCopyAsync(jf, a, p with { JellyfinId = null }, server, ct); }
+                    if (edited) { SetJellyfinId(p.Id, null); changed = true; await MakeCopyAsync(jf, a, p with { JellyfinId = null }, server, ct); }
                     else if (p.Id == "jf" + id) { notMine.TryAdd(Norm(id), 0); changed |= DropForeign(); }
                     else LeaveAlone(p);
                     continue;

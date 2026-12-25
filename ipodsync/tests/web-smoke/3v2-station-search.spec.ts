@@ -27,6 +27,30 @@ test('a station: each of its stations is saved by itself, and Only songs I have 
   await expect(page.locator('.tracks .track').first()).toBeVisible();
 });
 
+// 1f5 (24 Dec): the page drew forty rows and then only said how many more there were. Three first, then Show more, as every list inside a page
+test('a station: three songs, then Show more, and a press on a row plays the whole mix', async ({ page }) => {
+  for (const [w, h] of [[1440, 900], [320, 700]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    if (w === 1440) await signIn(page);
+    await page.goto('/radio/station/teststation');
+    const rows = page.locator('.radio-one .tracks .track'), more = page.getByTestId('station-more');
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect(more).toHaveText('Show more');
+    await expect(async () => { if (await rows.count() === 3) await more.click(); await expect(rows).toHaveCount(6, { timeout: 2_000 }); }).toPass({ timeout: 20_000 });
+    await expect(more).toHaveText('Show even more');
+    await more.click(); await expect(rows).toHaveCount(12);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    // another of this search's stations starts short again
+    await page.locator('.radio-others button').nth(1).click(); await expect(rows).toHaveCount(3);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('.radio-one .tracks .track-main').first().click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  const tab = page.getByRole('tab', { name: 'Up next' });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await expect.poll(() => page.locator('.upnext li').count(), { timeout: 15_000 }).toBeGreaterThan(5);   // more than the three rows shown
+});
+
 test('Did you mean, and a filter taken off by its x', async ({ page }) => {
   await signIn(page);
   await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });   // (typed into the ready-drawn copy of the page, it was gone once the page came alive: 24 Dec)

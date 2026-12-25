@@ -462,6 +462,10 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
         val headCovers = remember(st, app.library.tracks.size) { stationCovers(app, st.songs) }
         BackdropArt(nav, headCovers.firstOrNull())
         val playing = snap.playing && app.player.contextName == st.name
+        // three first, then Show more, as every list inside a page and as the web (1f5); a song listed twice is one row (queue 1f0)
+        val coming = remember(st) { st.songs.distinctBy { it.title.lowercase() + "|" + it.artist.lowercase() } }
+        var picked by androidx.compose.runtime.saveable.rememberSaveable(st.id) { mutableStateOf(0) }
+        val comingShown = minOf(coming.size, if (picked > 0) picked else com.ipodemu.library.ListSteps.first(coming.size))
         // full width: the song rows are the app's own (search's), which carry their own side padding
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -485,14 +489,16 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
             }
             // the same rows as search (owner, 13 Dec: "…"): a song you have is the library's row (cover with its format mark, heart, +, ⋯),
             // one you don't is search's catalog row with its catalog cover, played by streaming
-            // (a station may list the same song twice: two rows with one key crashed the page, queue 1f0)
-            items(st.songs.take(40).distinctBy { it.title.lowercase() + "|" + it.artist.lowercase() }, key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
+            items(coming.take(comingShown), key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
                 val mine = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) }
                 if (mine != null) TrackRow(mine, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
                 else WebRow(s.title, "Song · ${s.artist}", null, null, null, onPlay = { playFrom(s) }, onDownload = { playFrom(s) },
                     artKey = remember(s) { com.ipodemu.library.CoverLookup.key(s.artist, "", s.title) },
                     onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, "", s.durationMs) })
             }
+            com.ipodemu.library.ListSteps.label(comingShown, coming.size)?.let { w -> item("coming-more") {
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { SmallButton(w, { picked = com.ipodemu.library.ListSteps.next(comingShown, coming.size).first }) }
+            } }
         }
     }
 }

@@ -96,6 +96,8 @@
     [Inject] IJSRuntime Js { get; set; } = default!;
     public override void Dispose() { base.Dispose(); self?.Dispose(); }
     [Parameter] public IReadOnlyList<Track> Tracks { get; set; } = [];
+    /// <summary>The whole list when <see cref="Tracks"/> is only its first rows (Show more under it): a press plays on into the rest (1f5).</summary>
+    [Parameter] public IReadOnlyList<Track>? All { get; set; }
     /// <summary>F26.6: songs of an import not in the library yet, greyed in their place with their live state; they can't be played.</summary>
     [Parameter] public IReadOnlyList<WaitingSong>? Waiting { get; set; }
     [Parameter] public Action<WaitingSong>? OnRetry { get; set; }
@@ -184,7 +186,8 @@
         if (Player.Current?.Path == Tracks[i].Path) { if (!Player.Playing) return Player.Toggle(); Player.RequestFullScreen(); return Task.CompletedTask; }
         if (Single) return Player.Play([Tracks[i]], 0, PlayContext, PlayContextId);
         // songs thumbed down here are not queued behind the one pressed
-        var list = gone.Count == 0 ? Tracks : Tracks.Where(x => !gone.Contains(x.Path)).ToList();
+        var whole = All ?? Tracks;
+        var list = gone.Count == 0 ? whole : whole.Where(x => !gone.Contains(x.Path)).ToList();
         return Player.Play(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), PlayContext, PlayContextId);
     }
 }

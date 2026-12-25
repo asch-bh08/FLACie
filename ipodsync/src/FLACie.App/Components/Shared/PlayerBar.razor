@@ -198,9 +198,8 @@
             var h = id is null ? null : AppHost.Radio?.Heard(Session, id, Player.LiveKey, Player.Position);
             var now = h?.Song;
             // only a real cover; without one the bar keeps the station's logo, as Now Playing does (1a5: a lookup that found nothing drew the song's initials)
-            var art = h?.Art;
-            // else your own copy's cover, as Now Playing (queue 1g2)
-            if (art is null && now is { } on && on.Title.Length > 0 && Session.Library.Find(on.Title, on.Artist) is { } mine) art = Art.KeyFor(mine);
+            // and your own copy's before any other, as Now Playing (queue 1g2)
+            var art = LiveRadio.AirArt(now, h?.Art, Session.Library);
             if (now != liveNow || art != liveArt || h?.Says != liveSays)
             {
                 liveNow = now; liveArt = art; liveSays = h?.Says; StateHasChanged();

@@ -31,6 +31,20 @@ public class LiveRadioTests
         Assert.Equal("", s[1].Favicon);
     }
 
+    // 1g2 (24 Dec): your own copy's cover before the one that was looked up, as the phone's LiveRadio.display
+    [Fact]
+    public void A_song_on_air_shows_your_own_copys_cover_first()
+    {
+        Track Song(string title, string? art) => new("/m/" + title, title, "Lab", "Album", "Lab", 1, 1, 1000, 2000, art, 0, TrackSource.Jellyfin);
+        var lib = new Library([Song("Mine", "own-1"), Song("Bare", null)]);
+        Assert.Equal("own-1", LiveRadio.AirArt(("Lab", "Mine"), "found-1", lib));
+        Assert.Equal("own-1", LiveRadio.AirArt(("Lab", "Mine"), null, lib));
+        Assert.Equal("found-1", LiveRadio.AirArt(("Lab", "Bare"), "found-1", lib));   // yours has no picture: the one found
+        Assert.Equal("found-1", LiveRadio.AirArt(("Lab", "Not mine"), "found-1", lib));
+        Assert.Null(LiveRadio.AirArt(("Lab", "Not mine"), null, lib));   // the station's logo
+        Assert.Null(LiveRadio.AirArt(null, null, lib));
+    }
+
     [Fact]
     public void Near_you_first_then_most_liked()
     {

@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "The Hub notices what stalls or fails and asks the chat",
+   "web": "squad/hub/lib/flow.mjs, flow.test.mjs 9 of 9 (25 Dec); it brought this account its red run the same evening",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

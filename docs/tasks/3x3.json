@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Work goes on with another account at a limit",
+   "web": "squad.test.mjs, 24 tests: a limit gives the item to a free account, a third account that joins later picks it up; 4i2 went over for real on 24 Dec",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

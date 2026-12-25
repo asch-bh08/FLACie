@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Say anything about a change, with screenshots, to whom you choose",
+   "web": "review.test.mjs: anything can be said to a chat or its helper; it goes to who you choose; screenshots reach the right PC (64693c310)",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

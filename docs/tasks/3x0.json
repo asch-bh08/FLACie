@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Claims, one release at a time, safe merging",
+   "web": "board.test.mjs: two accounts at once, exactly one wins; beta-lock.ps1: one beta across all PCs; heavy.test.mjs: one at a time",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

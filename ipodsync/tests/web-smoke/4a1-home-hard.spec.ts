@@ -70,11 +70,12 @@ test('very long names keep inside their column, every size', async ({ page }) =>
     for (const [w, h] of [[2560, 1200], [1440, 900], [1366, 768], [1280, 720], [1024, 768], [840, 900], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600);
       const m = await page.evaluate(() => {
+        for (const x of document.getAnimations()) if (x.effect?.getComputedTiming().iterations !== Infinity) try { x.finish(); } catch { }   // (its places, not where it rises from: on a busy PC the first size was read 13 px into that, 24 Dec)
         const b = (e: Element) => e.getBoundingClientRect(), mid = b(document.querySelector('.htri-mid')!), rows = [...document.querySelectorAll('.htri-mid li.track')].filter((e) => (e as HTMLElement).offsetParent);
         const last = rows.length ? b(rows.at(-1)!).bottom : 0, tri = b(document.querySelector('.home-tri')!), next = document.querySelector('.home-hero ~ .shelf');
-        return { side: document.documentElement.scrollWidth - innerWidth, title: b(document.querySelector('.htri-title')!).right - mid.right, rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
+        return { side: document.documentElement.scrollWidth - innerWidth, title: b(document.querySelector('.htri-title')!).right - b(document.querySelector('.htri-dial')!).right, rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
       });
-      if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || Math.round(m.foot) > 14) bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
+      if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || Math.round(m.foot) > 20)   /* (4i0: the last song's words end on the line, its row hangs under it) */ bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);
       if (w === 1280 || w === 1440 || w === 320) await page.screenshot({ path: `test-results/shots/4a1-long-${name.slice(0, 5).trim()}-${w}.png` });
     }
   }
@@ -101,7 +102,7 @@ test('a song is dealt once, never as a quick pick and a random song at the same 
     expect(songs.length).toBeGreaterThan(1); expect(new Set(songs).size, songs.join(' ')).toBe(songs.length);
     const was = await page.locator('.htri-tiles').innerText(); await page.getByRole('button', { name: 'New picks' }).click(); await expect.poll(() => page.locator('.htri-tiles').innerText()).not.toBe(was);
   }
-  const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-dial').bottom - b('.htri-acts.under').bottom };   // (4e8: with its buttons under it, the two together)
+  const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-sel-text').top - b('.odial-stage').bottom };   // (4i0: its buttons stand on the columns' last line, it is in the middle of what is left)
     });
   expect(room.over).toBeGreaterThanOrEqual(0); expect(room.under).toBeGreaterThanOrEqual(-1); expect(Math.abs(room.over - room.under), JSON.stringify(room)).toBeLessThan(24);
 });

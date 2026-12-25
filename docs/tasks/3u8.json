@@ -3,32 +3,32 @@
   {
    "name": "A page takes the colour of its cover",
    "web": "3u8-theme-colour.spec: an album wears its own colour",
-   "phone": "walk theme-colour (GitHub 51547574376, green): the tabs' colour on an album is its cover's, measured on the screen; ThemePagesTest: an artist too"
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: an album wears its cover's colour (cover 339, tabs 348), another album its own"
   },
   {
    "name": "Home follows Now Playing; plain pages the last cover",
    "web": "3u8-theme-colour.spec: Settings goes back to the song's colour",
-   "phone": "walk theme-colour (GitHub 51547574376, green): Home follows the song, Settings wears the song's; with nothing on, the cover seen last"
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: Home follows the song (218), a plain page the cover seen last (348)"
   },
   {
    "name": "The bar keeps the song's colour and never clashes",
    "web": "3u8-theme-colour.spec: the bar keeps the song's, two near colours become one, all equally light",
-   "phone": "walk theme-colour (GitHub 51547574376, green): on an album of another colour the bar's Play keeps the song's hue; near colours become one: ThemeColourTest"
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: the bar keeps the song's 218 on an album of 348"
   },
   {
    "name": "Menus wear the page's colour",
    "web": "3u8-theme-hard: page and account menus at 320, 820 and 1920 px; the page's More seen in its cover's brown",
-   "phone": "walk theme-colour (GitHub 51547574376, green): the album's More is in the album's hue, measured on the open sheet"
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: the album's menu 338 beside the album's 348"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3u8-theme-hard and 3u8-theme-colour: a cover that never comes, offline, grey and many-coloured covers",
-   "phone": "walk theme-colour (GitHub 51547574376, green): a grey cover falls back, offline after a restart the colour is still there; long names: ThemePagesTest"
+   "phone": "walk theme-colour (GitHub 51550834205), 18 of 18: nothing playing yet, a grey cover, offline after a restart"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "3u8-theme-hard: 320x568, 820x1180 and 1920x1080, nothing wider than the screen",
-   "phone": "ThemePagesTest at 320 dp with text 1.5 and on an open fold (run 51548028466); walk theme-colour (GitHub 51547574376, green): same colours with big text"
+   "phone": null
   },
   {
    "name": "Not slower than before, opening and scrolling",
@@ -38,7 +38,7 @@
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "3u8-theme-colour: a grey or many-coloured cover, and its buttons, wear the song's or the cover seen last",
-   "phone": "walk theme-colour (GitHub 51547574376, green): a grey cover wears the colour seen last, never the fixed one while there is something better"
+   "phone": null
   },
   {
    "name": "Found 24 Dec: a song or album found online wears its cover's colour too",

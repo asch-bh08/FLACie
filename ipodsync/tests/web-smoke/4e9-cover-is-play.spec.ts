@@ -63,7 +63,7 @@ test('it fits: every size, long names, one song, none, a phone on its side, big 
       await page.setViewportSize({ width: w, height: h }); await page.evaluate((b) => { document.documentElement.style.fontSize = b ? '130%' : ''; scrollTo(0, 0); }, big); await page.waitForTimeout(300);
       const a = await look(page), at = `${url} ${w}x${h}${big ? ' big text' : ''}`;
       expect(a.side, `${at}: nothing beside the screen`).toBe(false);
-      expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual([8, 8]);
+      expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual(url === '/favorites' ? [0, Math.round((a.play.b - a.play.t) - (a.cover.b - a.cover.t))] : [8, 8]);   // (Liked songs: Play is the top right one of four squares, 4i6)
       expect(a.h1.l, `${at}: the name beside Play`).toBeGreaterThanOrEqual(a.play.r + 4); expect(a.h1.r, at).toBeLessThanOrEqual(w);
       expect(a.boxed, `${at}: plain icons on every page, Liked songs too (4h7)`).toBe(0);
       // "59 min" never as "59" and "min" on two lines: the facts break between one fact and the next (24 Dec)

@@ -1,0 +1,39 @@
+{
+ "id": "home-greeting",
+ "item": "4j5",
+ "title": "Greeting on Home, on the phone",
+ "question": "Where should the greeting go on the phone? In all five the page is not pushed down.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Either side",
+   "what": "Greeting: left and right of the top cover, in the empty corners. It stays there.",
+   "mockup": "docs/mockups/home-greeting/a.html"
+  },
+  {
+   "key": "B",
+   "name": "In the search bar",
+   "what": "Greeting: inside the search bar for a few seconds, then your week, then it is the search bar again.",
+   "mockup": "docs/mockups/home-greeting/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Under the cover",
+   "what": "Greeting: where the name is, until you touch the circle or a few seconds pass. Then the name is there.",
+   "mockup": "docs/mockups/home-greeting/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Beside the tabs",
+   "what": "Greeting: on the tabs’ own line. The tabs move to the right to make room. It stays there.",
+   "mockup": "docs/mockups/home-greeting/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Out of your button",
+   "what": "Greeting: slides out of your round button over the search bar, waits, and slides back in.",
+   "mockup": "docs/mockups/home-greeting/e.html"
+  }
+ ],
+ "recommend": "A"
+}

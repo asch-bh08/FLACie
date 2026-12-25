@@ -1,0 +1,35 @@
+{
+ "parts": [
+  {
+   "name": "Add to playlist is the third large action at the top of the song menu, and gone from the short list",
+   "web": "4d7-song-menu.spec: three large ones in one row over the rows, Add to playlist there once, four rows and More under them; 19 specs run here 24 Dec, this one green at four sizes",
+   "phone": "walk 51588062299 song-menu passed: 320 dp text 1.3, 360, tablet 720, on its side; picture looked at"
+  },
+  {
+   "name": "Three beside each other, words whole, on the smallest phone and with big text; More stays in sight",
+   "web": "4d7-song-menu.spec at 320x568, 390x844, 900x700 and 1440x900: equal widths, no word cut, More for this song in sight without a scroll",
+   "phone": "walk 51588062299 song-menu passed: 320 dp text 1.3, 360, tablet 720, on its side"
+  },
+  {
+   "name": "It opens the playlists and Back returns to the menu",
+   "web": "4d7-song-menu.spec: a press opens the playlists, New playlist name first; the ticked-playlist and Back tests of the same spec green",
+   "phone": "SongMenuShort.step gives the playlists' sheet its way back to the menu; SheetMoreInSightTest and the menu's unit tests green on GitHub 51592633251"
+  },
+  {
+   "name": "New before and after pictures, looked at",
+   "web": "before and after at a phone's width looked at and sent",
+   "phone": "song-menu before and after on the Hub, looked at"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4d7-song-menu at 320, 390, 900, 1440 and the last song's menu at four windows, green",
+   "phone": "walk 51588062299 song-menu passed: 320 dp text 1.3, 360, tablet 720, on its side"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "picture looked at; the menu of the last song lay under the player bar, repaired in 7319e7528",
+   "phone": "picture of the walk looked at"
+  }
+ ],
+ "done": true
+}

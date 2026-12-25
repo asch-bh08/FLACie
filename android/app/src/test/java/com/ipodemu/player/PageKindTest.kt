@@ -13,7 +13,7 @@ class PageKindTest {
     @Test fun anArtistSaysSo() = assertEquals("Artist", PageKind.label(DetailKind.ARTIST, 0))
 }
 
-/** Liked songs' cover is the heart, as the web's .liked-cover (3m0): both tops of the page draw LikedHeart, which has the heart on it (its own file since 4e0). */
+/** Liked songs' square is the heart, Play and two of its songs' covers (4i6, 24 Dec; before that the heart was a mark on four covers, 4i3): every top of the page draws it. */
 class LikedHeartCoverTest {
     /** 4e0 (23 Dec): on a phone on its side the big cover is drawn before the top bar, so it lies behind it; under the bar it began with an edge and cut the account's circle in half. */
     @Test fun theBigCoverLiesBehindTheBar() {
@@ -21,10 +21,11 @@ class LikedHeartCoverTest {
         val cover = page.indexOf("DetailKind.FAVORITES && look != null && tracks.isNotEmpty()"); val bar = page.indexOf("if (!fullPage) TopBar(if (heroPage)")
         org.junit.Assert.assertTrue("cover at $cover, bar at $bar", cover in 1 until bar && "PageCover(" !in page.substring(bar))
     }
-    @Test fun likedSongsHasTheHeartCover() {
+    @Test fun likedSongsHasItsCoversAndTheHeart() {
         val page = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText(); val cover = java.io.File("src/main/java/com/ipodemu/player/FullPageUi.kt").readText()
-        // the narrow page and the wide one both draw it, and it is the heart
-        org.junit.Assert.assertTrue("else if (kind == \"Liked songs\") Box(" in page && "if (kind == \"Liked songs\") LikedHeart(" in page && "{ LikedHeart(Modifier.fillMaxSize()) }" in page)
+        // the upright page and both wide ones draw the four squares, each of them a Play button for a finger and a screen reader (4i6)
+        org.junit.Assert.assertEquals(2, page.split("LikedFour(").size - 1); org.junit.Assert.assertTrue("LikedFour(mosaic, art, playFill, playInk, play.on, play.press," in cover)
+        val four = cover.substringAfter("fun LikedFour(").substringBefore("\n}"); org.junit.Assert.assertTrue("Glyph.HEART_FILLED" in four && "Glyph.PLAY" in four && "arts.take(2)" in four && "role = Role.Button" in four)
         org.junit.Assert.assertTrue(cover.substringAfter("fun LikedHeart(").substringBefore("\n}").contains("GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f)"))
     }
 }

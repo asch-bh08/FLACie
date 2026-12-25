@@ -291,6 +291,8 @@ class PlayerNav {
     var npPulling by mutableStateOf(false)
     /** Which cover opened Now Playing (a row's or a card's id, see sharedCoverFrom); null = the mini player's. */
     var coverFrom by mutableStateOf<String?>(null)
+    /** That cover on its way into the big one, or back (SharedCover.kt). */
+    val trip = CoverTrip()
     /** The list the screen on top is showing (a playlist, an album...): what a play from it reports as "Playing from". */
     var playContext: String? = null
     /** For a playlist page: (its [playContext], the playlist's DJ key), so a play from its songs carries the playlist's DJ switch. Only used while the name still matches. */
@@ -407,7 +409,6 @@ private class SearchOwned(
 )
 
 
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun PlayerHost(nav: PlayerNav) {
     val app = LocalApp.current
@@ -484,14 +485,12 @@ fun PlayerHost(nav: PlayerNav) {
     }, label = "npOpen") { if (it) 1f else 0f }
     // pulled down by hand the page behind comes back with the finger; the pull is over once the player has gone
     val npOpen = remember(npP) { androidx.compose.runtime.derivedStateOf { npP.value * (1f - nav.npPull).coerceIn(0f, 1f) } }
+    androidx.compose.runtime.SideEffect { nav.trip.p = npP; nav.trip.pulled = { nav.npPulling || nav.npPull > 0f } }
     LaunchedEffect(npT.currentState, npT.targetState) { if (!npT.currentState && !npT.targetState) { nav.npPull = 0f; nav.npPulling = false } }
     Box(
         // every touch-down is noted, so a menu opened by a ⋯ unfolds from that button (pick 3B)
         Modifier.fillMaxSize().recordTaps().edgeSwipeBack(backEnabled, swipeZone, { backDrag = it }) { if (nav.nowPlaying) nav.nowPlaying = false else nav.pop() },
     ) {
-        androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
-        val sharedLayout = this
-        androidx.compose.runtime.CompositionLocalProvider(LocalSharedRoot provides sharedLayout) {
         val modern = LocalStyle.current.modern
         androidx.compose.runtime.SideEffect { Lively.modern = modern }
         // the iPod theme has no tabs: its stack must always start at Home (a Modern tab root like Settings would make Back exit)
@@ -505,7 +504,7 @@ fun PlayerHost(nav: PlayerNav) {
         val rail = modern && NavRailRule.useRail(maxWidth.value, maxHeight.value)
         // under the full player the pages and the tab bar are hidden from screen readers too (TalkBack reached the covered tab bar, the walk saw it
         // as five unnamed buttons under Now Playing's slots, 2 Dec)
-        Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
+        Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.spot(nav.trip.page).then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
         // behind the player bar: the page's own colour, as the tab bar under it (it showed the plain dark as a band round the bar, owner 18 Dec, 2h3)
         val plainFoot = modern && !rail
@@ -597,7 +596,7 @@ fun PlayerHost(nav: PlayerNav) {
                     else fadeOut(tween(160))
                 // the bar slides up from the bottom the first time a song starts (and when coming back from the full player); it fades out as the full player opens, the cover flies on
                 AnimatedVisibility(miniState, enter = enter, exit = exit) {
-                    androidx.compose.runtime.CompositionLocalProvider(LocalSharedCover provides SharedCoverScope(sharedLayout, this)) { snap.track?.let { MiniPlayer(snap, nav) } }
+                    snap.track?.let { MiniPlayer(snap, nav) }
                 }
             }
             if (modern && !rail && !typing) BottomNav(nav)
@@ -616,9 +615,13 @@ fun PlayerHost(nav: PlayerNav) {
             { it },
             enter = androidx.compose.animation.EnterTransition.None,
             exit = androidx.compose.animation.ExitTransition.None,
-        ) { Box(Modifier.npReveal(npP, { nav.npPull }) { if (nav.npPulling) nav.npBar.rect() ?: nav.npFrom else nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
+        ) {
+            // (with nothing of its own moving, AnimatedVisibility took the player away the moment it closed: this keeps it until it has shrunk into the bar, CoverTripTest)
+            transition.animateFloat({ if (!Tweaks.motion || nav.npPulling) androidx.compose.animation.core.snap() else tween(NpReveal.CLOSE_MS) }, label = "npStays") { if (it == androidx.compose.animation.EnterExitState.PostExit) 0f else 1f }
+            Box(Modifier.npReveal(npP, { nav.npPull }) { if (nav.npPulling) nav.npBar.rect() ?: nav.npFrom else nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { NowPlayingScreen(snap, nav) }
         } }
+        NpCoverLayer(nav.trip, snap.track?.artKey, moving = npT.currentState != npT.targetState || npT.isRunning)
         // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
         // (above another device's strip too: with no song on this phone it lay on the strip's Next, 22 Dec 3k1)
         val strip by remember { androidx.compose.runtime.derivedStateOf { app.connect.remoteNow() != null } }
@@ -626,8 +629,6 @@ fun PlayerHost(nav: PlayerNav) {
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
         if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.classic ?: (s.tiles + s.items), spec = s) { nav.sheet = null } }
         nav.nameDialog?.let { done -> NameDialog(done, nav.nameDialogRename) { nav.nameDialog = null; nav.nameDialogRename = null } }
-        }   // LocalSharedRoot
-        }
     }
     }
 }
@@ -779,8 +780,8 @@ fun TrackRow(
             } else if (picked != null) Box(Modifier.size(42.dp).clip(CircleShape).background(if (picked) sc.accent else Color(0x22FFFFFF)).semantics { stateDescription = if (picked) "Selected" else "Not selected" }, contentAlignment = Alignment.Center) {
                 GlyphIcon(if (picked) Glyph.CHECK else Glyph.PLUS, Modifier.size(20.dp), if (picked) Color.Black else sc.onBg)
             } else if (showArt) Box(Modifier.size(42.dp)) {
-                LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav), corner = 8.dp) } ?:
-                ArtImage(t.artKey, Modifier.fillMaxSize().flungIn().sharedCoverFrom("row:" + t.path, nav), thumb = true, corner = 8.dp)
+                LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav, 8.dp), corner = 8.dp) } ?:
+                ArtImage(t.artKey, Modifier.fillMaxSize().flungIn().sharedCoverFrom("row:" + t.path, nav, 8.dp), thumb = true, corner = 8.dp)
                 if (isCurrent) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
                     EqualizerBars(Modifier.size(22.dp), snap.playing, Color.White)
                 }
@@ -949,10 +950,10 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday actions, then More for this song with everything else, a step further
     val again = { openTrackSheet(app, nav, t, extra) }
     val liked = ud.isFavorite(t)
-    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick), SongMenuShort.step(nav, tiles[3], t.artKey, again)) + SongMenuShort.everyday(items)
+    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick)) + SongMenuShort.everyday(items)
     val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
-    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", tiles = tiles.take(2), classic = classic).also { s ->   // (Play next and Add to queue big, side by side: 4h8)
+    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", tiles = tiles.take(2) + SongMenuShort.step(nav, tiles[3], t.artKey, again), classic = classic).also { s ->   // (Play next, Add to queue and Add to playlist big, side by side: 4h8, 4i1)
         s.bar = SongMenuShort.bar(extra)
         s.more = SheetItem(SongMenuShort.MORE, Glyph.MORE, detail = SongMenuShort.what(rest)) { openTrackMore(nav, t, rest, again) }.also { it.opens = true }
     }
@@ -2799,9 +2800,11 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         // the cover is Play, as on the upright page (4e9)
         val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
-        val picture = @Composable { PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap)) {
+        // Liked songs: the heart, Play and two of its songs' covers, four squares in a square (4i6)
+        val picture = @Composable { if (kind == "Liked songs" && tracks.isNotEmpty()) LikedFour(remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }, art, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press,
+            Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f))
+        else PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap)) {
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.62f, (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
-        // Liked songs has the heart for a cover, never other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0; the web's .liked-cover)
         else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedHeart(Modifier.fillMaxSize()) }
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(if (big) .86f else .7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
@@ -2940,7 +2943,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }   // as the upright page: two albums make four too (24 Dec, 4e9)
                 val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
-                PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
+                if (kind == "Liked songs" && tracks.isNotEmpty()) LikedFour(mosaic, art, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press, Modifier.size(side))
+                else PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
                 if (kind == "Liked songs") LikedHeart(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
                 else if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

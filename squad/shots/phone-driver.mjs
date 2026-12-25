@@ -206,6 +206,7 @@ const go = {
   playlist: async () => { await library(); await tap(/^Late night drive/, 300); },
   // a song playing and another album open: the page in its own cover's colour, the bar in the song's
   albumplaying: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await sleep(2500); await go.albums(); sh('input swipe 540 1500 540 700 400'); await sleep(1200); await tap(/Album \d+/, 600, 1700); },
+  radio: async () => { await library(); await tap(/^Live radio$/, 300, 2050, true); await waitUi((x) => x.some((y) => /^Popular/.test(label(y))), 20000, 900); await sleep(4000); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
   // the Library (4a3): covers where the music is, every row full, the first playlist big; on five screens, then two boxes opened and with no connection.
   // library-empty: an account with nothing in it; library-long: three playlists, the first with a very long name (few ones fill a wide screen's row)
@@ -298,6 +299,7 @@ const go = {
       if (what !== '412 dp') { sh(`settings put system font_scale ${f}`); if (size) sh(`wm size ${size}`); sh(`wm density ${d}`); await sleep(5000); }
       const n = what.replace(/\W+/g, '-'), u = dump() || [], w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)), at = (re) => u.find((x) => re.test(label(x)) && x.w > 20), play = at(/^Play$/), title = at(/^Liked songs$/); pic(`liked-${n}`);
       check(`${what}: it is Liked songs, its name and Play whole on the first screen`, !!title && !!play && play.x1 >= 0 && play.x2 <= w && play.y2 <= h, `${title ? 'name' : 'no name'}, ${play ? `Play ${play.x1},${play.y1}-${play.x2},${play.y2} of ${w}x${h}` : `no Play: ${u.map(label).filter(Boolean).slice(0, 12).join(' | ')}`}`);
+      check(`${what}: Play is one of the four squares, easy to hit (4i6)`, !!play && Math.abs(play.w - play.h) <= 3 && play.w >= 48 * d / 160, play ? `${Math.round(play.w / d * 160)} x ${Math.round(play.h / d * 160)} dp` : 'no Play');
       { const b = [at(/^Shuffle$/), at(/^More$/)]; check(`${what}: Shuffle and More are two small icons in one row under the name, whole`, !!title && b.every((x) => x && x.w <= 60 * d / 160 && x.y1 >= title.y2 - 4 && x.y2 <= h) && Math.abs(b[0].cy - b[1].cy) < 4 && u.some((x) => /^16\ssongs/.test(label(x))), b.map((x) => x ? `${x.x1},${x.y1}-${x.x2},${x.y2}` : 'none').join(' ')); }   // (4h7: on its side it had a wide Shuffle and a heart with no words)
       // after a narrow screen the rows on a wide one have their album again, and their tags keep off the times (23 Dec)
       if (/tablet/.test(what)) { const subs = u.map(label).filter((t) => /^Artist \d+/.test(t)), time = u.filter((x) => /^\d+:\d\d$/.test(label(x)) && x.x1 > w * .5), gaps = time.map((t) => t.x1 - Math.max(...u.filter((x) => /^(Jellyfin|FLAC|MP3|Hi-Res)$/.test(label(x)) && Math.abs(x.cy - t.cy) < 20).map((x) => x.x2)));
@@ -306,6 +308,10 @@ const go = {
       for (let i = 0; i < 4; i++) { sh(`input swipe ${Math.round(w * .6)} ${Math.round(h * .4)} ${Math.round(w * .6)} ${Math.round(h * .8)} 300`); await sleep(500); }
       if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(3500); }
     }
+    // a finger on a cover square plays too, as the whole cover does on a playlist; a second one pauses, and only Play is a button to the D-pad (4i6)
+    { const u = dump() || [], play = u.find((x) => /^Play$/.test(label(x)) && x.w > 20), on = () => mediaSession().state === 3, until = async (yes) => { for (let i = 0; i < 24 && on() !== yes; i++) await sleep(500); return on() === yes; };
+      const cover = play && `input tap ${Math.round(play.x1 - play.w / 2)} ${Math.round(play.y2 + play.h / 2)}`; if (cover) sh(cover); check('a tap on a cover square plays', !!play && await until(true)); await sleep(1500); pic('liked-plays');
+      check('Play says Pause while it plays', (dump() || []).some((x) => /^Pause$/.test(label(x)) && play && Math.abs(x.cx - play.cx) < 8 && Math.abs(x.cy - play.cy) < 8)); if (cover) sh(cover); check('a second tap pauses', !!play && await until(false)); }
     console.log(ok ? 'liked-page: all passed' : 'liked-page: FAILED'); process.exit(ok ? 0 : 1);
   },
   // what the page tops keep in More (4e9): every control the old top had, on the page and in the bar once it is scrolled; an empty playlist, a slow server and

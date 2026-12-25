@@ -38,3 +38,14 @@ class VizMoreTest {
         assertEquals(p[0], hueAt(p, 0f)); assertEquals(p[2], hueAt(p, 1f))
     }
 }
+
+/** 4i8 (24 Dec): Stereo fills the room it has, wide or upright, and none of its parts lies over another. */
+class StereoFitTest {
+    @org.junit.Test fun itFillsItsRoom() {
+        for ((w, h) in listOf(360f to 520f, 288f to 200f, 700f to 420f, 1000f to 300f, 380f to 330f)) for (small in listOf(false, true)) {
+            val f = StereoFit.of(w, h, 1f, small); val at = "$w x $h small=$small"
+            if (f.wide) { val left = f.cx - f.s / 2 - f.gap - f.lab - f.mw; org.junit.Assert.assertTrue("$at: inside, $left", left >= 0f); org.junit.Assert.assertTrue("$at: most of the width", (w - 2 * left) / w > .7f) }
+            else { org.junit.Assert.assertTrue("$at: the meters fit under the disc", f.s + f.under + f.foot <= h + .5f || f.s == 20f); org.junit.Assert.assertTrue("$at: inside", f.s <= w) }
+        }
+    }
+}

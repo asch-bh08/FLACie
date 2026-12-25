@@ -903,7 +903,14 @@ window.flacie = (() => {
     labelFont(f); g.textAlign = "left"; g.fillText("10 S AGO", 7 * dpr, h - 4 * dpr); g.textAlign = "right"; g.fillText("NOW", w - 7 * dpr, h - 4 * dpr);
   };
 
-  // ---- stereo: a phase scope (what left and right do together) in a soft disc, beside a capsule meter for each side ----
+  // ---- stereo: a phase scope (what left and right do together) in a soft disc, a capsule meter for each side on its own side of it, and a line that says
+  // how wide the sound is (24 Dec, 4i8: it fills its room; before, both meters were two thin columns at the right). Upright: the meters lie under the disc ----
+  const stereoFit = (w, h, u, small) => {
+    const foot = small ? 0 : 24 * u, wide = w >= h * 1.15, gap = (small ? 6 : 14) * u, under = small ? 26 * u : 68 * u;
+    const s = Math.max(20, Math.floor(wide ? Math.min(h - foot - 4 * u, w * .5) : Math.min(w - 8 * u, h - foot - under)));
+    const lab = small || (w - s) / 2 - gap < 56 * u ? 0 : 30 * u;   // (no numbers where they would leave the meters no room)
+    return { foot, wide, lab, gap, s, cx: w / 2, cy: wide ? (h - foot) / 2 : s / 2 + 2 * u, mw: Math.max(6 * u, Math.min(s * .8, (w - s) / 2 - gap - lab - 2 * u)), under };
+  };
   const drawStereo = (f) => {
     const { g, w, h, dpr, c } = f, bl = vs.l || (vs.l = new Float32Array(2048)), br = vs.rr || (vs.rr = new Float32Array(2048));
     anL.getFloatTimeDomainData(bl); anR.getFloatTimeDomainData(br);
@@ -913,7 +920,7 @@ window.flacie = (() => {
     vs.sm = vs.sm || [rl, rr, pl, pr]; const near = 1 - Math.pow(.75, vk); vs.sm[0] += (rl - vs.sm[0]) * near; vs.sm[1] += (rr - vs.sm[1]) * near;
     vs.pk = vs.pk || [-90, -90]; vs.pk[0] = Math.max(db(pl), vs.pk[0] - 0.4 * vk); vs.pk[1] = Math.max(db(pr), vs.pk[1] - 0.4 * vk);
     vs.cor = vs.cor === undefined ? corr : vs.cor + (corr - vs.cor) * (1 - Math.pow(.9, vk));
-    const s = Math.min(h - 6 * dpr, Math.floor(w * 0.52)), cx = s / 2, cy = h / 2, R = s / 2 - 6 * dpr;
+    const fit = stereoFit(w, h, dpr, f.small), { s, cx, cy } = fit, R = s / 2 - 6 * dpr;
     if (!vs.sc || vs.sc.width !== s || vs.sc.height !== s) { vs.sc = document.createElement("canvas"); vs.sc.width = s; vs.sc.height = s; }
     const sg = vs.sc.getContext("2d"), gx = s / 2;
     // the trail fades slowly, so the cloud reads as a shape, not a flicker
@@ -934,18 +941,23 @@ window.flacie = (() => {
     g.fillStyle = disc; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
     g.lineWidth = dpr; g.strokeStyle = rgba(c.ink, .14); g.setLineDash([3 * dpr, 4 * dpr]);
     g.beginPath(); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx - R * .7071, cy - R * .7071); g.lineTo(cx + R * .7071, cy + R * .7071); g.moveTo(cx + R * .7071, cy - R * .7071); g.lineTo(cx - R * .7071, cy + R * .7071); g.stroke(); g.setLineDash([]);
-    g.drawImage(vs.sc, 0, (h - s) / 2);
-    labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; g.fillText("L", cx - R * .7071 - 8 * dpr, cy - R * .7071 - 2 * dpr); g.fillText("R", cx + R * .7071 + 8 * dpr, cy - R * .7071 - 2 * dpr);
-    // the two level meters: stacks of capsules
-    const mx = s + 20 * dpr, mw = Math.max(14 * dpr, Math.min(30 * dpr, (w - mx - 70 * dpr) / 2)), mt = 6 * dpr, mb = h - 22 * dpr, mhh = mb - mt, X = (d) => Math.max(0, Math.min(1, (d + 60) / 60));
-    const rows = Math.max(10, Math.floor(mhh / (7 * dpr))), rh = mhh / rows;
-    [[vs.sm[0], vs.pk[0], "L", c.accent], [vs.sm[1], vs.pk[1], "R", c.ink]].forEach(([v, p, name, col], i) => {
-      const x = mx + i * (mw + 12 * dpr), lit = X(v) * rows, pr = Math.min(rows - 1, Math.floor(X(p) * rows));
-      for (let r = 0; r < rows; r++) { const y = mb - (r + 1) * rh; g.fillStyle = r === pr ? c.ink : r < lit ? col : rgba(c.ink, .07); g.beginPath(); g.roundRect(x, y + dpr, mw, rh - 2.5 * dpr, 3 * dpr); g.fill(); }
-      labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; g.fillText(name, x + mw / 2, h - 6 * dpr);
+    g.drawImage(vs.sc, cx - s / 2, cy - s / 2);
+    labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; if (fit.wide) g.fillText("L", cx - R * .7071 - 8 * dpr, cy - R * .7071 - 2 * dpr); if (fit.wide) g.fillText("R", cx + R * .7071 + 8 * dpr, cy - R * .7071 - 2 * dpr);
+    // the two level meters: capsules, stacked on either side of the disc, or in two rows under it
+    const X = (d) => Math.max(0, Math.min(1, (d + 60) / 60)), sides = [[vs.sm[0], vs.pk[0], "L", c.accent], [vs.sm[1], vs.pk[1], "R", c.ink]];
+    const len = fit.wide ? h - fit.foot - 22 * dpr : w - 30 * dpr, rows = Math.max(10, Math.floor(len / (7 * dpr))), step = len / rows, mb = 4 * dpr + len, rowH = (fit.under - 14 * dpr) / 2;
+    sides.forEach(([v, p, name, col], i) => {
+      const x = i ? cx + s / 2 + fit.gap + fit.lab : cx - s / 2 - fit.gap - fit.lab - fit.mw, y0 = s + 10 * dpr + i * (rowH + 4 * dpr), lit = X(v) * rows, top = Math.min(rows - 1, Math.floor(X(p) * rows));
+      for (let r = 0; r < rows; r++) { g.fillStyle = r === top ? c.ink : r < lit ? col : rgba(c.ink, .07); g.beginPath();
+        if (fit.wide) g.roundRect(x, mb - (r + 1) * step + dpr, fit.mw, step - 2.5 * dpr, 3 * dpr); else g.roundRect(22 * dpr + r * step + dpr, y0, step - 2.5 * dpr, rowH, 3 * dpr); g.fill(); }
+      labelFont(f); g.fillStyle = c.ink; g.textAlign = "center"; if (fit.wide) g.fillText(name, x + fit.mw / 2, mb + 14 * dpr); else g.fillText(name, 10 * dpr, y0 + rowH / 2 + 4 * dpr);
+      if (fit.wide && fit.lab) { labelFont(f); g.textAlign = i ? "right" : "left"; for (const d of [0, -12, -24, -36, -48]) g.fillText(d + "", i ? x - 6 * dpr : x + fit.mw + 6 * dpr, Math.max(12 * dpr, mb - X(d) * len + 4 * dpr)); }
     });
-    const tx = mx + 2 * (mw + 12 * dpr) + 2 * dpr; labelFont(f); g.textAlign = "left";
-    for (const d of [0, -12, -24, -36, -48]) { const y = mb - X(d) * mhh; g.fillText(d + "", tx, y + 4 * dpr); }
+    // how wide: the same sound in both is mono, two different ones are wide
+    if (!f.small) { const y = h - 9 * dpr, half = Math.min(w * .28, 170 * dpr), at = Math.max(0, Math.min(1, 1 - vs.cor));
+      g.lineCap = "round"; g.lineWidth = 3 * dpr; g.strokeStyle = rgba(c.ink, .16); g.beginPath(); g.moveTo(cx - half, y); g.lineTo(cx + half, y); g.stroke();
+      g.fillStyle = c.accent; g.beginPath(); g.arc(cx - half + at * 2 * half, y, 5.5 * dpr, 0, 7); g.fill();
+      labelFont(f); g.textAlign = "right"; g.fillText("MONO", cx - half - 12 * dpr, y + 4 * dpr); g.textAlign = "left"; g.fillText("WIDE", cx + half + 12 * dpr, y + 4 * dpr); }
   };
 
   // ---- circle (owner, 11 Nov: "…"): bars radiating from a ring that swells with the bass, mirrored left and right ----
@@ -4367,6 +4379,9 @@ flacie.djBtn = (() => {
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
     on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
+    // a touch keyboard covers the page's foot without making the page shorter: how much, so the open box stands on it (4d1, 24 Dec). Zoomed in with two fingers is no keyboard
+    const vv = window.visualViewport, keys = () => el.style.setProperty("--kb", `${vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
+    if (vv) { on(vv, "resize", keys); on(vv, "scroll", keys); keys(); }
     on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
     on(document, "dj-done", () => { if (el.classList.contains("open") && !el.querySelector(".djh-menu")) tell("Closed"); });
     bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();
@@ -4442,10 +4457,10 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
-    level(t);
+    for (const p of ["--sink", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
-    const list = t.querySelector(".htri-sel > ol.tracks"); if (list !== sized) { sized = list; room.disconnect(); if (list) room.observe(list); }
+    const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
@@ -4459,6 +4474,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     t.style.removeProperty("--grow"); t.removeAttribute("data-rest");
     let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
     if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
+    // (a name of three lines over the buttons: the half circle is as small as it gets, and the block grows for the rest, 4i5)
+    if (three && !whole) grow = Math.max(grow, (t.querySelector(".htri-dial")?.offsetHeight ?? 0) - (tiles?.closest(".htri-grid")?.offsetHeight ?? 1e6));
     if (tiles?.children.length) {
       if (three) grow += cover(tiles, tiles.clientHeight + grow);
       else {
@@ -4482,6 +4499,30 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
     t.toggleAttribute("data-cut", songs > rows);
   };
+  // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
+  const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
+  // two columns (a tablet): the songs' one is as high as the half circle with its buttons, or their last words stood up to 150 px apart (4i0)
+  const trim = t => {
+    const dial = t.querySelector(".htri-dial"), mid = t.querySelector(".htri-mid"); if (!dial || !mid || t.classList.contains("whole") || matchMedia("(max-width: 760px), (min-width: 1280px)").matches || dial.offsetTop !== mid.offsetTop) return;
+    const less = mid.offsetHeight - dial.offsetHeight; if (less) t.style.setProperty("--trim", less + "px");   // (lower or higher: with the name over its buttons the half circle is the taller one on a tablet, 4i5)
+  };
+  // the last words of every column on one line (4i0, 24 Dec): the picks' last line, what the buttons are called, and who sings the last song
+  const foot = t => {
+    if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
+    const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act > span"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
+    const labels = () => Math.max(...words.map(low)); let line = words.length ? labels() : 0;
+    if (matchMedia("(min-width: 1280px)").matches) {
+      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(low)); return words.length ? labels() - line : 0; };
+      t.style.setProperty("--acts", put() + "px");
+      // on a low window the half circle is as small as it gets, so the room under the buttons did not lift them: the block grows by what is left (1280x720, 24 Dec)
+      const left = put(); if (left > 0) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px"), put();
+    }
+    if (!last || !line) return;
+    const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;
+    // every row a little higher or lower, so the last one's words are there and the rows stay even
+    let row = at; for (let i = 0; i < 3; i++) { const d = line - low(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
+    const mid = t.querySelector(".htri-mid"), over = low(last) - low(mid); if (over > 0) t.style.setProperty("--sink", over + "px");
+  };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
   const cover = (tiles, h) => {
     const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
@@ -4502,7 +4543,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
-    for (const x of tiles.children) x.toggleAttribute("data-over", !all.includes(x));
+    for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
     tiles.style.removeProperty("--tile");
     let best = null; const gap = 14;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
@@ -4522,6 +4563,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)
     // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
+    for (const x of all.slice(best.n - best.c, best.n)) { const l = x.querySelector(".htri-tile-line"); if (l?.children.length > 1 && l.offsetHeight > 20) x.setAttribute("data-short", ""); }
     const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
     return Math.max(0, end - first - h);
   };
@@ -4539,14 +4581,29 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   day(); setInterval(day, 60_000); document.addEventListener("visibilitychange", day);
 }
 
+// is this window wide (761 px and up)? Home leaves out what a phone never shows: a cookie says it before the page is drawn, and Home hears it when it becomes wide
+{
+  const wide = matchMedia("(min-width: 761px)"); let home = null;
+  const keep = () => { document.cookie = `flacie.narrow=${wide.matches ? "" : 1}; path=/; max-age=${wide.matches ? 0 : 31536000}; samesite=lax`; };
+  keep(); wide.addEventListener("change", () => { keep(); if (wide.matches) home?.invokeMethodAsync("NowWide").catch(() => { }); });
+  window.flacie && (window.flacie.homeWide = ref => { home = ref; return wide.matches; });
+}
+
 // (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)
 (() => {
-  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll > .card, main.content .mood-cards";
+  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .row-scroll[data-moved] > .card, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
   const mark = es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); };
-  const io = new IntersectionObserver(mark, { rootMargin: "200px" });
+  // a row coming back plays its cards' rise again (.unseen held it): only for the cards in sight. A phone shows three, and the nine past the edge rose too, each a
+  // layer of its own for most of a second: half the work of scrolling Home (24 Dec). Read before anything is written, so nothing is laid out twice
+  const rows = es => {
+    const far = []; for (const { target: r, isIntersecting: on } of es) if (on && r.matches(".row-scroll")) { const end = r.scrollLeft + r.clientWidth, from = r.offsetLeft;
+      for (const c of [...r.children].slice(0, 12)) { const x = c.offsetLeft - (c.offsetParent === r ? 0 : from); far.push([c, x > end || x + c.offsetWidth < r.scrollLeft]); } }
+    mark(es); for (const [c, is] of far) c.toggleAttribute("data-far", is);
+  };
+  const io = new IntersectionObserver(rows, { rootMargin: "200px" });
   // a card in a row: the same 200 px, beside its row too. One watcher for both would add the two margins up, and rows 400 px off the screen kept moving (24 Dec)
   const cards = new IntersectionObserver(mark, { scrollMargin: "200px" });
   const watched = new WeakSet();
@@ -4555,6 +4612,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const soon = () => { if (!timer) timer = setTimeout(scan, 300); };
   const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  // a row's covers only shrink once it is moved sideways: until then, and back at its start, it carries none of that (24 Dec: work at every
+  // frame of scrolling Home, for rows nobody had touched). The scroll event comes before the frame is drawn, so the first pixel moves as it did
+  document.addEventListener("scroll", e => {
+    const r = e.target; if (!r.classList?.contains("row-scroll")) return;
+    const moved = r.scrollLeft !== 0; if (moved === r.hasAttribute("data-moved")) return;
+    r.toggleAttribute("data-moved", moved); if (moved) scan();
+  }, { capture: true, passive: true });
 })();
 
 // the shelf arrows are placed when a mouse or a key comes to a shelf, and again as its row moves (nothing runs while Home just stands there)
@@ -4585,4 +4649,58 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     timer = setTimeout(() => { if (location.pathname === to.pathname) box()?.classList.add("rc-wait"); else done(); }, 2500);
   }, true);
   addEventListener("pagehide", done);
+})();
+
+// A search opened by its address: the Top result waits for its cover's colours, and they were asked for only once the page was live, a third of a second
+// after its results were there (24 Dec). They are read from the server's drawing, and the copy Blazor puts in goes on from where the first one was.
+(() => {
+  let at = null;
+  const go = () => {
+    const first = document.querySelector(".sr-best[data-tint]"); if (!first) return;
+    first.addEventListener("animationstart", (e) => { if (e.target === first && e.animationName === "sr-tint-in") at = first.getAnimations().find((a) => a.animationName === "sr-tint-in")?.startTime ?? document.timeline.currentTime; });   // (its own start: this word of it comes a frame or more later, and the copy stepped back by that much)
+    const watch = new MutationObserver(() => {
+      if (first.isConnected) return;
+      const next = document.querySelector(".sr-best[data-tint]"); if (!next && !document.querySelector("main.content")) return;   // (still being put in)
+      watch.disconnect();
+      if (!next || !first.dataset.accent || next.dataset.tint !== first.dataset.tint) return;
+      window.flacie.npAccent(next, next.dataset.tint);   // (known by now, so the card is in its colours before it is drawn)
+      for (const a of next.getAnimations()) if (at !== null && a.animationName === "sr-tint-in") a.startTime = at;
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => watch.disconnect(), 15000);
+    window.flacie.npAccent(first, first.dataset.tint);
+  };
+  if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+})();
+
+// One cover, soft, across the top of an album's page (page-c.css .pg-band, 4a5): blurred once, at an eighth of the size, and kept as a small picture. Blurred by
+// the stylesheet it was worked out again for the page as drawn, as put in live and as it moved in, each time as wide as the window (24 Dec).
+(() => {
+  const root = document.documentElement, BLUR = 26, GROW = 1.12, SAT = 1.1, PART = 8, made = new Map();
+  if (!("filter" in CanvasRenderingContext2D.prototype)) { root.classList.add("no-soft"); return; }
+  const paint = (b) => {
+    const img = b.querySelector(".cover img"), W = b.clientWidth, H = b.clientHeight; if (!img || !W || !H) return;
+    const key = `${img.src} ${W} ${H}`; let v = made.get(key);
+    if (!v) {
+      if (!img.complete || !img.naturalWidth) return;   // (its load comes back here)
+      const w = Math.ceil(W / PART), h = Math.ceil(H / PART), s = Math.max(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+      const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d"); };
+      try {
+        const a = sheet(), g = sheet();
+        a.drawImage(img, (w - dw) * .5, (h - dh) * .35, dw, dh);   // as object-fit: cover, object-position: 50% 35%
+        g.filter = `blur(${BLUR * GROW / PART}px) saturate(${SAT})`; g.setTransform(GROW, 0, 0, GROW, w * (1 - GROW) / 2, h * (1 - GROW) / 2); g.drawImage(a.canvas, 0, 0); g.drawImage(a.canvas, 0, 0);   // (twice: the small and the big cover lay on each other, so its blurred edges are only half as faint)
+        v = `url(${g.canvas.toDataURL()})`;
+      } catch { root.classList.add("no-soft"); return; }
+      made.set(key, v); if (made.size > 12) made.delete(made.keys().next().value);
+    }
+    if (b.style.getPropertyValue("--soft") !== v) b.style.setProperty("--soft", v);
+  };
+  const ONE = '.pg-band[data-n="1"]', bands = document.getElementsByClassName("pg-band"), seen = new WeakSet();
+  // (its size is known and it is painted before the page is drawn, so the copy Blazor puts in never shows without it)
+  const size = new ResizeObserver((es) => { for (const e of es) if (e.target.isConnected && e.target.matches(ONE)) paint(e.target); });
+  const look = () => { for (const b of bands) if (!seen.has(b)) { seen.add(b); size.observe(b); } };
+  const of = (e) => e.target instanceof HTMLImageElement ? e.target.closest(ONE) : null;
+  document.addEventListener("load", (e) => { const b = of(e); if (b) paint(b); }, true);
+  document.addEventListener("error", (e) => { of(e)?.style.removeProperty("--soft"); }, true);
+  new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
 })();

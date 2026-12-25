@@ -24,6 +24,12 @@ public class HandoverStartTests
         Assert.Equal(1, Handover.Place(["a", "x", "b"], ["a", "b"], "x"));   // not here itself: the one after it
         Assert.Equal(0, Handover.Place(["a", "x"], ["a"], "x")); Assert.Equal(-1, Handover.Place(["x"], [], "x"));
     }
+    [Fact] public void It_went_to_its_next_song_while_the_songs_were_found()
+    {
+        Assert.Equal("b", Handover.NowThere(On("a"), On("b"), ["a", "b"]).ItemId);
+        Assert.Equal("a", Handover.NowThere(On("a"), On("x"), ["a", "b"]).ItemId); Assert.Equal("a", Handover.NowThere(On("a"), null, ["a"]).ItemId);
+    }
+    [Fact] public void A_press_says_what_it_wants() { Assert.Equal("Pause", Handover.Wanted(false)); Assert.Equal("Unpause", Handover.Wanted(true)); }
     [Fact] public void Only_that_device_and_only_while_it_plays()
     {
         Assert.NotNull(Handover.StillPlaying([On("a")], "phone-1"));

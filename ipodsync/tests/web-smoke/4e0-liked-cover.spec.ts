@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { coverPng } from '../../tools/loadtest/covers.mjs';
 
 // 23 Dec, 4e0 and 4e1: behind the top of Liked songs stands the first song's cover, going out into the page, and its colour runs on under the songs;
-// the heart stays the page's own cover, and the small buttons carry the cover's colour.
+// the square beside the name is four squares: the heart, Play, and two of the liked songs' covers under them (24 Dec, 4i6), and the small buttons carry the cover's colour.
 
 async function signIn(page: Page, art: (path: string) => Buffer) {
   await page.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: art(new URL(r.request().url()).pathname) }));
@@ -33,13 +33,21 @@ test('the first song\'s cover fades out behind the top, at every size', async ({
     const cover = page.locator('.page-favourites .page-cover'); await expect(cover.locator('img').last()).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => cover.evaluate((e) => e.getBoundingClientRect().top + scrollY), { timeout: 5000 }).toBeLessThanOrEqual(0);
     const m = await cover.evaluate((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e), b = document.querySelector('.page-favourites .pb-sq:last-of-type, .page-favourites .pb-more .pb-sq')!;
-      const heart = document.querySelector('.liked-cover')!.getBoundingClientRect();
-      return { left: r.left, right: r.right, h: r.height, mask: s.maskImage || s.webkitMaskImage, clicks: s.pointerEvents, over: document.documentElement.scrollWidth - innerWidth, box: getComputedStyle(b).backgroundColor, square: heart.width - heart.height, heartBg: getComputedStyle(document.querySelector('.liked-cover')!).backgroundImage }; });
+      const own = document.querySelector('.liked-hero > :is(.pl-mosaic, .pl-cover)')!, sq = own.getBoundingClientRect(), mk = document.querySelector('.liked-mark')!.getBoundingClientRect(), play = document.querySelector('.liked-hero .pb-play')!.getBoundingClientRect();
+      return { left: r.left, right: r.right, h: r.height, mask: s.maskImage || s.webkitMaskImage, clicks: s.pointerEvents, over: document.documentElement.scrollWidth - innerWidth, box: getComputedStyle(b).backgroundColor, square: sq.width - sq.height, pics: own.querySelectorAll('img').length, bigHeart: !!document.querySelector('.liked-cover'),
+        mark: { w: mk.width, round: mk.width - mk.height, atCorner: Math.abs(mk.left - sq.left) + Math.abs(mk.top - sq.top), same: Math.abs(mk.width - play.width) + Math.abs(mk.top - play.top) + Math.abs(play.right - sq.right), gap: play.left - mk.right, under: Math.min(...[...own.querySelectorAll('.cover')].map((c) => c.getBoundingClientRect().top)) - play.bottom }, tap: document.elementFromPoint(mk.left + mk.width / 2, mk.top + mk.height / 2)?.closest('button')?.className ?? '' }; });
     expect(m.left, `${width}`).toBeLessThanOrEqual(0); expect(m.right, `${width}`).toBeGreaterThanOrEqual(width - 20);
     expect(m.h, `${width}`).toBeGreaterThan(370); expect(m.h, `${width}`).toBeLessThan(Math.max(400, height * .85));
     expect(m.mask).toMatch(/rgba\(0, 0, 0, 0\)\)$/); expect(m.clicks).toBe('none'); expect(m.over, `${width}`).toBeLessThanOrEqual(0);
-    expect(Math.abs(m.square)).toBeLessThan(1); expect(m.heartBg, 'the heart is whole, no fade over its foot').toBe('none');
+    expect(Math.abs(m.square)).toBeLessThan(1); expect(m.bigHeart).toBe(false); expect(m.pics, 'real covers').toBeGreaterThan(0);
+    expect(m.mark.w, `${width}`).toBeGreaterThan(30); expect(Math.abs(m.mark.round)).toBeLessThan(1); expect(m.mark.atCorner, `${width}`).toBeLessThan(1); expect(m.mark.same, `${width}: Play is the square beside it, as big`).toBeLessThan(2); expect(m.mark.gap).toBeGreaterThan(4); expect(m.mark.under).toBeGreaterThan(4);
+    expect(m.tap, 'a tap on the heart is a tap on the cover: Play').toContain('pb-play');
     await page.screenshot({ path: `test-results/shots/4e0-${width}.png` });
+    // scrolled a little, the four squares shrink together: Play keeps its place among them (4i6)
+    const shift = await page.evaluate(async () => { document.body.style.minHeight = '3000px'; scrollTo(0, 200); await new Promise((r) => setTimeout(r, 400));
+      const box = (q: string) => document.querySelector(q)!.getBoundingClientRect(), mk = box('.liked-mark'), play = box('.liked-hero .pb-play'), sq = box('.liked-four'), out = { small: sq.width / (document.querySelector('.liked-four') as HTMLElement).offsetWidth, off: Math.abs(mk.top - play.top) + Math.abs(mk.width - play.width) + Math.abs(sq.right - play.right) };
+      scrollTo(0, 0); document.body.style.minHeight = ''; await new Promise((r) => setTimeout(r, 400)); return out; });
+    expect(shift.small, `${width}: they shrink`).toBeLessThan(.9); expect(shift.off, `${width}: Play stays among the squares`).toBeLessThan(2);
   }
   await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
 });
@@ -64,5 +72,5 @@ test('its words and small buttons read on a white cover too', async ({ page }) =
 
 test('nothing liked yet: no cover, no colour, the page as it was', async ({ page }) => {
   await signIn(page, coverPng); await none(page);
-  await expect(page.getByText('No liked songs yet.')).toBeVisible(); await expect(page.locator('.page-cover')).toHaveCount(0);
+  await expect(page.getByText('No liked songs yet.')).toBeVisible(); await expect(page.locator('.page-cover, .liked-mark')).toHaveCount(0); await expect(page.locator('.liked-cover')).toBeVisible();
 });

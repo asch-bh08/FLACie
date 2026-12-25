@@ -43,12 +43,12 @@ for (const [w, h] of [[1920, 1080], [800, 900]] as const) {
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     await dial.locator('.odial-item[data-i="1"]').click();
     const mid = page.locator('.htri-mid');
-    await expect(mid.locator('.htri-kind')).toHaveText(/playlist/i, { timeout: 10_000 });
+    await expect(page.locator('.htri-kind')).toHaveText(/playlist/i, { timeout: 10_000 });
     for (const word of [/^Play$/, 'Play next', 'Shuffle', 'Spin']) await expect(page.locator('.htri-acts .ocap-act:visible', { hasText: word })).toBeVisible();
     // Spin lands on another cover (the middle's title changes) and says so while it whirls
-    const before = await mid.locator('.htri-title').innerText();
+    const before = await page.locator('.htri-title').innerText();
     await page.locator('.htri-acts .ocap-act:visible', { hasText: 'Spin' }).click();
-    await expect.poll(async () => await mid.locator('.htri-title').innerText(), { timeout: 8_000 }).not.toBe(before);
+    await expect.poll(async () => await page.locator('.htri-title').innerText(), { timeout: 8_000 }).not.toBe(before);
     await expect(page.locator('.htri-acts .ocap-act:visible', { hasText: /^Spin$/ })).toBeVisible({ timeout: 8_000 });
     // its songs: the usual rows, each with its menu, on top of everything (9 Dec: at 800 wide the sections under the hero drew over its sheet)
     const more = mid.locator('ol.tracks li.track button[aria-label^="More for"]').first();

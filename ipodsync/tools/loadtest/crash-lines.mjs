@@ -4,4 +4,4 @@ import fs from 'node:fs';
 const blocks = [];
 for (const l of fs.readFileSync(0, 'utf8').split(/\r?\n/)) { if (!/AndroidRuntime/.test(l)) continue; if (/FATAL EXCEPTION/.test(l) || !blocks.length) blocks.push([]); blocks.at(-1).push(l); }
 const own = blocks.filter((b) => { const p = b.findIndex((l) => /Process: app\.flacie/.test(l)); return p >= 0 && !/RemoteServiceException\$CrashedByAdbException: /.test(b[p + 1] ?? ''); });
-for (const b of own) { const p = b.findIndex((l) => /Process: /.test(l)); console.log(b.slice(p, p + 26).join('\n')); }
+for (const b of own) { const p = b.findIndex((l) => /Process: /.test(l)); console.log(b.slice(p, p + 90).join('\n')); }

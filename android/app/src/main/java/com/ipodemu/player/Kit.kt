@@ -725,7 +725,7 @@ fun Sheet(
                             }
                         }
                         if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).fillMaxHeight().then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier), words = s.tiles.size <= 2) { onPick(item) } }
+                            s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).fillMaxHeight().then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier), words = s.tiles.size <= 3) { onPick(item) } }
                         }
                     } else if (s.back != null) Row(rise.row(-3).cascadeIn(0, s).fillMaxWidth().padding(start = 12.dp, end = 64.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconAction(Glyph.BACK, "Back", stepBack, tint = colours.ink)

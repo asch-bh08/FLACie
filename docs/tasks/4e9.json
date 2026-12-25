@@ -50,5 +50,6 @@
    "web": "A helper who had not built it used the pages: Shuffle under Play, words over covers, Escape in More, the spoken name: all fixed in ec8f8cd62, in 4e9-cover-is-play.spec",
    "phone": "Sonnet helper, 9 findings: odd font for the facts, two albums without four covers, little shade under songs, broken facts: fixed (acb115508, 2675997b9), seen in walk 51535940901"
   }
- ]
+ ],
+ "done": true
 }

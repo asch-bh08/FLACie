@@ -160,13 +160,16 @@ public sealed class UserSession
         {
             // newest profile copy from every account this user has
             JsonObject? own = null, nasCopy = null; var profileOk = true; string? profileProblem = null;
-            // (the profile is what the person waits for, also with songs saved from last time: as background work it was held for as long as anybody on the server was listening)
-            if (Jellyfin is { } a) try { using var now = JellyfinGate.Use(GatePriority.Visible); own = await jf.PullProfileAsync(a, ct); } catch (UnauthorizedAccessException) when (Kind == "nas") { Jellyfin = null; } catch (Exception e) when (e is not UnauthorizedAccessException) { profileOk = false; profileProblem = "Couldn't load your profile: " + e.Message; }
+            // (a profile not read yet is what the person waits for, also with songs known: as background work it waited for as long as anybody streamed, 24 Dec)
+            if (Jellyfin is { } a) try { using var first = JellyfinGate.Use(ProfileLoaded ? JellyfinGate.Current : GatePriority.Visible); own = await jf.PullProfileAsync(a, ct); } catch (UnauthorizedAccessException) when (Kind == "nas") { Jellyfin = null; } catch (Exception e) when (e is not UnauthorizedAccessException) { profileOk = false; profileProblem = "Couldn't load your profile: " + e.Message; }
             if (Nas is { } n) try { if (NasClient.ReadText(n, n.ProfilePath) is { } s && JsonNode.Parse(s) is JsonObject p) nasCopy = p; } catch (Exception) when (Kind == "jellyfin") { }
             if (ChooseProfile(own, nasCopy, Jellyfin?.UserId) is { } chosen) Profile = chosen;
             // until the profile has really been read, nothing is saved back (an empty one would wipe the real one)
             if (own is not null) lock (listLock) { atAccount = ListsOf(own); looksAtAccount = LooksOf(own); }
-            if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; if (Library.Songs.Count > 0) InTime(profileProblem); Changed?.Invoke(); }   // (songs of last time and now the profile: nothing left to wait for on screen; the refresh behind them may be held for minutes)
+            if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
+            // (songs known from last time and the profile read: nothing is waited for any more. The refresh is background work, held for as long as anybody
+            // streams, and the page went on saying that the server is slow all that time: 24 Dec)
+            if (ProfileLoaded && Library.Songs.Count > 0 && (Overdue || Problem == SlowMessage)) { InTime(profileProblem); Changed?.Invoke(); }
             // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
             if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
             // (asked beside the library, not before it: each question may take a minute when Jellyfin hangs)
@@ -698,13 +701,9 @@ public sealed class UserSession
     /// The lists are gone through once, not once per song (<see cref="OwnSongs"/>).</summary>
     public Func<Track, int> SearchBoost()
     {
-        // (the same one each time while the hearts and ratings are the same: Library.Search keeps its answers by it)
-        var mine = Own; if (boost is { } b && ReferenceEquals(b.For, mine)) return b.Boost;
-        Func<Track, int> now = t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
-        boost = new(mine, now); return now;
+        var mine = Own;
+        return t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
     }
-    sealed record BoostOf(object For, Func<Track, int> Boost);
-    volatile BoostOf? boost;
     /// <summary>This person's own song for search's Top result: a favourite, rated well, or played (the phone also counts one kept offline).</summary>
     public bool IsOwnSong(Track t) => SearchBoost()(t) > 0 || (t.JellyfinId is { } id && PlayStats.Any(p => p.Plays > 0 && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)));
     public bool IsFavorite(Track t) => Own.Favourite(t);

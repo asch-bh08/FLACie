@@ -33,7 +33,7 @@ const cuts = (page: Page) => page.evaluate(() => {
     const h = e as HTMLElement; if (!h.offsetParent) continue;
     if (getComputedStyle(h).textOverflow === 'ellipsis') out.push('ellipsis ' + h.className);
   }
-  for (const e of document.querySelectorAll('.htri-tile :is(.htri-tile-kind, .htri-tile-title, .htri-tile-sub), .htri-mid :is(.htri-kind, .htri-title)')) {
+  for (const e of document.querySelectorAll('.htri-tile :is(.htri-tile-kind, .htri-tile-title, .htri-tile-sub), .htri-dial :is(.htri-kind, .htri-title)')) {
     const h = e as HTMLElement; if (h.offsetParent && h.scrollWidth > h.clientWidth + 1) out.push('overflow ' + h.className + ' ' + h.textContent);
   }
   return out;
@@ -66,7 +66,8 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   const tiles = tri.locator('.htri-tile:visible');   // Home deals more than fit and hides the rest
   expect(await tri.locator('.htri-tile').count()).toBeGreaterThanOrEqual(9);
   const tileInfo = await tiles.evaluateAll((ts) => ts.map((t) => {
-    const c = t.querySelector('.cover')!.getBoundingClientRect(), k = t.querySelector('.htri-tile-kind') as HTMLElement, n = t.querySelector('.htri-tile-title') as HTMLElement;
+    // (4i0: in the last row, where what it is and whose do not fit on one line, whose it is stays: that line is measured then)
+    const c = t.querySelector('.cover')!.getBoundingClientRect(), k = t.querySelector(t.hasAttribute('data-short') ? '.htri-tile-sub' : '.htri-tile-kind') as HTMLElement, n = t.querySelector('.htri-tile-title') as HTMLElement;
     return { kind: k?.textContent?.trim() ?? '', title: n?.textContent?.trim() ?? '', coverBottom: c.bottom, kindTop: k?.getBoundingClientRect().top ?? -1, titleTop: n?.getBoundingClientRect().top ?? -1 };
   }));
   console.log('TILES', JSON.stringify(tileInfo.map((t) => t.kind + ': ' + t.title)));
@@ -93,7 +94,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await expect.poll(() => dial.locator('.odial-item').evaluateAll((xs) => xs.map((x) => x.getAttribute('aria-label')).join('|')), { timeout: 5000 }).not.toBe(before);
   expect(await dial.locator('.odial-item.pl').count()).toBe(0);
   // the middle shows the tab's pick after a switch
-  await expect(tri.locator('.htri-mid .htri-kind')).toHaveText(/quick pick/i, { timeout: 5000 });
+  await expect(tri.locator('.htri-dial .htri-kind')).toHaveText(/quick pick/i, { timeout: 5000 });
   // a sideways swipe on the tabs goes back to Playlists
   await page.waitForTimeout(1000);
   const tb = (await tri.locator('.htri-tabs').boundingBox())!;
@@ -104,13 +105,13 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
 
   // a tile goes to the middle (it doesn't leave Home): its kind, its name, its songs as the usual rows
   const mid = tri.locator('.htri-mid');
-  const midTitle = mid.locator('.htri-title');
+  const midTitle = tri.locator('.htri-title');
   const now = (await midTitle.textContent())?.trim();
   const at = tileInfo.findIndex((t) => t.title !== now);
   await tiles.nth(at).click();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   await expect(midTitle).toHaveText(tileInfo[at].title, { timeout: 5000 });
-  await expect(mid.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].kind, 'i'));
+  await expect(tri.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].kind, 'i'));
   await expect(tiles.nth(at)).toHaveAttribute('aria-pressed', 'true');
   for (const word of [/^Play$/, 'Shuffle']) await expect(tri.locator('.htri-acts button:visible', { hasText: word })).toBeVisible();
   // an album, a playlist or a mix lists its songs (TrackList's rows)
@@ -140,7 +141,7 @@ test('what is playing fills the middle until something is picked', async ({ page
   if (await close.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) { await close.click(); await page.waitForTimeout(1000); }
   // back to what's playing: the song, who sings it, and the queue under it
   await tri.locator('.htri-back-now:visible').click();
-  await expect(tri.locator('.htri-mid .htri-kind')).toHaveText(/playing now|paused/i, { timeout: 5000 });
+  await expect(tri.locator('.htri-dial .htri-kind')).toHaveText(/playing now|paused/i, { timeout: 5000 });
   await expect(tri.locator('.htri-mid .htri-queue li.track').first()).toBeVisible({ timeout: 5000 });
   await page.screenshot({ path: 'test-results/home-three-now.png' });
 });

@@ -1378,13 +1378,16 @@ body.np-open .dj-bar { display: none; }
 /* ---- The graphs page, a whole new design (owner, 10 Dec night: "…"). The graph fills the panel; its name is big with ‹ › either side; a quiet
    strip of every graph's name under it, the one shown in the middle and bright; ←/→ and a swipe across the graph step too. ---- */
 .graph-box.gs .graph-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; row-gap: 6px; }
-.graph-box.gs .gs-name { display: flex; flex-direction: column; align-items: center; min-width: 7.5em; padding: 0 4px; }
+.graph-box.gs .gs-name { display: flex; flex-direction: column; align-items: center; width: clamp(150px, 15vw, 224px); padding: 0; }   /* one width for every name, so the arrows never move from under the finger (4i8) */
+@media (max-width: 760px) { .graph-box.gs .gs-name { flex: 1 1 96px; width: auto; min-width: 0; } .graph-box.gs .graph-head:not(:has(.graph-full-btn)) { padding-right: 48px; } }   /* (Bit rate has no full-screen button: its room stays) */
+@media (max-width: 360px) { .graph-box.gs .graph-head { gap: 2px; } .graph-box.gs .graph-head:not(:has(.graph-full-btn)) { padding-right: 46px; } .graph-box.gs .gs-step { width: 44px; } .graph-box.gs .gs-name { flex-basis: 72px; } .graph-box.gs .gs-name h4 { font-size: 20px; } .graph-box.gs .gs-all { margin-right: 0; } }
+.graph-box.gs .gs-graph > .viz.stereo { -webkit-mask-image: none !important; mask-image: none !important; }   /* its meters stand at the sides: no fade there (4i8) */
 .graph-box.gs .gs-name h4 { margin: 0; font-family: var(--ls-display, "Instrument Serif", Georgia, serif); font-weight: 400; font-size: clamp(24px, 2.3vw, 34px);
   letter-spacing: 0; text-transform: none; color: #fff; line-height: 1.05; white-space: nowrap; }
 .graph-box.gs .gs-count { font: 500 11px/1.4 var(--ls-mono, "DM Mono", ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); }
-.graph-box.gs .gs-step { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; color: rgba(255,255,255,.72);
+.graph-box.gs .gs-step { flex: none; width: 48px; height: 48px; border-radius: 14px; border: 0; background: rgba(255,255,255,.1); color: #fff;
   display: grid; place-items: center; cursor: pointer; transition: background .2s, color .2s; }
-.graph-box.gs .gs-step:hover, .graph-box.gs .gs-step:focus-visible { background: rgba(255,255,255,.08); color: #fff; }
+.graph-box.gs .gs-step:hover, .graph-box.gs .gs-step:focus-visible { background: rgba(255,255,255,.2); color: #fff; }
 .graph-box.gs .graph-head .tag { margin-left: auto; }
 /* on a phone the full-screen button fell onto a row of its own: "Live" gives it the room (the phone app has no such word here either) */
 @media (max-width: 760px) { .graph-box.gs .graph-head .tag.live { display: none; } .graph-box.gs .graph-head .graph-full-btn { margin-left: auto; } }
@@ -1687,8 +1690,9 @@ body.np-open .dj-bar { display: none; }
 .sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
 .sm-p:focus { outline: none; }
 .sm-r.sm-rate { padding-block: 0; padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
-/* Play next and Add to queue, big and side by side over the rows (4h8) */
-.sm-two { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; margin: 0 0 6px; } .menu.nps .sm-two .nps-tile { min-height: 76px; font-size: 15px; gap: 7px; }
+/* Play next, Add to queue and Add to playlist, big and side by side over the rows (4h8, 4i1) */
+.sm-two { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; margin: 0 0 6px; } .menu.nps .sm-two .nps-tile { min-height: 76px; font-size: 15px; gap: 7px; }
+.menu.nps .sm-two .nps-tile.open { background: color-mix(in srgb, var(--ink) 20%, transparent); }
 .menu.nps .sm-two .nps-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .sm-bar { display: flex; gap: 6px; margin: 8px 0 0; }
 .sm-bar button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: inherit; font: 600 13px/1.15 var(--k-sans); text-align: center; }

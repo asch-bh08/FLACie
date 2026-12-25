@@ -30,6 +30,8 @@ test.beforeAll(async ({ request }) => {
   await report(request, { deviceId: 'tablet-9', device: 'Galaxy Tab', kind: 'Phone', title: 'Paper 5', artist: 'Aurora Vale', itemId: 's5',
     positionMs: 30_000, durationMs: 185_000, paused: true, queue: ['s5'], index: 0, context: null });
 });
+// (the phone plays again before each test: Carry on pauses it, and that lasts now as on a real one)
+test.beforeEach(async ({ request }) => { await request.get(`${MOCK}/__sessions?on=1`); });
 test.afterAll(async ({ request }) => { await request.get(`${MOCK}/__sessions?on=0`); });
 
 test('the phone API: a state needs the token, and comes back with its queue', async ({ request, playwright }) => {
@@ -121,6 +123,19 @@ test('the strip above the bar shows the phone that plays; Play here goes on from
   const at = await first(page);
   expect(at).toBeGreaterThanOrEqual(61); expect(at).toBeLessThan(70);
   await expect.poll(async () => (await (await request.get(`${MOCK}/__session-asks`)).json()).join(), { timeout: 10_000 }).toContain('Stop');
+});
+
+// 24 Dec, 3k1: sent as "the other way round", a second press on a slow line undid the first
+test('the strip says pause, then play, and shows each at the press', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const strip = page.locator('.remote-now');
+  await expect(strip).toContainText('Listening on Pixel 8', { timeout: 15_000 });
+  await request.get(`${MOCK}/__session-asks`);
+  await strip.getByRole('button', { name: 'Pause on Pixel 8' }).click();
+  await strip.getByRole('button', { name: 'Play on Pixel 8' }).click();
+  await expect(strip.getByRole('button', { name: 'Pause on Pixel 8' })).toBeVisible();
+  await expect.poll(async () => (await (await request.get(`${MOCK}/__session-asks`)).json()).join(), { timeout: 10_000 }).toBe('Pause,Unpause');
 });
 
 test('Carry on from a phone that still plays that song: from where it is now, not its last saved second, and it is paused', async ({ page, request }) => {

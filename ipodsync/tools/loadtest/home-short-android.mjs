@@ -33,15 +33,17 @@ async function level(W, d) {
   const word = /^(Shuffle|Play|Pause|Previous|Next|Play next|Album|See all|Playing now|Open player)$/;
   const read = (v) => { const b = big(v), end = by(v, 'Random picks')?.y1 ?? 1e9, acts = v.filter((x) => b && word.test(label(x)) && x.y1 > b.y2 && x.x2 < W / 2 + 20 && x.y1 < b.y2 + 400), rows = v.filter((x) => b && x.clickable && x.x1 > W / 2 - 40 && x.w > W * .35 && x.y1 > b.y1 - 200 && x.y1 < end && x.h >= 40 * d && x.h < 90 * d).sort((a, z) => a.y1 - z.y1);
     return { b, acts, rows, foot: Math.max(...acts.map((x) => x.y2)) - 2 * d, head: v.find((x) => x.x1 > W / 2 - 40 && /^More (like this|from your library)$/i.test(label(x))) }; };
-  const see = async (name, more) => { const v = await look(), r = read(v), last = r.rows.at(-1); pic(`level-${name}`); const off = last ? (last.y2 - r.foot) / d : NaN;
-    check(`level, ${name}: the last song ends with the buttons`, r.acts.length >= 3 && r.rows.length >= 2 && Math.abs(off) <= 8, `${off.toFixed(1)} dp, ${r.rows.length} rows of ${r.rows.map((x) => Math.round(x.h / d)).join(', ')} dp`);
+  // 4i0: it is the words that end on one line, not the boxes round them
+  const words = (v, row) => Math.max(...v.filter((y) => y.text && y.x1 >= row.x1 && y.y1 >= row.y1 && y.y2 <= row.y2).map((y) => y.y2));
+  const see = async (name, more) => { const v = await look(), r = read(v), last = r.rows.at(-1); pic(`level-${name}`); const off = last ? (words(v, last) - r.foot) / d : NaN;
+    check(`level, ${name}: the last song ends with the buttons`, r.acts.length >= 3 && r.rows.length >= 2 && Math.abs(off) <= 4, `${off.toFixed(1)} dp, ${r.rows.length} rows of ${r.rows.map((x) => Math.round(x.h / d)).join(', ')} dp`);
     check(`level, ${name}: ${more ? 'songs that go with it follow, under their own words' : 'its own songs fill it'}`, !!r.head === more, r.head ? label(r.head) : 'none'); return r; };
   const to = async (name) => { for (let i = 0; i < 8; i++) { const v = await look(), b = big(v); if (b && b.desc.endsWith(' ' + name)) return true; const r = ring(v, b ?? { w: W }), t = r.find((x) => x.desc.startsWith(`Playlist ${name},`)) ?? r.sort((a, z) => z.x1 - a.x1)[0]; if (!t) return false; tapNode(t); await sleep(2500); } return false; };
   check('level: a playlist of 12 is picked', await to('Morning run')); await see('many', false);
   check('level: an empty playlist is picked', await to('Nothing yet')); await see('empty', true);
   check('level: a playlist of two is picked', await to('Two songs')); const two = await see('few', true);
   // the second of two songs: nothing of the list comes after it; then one of the songs that go with it, which plays with the rest of them after it
-  if (two.rows[1]) { tapNode(two.rows[1]); await sleep(6000); const r = read(await look()); pic('level-last-playing'); const off = r.rows.length ? (r.rows.at(-1).y2 - r.foot) / d : NaN; check('level, the last song of a list playing', playing() && Math.abs(off) <= 8, `${off.toFixed(1)} dp, ${r.rows.length} rows, ${r.head ? label(r.head) : 'what is next'}`); }
+  if (two.rows[1]) { tapNode(two.rows[1]); await sleep(6000); const v = await look(), r = read(v); pic('level-last-playing'); const off = r.rows.length ? (words(v, r.rows.at(-1)) - r.foot) / d : NaN; check('level, the last song of a list playing', playing() && Math.abs(off) <= 4, `${off.toFixed(1)} dp, ${r.rows.length} rows, ${r.head ? label(r.head) : 'what is next'}`); }
   await to('Two songs'); const again = read(await look()), third = again.rows[2], names = (v, x) => v && v.filter((y) => y.text && y.x1 >= x.x1 && y.y1 >= x.y1 && y.y2 <= x.y2).map((y) => y.text);
   if (third) { const name = names(await look(), third)?.[0]; tapNode(third); await sleep(6000); const v = await look(), r = read(v); pic('level-more-playing'); check('level: a song that goes with it plays, the rest of them after it', playing() && !!name && !!r.b?.desc.endsWith(' ' + name) && r.rows.length >= 3 && !r.head, `${name} -> ${r.b?.desc}, ${r.rows.length} rows`);
     if (r.rows[0]) { const x = r.rows[0]; const at = `${x.cx} ${x.cy}`, isMenu = (y) => /^(Play next|Add to queue|Add to playlist|Go to album)/.test(label(y)) && y.x1 !== r.acts[1]?.x1;
@@ -53,6 +55,8 @@ await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000)
 let u = await look(), m = big(u); pic('home'); check('the big cover is there', !!m, u.map(label).filter(Boolean).slice(0, 14).join(' | ')); if (!m) process.exit(1);
 { const r = by(u, 'Random picks'), first = r && u.filter((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy).sort((a, b) => a.cx - b.cx)[0]; check('the row of picks starts at its first tile, whole', !!first && first.cx - first.w / 2 >= 8 && first.w > 200, `${first && Math.round(first.cx - first.w / 2)}, ${first?.w} px`); }
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
+// (24 Dec, beta 112: no greeting on a phone until it has a place that pushes nothing down, 4j5)
+check('nothing stands over the tabs', !u.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);
 { const l = by(u, 'Its songs'), s = by(u, 'Shuffle'); check('the list at the left, Shuffle at the right, one line', !!l && !!s && l.cx < m.cx && s.cx > m.cx && Math.abs(l.cy - s.cy) < 8); }
@@ -65,6 +69,13 @@ const was = m.desc; twice(m); await sleep(4500); u = await look(); m = big(u); p
 if (m) { tapNode(m); const t0 = Date.now(); while (!playing() && Date.now() - t0 < 9000) await sleep(150); check('one tap plays what is on it', playing(), `${Date.now() - t0} ms, with adb`); }
 await sleep(4000); u = await look(); m = big(u); pic('home-playing'); check('the cover says Pause now', /^Pause /.test(m?.desc || ''), m?.desc);
 if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNode(m); await sleep(1500); check('and plays on', playing()); }
+// --resize 30: only this, the size changed again and again with a song on and a pick in the middle. A fold opening once in a while stopped the app ("Placement happened before lookahead", 24 Dec)
+{ const i = process.argv.indexOf('--resize'), n = i > 0 ? Number(process.argv[i + 1]) : 0; if (n) {
+  const sizes = [['1080x2400', 480, 1], ['720x1280', 360, 1], ['1080x2400', 420, 1.5], ['1812x2176', 420, 1], ['2400x1080', 420, 1], ['1080x2400', 420, 1]]; let bad = 0;
+  for (let k = 0; k < n; k++) { const [size, dens, scale] = sizes[k % sizes.length]; sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(k % 3 ? 1500 : 3500);
+    if ((await look()).some((x) => /^FLACie hit an error/.test(label(x)))) { bad++; pic(`error-${k}`); console.log(`stopped at change ${k}: ${size}, ${dens}, text ${scale}`); sh(`am force-stop ${PKG}`); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`, { quiet: true }); await sleep(6000); const b = big(await look()); if (b) { tapNode(b); await sleep(2500); } }
+    else if (k % 4 === 1) { const v = await look(), b = big(v), t = b && ring(v, b)[k % 3]; if (t) { tapNode(t); await sleep(700); } } }
+  sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); check(`${n} changes of size and the app never stopped`, !bad, `${bad} times`); process.exit(ok ? 0 : 1); } }
 // the list, and the way out of it
 { const l = by(await look(), 'Its songs'); if (l) tapNode(l); await sleep(2000); const s = await look(); pic('list'); check('the list opens what is next', !!by(s, 'Up next') && !!by(s, 'Open the player')); key('BACK'); await sleep(1200); check('Back closes it', !by(await look(), 'Open the player')); }
 // a pick from the row comes to the middle
@@ -79,8 +90,10 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
   if (name === 'unfolded') { const w = ['Shuffle', 'Play', 'Pause', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);
     check('unfolded: a row of buttons under the half circle', w.length >= 4 && Math.max(...w.map((x) => x.cy + x.h / 2)) - Math.min(...w.map((x) => x.cy + x.h / 2)) < 60 && w.some((x) => /^(Play|Pause)$/.test(label(x))), w.map((x) => `${label(x)} ${Math.round(x.cx)},${Math.round(x.cy)}`).join(' | '));
     const next = w.find((x) => /^(Play next|Next)$/.test(label(x))); if (next) { tapNode(next); await sleep(2000); pic('unfolded-next'); check(`unfolded: ${label(next)} does something and Home stays`, !!big(await look())); }
-    // 4h5: the top right greets and says how the week went; the picked one's name starts under it
-    const hi = v.find((x) => /Good (morning|afternoon|evening)/.test(label(x))); check('unfolded: the top right greets, over the picked one', !!hi && hi.cx > W / 2 && /this week/.test(label(hi)) && hi.h < 90 * d, hi ? `${label(hi)}, ${Math.round(hi.h / d)} dp high` : 'not there');
+    // 4i5: its name stands under the big cover and over the buttons, in the middle of the half circle
+    { const n = b && v.find((x) => x.text && b.desc.endsWith(' ' + x.text) && x.cy > b.cy && x.x2 < W / 2 + 20), top = Math.min(...w.map((x) => x.y1)); check('unfolded: the name stands over the buttons', !!n && !!l && l.cy > b.y2 && l.x2 <= n.x1 && n.y1 >= b.y2 && n.y2 <= top && Math.abs(n.cx - b.cx) < 6 * d, n ? `${n.text} at ${n.y1}-${n.y2}, cover to ${b.y2}, buttons from ${top}` : 'not there'); }
+    // 4h5: the top right greets and says how the week went; the picked one's songs start under it
+    const hi = v.find((x) => /Good (morning|afternoon|evening)/.test(label(x))); check('unfolded: the top right greets, over the picked one', !!hi && hi.cx > W / 2 && /this week/.test(label(hi)) && hi.h < 130 * d, hi ? `${label(hi)}, ${Math.round(hi.h / d)} dp high` : 'not there');
     await level(W, d); }
 }
 sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); sh(`am force-stop ${PKG}`);

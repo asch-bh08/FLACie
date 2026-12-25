@@ -238,7 +238,7 @@ test('9F scrolling sideways: the front cover hands its size on', async ({ page }
   await row.scrollIntoViewIfNeeded();
   const read = () => row.evaluate((r) => [...r.querySelectorAll(':scope > .card .cover')].slice(0, 4).map((c) => getComputedStyle(c).scale).join(' '));
   const widths = await row.evaluate((r) => ({ client: r.clientWidth, scroll: r.scrollWidth }));
-  const seenScales = [await read()];
+  const seenScales: string[] = [];   // (still, it carries no scale at all since 24 Dec: only the moved ones are compared)
   for (const x of [60, 120, 180]) { await row.evaluate((r, x) => { r.scrollLeft = x; }, x); await page.waitForTimeout(120); seenScales.push(await read()); }
   await page.screenshot({ path: `${OUT}/9-sideways.png` });
   const r = { widths, scales: seenScales };

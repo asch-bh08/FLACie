@@ -33,12 +33,13 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "none: the website's Home has its own pick (4a1, account 1)",
-   "phone": "beta 111 beside this build on one emulator (walk 51534137612), looked at: big cover plays, Shuffle at its right, the song list at its left, two short songs; both pictures on the Hub"
+   "phone": "looked at the pair of 24 Dec: the cover is the play button, two songs, the row of picks on the first screen; before: three buttons under it and the picks out of sight"
   },
   {
    "name": "Found 23 Dec: on the smallest phone the DJ button stood on Shuffle; it goes up over it",
    "web": "none: the website's Home has its own pick (4a1, account 1)",
    "phone": "home-short-android.mjs on GitHub's emulator (run 51439340500, 2ee016c6c): 26 passed, 0 failed, the DJ button clear of Shuffle on the smallest phone among them"
   }
- ]
+ ],
+ "done": true
 }

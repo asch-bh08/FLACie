@@ -10,6 +10,7 @@ import { requireMock } from './require-mock.mjs';
 import { Station, freePort } from './radio-lab.mjs';
 import { drag, sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, requireEmulator } from './adbui.mjs';
 import { signIn, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
+import { fitsEverywhere, SIZES } from './sizes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('shots', '.'); setAdb(arg('adb', '')); requireEmulator();
@@ -59,6 +60,20 @@ await dismissGuide(); await sleep(12000);
 const row = await search(FM); if (!check('Search finds the station', !!row, words(dump()))) done(); tapNode(row);
 if (!check('it plays', await plays(FM), on())) done();
 
+/** Home's radio row: its head [radio] and the station cards on screen, from the left. */
+async function homeRadio() {
+  tapNav('Home'); await sleep(2500);
+  const radio = await down(/^Radio$/); if (!radio) return { radio, cards: [] };
+  let u = radio.u; const cards = () => u.filter((x) => /^Play (Lab Drops|.+ Radio)|Radio$/.test(x.desc || '') && x.cy > radio.x.cy + 40).sort((p, q) => p.cx - q.cx);
+  if (!cards().length) { sh('input swipe 540 1500 540 1000 400'); await sleep(1500); u = await dumpSure(); radio.x.cy = 0; }
+  return { radio, cards: cards() };
+}
+const first = (cards, name) => !!cards[0] && (cards[0].desc || '').includes(name), named = (cards) => cards.map((x) => x.desc).join(' | ');
+
+// ---- 1g9: a station only played (nothing saved yet) is first in Home's radio row ----
+key('KEYCODE_BACK'); await sleep(1200);
+const played = await homeRadio(); check('a played station stands first in Home\'s radio row', first(played.cards, FM), named(played.cards) || words(dump())); shot(path.join(SHOTS, 'home-row-played.png'));
+
 // ---- 1d0: the notification ----
 let b = await shade(/^Next station$/); check('the notification has Next station', !!b, words(dump())); shot(path.join(SHOTS, 'shade.png'));
 if (b) { tapNode(b); check('Next station changes the station', await plays(GOLD), on()); }
@@ -67,12 +82,9 @@ if (b) { const kept = on(); tapNode(b); await sleep(2500); check('and then says 
 await shut();
 
 // ---- 1g9: where a played station is found again ----
-key('KEYCODE_BACK'); await sleep(1200); tapNav('Home'); await sleep(2500);
-const radio = await down(/^Radio$/); check("Home's radio row", !!radio, words(dump()));
+const { radio, cards } = await homeRadio(); check("Home's radio row", !!radio, words(dump()));
 if (radio) {
-  let u = radio.u; const cards = () => u.filter((x) => /^Play (Lab Drops|.+ Radio)|Radio$/.test(x.desc || '') && x.cy > radio.x.cy + 40).sort((p, q) => p.cx - q.cx);
-  if (!cards().length) { sh('input swipe 540 1500 540 1000 400'); await sleep(1500); u = await dumpSure(); radio.x.cy = 0; }
-  const c = cards()[0]; check('the saved station stands first in it', !!c && (c.desc || '').includes(GOLD), cards().map((x) => x.desc).join(' | ')); shot(path.join(SHOTS, 'home-row.png'));
+  check('the saved station stands first in it', first(cards, GOLD), named(cards)); shot(path.join(SHOTS, 'home-row.png'));
   const h = (await down(/^Radio$/))?.x; if (h) { tapNode(h); await sleep(3500); }
 }
 const yours = await down(/^Your stations$/); check('Radio: Your stations, with the one saved from the notification', !!yours && !!(await down(new RegExp(`^${GOLD}`), { here: true, most: 3 })), words(dump()));
@@ -84,4 +96,11 @@ if (freq) { sh('input swipe 540 1500 540 1100 400'); await sleep(1200); const u 
 // the station list is gone: Search still knows the stations that were played
 key('KEYCODE_BACK'); await sleep(1000); station.names = []; const again = await search(FM); check('Search finds a played station by its name when the list has it no more', !!again, words(dump()));
 if (again) { tapNode(again); check('and it plays', await plays(FM), on()); }
+
+// ---- the smallest phone, big text, unfolded: Home's row and Radio's Frequently played. Last, so a size change disturbs nothing above ----
+const top = async (n) => { const [, w, h] = SIZES.find((s) => s[0] === n); for (let i = 0; i < 5; i++) { sh(`input swipe ${w / 2} ${Math.round(h * .35)} ${w / 2} ${Math.round(h * .8)} 200`); await sleep(400); } };
+key('KEYCODE_BACK'); await sleep(1200); tapNav('Home'); await sleep(2500);
+await fitsEverywhere({ name: 'home-radio-row', there: new RegExp(`^Play ${GOLD}`), check, shots: SHOTS, before: top });
+const head = (await down(/^Radio$/))?.x; if (head) { tapNode(head); await sleep(3500); }
+await fitsEverywhere({ name: 'radio-frequently-played', there: /^Frequently played$/, check, shots: SHOTS, before: top });
 done();

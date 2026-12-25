@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3z6** [DONE: by a3, in force: runner.mjs keepFree with its test] (owner, 22 Dec ~20:35): So: Account 1 keeps about 20% of every 5-hour limit free for the managing chat; its weekly limit may be used up, the owner resets it
 - [x] **4b2** [DONE: by a3, 64693c310, live in the Hub] (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose
 - [x] **4e5** [DONE: by a3, a6114e9f9, live in the Hub] (owner, 23 Dec ~12:58): So: Hub, Picks: the ten earlier Library versions go away, the Library is answered (a mix of K and O); answering one of two linked picks closes the other
 - [x] **4a0** [DONE: by a3, replaced by 4k1 (24 Dec)] (owner, 22 Dec ~21:09): So: Extra chats on the same accounts: account 1 stays on HS-1, account 3 on the NUC, two chats with helpers on the gaming PC and one on the streaming PC, all at the same time

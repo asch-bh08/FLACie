@@ -19,7 +19,7 @@ const r = await fetch(`https://github.com/asch-bh08/FLACie/releases/download/${O
 if (!r.ok) { console.log(`FAIL ${OLD} could not be fetched: ${r.status}`); process.exit(1); }
 fs.writeFileSync(apks.old, Buffer.from(await r.arrayBuffer()));
 
-const WHAT = { 'opens, middle of 3 (ms)': (s) => s['cold-start']?.medianMs, 'whole library in (ms)': (s) => s['first-sync']?.timeToAllSongsMs, 'scrolling Songs, middle frame (ms)': (s) => s.scrolling?.frames?.p50Ms,
+const WHAT = { 'opens, middle of 3 (ms)': (s) => s['cold-start']?.medianMs, 'first songs sent after signing in (ms)': (s) => s['first-sync']?.server?.firstItemsPageMs, 'whole library sent (ms)': (s) => s['first-sync']?.server?.lastItemsPageMs, 'whole library in (ms)': (s) => s['first-sync']?.timeToAllSongsMs, 'scrolling Songs, middle frame (ms)': (s) => s.scrolling?.frames?.p50Ms,
   'scrolling Songs, slowest tenth (ms)': (s) => s.scrolling?.frames?.p90Ms, 'scrolling Songs, late frames (%)': (s) => s.scrolling?.frames?.jankyPct, 'processor, list with a song on (%)': (s) => s.idle?.['list-playing']?.cpuPct,
   'processor, Now Playing (%)': (s) => s.idle?.['np-playing']?.cpuPct, 'processor, in the pocket, paused (%)': (s) => s.idle?.['background-paused']?.cpuPct, 'memory, Now Playing (MB)': (s) => s['np-memory']?.pssMb };
 // Android Auto: the app asks itself for its lists as a car does (BrowseProbe, in both builds) and logs how long each took. The library is on the phone by then

@@ -109,7 +109,10 @@ class Library(ctx: Context, val art: ArtCache) {
             val uid = jellyfinUserId ?: jellyfinUser(url, key)?.also { jellyfinUserId = it } ?: throw java.io.IOException("No Jellyfin user")
             return Triple(url, key, uid)
         }
-        override suspend fun page(startIndex: Int, limit: Int, minSaved: String?) = ctxOf().let { (u, k, i) -> jellyfin.page(u, k, i, startIndex, limit, minSaved) }
+        // (the first songs of an empty app are what the person waits for: they go before the covers' look-ahead and don't wait for a quiet moment)
+        override suspend fun page(startIndex: Int, limit: Int, minSaved: String?) = ctxOf().let { (u, k, i) ->
+            jellyfin.page(u, k, i, startIndex, limit, minSaved, if (startIndex == 0 && minSaved == null && jfIndex.size == 0) Priority.VISIBLE else Priority.BACKGROUND)
+        }
         override suspend fun count() = ctxOf().let { (u, k, i) -> jellyfin.count(u, k, i) }
         override suspend fun allIds() = ctxOf().let { (u, k, i) -> jellyfin.allIds(u, k, i) }
         override suspend fun byIds(ids: List<String>) = ctxOf().let { (u, k, i) -> jellyfin.byIds(u, k, i, ids) }

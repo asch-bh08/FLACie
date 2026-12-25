@@ -35,7 +35,7 @@ export function sound(tapS, lines) {
 /** MB from `dumpsys meminfo <app>`: all of it, and its parts. */
 export function memory(text) {
   const mb = (re) => { const m = re.exec(text); return m ? Math.round(Number(m[1]) / 1024) : null; };
-  return { all: mb(/TOTAL PSS:\s+(\d+)/) ?? mb(/^\s*TOTAL\s+(\d+)/m), java: mb(/Java Heap:\s+(\d+)/), native: mb(/Native Heap:\s+(\d+)/), graphics: mb(/Graphics:\s+(\d+)/) };
+  return { all: mb(/TOTAL PSS:\s+(\d+)/) ?? mb(/^\s*TOTAL\s+(\d+)/m), java: mb(/Java Heap:\s+(\d+)/), native: mb(/Native Heap:\s+(\d+)/), graphics: mb(/Graphics:\s+(\d+)/), code: mb(/^\s*Code:\s+(\d+)/m) };
 }
 const mid = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
 export const line = (name, what, all, unit) => `NUMBER ${name} | ${what} | ${mid(all) ?? 'not measured'} ${unit} | ${all.map((x) => x ?? '-').join(' ')}`;
@@ -51,7 +51,7 @@ const tab = (name) => there(new RegExp(`^${name}$`), 2000, 9999);
 /** All of it for the app as it is open now, with a queue and the song paused. A part that fails is said and the rest goes on; returns how many failed. */
 export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log } = {}) {
   let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 260)}`); } };
-  const mem = (when) => { const m = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics})`); };
+  const mem = (when) => { const m = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
   const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
   mem('after opening');
 

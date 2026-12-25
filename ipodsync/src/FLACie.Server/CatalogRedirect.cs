@@ -11,7 +11,7 @@ public sealed class CatalogRedirectHandler(Uri origin, bool links = false) : Del
         { "lrclib.net", "music.163.com", "api.deezer.com", "itunes.apple.com", "musicbrainz.org", "coverartarchive.org", "labs.api.listenbrainz.org", "s3.amazonaws.com", "api.cloudflare.com", "www.theaudiodb.com", "theaudiodb.com", "r2.theaudiodb.com" };   // the last three: the covers' other sources (CoverFallback)   // s3.amazonaws.com: where Alexa's signing certificate is fetched (see AlexaGuards); api.cloudflare.com: the DJ's voice
 
     // the services whose pasted links are read (1d2): only for the client that reads those
-    static readonly HashSet<string> LinkHosts = new(StringComparer.OrdinalIgnoreCase) { "open.spotify.com", "www.youtube.com", "soundcloud.com", "itunes.apple.com", "api.deezer.com" };
+    static readonly HashSet<string> LinkHosts = new(StringComparer.OrdinalIgnoreCase) { "open.spotify.com", "www.youtube.com", "soundcloud.com", "itunes.apple.com", "api.deezer.com", "i.ytimg.com" };
 
     /// <summary>The loopback address from the setting, or null when it is unset or is not a loopback http address (then nothing is redirected).</summary>
     public static Uri? Parse(string? setting) =>

@@ -62,7 +62,7 @@
     if (more is not null) { albums = [.. albums, .. more.Albums]; artists = [.. artists, .. more.Artists]; }
     var moreSongs = more?.Songs ?? [];
 }
-@if (ranked && fuzzy)
+@if (ranked && fuzzy && !(FromLink && songs.Count + albums.Count + artists.Count == 0))
 {
     <p class="x-hint" role="status">
         @if (songs.Count + albums.Count + artists.Count == 0) { <span>Nothing in your library matches “@q”@(X.AnyFilter ? " with these filters" : "").</span> }
@@ -427,6 +427,8 @@ else
     /// <summary>Shown right under that row (the Playlists filter's genres and its lists, when it is on).</summary>
     [Parameter] public RenderFragment? UnderKinds { get; set; }
     [Parameter] public bool ShowEmpty { get; set; } = true;
+    /// <summary>The words come from a pasted link, not from the person: its song stands right below, so nothing says that their library lacks it (1d2, 25 Dec).</summary>
+    [Parameter] public bool FromLink { get; set; }
     /// <summary>The "Did you mean ...?" link was pressed: the page puts the corrected text in its own search box.</summary>
     [Parameter] public EventCallback<string> OnQuery { get; set; }
 

@@ -28,8 +28,8 @@ for (const [w, h] of [[1280, 900], [390, 844]]) test(`a link of each service giv
     expect(artOf((await img.getAttribute('src'))!)).toBe(s.art);
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
     await expect(page.locator('main')).not.toContainText(new URL(s.link).hostname);
-    await expect(page.locator('main')).toContainText(`${s.title} ${s.artist}`);   // the search it became, written as the service writes it
     await expect(page.locator('main')).not.toContainText("couldn't read that link");
+    await expect(page.locator('main')).not.toContainText('Nothing in your library matches');   // (the song they asked for stands right there)
   });
 });
 
@@ -55,6 +55,11 @@ test('a service that is down: said in words, and an upload keeps the names in it
   await open(page, SONGS[0].link); await expect(page.getByText("FLACie couldn't read that link. Try the song's name instead.")).toBeVisible({ timeout: 15_000 });
   await open(page, SONGS[3].link); await expect(top(page)).toHaveText('Copper Rain', { timeout: 15_000 });
   mood.down = false; await open(page, SONGS[0].link); await expect(top(page)).toHaveText(SONGS[0].title, { timeout: 15_000 });
+});
+
+test('an old video without a sharp picture shows the small one without black bars', async ({ page }) => {
+  test.setTimeout(60_000); await calm(page); mood.old = true; await open(page, SONGS[2].link); await expect(top(page)).toHaveText(SONGS[2].title, { timeout: 15_000 });
+  expect(artOf((await page.getByRole('region', { name: 'Top result' }).first().locator('.sr-art img').first().getAttribute('src'))!)).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg');
 });
 
 for (const [w, h, text] of [[320, 568, 100], [390, 844, 200], [820, 1180, 100], [1920, 1080, 100]]) test(`a very long name fits (${w} wide, text ${text}%)`, async ({ page }) => {

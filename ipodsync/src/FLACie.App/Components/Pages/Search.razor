@@ -88,7 +88,7 @@ else
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
     @if (Remixes.AskedFor(SQ) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
-    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
+    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" FromLink="@(linkWords is not null)" Downloadable="@(webSongs.Count + webAlbums.Count)"
                    CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogArtists="@(webSongs.Select(s => s.Artist).ToList())" CatalogSongs="webSongs" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" UnderTop="StationsRow" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     }

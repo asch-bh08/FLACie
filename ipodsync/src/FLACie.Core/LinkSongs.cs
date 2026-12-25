@@ -187,6 +187,12 @@ public static partial class LinkSongs
         catch (Exception) { return null; }
     }
 
+    /// <summary>YouTube names a 4:3 picture for every video, with black bars over and under the film (1d2, 25 Dec: a pasted link's cover had them). Two others have
+    /// none: the sharp one, which only videos in HD have, and a small one that is always there. Null for any other picture.</summary>
+    public static (string Sharp, string Always)? WithoutBars(string? picture) =>
+        picture is not null && YouTubePicture().Match(picture) is { Success: true } m ? ($"{m.Groups[1].Value}maxresdefault.jpg", $"{m.Groups[1].Value}mqdefault.jpg") : null;
+    [GeneratedRegex(@"^(https://i\d?\.ytimg\.com/vi/[\w-]+/)(?:hq|sd)?default\.jpg(?:\?.*)?$")] private static partial Regex YouTubePicture();
+
     /// <summary>When an upload's own lookup can't be reached: the names in its address ("soundcloud.com/some-dj/dreamer-remix" is "Dreamer Remix" by
     /// "Some Dj"), so the row still shows and plays from the link. Null for an address that names nothing (a YouTube video id).</summary>
     public static Found? FromAddress(Ask ask)

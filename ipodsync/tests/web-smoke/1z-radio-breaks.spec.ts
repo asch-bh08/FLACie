@@ -179,6 +179,8 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
   const stamp = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00`;
   fs.writeFileSync(path.join(kept, '7F35C88038B3632FAB813BAFFFDEB4FF.lrc'), 'Jellyfin\t3\t\n' + Array.from({ length: 50 }, (_, i) => `[${stamp(i * 3)}]mock lyric ${i + 1} for h1`).join('\n'));
   try {
+    // the player's own sound element (it is not in the page): the one that plays a station
+    await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (this.src.includes('/api/radio/live/')) (window as any).__live = this; return play.call(this); }; });
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
     await learn(page, request);
@@ -197,13 +199,13 @@ test('joining a station mid-song, its lyrics open where the song is, found by it
     await expect.poll(async () => page.locator('#lyrics li.cur').count(), { timeout: 60_000 }).toBeGreaterThan(0).catch(async (e) => {
       console.log('1s7 web panel: ' + (await page.locator('.ls-panel').first().innerText().catch(() => '?')).slice(0, 200)); throw e; });
     await page.waitForTimeout(2000);
-    const cur = await page.locator('#lyrics li').evaluateAll((ls) => ls.findIndex((l) => l.classList.contains('cur')));
-    const secs = (Date.now() - t0) / 1000;
-    // by ear the song is ~10 s further on than the time since tuning in (a line every 3 s, so ~3 lines on); counted from tuning in it would not be
-    console.log(`1s7 web: line ${cur + 1} lit ${secs.toFixed(1)} s after tuning in (by ear ~${Math.floor((secs + 10) / 3) + 1}, from tuning in ~${Math.floor(secs / 3) + 1})`);
-    const sound = await page.evaluate(() => [...document.querySelectorAll('audio')].map((a) => `${a.duration} long, at ${a.currentTime.toFixed(1)}`).join('; '));
-    expect(cur + 1, `line ${cur + 1} lit ${secs.toFixed(1)} s after tuning in; lines to the station: ${lines.join(' | ')}; the page's sound: ${sound}`).toBeGreaterThanOrEqual(Math.floor(secs / 3) + 2);
-    expect(cur + 1).toBeLessThanOrEqual(Math.floor((secs + 10) / 3) + 3);
+    // the line lit and the second the sound has reached, read in one go. Counted from the sound, not from the click: a slow PC began to play 20 s after it, and the
+    // right line was called wrong (25 Dec). The station plays the song from its 10th second, a line every 3 s
+    const { cur, at } = await page.evaluate(() => ({ cur: [...document.querySelectorAll('#lyrics li')].findIndex((l) => l.classList.contains('cur')) + 1, at: ((window as any).__live as HTMLAudioElement | undefined)?.currentTime ?? -1 }));
+    const byEar = Math.floor((at + 10) / 3) + 1, tunedIn = Math.floor(at / 3) + 1, said = `line ${cur} lit with the sound at ${at.toFixed(1)} s (by ear ${byEar}, from tuning in ${tunedIn}), ${((Date.now() - t0) / 1000).toFixed(1)} s after the press; lines to the station: ${lines.join(' | ')}`;
+    console.log(`1s7 web: ${said}`);
+    expect(at, said).toBeGreaterThan(0);
+    expect(Math.abs(cur - byEar), said).toBeLessThanOrEqual(1);
   } finally { await request.get(`${MOCK}/__tunes?on=0`); }
 });
 

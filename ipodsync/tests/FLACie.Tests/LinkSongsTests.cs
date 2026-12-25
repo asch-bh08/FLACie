@@ -41,6 +41,13 @@ public class LinkSongsTests
     }
 
     [Fact]
+    public void a_youtube_picture_has_one_without_black_bars()
+    {
+        Assert.Equal(("https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"), LinkSongs.WithoutBars("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"));
+        foreach (var other in new[] { null, "https://i.scdn.co/image/a", "https://i.ytimg.com.evil.example/vi/x/hqdefault.jpg", "https://i.ytimg.com/vi/x/mqdefault.jpg" }) Assert.Null(LinkSongs.WithoutBars(other));
+    }
+
+    [Fact]
     public void deezer_apple_and_spotify_answers_are_read()
     {
         var dz = LinkSongs.Read(LinkSongs.Recognise("https://www.deezer.com/track/1")!, """{"title":"Never Gonna Give You Up","duration":213,"artist":{"name":"Rick Astley"},"album":{"cover_xl":"https://x/c.jpg"}}""");

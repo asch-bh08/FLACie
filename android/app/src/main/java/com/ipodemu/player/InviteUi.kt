@@ -217,7 +217,7 @@ private fun InviteSheet(kind: String, what: String, name: String, link: (() -> U
                                 KitTxt(p.name.take(1).uppercase(), KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold, color = Color(0xFF120C18))
                             }
                             KitTxt(p.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
-                            Box(Modifier.clip(RoundedCornerShape(11.dp)).background(if (done) Color(0xFF7FD6A4) else sc.onBg.copy(alpha = .08f))
+                            Box(Modifier.lively().clip(RoundedCornerShape(11.dp)).background(if (done) Color(0xFF7FD6A4) else sc.onBg.copy(alpha = .08f))
                                 .semantics { contentDescription = if (done) "Invite sent to ${p.name}" else "Invite ${p.name}"; role = Role.Button }
                                 .clickable(enabled = !done) {
                                     sent.add(p.id)
@@ -233,7 +233,7 @@ private fun InviteSheet(kind: String, what: String, name: String, link: (() -> U
                 }
                 if (link != null) {
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onClose(); link() }.padding(vertical = 12.dp, horizontal = 6.dp),
+                    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onClose(); link() }.padding(vertical = 12.dp, horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GlyphIcon(Glyph.SHARE, Modifier.size(18.dp), sc.onBgDim)
                         KitTxt("Share a link instead", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
@@ -278,7 +278,7 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                 Spacer(Modifier.height(12.dp))
                 KitTxt("Share ${p.name}", KitStyle.TITLE, ipod = 18f, maxLines = 3)
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.onBg.copy(alpha = .06f))
+                Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.onBg.copy(alpha = .06f))
                     .semantics { contentDescription = if (pub) "Make public, on" else "Make public, off"; role = Role.Switch }
                     .clickable { pub = !pub; app.userData.setPublic(p.id, pub) }.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -305,7 +305,7 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                                 KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold, color = Color(0xFF120C18))
                             }
                             KitTxt(name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
-                            Box(Modifier.clip(RoundedCornerShape(11.dp)).background(if (on) Color(0xFF7FD6A4) else sc.onBg.copy(alpha = .08f))
+                            Box(Modifier.lively().clip(RoundedCornerShape(11.dp)).background(if (on) Color(0xFF7FD6A4) else sc.onBg.copy(alpha = .08f))
                                 .semantics { contentDescription = if (on) "Shared with $name, tap to stop" else "Share with $name"; role = Role.Button }
                                 .clickable { if (on) with.remove(uid) else with.add(uid); app.userData.share(p.id, uid, !on) }
                                 .padding(horizontal = 14.dp, vertical = 9.dp)) {
@@ -315,7 +315,7 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
                         onClose(); val lib = app.library; val ud = app.userData
                         shareSongs(app, "playlist", p.name, p.paths.mapNotNull { lib.resolve(it, ud.meta[it]) })
                     }.padding(vertical = 12.dp, horizontal = 6.dp),

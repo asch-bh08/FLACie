@@ -52,7 +52,7 @@ private fun Modifier.saysIn(key: Any): Modifier {
 /** Now Playing's chip while it says something; [end] is what a tap on a lasting one does ("Back"). */
 @Composable
 internal fun SaysChip(text: String, glyph: Glyph, bg: Color, fg: Color, end: String? = null, does: String? = null, onClick: (() -> Unit)? = null) =
-    Row(Modifier.saysIn(text).clip(RoundedCornerShape(Kit.rFormat)).background(bg).let { if (onClick != null) it.clickable(onClickLabel = does, onClick = onClick).heightIn(min = 44.dp) else it }
+    Row((if (onClick != null) Modifier.lively() else Modifier).saysIn(text).clip(RoundedCornerShape(Kit.rFormat)).background(bg).let { if (onClick != null) it.clickable(onClickLabel = does, onClick = onClick).heightIn(min = 44.dp) else it }
         .padding(start = 9.dp, end = if (end != null) 6.dp else 10.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GlyphIcon(glyph, Modifier.size(17.dp), fg)
         KitTxt(text, KitStyle.SMALL, modifier = Modifier.weight(1f, fill = false), ipod = 14f, weight = FontWeight.SemiBold, color = fg, maxLines = 3)

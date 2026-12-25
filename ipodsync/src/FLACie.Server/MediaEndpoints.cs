@@ -30,12 +30,16 @@ public static class MediaEndpoints
 
         // pre=1 marks the page's early read of the NEXT song (a second audio element, so a skip starts at once): background work that does not count as a play, is
         // never ahead of a song someone waits for, waits out a slow Jellyfin, and asks only for the start of the file (a small Range), never the whole song.
-        app.MapGet("/stream", async (HttpContext ctx, string p, string? pre, string? wave, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, AlacCache alac, PlayTracker plays, Notifier notify, PlaybackActivity activity, SongHeadCache heads, StreamStalls stalls, ConvertedSongs converted) =>
+        // none=1 with it (4l1, 25 Dec): nothing is sent back. The page never played those bytes (the song itself has another address), so they cost 1 to 8 MB of
+        // someone's data for every song, and on a slow line Next waited up to 4 s: the start counted as kept only once the browser had taken all of it.
+        app.MapGet("/stream", async (HttpContext ctx, string p, string? pre, string? none, string? wave, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, AlacCache alac, PlayTracker plays, Notifier notify, PlaybackActivity activity, SongHeadCache heads, StreamStalls stalls, ConvertedSongs converted) =>
         {
             var s = store.For(ctx.User);
             var t = s.FindByPath(p);
             if (t is null) return Results.NotFound();
             var early = pre is "1" or "true";
+            var silent = early && none is "1";
+            if (silent && (t.Source != TrackSource.Jellyfin || heads.HasOrReads(s.Id, t.Path))) return Results.NoContent();
             var quiet = wave is "1";   // the seek bar's shape being worked out: the whole file, but not a play and behind any song someone is listening to
             // the start of this song kept by an early read, waiting (up to 4 s) for one still on its way: before this request counts as a song being served,
             // which would hold that early read back
@@ -45,7 +49,7 @@ public static class MediaEndpoints
             // where this play really comes from, decided here where the stream is resolved: Jellyfin plays are announced by Jellyfin's own watcher, so only
             // NAS files and the file mover's direct fallback (a song Jellyfin has not scanned yet) are ever reported as "music played"
             if (!early && !quiet && !notify.PlaysQuietFor(s.DisplayName)) plays.Served(s.Id, t.Path, t.Source switch { TrackSource.Nas => "NAS", TrackSource.Cloud => "direct", TrackSource.Jellyfin when notify.Current.JellyfinPlays => "Jellyfin", _ => null });
-            async Task<IResult> Proxy(Func<HttpRequestMessage> make, bool ranges = true, bool keepHead = false)
+            async Task<IResult> Proxy(Func<HttpRequestMessage> make, bool ranges = true, bool keepHead = false, Action? keptNow = null)
             {
                 HttpRequestMessage Ranged()
                 {
@@ -70,26 +74,24 @@ public static class MediaEndpoints
                     // Jellyfin refused the person's own token (removed on its side while they listen): signed out, so the page goes to sign in
                     // instead of skipping every song (flacie.js asks /api/stream/why, which then answers "sign in")
                     if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized && t.Source == TrackSource.Jellyfin) store.MarkDead(ctx.User);
-                    ctx.Response.StatusCode = (int)res.StatusCode;
-                    foreach (var h in new[] { "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges" })
+                    ctx.Response.StatusCode = silent ? 204 : (int)res.StatusCode;
+                    if (!silent) foreach (var h in new[] { "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges" })
                     {
                         if (res.Content.Headers.TryGetValues(h, out var v) || res.Headers.TryGetValues(h, out v)) ctx.Response.Headers[h] = v.ToArray();
                     }
                     await using var body = await res.Content.ReadAsStreamAsync(upstream);
                     if (keepHead && TotalOf(res) is long total && res.Content.Headers.ContentRange?.From is null or 0)
                     {
-                        // the early read of the next song: its start is kept, so the real request sends it at once (SongHeadCache); read to the end whether or
-                        // not the browser is still taking it
+                        // the early read of the next song: its start is kept, so the real request sends it at once (SongHeadCache). Kept first and only then sent
+                        // on to who asked for it: a song waiting for this start does not wait for their line
                         using var kept = new MemoryStream();
-                        var buf = new byte[81920]; int n; var browser = true;
-                        while ((n = await body.ReadAsync(buf, upstream)) > 0)
-                        {
-                            kept.Write(buf, 0, n);
-                            if (browser) try { await ctx.Response.Body.WriteAsync(buf.AsMemory(0, n), ctx.RequestAborted); } catch (Exception) { browser = false; }
-                        }
-                        heads.Put(s.Id, t.Path, kept.ToArray(), total, res.Content.Headers.ContentType?.ToString() ?? "application/octet-stream");
+                        await body.CopyToAsync(kept, upstream);
+                        var start = kept.ToArray();
+                        heads.Put(s.Id, t.Path, start, total, res.Content.Headers.ContentType?.ToString() ?? "application/octet-stream");
+                        keptNow?.Invoke();
+                        if (!silent) await ctx.Response.Body.WriteAsync(start, ctx.RequestAborted);
                     }
-                    else await body.CopyToAsync(ctx.Response.Body, ctx.RequestAborted);
+                    else if (!silent) await body.CopyToAsync(ctx.Response.Body, ctx.RequestAborted);
                 }
                 catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested || own?.IsCancellationRequested == true) { }
                 // Jellyfin is not answering (the gate's breaker is open): say so at once and when to try again, instead of an error page
@@ -170,7 +172,7 @@ public static class MediaEndpoints
                 }
                 var keep = early && !transcode;
                 var ended = keep ? heads.Begin(s.Id, t.Path) : null;
-                try { return await Proxy(() => jf.Authorized(a, url), !transcode, keepHead: keep); } finally { ended?.Invoke(); }
+                try { return await Proxy(() => jf.Authorized(a, url), !transcode, keepHead: keep, keptNow: ended); } finally { ended?.Invoke(); }
             }
             // a song just downloaded, playing from the file mover before Jellyfin has scanned it (only that service, with the key kept here)
             if (t.Source == TrackSource.Cloud && s.Services is { FileMoverUrl.Length: > 0 } svc && t.Path.StartsWith(svc.FileMoverUrl.TrimEnd('/') + "/file?", StringComparison.Ordinal))

@@ -178,6 +178,75 @@ How long the old page is held once the browser has its picture of it, before the
 - The server is not what makes Search slow to open: 11 ms (16 Dec: 123 ms). Memory settings (three tried) make no difference either.
 - `/charts` reads 130 to 245 ms in the test only: the test has no internet, and each visit tries again.
 
+## Web, 25 Dec: the speed work of 24 Dec (4i2)
+16 Dec against the shared branch of 25 Dec, both built ahead as the released image is, in turns on one GitHub machine, middle value (lowest to highest in the run itself: 51790123408).
+
+| What | 16 Dec | 25 Dec |
+|---|---|---|
+| Open Now Playing | 407 ms | **105 ms** |
+| Now Playing open: browser busy | 71.5 % | **11.1 %** |
+| Now Playing open: server | 6.3 % of a core | **2.4 %** |
+| Song playing, list on screen: server | 1.8 % of a core | **0.6 %** |
+| Home: the server answers / drawn | 126 / 796 ms | **15 / 500 ms** |
+| Home with nothing cached | 789 KB, 201 requests | **453 KB, 116 requests** |
+| Search: the server answers / drawn | 263 / 852 ms | **6 / 688 ms** |
+| Radio: the server answers / drawn | 42 / 812 ms | **5 / 432 ms** |
+| Settings drawn | 708 ms | **388 ms** |
+| Library drawn | 876 ms | **720 ms** |
+| Whole library in after signing in | 2,412 ms | **1,583 ms** |
+| Server work for that first sync | 5.2 s | **2.1 s** |
+| Server memory, at the end | 518 MB | **369 MB** |
+| A song tapped to sound, no line in between | 128 ms | 117 ms: the same |
+| Skip to sound, no line in between | 136 ms | 134 ms: the same |
+| Songs drawn / Albums drawn / Artists drawn | 60 / 116 / 96 ms | 80 / 140 / 156 ms: **slower**, though the server answers sooner |
+| Signing in to the first page | 277 ms | 452 ms: **slower** |
+
+- **The server at rest is not slower.** An earlier run said 18 to 20 % of a core. Followed second by second: 15 s after a start the server packs its joined scripts and styles
+  smaller, once, at the lowest priority, and that ran in the middle of the measurement. From 35 s after the start it is 1.8 % (16 Dec: 2.0 %).
+
+## Web, 25 Dec: a tap from a phone away from home (4l1)
+`tools/perf/tap-speed.mjs`: 390 px, 80 ms there and back, 10 Mbit down, 2.5 up. The line sits between the browser and the server, so the live connection, which carries every tap, is as
+slow as the rest (the browser's own throttle leaves it out). From the finger to the first new thing on the screen; HS-1, busy with other work, so only large gaps mean anything.
+
+| Tap | Before | Now | What was done |
+|---|---|---|---|
+| Back to Library / to Albums | 160 / 183 ms | **76 / 58 ms** | the page left is kept in the browser as it stood, and shows in the next frame; the live one takes its place unseen |
+| Home, gone to again | 1,643 ms | **135 ms** | the same |
+| A letter in Search | 673 ms | not measured yet on a quiet PC | the box waited 300 ms before it asked: 110 now; only the online half still waits for a pause |
+| Next, to sound | 0.15 to 5 s | **0.15 to 0.4 s** | see below |
+
+- **Next.** The next song's start is read ahead so Next is quick. The server also sent it to the browser, which never played it (the song itself has another address): 1 to 8 MB of someone's
+  data for every song, and the start counted as ready only once the browser had taken it all, so on a slow line Next waited, 4 s at most. The server now keeps it and sends nothing.
+- **Tried and left out:** asking for a tapped song at once with a second, silent player, so the real one finds it in the browser. It was asked for twice and shared the line with itself: no gain.
+- The first version of the line let one song's download hold up everything behind it for seconds. A real line gives every connection a turn, and so does this one now.
+
+### What pages in the browser would win and cost (4l1, 25 Dec)
+A trial of two pages (all songs, all albums, a search box; 13,000 songs) that run in the browser, with all of FLACie's own pages in the download, as they would have to be. Branch
+`try/a3-browser-pages`, never deployed. The same slow line (80 ms, 10 Mbit); in brackets with the processor slowed four times, as a phone.
+
+| | On the server, as now | In the browser |
+|---|---|---|
+| First opening ever: something seen | **0.4 s** | 6.6 to 8.8 s (7.1 to 10.7 s) |
+| Opening again: something seen | **0.1 s** | 2.2 to 3.1 s (3.0 to 4.0 s) |
+| Fetched the first time | **0.45 MB** | 4.4 MB, 0.4 MB of it the library |
+| A tab gone to before | 0.06 to 0.14 s, with the pages kept as they were left | **0.01 s** (0.02 s) |
+| A page not seen before | 0.2 to 0.3 s | **0.01 s** (0.02 s) |
+| A letter in Search, a plain search | about 0.3 s, not measured again yet | **0.08 s** (0.13 to 0.21 s) |
+| Memory in the browser, besides the page's own | none | 67 MB |
+| No line for a moment | the page stands still | goes on |
+
+- **Opening** is where the browser loses, every time, not only the first: starting .NET takes 2 to 4 s. Only a mix solves that: the server draws and runs the page as now, the browser fetches its
+  copy behind it, and takes over at the next opening of a page.
+- **The work.** The pages are ready to be compiled for the browser (they are, in the trial), but what they stand on is not: the signed-in person, the library, the play lists, the queue, the
+  search and the DJ live in the server's memory, and 40 of the 103 page parts read them directly. Each needs an address to ask and a copy to keep in step. The first page to profit (Songs, Albums,
+  Artists, an album) is a matter of days; the whole app is a rebuild.
+- **The risk.** Two copies of the library and the queue that can differ; the player has to stay one while pages change sides; the library on the device has to be cleared at sign-out.
+- **So:** the present build goes first and has most of the win already for pages seen before. What is left for the browser to win is a page not seen before (0.2 to 0.3 s) and a moment without a line.
+
+### The first request after a quiet time (4l1, 25 Dec)
+Asked of the server itself after 130 s of quiet: 13 to 30 ms for Home, Songs and Albums, the same as in a row (6 to 38 ms). The server does not fall asleep. What took 0.3 s is then on the way to it: a new
+connection is three trips there and back (name, connection, encryption) before the question is even sent, and a kept one none. Not yet seen on the live address.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.
@@ -194,3 +263,17 @@ Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a grap
 The songs are 3 seconds long there, so the app was often waiting for the next one. Now Playing never opened in the new app's run (the tap missed the bar), so there is no number for it. Account 2
 measured that on a quiet PC, only against the version before: b149.109 7.5 % and 7.6 %, b149.110 8.8 % and 7.4 %.
 Not measured: battery, a real phone, the live server's own loading times.
+
+### Phone, 25 Dec
+b149.82 (15 Dec) against b149.113, on two GitHub machines, each measuring both, in opposite order; 10,000 songs.
+
+| What | Before | After |
+|---|---|---|
+| Processor, a song's info open, paused | 82 % and 81 % of a core | **18 % and 23 %** |
+| Processor, a song's info open, playing | 99 % and 105 % | **89 % and 89 %** |
+| Processor, in the background, paused | 4.3 % and 7.8 % | **2.6 % and 3.9 %** |
+| Processor, list on screen with a song on | 79 % and 80 % | 68 % and 100 %: the machines disagree, no answer |
+| Now Playing open, playing | 74 % and 79 % | 81 % and 80 %, with more frames drawn: no better |
+| Cold start | 1.44 s and 1.88 s | 1.53 s and 1.93 s: **no better** |
+| Scrolling Songs, the middle frame | 150 ms and 150 ms | 150 ms and 200 ms: **no better** |
+| The first songs after signing in for the first time | 12.2 s and 12.2 s | 17.0 s and 29.7 s: **slower as the test sees it**. The server had sent the last page after 9.5 s (before: 16.3 s) in one and 22.3 s (13.2 s) in the other: not explained yet |

@@ -1526,6 +1526,9 @@ window.flacie = (() => {
   const closeRowMenu = () => document.querySelector(".track button[aria-expanded=true]")?.click();
   document.addEventListener("pointerdown", e => { if (!e.target.closest(".track .menu, .track button[aria-expanded]")) closeRowMenu(); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeRowMenu(); });
+  // the page's More card closes itself on Escape while the focus is in it; after a choice in it the focus comes back a trip to the server later, and an Escape in
+  // between was lost (25 Dec, the red 1z-playlists): then its own button is pressed
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.target?.closest?.(".page-buttons")) document.querySelector(".pb-more > button[aria-expanded=true]")?.click(); });
   // any pop-up or dialog with a "tap outside to close" layer (button.scrim, .modal-scrim: the account menu, More, song menus, pickers) closes with Escape too: the topmost
   // open one, as a tap outside it would (the press-everything test found the account menu stayed open over the page, 3 Dec)
   document.addEventListener("keydown", e => {
@@ -1615,17 +1618,17 @@ window.flacie = (() => {
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
-  // The next song's first bytes are fetched early (a second audio element, preload=auto), so a skip starts at once. One prefetch at a time, started only
+  // The next song's first bytes are read early by the server and kept there (nothing is sent here: 4l1), so a skip starts at once. One prefetch at a time, started only
   // once the current song can play (the song asked for gets the connection and the server first), and replaced, never added to, when the queue moves on.
   // A song the pointer rests on (150 ms, so a sweep across a shelf fetches nothing) or the keyboard reaches: its start is fetched as an early read, which the
-  // server keeps, so pressing it starts at once instead of after the server's first byte (3 s from Listen again on the owner's server). Once per song, not on
-  // mobile data: one megabyte for a song someone is about to press.
+  // server keeps, so pressing it starts at once instead of after the server's first byte (3 s from Listen again on the owner's server). Once per song;
+  // nothing of it is sent here (4l1), so it costs no data.
   const warmed = new Set(); let warmTimer = 0;
   const warm = (u) => {
-    if (!u || warmed.has(u) || window.flacie?.metered?.()) return;
+    if (!u || warmed.has(u)) return;
     if (warmed.size > 40) warmed.clear();
     warmed.add(u);
-    fetch(u + (u.includes("?") ? "&" : "?") + "pre=1", { credentials: "same-origin", headers: { Range: "bytes=0-1048575" } }).then(r => r.arrayBuffer()).catch(() => { });
+    fetch(u + (u.includes("?") ? "&" : "?") + "pre=1&none=1", { credentials: "same-origin", headers: { Range: "bytes=0-1048575" } }).then(r => r.body?.cancel()).catch(() => { });
   };
   const warmFrom = (e) => { if (e.pointerType === "touch") return; const el = e.target?.closest?.("[data-warm]"); clearTimeout(warmTimer); if (el) warmTimer = setTimeout(() => warm(el.dataset.warm), e.type === "focusin" ? 0 : 150); };
   document.addEventListener("pointerover", warmFrom, { passive: true });
@@ -1633,7 +1636,7 @@ window.flacie = (() => {
   // The press itself (4i2, 24 Dec), on any song in a list too: the server starts reading the song while the finger is still down, and sends the page nothing, so it
   // is done on mobile data as well. A finger that starts to scroll reads nothing: it counts after 40 ms on its place, or when it goes up before that.
   let pressing = null;
-  const ahead = (u) => { if (!audio.src.endsWith(u) && pre?.dataset.u !== u) fetch(u.replace("/stream?", "/stream/ahead?"), { credentials: "same-origin" }).catch(() => { }); };
+  const ahead = (u) => { if (!audio.src.endsWith(u) && pre !== u) fetch(u.replace("/stream?", "/stream/ahead?"), { credentials: "same-origin" }).catch(() => { }); };
   const pressEnd = (go) => { const p = pressing; pressing = null; if (p) { clearTimeout(p.timer); if (go) ahead(p.u); } };
   document.addEventListener("pointerdown", (e) => {
     pressEnd(false); if (e.button || !e.isPrimary) return;
@@ -1646,17 +1649,16 @@ window.flacie = (() => {
   document.addEventListener("pointerup", () => pressEnd(true), { passive: true, capture: true });
   document.addEventListener("pointercancel", () => pressEnd(false), { passive: true });
   let pre = null, preTok = 0, preTimer = 0;
-  const dropPre = () => { if (pre) { try { pre.removeAttribute("src"); pre.load(); } catch { } pre = null; } };
+  const dropPre = () => { pre = null; };
   const prefetch = (u) => {
     const tok = ++preTok; clearTimeout(preTimer);
     if (!u) { dropPre(); return; }
-    if (pre && pre.dataset.u === u) return;
+    if (pre === u) return;
     const go = () => {
       if (tok !== preTok) return;
       preTimer = setTimeout(() => {
-        if (tok !== preTok || (pre && pre.dataset.u === u)) return;
-        dropPre();
-        pre = new Audio(); pre.preload = "auto"; pre.dataset.u = u; pre.src = u + (u.includes("?") ? "&" : "?") + "pre=1";   // pre=1: the server reads only its first megabyte, as background work
+        if (tok !== preTok || pre === u) return;
+        pre = u; fetch(u + (u.includes("?") ? "&" : "?") + "pre=1&none=1", { credentials: "same-origin" }).then(r => r.body?.cancel()).catch(() => { });   // the server reads only its start, as background work
         window.__flaciePrefetches = (window.__flaciePrefetches || 0) + 1;
       }, 400);
     };
@@ -4351,6 +4353,10 @@ addEventListener("input", (e) => {
     if (!p || p.el.isConnected || !same(p.name)[p.at]?.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
     wait = setTimeout(() => { if (live) again(p); else early = p; }, 80);
   }, true);
+  // a button pressed in a page's copy (motion.js, pages kept as they were left), done once the live page is there. Only one of the page itself: its place
+  // is counted there, the copy being the first of the two
+  window.flacie.pressOf = (b) => name(b) ? { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href, el: b } : null;
+  window.flacie.pressAgain = again;
   window.flacie.live = () => {
     if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
     const p = early; early = null; again(p);

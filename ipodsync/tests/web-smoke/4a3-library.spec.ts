@@ -50,7 +50,7 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
   for (const w of [1440, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 900 }); expect(await page.evaluate(() => [...document.querySelectorAll('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1 && !/Very Long/.test(e.textContent!)).map((e) => `${e.textContent} ${e.scrollHeight - e.clientHeight}`))).toEqual([]); }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('.lib-liked').click(); await expect(page).toHaveURL(/\/favorites$/); await page.goBack();
-  await page.locator('.lib-covers.lead > :first-child').click(); await expect(page).toHaveURL(/\/playlist\/li/);
+  await page.locator('main:not(.kept-page) .lib-covers.lead > :first-child').click(); await expect(page).toHaveURL(/\/playlist\/li/);
 });
 
 test('4a3: an account with nothing yet: words and icons, no empty covers', async ({ page }) => {

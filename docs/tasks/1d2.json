@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "One link each of Spotify, Apple Music, YouTube and SoundCloud: that very song first, with its cover",
-   "web": null,
+   "web": "1d2-links.spec.ts passed on the NUC, 25 Dec: Spotify, Apple Music, YouTube and SoundCloud each give that song first with the service's own cover, at 1280 and 390 wide",
    "phone": null
   },
   {
    "name": "A song the catalogue doesn't know is still there on the phone",
-   "web": null,
+   "web": "same spec: the pretend catalogue knows none of the four songs, and each still stands first",
    "phone": null
   },
   {

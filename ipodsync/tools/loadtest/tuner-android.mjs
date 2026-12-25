@@ -83,7 +83,9 @@ async function main() {
   // the bar's words, not its middle: with a station on, the DJ button is there (25 Dec: the walk opened the DJ instead)
   const openPlayer = async () => { const n = (dump() ?? []).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (n) tapAt(Math.round(n.x1 + n.w * .3), n.cy); return !!n; };
   // on a short screen the strip stands under the half circle: down to it
-  const stripBelow = async () => { let n = dump(); for (let i = 0; i < 4 && !strip(n); i++) { drag(60, 900, 60, 500); await sleep(900); n = dump(); } return n; };
+  // (all of it on the screen: Home keeps its place when the size changes, and a strip half under the status bar cannot be pressed)
+  const whole = (n) => { const s = strip(n); return !!s && s.cy > 260; };
+  const stripBelow = async () => { let n = dump(); for (let i = 0; i < 6 && !whole(n); i++) { if (i < 3) drag(60, 500, 60, 900); else drag(60, 900, 60, 500); await sleep(900); n = dump(); } return n; };
   const strip = (n) => (n ?? []).find((x) => /^Radio\. /.test(label(x)));
   // off the stations with adverts: a song of the library covers their break, and then there is no station to turn from (25 Dec)
   const calm = async () => { for (let i = 0; i < 6; i++) { const n = dump(), s = strip(n); if (!s || !/Lab (Ads|Break|Two Songs|Quiet)/.test(label(s))) return; const k = find(n, 'Next station'); if (!k) return; tapNode(k); await sleep(4000); } };
@@ -117,7 +119,7 @@ async function main() {
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
   // Now Playing: the small dial
   await calm(); await openPlayer(); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
-  if (dial) { const was = (ui ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; drag(700, dial.cy, 420, dial.cy); await sleep(4500); const is = (dump() ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next'); }
+  if (dial) { const was = (ui ?? []).map(label).filter((x) => /^LIVE · /.test(x))[0]; drag(700, dial.cy, 420, dial.cy); await sleep(4500); const is = (dump() ?? []).map(label).filter((x) => /^LIVE · /.test(x))[0]; check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next'); }
   key('KEYCODE_BACK'); await sleep(1500); await calm();
   // other sizes: Home, Radio and the player
   for (const [n, size, dens, font] of [['320', '720x1280', 360, 1.0], ['320-big', '720x1280', 360, 1.3], ['s22-big', '1080x2340', 480, 1.3], ['open', '1812x2176', 400, 1.0]]) {

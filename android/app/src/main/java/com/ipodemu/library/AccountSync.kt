@@ -568,8 +568,9 @@ class AccountSync(private val app: App) {
                         val have = List(items.length()) { items.getJSONObject(it) }
                         if (have.map { it.optString("Id") } != ids) {
                             val entries = have.map { it.optString("PlaylistItemId") }.filter { it.isNotBlank() }
-                            if (entries.isNotEmpty()) http("DELETE", "$base/Playlists/$jf/Items?entryIds=${entries.joinToString(",")}", token, null)
-                            if (ids.isNotEmpty()) http("POST", "$base/Playlists/$jf/Items?ids=${ids.joinToString(",")}&userId=$uid", token, null)
+                            // (a fault halfway leaves the copy short: it counts as not sent, so the next try puts the songs back)
+                            if (entries.isNotEmpty()) answered(http("DELETE", "$base/Playlists/$jf/Items?entryIds=${entries.joinToString(",")}", token, null).first)
+                            if (ids.isNotEmpty()) answered(http("POST", "$base/Playlists/$jf/Items?ids=${ids.joinToString(",")}&userId=$uid", token, null).first)
                         }
                         // each playlist's own Make public and people (owner, 17 Dec, 1y5/2d1); Jellyfin refuses it for someone else's playlist, and older Jellyfin ignores it
                         val (sc, _) = http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", pl.pub).put("Users", shares(pl)).toString())

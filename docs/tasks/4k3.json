@@ -3,7 +3,7 @@
   {
    "name": "The sound index is read again when it cannot be read, and never written over by an empty or shrunken one",
    "web": "KeptFileTests, 25 Dec: a file that cannot be read is tried again, and nothing empty or half as small is written over it",
-   "phone": null
+   "phone": "none: the sound index lives on the server only, the phone has no such file"
   },
   {
    "name": "A good copy is kept beside it and used when the file is damaged",
@@ -13,22 +13,22 @@
   {
    "name": "A shrunken index is reported",
    "web": "KeptFileTests: shrunk below half is reported in the server's log and the rest taken from the copy",
-   "phone": null
+   "phone": "none: the sound index lives on the server only, the phone has no such file"
   },
   {
    "name": "Every other store on the server that started empty on an error has the same protection, or is harmless and listed",
-   "web": null,
+   "web": "every file read on the server gone through, 25 Dec: 30 stores use the same kept file; left as they are, all remade without reading songs: lyrics, waveforms, similar artists, listening index, logs",
    "phone": null
   },
   {
    "name": "The filling pass goes slower",
-   "web": null,
-   "phone": null
+   "web": "KeptFileTests, 25 Dec: ten seconds of rest after each song, four times as long as a slow song took",
+   "phone": "none: the filling pass runs on the server only"
   },
   {
    "name": "The filling pass checks before each song and waits while a film or video plays in Jellyfin; no answer means wait",
-   "web": null,
-   "phone": null
+   "web": "KeptFileTests: Jellyfin is asked before each song; a film open or no answer means wait a minute and ask again, then it goes on",
+   "phone": "none: the filling pass runs on the server only"
   },
   {
    "name": "The phone app's saved stores are checked for the same fault",
@@ -42,22 +42,22 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: nothing is drawn, only how files are saved and read",
+   "phone": "none: nothing is drawn, only how files are saved and read"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "measured 25 Dec with 14,000 songs, median of 9: saving 134 ms (was 139); reading 527 ms (was 220), once at the server's start; no page waits for it",
    "phone": null
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "Plex keeps dated copies of its database every three days and restoring is by hand; here the copy is as new as the last save and is taken by itself (KeptFileTests)",
    "phone": null
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "beyond reporting a shrunken index, its missing songs are filled in again from the copy, so nothing is worked out twice (KeptFileTests)",
    "phone": null
   },
   {

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4b2** [DONE: by a3, 64693c310, live in the Hub] (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose
 - [x] **4e5** [DONE: by a3, a6114e9f9, live in the Hub] (owner, 23 Dec ~12:58): So: Hub, Picks: the ten earlier Library versions go away, the Library is answered (a mix of K and O); answering one of two linked picks closes the other
 - [x] **4a0** [DONE: by a3, replaced by 4k1 (24 Dec)] (owner, 22 Dec ~21:09): So: Extra chats on the same accounts: account 1 stays on HS-1, account 3 on the NUC, two chats with helpers on the gaming PC and one on the streaming PC, all at the same time
 - [x] **4c3** [DONE: by a3, the night is over; beta 149.111] (owner, 23 Dec ~00:19): So: Tonight: account 1 works too, the owner is away, and only the home server, the main PC and the NUC are on

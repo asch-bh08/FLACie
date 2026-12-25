@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Release buttons that only open when the tests passed",
+   "web": "release.test.mjs: closed until every test passed on this very code, the yes is for one code; tools.test.mjs: a release one at a time (0a87d08c7)",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

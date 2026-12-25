@@ -353,8 +353,8 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
         async Task<(int Code, JsonNode? Body)> Get(string url)
         {
             try { return (200, await Send(HttpMethod.Get, url, a.Token, null, ct)); }
-            // (not there, or not for this account, is an answer; no answer is none)
-            catch (HttpRequestException e) when (!orThrow || e.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.BadRequest) { return ((int?)e.StatusCode ?? 0, null); }
+            // (not there, or not for this account, is an answer; anything else is none: a moment's fault read as "an old Jellyfin" ended all sharing, 2d1)
+            catch (HttpRequestException e) when (!orThrow || e.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden) { return ((int?)e.StatusCode ?? 0, null); }
         }
         var (pc, pl) = await Get($"{a.Server}/Playlists/{id}");
         if (pc != 200 || pl is not JsonObject) return null;

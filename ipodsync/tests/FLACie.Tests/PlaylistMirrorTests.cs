@@ -166,6 +166,17 @@ public class PlaylistMirrorTests
         Assert.Equal(["sam"], at.Lists.Single().Shares); Assert.False(dad.ListsBehind); Assert.True(await dad.SaveSharedAsync(dj, p.Id));
     }
 
+    /// <summary>A moment's fault of a playlist that is there already was read as "an old Jellyfin": nothing was shared or deleted any more until the next start.</summary>
+    [Fact]
+    public async Task A_moments_fault_does_not_end_sharing()
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad");
+        var p = dad.CreatePlaylist("There"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); await dad.SaveAsync(dj); await dad.CarryListsAsync(dj); Assert.Single(at.Lists);
+        at.Down = true; dad.SharePlaylist(p.Id, "sam", true); Assert.False(await dad.SaveSharedAsync(dj, p.Id)); Assert.True(dad.ListsBehind);
+        at.Down = false; Assert.True(await dad.SaveSharedAsync(dj, p.Id)); Assert.Equal(["sam"], at.Lists.Single().Shares);
+        dad.DeletePlaylist(p.Id); await dad.SaveAsync(dj); await dad.CarryListsAsync(dj); Assert.Empty(at.Lists);
+    }
+
     [Fact]
     public async Task Those_it_is_about_are_told_and_only_when_something_changed()
     {

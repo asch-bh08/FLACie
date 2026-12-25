@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "Your own copy's cover first, in Now Playing and the bar",
+   "web": null,
+   "phone": "LiveRadioTest: your own copy's cover first (LiveRadio.display), already in the phone app"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Album and year come from the chosen match when no copy knows them",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A song with no album at all is looked up",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

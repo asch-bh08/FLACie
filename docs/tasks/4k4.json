@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Phone walks start by themselves at GitHub for every landed phone change, only the screens it touched",
-   "web": null,
+   "web": "none: the web's tests already run at every push (web-smoke.yml)",
    "phone": null
   },
   {
    "name": "All of them once a night",
-   "web": null,
-   "phone": null
+   "web": "none: the web's full set runs at every push to the shared branch",
+   "phone": "Night walks 51722733810 built the app and walked by itself on a push to night/walks; the push comes from runner.mjs nightWalks once a night (runner.test.mjs)"
   },
   {
    "name": "Only red ones are reported, to a chat",
-   "web": null,
-   "phone": null
+   "web": "none: the web's tests already run at every push (web-smoke.yml)",
+   "phone": "Night walks 51722733810, 25 Dec: two red walks of ten were brought to the chat with the lines that failed; the green ones said nothing"
   },
   {
    "name": "A release is a frozen version that new work never holds up",
@@ -32,8 +32,8 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
-   "phone": null
+   "web": "none: the web's tests already run at every push (web-smoke.yml)",
+   "phone": "walks-for.test.mjs: a file nobody listed gets the smoke walk, a push of nothing gives none, a run that was cut off is made up for"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -42,8 +42,8 @@
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
-   "phone": null
+   "web": "none: nothing in the app changed",
+   "phone": "none: nothing in the app changed"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

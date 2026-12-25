@@ -160,7 +160,7 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 124. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 125. Install through SideStore (decision)  [3r0, 21 Dec ~20:51]
 
-## 11. Hub and the three accounts (18)
+## 11. Hub and the three accounts (17)
 
 126. Hub Review: say anything, with your own screenshots  [4b2, 22 Dec ~21:47]
 127. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
@@ -173,28 +173,27 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 134. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
 135. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
 136. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-137. Watchdog every ~30 min, 5-word replies  [3q1, 21 Dec ~20:41]
-138. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-139. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
-140. One public address, no port; strong login (Jellyfin + second step)  [3v7, 21 Dec ~21:26]
-141. Reach the squad app through the Funnel?  [3v6, 21 Dec ~21:25]
-142. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
-143. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
+137. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+138. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+139. One public address, no port; strong login (Jellyfin + second step)  [3v7, 21 Dec ~21:26]
+140. Reach the squad app through the Funnel?  [3v6, 21 Dec ~21:25]
+141. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
+142. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
 ## 12. Behind the scenes: checks, tools, private notes (10)
 
-144. Web deploy and phone beta at the same time; faster smoke  [3g2, 20 Dec ~14:55]
-145. Tests pick themselves from what changed (started)  [3e7, 20 Dec ~10:55]
-146. Security checklist: apply what fits (started)  [3a6, web]
-147. Close items only after real checks; find phone gaps  [3p4, 21 Dec ~19:15]
-148. Audit of the 18 Dec list against live web and beta  [3i7, 20 Dec ~19:18]
-149. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-150. Re-check every queue item ever against the real code (started)  [1y1, 17 Dec ~14:11]
-151. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-152. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
-153. Your words out of the public history (done here, GitHub still has to clear old copies)  [3y6, 22 Dec ~09:22]
+143. Web deploy and phone beta at the same time; faster smoke  [3g2, 20 Dec ~14:55]
+144. Tests pick themselves from what changed (started)  [3e7, 20 Dec ~10:55]
+145. Security checklist: apply what fits (started)  [3a6, web]
+146. Close items only after real checks; find phone gaps  [3p4, 21 Dec ~19:15]
+147. Audit of the 18 Dec list against live web and beta  [3i7, 20 Dec ~19:18]
+148. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+149. Re-check every queue item ever against the real code (started)  [1y1, 17 Dec ~14:11]
+150. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+151. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+152. Your words out of the public history (done here, GitHub still has to clear old copies)  [3y6, 22 Dec ~09:22]
 
 ## 13. Waits for you, or guides the work (2)
 
-154. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-155. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+153. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+154. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

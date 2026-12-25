@@ -1,0 +1,97 @@
+# The week: 25 December 2026 to 1 January 2027
+
+Every open ask is in a batch below (checked by script on 25 Dec: 112 lines, none left out). The full text of an ask is its line in QUEUE-OPEN.md; that line decides what done means, not the few words here. One release a day from 16:00: website, then beta. 1 January is the last release of the plan; 2 January is spare.
+
+## So that nothing is lost and nothing gets worse
+- A batch is finished when each part of each of its lines has been seen working on web and phone (or the line says why one side has none). What is not, stays open and is named under the batch.
+- At the end of a batch: one careful look at its pages as a listener would use them, at phone and PC size, beside the last release. Anything worse is repaired before it lands.
+- Lines that ask the same are closed together only when each of them is true by itself.
+- New asks go to the list and into the batch of their page; they do not start a job of their own.
+
+## 0. The release that waits
+26 Dec · a2 leads, a3 the phone half
+
+Asks: 4l2, 4l1, 4i2, 4l0, 4k6, 4j6, 4i7, 3t3
+
+Both branches together, the red tests by the rule for red tests, website out, then the beta. 4i2 and 4l1 stay open for batch 5 after it. Nothing else until both are out.
+
+Written at the end: 
+
+## 1. Home
+26 to 27 Dec · a2
+
+Asks: 4j5, 4j1, 4k8, 4i5, 4i0, 4a7, 4a1, 3z8, 3z7
+
+Dial, rows, greeting, cover fade, the DJ button gone.
+
+Written at the end: 
+
+## 2. What plays, playlists, sync
+26 to 27 Dec · a3
+
+Asks: 4j7, 4j9, 1r1, 1y5, 2d1, 1o0, 1o6, 3g4, 3j7, 1h7, 1d2, 4k3, 3k1, 3h2, 3s4
+
+Mostly built: prove, finish, close.
+
+Written at the end: 
+
+## 3. Now Playing and Lyrics
+27 to 28 Dec · a1
+
+Asks: 4k9, 4j8, 4j4, 4j3, 4d4, 3z5, 3l3, 3t1, 1n7, 1n8, 4d2, 3h3a
+
+The lyrics press that stops the sound first.
+
+Written at the end: 
+
+## 4. Radio
+28 Dec · a3
+
+Asks: 4k7, 4i4, 1d0, 1g2, 1g9, 1h4, 3s5
+
+Written at the end: 
+
+## 5. Speed, the phone first
+28 to 30 Dec · a1 and a3
+
+Asks: 4i2, 4l1, 1q4, 3y8, 3g0, 3g1, 3o4, 3f5
+
+Start, scrolling, first songs after sign-in, memory, Library; each measured before and after on the same machine. Nothing slower than the last release.
+
+Written at the end: 
+
+## 6. Every page once
+29 to 31 Dec · all, by page
+
+Asks: 3z0, 3v2, 3u9, 3u8, 3u2, 3t6, 3t0, 3s1, 3r7, 3r6, 3r5, 3r3, 3r1, 3h9, 3h0, 4d0, 4e2, 4d1, 3f3, 3f7, 3g6, 3g7, 3j4
+
+These ask the same thing from different sides: every page and menu clean, one colour rule, one motion, nothing cut off, every button and action works and is quick, web and phone the same. So one pass, page by page, with all of these lines open beside it: Home, Search, Library and lists, album/artist/playlist, Now Playing and queue, Lyrics, DJ, Radio, Devices, Downloads, Import, History and graphs, Settings, sharing and Jam, pop-ups and menus. A page counts when every one of these lines is true for it. New looks through a pick.
+
+Written at the end: 
+
+## 7. Car, sign-in page, audio test
+30 to 31 Dec · a2
+
+Asks: 3r9, 3r2, 3u0, 4e6
+
+3r2 and a new look of 3u0 need a pick: mockups by 27 Dec.
+
+Written at the end: 
+
+## 8. Hub, workflow and old decisions
+in between, two hours in all · the managing chat
+
+Asks: 4k4, 4k1, 4k0, 4i9, 4g9, 4f9, 3z3, 3y5, 3y4, 3x6, 3w2, 3v5, 3u1, 3s2, 3q6, 3q5, 3q4, 3q2, 3p8, 3p7, 3p5, 3p0, 3h5
+
+Not app work. Most are done or are decisions: check the real thing, close with proof or name what is missing.
+
+Written at the end: 
+
+## Later: iPhone and CarPlay
+after 1 January · nobody yet
+
+Asks: 3s0, 3q9, 3q8
+
+An app of its own, not in this week.
+
+Written at the end: 

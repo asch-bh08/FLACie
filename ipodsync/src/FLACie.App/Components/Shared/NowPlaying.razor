@@ -115,6 +115,7 @@
                     @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-heart" Size="24" /> }
                     else { <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button> }
                 </div>
+                <PlayerTuner />
                 <div class="ls-bar">
                     @if (LiveRadio.IsLive(t)) { <div class="ls-times np-live-time"><i class="np-live-dot" aria-hidden="true"></i>LIVE</div> }
                     else {

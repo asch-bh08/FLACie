@@ -2,27 +2,27 @@
  "parts": [
   {
    "name": "New playlists private, public or per person, in Jellyfin too, without a phone",
-   "web": null,
-   "phone": null
+   "web": "PlaylistMirrorTests: new ones private, public or per person, in Jellyfin without a phone",
+   "phone": "share-android at GitHub (run 51721512594): a new playlist starts private in Jellyfin, then public and shared by name"
   },
   {
    "name": "A playlist made in Jellyfin shows, keeps who may see it and follows Jellyfin",
-   "web": null,
-   "phone": null
+   "web": "One_made_in_Jellyfin_shows_here_stays_private_and_follows_Jellyfin; Deleted_in_Jellyfin_stays_deleted",
+   "phone": "PlaylistShareTest.one_made_in_Jellyfin_keeps_who_may_see_it (run 51721544369)"
   },
   {
    "name": "Somebody else's playlist is not listed as your own",
-   "web": null,
-   "phone": null
+   "web": "Somebody_elses_is_never_written_even_when_the_account_holds_it: only one's own are listed as one's own",
+   "phone": "share-android at GitHub (run 51721512594): Dad's stands under Shared with you, the own ones above it"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "as 2d1 part 8",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "as 2d1 part 9",
    "phone": null
   },
   {

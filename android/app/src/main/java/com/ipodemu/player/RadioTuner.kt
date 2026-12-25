@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -150,7 +151,9 @@ internal fun RadioTuner(stops: List<DialStop>, on: String?, modifier: Modifier =
                     .semantics(mergeDescendants = true) { contentDescription = "Play ${st.name}"; role = Role.Button; selected = st.id == on }
                     .padding(top = if (mini) 9.dp else 16.dp, start = 4.dp, end = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (mini) 2.dp else 6.dp)) {
                     DialFace(st, face, Modifier.graphicsLayer { val z = Dial.zoom(off(), wide.toPx()); scaleX = z; scaleY = z })
-                    KitTxt(st.name, KitStyle.SMALL, ipod = if (mini) 12.5f else 14f, modifier = Modifier.heightIn(min = if (mini) 0.dp else 36.dp).graphicsLayer { alpha = Dial.zoom(off(), wide.toPx()).let { z -> .55f + (z - .7f) * 1.5f } },
+                    KitTxt(st.name, KitStyle.SMALL, ipod = if (mini) 12.5f else 14f, modifier = Modifier.heightIn(min = if (mini) 0.dp else 36.dp).graphicsLayer { alpha = Dial.zoom(off(), wide.toPx()).let { z -> .55f + (z - .7f) * 1.5f } }
+                        // its own dark ground: the needle went between its letters
+                        .wrapContentHeight(Alignment.Top).clip(RoundedCornerShape(6.dp)).background(Color(0xFF0E1113)).padding(horizontal = 5.dp),
                         color = Color.White, weight = FontWeight.Bold, maxLines = if (mini) 1 else 2, align = TextAlign.Center)
                     Box(Modifier.width(2.dp).height(if (mini) 10.dp else 18.dp).background(Color(0x99FFFFFF)))
                 }
@@ -189,7 +192,7 @@ internal fun playDab(app: App, list: List<LiveRadio.Station>, st: LiveRadio.Stat
 
 /** The Radio page's top: three kinds, what the kind is, its dial, and what is on. [dab] null: the lists are still coming. */
 @Composable
-internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?, mixes: List<Triple<String, String, String>>, snap: PlayerSnap) {
+internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?, mixes: List<Triple<String, String, String>>, snap: PlayerSnap, onAgain: () -> Unit) {
     val app = LocalApp.current; val sc = LocalScheme.current
     var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<DialKind?>(null) }
     val dabId = dabOn(app.player.current); val ownOn = app.stations.view; val ctx = app.player.contextName
@@ -213,8 +216,11 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
         if (stops.isNullOrEmpty()) {
             Box(Modifier.fillMaxWidth().heightIn(min = 170.dp).clip(RoundedCornerShape(24.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(24.dp)).padding(20.dp), contentAlignment = Alignment.Center) {
                 if (stops == null) BusyLine("Finding stations", sc.onBgDim)
-                else KitTxt(if (kind == DialKind.OWN) "No live stations yet. They come from FLACie Web and start once at least 12 songs in your library go together." else "The station list didn't answer. Check the connection and try again.",
-                    KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 5, align = TextAlign.Center)
+                else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    KitTxt(if (kind == DialKind.OWN) "No live stations yet. They come from FLACie Web and start once at least 12 songs in your library go together." else "The station list didn't answer.",
+                        KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 5, align = TextAlign.Center)
+                    if (kind == DialKind.DAB) SmallButton("Try again", onAgain)
+                }
             }
             return@Column
         }

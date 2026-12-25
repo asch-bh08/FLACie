@@ -200,7 +200,8 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     // the station lists step up as the web's: Show more, Show even more, Show all N (owner, 14 Dec: "…")
     var popShown by remember(popular) { mutableStateOf(14) }
     var locShown by remember(local) { mutableStateOf(12) }
-    LaunchedEffect(country) {
+    var listsAgain by remember { mutableStateOf(0) }
+    LaunchedEffect(country, listsAgain) {
         popular = null
         val found = try { withContext(Dispatchers.IO) { if (web.available) web.radioLive(country, "", "").takeIf { it.isNotEmpty() } else null } } catch (_: Exception) { null }
         popular = found ?: try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, "", "") } } catch (_: Exception) { emptyList() }
@@ -263,7 +264,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 return@LazyColumn
             }
             // the tuner (4i4, 24 Dec): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it
-            item("tune") { RadioTune(dial, own, seeds, snap) }
+            item("tune") { RadioTune(dial, own, seeds, snap) { listsAgain++ } }
             // FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first
             if (!own.isNullOrEmpty()) {
                 item("own-h") { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -310,7 +311,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             head("pop-h", "Popular" + if (country.isNotEmpty()) " near you" else "", "DAB radio: the real stations, on air now.")
             val pop = popular
             if (pop == null) item("pop-busy") { BusyLine("Finding stations", sc.onBgDim) }
-            else if (pop.isEmpty()) item("pop-none") { KitTxt("The station list didn't answer. Try again in a minute.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
+            else if (pop.isEmpty()) item("pop-none") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { KitTxt("The station list didn't answer.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim); SmallButton("Try again", { listsAgain++ }) } }
             else {
                 cards("pop-", pop.take(popShown), pop)
                 com.ipodemu.library.ListSteps.label(popShown, pop.size)?.let { w -> item("pop-more") {

@@ -58,7 +58,7 @@ check('Now Playing opens', isNp(u));
 if (process.argv.includes('--fold')) { sh('wm size 1840x2208'); process.on('exit', () => { try { sh('wm size reset'); } catch { } }); await sleep(3000); }
 const tab = (name) => (dump() || []).find((x) => label(x) === name);
 // the test songs move on every few seconds: shoot as soon as the lines are there, then pause so Song info holds still
-const sung = (n) => n.some((x) => /city lights|heartbeat|almost home|night begin|good as this|never let it go/i.test(label(x)));
+const sung = (n) => n.some((x) => /city lights|heartbeat|almost home|night begin|good as this|never let it go|burning bright|in my head|neon sky|starts again/i.test(label(x)));
 for (let i = 0; i < 3; i++) { const l = tab('Lyrics'); if (l) tapNode(l); u = await waitUi(sung, 12000, 300); if (u) break; }
 shot(path.join(SHOTS, '1-lyrics.png'));
 check('lyrics show', !!u && sung(u), (u ?? []).map(label).filter(Boolean).slice(0, 8).join(' | '));

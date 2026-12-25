@@ -3,17 +3,17 @@
   {
    "name": "Play is the normal round button in the middle of the last square; heart and two covers stay",
    "web": "4e0-liked-cover.spec passes: the page button for Play stands in the middle of the last square, heart and two covers stay",
-   "phone": null
+   "phone": "walk liked-page 51692061055: Play stands in the last square, a tap plays and a second pauses; looked at: a round button, heart and two covers stay"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4e0-liked-cover.spec at 390, 320, 820, 1440 and 2560 wide",
-   "phone": null
+   "phone": "same walk at 412 dp, 320 dp with text 1.3, a 720 dp tablet and on its side: whole, 48 to 60 dp"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "before and after on the Hub, phone and wide window, looked at",
-   "phone": null
+   "phone": "looked at all four sizes 25 Dec; before and after on the Hub"
   }
  ]
 }

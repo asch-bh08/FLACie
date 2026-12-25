@@ -24,7 +24,7 @@ export const SCREENS = [
   [/\/(HomeSnapshot|ListeningWeek|FirstSongs)\.kt$/, 'first-songs home-short'],
   [/\/(ListenQueue|HistorySync|PlayCounts|PlaysReporter)\.kt$/, 'listen-again'],
   [/\/library\/(DayMixes|ForYouMixes|GenreFamily)\.kt$|\/player\/ShelfUi\.kt$/, 'dial home-short pl'],
-  [/\/library\/(Autoplay\w*|SongVersions)\.kt$/, 'smoke'],
+  [/\/library\/(Autoplay\w*|SongVersions|Track)\.kt$/, 'one-song smoke'],
   [/\/library\/(Cover\w*|ArtCache|NasCover|WebCovers|RemoteArtFiles)\.kt$/, 'home-cover list-scroll look'],
   [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'starts'],
   [/\/library\/(Favou?rite\w*|RatingStore|UserData)\.kt$/, 'page:liked-page smoke'],

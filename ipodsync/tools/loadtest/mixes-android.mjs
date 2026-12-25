@@ -28,8 +28,8 @@ async function homeMix() {
   }
   console.log('  ' + words(u)); return null;
 }
-/** The songs on the open mix's page, top to bottom. */
-const songsOf = async () => ((await waitUi((v) => v.some((x) => /^Song \d+$/.test(label(x))), 15000, 500)) || []).filter((x) => /^Song \d+$/.test(label(x)) && x.cy < 1850).sort((a, b) => a.cy - b.cy).map((x) => label(x));
+/** The songs on the open mix's page, top to bottom (all above the tab bar, which starts at 2137: cut off at 1850 only one of the three was read, 25 Dec). */
+const songsOf = async () => ((await waitUi((v) => v.some((x) => /^Song \d+$/.test(label(x))), 15000, 500)) || []).filter((x) => /^Song \d+$/.test(label(x)) && x.cy < 2100).sort((a, b) => a.cy - b.cy).map((x) => label(x));
 const sent = (from) => Array.from({ length: 30 }, (_, i) => `Song ${from + 1 + i}`);
 /** The page's songs are the first ones sent, in that order. */
 const same = (got, from) => got.length >= 3 && got.every((t, i) => t === sent(from)[i]);

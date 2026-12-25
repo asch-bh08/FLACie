@@ -67,9 +67,9 @@ object DownloadTags {
     fun within(nowMs: Long, atMs: Long?): Boolean = atMs != null && atMs > 0 && ageLabel(nowMs, atMs) != null
 
     /** A Cloud song's own added time (the file mover's copy, stamped when it was filed); null for every other source. */
-    fun cloudAdded(t: Track): Long? = if (t.source == TrackSource.CLOUD && t.mtime > 0) t.mtime else null
+    fun cloudAdded(t: Track): Long? = if (isCloud(t) && t.mtime > 0) t.mtime else null
     /** Whether this song is a Cloud (new download) track. */
-    fun isCloud(t: Track): Boolean = t.source == TrackSource.CLOUD
+    fun isCloud(t: Track): Boolean = t.source == TrackSource.CLOUD && !TapToEar.byName(t)   // (a song played by its name was never downloaded: it said "Recently downloaded", 4l0)
 
     /** The stage text of a running job: the request itself reads as "Starting...", the rest is the job's own message. */
     fun stageText(stage: DownloadStage, message: String): String =

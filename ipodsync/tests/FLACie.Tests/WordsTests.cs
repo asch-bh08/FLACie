@@ -205,12 +205,12 @@ public class WordsTests
     }
 
     // one catalog (4l0, 25 Dec): a page never sorts songs into the ones that are files here and the rest
-    static readonly Regex Split = new(@"\b([Nn]ot|isn't|aren't|are) in (your|my) library|\bof [^ ]+ in (your|my) library|[Oo]nly the .{1,12} in (your|my) library|the rest (are|is) streamed|[Oo]nly songs (I|you) have|songs you (don't )?have yet");
+    static readonly Regex Split = new(@"\b([Nn]ot|isn't|aren't|are) in (your|my|this) library|\bof [^ ]+ in (your|my) library|[Oo]nly the .{1,12} in (your|my) library|the rest (are|is) streamed|[Oo]nly songs (I|you) have|songs you (don't )?have yet");
 
     [Fact]
     public void No_page_says_which_songs_are_in_the_library_and_which_are_not()
     {
-        foreach (var w in new[] { "Not in your library", "8 are in your library; the rest are streamed", "2 of 9 in your library", "Play only the 8 in my library" }) Assert.Matches(Split, w);
+        foreach (var w in new[] { "Not in your library", "3 not in this library", "8 are in your library; the rest are streamed", "2 of 9 in your library", "Play only the 8 in my library" }) Assert.Matches(Split, w);
         foreach (var w in new[] { "New in your library", "From your library", "3 songs", "The rest are tried later" }) Assert.DoesNotMatch(Split, w);
         // (what the server fetches and what an import has done so far are about files: the administrator's settings and the import's own pages)
         string[] files = ["ServerSettings.razor", "Import.razor", "ImportDownloads.razor"];

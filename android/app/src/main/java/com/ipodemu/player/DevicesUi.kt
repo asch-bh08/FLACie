@@ -116,7 +116,7 @@ fun DevicesScreen() {
             val from = where.firstOrNull { d -> d.moments.any { it.id == m.id } }
             val at = try { c.carryOn(withContext(Dispatchers.IO) { web.whereOne(m.id) }, from?.deviceId, from?.moments?.maxByOrNull { it.at }?.id == m.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { ui.say("Couldn't carry on just now. Try again in a moment.", warn = true); return@launch }
             if (at != null) picked = null   // it plays here now: this phone stands on top
-            if (at != null) ui.say("Carrying on: ${m.title}, ${WhereYouWere.where(at, m.context)}") else ui.say("“${m.title}” isn't in this library, so it can't play here", warn = true)
+            if (at != null) ui.say("Carrying on: ${m.title}, ${WhereYouWere.where(at, m.context)}") else ui.say("“${m.title}” can't be found, so it can't play here", warn = true)
         }
     }
 

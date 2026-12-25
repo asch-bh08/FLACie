@@ -105,7 +105,8 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
     { const n = b && v.find((x) => x.text && b.desc.endsWith(' ' + x.text) && x.cy > b.cy && x.x2 < W / 2 + 20), top = Math.min(...w.map((x) => x.y1)); check('unfolded: the name stands over the buttons', !!n && !!l && l.cy > b.y2 && l.x2 <= n.x1 && n.y1 >= b.y2 && n.y2 <= top && Math.abs(n.cx - b.cx) < 6 * d, n ? `${n.text} at ${n.y1}-${n.y2}, cover to ${b.y2}, buttons from ${top}` : 'not there'); }
     // 4h5: the top right greets and says how the week went; the picked one's songs start under it
     const hi = v.find((x) => /Good (morning|afternoon|evening)/.test(label(x))); check('unfolded: the top right greets, over the picked one', !!hi && hi.cx > W / 2 && /this week/.test(label(hi)) && hi.h < 130 * d, hi ? `${label(hi)}, ${Math.round(hi.h / d)} dp high` : 'not there');
-    await level(W, d); }
+    // (nothing plays under it: a song that ends puts what plays back in the middle, and the picked playlist was gone from under the check, 25 Dec)
+    if (playing()) key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); await level(W, d); }
 }
 sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); sh(`am force-stop ${PKG}`);
 console.log(ok ? 'home-short: all passed' : 'home-short: FAILED'); process.exit(ok ? 0 : 1);

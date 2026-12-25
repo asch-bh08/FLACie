@@ -270,12 +270,12 @@ class JellyfinConnect(private val app: App) {
         // its place among the songs found: counted in the whole queue, a song missing before it made the next one play (22 Dec)
         val idx = Handover.place(ids, found.map { it.first }, s.itemId)
         // (no answer about the very song that plays: another one began in its place, and the music there was stopped, 24 Dec)
-        if (idx < 0 || lost && found[idx].first != s.itemId) { withContext(Dispatchers.Main) { app.ui.say(if (lost) "Couldn't reach your music server, so ${s.device} keeps playing" else "“${s.title}” isn't in this library, so it can't play here", warn = true) }; return }
+        if (idx < 0 || lost && found[idx].first != s.itemId) { withContext(Dispatchers.Main) { app.ui.say(if (lost) "Couldn't reach your music server, so ${s.device} keeps playing" else "“${s.title}” can't be found, so it can't play here", warn = true) }; return }
         val tracks = found.map { it.second }
         // where the other device is now, not at its last report (3k1: "10s behind")
         val at = Handover.startAt(s.positionMs, s.paused, s.at, System.currentTimeMillis(), s.durationMs)
         withContext(Dispatchers.Main) { app.player.playFrom(tracks, idx, if (found[idx].first == s.itemId) at else 0L, paused = false) }
-        if (found[idx].first != s.itemId) withContext(Dispatchers.Main) { app.ui.say("“${s.title}” isn't in this library, so another song of that queue plays") }
+        if (found[idx].first != s.itemId) withContext(Dispatchers.Main) { app.ui.say("“${s.title}” can't be found, so another song of that queue plays") }
         tell(s, "Stop")
         delay(800); loadSessions()
     }

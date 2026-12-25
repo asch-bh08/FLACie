@@ -42,7 +42,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ipodemu.library.shortWord
 import com.ipodemu.library.hiRes
 import com.ipodemu.library.AudioFacts
 import com.ipodemu.library.FlacieWebClient
@@ -258,7 +257,7 @@ private fun ChipRow(label: String?, content: @Composable () -> Unit) = Column(Mo
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
-/** The charts the server reads (Top Songs, Pop, Hip-Hop…): play the ones you have, download the ones you don't. */
+/** The charts the server reads (Top Songs, Pop, Hip-Hop…): every song plays, the rest of the chart after it (4l0). */
 @Composable
 private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
@@ -290,16 +289,20 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
         list.isEmpty() -> EmptyState("The chart couldn't be loaded right now", action = "Try again", onAction = { again++ })
         else -> {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                itemsIndexed(list, key = { i, _ -> i }) { _, s ->
+                itemsIndexed(list, key = { i, _ -> i }) { at, s ->
                     val mine = owned[matchKey(s.title, s.artist)]
-                    val status = app.library.downloads[app.library.songKey(s.artist, s.title)]
                     val tagKey = matchKey(s.title, s.artist)
                     val minePath = mine?.let { com.ipodemu.library.DownloadTags.cloudAdded(it) }
                     val mineCloud = mine?.let { com.ipodemu.library.DownloadTags.isCloud(it) } == true
                     val tagged = isTagged(tagKey, minePath, mineCloud)
-                    IpodRow({ if (mine != null) { app.player.play(listOf(mine), 0, null) } else app.library.downloadAndStream(s.artist, s.title, "", 0, null) { app.player.play(listOf(it), 0, null) } }, height = if (tagged) 74.dp else 58.dp,
+                    // one catalog (4l0): every song of a chart plays at a tap, file here or not, and the rest of the chart comes after it
+                    IpodRow({
+                        val other = otherSongs(app)
+                        val after = list.drop(at).mapNotNull { x -> owned[matchKey(x.title, x.artist)] ?: other?.invoke(com.ipodemu.library.RadioStations.Song(x.title, x.artist, 0)) }
+                        if (mine == null && other == null) app.ui.say("“${s.title}” needs a connection to play") else app.player.play(after, 0, context = charts.firstOrNull { it.first == current }?.second)
+                    }, height = if (tagged) 74.dp else 58.dp,
                         leading = { Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { KitTxt("${s.rank}", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, weight = FontWeight.Bold) } },
-                        trailing = { KitTxt(if (mine != null) "Play" else status?.let { it.shortWord() } ?: "Get", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
+                        trailing = { KitTxt("Play", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
                         Column {
                             KitTxt(s.title, KitStyle.BODY, ipod = 16f, weight = FontWeight.Medium); KitTxt(s.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
                             if (tagged) DownloadTagLine(tagKey, minePath, cloud = mineCloud)

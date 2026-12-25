@@ -26,6 +26,9 @@ test('Charts: the one picked last is shown, though the one before it answers lat
     await page.getByRole('tab', { name: 'Rock' }).click();
     const songs = page.locator('.chart-list b');
     await expect(songs).toHaveText(['Rock Song']);
+    // one catalog (4l0, 25 Dec): a chart's song that is no file here plays at a press like any other
+    await page.getByRole('button', { name: 'Play Rock Song' }).click();
+    await expect(page.locator('.player .bar-text b')).toHaveText('Rock Song', { timeout: 20_000 });
     await expect.poll(() => popSent, { timeout: 10_000 }).toBe(true);
     await page.waitForTimeout(700);
     await expect(songs).toHaveText(['Rock Song']);

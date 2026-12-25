@@ -489,14 +489,10 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                     MonoLabel("COMING UP", size = 11f, color = sc.onBgDim, modifier = Modifier.padding(top = 8.dp))
                 }
             }
-            // the same rows as search (owner, 13 Dec: "…"): a song you have is the library's row (cover with its format mark, heart, +, ⋯),
-            // one you don't is search's catalog row with its catalog cover, played by streaming
+            // the app's own song row for every song (cover, heart, length, menu), file here or not: a radio mix is one catalog (4l0)
             items(coming.take(comingShown), key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
-                val mine = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) }
-                if (mine != null) TrackRow(mine, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
-                else WebRow(s.title, "Song · ${s.artist}", null, null, null, onPlay = { playFrom(s) }, onDownload = { playFrom(s) },
-                    artKey = remember(s) { com.ipodemu.library.CoverLookup.key(s.artist, "", s.title) },
-                    onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, "", s.durationMs) })
+                val song = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) ?: com.ipodemu.library.TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs) }
+                TrackRow(song, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
             }
             com.ipodemu.library.ListSteps.label(comingShown, coming.size)?.let { w -> item("coming-more") {
                 Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { SmallButton(w, { picked = com.ipodemu.library.ListSteps.next(comingShown, coming.size).first }) }

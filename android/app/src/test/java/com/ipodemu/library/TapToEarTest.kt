@@ -2,6 +2,8 @@ package com.ipodemu.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +31,13 @@ class TapToEarTest {
         val t = TapToEar.track("https://web.example/", "Sia", "Chandelier", "1000 Forms of Fear", 216_000)
         assertEquals("https://web.example/api/stream?artist=Sia&title=Chandelier&dur=216", t.path)
         assertEquals(TrackSource.CLOUD, t.source)
+    }
+
+    /** 25 Dec, 4l0: a song played by its name was never downloaded, so its row may not say so. */
+    @Test fun aSongPlayedByItsNameIsNoDownload() {
+        val t = TapToEar.track("https://w", "Sia", "Chandelier", "", 216_000)
+        assertTrue(TapToEar.byName(t)); assertFalse(DownloadTags.isCloud(t)); assertNull(DownloadTags.cloudAdded(t))
+        val filed = t.copy(path = "https://jf/Audio/1/universal"); assertTrue(DownloadTags.isCloud(filed)); assertNotNull(DownloadTags.cloudAdded(filed))
     }
 
     @Test fun badgeNamesTheRealStream() {

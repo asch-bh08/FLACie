@@ -2382,10 +2382,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     val total = tracks.sumOf { it.durationMs }
     // the web's facts line: the year (an album's), how many songs, how long, and the file formats in it ("2020 · 8 songs · 16 min · FLAC / MP3")
     val info = if (d.kind == DetailKind.ARTIST) DetailFacts.artist(tracks.map { it.albumKey }.distinct().size, tracks.size, total)
-        else DetailFacts.line(if (d.kind == DetailKind.ALBUM) tracks.firstOrNull()?.year ?: 0 else 0, tracks.size, total,
+        else DetailFacts.line(if (d.kind == DetailKind.ALBUM) tracks.firstOrNull()?.year ?: 0 else 0, tracks.size + if (d.kind == DetailKind.USER) userSongs.second.size else 0, total,
             if (d.kind == DetailKind.ALBUM) tracks.map { it.filePath.ifEmpty { it.path } } else emptyList())
-        // a playlist with songs this library hasn't got says how many, as the web's facts line does
-        .let { if (d.kind == DetailKind.USER && userSongs.second.isNotEmpty()) "$it (${userSongs.second.size} not in this library)" else it }
         .let { if (userId != null) madeByLine(app, ud.playlists.firstOrNull { p -> p.id == userId }, it) else it }
     // a hand-made playlist's key for the DJ's per-playlist switch: its Jellyfin id when it is mirrored there (the web and Windows know it by that), else the app's own
     val djKey = userId?.let { id -> ud.playlists.firstOrNull { it.id == id }?.let { it.jfId ?: it.id } }
@@ -2578,8 +2576,7 @@ private fun DetailFullPage(
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
-        else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }) +
-            (if (notHere > 0) " ($notHere not in this library)" else "")
+        else FullPage.statsLine(tracks.size + notHere, tracks.sumOf { it.durationMs })   // every song of the list counts, file here or not (4l0)
     }
     // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
     val artistName = remember(tracks, kind) { if (kind == DetailKind.ALBUM) tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }

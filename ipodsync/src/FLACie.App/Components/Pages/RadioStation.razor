@@ -31,7 +31,7 @@
                     @if (savedIds.TryGetValue(st.Id, out var sid)) { <a class="k-btn" href="/playlist/@sid" role="status"><Icon Name="check" Size="20" /><span>Saved</span></a> }
                     else { <button class="k-btn" @onclick="Save"><Icon Name="plus" Size="20" /><span>Save as playlist</span></button> }
                     @* 4k6: the same mix without what would be streamed; left out when that is every song, as Play does it then *@
-                    @if (have > 0 && have < st.Songs.Count) { <button class="k-btn" title="@($"Plays only the {have} of these {st.Songs.Count} songs that are in your library. Nothing is streamed.")" @onclick="() => Play(true)"><Icon Name="library" Size="20" /><span>Play only the @have in my library</span></button> }
+                    @if (have > 0 && have < st.Songs.Count) { <button class="k-btn" title="@($"Plays only the {have} of these {st.Songs.Count} songs that are in your library. Nothing is streamed.")" @onclick="() => Play(true)"><Icon Name="songs" Size="20" /><span>Play only the @have in my library</span></button> }
                     @* 2e5: the files of the songs you have, as one zip, as on every other page of songs *@
                     @if (have > 0) { <button class="k-btn" data-testid="station-save-files" title="Save the files of the songs you have to this computer, as one zip" @onclick="SaveFiles"><Icon Name="download" Size="20" /><span>Save files</span></button> }
                 </div>
@@ -47,7 +47,7 @@
             </nav>
         }
         <section aria-label="Coming up">
-            <h2 class="k-label radio-up">Coming up</h2>
+            <h2 class="k-h2 radio-up">Coming up</h2>
             @* (owner, 13 Dec: "…": the same song rows as everywhere, heart, +, format label and ⋯; no "…" pill) *@
             @* three first, then Show more, as every list inside a page (1f5); a press on a row still plays on through the whole mix *@
             @{ var all = RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), false); var rows = Math.Min(all.Count, shown ?? ListSteps.First(all.Count)); }

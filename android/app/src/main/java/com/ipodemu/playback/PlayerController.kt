@@ -162,7 +162,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
-                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }) { signalMeter.failed(); handler.post { refreshSignal() } }),
+                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }, { netWatch.online }) { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
         .setLoadControl(StreamSupport.loadControl())
         .setAudioAttributes(
@@ -1107,7 +1107,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { handler.removeCallbacks(persistSoon); handler.postDelayed(persistSoon, 1_500L) }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if ((mediaItem?.localConfiguration?.tag as? Track)?.path != swappedPath && swapGain != 1f) { swapGain = 1f; swappedPath = null; applyOutputVolume() }
-                if (stalledAt >= 0) silentFromNow()   // another song asked for: its own ten seconds
                 // a metadata-only swap (refreshArtwork) also reports a transition; that's not a new play
                 (mediaItem?.localConfiguration?.tag as? Track)?.let { if (!quietTransition && (it !== lastStarted || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)) { beginPlay(it); onTrackStarted?.invoke(it) }; lastStarted = it }
                 refreshArtwork()
@@ -1213,7 +1212,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // stopped: the song pauses and carries on, it never jumps ahead or moves to the next song. Only a server that says the song is not there
                 // (or many minutes of nothing) gives up, and says so. A pause pressed meanwhile is kept (prepare only; Play stays as the person left it).
                 val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
-                if (ServerAway.says(error, code)) serverAwayAt = android.os.SystemClock.elapsedRealtime()
+                if (ServerAway.says(error, code, netWatch.online)) serverAwayAt = android.os.SystemClock.elapsedRealtime()
                 val wait = NetPatience.playerRetryDelayMs(retries, NetPatience.hopeless(code))
                 Diag.add("error", "\"${current?.title}\" ${error.errorCodeName}${if (code > 0) " http $code" else ""} try $retries${if (wait == null) ", gave up" else ""} ${current?.path?.substringBefore("/Audio/")}")
                 if (wait == null) {
@@ -1807,6 +1806,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (order != null) { setShuffleOrderQuiet(order); adaptUpcoming(); schedulePrefetch() }
         exo.prepare()
         exo.play()
+        if (stalledAt >= 0) silentFromNow()   // another song asked for by a person: its own ten seconds (not one the app went on to by itself)
         djAsk()
         // started from a playlist or album: the DJ says so over the first song, "Shuffling Pop" or "Playing Pop" (once per queue start; a shuffle toggled later says nothing)
         // a song played from Search or Home: with First song on the DJ introduces it (owner, 6 Nov: "…")
@@ -2490,7 +2490,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val loading = android.os.SystemClock.elapsedRealtime() - since
         if (loading < 2_500) startSaid = false
         val local = nextLocalIndex()
-        when (StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid)) {
+        when (ServerAway.act(StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid), since, serverAwayAt)) {
             StartWatch.Act.LOCAL -> {
                 val lt = exo.getMediaItemAt(local).localConfiguration?.tag as? Track
                 Diag.add("skip", "\"${t.title}\" couldn't load in ${loading / 1000}s (${if (online()) "weak signal" else "no signal"}): playing \"${lt?.title}\" from the phone, then it")

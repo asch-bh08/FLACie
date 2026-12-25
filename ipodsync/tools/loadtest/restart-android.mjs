@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sleep, setAdb, dump, find, label, tapNode, tapAt, key, shot, mediaSession, openSongs, drag } from './adbui.mjs';
+import { requireEmulator, sleep, setAdb, dump, find, label, tapNode, tapAt, key, shot, mediaSession, openSongs, drag, sh } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -22,7 +22,9 @@ await up(); await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__r
 
 const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
-const done = () => { const f = results.filter((r) => !r).length; console.log(`restart: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
+const done = () => { const f = results.filter((r) => !r).length;
+  if (f) console.log('the player said:\n' + (sh('logcat -d -v time -s FLACieDiag', { quiet: true }) ?? '').split('\n').slice(-30).map((l) => '  ' + l.slice(0, 220)).join('\n'));
+  console.log(`restart: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 const until = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) if (ok()) return true; return ok(); };
 const plays = () => mediaSession().state === 3;
 /** Taps a song far down the list, which is not on the phone yet. Read with the music paused or silent: the screen has to stand still. */

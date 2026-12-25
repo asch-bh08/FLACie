@@ -60,6 +60,10 @@ class WeakSignalTest {
         for (c in 502..504) assertTrue("$c", ServerAway.says(null, c))
         assertFalse("no signal", ServerAway.says(java.net.SocketTimeoutException("timeout"), 0))
         assertFalse("no network", ServerAway.says(java.net.ConnectException("failed to connect: ENETUNREACH (Network is unreachable)"), 0))
+        val bare = java.io.IOException(java.net.ConnectException("Failed to connect to /10.0.2.2:8297"))   // all Android's own http says
+        assertTrue(ServerAway.says(bare, 0)); assertFalse("no network at all", ServerAway.says(bare, 0, online = false))
+        for (a in StartWatch.Act.entries) assertEquals(if (a == StartWatch.Act.FRESH || a == StartWatch.Act.SKIP) StartWatch.Act.WAIT else a, ServerAway.act(a, 1_000, 1_500))
+        assertEquals("away before this song, there again", StartWatch.Act.FRESH, ServerAway.act(StartWatch.Act.FRESH, 1_000, 900))
         assertFalse(ServerAway.says(java.net.UnknownHostException("x"), 0)); assertFalse(ServerAway.says(null, 500))
     }
 

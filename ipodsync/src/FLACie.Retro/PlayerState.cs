@@ -363,7 +363,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             var contextId = r.TryGetProperty("x", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.String ? x.GetString() : null;
             await StartAsync(tracks, Math.Clamp(r.GetProperty("i").GetInt32(), 0, tracks.Count - 1), (long)(at * 1000), paused, Context, contextId, keepOrder: true);
             // it played when the server went away: why it is quiet now, in the phone's words (ServerAway.SAYS)
-            if (cut && paused) Problem?.Invoke("FLACie was away for a moment. Press play to go on.");
+            if (cut && paused && !Playing) Problem?.Invoke(AwaySays);
         }
         catch (Exception) { }
     }
@@ -733,7 +733,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The browser ran out of live sound: written to the server's log, so a drop can be told from a station that stopped (owner, 17 Dec, 1z8).</summary>
     [JSInvokable] public void OnLiveDry(double at) => RetroHost.LiveDry?.Invoke(Current?.Title ?? "", at, LiveBehind);
     [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
-    [JSInvokable] public void OnState(bool playing) { Playing = playing; if (playing) SleepRanOut(); PlayTick(); Changed?.Invoke(); }
+    [JSInvokable] public void OnState(bool playing) { Playing = playing; if (playing) { SleepRanOut(); ProblemOver?.Invoke(AwaySays); } PlayTick(); Changed?.Invoke(); }
+    /// <summary>Said after a restart that stopped the music (4j6). Gone as soon as it plays: "press play" is not left standing once it was pressed.</summary>
+    public const string AwaySays = "FLACie was away for a moment. Press play to go on.";
+    public event Action<string>? ProblemOver;
     [JSInvokable] public async Task OnEnded()
     {
         if (SleepEndsHere()) { ClearPlace(); await SleepFireAsync(); return; }

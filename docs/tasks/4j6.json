@@ -12,7 +12,7 @@
   },
   {
    "name": "A paused song or station is never started by a retry or a new connection",
-   "web": null,
+   "web": "1h-recover.spec: a paused song whose line breaks is not started by the tries to get it back; 1z-radio-drops.spec: the same for a station; 25 of 25 here, 25 Dec",
    "phone": null
   },
   {
@@ -32,7 +32,7 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "slow line and an error: 1h-recover (line cut 3 s, element in error), 1z-radio-drops; server gone 7 s and back; empty queue or long names: nothing new is drawn",
    "phone": null
   },
   {
@@ -42,7 +42,7 @@
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "none: nothing runs on opening or scrolling, only when the server was away",
    "phone": "none: nothing runs on opening or scrolling; one timer of ten seconds, only while a song that should play is silent"
   },
   {
@@ -57,7 +57,7 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
+   "web": "a helper's own walk (phone and PC, three restarts in a row, media key, lyrics open, radio): the notice stayed after Play was pressed; fixed, in 1h-recover.spec",
    "phone": null
   }
  ]

@@ -118,6 +118,27 @@ test('a long chat is closed between items, a short one kept', async () => {
   await a.tick(); assert.match(sent[0], /^Carry on/); a.st.context = 120000; await a.tick(); assert.match(sent[1], /^FULL PROMPT/); assert.equal(a.st.sessionId, null);
   Object.assign(a.st, { sessionId: 's2', context: 120000, item: '3u7' }); await a.tick(); assert.match(sent[2], /^Carry on/); assert.equal(a.st.sessionId, 's2');
 });
+const perTask = (st, o = {}) => { const { cfg } = setup(); Object.assign(cfg.accounts[0], { chatPerTask: true }); const a = mk(cfg, { continueAfter: 0 }), sent = [], live = []; a.kill = async () => { a.child = null; }; a.firstPrompt = () => 'FULL PROMPT'; a.prompt = t => sent.push(t); a.send = t => live.push(t); Object.assign(a.st, { state: 'idle', wanted: true, sessionId: 's', ...st }); a.idleAt = Date.now() - 1000; Object.assign(a, o); return { a, sent, live, cfg }; };
+test('chatPerTask: a finished task closes its chat, a short or unfinished one goes on', async () => {
+  let x = perTask({ context: 90000, item: null, chatItem: '3u7' }); await x.a.tick(); assert.match(x.sent[0], /^FULL PROMPT/); assert.equal(x.a.st.sessionId, null);
+  x = perTask({ context: 40000, item: null, chatItem: '3u7' }); await x.a.tick(); assert.match(x.sent[0], /^Carry on/); assert.equal(x.a.st.sessionId, 's');
+  x = perTask({ context: 120000, item: '3u7', chatItem: '3u7' }); await x.a.tick(); assert.match(x.sent[0], /^Carry on/);
+});
+test('chatPerTask: a long unfinished task gives its note first, and the new chat gets it', async () => {
+  const { a, sent } = perTask({ context: 160000, item: '3u7', chatItem: '3u7' }); await a.tick(); assert.match(sent[0], /Before anything else, write everything .*notes\/3u7\.md/); assert.equal(a.st.sessionId, 's', 'not closed without it');
+  fs.writeFileSync(a.noteFile(), 'Decided: blue. '.repeat(30)); await a.tick(); assert.equal(a.st.sessionId, null); assert.match(sent[1], /you hold item 3u7/); assert.ok(a.st.note);
+  delete a.prompt; delete a.send; a.short = 0; a.prompt(sent[1]); await until(() => a.st.state === 'idle'); const got = a.chatAll().find(c => c.who === 'you').text; assert.match(got, /note your last chat left/); assert.match(got, /Decided: blue/); assert.equal(a.st.note, undefined); assert.equal(a.st.chatItem, '3u7'); await Account.prototype.kill.call(a);
+});
+test('chatPerTask: no note after asking once does not hang it', async () => { const { a, sent } = perTask({ context: 160000, item: '3u7', chatItem: '3u7' }); await a.tick(); await a.tick(); assert.match(sent[1], /^FULL PROMPT/); assert.equal(a.st.note, undefined); });
+test('chatPerTask: waits for its helpers, 45 minutes at most', async () => {
+  const { a, sent } = perTask({ context: 90000, item: null, chatItem: '3u7' }, { child: {} }); readEvent(a.st, { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_type: 'local_agent' }, { task_type: 'local_bash' }] }); assert.deepEqual(a.st.background, { agents: 1, other: 1 });
+  await a.tick(); assert.equal(sent.length, 0); assert.equal(a.st.sessionId, 's'); a.idleAt = Date.now() - 46 * 60000; await a.tick(); assert.match(sent[0], /^FULL PROMPT/);
+});
+test('chatPerTask: told in the middle of a turn, once, when it gets long or another task is claimed', () => {
+  let x = perTask({ context: 151000, item: '3u7', chatItem: '3u7' }, { busy: true, child: {} }); x.a.chatCheck(); x.a.chatCheck(); assert.equal(x.live.length, 1); assert.match(x.live[0], /This chat is long/); x.a.st.context = 212000; x.a.chatCheck(); assert.equal(x.live.length, 2);
+  x = perTask({ context: 80000, item: '4a1', chatItem: '3u7' }, { busy: true, child: {} }); x.a.chatCheck(); assert.match(x.live[0], /You claimed 4a1: a new task gets a new chat.*4a1\.md/);
+  x = perTask({ context: 80000, item: '3u7', chatItem: '3u7' }, { busy: true, child: {} }); x.a.chatCheck(); assert.equal(x.live.length, 0); delete x.a.a.chatPerTask; x.a.st.context = 300000; x.a.chatCheck(); assert.equal(x.live.length, 0, 'only where it is switched on');
+});
 test('keepFree: the account stops as at a limit with that much of the 5 hours left, and only then', async () => {
   const { cfg } = setup(); cfg.accounts[0].keepFree = 20; const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), now = Date.parse('2026-12-22T00:00:00Z'); a.now = () => now; a.child = {};
   a.st.usage = { fiveHour: 79, weekly: 99, resetsAt: '2026-12-22T02:00:00Z' }; assert.equal(a.kept(), false); a.st.usage.fiveHour = 80; assert.equal(a.kept(), true);

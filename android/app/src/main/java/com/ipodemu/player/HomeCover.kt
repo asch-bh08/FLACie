@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 /** The sums behind [HomeCover]. Pure, unit-tested. */
@@ -76,6 +78,9 @@ internal object HomeCoverSpot {
     }
 }
 
+/** How long the big cover has to stand still before the picture behind it takes its height from it. */
+private const val SETTLE_MS = 300L
+
 /**
  * The cover itself behind the top of Home, fading out into the page's own colour (22 Dec, 3z7), as the web's .home-cover: sharp, edge to edge, up under the
  * status bar, scrolling away with the page. Moving it is one layer's shift: nothing is laid out or composed again while a finger scrolls.
@@ -90,7 +95,11 @@ internal fun HomeCover(artKey: String?, list: LazyListState) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.let { seen -> val hero = seen.firstOrNull { it.key == "hero" }; val dial = seen.firstOrNull { it.key == "infinity" }; if (hero != null && dial != null) dial.offset - hero.offset else null } }
             .collect { if (it != null) { gap = it; HomeCoverSpot.gap = it } }
     }
-    val foot = gap?.let { g -> HomeCoverSpot.foot.intValue.takeIf { it > 0 }?.let { (g + it) / dens.density } }
+    // the cover's foot once it stands: while the page rises in it is read a little off, again and again, and every time the whole picture was laid out and its
+    // layer made anew (25 Dec, 4g9: Home's own work on opening was 147 ms with the picture and 78 without)
+    var stands by remember { mutableIntStateOf(HomeCoverSpot.foot.intValue) }
+    LaunchedEffect(Unit) { snapshotFlow { HomeCoverSpot.foot.intValue }.collectLatest { if (stands > 0) delay(SETTLE_MS); stands = it } }
+    val foot = gap?.let { g -> stands.takeIf { it > 0 }?.let { (g + it) / dens.density } }
     val height = with(dens) { bar.toDp() } + HomeCoverPlan.height(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat(), foot).dp
     val page = Palette.bg
     val shade = remember(page) { Brush.verticalGradient(0f to page.copy(alpha = .62f), .26f to page.copy(alpha = .36f), 1f to page.copy(alpha = .5f)) }

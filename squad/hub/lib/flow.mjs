@@ -13,7 +13,7 @@ export const ownerOf = (branch) => /^(?:[\w-]+\/)(a\d{1,2})(?=$|[/-])/.exec(bran
 const keyOf = (r) => `${r.name}|${r.branch.replace(/\/[0-9a-f]{7,40}$/, '')}`;
 
 export class Flow {
-  constructor({ squad, dataDir, now = Date.now }) {
+  constructor({ squad, dataDir, now = Date.now, round = [15, 21] }) { this.round = round;
     Object.assign(this, { squad, now }); this.file = new JsonFile(dataDir, 'flow.json', () => ({ acc: {}, runs: [], red: {} })); this.d = this.file.data;
     this.d.acc = dict(this.d.acc); this.d.red = dict(this.d.red); this.list = [];
   }
@@ -66,7 +66,7 @@ export class Flow {
       if (spell < IDLE) return;
       if (now - (m.idleAsked ?? 0) > 15 * MIN && !s.pending(a, 'takeover', 'start', 'stop', 'prompt', 'nudge')) {
         const next = this.#next(3); m.idleAsked = now; a.nudged = a.lastActivity ?? 'never'; this.#changed();
-        s.send(a.host, a.id, 'nudge', { text: `You have done nothing for ${mins(spell)}. ${a.item ? `You still hold ${a.item}: finish it, or release it and say why. ` : ''}Waiting for the owner or for a test is no reason to stop: take the next free item. ${next.length ? `First on the list and free: ${next.map((i) => `${i.id} (${line(i.name, 90)})`).join('; ')}. ` : ''}If nothing at all can be done, say exactly why in one line.` });
+        s.send(a.host, a.id, 'nudge', { text: `You have done nothing for ${mins(spell)}. ${a.item ? `You still hold ${a.item}: finish it, or release it and say why. ` : ''}Waiting for the owner or for a test is no reason to stop: take your next batch in docs/PLAN-WEEK.md. ${next.length ? `No batch free there? Free on the list: ${next.map((i) => `${i.id} (${line(i.name, 90)})`).join('; ')}. ` : ''}If nothing at all can be done, say exactly why in one line.` });
         s.say('watchdog', `did nothing for ${mins(spell)}, so it was given the next task.`, a.id);
       }
       if (spell > 2 * IDLE) add({ ...base, id: `idle-${a.id}`, since: m.since, text: 'Free, but not taking a new task.', did: 'It was told what to take next.' });
@@ -93,8 +93,10 @@ export class Flow {
       // The shared branch is red: one chat gets it, the one with most of its 5 hours left, and it stays with that one.
       if (!r.who || !up(s.d.accounts[r.who])) { r.who = (up(own) ? own : s.list.filter((a) => up(a) && s.online(a) && ['working', 'idle'].includes(a.state)).sort((x, y) => (x.usage?.fiveHour ?? 0) - (y.usage?.fiveHour ?? 0))[0])?.id ?? null; r.told = null; }
       const again = this.d.runs.find((x) => keyOf(x) === k && x.at > r.at && !['success', 'cancelled', ...BAD].includes(x.state));
-      if (r.who && !again && (!r.told || (!r.again && now - r.told > RED))) (mine[r.who] ??= []).push(r);
-      add({ id: `red-${r.id}`, who: r.who, item: null, since: r.since, tests: r.failed, shared: /^ui\//.test(r.branch), text: `${r.name}: ${r.failed.length ? `${r.failed.length}${r.failed.length === 12 ? ' or more' : ''} failed` : 'failed'}${/^ui\//.test(r.branch) ? ', in the shared code' : ''}.`, did: again ? 'Being tested again now.' : r.told ? 'Its chat is told to find the cause.' : null });
+      // One test round a day (25 Dec): what fails waits for it, so nobody is pulled out of their work for each red run. Only sound, sign-in, saved data or privacy broken in the shared code goes out at once.
+      const h = new Date(now).getUTCHours(), due = !this.round || (h >= this.round[0] && h < this.round[1]) || (/^ui\//.test(r.branch) && r.failed.some((x) => /playback|player|sign-?in|login|offline|sync|security|NoReal/i.test(x)));
+      if (due && r.who && !again && (!r.told || (!r.again && now - r.told > RED))) (mine[r.who] ??= []).push(r);
+      add({ id: `red-${r.id}`, who: r.who, item: null, since: r.since, tests: r.failed, shared: /^ui\//.test(r.branch), text: `${r.name}: ${r.failed.length ? `${r.failed.length}${r.failed.length === 12 ? ' or more' : ''} failed` : 'failed'}${/^ui\//.test(r.branch) ? ', in the shared code' : ''}.`, did: again ? 'Being tested again now.' : !due && !r.told ? 'Waits for the test round of the day, from 15:00.' : r.told ? 'Its chat is told to find the cause.' : null });
     }
     for (const [id, l] of Object.entries(mine)) {
       const a = s.d.accounts[id]; if (!s.online(a) || !['working', 'idle'].includes(a.state) || s.pending(a, 'prompt')) continue; // told when it is back

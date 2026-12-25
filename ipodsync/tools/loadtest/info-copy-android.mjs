@@ -129,7 +129,7 @@ check('opened Song info (Quiet Copy)', await openInfo());
   check('Quiet Copy: Genre present (Ambient)', s.has('GENRE') && s.has('Ambient'));
   check('Quiet Copy: Track present (4)', s.has('TRACK') && s.has('4'));
   await fitsEverywhere({ name: 'song-info', there: /^Quiet Album$/, check, shots: SHOTS, at: [0.36, 0.22],   // (the panel scrolls, not the page under it)
-    before: async () => { const u = dump() ?? []; if (!u.some((x) => /^Back to the cover$/.test(label(x)))) { const i = u.find((x) => label(x) === 'Song info'); if (i) { tapNode(i); await sleep(1500); } } } });   // (25 Dec)
+    before: async () => { const u = dump() ?? []; if (!u.some((x) => /^(Back to the cover|TITLE|ALBUM)$/.test(label(x)))) { const i = u.find((x) => label(x) === 'Song info'); if (i) { tapNode(i); await sleep(1500); } } } });   // (25 Dec: unfolded, the panel beside the cover has no Back; a press on Song info then shut it)
 }
 await back();
 

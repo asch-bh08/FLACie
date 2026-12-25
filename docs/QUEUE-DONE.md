@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **1y1** [DONE: by a3, NOT finished: joined into 4k0, which stays open and carries what is left] [20 Dec re-check: PART open items re-checked 20 Dec; ticked items not re-checked against code] [Recheck under way: 1u4, phone 1t9 and 1u0 confirmed fixed; rest to do] (owner, 17 Dec ~14:11): So: Go through EVERY queue item, ticked ones too, each part of what was asked against the real code on web AND phone (not the notes), reopen what is missing or half done, then build it all.
 - [x] **3p4** [DONE: by a3, NOT finished: joined into 4k0, which stays open and carries what is left] (owner, 21 Dec ~19:15): So: Mark done items as done only after really checking each (live web, released beta, code); and on the phone, actively look for gaps (things web has that phone lacks, or broken bits).
 - [x] **4h1** [DONE: by a3, dbf874f02, live in the Hub] (owner, 24 Dec ~01:09): So: Tools for making the app, in the Hub: start a build, a test, a size check, a picture of any page at any size, compare before and after, start a beta or web deploy; only actions that are safe, with progress shown
 - [x] **3y6** [DONE: by a3, done 22 Dec, ee8673dd9; guarded by pre-push] (owner, 22 Dec ~09:22): So: Take the owner's old messages and prompts out of the public repo's whole history; repo stays public

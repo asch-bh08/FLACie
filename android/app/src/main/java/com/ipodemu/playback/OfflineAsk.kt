@@ -58,7 +58,7 @@ object OfflineAsk {
     private val moreOfThem = Regex("^(?:some )?(?:more|something else|another|another one|another song|something) (?:from|by|of) (?:them|him|her|theirs|his|hers|this artist|that artist|the same artist)$|^(?:their|his|her) (?:(?:other|best|top) )?(?:songs|stuff|music|tracks|tunes|hits)$")
     private val moodAsk = Regex("^(?:(?:something|some|anything|a bit of|songs|music) )*(?:for (?:the |a )?|to )?(.+?)(?: (?:music|songs|tunes|vibes|stuff))?$")
     // (25 Dec, 4i7) the server's rules for politeness after a name, noise or a change of mind before an ask, other words for "play", and the buttons
-    private val manners = Regex("(?: (?:please|thanks|thank you|mate|bruv|if you can|or whatever))+$")
+    private val manners = Regex("(?<!^play|^put on)(?: (?:please|thanks|thank you|mate|bruv|if you can|or whatever))+$")
     private val noise = Regex("^(?:(?:eh|yo|oh|yeah|so|like|no|nah|nope|actually|wait|sorry) )+(?=(?:play|put on|i meant|i said|skip|next|stop|pause|bang|whack|chuck|stick|gimme)\\b)")
     private val slangPlay = Regex("^(?:(?:bang|whack|chuck|sling) on|i meant|i said|gimme|hit me with|lets have|let's have|i fancy) (?!(?:this|that|it)\\b)(?=\\S)")
     private val slangOn = Regex("^(?:stick|bang|whack|chuck|sling) (?!(?:this|that|it)\\b)(.+) on$")

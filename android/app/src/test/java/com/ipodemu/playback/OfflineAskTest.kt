@@ -198,6 +198,12 @@ class OfflineAskTest {
         }
     }
 
+    @Test fun aSongNamedLikePolitenessKeepsItsName() {
+        val thanks = t("Thank You", "Dido")
+        val a = OfflineAsk.answer("play thank you", OfflineAsk.Why.NO_SERVER, Lib(all + thanks, emptySet()))
+        assertEquals("Thank You", firstTitle(a))
+    }
+
     @Test fun twoButtonsInOneBreathAreBothDone() {
         val a = OfflineAsk.answer("turn it up and skip", OfflineAsk.Why.NO_SERVER, lib())
         assertEquals(listOf(DjAskDo.VOLUMEUP, DjAskDo.NEXT), a.allSteps.map { it.doThis })

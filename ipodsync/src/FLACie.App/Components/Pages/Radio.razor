@@ -6,11 +6,10 @@
    and real live stations from radio-browser.info, near you first (the device's own country setting), with filters *@
 <PageTitle>Radio · FLACie</PageTitle>
 <Frame Title="Radio" />
-<div class="radio-page @kind">
+<div class="radio-page @kind" style="@($"--th0:{Hue(Under()?.Name ?? KindName)}")">
     @* Radio reworked (queue 1c9, night of 13-14 Dec): one box finds a live station or makes a mix; then what you'd play most, in order:
        your stations, local radio, popular near you, mixes for you, and everything else under Browse all. Every earlier control is kept. *@
     <header class="radio-head">
-        <h1 class="k-title">Radio</h1>
         <form class="radio-make" role="search" @onsubmit="Make" @onsubmit:preventDefault>
             <Icon Name="search" Size="18" />
             <input class="radio-find" type="search" @bind="find" @bind:event="oninput" @bind:after="FindLater" aria-label="Find a station or make a mix"
@@ -44,7 +43,7 @@
     {
         @* the tuner (4i4, 24 Dec, mockup J): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it *@
         var stops = Stops(); var on = OnId(); var (air, title, line) = NowLine(on);
-        <section class="radio-tune" aria-label="Tuner">
+        <section class="radio-tune" aria-label="Tuner" data-at-once>
             <div class="radio-kinds" role="tablist" aria-label="Kind of radio">
                 @foreach (var (k, n) in Kinds)
                 {
@@ -56,11 +55,11 @@
             else if (stops.Count == 0) { <div class="tuner-empty" role="status"><p>@(kind == "own" ? "No live stations yet. They start once at least 12 songs in your library go together." : "The station list didn't answer.")</p>@if (kind == "dab") { <button type="button" class="btn" @onclick="ListsAgain">Try again</button> }</div> }
             else
             {
-                <RadioTuner @key="kind" @ref="tuner" Stops="stops" On="@on" Label="@KindName" OnTuned="Tune" />
+                <RadioTuner @key="kind" @ref="tuner" Stops="stops" On="@on" Start="@Under()?.Id" Label="@KindName" OnTuned="Tune" />
                 <div class="tuner-now" role="status">
                     <div>
-                        @if (on is null) { <b>@(busy is { } b ? "Tuning in to " + b : "Turn the dial to start a station")</b> }
-                        else { <span class="tuner-air">@if (kind != "mix" && Player.Playing) { <i class="np-live-dot" aria-hidden="true"></i> }@air</span><b>@title</b> @if (line.Length > 0) { <small>@line</small> } }
+                        @if (on is null) { <b>@Lead(busy ?? Under()?.Name ?? "")<i>@Last(busy ?? Under()?.Name ?? "")</i></b> <small>@(busy is null ? "Press Play, or turn the dial" : "Tuning in…")</small> }
+                        else { <span class="tuner-air">@if (kind != "mix" && Player.Playing) { <i class="np-live-dot" aria-hidden="true"></i> }@air</span><b>@Lead(title)<i>@Last(title)</i></b> @if (line.Length > 0) { <small>@line</small> } }
                     </div>
                     @if (kind == "dab" && on is { } sid && Known(sid) is { } st0)
                     {
@@ -196,8 +195,8 @@
     /// <summary>The stations on the dial: yours, the ones you play most, local ones, then the popular ones; null while the list is still coming.</summary>
     List<RadioTuner.Stop>? Stops() => kind switch
     {
-        "own" => own?.Take(50).Select(d => new RadioTuner.Stop(d.Id, d.Name, "own")).ToList() ?? (Session is null || Session.FirstLoad ? null : []),
-        "mix" => Seeds().Select(x => new RadioTuner.Stop(x.Query, x.Name, "mix")).ToList(),
+        "own" => own is { } o ? LiveRadio.Seated(o.Take(50).Select(d => new RadioTuner.Stop(d.Id, d.Name, "own")).ToList()) : (Session is null || Session.FirstLoad ? null : []),
+        "mix" => LiveRadio.Seated(Seeds().Select(x => new RadioTuner.Stop(x.Query, x.Name, "mix")).ToList()),
         _ => Dial() is { Count: > 0 } l ? l.Select(x => new RadioTuner.Stop(x.Id, x.Name, "dab", x.Favicon)).ToList() : popular is null ? null : [],
     };
     List<LiveRadio.Station> Dial()
@@ -206,10 +205,15 @@
         // one found further down the page plays: it is on the dial too
         if (DabOn() is { } id && l.All(x => x.Id != id) && Known(id) is { } st) l.Add(st);
         // a station keeps its place once shown: lists that come in later, or a Save, never move the dial under a finger
-        foreach (var x in l) places.TryAdd(x.Id, places.Count);
+        foreach (var x in l) places.TryAdd(x.Id, LiveRadio.Seat(places.Count));
         return l.OrderBy(x => places[x.Id]).ToList();
     }
-    readonly Dictionary<string, int> places = [];
+    readonly Dictionary<string, int> places = [];   // (0 is where the needle starts, less is to its left: LiveRadio.Seat)
+    /// <summary>The station the needle is on: what plays, else the one the dial starts on.</summary>
+    RadioTuner.Stop? Under() => Stops() is { Count: > 0 } l ? l.FirstOrDefault(x => x.Id == OnId()) ?? (kind == "dab" ? l.FirstOrDefault(x => places.GetValueOrDefault(x.Id, 1) == 0) : l[Math.Min(LiveRadio.Left, (l.Count - 1) / 2)]) ?? l[0] : null;
+    // a name in the display letters, its last word leaning, as on Now Playing
+    static string Lead(string s) { var at = s.TrimEnd().LastIndexOf(' '); return at < 0 ? "" : s[..(at + 1)]; }
+    static string Last(string s) { var at = s.TrimEnd().LastIndexOf(' '); return at < 0 ? s : s[(at + 1)..]; }
     LiveRadio.Station? Known(string id) => saved.Concat(frequent).Concat(local ?? []).Concat(popular ?? []).Concat(live ?? []).FirstOrDefault(x => x.Id == id) ?? AppHost.Radio?.Known(id);
     string? DabOn() => Player.Current is { } t && LiveRadio.IsLive(t) ? Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]) : null;
     string? MixOn() => Player.Current is not null && Player.Context is { Length: > 0 } c ? Seeds().FirstOrDefault(x => x.Name == c)?.Query : null;
@@ -248,7 +252,7 @@
     {
         if (OnId() is not null) { await Player.Toggle(); return; }
         string? at = null; try { if (tuner is not null) at = await tuner.AtAsync(); } catch (Exception) { }
-        if ((at ?? Stops()?.FirstOrDefault()?.Id) is { } id) await Tune(id);
+        if ((at ?? Under()?.Id) is { } id) await Tune(id);
     }
 
     string country = "", tag = "", find = "";
@@ -281,6 +285,14 @@
         else Nav.NavigateTo("/radio/station/" + Uri.EscapeDataString(q));
     }
 
+    // the dial is in the page from its first drawing: what this account had here last (it waited for the connection, the browser's time zone and the list)
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync(); if (Session is null || AppHost.Radio is not { } r) return;
+        try { saved = r.SavedFor(Session); frequent = r.FrequentFor(Session, 10); if (r.LastLook(Session) is { } l) { country = lookedIn = l.Country; live = popular = l.Popular; } } catch (Exception) { }
+    }
+    string? lookedIn;
+
     protected override async Task OnAfterRenderAsync(bool first)
     {
         await FindOwnAsync();
@@ -296,6 +308,7 @@
         if (country.Length > 0 && Countries.All(c => c.Code != country)) Countries.Insert(0, (country, country));
         try { region = await Js.InvokeAsync<string?>("localStorage.getItem", "flacie.radioRegion") ?? ""; } catch (Exception) { }
         if (LiveRadio.Region(country, region) is null) region = "";
+        if (country == lookedIn && find.Length == 0) { await Task.WhenAll(LoadPopular(true), LoadLocal()); return; }   // (the lists are up already; asked again behind them)
         await Task.WhenAll(Load(), LoadPopular(), LoadLocal());
     }
 
@@ -353,10 +366,12 @@
     }
     // the country's most listened stations, kept apart from Browse all so a genre picked there doesn't change them
     IReadOnlyList<LiveRadio.Station>? popular;
-    async Task LoadPopular()
+    async Task LoadPopular(bool behind = false)
     {
-        popular = null; StateHasChanged();
-        try { popular = AppHost.Radio is { } r ? await r.Live(country, "", "", CancellationToken.None) : []; } catch (Exception) { popular = []; }
+        if (!behind) { popular = null; StateHasChanged(); }
+        IReadOnlyList<LiveRadio.Station> got; try { got = AppHost.Radio is { } r ? await r.Live(country, "", "", CancellationToken.None) : []; } catch (Exception) { got = []; }
+        if (behind && got.Count == 0) return;
+        popular = got; if (Session is not null) AppHost.Radio?.Looked(Session, country, got);
         StateHasChanged();
     }
     Task ListsAgain() => Task.WhenAll(LoadPopular(), LoadLocal());

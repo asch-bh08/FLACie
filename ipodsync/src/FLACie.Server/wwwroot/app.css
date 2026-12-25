@@ -868,6 +868,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
 .content > * { animation: page-in var(--m-page) var(--m-ease) backwards; }
+main.content > .radio-page:has([data-at-once]) { animation: none; }   /* drawn at once: it is whole in the first answer (4i4, 25 Dec) */
 .np { animation: np-up var(--m-page) var(--m-ease) backwards; }
 .np.closing { animation: np-down .26s cubic-bezier(.5, 0, .9, .4) forwards; pointer-events: none; }
 /* opened from something on the page (Home's Playing now, a card): it grows out of that box instead of sliding up (motion.js npGrowFrom) */

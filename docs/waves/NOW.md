@@ -4,4 +4,4 @@
 FREEZE a2 since 25 Dec 05:14: the morning release: beta 149.113 and the website. No app code on the shared branch until OPEN; commit to your own branch.
 a2 | 2d1 | 2d1+1y5 sharing to Jellyfin from the web; 2e5+1g2 station page and song-on-air cover (web); 1o0+1f5 TrackList.razor, long lists; 3b6 InfoPanel.kt; 4i4 radio strip, tuner | since 25 Dec 03:16
 a3 | 4j7 | what plays next: SongVersions, Autoplay*.kt, AutoplaySpread.kt, NowPlaying.razor AfterThis | since 25 Dec 05:22
-a1 | 1d0 | 1d0+1g9: a walk only (radio-places-android.mjs), no app code | since 25 Dec 05:25
+a1 | 1d2 | 1d2+1d0+1g9+1o6: pasted links (LinkSongs.cs, CatalogRedirect.cs), SharedLink.razor, radio-places walk | since 25 Dec 05:32

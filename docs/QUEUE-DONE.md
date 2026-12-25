@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4e3** [DONE: by a3, replaced by 4k1 (24 Dec)] (owner, 23 Dec ~12:50): So: The accounts work on the gaming PC and the streaming PC too, from now
 - [x] **3s3** [DONE: by a3, in force: docs/PROMPT-flacie-1.5.md] (owner, 21 Dec ~21:00): So: Order for 1.5 (decision): first finish the current work; then the full feature sweep (3r1, front and back end) as the speed/reliability baseline; then the UI work (mockups), mobile first, web kept good.
 - [x] **4c4** [DONE: by a3, the night is over; docs/picks, beta 149.111] (owner, 23 Dec ~00:28): So: Tonight: work without stopping, break nothing, forget nothing, no poor design; mockups and before and after pictures ready for the morning; the account whose week resets next uses all of its week and every 5-hour limit
 - [x] **3x3** [DONE: by a3, in force: squad.mjs with its tests] (owner, 21 Dec ~22:09): So: When an account hits its limit another can pick up its work at once, no waiting; works with any number of accounts (1, 2, 3, add more later, or one at a time)

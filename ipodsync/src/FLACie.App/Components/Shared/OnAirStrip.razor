@@ -17,7 +17,7 @@
                 }
             </span>
             <span class="onair-text">
-                <span class="onair-air">@if (playing) { <i class="np-live-dot" aria-hidden="true"></i> }@(s is null ? "RADIO" : s.Kind == "own" ? "LIVE" : playing ? "ON AIR" : "DAB RADIO")</span>
+                <span class="onair-air">@if (playing) { <i class="np-live-dot" aria-hidden="true"></i> }@(s is null ? "RADIO" : s.Kind == "own" ? (playing ? "LIVE" : "LIVE STATION") : playing ? "ON AIR" : "DAB RADIO")</span>
                 <b>@(s?.Name ?? "Pick a station")</b>
                 <small>@(s is null ? "DAB radio, live stations and mixes" : Line(s, on))</small>
             </span>

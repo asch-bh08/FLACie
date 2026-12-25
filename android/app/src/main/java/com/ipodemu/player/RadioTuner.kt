@@ -158,10 +158,10 @@ internal fun RadioTuner(stops: List<DialStop>, on: String?, modifier: Modifier =
                     .semantics(mergeDescendants = true) { contentDescription = "Play ${st.name}"; role = Role.Button; selected = st.id == on }
                     .padding(top = if (mini) 9.dp else 16.dp, start = 4.dp, end = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (mini) 2.dp else 6.dp)) {
                     DialFace(st, face, Modifier.graphicsLayer { val z = Dial.zoom(off(), wide.toPx()); scaleX = z; scaleY = z })
-                    KitTxt(st.name, KitStyle.SMALL, ipod = if (mini) 12.5f else 14f, modifier = Modifier.heightIn(min = if (mini) 0.dp else 36.dp).graphicsLayer { alpha = Dial.zoom(off(), wide.toPx()).let { z -> .55f + (z - .7f) * 1.5f } }
+                    KitTxt(st.name, KitStyle.SMALL, ipod = if (mini) 11.5f else 14f, modifier = Modifier.heightIn(min = if (mini) 30.dp else 36.dp).graphicsLayer { alpha = Dial.zoom(off(), wide.toPx()).let { z -> .55f + (z - .7f) * 1.5f } }
                         // its own dark ground: the needle went between its letters
                         .wrapContentHeight(Alignment.Top).clip(RoundedCornerShape(6.dp)).background(Color(0xFF0E1113)).padding(horizontal = 5.dp),
-                        color = Color.White, weight = FontWeight.Bold, maxLines = if (mini) 1 else 2, align = TextAlign.Center)
+                        color = Color.White, weight = FontWeight.Bold, maxLines = 2, align = TextAlign.Center)
                     Box(Modifier.width(2.dp).height(if (mini) 10.dp else 18.dp).background(Color(0x99FFFFFF)))
                 }
             }
@@ -238,7 +238,7 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
             Column(Modifier.weight(1f)) {
                 if (shown == null) KitTxt("Turn the dial to start a station", KitStyle.BODY, ipod = 17f, weight = FontWeight.Bold, maxLines = 2)
                 else {
-                    AirWord(when (kind) { DialKind.DAB -> "ON AIR"; DialKind.OWN -> "LIVE"; DialKind.MIX -> "MIX" }, dot = kind != DialKind.MIX)
+                    AirWord(when { kind == DialKind.MIX -> "MIX"; !playing -> "STOPPED"; kind == DialKind.DAB -> "ON AIR"; else -> "LIVE" }, dot = playing && kind != DialKind.MIX)
                     KitTxt(shown.name, KitStyle.BODY, ipod = 17f, weight = FontWeight.Bold, maxLines = 2)
                     val line = when (kind) {
                         DialKind.DAB -> listOf(airLine(app), dab?.firstOrNull { it.id == on }?.quality.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -248,8 +248,10 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
                     if (line.isNotEmpty()) KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                 }
             }
-            if (kind == DialKind.DAB) dab?.firstOrNull { it.id == on }?.let { StationStar(it, sc.onBgDim) }
-            RadioPlay(playing, shown?.name ?: "the station under the needle", pause = kind == DialKind.MIX) { if (shown != null) app.player.toggle() else (at.underNeedle()?.let(stops::getOrNull) ?: stops.first()).let { tune(it.id) } }
+            Row(Modifier.djMakesWay(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // (the DJ button lay on Stop, 25 Dec)
+                if (kind == DialKind.DAB) dab?.firstOrNull { it.id == on }?.let { StationStar(it, sc.onBgDim) }
+                RadioPlay(playing, shown?.name ?: "the station under the needle", pause = kind == DialKind.MIX) { if (shown != null) app.player.toggle() else (at.underNeedle()?.let(stops::getOrNull) ?: stops.first()).let { tune(it.id) } }
+            }
         }
     }
 }
@@ -296,7 +298,7 @@ internal fun OnAirStrip(nav: PlayerNav, snap: PlayerSnap, modifier: Modifier = M
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (st != null) DialFace(st, 46.dp) else Box(Modifier.size(46.dp).clip(CircleShape).background(KitTokens.glassFill), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), sc.onBg) }
             Column(Modifier.weight(1f)) {
-                AirWord(if (st == null) "RADIO" else if (st.kind == DialKind.OWN) "LIVE" else if (playing) "ON AIR" else "DAB RADIO", dot = playing, size = 11f)
+                AirWord(if (st == null) "RADIO" else if (st.kind == DialKind.OWN) (if (playing) "LIVE" else "LIVE STATION") else if (playing) "ON AIR" else "DAB RADIO", dot = playing, size = 11f)
                 KitTxt(st?.name ?: "Pick a station", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold)
                 KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
             }

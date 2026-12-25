@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3y6** [DONE: by a3, done 22 Dec, ee8673dd9; guarded by pre-push] (owner, 22 Dec ~09:22): So: Take the owner's old messages and prompts out of the public repo's whole history; repo stays public
 - [x] **3v7** [DONE: by a3, squad/hub/lib/auth.mjs with its tests; address: 3w2] (owner, 21 Dec ~21:26): So: One public address with no port number (plain https://..., not :8443); find why it's on two addresses/ports and settle on one. Protect the squad app with a strong login, maybe signing in with the Jellyfin account.
 - [x] **3v6** [DONE: by a3, decided and built: squad/hub/lib/auth.mjs] (owner, 21 Dec ~21:25): So: Owner points out FLACie already uses a Tailscale Funnel (public HTTPS); implies the squad app / Jarvis could be reached the same way without Tailscale on the phone. Needs a security decision: Funnel = open internet.
 - [x] **4h9** [DONE: by a3, 0a87d08c7, live in the Hub] (owner, 24 Dec ~11:24): So: The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4b6** [DONE: by a3, in force: ACCOUNT-RULES.md, NEVER A WORSE BETA] (owner, 22 Dec ~22:42): So: Betas: never a broken one or one worse than the last; a broken piece is fixed properly or queued first to be fixed
 - [x] **4b5** [DONE: by a3, in force: ACCOUNT-RULES.md, task.mjs --small with its test] (owner, 22 Dec ~22:32): So: Workflow: small asks take a fast lane, big jobs start now and run side by side, tests never hold up the next piece, smaller releases more often
 - [x] **4b4** [DONE: by a3, in force: ACCOUNT-RULES.md and release.mjs with its test] (owner, 22 Dec ~22:04): So: Before a release: every failing test is looked into, then fixed or marked as a feature that needs a review
 - [x] **4b3** [DONE: by a3, in force: squad/hub/lib/flow.mjs, flow.test.mjs] (owner, 22 Dec ~22:04): So: Workflow: nothing stalls, fails or drags without the Hub saying so and acting on it; progress of each job is clear

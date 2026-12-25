@@ -418,6 +418,7 @@ internal fun startRadio(app: com.ipodemu.App, from: String, name: String, playAs
 }
 
 /** One themed station, the web's /radio/station/{search} (canvas page 3): cover, Play, Save as playlist, Only songs I have, Coming up. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current

@@ -35,17 +35,12 @@ else { <h1 class="sr-only">Search results</h1> }
 }
 else
 {
-    @* any music link pasted into search (owner, 11 Dec): a song link is one normal row that plays on a tap; a playlist or album link lists its
-       songs, with Play and Import. Nothing else is searched for a link. *@
-    @if (linkMode && linkWords is null)
+    @* any music link pasted into search (owner, 11 Dec): a playlist or album link lists its songs, with Play and Import. Under it, or under a link's song, stand
+       the results of a search for its name (4l2); the address itself is never searched. *@
+    @if (linkMode && linkSong is null)
     {
         <section class="sr-link" aria-label="Music link" data-testid="@(linkAsk is not null ? "song-link" : profileLists.Count > 0 ? "profile-link" : "list-link")">
-            @if (linkSong is { } ls)
-            {
-                @* laid out like a search (queue item 3): the song as the Top result, with its cover; nothing else is searched *@
-                <section aria-label="Top result" class="sr-section sr-top"><div class="sr-top-main"><h2 class="section k-section">Top <i>result</i></h2>@CatalogCard(ls)</div></section>
-            }
-            else if (linkList is { } pl)
+            @if (linkList is { } pl)
             {
                 <div class="sr-link-head">
                     <span><b>@pl.Name</b><small>@pl.Tracks.Count @(pl.Tracks.Count == 1 ? "song" : "songs")</small></span>
@@ -57,6 +52,12 @@ else
                 {
                     if (run.Mine is { } mine) { <TrackList Tracks="@mine" PlayContext="Search" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /> }
                     else { <ul class="tracks">@foreach (var t in run.Rows) { @SongRow(t) }</ul> }
+                }
+                @* with results under it, its first songs and the rest a step at a time (4l2) *@
+                if (linkShown < linkRows.Count)
+                {
+                    var step = ListSteps.Next(linkShown, linkRows.Count);
+                    <button type="button" class="k-btn-sm sr-more" @onclick="() => linkShown = step.Count">@(step.Count == linkRows.Count && pl.Tracks.Count > linkRows.Count ? "Show even more" : step.Label)</button>
                 }
             }
             else if (profileLists.Count > 0)
@@ -74,10 +75,11 @@ else
             else { <p class="hint" role="status">FLACie couldn't read that link. Try the song's name instead.</p> }
         </section>
     }
-    else
+    if (!linkMode || linkWords is not null)
     {
     @* the searches to finish what is typed, in one row under the box (owner, 12 Dec: "…", Spotify's); a tap searches it *@
-    @if (linkWords is null && Completions() is { Count: > 0 } done)
+    @* (a linked song without an artist would get its row late, over the song: none then) *@
+    @if (linkSong is not { Artist.Length: 0 } && Completions() is { Count: > 0 } done)
     {
         <nav class="sr-complete" aria-label="Search suggestions" data-testid="search-suggestions">
             @foreach (var c in done) { <a class="sr-complete-chip" href="@("/search?q=" + Uri.EscapeDataString(c))"><Icon Name="search" Size="14" /><span>@c</span></a> }
@@ -87,8 +89,8 @@ else
     @* F26.3: Playlists is one of the kind chips (one choice) and shows only playlists; genre and decade come from the Filters panel above.
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
-    @if (Remixes.AskedFor(SQ) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
-    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" FromLink="@(linkWords is not null)" Downloadable="@(webSongs.Count + webAlbums.Count)"
+    @if (Leading && kind is "" or "songs" or "downloadable") { <RemixSection Query="@SQ" /> }
+    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Link="@(linkSong is { } ls ? new(Typed, Lib.Find(ls.Title, ls.Artist)) : null)" Downloadable="@(webSongs.Count + webAlbums.Count)"
                    CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogArtists="@(webSongs.Select(s => s.Artist).ToList())" CatalogSongs="webSongs" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" UnderTop="StationsRow" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     }
@@ -99,7 +101,7 @@ else
     @* one list (owner, 10 Dec: "…"): after
        the library's songs, the catalog's songs and then SoundCloud's carry on the same list with no heading of their own, each song once, and it goes on
        as it is scrolled. The catalog's albums sit above them as a row of cards. *@
-    @if (q.Trim().Length >= 2 && kind is "" or "songs" or "albums" or "downloadable")
+    @if ((!linkMode || linkWords is not null) && SQ.Trim().Length >= 2 && kind is "" or "songs" or "albums" or "downloadable")
     {
         @* a song the library has is its own row above: never a second time here (it leaves the moment it arrives) *@
         var (rows, copies) = SearchLayout.FoldCopies(ShownWebSongs().Where(x => Lib.Find(x.Title, x.Artist) is null), s => s.Title, askedSong);
@@ -118,7 +120,7 @@ else
                 <button type="button" class="link-btn sr-copies" aria-expanded="@(copiesOpen ? "true" : "false")" @onclick="() => copiesOpen = !copiesOpen">Other versions (@copies.Count)</button>
                 @if (copiesOpen) { <ul class="tracks sr-copies-list">@foreach (var s in copies) { @SongRow(s) }</ul> }
             }
-            @if (!Remixes.AskedFor(q) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" Bare="true" Skip="@ShownKeys()" /> }
+            @if (!Leading && kind is "" or "songs" or "downloadable") { <RemixSection Query="@SQ" Bare="true" Skip="@ShownKeys()" /> }
         </section>
     }
 }
@@ -170,7 +172,17 @@ else
     /// <summary>A song link, once read (owner, 13 Dec: "…"): the page is a normal search for
     /// that song by its name and artist, never for the link's text, with the linked song first.</summary>
     string? linkWords;
+    /// <summary>What is searched, never the address: a link's song as "title artist", its album or playlist by its name.</summary>
     string SQ => linkWords ?? q;
+    /// <summary>A song link's title alone: searched as well, after "title artist" (4l2).</summary>
+    string? linkTitle;
+    /// <summary>What a person would have typed for it: the lists, the stations and the suggestions go by it.</summary>
+    string Typed => linkTitle ?? SQ;
+    /// <summary>The remixes stand on top when a version was typed; never over a link's song.</summary>
+    bool Leading => linkSong is null && Remixes.AskedFor(SQ);
+    int linkShown;
+    /// <summary>The catalog has answered this search.</summary>
+    bool songsIn;
     bool linkMode, linkBusy; LinkSongs.Ask? linkAsk; CatalogSong? linkSong; ImportedPlaylist? linkList; List<CatalogSong> linkRows = [];
 
     /// <summary>A pasted link (owner, 11 Dec): read once; the song or the list shows when it answers.</summary>
@@ -202,18 +214,22 @@ else
                 if (f is not null)
                 {
                     linkSong = new CatalogSong(f.Artist, f.Title, "", f.ArtUrl, f.DurationMs, 0, 0);
-                    linkWords = LinkSongs.SearchFor(f);
-                    // the linked song shows at once, as the Top result; the search for it fills in round it
-                    linkBusy = false; webBusy = true; webSongs = LinkFirst([]);
+                    linkWords = LinkSongs.SearchFor(f); linkTitle = LinkSongs.TitleOf(f);
+                    // the linked song shows at once, as the Top result; what its name finds fills in under it
+                    linkBusy = false;
+                    StartSearch(pending!);
                     await InvokeAsync(StateHasChanged);
-                    await SearchWeb(linkWords, ct);
                 }
             }
             // only a recognised playlist or album address is ever read: any other address is answered "couldn't read", never fetched
-            else if (PlaylistLinks.Recognise(url) is not null && await reader.ListAsync(Session, url, ct) is { } list && !ct.IsCancellationRequested)
+            else if (PlaylistLinks.Recognise(url) is { } what && await reader.ListAsync(Session, url, ct) is { } list && !ct.IsCancellationRequested)
             {
                 linkList = list;
                 linkRows = list.Tracks.Take(200).Select(t => new CatalogSong(t.Artist, t.Title, t.Album, null, 0, 0, 0)).ToList();
+                // its name is searched too, under it (4l2)
+                var words = LinkSongs.ListSearch(list.Name, what.Kind == "album");
+                linkShown = words.Length > 0 ? ListSteps.First(linkRows.Count) : linkRows.Count;
+                if (words.Length > 0) { linkWords = words; linkBusy = false; StartSearch(pending!); }
             }
         }
         catch (Exception) { /* said as "couldn't read" */ }
@@ -378,8 +394,8 @@ else
     {
         var mine = slice.Mine;
         var outside = SearchLayout.FoldCopies(ShownWebSongs().Where(x => Lib.Find(x.Title, x.Artist) is null), x => x.Title, askedSong).Shown;
-        var merged = MixedResults.Merge<object>(q, mine, outside, o => o is Track t ? (t.Title, t.Artist, t.Album) : o is CatalogSong c ? (c.Title, c.Artist, c.Album) : ("", "", ""), pinned, o => o is Track t ? t.DurationMs : o is CatalogSong c ? c.DurationMs : 0);
-        if (webSongs.Count == 0 && pinned.Count == 0) pinned = merged.Take(3).Select(r => r.Key).ToList();
+        var merged = MixedResults.Merge<object>(SQ, mine, outside, o => o is Track t ? (t.Title, t.Artist, t.Album) : o is CatalogSong c ? (c.Title, c.Artist, c.Album) : ("", "", ""), pinned, o => o is Track t ? t.DurationMs : o is CatalogSong c ? c.DurationMs : 0, linkTitle ?? "");
+        if ((webSongs.Count == 0 || (linkSong is not null && !songsIn)) && pinned.Count == 0) pinned = merged.Take(3).Select(r => r.Key).ToList();
         if (slice.Take < merged.Count) merged = merged.Take(slice.Take).ToList();
         return @<div class="sr-mixed" data-testid="mixed-songs">
             @foreach (var run in Runs(merged))
@@ -509,13 +525,13 @@ else
         {
             // our own lists only (no outside playlists on this server): the genre and decade still narrow them, by their names
             var own = MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow);
-            IEnumerable<MadePlaylist> pick = q.Trim().Length > 0 ? MadePlaylists.Search(own, q) : own;
-            if (X.Genre.Length > 0) pick = (q.Trim().Length > 0 ? pick.Concat(MadePlaylists.Search(own, X.Genre)) : pick).Where(m => m.Name.Contains(X.Genre, StringComparison.OrdinalIgnoreCase));
+            IEnumerable<MadePlaylist> pick = Typed.Trim().Length > 0 ? MadePlaylists.Search(own, Typed) : own;
+            if (X.Genre.Length > 0) pick = (Typed.Trim().Length > 0 ? pick.Concat(MadePlaylists.Search(own, X.Genre)) : pick).Where(m => m.Name.Contains(X.Genre, StringComparison.OrdinalIgnoreCase));
             if (X.Decade.Length > 0) pick = pick.Concat(MadePlaylists.Search(own, X.Decade)).Where(m => m.Name.Contains(X.Decade, StringComparison.OrdinalIgnoreCase));
             filterLists = pick.DistinctBy(m => m.Id).ToList();
             return;
         }
-        filterLists = (await w.ForFilterAsync(Session, q, X.Genre.Length > 0 ? X.Genre : null, ct, X.Decade.Length > 0 ? X.Decade : null)).Select(ToMade).ToList();
+        filterLists = (await w.ForFilterAsync(Session, Typed, X.Genre.Length > 0 ? X.Genre : null, ct, X.Decade.Length > 0 ? X.Decade : null)).Select(ToMade).ToList();
     }
 
 
@@ -531,13 +547,14 @@ else
         return new MadePlaylist($"web:{l.Source}:{l.Id}", l.Name, $"{(size > 0 ? size + " songs · " : "")}{from}{(l.Editor ? " editors" : "")}", art, have.Select(t => t.Path).ToList());
     }
 
-    List<MadePlaylist> Made() => q.Length < 2 || Lib.Songs.Count == 0 ? [] : MadePlaylists.Search(MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow), q);
+    List<MadePlaylist> Made() => Typed.Length < 2 || Lib.Songs.Count == 0 ? [] : MadePlaylists.Search(MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow), Typed);
     void Suggest(string v) => Nav.NavigateTo("/search?q=" + Uri.EscapeDataString(v));
     List<CatalogSong> webSongs = [];
     (string Q, int Web, List<string> List)? completions;
     /// <summary>SearchLayout.Completions for what is typed, worked out once per search and catalog answer.</summary>
     List<string> Completions()
     {
+        var q = Typed;
         if (completions is { } c && c.Q == q && c.Web == webSongs.Count) return c.List;
         var r = Lib.Search(q.Trim(), Session.SearchBoost());
         var list = FLACie.Core.SearchLayout.Completions(q, Session.RecentSearches, r.Songs.Take(1).Select(t => t.Title + " " + t.Artist), r.Artists.Take(1).Select(a => a.Name),
@@ -562,50 +579,59 @@ else
     {
         var next = (Q ?? "").Trim();
         if (next == q) return;
-        q = next; keptArt.Clear();
+        q = next; keptArt.Clear(); kind = "";   // (a new search starts with every kind shown again, as its chips do)
         pending?.Cancel();
         var link = LinkIn(next);
-        linkMode = link is not null; linkWords = null; linkSong = null; linkList = null; linkRows = []; linkAsk = null; profileLists = [];
+        linkMode = link is not null; linkWords = null; linkSong = null; linkList = null; linkRows = []; linkAsk = null; linkTitle = null; profileLists = [];
+        stations = []; webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
+        var cts = pending = new CancellationTokenSource();
         if (linkMode)
         {
-            pending?.Cancel();
-            var lc = pending = new CancellationTokenSource();
-            linkBusy = true; webBusy = false; webSongs = []; webAlbums = []; lists = [];
-            _ = ReadLink(link!, lc.Token);
+            linkBusy = true; webBusy = false; lists = [];
+            // (the page as the server draws it doesn't read it: the live page takes its place and would read it again)
+            if (RendererInfo.IsInteractive) _ = ReadLink(link!, cts.Token);
             return;
         }
-        stations = []; webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
-        askedSong = q.Length < 2 ? null : SearchLayout.AskedSong(q, Lib.Search(q, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
-        if (q.Length < 2) { webBusy = false; lists = []; return; }
+        StartSearch(cts);
+    }
+
+    /// <summary>Searches <see cref="SQ"/> everywhere: what was typed, or what a pasted link names (4l2).</summary>
+    void StartSearch(CancellationTokenSource cts)
+    {
+        songsIn = false; askedSong = Asked();
+        if (SQ.Length < 2 && linkSong is null) { webBusy = false; lists = []; return; }
         // our own lists at once only when they are built already; otherwise LoadLists builds them in the background
-        lists = MadePlaylists.Ready(Session, DateTime.UtcNow) is { } ready && Lib.Songs.Count > 0 ? MadePlaylists.Search(ready, q) : [];
+        lists = MadePlaylists.Ready(Session, DateTime.UtcNow) is { } ready && Lib.Songs.Count > 0 ? MadePlaylists.Search(ready, Typed) : [];
         // the page as the server draws it shows the library's answers and does not look online (4i2, 24 Dec): that page waited for the look-ups, 0.2 to 0.5 s, and threw them
         // away as the live page took its place and asked again
-        if (!RendererInfo.IsInteractive) { webBusy = true; webSongs = WithComing(q, []); return; }
+        if (!RendererInfo.IsInteractive) { webBusy = true; webSongs = WithComing(Typed, []); return; }
         // one online catalog search per keystroke: past the account's "search" limit a minute (typing flat out for a whole minute stays under it) the online
         // part is left out for now, so a runaway page or a stolen session cannot hammer the public catalogs from this server; the library's results are unaffected.
         // (The Windows app's own copy has no limits registered: GetService gives null there.)
-        var cts = pending = new CancellationTokenSource();
+        webSongs = LinkFirst(WithComing(Typed, []));
         // while letters are being typed the library answers each of them at once and only the online look-ups wait for a pause; anything else (a link, a
         // recent search, a paste) asks straight away (4l1, 25 Dec: the box held every letter back 0.3 s for the sake of those look-ups)
-        var typing = DateTime.UtcNow - lastAsked < TimeSpan.FromSeconds(1.5) || q.Length <= 2; lastAsked = DateTime.UtcNow;
+        var typing = !linkMode && (DateTime.UtcNow - lastAsked < TimeSpan.FromSeconds(1.5) || q.Length <= 2); lastAsked = DateTime.UtcNow;
         // remembered once the person stops typing (the top box writes every keystroke into the address)
         var asked = q;
-        _ = Task.Delay(2500, cts.Token).ContinueWith(t => { if (!t.IsCanceled && q == asked) { Session.AddRecentSearch(asked); SaveProfile(); } }, TaskScheduler.Default);
+        if (!linkMode) _ = Task.Delay(2500, cts.Token).ContinueWith(t => { if (!t.IsCanceled && q == asked) { Session.AddRecentSearch(asked); SaveProfile(); } }, TaskScheduler.Default);
         webBusy = true;
-        webSongs = WithComing(q, []);
-        _ = Online(q, typing ? TypingPause : TimeSpan.Zero, cts.Token);
-        _ = LoadLists(q, cts.Token);
+        _ = Online(typing ? TypingPause : TimeSpan.Zero, cts.Token);
+        _ = LoadLists(Typed, cts.Token);
     }
     static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(220);
     DateTime lastAsked;
-    async Task Online(string query, TimeSpan pause, CancellationToken ct)
+    async Task Online(TimeSpan pause, CancellationToken ct)
     {
+        var (words, typed, also) = (SQ, Typed, linkTitle is { } t && t != SQ ? t : null);
         if (pause > TimeSpan.Zero) try { await Task.Delay(pause, ct); } catch (OperationCanceledException) { return; }
         if (Provider.GetService(typeof(RateLimits)) is RateLimits limits && !limits.TryTake("search", RateKey.Of(Session.Id), out _)) { webBusy = false; webPaused = true; await InvokeAsync(StateHasChanged); return; }
-        _ = LoadStations(query, ct);
-        await SearchWeb(query, ct);
+        _ = LoadStations(typed, ct);
+        await SearchWeb(words, also, ct);
     }
+
+    /// <summary>The library's song that was asked for, whose copies are folded: a link's own song, or none when the library lacks it (another singer's of that name is not it).</summary>
+    string? Asked() => linkSong is { } ls ? Lib.Find(ls.Title, ls.Artist)?.Title : SQ.Length < 2 ? null : SearchLayout.AskedSong(SQ, Lib.Search(SQ, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
 
     IReadOnlyList<LiveRadio.Station> stations = [];
     string? homeCountry;
@@ -620,7 +646,7 @@ else
             var mine = r.SavedFor(Session).Concat(r.FrequentFor(Session, 30)).Where(Named).DistinctBy(x => x.Id).ToList();
             var near = homeCountry.Length == 0 ? [] : (await r.Live(homeCountry, "", query, ct)).Where(x => LiveRadio.LikelyCountry(x) == homeCountry);
             var all = mine.Concat(near).DistinctBy(x => x.Id).Take(12).ToList();
-            if (!ct.IsCancellationRequested && q == query) { stations = all; StateHasChanged(); }
+            if (!ct.IsCancellationRequested) { stations = all; StateHasChanged(); }
         }
         catch (Exception e) when (e is OperationCanceledException or HttpRequestException or JSException or TaskCanceledException or InvalidOperationException) { }
     }
@@ -644,7 +670,7 @@ else
     List<(List<Track>? Mine, List<CatalogSong> Rows)> LinkRuns()
     {
         var runs = new List<(List<Track>? Mine, List<CatalogSong> Rows)>();
-        foreach (var r in linkRows)
+        foreach (var r in linkRows.Take(linkShown))
         {
             var t = Lib.Find(r.Title, r.Artist);
             if (t is not null) { if (runs.Count == 0 || runs[^1].Mine is null) runs.Add(([], [])); runs[^1].Mine!.Add(t); }
@@ -659,7 +685,9 @@ else
     {
         if (linkWords is null || linkSong is not { } ls || Lib.Find(ls.Title, ls.Artist) is not null) return songs;
         var key = SearchLayout.CopyKey(ls.Title, ls.Artist);
-        var same = songs.FirstOrDefault(w => SearchLayout.CopyKey(w.Title, w.Artist) == key) is { } theirs ? theirs with { ArtUrl = theirs.ArtUrl ?? ls.ArtUrl } : ls;   // a copy without a cover keeps the link's
+        // a copy without a cover keeps the link's, and the link's length keeps its row the same row; an upload stays itself, as it is played from its own link (GetSongNow)
+        var same = !(linkAsk is { } la && LinkSongs.ExactUpload(la)) && songs.FirstOrDefault(w => SearchLayout.CopyKey(w.Title, w.Artist) == key) is { } theirs
+            ? theirs with { ArtUrl = theirs.ArtUrl ?? ls.ArtUrl, DurationMs = ls.DurationMs > 0 ? ls.DurationMs : theirs.DurationMs } : ls;
         return [same, .. songs.Where(w => SearchLayout.CopyKey(w.Title, w.Artist) != key)];
     }
 
@@ -668,21 +696,27 @@ else
         SearchLayout.OnTheirWay(query, Downloads.JobsOf(Session).Where(j => !j.IsAlbum && j.Title.Length > 0 && j.Stage != DownloadStage.Failed && Lib.Find(j.Title, j.Artist) is null)
             .Select(j => new CatalogSong(j.Artist, j.Title, j.Album, j.ArtUrl, j.DurationMs, 0, 0)), found);
 
-    async Task SearchWeb(string query, CancellationToken ct)
+    /// <summary>[also]: a second search, its results after the first's, each thing once (a link's title alone, 4l2). Both come at once, so the rows move once.</summary>
+    async Task SearchWeb(string query, string? also, CancellationToken ct)
     {
         try
         {
             // the songs show the moment they come (about 0.3 s), the albums after them: they were waited for together, about 0.6 s (10 Dec)
             var t0 = System.Diagnostics.Stopwatch.StartNew();
+            var second = also is null ? null : Catalog.SongsAsync(also, 20, ct);
             var songs = await Catalog.SongsAsync(query, 20, ct);
+            if (second is not null) songs = songs.Concat(await second).DistinctBy(s => SearchLayout.CopyKey(s.Title, s.Artist)).ToList();
+            if (ct.IsCancellationRequested) return;
             // what the library already has isn't offered again
             // (the library's own match index, not every song's key worked out again on each search)
-            webSongs = LinkFirst(WithComing(query, songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList()));
+            webSongs = LinkFirst(WithComing(also ?? query, songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList()));
+            songsIn = true;
             ResolveAhead(webSongs);
-            askedSong = SearchLayout.AskedSong(query, Lib.Search(query, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
+            askedSong = Asked();
             var songsMs = t0.ElapsedMilliseconds;
             await InvokeAsync(StateHasChanged);
             var albums = await Catalog.AlbumsWithTopAsync(query, songs.FirstOrDefault(), ct);
+            if (also is not null) albums = albums.Concat(await Catalog.AlbumsAsync(also, 12, ct)).DistinctBy(a => a.Id).ToList();
             var haveAlbums = Lib.Albums.Select(a => a.Tracks[0].AlbumKey).ToHashSet();
             Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(Log, "Search: catalog songs in {Songs} ms, albums by {All} ms", songsMs, t0.ElapsedMilliseconds);
             webAlbums = albums.Where(a => !haveAlbums.Contains(Matching.PrimaryArtist(a.Artist) + "|" + Matching.AlbumNorm(a.CleanTitle))).ToList();

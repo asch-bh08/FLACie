@@ -50,6 +50,8 @@ class UiState(private val prefs: Prefs) {
     var searchQuery by mutableStateOf("")
     /** The song a pasted link named, for as long as the search box holds the search for it (1d2). */
     var linkedSong by mutableStateOf<com.ipodemu.library.LinkAnswers.Song?>(null)
+    /** The album or playlist a pasted link named, with that link: Search shows what its name finds under it (4l2). */
+    var linkedList by mutableStateOf<Pair<String, com.ipodemu.library.LinkAnswers.ListOf>?>(null)
     var viewMode by mutableIntStateOf(0)
         private set
     var model by mutableStateOf(prefs.model)

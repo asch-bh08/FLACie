@@ -13,7 +13,15 @@
     {
         var r = Lib.Search(q, Session.SearchBoost());
         songsAll = r.Songs; albumsAll = r.Albums; artistsAll = r.Artists;
-        if (r.Songs.Count == 0 && r.Albums.Count == 0 && r.Artists.Count == 0 && words.Count > 0)
+        if (Link is { } two)
+        {
+            // a pasted link's song (4l2): its own copy, what "title artist" finds, then what the title alone finds, each once; the rest of the page goes by the title
+            q = two.Title; words = FLACie.Core.Matching.SearchWords(q);
+            var t = Lib.Search(q, Session.SearchBoost());
+            songsAll = (two.Mine is null ? [] : new[] { two.Mine }).Concat(r.Songs).Concat(t.Songs).DistinctBy(x => x.Path).ToList();
+            albumsAll = r.Albums.Concat(t.Albums).Distinct().ToList(); artistsAll = r.Artists.Concat(t.Artists).Distinct().ToList();
+        }
+        if (songsAll.Count == 0 && albumsAll.Count == 0 && artistsAll.Count == 0 && words.Count > 0)
         {
             // nothing matches exactly: close matches (a couple of typos), and what was probably meant
             fuzzy = true;
@@ -42,6 +50,7 @@
     // owner, 26 Nov: the Top result is the best match of any kind; a playlist named like the search ("2026") can be it
     var topPlaylist = ranked ? plays.FirstOrDefault(p => Same(p.Name, q)) : null;
     var topKind = FLACie.Core.SearchLayout.PickTop(topArtist is not null, topAlbum is not null, topPlaylist is not null, best is not null, songIsExact);
+    if (Link is not null) topKind = FLACie.Core.SearchLayout.TopKind.Song;
     var heroArtist = topKind == FLACie.Core.SearchLayout.TopKind.Artist;
     var heroAlbum = topKind == FLACie.Core.SearchLayout.TopKind.Album;
     var heroPlaylist = topKind == FLACie.Core.SearchLayout.TopKind.Playlist;
@@ -49,6 +58,8 @@
     // a song to download named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); the library's song goes back in Songs
     int? catHero = ranked && CatalogTop is not null && topKind is FLACie.Core.SearchLayout.TopKind.Song or FLACie.Core.SearchLayout.TopKind.None
         ? FLACie.Core.SearchLayout.CatalogTop(q, best?.Title, CatalogTitles, best is not null && Session.IsOwnSong(best), CatalogArtists, best?.Artist) : null;
+    // a pasted link's song is on top, whatever else is named like it: the library's copy, else the catalog's first (the page puts it there)
+    if (Link is { } pin) { catHero = pin.Mine is null && CatalogTitles.Count > 0 ? 0 : null; heroSong = pin.Mine; }
     if (catHero is not null) heroSong = null;
     heroArtKey = heroSong is not null && only == "" ? Art.KeyFor(heroSong) : null;
     var shown = only == "songs" ? songs.Count : Math.Min(songs.Count, songsShown ?? SongRows);
@@ -62,7 +73,7 @@
     if (more is not null) { albums = [.. albums, .. more.Albums]; artists = [.. artists, .. more.Artists]; }
     var moreSongs = more?.Songs ?? [];
 }
-@if (ranked && fuzzy && !(FromLink && songs.Count + albums.Count + artists.Count == 0))
+@if (ranked && fuzzy && Link is null)
 {
     <p class="x-hint" role="status">
         @if (songs.Count + albums.Count + artists.Count == 0) { <span>Nothing in your library matches “@q”@(X.AnyFilter ? " with these filters" : "").</span> }
@@ -427,8 +438,10 @@ else
     /// <summary>Shown right under that row (the Playlists filter's genres and its lists, when it is on).</summary>
     [Parameter] public RenderFragment? UnderKinds { get; set; }
     [Parameter] public bool ShowEmpty { get; set; } = true;
-    /// <summary>The words come from a pasted link, not from the person: its song stands right below, so nothing says that their library lacks it (1d2, 25 Dec).</summary>
-    [Parameter] public bool FromLink { get; set; }
+    /// <summary>The search is for a pasted link's song (4l2): its title, searched after Query's "title artist", and the library's copy of it, if any. The song is the
+    /// Top result, and as it stands right there nothing says that the library lacks it (1d2, 25 Dec).</summary>
+    public sealed record LinkedSong(string Title, Track? Mine);
+    [Parameter] public LinkedSong? Link { get; set; }
     /// <summary>The "Did you mean ...?" link was pressed: the page puts the corrected text in its own search box.</summary>
     [Parameter] public EventCallback<string> OnQuery { get; set; }
 

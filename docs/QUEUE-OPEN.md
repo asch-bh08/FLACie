@@ -45,7 +45,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4i2** (owner, 24 Dec ~11:50): So: The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory; big jumps the owner feels, page after page until a page has nothing clear left to win; nothing gets slower for it
 - [ ] **4i0** (owner, 24 Dec ~11:41): So: Home, wide windows and an opened fold: no Play sign on the big cover (Play is the button under it; a tap on the cover still plays), and the random picks, the buttons and the last song end on one line (follows 4h5)
 - [ ] **4h9** (owner, 24 Dec ~11:24): So: The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)
-- [ ] **4h3** (owner, 24 Dec ~01:09): So: A Progress room in the Hub: measured numbers before and after per version (speed, memory, start, scrolling, tests), what improved and what got worse
 - [ ] **4h1** (owner, 24 Dec ~01:09): So: Tools for making the app, in the Hub: start a build, a test, a size check, a picture of any page at any size, compare before and after, start a beta or web deploy; only actions that are safe, with progress shown
 - [ ] **4g9** (owner, 24 Dec ~01:07): So: Tick off finished asks with proof; a well rounded beta by the evening of 24 Dec; size checks that cover every phone so nothing is cut off
 - [ ] **4f9** (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing

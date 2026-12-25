@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4h3** [DONE: by a2, 1d0497953, live on the Hub] (owner, 24 Dec ~01:09): So: A Progress room in the Hub: measured numbers before and after per version (speed, memory, start, scrolling, tests), what improved and what got worse
 - [x] **4h2** [DONE: by a2, 1d0497953, live on the Hub] (owner, 24 Dec ~01:09): So: A room in the Hub with every task and how far it is in percent, the whole and per part, counted from its checklist
 - [x] **4h0** [DONE: by a2, 1d0497953, live on the Hub] (owner, 24 Dec ~01:09): So: The Hub is the development hub: Review, mockups and Picks only ever show the newest version; an older round or picture is replaced or hidden by itself
 - [x] **4j2** [DONE: replaced by 4j4 before anything was built: no cover in any graph at all] (owner, 24 Dec ~19:46): So: Now Playing, visualizer open: where the song's big cover already stands beside the graph (web on a wide window, an opened fold, a tablet), no second small breathing cover above the graph; the graph takes that room. On a narrow phone, where the big cover is not on screen, the switch decides as now (follows 4i8, 4j0)

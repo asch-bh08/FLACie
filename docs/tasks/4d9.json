@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "The 5-hour blocks get used",
+   "web": "squad.test.mjs: the 5 hours are filled, behind = more helpers; flow.test.mjs: a free chat gets the next free task within minutes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "The fast lane, big jobs in pieces, tests that hold nobody up",
+   "web": "ACCOUNT-RULES.md, THE FAST LANE and BIG JOBS START NOW; task.mjs --small, task.test.mjs: the fast lane has two checks at the end",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

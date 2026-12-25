@@ -48,12 +48,12 @@
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Spotify on a PC: its users report that a short outage empties the song and the queue until the app is restarted; here song, queue and second are all kept",
-   "phone": null
+   "phone": "Spotify on Android: users report it starts by itself when the app is opened again or a car or Bluetooth drops; here a reopened app and a returned line leave it paused"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "music stopped by a restart: the page says FLACie was away and that Play goes on; paused by hand it says nothing (1h-recover.spec)",
-   "phone": null
+   "phone": "Pause from the car or a headset also counts between two tries, and the notice also comes in the car and goes when Play is pressed (RemotePress, WeakSignalTest)"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

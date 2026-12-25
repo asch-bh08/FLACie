@@ -1,0 +1,26 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@inject Songs Library
+@inject NavigationManager Nav
+@implements IDisposable
+@* the two pages of the trial: the whole library as a list, and as albums *@
+<nav><button id="to-songs" @onclick='() => Nav.NavigateTo("songs")'>Songs</button> <button id="to-albums" @onclick='() => Nav.NavigateTo("albums")'>Albums</button> <input id="find" placeholder="Search" @oninput="Find" /></nav>
+@if (Library.All.Count == 0) { <p>Loading</p> }
+else if (Nav.Uri.EndsWith("/albums"))
+{
+    <h1 id="page">Albums</h1>
+    <div class="grid">@foreach (var g in albums.Take(60)) { <a class="card" href="albums"><span class="art"></span><b>@g.Key</b><small>@g.First().Artist</small></a> }</div>
+}
+else
+{
+    <h1 id="page">Songs</h1><p id="count">@rows.Count</p>
+    <Virtualize Items="rows" Context="s" ItemSize="60"><div class="row" @key="s.Id"><b>@s.Title</b><small>@s.Artist · @s.Album</small></div></Virtualize>
+}
+@code {
+    List<Song> rows = []; List<IGrouping<string, Song>> albums = [];
+    protected override async Task OnInitializedAsync() { Nav.LocationChanged += Moved; await Library.Load(); rows = Library.All; albums = Library.All.GroupBy(s => s.Album + s.Artist).ToList(); }
+    void Moved(object? _, LocationChangedEventArgs e) => StateHasChanged();
+    void Find(ChangeEventArgs e) { var q = e.Value?.ToString() ?? ""; rows = Library.All.Where(s => s.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || s.Artist.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList(); }
+    public void Dispose() => Nav.LocationChanged -= Moved;
+}

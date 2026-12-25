@@ -3,27 +3,27 @@
   {
    "name": "The strip at the top of Home: the station on air with its song, one tap plays or stops, next station, a tap on it opens Radio",
    "web": "4i4-tuner.spec: play, stop, next station and a tap opens Radio; whole at 320, 390, 820, 1440",
-   "phone": null
+   "phone": "GitHub walk tuner-android 30 of 30 (run 51725011509): the strip at Home's top, one tap stops and plays, Next station, a tap opens Radio"
   },
   {
    "name": "The tuner on the Radio page: three kinds (DAB radio, Live stations, Mixes) with a line that says what each is, drag or flick, the station that stops under the needle plays",
    "web": "4i4-tuner.spec: a drag at 1440 and 390 tunes in to the station it stops on, nothing before; tap and arrow keys too; three kinds, each says what it is",
-   "phone": null
+   "phone": "GitHub walk tuner-android 30 of 30 (run 51725011509): the three kinds with their line, a swipe plays the station it stops on, and it is heard"
   },
   {
    "name": "What is on under the tuner: ON AIR or LIVE, the song, its quality, Save and Stop",
    "web": "4i4-tuner.spec: ON AIR, the name, Save puts it on the dial and in Your stations, Stop and Play",
-   "phone": null
+   "phone": "Seen on the walk's pictures (run 51725011509): ON AIR, the station, MP3 128 kbps, Save and Stop under the tuner; LIVE with its song in the strip"
   },
   {
    "name": "The tuner in Now Playing while a station is on",
    "web": "4i4-tuner.spec: the dial in Now Playing follows what plays, a tap on it changes station",
-   "phone": null
+   "phone": "GitHub walk tuner-android 30 of 30 (run 51725011509): Now Playing has the dial and it changes the station there"
   },
   {
    "name": "ON AIR in the player bar",
    "web": "4i4-tuner.spec: ON AIR in the bar on another page, whole at 320 and 390",
-   "phone": null
+   "phone": "GitHub walk tuner-android 30 of 30 (run 51725011509): ON AIR in the strip and in the bar"
   },
   {
    "name": "Everything the Radio page had is still there: find or make a mix, your stations, frequently played, local radio, popular, mixes, browse all",
@@ -43,7 +43,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "4i4-tuner.spec at 320, 360, 820, 1024, 1920: nothing wider than the screen, nothing cut, keys 44 or more",
-   "phone": null
+   "phone": "GitHub walk tuner-android 30 of 30 (run 51725011509): strip on Home and dial on Radio at every size it walks"
   },
   {
    "name": "Not slower than before, opening and scrolling",

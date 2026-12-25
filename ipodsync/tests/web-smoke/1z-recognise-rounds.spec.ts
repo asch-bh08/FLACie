@@ -40,7 +40,7 @@ test('a weak guess listens again; the same song twice is found', async ({ page }
   await expect(page.locator('.np.ls')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.rec-full')).toHaveCount(0);
   await expect(page.locator('.np-carried')).toContainText(/Carried on from Listen · 0:0\d/);
-  await page.locator('.np').getByRole('button', { name: 'Pause' }).first().click();   // (the test songs last 3 s)
+  await page.locator('.np .ls-transport').getByRole('button', { name: 'Pause' }).click();   // (the test songs last 3 s; the first Pause is the cover, which moves with the music since 4j4: the press waited 4.7 s for it to stand still and the next song had begun, run 51769270889)
   expect(await page.evaluate(() => (window as any).__goes)).toBe(2);
   expect(await page.locator('.player').getAttribute('data-pip-path')).toBe(path);
   await expect(page.locator('.ls-ring')).toHaveAttribute('data-mark', /^[01]/);

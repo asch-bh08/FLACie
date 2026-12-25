@@ -84,7 +84,7 @@ object PhoneFit {
             for (i in clickable.indices) for (j in i + 1 until clickable.size) {
                 val a = clickable[i]; val b = clickable[j]
                 if (isAncestor(a, b) || isAncestor(b, a) || isField(a) || isField(b) || floating(a) || floating(b)) continue
-                // a floating button over a list (the DJ's "Ask the DJ how"): the list scrolls its rows out from under it
+                // a floating button over a list (a list's own Back to the top): the list scrolls its rows out from under it
                 if (scroller(a) != scroller(b)) continue
                 // rows scrolled mostly out of sight at the screen's edge (still settling in): only what is properly on screen can clash
                 if (scroller(a) != null && (a.boundsInRoot.height < .5f * a.size.height || b.boundsInRoot.height < .5f * b.size.height)) continue

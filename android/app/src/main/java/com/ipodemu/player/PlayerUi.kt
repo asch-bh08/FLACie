@@ -307,6 +307,8 @@ class PlayerNav {
     var nameDialogRename by mutableStateOf<String?>(null)
     /** Cover whose colours should tint the background (set by detail screens); null = the playing track's cover. */
     var overrideArt by mutableStateOf<String?>(null)
+    /** The colour a page without a cover glows in, as a hue (Radio: the station under the needle, 4k7). */
+    var glowHue by mutableStateOf<Float?>(null)
     /** The colours of the cover of the page on screen (null: it has none of its own), for the bar and the chip (3u8). */
     internal var pageLook by mutableStateOf<SleeveColours?>(null)
     /** What the page on screen wears (null: the fixed colour), for its buttons and its menus (3u8). AppRoot sets it. */
@@ -537,7 +539,7 @@ fun PlayerHost(nav: PlayerNav) {
                     val back = remember { move == PageMove.BACK }
                     val p = remember { androidx.compose.animation.core.Animatable(if (start == PageMove.NONE.start) 1f else 0f) }
                     LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, pageSpring()) }
-                    Box(Modifier.fillMaxSize().nestedScroll(DjSpot.watch).graphicsLayer {
+                    Box(Modifier.fillMaxSize().graphicsLayer {
                         val left = 1f - p.value
                         translationX = left * start.slide0 * size.width + (if (leaving) -slide.at.value else 1f - slide.at.value) * slide.way * size.width
                         translationY = left * start.rise0 * density
@@ -4197,7 +4199,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
                 DownloadedMark(t.path, 15.dp)
             }
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
-            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
+            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
                 .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(cols.main)))
             }
@@ -4234,7 +4236,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
-            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
+            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
                 .semantics { contentDescription = "Play $title"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }

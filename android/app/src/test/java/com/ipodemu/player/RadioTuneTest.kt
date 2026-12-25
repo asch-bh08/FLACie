@@ -33,7 +33,7 @@ class RadioTuneTest {
 
     @Test fun aListThatDoesNotAnswerCanBeAskedAgain() {
         var dab by mutableStateOf<List<LiveRadio.Station>?>(null); var asked = 0
-        rule.setContent { CompositionLocalProvider(LocalApp provides RuntimeEnvironment.getApplication() as App) { RadioTune(dab, emptyList(), emptyList(), PlayerSnap(null, false, false, 0, 0, 0)) { asked++ } } }
+        rule.setContent { CompositionLocalProvider(LocalApp provides RuntimeEnvironment.getApplication() as App) { RadioTune(dab, emptyList(), emptyList(), null, PlayerSnap(null, false, false, 0, 0, 0)) { asked++ } } }
         rule.onNodeWithText("Finding stations", substring = true).assertIsDisplayed()
         rule.runOnUiThread { dab = emptyList() }; rule.waitForIdle()
         rule.onNodeWithText("The station list didn't answer.").assertIsDisplayed()

@@ -12,7 +12,7 @@ import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapAt, tapNode, t
 import { PKG, signIn, seedProfile, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 import { freePort } from './radio-lab.mjs';
-import { LINK_ALBUM, LINK_SONGS } from './link-lab.mjs';
+import { LINK_ALBUM, LINK_LISTS, LINK_SONGS } from './link-lab.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('shots', '.'); setAdb(arg('adb', '')); requireEmulator(); fs.mkdirSync(SHOTS, { recursive: true });
@@ -79,6 +79,19 @@ await mood({});
 { await paste(LINK_ALBUM.link); const u = await waitUi((v) => v.some((x) => label(x) === 'Import') && v.some((x) => /Season Song 3$|^Season Song 3\b/.test(label(x))), 30000, 1000);
   check('an album link: its first songs, with Play and Import', !!u && u.some((x) => label(x) === LINK_ALBUM.name) && !u.some((x) => /^Season Song 4\b/.test(label(x))), words());
   check('the rest a step at a time, and a search for its name under it', !!u && u.some((x) => /^Show more/.test(label(x))) && !!await waitUi((v) => v.some((x) => label(x) === 'All'), 15000, 1000), words()); shot(path.join(SHOTS, 'album-link.png')); }
+
+// a playlist link: a name that means something is searched too, one that says nothing ("My playlist") is not, and shows all its songs at once
+await mood({ catalogue: true });
+{ await paste(LINK_LISTS.named.link); const seen = new Set(), look = (v) => { for (const x of v ?? []) seen.add(label(x)); }, u = await waitUi((v) => v.some((x) => label(x) === 'Import') && v.some((x) => /^Season Song 3\b/.test(label(x))), 30000, 1000); look(u);
+  check('a playlist link: its first three songs, the rest a step at a time', !!u && !u.some((x) => /^Season Song 4\b/.test(label(x))) && u.some((x) => /^Show more/.test(label(x))), words());
+  look(await waitUi((v) => v.some((x) => label(x) === 'All'), 15000, 1000)); shot(path.join(SHOTS, 'playlist-link.png'));
+  for (let i = 0; i < 4 && ![...seen].some((t) => /Lantern Street/.test(t)); i++) { sh('input swipe 540 1600 540 900 400', { quiet: true }); await sleep(1200); look(dump()); }
+  check('and under it what its name finds', [...seen].some((t) => /Lantern Street/.test(t)), [...seen].filter(Boolean).slice(0, 40).join(' | ')); }
+{ await paste(LINK_LISTS.plain.link); const u = await waitUi((v) => v.some((x) => label(x) === LINK_LISTS.plain.name) && v.some((x) => /^Season Song 6\b/.test(label(x))), 30000, 1000);
+  check('a playlist called "My playlist": all its songs', !!u && !u.some((x) => /^Show more/.test(label(x))), words());
+  await sleep(4000); const v = dump() ?? []; shot(path.join(SHOTS, 'plain-playlist-link.png'));
+  check('and nothing is searched for that name', v.length > 0 && !v.some((x) => label(x) === 'All' || /^(Top result: |All results for)/.test(label(x))), v.map(label).filter(Boolean).slice(0, 30).join(' | ')); }
+await mood({});
 
 // ---- the hard cases (25 Dec) ----
 const S = LINK_SONGS[0], CANT = /couldn't read that link/i, isTop = (t) => (x) => label(x).startsWith(`Top result: ${t}`);

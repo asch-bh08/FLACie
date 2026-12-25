@@ -12,7 +12,7 @@
   },
   {
    "name": "The sound in hand is held to a number: the test fails when a hold-up of 5 seconds is heard",
-   "web": null,
+   "web": "1z-radio-drops.spec.ts: station held 5 s and line held 5 s, 0 s of silence allowed; 10 and 20 s: what is in hand is played, back within 1.5 s",
    "phone": null
   },
   {
@@ -23,17 +23,17 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": null,
-   "phone": null
+   "phone": "none: nothing to see changes; the cases are the radio-drops walk's (held, cut, dead line, restart, Wi-Fi to mobile data)"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: nothing on the screen changes",
+   "phone": "none: nothing on the screen changes"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
-   "phone": null
+   "web": "none: no page or list changes; the report is one small request after a silence is over",
+   "phone": "none: no page or list changes; the report is one small request after a silence is over"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
@@ -47,8 +47,8 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: nothing on the screen changes; the proof is measured sound",
+   "phone": "none: nothing on the screen changes; the proof is measured sound"
   }
  ]
 }

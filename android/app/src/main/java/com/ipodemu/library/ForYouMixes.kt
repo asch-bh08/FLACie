@@ -4,7 +4,6 @@ import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** A For You mix: an id that stays the same for the day, its name, what it is, its songs. */
 class Mix(val id: String, val title: String, val subtitle: String, val tracks: List<Track>) {
@@ -15,20 +14,20 @@ class Mix(val id: String, val title: String, val subtitle: String, val tracks: L
  * The For You mixes by the phone alone, for when there is no FLACie Web to ask ([DayMixes]): the rules of FLACie.Core/ForYouMixes.cs (4j9, 24 Dec: a Daily
  * Mix had been 14 songs by one artist, half of them versions of one song). For every mix: one version of a song, the one played, else the original; a few
  * songs an artist at most and never the same artist twice running while another waits; a full length, filled by music that goes together (the scene by every
- * tag of an artist and near ones, the years, then what is played anyway). Steady for a day: what looks random is a hash of the song and the day. What the
- * server knows besides (what is played together, what a song's listeners play, how songs sound) the phone does not, so its mixes lean on the scene.
+ * tag of an artist and near ones, what this person plays together, the years, then what is played anyway). Steady for a day: what looks random is a hash of
+ * the song and the day. What the server knows besides (what a song's listeners play, how songs sound) the phone does not.
  */
 object ForYouMixes {
     const val LENGTH = 30; const val LONG_LENGTH = 40; const val PER_ARTIST = 2; const val PER_LEAD = 3; const val MOST_PER_ARTIST = 4; const val AHEAD = 8
-    private const val NEW_SHARE = 0.3
     private val notAnArtist = setOf("", "various artists", "various", "unknown artist", "unknown", "va")
 
-    private class Song(var t: Track, val key: String, val lead: String) {
-        var plays = 0; var own = -1; var fav = false; var recent = false
+    private class Song(val read: SongVersions.Read, val key: String, val lead: String) {
+        val t: Track get() = read.track
+        var plays = 0; var fav = false; var recent = false
         val known: Double get() = ln(1.0 + plays) + if (fav) 1.5 else 0.0
         val isNew: Boolean get() = plays == 0 && !fav
     }
-    private class Artist(val lead: String, val name: String) { val songs = ArrayList<Song>(); var score = 0.0; var taste = 0.0; var year = 0.0; var tags: List<String> = emptyList() }
+    private class Artist(val lead: String) { var name = ""; val songs = ArrayList<Song>(); var score = 0.0; var taste = 0.0; var year = 0.0; var tags: List<String> = emptyList() }
 
     /** 0..1, the same for the same song, day and mix, and unlike for any other: the web's number (FNV-1a). */
     internal fun noise(key: String, day: Long, mix: String): Double {
@@ -37,29 +36,27 @@ object ForYouMixes {
         return (h.toLong() and 0xffffffffL) / 4294967296.0
     }
     private fun leadOf(t: Track): String { val a = primaryArtist(t.artist); return if (a in notAnArtist) primaryArtist(t.albumArtist) else a }
-    private fun otherVersion(t: Track) = recording(t.title).isNotEmpty()
-    private fun better(candidate: Track, current: Track): Boolean { val a = otherVersion(candidate); val b = otherVersion(current); return if (a != b) b else preferCopy(candidate, current) }
 
-    /** [plays]: how many times each song (by path) was started; [recents]: played songs' paths, newest first. */
-    fun build(library: List<Track>, plays: Map<String, Int>, favourites: Collection<String>, recents: List<String>, day: Long): List<Mix> {
+    /** [plays]: how many times each song (by path) was started; [recents]: played songs' paths, newest first; [together]: 0..1, how much the second artist is
+     *  played near the first ([PlayedTogether]); [newShare]: how much of what this person plays is new to them ([NewShare]). */
+    fun build(library: List<Track>, plays: Map<String, Int>, favourites: Collection<String>, recents: List<String>, day: Long, together: ((String, String) -> Double)? = null, newShare: Double = NewShare.USUAL): List<Mix> {
         val favSet = favourites.toHashSet(); val recentSet = recents.take(60).toHashSet()
-        val pool = LinkedHashMap<String, Song>(); val byPath = HashMap<String, Song>(); var count = 0
-        for (t in library) {
-            if (!t.isMusic || t.durationMs in 1 until 40_000) continue
-            count++
-            val key = t.songKey; val n = plays[t.path] ?: 0; var s = pool[key]
-            if (s == null) { s = Song(t, key, leadOf(t)); pool[key] = s } else if (n > s.own || (n == s.own && better(t, s.t))) s.t = t
-            if (n > s.own) s.own = n
-            s.plays += n; if (t.path in favSet) s.fav = true; if (t.path in recentSet) s.recent = true; byPath.putIfAbsent(t.path, s)
+        // one entry a song, whatever its versions (in the order of their names, so the library's own order changes nothing)
+        val music = library.filter { it.isMusic && it.durationMs !in 1 until 40_000 }; val byPath = HashMap<String, Song>()
+        if (music.size < 8) return emptyList()
+        val order = SongVersions.group(music).sortedBy { it.first }.map { (key, versions) ->
+            val best = SongVersions.best(versions) { (plays[it.path] ?: 0).toDouble() }; val s = Song(best, key, leadOf(best.track))
+            for (v in versions) { val p = v.track.path; s.plays += plays[p] ?: 0; if (p in favSet) s.fav = true; if (p in recentSet) s.recent = true; byPath.putIfAbsent(p, s) }
+            s
         }
-        if (count < 8) return emptyList()
-        val order = pool.values.toList()
 
         val artists = LinkedHashMap<String, Artist>()
-        for (s in order) { if (s.lead in notAnArtist) continue; val a = artists.getOrPut(s.lead) { Artist(s.lead, s.t.artist) }; a.songs.add(s); a.score += s.plays * 2.0 + if (s.fav) 3 else 0 }
+        for (s in order) { if (s.lead in notAnArtist) continue; val a = artists.getOrPut(s.lead) { Artist(s.lead) }; a.songs.add(s); a.score += s.plays * 2.0 + if (s.fav) 3 else 0 }
         recents.take(30).forEachIndexed { i, p -> byPath[p]?.let { artists[it.lead] }?.let { it.score += 2.0 - i * 0.05 } }
         val most = ln(1 + (artists.values.maxOfOrNull { it.score } ?: 0.0))
         for (a in artists.values) {
+            // (the spelling most of the songs have, not "Star feat. Someone")
+            a.name = a.songs.groupingBy { it.t.artist }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length }.thenBy { it.key }).first().key
             a.taste = if (most > 0) ln(1 + a.score) / most else 0.0
             a.tags = a.songs.map { it.t.genre.trim().lowercase() }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take(3).map { it.key }
             val years = a.songs.map { it.t.year }.filter { it >= 1900 }; a.year = if (years.isEmpty()) 0.0 else years.average()
@@ -68,22 +65,24 @@ object ForYouMixes {
 
         fun goes(a: Artist, b: Artist): Double {
             var scene = 0.0; for (x in a.tags) for (y in b.tags) scene = max(scene, GenreFamily.close(x, y))
-            return 0.6 * scene + 0.04 * (if (a.year > 0 && b.year > 0) max(0.0, 1 - abs(a.year - b.year) / 15) else 0.0)
+            // (once side by side is chance, a third of the scale: only what comes back counts)
+            val near = (((together?.invoke(a.lead, b.lead) ?: 0.0) - 0.34) / 0.66).coerceIn(0.0, 1.0)
+            return max(near, 0.6 * scene) + 0.04 * (if (a.year > 0 && b.year > 0) max(0.0, 1 - abs(a.year - b.year) / 15) else 0.0)
         }
         // a mix's songs: artists best first, one round an artist before the next (wide before deep), more of each only when the artists run out.
         // [core]: the artists that go together for a real reason give their few songs each before any other comes in
         fun fill(from: List<Artist>, mix: String, take: Int, may: (Song) -> Boolean, cap: (Artist) -> Int, core: ((Artist) -> Boolean)? = null, lead: Artist? = null, worth: ((Song) -> Double)? = null): List<Song> {
             val per = from.map { a -> a to a.songs.filter(may).map { it to (worth?.invoke(it) ?: (min(2.0, it.known) * 0.35 - if (it.recent) 0.5 else 0.0)) + noise(it.key, day, mix) }
                 .sortedWith(compareByDescending<Pair<Song, Double>> { it.second }.thenBy { it.first.key }).map { it.first } }.filter { it.second.isNotEmpty() }
-            val got = ArrayList<Song>(); val taken = HashSet<Song>(); val used = HashMap<String, Int>(); val wantNew = (take * NEW_SHARE).roundToInt()
+            val got = ArrayList<Song>(); val taken = SongVersions(); val used = HashMap<String, Int>(); val wantNew = Math.rint(take * newShare.coerceIn(0.1, 0.6)).toInt()
             // the artist a mix is named after is really in it, however many others go with them
-            if (lead != null) per.firstOrNull { it.first === lead }?.second?.take(cap(lead))?.forEach { taken.add(it); got.add(it); used[lead.lead] = got.size }
+            if (lead != null) for (s in per.firstOrNull { it.first === lead }?.second.orEmpty()) { if (got.size >= cap(lead)) break; if (!taken.add(s.read.one)) continue; got.add(s); used[lead.lead] = got.size }
             for (step in (if (core == null) 0 else -1)..MOST_PER_ARTIST) { val extra = max(0, step); val asked = if (step < 0) per.filter { core!!(it.first) } else per
             for (pass in 0..1) for (round in 1..PER_LEAD + extra) for ((a, list) in asked) {
                 if (got.size >= take) return got
                 val have = used[a.lead] ?: 0; if (have >= round || have >= min(MOST_PER_ARTIST, cap(a) + extra)) continue
-                val s = list.firstOrNull { it !in taken && (pass == 1 || worth != null || if (it.isNew) got.count { g -> g.isNew } < wantNew else got.count { g -> !g.isNew } < take - wantNew) } ?: continue
-                taken.add(s); got.add(s); used[a.lead] = have + 1
+                val s = list.firstOrNull { it !in got && !taken.has(it.read.one) && (pass == 1 || worth != null || if (it.isNew) got.count { g -> g.isNew } < wantNew else got.count { g -> !g.isNew } < take - wantNew) } ?: continue
+                taken.add(s.read.one); got.add(s); used[a.lead] = have + 1
             } }
             return got
         }
@@ -111,7 +110,8 @@ object ForYouMixes {
             var suggested = fill(near("suggested", 0.3), "suggested", LENGTH, { !it.recent && it !in inDaily }, { PER_ARTIST })
             if (!wide(suggested, 12)) suggested = fill(near("suggested", 0.3), "suggested", LENGTH, { !it.recent }, { PER_ARTIST })
             if (wide(suggested, 5)) out += Mix("suggested", "Suggested for You", "Based on what you play", lay(suggested, "suggested"))
-            val repeat = order.filter { it.plays >= 2 }.sortedWith(compareByDescending<Song> { it.plays }.thenBy { it.key }).take(25).map { it.t }
+            val once = SongVersions()
+            val repeat = order.filter { it.plays >= 2 }.sortedWith(compareByDescending<Song> { it.plays }.thenBy { it.key }).filter { once.add(it.read.one) }.take(25).map { it.t }
             if (repeat.size >= 3) out += Mix("repeat", "On Repeat", "Your most played", repeat)
             val old = fill(near("rediscover", 0.5), "rediscover", 25, { !it.recent && (it.fav || it.plays >= 2) }, { PER_LEAD }) { min(2.0, it.known) * 0.3 }
             if (old.size >= 3) out += Mix("rediscover", "Rediscover", "Liked songs you haven't heard lately", lay(old, "rediscover"))

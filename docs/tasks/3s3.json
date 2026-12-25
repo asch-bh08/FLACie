@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "The order of the work for 1.5",
+   "web": "docs/PROMPT-flacie-1.5.md, line 11 on: finish, sweep, look, then cars and iPhone; every account starts with it",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

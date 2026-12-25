@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Few checks, answers of five words",
+   "web": "ACCOUNT-RULES.md, last line: a nudge is answered in 5 words at most; squad.test.mjs: the reminder comes once per quiet spell",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

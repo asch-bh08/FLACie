@@ -42,7 +42,7 @@ fun JamScreen() {
     FramePage(frameNav, "Jam") {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = DjSpot.CLEAR_DP.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {

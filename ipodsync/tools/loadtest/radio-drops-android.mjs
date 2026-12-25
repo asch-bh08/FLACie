@@ -2,6 +2,7 @@
 // freezes one listener, hangs up; the line between the phone and FLACie is held back, cut or dies without a word; the phone goes from Wi-Fi to mobile data; FLACie is
 // restarted; the screen is off. Each case counts the seconds the player was not playing (its media session, read five times a second on the phone itself).
 //   node squad/test/check.mjs --walk "radio-drops-android.mjs [--only cut]"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
+//   ... --real KISS_DANCE,Groove_Salad --minutes 30      one long listen to a real station, the first of these that plays; nothing is broken on the way (1h4)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { signIn, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const ADB = arg('adb', process.env.ADB || 'adb'), only = arg('only', ''), SHOTS = arg('shots', here), PKG = 'app.flacie'; setAdb(ADB);
+const REAL = arg('real', '').split(',').filter(Boolean).map((x) => x.replace(/_/g, ' ')), MINUTES = Number(arg('minutes', 30));
 const kids = new Set(); process.on('exit', () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } });
 const log = (...a) => console.log('[radio-drops]', ...a);
 const waitOk = async (url) => { for (let i = 0; i < 200; i++) { try { if ((await fetch(url)).ok) return; } catch { } await sleep(300); } throw new Error('did not start: ' + url); };
@@ -32,8 +34,8 @@ fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursiv
 let web = null; const said = [];
 async function startWeb() {
   web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK,
-    FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off', FLACIE_HUM_URL: 'off', FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${station.port}` } }); kids.add(web);
-  web.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (/^\s+Radio:/.test(l)) said.push(l.trim()); });
+    FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off', FLACIE_HUM_URL: 'off', ...(REAL.length ? {} : { FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${station.port}` }) } }); kids.add(web);
+  web.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (/^\s+Radio:/.test(l)) said.push(`${new Date().toISOString().slice(11, 19)} ${l.trim()}`); });
   await waitOk(`http://127.0.0.1:${WEB}/healthz`);
 }
 async function stopWeb() { const w = web, gone = new Promise((r) => w.once('exit', r)); kids.delete(w); w.kill('SIGKILL'); await gone; }
@@ -44,26 +46,29 @@ sh('logcat -c', { quiet: true });
 const stop = (what) => { shot(path.join(SHOTS, 'drops-stopped.png')); log(`FAIL ${what}:`, (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | '), said.join(' / ')); process.exit(1); };
 if (!await signIn(`http://10.0.2.2:${PORT}`)) stop('signed in');
 await dismissGuide(); await sleep(12000);   // the account names FLACie Web, which Search asks for the stations
-const isStation = (x) => /Lab Drops FM/.test(label(x)) && !/EditText/.test(x.cls);
-let row = null;
-for (let i = 0; i < 3 && !row; i++) {
+let wanted = 'Lab Drops FM', row = null;
+const isStation = (x) => label(x).toLowerCase().includes(wanted.toLowerCase()) && !/EditText/.test(x.cls);
+// (a real one is British: the app is told it is in Britain, or Search leaves the station out)
+if (REAL.length) { sh(`cmd locale set-app-locales ${PKG} --locales en-GB`, { quiet: true }); await sleep(4000); }
+const find = async () => { row = null; for (let i = 0; i < 3 && !row; i++) {
   tapNav('Search'); await sleep(2500);
   const u = await dumpSure(), box = u.find((x) => /EditText/.test(x.cls)) ?? u.find((x) => /^Songs, albums/.test(label(x))); if (!box) continue;
-  tapAt(box.cx, box.cy); await sleep(1000); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12)); typeText('lab drops'); await sleep(1500); key('KEYCODE_BACK');
+  tapAt(box.cx, box.cy); await sleep(1000); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12)); typeText(REAL.length ? wanted : 'lab drops'); await sleep(1500); key('KEYCODE_BACK');
   row = (await waitUi((n) => n.some(isStation), 30000, 1500))?.find(isStation);
-}
-if (!row) stop('Search finds the station'); tapNode(row);
+} return row; };
+if (!REAL.length) { if (!await find()) stop('Search finds the station'); tapNode(row); }
 
 // the player's state as the phone itself sees it, all the time: 3 is playing
 let state = 0, reads = 0; const changes = [];
 const eye = spawn(ADB, ['shell', `while true; do dumpsys media_session | grep -o -E 'package=[a-z.]+|PlaybackState .state=[A-Z_]*[(]?[0-9]+' | grep -A1 'package=${PKG}' | tail -1; sleep 0.15; done`], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); kids.add(eye);
 let rest = ''; eye.stdout.on('data', (d) => { rest += d; const l = rest.split('\n'); rest = l.pop(); for (const x of l) { const m = /state=\D*(\d+)/.exec(x); if (!m) continue; reads++; const s = Number(m[1]); if (s !== state) { state = s; changes.push([Date.now(), s]); } } });
 const playing = async (ms) => { for (let i = 0; i < ms / 250 && state !== 3; i++) await sleep(250); return state === 3; };
+for (const name of REAL) { wanted = name; if (await find()) { tapNode(row); if (await playing(40000)) { log('real station:', name); break; } } log(`${name}: ${row ? 'does not play from here' : 'not found'}`); }
 if (!await playing(40000)) { shot(path.join(SHOTS, 'drops-not-playing.png')); log('FAIL the station plays', JSON.stringify(mediaSession()), said.join(' / ')); process.exit(1); }
 
 const results = [];
 // 1w7: how far behind the station's own sound (its burst of 10 s is the cushion). Only on the first connection
-{ await sleep(6000); const t = String(sh('dumpsys media_session; cat /proc/uptime', { quiet: true })), up = Number(/\n([\d.]+) [\d.]+\s*$/.exec(t)?.[1]), now = Date.now(), pkg = /package=app\.flacie[\s\S]{0,2500}/.exec(t)?.[0] ?? '';
+if (!REAL.length) { await sleep(6000); const t = String(sh('dumpsys media_session; cat /proc/uptime', { quiet: true })), up = Number(/\n([\d.]+) [\d.]+\s*$/.exec(t)?.[1]), now = Date.now(), pkg = /package=app\.flacie[\s\S]{0,2500}/.exec(t)?.[0] ?? '';
   const pos = Number(/position=(\d+)/.exec(pkg)?.[1]) / 1000, upd = Number(/updated=(\d+)/.exec(pkg)?.[1]) / 1000;
   log(`behind the station's own sound: ${((now - station.joinedAt) / 1000 + 10 - pos - (up - upd)).toFixed(1)} s, 10 s of it the cushion (position ${pos}, ${(up - upd).toFixed(1)} s old)`); }
 /** Listens for [secs]; [wrong] happens after two seconds. At most [most] seconds without sound, and playing at the end. */
@@ -76,6 +81,13 @@ async function listen(what, secs, most, wrong) {
   const ok = state === 3 && quiet / 1000 <= most && reads > secs; results.push(ok);
   log(`${ok ? 'PASS' : 'FAIL'} ${what}: ${(quiet / 1000).toFixed(1)} s of silence (at most ${most}) [${gaps.join(', ')}]${state === 3 ? '' : ', NOT PLAYING at the end'}, station joined again ${station.joins - joins} times, state read ${reads} times`);
   for (const l of said.slice(0, 6)) log('   ', l.slice(0, 200));
+}
+if (REAL.length) {
+  // a real listen, the screen off after the first minute, as in a pocket: not one gap, and the position went on as long as the clock
+  const pos = () => mediaSession().position; setTimeout(() => quietly('input keyevent KEYCODE_SLEEP'), 60_000);
+  await listen(`${wanted}, ${MINUTES} minutes`, MINUTES * 60, 0, () => { }); await quietly('input keyevent KEYCODE_WAKEUP'); log('position at the end:', pos(), 'the server said:', said.slice(-20).join(' / ') || 'nothing');
+  shot(path.join(SHOTS, 'real-end.png')); log(String(sh('logcat -d', { quiet: true }) ?? '').split('\n').filter((l) => /FLACieDiag/.test(l) && /radio/i.test(l)).map((l) => l.slice(l.indexOf('FLACieDiag'))).slice(-30).join('\n'));
+  console.log(`radio-drops: ${results.filter(Boolean).length} passed, ${results.filter((x) => !x).length} failed`); process.exit(results.every(Boolean) ? 0 : 1);
 }
 await listen('station held 5 s', 25, 0.5, () => station.hold(5));
 await listen('station held 10 s', 30, 2.5, () => station.hold(10));

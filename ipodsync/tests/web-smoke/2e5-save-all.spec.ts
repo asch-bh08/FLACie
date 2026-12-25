@@ -51,6 +51,8 @@ test('Save album in More downloads one zip of every song, in order', async ({ pa
 
 test('Save files in the queue saves the song playing and everything up next', async ({ page }) => {
   test.setTimeout(120_000);
+  // (the mock's songs last 3 s: on a busy machine the first was over before Pause was pressed, and only seven were left)
+  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/artist/Hires%20Lab');

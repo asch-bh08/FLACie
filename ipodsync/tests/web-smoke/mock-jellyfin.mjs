@@ -138,7 +138,7 @@ const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.allo
 let flakyFailed = false;
 const radioAsks = [], radioPlays = []; let radioDown = false, radioRefused = 0;
 let longSession = false, sessionPaused = false, sessionDeaf = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
-let noLyrics = new Set(), heldLyrics = null;
+let noLyrics = new Set(), heldLyrics = null, untimedWords = new Set(['s7']);
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
 const wordless = 's40';
 const streamLog = [];
@@ -350,8 +350,8 @@ http
    // marker: every test harness checks this before it talks to a Jellyfin
     if (p === '/__counts') return json(res, 200, counts);
     // GET /__nolyrics?ids=a,b: those songs have no lyrics in Jellyfin (1z-made-lyrics.spec.ts: lyrics made by ear)
-    // GET /__holdlyrics?id=s7: that song's words are on their way until it is asked again without an id (3f7-menu-stays.spec.ts)
-    if (p === '/__holdlyrics') { heldLyrics?.go(); heldLyrics = null; const id = u.searchParams.get('id'); if (id) { let go; const come = new Promise((r) => { go = r; }); heldLyrics = { id, come, go }; } return json(res, 200, {}); }
+    // GET /__holdlyrics?id=s7: that song's words are on their way until it is asked again without an id, and have no times then (3f7-menu-stays.spec.ts)
+    if (p === '/__holdlyrics') { heldLyrics?.go(); heldLyrics = null; const id = u.searchParams.get('id'); if (id) { let go; const come = new Promise((r) => { go = r; }); heldLyrics = { id, come, go }; untimedWords.add(id); } return json(res, 200, {}); }
     if (p === '/__nolyrics') { noLyrics = new Set((u.searchParams.get('ids') ?? '').split(',').filter(Boolean)); return json(res, 200, [...noLyrics]); }
     if (p === '/__reset') { for (const k of Object.keys(counts)) counts[k] = 0; images.clear(); streamLog.length = 0; return json(res, 200, counts); }
     // each stream asked for since the last reset (the song, its range, its query): what a load test failing on the count can print
@@ -442,7 +442,7 @@ http
     if (lyricsM && heldLyrics?.id === lyricsM[1]) await heldLyrics.come;
     if (lyricsM && (lyricsM[1] === wordless || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
     // Meridian 7's lyrics have no times, as many files' do (3l4)
-    if (lyricsM && lyricsM[1] === 's7') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
+    if (lyricsM && untimedWords.has(lyricsM[1])) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
     // Lab 1: a line every 3 s, the same words as 1z-radio-breaks puts on disk. The server keeps a song's words in memory, so whichever test asks first must get the same ones.
     if (lyricsM && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `mock lyric ${i + 1} for h1` })) });
     if (lyricsM) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Start: i * 6_000_000, Text: `mock lyric ${i + 1} for ${lyricsM[1]}` })) });

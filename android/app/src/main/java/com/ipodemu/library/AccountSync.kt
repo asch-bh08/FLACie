@@ -44,8 +44,9 @@ class AccountSync(private val app: App) {
     var signedIn by mutableStateOf(prefs.signedIn); private set
     /** Jellyfin turned this sign-in down (a 401 on the profile): Home says so with Sign in again, as the web's Home does. Cleared by a new sign-in. */
     var refused by mutableStateOf(false); private set
-    /** A change made here is not on the server yet (it was away): the Share sheet says so, and it is sent again by itself. */
-    var notSent by mutableStateOf(false); private set
+    /** Playlists (their id here) Jellyfin does not have as they are here, after a try that did not get through: that list's Share sheet says so (see ListsLate). */
+    var late by mutableStateOf(prefs.playlistsLate); private set
+    private val carried = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** This Jellyfin cannot share a playlist (from before 10.9). */
     var cannotShare by mutableStateOf(false); private set
     @Volatile private var listsLeft = false
@@ -119,6 +120,7 @@ class AccountSync(private val app: App) {
         app.userData.clearPersonal(); app.forgetListens(); prefs.dataOwner = ""
         // the last profile pulled was this person's: its history must not go up with the next person's first push
         lastRemote = null
+        carried.clear(); late = emptySet(); prefs.playlistsLate = emptySet()
         signedIn = false; status = "Signed out"
         lineJob?.cancel(); lineJob = null
         app.connect.refresh()
@@ -311,11 +313,9 @@ class AccountSync(private val app: App) {
 
     private suspend fun push() {
         val profile = buildProfile()
-        var failure: Exception? = null; var jfFailed = false
+        var failure: Exception? = null
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
-        if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e; jfFailed = true }
-        // (only what Jellyfin did not get: a NAS that could not be written says nothing about who sees a playlist)
-        notSent = jfFailed || listsLeft
+        if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e }
         failure?.let { throw it }
         // (the profile as it was sent: a song added while it was on its way is a change since)
         profile.optJSONArray("playlists")?.let { app.userData.held.set(remoteLists(it).map { l -> l.id to l.copy() }) }
@@ -589,9 +589,14 @@ class AccountSync(private val app: App) {
         }
         val snapshot = synchronized(ud) { ud.playlists.map { Triple(it, it.name, it.paths.toList()) } }
         var mirrored = 0; var old = false; val no = HashSet<String>()
+        // (as each was when tried: a change made while this runs is for the next try)
+        val tried = snapshot.filter { !it.first.theirs }.map { (pl, name, paths) -> ListsLate.Tried(pl.id, ListsLate.stamp(name, paths, pl.pub, pl.with), pl.mtime) }
+        val failed = HashSet<String>()
         for ((pl, name, paths) in snapshot) {
             // someone else's playlist: its songs, name and sharing are theirs to change (Jellyfin refuses most of it anyway)
             if (pl.theirs) continue
+            // (403: turned down, 404: gone, 405: too old; all said or repaired otherwise)
+            fun said(c: Int) { answered(c); if (c !in 200..299 && c != 403 && c != 404 && c != 405) failed += pl.id }
             // a song the playlist lists twice is in the Jellyfin copy twice: an imported playlist is exactly its source (owner, 7 Nov)
             val ids = paths.mapNotNull { jellyfinIdFor(it) }
             try {
@@ -600,7 +605,7 @@ class AccountSync(private val app: App) {
                 var jf = pl.jfId ?: if (makes) copyThere(name, ids) else null
                 if (jf != null) {
                     val (c, t) = http("GET", "$base/Playlists/$jf/Items?userId=$uid", token, null)
-                    answered(c)
+                    said(c)
                     if (c == 404) jf = null
                     else if (c in 200..299) {
                         val items = JSONObject(t).optJSONArray("Items") ?: JSONArray()
@@ -608,32 +613,33 @@ class AccountSync(private val app: App) {
                         if (have.map { it.optString("Id") } != ids) {
                             val entries = have.map { it.optString("PlaylistItemId") }.filter { it.isNotBlank() }
                             // (a fault halfway leaves the copy short: it counts as not sent, so the next try puts the songs back)
-                            if (entries.isNotEmpty()) answered(http("DELETE", "$base/Playlists/$jf/Items?entryIds=${entries.joinToString(",")}", token, null).first)
-                            if (ids.isNotEmpty()) answered(http("POST", "$base/Playlists/$jf/Items?ids=${ids.joinToString(",")}&userId=$uid", token, null).first)
+                            if (entries.isNotEmpty()) said(http("DELETE", "$base/Playlists/$jf/Items?entryIds=${entries.joinToString(",")}", token, null).first)
+                            if (ids.isNotEmpty()) said(http("POST", "$base/Playlists/$jf/Items?ids=${ids.joinToString(",")}&userId=$uid", token, null).first)
                         }
                         // each playlist's own Make public and people (owner, 17 Dec, 1y5/2d1); Jellyfin refuses it for someone else's playlist, and older Jellyfin ignores it
                         // (who may change it is asked for first; when that cannot be read now nothing of the sharing is written, or it would be taken from them)
                         val (ec, et) = if (pl.with.isEmpty()) 404 to "" else http("GET", "$base/Playlists/$jf", token, null)
-                        answered(ec); if (ec >= 500 || ec == 429 || ec <= 0) continue
+                        said(ec); if (ec >= 500 || ec == 429 || ec <= 0) continue
                         val (sc, _) = http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", pl.pub).put("Users", shares(pl, PlaylistMerge.editorsOf(ec, et))).toString())
-                        answered(sc); if (sc == 404 || sc == 405) old = true; if (sc == 403) no += pl.id
+                        said(sc); if (sc == 404 || sc == 405) old = true; if (sc == 403) no += pl.id
                     }
                 }
-                if (jf == null && ids.isEmpty() && (pl.pub || pl.with.isNotEmpty()) && !known) left = true
+                if (jf == null && ids.isEmpty() && (pl.pub || pl.with.isNotEmpty()) && !known) { left = true; failed += pl.id }
                 if (jf == null && makes) {
                     val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio").put("IsPublic", pl.pub).put("Users", shares(pl))
                     val (c, t) = http("POST", "$base/Playlists", token, body.toString())
-                    answered(c); if (c == 403) no += pl.id
+                    said(c); if (c == 403) no += pl.id
                     if (c in 200..299) jf = JSONObject(t).optString("Id").ifBlank { null }
                     // FLACie Web made one in that same moment: the older one stays, the one made here just now goes (and what differs is written on the next go)
                     val first = jf?.let { try { copyThere(name, ids, it) } catch (_: IOException) { null } catch (_: org.json.JSONException) { null } }
-                    if (first != null && http("DELETE", "$base/Items/$jf", token, null).first in 200..299) { jf = first; left = true }
+                    if (first != null && http("DELETE", "$base/Items/$jf", token, null).first in 200..299) { jf = first; left = true; failed += pl.id }
                 }
                 if (jf != pl.jfId) { pl.jfId = jf; ud.touchedExternally() }
                 if (jf != null) mirrored++
-            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; left = true /* offline: the profile copy still carries it; tried again */ }
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; left = true; failed += pl.id /* offline: the profile copy still carries it; tried again */ }
         }
         listsLeft = left; cannotShare = old; turnedDown = no
+        late = ListsLate.after(tried, failed, carried, late, prefs.accountSyncedAt).also { prefs.playlistsLate = it }
         lastMirrored = mirrored
         try { moveDjSwitches() } catch (_: Exception) { /* FLACie Web unreachable: tried again on the next sync */ }
     }

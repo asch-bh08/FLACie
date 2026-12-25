@@ -2,15 +2,16 @@ import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 import { setupDone } from './setup-done';
 
-// 3v2 (22 Dec), controls no test pressed: a station's Save, Only songs I have and its other stations; "Did you mean" and a filter's x; Home's New picks.
+// 3v2 (22 Dec), controls no test pressed: a station's Save, the songs of the library alone and its other stations; "Did you mean" and a filter's x; Home's New picks.
 test.use({ actionTimeout: 10_000 });
 
-test('a station: each of its stations is saved by itself, and Only songs I have plays', async ({ page }) => {
+test('a station: each of its stations is saved by itself, and the ones in the library play alone', async ({ page }) => {
   await signIn(page);
   await page.goto('/radio/station/teststation');
   const head = page.locator('.radio-station-head h1'), others = page.locator('.radio-others button');
   await expect(head).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Only songs I have' }).click();
+  // (4k6: it says how many, and what is left out)
+  const mine = page.getByRole('button', { name: /^Play only the \d+ in my library$/ }); await expect(mine).toHaveAttribute('title', /Nothing is streamed/); await expect(page.locator('.radio-about')).toContainText(/\d+ (is|are) in your library; the rest are streamed/); await mine.click();
   await expect(page.locator('.player button[aria-label^="Pause"]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save as playlist' }).click();
   const saved = page.locator('.radio-actions a', { hasText: 'Saved' });

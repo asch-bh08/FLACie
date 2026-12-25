@@ -94,6 +94,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
 
     /// <summary>Each account's saved live stations (data/radio-saved). Set once at start.</summary>
     public SavedStations? Saved { get; set; }
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string, IReadOnlyList<LiveRadio.Station>)> looks = new();
+    public (string Country, IReadOnlyList<LiveRadio.Station> Popular)? LastLook(UserSession s) => looks.TryGetValue(s.Id, out var l) ? l : null;
+    public void Looked(UserSession s, string country, IReadOnlyList<LiveRadio.Station> popular) { if (popular.Count > 0) looks[s.Id] = (country, popular); }
     public IReadOnlyList<LiveRadio.Station> SavedFor(UserSession s)
     {
         var list = Saved?.For(s.Id) ?? [];

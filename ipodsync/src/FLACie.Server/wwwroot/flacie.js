@@ -4681,6 +4681,9 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   function paint(r) {
     const m = middle(r), l = [...r.children], w = r.clientWidth, o = l.map((e) => Math.abs(off(r, e, m)));
     l.forEach((e, i) => { if (o[i] > w) return; const k = Math.min(1, o[i] / 150); e.style.setProperty("--z", (1 - k * .38).toFixed(3)); e.style.setProperty("--o", (1 - k * .45).toFixed(2)); });
+    // the page wears the colour of the station under the needle (4k7)
+    const page = r.closest(".radio-page"); if (!page) return;
+    const i = o.indexOf(Math.min(...o)), hue = l[i]?.querySelector(".tuner-face")?.style.getPropertyValue("--rt-h"); if (hue && page.style.getPropertyValue("--th") !== hue) page.style.setProperty("--th", hue);
   }
   const goTo = (r, e, smooth) => { if (r._tuner) r._tuner.to = e; r.scrollTo({ left: r.scrollLeft + off(r, e, middle(r)), behavior: smooth && !still() ? "smooth" : "instant" }); };
   function bind(r, net) {
@@ -4733,8 +4736,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const d = r._tuner; d.on = on || null; d.told = null;
     const e = on && [...r.children].find((x) => x.dataset.stop === on);
     if (e && !d.byHand) goTo(r, e, ride);
-    // nothing on and never touched: it stands on the first one (with more stations coming in the browser had kept it on another)
-    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, r.firstElementChild, false);
+    // nothing on and never touched: it stands on the one it starts on (with more stations coming in the browser had kept it on another)
+    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, [...r.children].find((x) => x.dataset.stop === r.dataset.start) || r.firstElementChild, false);
     paint(r);
   };
   /** The station under the needle. */

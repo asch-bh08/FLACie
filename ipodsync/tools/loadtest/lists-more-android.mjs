@@ -30,9 +30,9 @@ async function main() {
   const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
-  // 2. the station directory: nine stations, more than a list shows at first
+  // 2. the station directory: forty stations, more than a list shows at first (fourteen; with nine there was rightly no button, 25 Dec)
   const STN = Number(arg('station', 5397 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
-  const list = Array.from({ length: 9 }, (_, i) => ({ stationuuid: 'lab-' + i, name: `Lab Wave ${i + 1}`, url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America', countrycode: 'US',
+  const list = Array.from({ length: 40 }, (_, i) => ({ stationuuid: 'lab-' + i, name: `Lab Wave ${i + 1}`, url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America', countrycode: 'US',
     language: 'english', codec: 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }));
   const dir = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(list)); }).listen(STN, '127.0.0.1');
   kids.push({ kill: () => dir.close() });
@@ -81,6 +81,9 @@ async function main() {
   const MORE = /^(Show more|Show even more|Show all \d+|Show fewer songs)$/;
   let looks = 0;   // (what it saw on the way down, when there is no button)
   const more = async (tries = 14) => { for (let i = 0; i < tries; i++) { const b = all(MORE).find((x) => x.cy > 300 && x.cy < 2050); if (b) return b; if (i % 3 === 2) step(`more-${++looks}`); down(); await sleep(900); } step(`more-${++looks}-none`); return null; };
+  const waitMore = async (re) => { for (let i = 0; i < 14; i++) { const b = all(re).find((x) => x.cy > 300 && x.cy < 2050); if (b) return b; down(); await sleep(900); } step('no-button'); return null; };
+  // Back puts the keyboard away, but with none up it leaves the page
+  const keyboardAway = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }) ?? '')) key('KEYCODE_BACK'); await sleep(1500); };
   const RADIO = /^Radio\. /;   // Home's radio strip
   await sleep(12000);   // the library and the account sync (FLACie Web's address)
 
@@ -88,9 +91,10 @@ async function main() {
   check('Search opens', await tapWord(/^Search$/, 1900)); await sleep(1500);
   { const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
     const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); }
-  await sleep(800); typeText('song 1'); await sleep(1500); key('KEYCODE_BACK'); await sleep(3000); step('1-search');
-  { const first = await more(); check('Search: the songs end in Show more', !!first && /^Show more$/.test(label(first)), first ? label(first) : 'no button');
-    if (first) { tapNode(first); await sleep(1800); const next = await more(); step('1-search-more'); check('Search: a press shows more, and offers the next step', !!next && next && label(next) !== 'Show more', next ? label(next) : 'no button'); } }
+  await sleep(800); typeText('song 1'); await sleep(1500); await keyboardAway(); await sleep(1500); step('1-search');
+  // (beside a Top result the few songs end in See all songs, which opens them all; else in Show more)
+  { const first = await waitMore(/^(Show more|See all songs)$/); check('Search: the songs end in a button that opens the rest', !!first, first ? label(first) : 'no button');
+    if (first) { tapNode(first); await sleep(2500); const s = new Set(); for (let i = 0; i < 5 && s.size < 8; i++) { for (const x of texts()) { const m = /^Song \d+$/.exec(x); if (m) s.add(m[0]); } down(); await sleep(900); } step('1-search-more'); check('Search: a press shows more of them', s.size >= 8, `${s.size} songs`); } }
 
   // 2. Radio's stations
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
@@ -104,7 +108,7 @@ async function main() {
 
   // 3. a mix's own page: three songs, six, then all twenty (it stopped at forty with no button before)
   for (let i = 0; i < 16 && !all(/^Find a station or make a mix$/).some((x) => x.cy > 200); i++) { sh('input swipe 540 700 540 1800 300'); await sleep(700); }
-  { const f = all(/^Find a station or make a mix$/).pop(); if (f) tapAt(f.cx, f.cy); await sleep(900); typeText('testmix'); await sleep(1500); key('KEYCODE_BACK'); await sleep(1500); }
+  { const f = all(/^Find a station or make a mix$/).pop(); if (f) tapAt(f.cx, f.cy); await sleep(900); typeText('testmix'); await sleep(1500); await keyboardAway(); }
   { let r = null; for (let i = 0; i < 8 && !r; i++) { r = (dump() ?? []).find((x) => /^testmix Radio$/.test(label(x)) && x.cy < 2050); if (!r) { down(); await sleep(900); } } if (r) tapNode(r); }
   const head = await waitUi((n) => has(n, 'Test Mix One') && has(n, 'COMING UP'), 40000, 1200); step('3-mix');
   check('the mix opens', !!head);

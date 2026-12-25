@@ -4,6 +4,7 @@
 //   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
 //     --only="part of a test's name"   just those tests of the specs, while repairing one: the whole spec still has to pass before it lands
 //   node squad/test/check.mjs --walk "smoke-android.mjs" "moves-android.mjs --only 1A"   phone walks on GitHub's machines: up to 6 at once, an emulator each
+//   node squad/test/check.mjs --why <run id> [...]   what a run says so far, any account's, tests or walks: how far it is, each red test with its reason (instead of gh run view and its log)
 //   --replace   kill your run that is still going and start this one: only when its commit is known to be broken
 //   --no-wait   start it and come back later: the same command again picks the running one up
 // A pass is remembered by the code itself: the same code is never tested twice. Exit 0 = passed, 1 = failed, 2 = could not run.
@@ -37,7 +38,7 @@ async function failures(id) {
       const fl = /(\d+) flaky/.exec(m); if (fl) flaky.push(m.replace(/^.*?flaky/, '').replace(/\d+ passed.*/, '').trim().slice(0, 200));
       // every failed test of this part with its reason (all-failures-reporter.ts): GitHub drops the errors after the tenth
       if (t === 'all failures') { for (const l of String(a.message).split('\n')) { const [k, w = ''] = l.split(' ¦ '); if (k.trim()) out.push({ key: k.trim(), line: `${k.trim()}: ${w}`.slice(0, 260) }); } continue; }
-      if (a.annotation_level === 'failure' && !/exit code|Process completed/.test(m)) out.push({ key: t || m.slice(0, 80), line: `${t}: ${m}`.slice(0, 260) });
+      if (a.annotation_level === 'failure' && !/exit code|Process completed/.test(m)) out.push({ key: !t || t === 'phone walk' ? m.slice(0, 160) : t, line: `${t}: ${m}`.slice(0, 260) });
     }
     if (j.conclusion === 'failure' && !an.some((a) => a.annotation_level === 'failure' && !/exit code|Process completed/.test(a.message))) out.push({ key: `${j.name}`, line: `${j.name}: stopped at "${j.steps.find((s) => s.conclusion === 'failure')?.name}" (no test named)` });
   }
@@ -106,6 +107,20 @@ async function onEmulators() {
   return r.conclusion === 'success' ? 0 : 1;
 }
 
+/** Any run in a few lines, one still going too: what is red already can be repaired while the rest goes on. */
+async function why() {
+  if (!names.length || names.some((n) => !/^\d+$/.test(n))) throw new Refused('--why <run id>: the number at the end of the run\'s address', 2);
+  let red = 0;
+  for (const id of names) {
+    const [r, all, f] = await Promise.all([api(`repos/${SLUG}/actions/runs/${id}`), api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`), failures(id)]), done = all.jobs.filter((j) => j.status === 'completed'), min = Math.round((Date.parse(r.status === 'completed' ? r.updated_at : new Date().toISOString()) - Date.parse(r.run_started_at)) / 60000);
+    console.log(`${(r.conclusion ?? r.status).toUpperCase()} ${r.head_sha.slice(0, 9)} on ${r.head_branch}, ${min} min, ${done.length} of ${all.jobs.length} parts done, ${f.tests} passed`);
+    const going = all.jobs.filter((j) => j.status !== 'completed').map((j) => j.name.replace(/^run \/ /, '')); if (going.length) console.log(`still going: ${going.join(', ').slice(0, 300)}`);
+    if (f.flaky.length) console.log(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
+    for (const x of f.list.slice(0, 25)) console.log(`- ${x.line}`); red += f.list.length;
+  }
+  return red ? 1 : 0;
+}
+
 /** The name of the test when this line of Playwright's list says one failed (✘, or x on Windows), else null. */
 const failedLine = (l) => /^\s*(?:✘|x)\s+\d+\s+(.*)/.exec(l.replace(/\u001b\[[0-9;]*[A-Za-z]/g, ''))?.[1] ?? null;
 const port = () => new Promise((ok, no) => { const s = net.createServer(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
@@ -150,5 +165,5 @@ async function onThisPC() {
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
   }, 20 * 60000);
 }
-if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 10).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
-await cli(() => flag('here') ? onThisPC() : flag('walk') ? onEmulators() : onGitHub());
+if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 11).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
+await cli(() => flag('why') ? why() : flag('here') ? onThisPC() : flag('walk') ? onEmulators() : onGitHub());

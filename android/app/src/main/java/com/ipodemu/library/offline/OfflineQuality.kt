@@ -38,6 +38,13 @@ enum class OfflineQuality(val kbps: Int, val label: String, val says: String) {
             else -> want
         }
 
+        /** [fetch], but a file of a kind the phone cannot read is never kept as it is (3s4): saved as such it played only with the server there. It comes at the
+         *  pick, or at the biggest step when the original was picked. */
+        fun forPhone(want: Int, size: Long, durationMs: Long, unreadable: Boolean): Int {
+            val k = fetch(want, size, durationMs)
+            return if (k > 0 || !unreadable) k else if (want > 0) want else TOP.kbps
+        }
+
         /** The space a song will take at [want]. */
         fun expect(want: Int, size: Long, durationMs: Long): Long = fetch(want, size, durationMs).let { k -> if (k > 0 && durationMs > 0) bytes(k, durationMs) else size }
 

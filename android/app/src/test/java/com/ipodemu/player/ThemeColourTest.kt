@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -24,6 +25,53 @@ class ThemeColourTest {
         assertTrue("$all", all.max() - all.min() < .12)
         // and dark words on it read (4.5 to 1)
         assertTrue("$all", all.all { (it + .05) / .05 > 4.5 })
+    }
+
+    private fun ratio(a: Int, b: Int) = (maxOf(lum(a), lum(b)) + .05) / (minOf(lum(a), lum(b)) + .05)
+    /** [top] at [a] of its strength over [under]. */
+    private fun over(top: Int, a: Double, under: Int): Int {
+        fun m(shift: Int) = (((top shr shift) and 255) * a + ((under shr shift) and 255) * (1 - a)).toInt()
+        return argb(m(16), m(8), m(0))
+    }
+    private fun hsl(h: Int, s: Double, l: Double): Int {
+        val c = s * minOf(l, 1 - l)
+        fun f(n: Int): Int { val k = (n + h / 30.0) % 12; return (255 * (l - c * maxOf(-1.0, minOf(k - 3, 9 - k, 1.0)))).toInt() }
+        return argb(f(0), f(8), f(4))
+    }
+
+    /** Covers of every kind: white, black, greys, neons, every hue pale, deep and strong, and two colours in one. */
+    private fun everyKindOfCover(): List<SleeveColours> {
+        val plain = listOf(argb(255, 255, 255), argb(0, 0, 0), argb(20, 20, 20), argb(128, 128, 128), argb(235, 235, 235))
+        val neon = listOf(argb(57, 255, 20), argb(255, 0, 255), argb(0, 255, 255), argb(255, 255, 0), argb(255, 0, 0), argb(0, 0, 255), argb(255, 16, 240))
+        val hues = (0 until 360 step 3).flatMap { h -> listOf(.2, .5, 1.0).flatMap { s -> listOf(.12, .3, .5, .7, .9).map { l -> hsl(h, s, l) } } }
+        val two = (0 until 360 step 30).map { h -> SleeveColours.extract(IntArray(576) { hsl(if (it % 2 == 0) h else (h + 150) % 360, .9, .5) }) }
+        return (plain + neon + hues).map(::cover) + two + SleeveColours.DEFAULT
+    }
+
+    @Test fun words_read_on_every_cover() {
+        val bg = Palette.bg.toArgb(); val ink = Palette.ink.toArgb(); val dim = Palette.dim.toArgb()
+        for (c in everyKindOfCover()) {
+            fun reads(what: String, words: Int, ground: Int) = assertTrue("$what at hue ${c.hue}, ${c.sat}: ${ratio(words, ground)}", ratio(words, ground) >= 4.5)
+            reads("a main button's words", DesignColour.readableOn(c.main), c.main)
+            reads("the colour as words on the page", c.main, bg)
+            reads("a tinted button's words", c.toneFg, c.tone)
+            reads("words on the ground", ink, c.ground); reads("quiet words on the ground", dim, c.ground)
+            // the page's light is at .75 at the very top edge and 460 dp long; words begin under the status bar, where it is down to .68
+            reads("words in the light", ink, over(c.glow, .75, bg)); reads("quiet words in the light", dim, over(c.glow, .68, bg))
+        }
+    }
+
+    /** A colour is worked out off the main thread and then kept, so no page waits for it (3u8). */
+    @Test fun no_page_waits_for_its_colour() {
+        val code = java.io.File("src/main/java/com/ipodemu").walkTopDown().filter { it.extension == "kt" }.flatMap { f -> f.readLines().map { f.name to it.trim() } }.toList()
+        val reads = code.filter { (_, l) -> "coverReading(" in l && "fun coverReading(" !in l }
+        assertTrue("$reads", reads.size >= 4 && reads.all { (_, l) -> "withContext(Dispatchers.Default)" in l })
+        // the only other readers: coverReading itself, and the home screen widget, which is drawn away from the app's pages
+        val others = code.filter { (_, l) -> "SleeveColours.extract(" in l }.map { it.first }.toSet()
+        assertEquals(setOf("LivingSleeve.kt", "WidgetRender.kt"), others)
+        val memo = CoverColourMemo(4); val first = memo.remember("a", red, emptyList())
+        assertSame("kept: the next page takes it as it is", first, memo.remember("a", blue, emptyList()))
+        assertSame(first, memo.startFor("a")); assertSame("a cover still coming starts from the last one", first, memo.startFor("new"))
     }
 
     @Test fun every_glow_is_dark_and_much_the_same() {

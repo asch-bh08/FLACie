@@ -29,6 +29,8 @@ class OfflineEntry(
     var want: Int = -1,
     /** A bigger copy on its way for a song kept under an older address (3j7): that older entry's key, which goes once this one has finished. */
     var replaces: String? = null,
+    /** The kind of the server's file (wma, flac ...), "" when not known: one the phone cannot read comes down converted (3s4). */
+    var kind: String = "",
 ) {
     fun toTrack(): Track = Track(
         path = path, title = title, artist = artist, album = album, albumArtist = albumArtist, genre = genre, trackNo = trackNo, discNo = discNo,
@@ -81,7 +83,7 @@ class OfflineIndex {
                 // a bigger file than the copy kept here (owner, 20 Dec, 3j7): it comes down too, at the same pick, and takes over once finished
                 if (OfflineUpgrade.worth(t.size, old) && map[key] == null)
                     map[key] = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year,
-                        OfflineState.QUEUED, old.reason, 0L, 0L, old.addedMs, sizeHint = t.size, want = old.want, replaces = old.key)
+                        OfflineState.QUEUED, old.reason, 0L, 0L, old.addedMs, sizeHint = t.size, want = old.want, replaces = old.key, kind = kindOf(t))
             }
     }
 
@@ -104,14 +106,17 @@ class OfflineIndex {
             if (have.state == OfflineState.FAILED) { have.state = OfflineState.QUEUED; have.error = null }
             // asked again before it started: the new pick
             if (want >= 0 && have.bytes == 0L && have.state != OfflineState.DONE) have.want = want
+            if (have.kind.isEmpty()) have.kind = kindOf(t)
             return have
         }
-        val e = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year, OfflineState.QUEUED, reason, 0L, 0L, nowMs, sizeHint = t.size.coerceAtLeast(0L), want = want)
+        val e = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year, OfflineState.QUEUED, reason, 0L, 0L, nowMs, sizeHint = t.size.coerceAtLeast(0L), want = want, kind = kindOf(t))
         map[key] = e
         return e
     }
 
     fun remove(key: String): OfflineEntry? = map.remove(get(key)?.key ?: key)
+    /** The bigger copies still on their way for the entry [key] (3j7): they go when it goes. */
+    fun comingFor(key: String): List<OfflineEntry> = map.values.filter { it.replaces == key }
     fun clear() { map.clear(); sameAs.clear() }
 
     /** The next song to download: queued ones in the order they were added; a song left "downloading" by a crash counts as queued. */
@@ -124,12 +129,14 @@ class OfflineIndex {
     val pendingCount: Int get() = map.values.count { it.state == OfflineState.QUEUED || it.state == OfflineState.DOWNLOADING }
     val failedCount: Int get() = map.values.count { it.state == OfflineState.FAILED }
 
+    private fun kindOf(t: Track): String = t.filePath.substringAfterLast('.', "").lowercase()
+
     fun encode(): String {
         val a = JSONArray()
         for (e in map.values) a.put(JSONObject()
             .put("k", e.key).put("p", e.path).put("ti", e.title).put("ar", e.artist).put("al", e.album).put("aa", e.albumArtist).put("g", e.genre)
             .put("d", e.durationMs).put("ak", e.artKey ?: "").put("tn", e.trackNo).put("dn", e.discNo).put("y", e.year)
-            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext).put("sh", e.sizeHint).put("q", e.kbps).put("w", e.want).put("rp", e.replaces ?: ""))
+            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext).put("sh", e.sizeHint).put("q", e.kbps).put("w", e.want).put("rp", e.replaces ?: "").put("fk", e.kind))
         return JSONObject().put("v", VERSION).put("e", a).toString()
     }
 
@@ -150,7 +157,7 @@ class OfflineIndex {
                 val state = runCatching { OfflineState.valueOf(o.optString("st")) }.getOrDefault(OfflineState.QUEUED)
                 val reason = runCatching { OfflineReason.valueOf(o.optString("r")) }.getOrDefault(OfflineReason.MANUAL)
                 idx.map[key] = OfflineEntry(key, path, o.optString("ti"), o.optString("ar"), o.optString("al"), o.optString("aa"), o.optString("g"), o.optLong("d"),
-                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"), o.optInt("q"), o.optInt("w", -1), o.optString("rp").ifEmpty { null })
+                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"), o.optInt("q"), o.optInt("w", -1), o.optString("rp").ifEmpty { null }, o.optString("fk"))
             }
             return idx
         }
@@ -353,8 +360,9 @@ object AutoDownloadPlan {
         // a bigger copy on its way stands with the copy it replaces (3j7): it goes only when that one goes
         val gone = index.entries.filter { it.reason == OfflineReason.FAVORITE && it.replaces == null && it.key !in favKeys }.mapTo(HashSet()) { it.key }
         val remove = index.entries.filter { it.key in gone || it.replaces in gone }.map { it.key }
+        val removing = remove.toHashSet()
         // the favourites limit counts favourites only: the playlists kept offline filled it and no favourite came down for a week (owner, 14 Dec)
-        var used = index.entries.filter { it.key !in remove && (it.reason == OfflineReason.FAVORITE || it.key in favKeys) }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack(), kbps) }
+        var used = index.entries.filter { it.key !in removing && (it.reason == OfflineReason.FAVORITE || it.key in favKeys) }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack(), kbps) }
         val add = ArrayList<Track>()
         // what is still to come down of entries already queued takes from the free space too
         var room = freeBytes?.let { it - RESERVE_BYTES - index.entries.filter { e -> e.state != OfflineState.DONE }.sumOf { e -> (OfflineMath.estimateBytes(e.toTrack(), kbps) - e.bytes).coerceAtLeast(0L) } }

@@ -134,7 +134,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         return fileFor(e).takeIf { it.exists() && it.length() > 0 }
     }
 
-    /** The song's older copy, turned down by the check ([recheckAll]) and kept until the new one is here: for no signal only, as it stops early. Null when there is none. */
+    /** The song's older copy, turned down by the check ([recheckAll]) and kept until the new one is here ([localFile] plays it meanwhile); null when there is none.
+     *  For handing it over when the song got a new number on the server. */
     fun olderCopy(t: Track): File? {
         val e = synchronized(lock) { index[OfflineMath.keyOf(t.path)] } ?: return null
         if (e.state == OfflineState.DONE || e.ext.isEmpty()) return null
@@ -175,8 +176,16 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
 
     fun remove(path: String) {
         val key = OfflineMath.keyOf(path)
-        if (currentKey == key) cancelCurrent = true
-        synchronized(lock) { index.remove(key)?.let { fileFor(it).delete(); partFor(it).delete() }; save() }
+        synchronized(lock) {
+            // a bigger copy on its way goes with the copy it was for (3s4, 25 Dec: it went on downloading a song that had been taken off)
+            index.remove(key)?.let { gone ->
+                for (e in listOf(gone) + index.comingFor(gone.key).onEach { index.remove(it.key) }) {
+                    if (currentKey == e.key) cancelCurrent = true
+                    fileFor(e).delete(); partFor(e).delete()
+                }
+            }
+            save()
+        }
         changed()
         if (full) kick()   // room was made: what was waiting for it carries on
     }
@@ -202,7 +211,13 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         val favorites = follow(all)
         val plan = synchronized(lock) { AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L, freeBytes, prefs.offlineKbps) }
         for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
-        if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.FAVORITE)
+        if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.FAVORITE) else startFound()
+    }
+
+    /** The plan can put a bigger copy in line by itself ([OfflineIndex.learn]): it is saved and started, not left for the next app start or network change (3s4, 25 Dec). */
+    private fun startFound() {
+        if (prefs.offlinePaused || synchronized(lock) { (index.pendingCount == 0).also { if (!it) save() } }) return
+        changed(); kick()
     }
 
     // ---- albums and playlists ---------------------------------------------------------------------------------------------------------
@@ -235,7 +250,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         val plan = synchronized(lock) { PlaylistKeepPlan.plan(lists, favoriteKeys, index) }
         for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
         if (plan.demoteKeys.isNotEmpty()) { synchronized(lock) { for (k in plan.demoteKeys) index[k]?.reason = OfflineReason.FAVORITE; save() }; changed() }
-        if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.PLAYLIST)
+        if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.PLAYLIST) else startFound()
     }
 
     // ---- the worker -------------------------------------------------------------------------------------------------------------------
@@ -265,7 +280,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
             if (why != null) {
                 bad++
                 Log.i("FLACie", "offline check: ${e.title}: $why, fetching it again")
-                // what still plays stays until the new copy has taken its place ([finish]); see [olderCopy]
+                // what still plays stays until the new copy has taken its place ([finish]); see [localFile]
                 if (!OfflineMath.playsMeanwhile(f.length(), headOf(f))) f.delete()
                 synchronized(lock) { e.state = OfflineState.QUEUED; e.bytes = 0; e.error = null }
             }
@@ -425,7 +440,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
             val part = partFor(e)
             var have = if (part.exists()) part.length() else 0L
             // the quality picked now, for a song only starting; one part way down carries on as it began
-            if (have == 0L) e.kbps = if (prefs.accountUserId.isBlank()) 0 else OfflineQuality.fetch(OfflineQuality.startAt(e.want, prefs.offlineKbps), e.sizeHint, e.durationMs)
+            if (have == 0L) e.kbps = if (prefs.accountUserId.isBlank()) 0 else OfflineQuality.forPhone(OfflineQuality.startAt(e.want, prefs.offlineKbps), e.sizeHint, e.durationMs,
+                com.ipodemu.playback.PlaySource.cannotRead("song." + e.kind))
             // a converted copy is made as it is sent and can't be carried on from the middle: from its start again
             if (e.kbps > 0 && have > 0) { part.delete(); have = 0L }
             // a song saved under the server's older address is fetched from the server in use, with its sign-in: from the old address it went without

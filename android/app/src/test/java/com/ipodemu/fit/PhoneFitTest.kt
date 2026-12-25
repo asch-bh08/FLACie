@@ -1,9 +1,16 @@
 package com.ipodemu.fit
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import com.ipodemu.player.BareScreen
+import com.ipodemu.player.DesignFonts
+import com.ipodemu.player.KitTokens
+import com.ipodemu.player.NoCut
 import com.ipodemu.App
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
@@ -20,6 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlin.math.abs
 
 /**
  * The phone fit check (owner, 20 Dec, 3g6: "…").
@@ -53,6 +61,10 @@ class PhoneFitTest {
     @Test fun quietBigText() { walk("quiet-S22-big-text", "w360dp-h780dp-xxhdpi", font = 1.3f, quiet = true) }
     @Test fun quietFoldOpen() { walk("quiet-Fold-open-750x832", "w750dp-h832dp-xxhdpi", quiet = true) }
     @Test fun quietLandscape() { walk("quiet-side-780x360", "w780dp-h360dp-land-xxhdpi", quiet = true) }
+    // the hard cases (3t3): pages for what isn't there, empty lists, very long names, and nothing answering (no signal), on the smallest phone with text
+    // twice the size and on a tablet. Nothing cut, and every drawn word in one of the shared sizes
+    @Test fun hardSmallest() { walk("hard-smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f, hard = true) }
+    @Test fun hardTablet() { walk("hard-tablet-800x1280", "w800dp-h1280dp-xhdpi", hard = true) }
     @Test fun everyWidth() {
         val all = LinkedHashMap<String, MutableList<Int>>()
         for (w in 300..1000 step 50) for (p in walk("w$w", "w${w}dp-h780dp-xxhdpi", gate = false)) all.getOrPut(p) { ArrayList() } += w
@@ -69,7 +81,7 @@ class PhoneFitTest {
         if (missing.isNotEmpty()) throw AssertionError("the size check never opens: ${missing.joinToString(", ")}")
     }
 
-    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false): List<String> {
+    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false, hard: Boolean = false): List<String> {
         RuntimeEnvironment.setQualifiers(qualifiers)
         if (font != 1f) RuntimeEnvironment.setFontScale(font)
         val app = RuntimeEnvironment.getApplication() as App
@@ -81,6 +93,8 @@ class PhoneFitTest {
         val list = app.userData.createPlaylist("Songs for a very long drive home on a Sunday evening")
         songs.take(25).forEach { app.userData.addToPlaylist(list.id, it.path) }
         val found = ArrayList<String>()
+        val offSize = ArrayList<String>()
+        val empty = if (hard) app.userData.createPlaylist("Nothing in this one yet, however long its name is going to be").id else ""
         ActivityScenario.launch(MainActivity::class.java).use { sc ->
             rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }
             rule.waitForIdle()
@@ -89,7 +103,22 @@ class PhoneFitTest {
                 "Feel The Heat Of The Night: The Greatest Hits 1990-2003", null, 225_000, 1, 1, year = "2003")
             com.ipodemu.library.MadeLists.opened["fit"] = com.ipodemu.library.MadeLists.Full("fit", "Songs for a very long drive home on a Sunday evening", "Made for you, new every day",
                 songs.take(25).map { com.ipodemu.library.RecPick(it.path, it.title, it.artist, it.album, it.durationMs, false, null) })
-            val pages: List<Pair<String, () -> Unit>> = if (quiet) listOf(
+            val pages: List<Pair<String, () -> Unit>> = if (hard) listOf(
+                "album" to { go(Screen.Detail(DetailKind.ALBUM, album.albumKey)) },
+                "artist" to { go(Screen.Detail(DetailKind.ARTIST, album.artist)) },
+                "playlist" to { go(Screen.Detail(DetailKind.USER, list.id)) },
+                "no-album" to { go(Screen.Detail(DetailKind.ALBUM, "no such album")) },
+                "no-artist" to { go(Screen.Detail(DetailKind.ARTIST, "Nobody of that very long name at all")) },
+                "no-playlist" to { go(Screen.Detail(DetailKind.USER, "no-such-list")) },
+                "empty-playlist" to { go(Screen.Detail(DetailKind.USER, empty)) },
+                "offline" to { go(Screen.Offline) },
+                "downloads" to { go(Screen.Downloads) },
+                "online-song" to { go(Screen.CatalogSong(online.copy(artUrl = "https://covers.example/never.jpg"), emptyList())) },
+                // last: the library emptied
+                "no-songs" to { app.library.fitShow(emptyList()); go(Screen.Lib(LibKind.SONGS)) },
+                "no-albums" to { go(Screen.Lib(LibKind.ALBUMS)) },
+                "no-liked" to { go(Screen.Detail(DetailKind.FAVORITES)) },
+            ) else if (quiet) listOf(
                 "genres" to { go(Screen.Lib(LibKind.GENRES)) },
                 "genre" to { go(Screen.Detail(DetailKind.GENRE, "Eurodance")) },
                 "recent" to { go(Screen.Detail(DetailKind.RECENT)) },
@@ -153,11 +182,35 @@ class PhoneFitTest {
                     if (page == "np") roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" }?.let { roots = listOf(PhoneFit.screenOf(it, ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
                     found += PhoneFit.check(roots, ctx)
+                    if (hard) offSize += offSizes(page, roots)
                 }
             }
         }
+        if (offSize.isNotEmpty()) throw AssertionError("$size: text off the shared sizes:\n" + offSize.distinct().joinToString("\n"))
         if (gate) gate(size, found, found)
         return found
+    }
+
+    /** The drawn words in a size of their own. What is typed stays 16, and a heading (the serif, or from 18 up) has its own; a line too long may be a
+     *  step down (NoCut.FLOOR). */
+    private fun offSizes(page: String, roots: List<SemanticsNode>): List<String> {
+        val shared = listOf(KitTokens.LABEL, KitTokens.SMALL, KitTokens.BODY)
+        val out = ArrayList<String>()
+        fun look(n: SemanticsNode) {
+            if (n.config.contains(SemanticsActions.SetText)) return
+            val read = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
+            if (read != null) {
+                val results = ArrayList<TextLayoutResult>(); read(results)
+                results.firstOrNull()?.layoutInput?.let { i ->
+                    val s = i.style.fontSize
+                    if (s.isSp && s.value < 18f && i.style.fontFamily != DesignFonts.serif && shared.none { abs(s.value - it) < .05f || abs(s.value - it * NoCut.FLOOR) < .05f })
+                        out += "$page: ${s.value} sp \"${i.text.text.take(40)}\""
+                }
+            }
+            n.children.forEach(::look)
+        }
+        rule.runOnUiThread { roots.forEach(::look) }
+        return out
     }
 
     /** Writes the list and fails on any problem not in the baseline (which stays empty: 3g7). */

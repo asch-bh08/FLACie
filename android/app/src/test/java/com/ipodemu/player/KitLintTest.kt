@@ -14,16 +14,28 @@ class KitLintTest {
     private val dir = File("src/main/java/com/ipodemu/player")
     private val listFile = File("src/test/resources/txt-size-allowlist.txt")
 
-    /** 3t3, option A: on Now Playing, Info and Radio too a name is 16, a note 14 and a small label 11 (times and the quality in the mono face 13); above 17 it is a heading. */
+    /** 3t3, option A: a name, a button or a value is 15, what explains it 13, a small label 11, nothing in between (the web's OneTypeSystemTests; KitTokens
+     *  BODY, SMALL, LABEL). Above 17 it is a heading. */
     @Test
     fun noTextSitsBetweenANameAndANote() {
-        val own = Regex("""(?<![A-Za-z])(SText|MonoLabel|SignalLine|DownloadTagLine|LiveRadioLine)\(""")
-        val size = Regex("""\bsize(?:: Float)? = ([0-9.]+)f"""); val mono = Regex("MonoLabel|SignalLine|DownloadTagLine|SleeveFonts\\.mono")
-        val bad = File("src/main/java/com/ipodemu/player").listFiles()!!.filter { it.extension == "kt" }.flatMap { f ->
+        val own = Regex("""(?<![A-Za-z])(SText|MonoLabel|SignalLine|DownloadTagLine|LiveRadioLine|KindFacts|AirWord)\(""")
+        val size = Regex("""\bsize(?:: Float)? = ([0-9.]+)f""")
+        val shared = setOf(KitTokens.LABEL, KitTokens.SMALL, KitTokens.BODY)
+        val bad = dir.listFiles()!!.filter { it.extension == "kt" }.flatMap { f ->
+            // Now Playing's own file is still on 16 and 14 beside them: take this line out once it has moved
+            val ok = if (f.name == "LivingSleeve.kt") shared + setOf(14f, 16f) else shared
             f.readLines().withIndex().filter { (_, l) -> own.containsMatchIn(l) }.flatMap { (i, l) ->
-                size.findAll(l).map { it.groupValues[1].toFloat() }.filter { v -> v < 18f && v !in (if (mono.containsMatchIn(l)) setOf(11f, 13f, 14f, 15f) else setOf(11f, 14f, 16f)) }
-                    .map { v -> "${f.name}:${i + 1} $v" }.toList() } }
-        assertTrue("A name is 16, a note 14, a label 11, a time or the quality 13: $bad", bad.isEmpty())
+                size.findAll(l).map { it.groupValues[1].toFloat() }.filter { v -> v < 18f && v !in ok }.map { v -> "${f.name}:${i + 1} $v" }.toList() } }
+        assertTrue("A name is 15, a note 13, a label 11: $bad", bad.isEmpty())
+    }
+
+    /** The same for text styles written out by hand, anywhere in the app. What is typed stays 16, as on the web. */
+    @Test
+    fun noTextStyleIsOffTheSharedSizes() {
+        val off = Regex("""\b(?:fontSize|textSize) = (?:[89]|10|12|14|17|18)(?:\.\d+)?(?:\.sp|f)\b""")
+        val bad = File("src/main/java/com/ipodemu").walkTopDown().filter { it.extension == "kt" && it.name !in IPOD_FILES && it.name != "LoginUi.kt" /* sign-in keeps its own look, as on the web */ }.flatMap { f ->
+            f.readLines().withIndex().filter { (_, l) -> off.containsMatchIn(l) }.map { (i, l) -> "${f.name}:${i + 1} ${off.find(l)!!.value}" } }.toList()
+        assertTrue("use KitTokens.TYPE_BODY, TYPE_META or TYPE_LABEL: $bad", bad.isEmpty())
     }
 
     @Test fun noNewHandSizedText() {

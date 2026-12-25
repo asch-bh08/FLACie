@@ -4,4 +4,4 @@
 OPEN since 25 Dec 01:39 (beta 149.112 and the website are out). Finished and tested work lands now; a2 freezes again at 05:15 for the morning release.
 a2 | 2d1 | 2d1+1y5 sharing to Jellyfin from the web; 2e5+1g2 station page and song-on-air cover (web); 1o0+1f5 TrackList.razor, long lists; 3b6 InfoPanel.kt; 4i4 radio strip, tuner | since 25 Dec 03:16
 a3 | 4g9 | handed over from a2 | since 25 Dec 04:28
-a1 | 4j9 | mixes (ForYouMixes, Home.cs, DayMixes.kt, TasteImport); 4i2 phone speed (ArtCache.kt, DownloadsUi.kt, Songs/queue in PlayerUi.kt, cold-start); first-tap; 4k4 measure 26 Dec | since 25 Dec 05:03
+a1 | 4j9 | mixes; 4i2 phone speed (ArtCache.kt, DownloadsUi.kt, Songs/queue in PlayerUi.kt, cold-start); 1h7 offline copies (OfflineManager.kt); 1n7+1n8 walks only (np-edges); first-tap; 4k4 on 26 Dec | since 25 Dec 05:10

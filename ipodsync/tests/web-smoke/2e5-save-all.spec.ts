@@ -86,9 +86,12 @@ for (const [what, width] of [['station', 1440], ['station', 320], ['artist', 320
       expect(await save.evaluate((b) => b.scrollWidth <= b.clientWidth + 1)).toBe(true);
     } else {
       if (what === 'playlist') {
-        await page.goto('/playlists');
-        const p = page.locator('main a[href^="/playlist/"]').first(); await expect(p).toBeVisible({ timeout: 20_000 });
-        await page.goto((await p.getAttribute('href'))!);
+        // one of its own, made here: the station's songs saved as a playlist
+        await page.goto('/radio/station/lab');
+        const made = page.locator('.radio-actions a', { hasText: 'Saved' });
+        await expect(page.getByTestId('station-save-files')).toBeVisible({ timeout: 30_000 });
+        await expect(async () => { if (!await made.count()) await page.getByRole('button', { name: 'Save as playlist' }).click({ timeout: 2_000 }); await expect(made).toBeVisible({ timeout: 2_000 }); }).toPass({ timeout: 20_000 });
+        await made.click(); await expect(page.locator('.tracks .track').first()).toBeVisible({ timeout: 20_000 });
       } else if (what === 'liked') {
         // one song liked first, so there is something to save
         await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();

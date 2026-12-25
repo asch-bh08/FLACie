@@ -26,7 +26,7 @@ test('share an album: the link opens it, signing in comes back to it, and it pla
   const teal = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60" fill="hsl(180,65%,38%)"/></svg>';
   const hue = (p: Page, css: string) => p.locator(css).first().evaluate((e) => getComputedStyle(e).backgroundColor);
   await context.route('**/art/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: teal })); await page.reload();
-  const green = async (p: Page, css: string) => { const [r, g, b] = (await hue(p, css)).match(/[\d.]+/g)!.map(Number); return g > r + 40 && b > r + 40; };
+  const green = async (p: Page, css: string) => { const [r, g, b] = ((await hue(p, css)).match(/[\d.]+/g) ?? [0, 0, 0]).map(Number); return g > r + 40 && b > r + 40; };
   await expect.poll(() => green(page, '.pb-play')).toBe(true); const worn = await hue(page, '.pb-play');
   // no share sheet here (a PC browser): the link is copied
   await page.evaluate(() => { (navigator as any).share = undefined; });

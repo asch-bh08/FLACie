@@ -77,13 +77,16 @@ async function main() {
   const hear = () => { const m = mediaSession(); return { title: (m.description ?? '').split(',')[0], playing: m.state === 3 }; };
 
   sh('settings put system screen_off_timeout 1800000', { quiet: true });
-  const crashed = () => /FATAL EXCEPTION/.test(sh('logcat -d -s AndroidRuntime:E', { quiet: true }));
+  // (only FLACie's own: the emulator's screen reader fell over by itself, 25 Dec)
+  const crashed = () => new RegExp('Process: ' + PKG.replace('.', '\\.')).test(sh('logcat -d -s AndroidRuntime:E', { quiet: true }));
   const pic = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } };
   // the bar's words, not its middle: with a station on, the DJ button is there (25 Dec: the walk opened the DJ instead)
   const openPlayer = async () => { const n = (dump() ?? []).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (n) tapAt(Math.round(n.x1 + n.w * .3), n.cy); return !!n; };
   // on a short screen the strip stands under the half circle: down to it
   const stripBelow = async () => { let n = dump(); for (let i = 0; i < 4 && !strip(n); i++) { drag(60, 900, 60, 500); await sleep(900); n = dump(); } return n; };
   const strip = (n) => (n ?? []).find((x) => /^Radio\. /.test(label(x)));
+  // off the stations with adverts: a song of the library covers their break, and then there is no station to turn from (25 Dec)
+  const calm = async () => { for (let i = 0; i < 6; i++) { const n = dump(), s = strip(n); if (!s || !/Lab (Ads|Break|Two Songs|Quiet)/.test(label(s))) return; const k = find(n, 'Next station'); if (!k) return; tapNode(k); await sleep(4000); } };
   const playKey = (n) => (n ?? []).find((x) => /^(Play|Stop) /.test(label(x)) && Math.abs(x.cy - (strip(n)?.cy ?? -999)) < 90);
   const stops = (n) => (n ?? []).filter((x) => /^Play .*(Lab|Radio|UK|London)/.test(label(x)));
 
@@ -113,9 +116,9 @@ async function main() {
   let pk = playKey(ui); check('one tap stops it', /^Stop /.test(label(pk ?? {})), label(pk ?? {})); if (pk) { tapNode(pk); await sleep(2500); check('it stopped', !hear().playing); pk = playKey(dump()); if (pk) tapNode(pk); await sleep(3500); check('and one tap plays it again', hear().playing); }
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
   // Now Playing: the small dial
-  await openPlayer(); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
+  await calm(); await openPlayer(); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
   if (dial) { const was = (ui ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; drag(700, dial.cy, 420, dial.cy); await sleep(4500); const is = (dump() ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next'); }
-  key('KEYCODE_BACK'); await sleep(1500);
+  key('KEYCODE_BACK'); await sleep(1500); await calm();
   // other sizes: Home, Radio and the player
   for (const [n, size, dens, font] of [['320', '720x1280', 360, 1.0], ['320-big', '720x1280', 360, 1.3], ['s22-big', '1080x2340', 480, 1.3], ['open', '1812x2176', 400, 1.0]]) {
     sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${font}`); await sleep(5000);

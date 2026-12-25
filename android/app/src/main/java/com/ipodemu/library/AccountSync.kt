@@ -54,6 +54,10 @@ class AccountSync(private val app: App) {
     private var qcJob: Job? = null
     /** The newest profile copy pulled; whatever other apps keep in it (FLACie Web's play history) is written back untouched. */
     @Volatile private var lastRemote: JSONObject? = null
+    /** The account's copy on Jellyfin as this phone last read or wrote it, and the looks it had turned back then: a copy that differs was saved by another device. */
+    @Volatile private var seenProfile: String? = null
+    @Volatile private var seenLooks: Set<String>? = null
+    private fun forgetAccountCopy() { lastRemote = null; seenProfile = null; seenLooks = null }
 
     // ---- sign in / out ------------------------------------------------------------------------------------------
 
@@ -107,6 +111,9 @@ class AccountSync(private val app: App) {
     fun cancelQuickConnect() { qcJob?.cancel(); qcJob = null; quickCode = null }
 
     fun signOut() {
+        // a station, a Jam and the open line are this account's: left now, without a restart (3s4)
+        app.stations.leave(); if (app.jam.inJam) app.jam.leave()
+        lineJob?.cancel(); lineJob = null; lineRev = ""
         val base = prefs.accountServer; val token = prefs.accountToken
         if (base.isNotBlank()) scope.launch { try { http("POST", "$base/Sessions/Logout", token, null) } catch (_: Exception) {} }
         // a Jellyfin connection that was only borrowing the account's token goes with it
@@ -118,7 +125,7 @@ class AccountSync(private val app: App) {
         // and so do the favourites, playlists and history: they are in the account, and must not be merged into the next person's
         app.userData.clearPersonal(); app.forgetListens(); prefs.dataOwner = ""
         // the last profile pulled was this person's: its history must not go up with the next person's first push
-        lastRemote = null
+        forgetAccountCopy()
         app.invites.signedOut()
         com.ipodemu.player.SavedStations.forget(); com.ipodemu.player.FrequentStations.forget()
         signedIn = false; status = "Signed out"
@@ -132,7 +139,7 @@ class AccountSync(private val app: App) {
         prefs.accountUserId = user.getString("Id")
         prefs.accountUserName = user.optString("Name")
         // another account's favourites and playlists still on this device (signed in before the sign-out cleared them): never merged into this one
-        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != prefs.accountUserId) { app.userData.clearPersonal(); app.forgetListens(); lastRemote = null }
+        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != prefs.accountUserId) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
         prefs.dataOwner = prefs.accountUserId
         if (!prefs.hasNasAccount || prefs.accountKind != "nas") prefs.accountKind = "jellyfin"
         signedIn = true; refused = false
@@ -191,6 +198,7 @@ class AccountSync(private val app: App) {
     private var lineJob: Job? = null
     private var lineRev = ""
     fun startWatching() {
+        shown = true
         if (!prefs.signedIn || lineJob?.isActive == true) return
         lineJob = scope.launch {
             var noLine = false
@@ -209,7 +217,9 @@ class AccountSync(private val app: App) {
             }
         }
     }
-    fun stopWatching() { lineJob?.cancel(); lineJob = null }
+    fun stopWatching() { shown = false; lineJob?.cancel(); lineJob = null }
+    /** The app is on the screen: signing in there opens the line at once, not only the next time the app is opened (3s4). */
+    private var shown = false
 
     private var pushJob: Job? = null
     /**
@@ -244,12 +254,13 @@ class AccountSync(private val app: App) {
         val remote = ProfileOwner.choose(own, nas, if (prefs.hasJellyfinAccount) prefs.accountUserId else null)
         if (remote != null) lastRemote = remote
         val restored = if (remote != null) apply(remote) else 0
+        if (own != null && remote === own) { seenProfile = own.toString(); seenLooks = looksOf(own) }
         // the server unreachable is a failed sync (tried again); anything else about its playlists is not worth failing the sync for
         if (prefs.hasJellyfinAccount) try { pullJellyfinPlaylists() } catch (e: IOException) { throw e } catch (_: Exception) {}
         push()
         status = "Synced" + if (restored > 0) ", restored $restored service connection${if (restored == 1) "" else "s"}" else ""
         // a sign-in (or a Jellyfin account restored from the NAS copy) brings Connect up
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh() }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh(); if (shown) startWatching() }
         // FLACie Web just became known (a new sign-in): the DJ's settings are fetched now, not when a queue starts, so the first song played is not
         // already past when they say the DJ is on
         // the shuffle rules told to the DJ (favourites first, no artist twice in a row): the shuffle button follows them too (queue item 14)
@@ -278,7 +289,7 @@ class AccountSync(private val app: App) {
         prefs.nasUsername = user.trim(); prefs.nasPassword = password; prefs.nasDomain = domain.trim()
         prefs.accountKind = "nas"
         val who = "nas:" + host.trim().lowercase() + "/" + user.trim().lowercase()
-        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != who) { app.userData.clearPersonal(); app.forgetListens(); lastRemote = null }
+        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != who) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
         prefs.dataOwner = who
         signedIn = prefs.signedIn
         syncNow()
@@ -302,11 +313,38 @@ class AccountSync(private val app: App) {
         return try { JSONObject(raw) } catch (_: Exception) { null }
     }
 
+    /**
+     * A save goes over the account's whole copy, so what another device saved since this phone last read it is taken in first, as FLACie Web does before
+     * it saves (3s4): a heart pressed in the car used to write over a playlist made on the web meanwhile. Only what has its own rule for two sides;
+     * the connections set up here stay as they are.
+     */
+    private suspend fun foldIn() {
+        val there = pull() ?: return
+        val text = there.toString()
+        if (text == seenProfile) return
+        lastRemote = there
+        takeLists(there)
+        val looks = looksOf(there)
+        // a switch set here since the last read, and only now being saved, stays
+        if (looks != null && seenLooks != null && looks != seenLooks && prefs.oldLooks == seenLooks) setLooks(looks)
+        seenLooks = looks; seenProfile = text
+    }
+
+    private fun looksOf(r: JSONObject): Set<String>? = r.optJSONArray("oldLooks")?.let { a -> List(a.length()) { a.optString(it) }.filter { com.ipodemu.player.Looks.known(it) }.toSet() }
+
+    private suspend fun setLooks(theirs: Set<String>) {
+        if (theirs == prefs.oldLooks) return
+        prefs.oldLooks = theirs
+        kotlinx.coroutines.withContext(Dispatchers.Main) { com.ipodemu.player.Looks.off = theirs }
+    }
+
     private suspend fun push() {
-        val profile = buildProfile()
         var failure: Exception? = null; var jfFailed = false
+        // (the account could not be read: it is not written over either, and the next try does both)
+        if (prefs.hasJellyfinAccount) try { foldIn() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e; jfFailed = true }
+        val profile = buildProfile()
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
-        if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e; jfFailed = true }
+        if (prefs.hasJellyfinAccount && !jfFailed) try { pushJellyfin(profile); seenProfile = profile.toString(); seenLooks = looksOf(profile) } catch (e: Exception) { failure = e; jfFailed = true }
         // (only what Jellyfin did not get: a NAS that could not be written says nothing about who sees a playlist)
         notSent = jfFailed || listsLeft
         failure?.let { throw it }
@@ -421,6 +459,19 @@ class AccountSync(private val app: App) {
         // no Jellyfin connection of its own: the account's server + user token is one
         if (p.jellyfinUrl.isBlank() && p.hasJellyfinAccount) { p.jellyfinUrl = p.accountServer; p.jellyfinApiKey = p.accountToken; restored++ }
 
+        // the account's recent searches (the web's and other phones'), this phone's own first, ten at most
+        r.optJSONArray("searches")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { it.isNotBlank() }
+            p.recentSearches = (p.recentSearches + theirs).distinctBy { it.lowercase() }.take(10) }
+        // the looks turned back on the web or another phone (the account's list wins: it is a few switches, last one set counts)
+        looksOf(r)?.let { setLooks(it) }
+        takeLists(r)
+        if (restored > 0) app.library.reconnectAll()
+        return restored
+    }
+
+    /** The account's favourites, playlists, ratings and plays, merged with this phone's: each has its own rule for a change on both sides. */
+    private suspend fun takeLists(r: JSONObject) {
+        val p = prefs
         val favs = r.optJSONArray("favorites") ?: JSONArray()
         val incomingFavs = List(favs.length()) { favs.getJSONObject(it) }.map { FavoriteSync.Fav(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) }
         val goneArr = r.optJSONArray("favgone") ?: JSONArray()
@@ -431,12 +482,6 @@ class AccountSync(private val app: App) {
         // old on-device playlists hidden on another install stay hidden here
         r.optJSONArray("hidden")?.let { a -> p.hiddenPlaylists = p.hiddenPlaylists + List(a.length()) { a.getString(it) } }
         val incomingRatings = app.userData.ratings.parse(r.optJSONArray("ratings"))
-        // the account's recent searches (the web's and other phones'), this phone's own first, ten at most
-        r.optJSONArray("searches")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { it.isNotBlank() }
-            p.recentSearches = (p.recentSearches + theirs).distinctBy { it.lowercase() }.take(10) }
-        // the looks turned back on the web or another phone (the account's list wins: it is a few switches, last one set counts)
-        r.optJSONArray("oldLooks")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { com.ipodemu.player.Looks.known(it) }.toSet()
-            if (theirs != p.oldLooks) { p.oldLooks = theirs; kotlinx.coroutines.withContext(Dispatchers.Main) { com.ipodemu.player.Looks.off = theirs } } }
         // the play history FLACie Web keeps: merged with this phone's plays, so Recently Played (and the car's) follows the account
         val hist = r.optJSONArray("history") ?: JSONArray()
         val incomingHistory = List(hist.length()) { hist.optJSONObject(it) }.filterNotNull().map { HistorySync.Entry(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) }.filter { it.p.isNotEmpty() }
@@ -445,8 +490,6 @@ class AccountSync(private val app: App) {
             app.userData.setHistory(HistorySync.merge(app.userData.history(), incomingHistory))
         }
         app.userData.held.set(incoming.map { it.id to it.copy() })
-        if (restored > 0) app.library.reconnectAll()
-        return restored
     }
 
     /**

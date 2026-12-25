@@ -7,9 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.ipodemu.App
@@ -40,7 +40,8 @@ class RadioTuneTest {
         rule.onNodeWithText("Try again").assertIsDisplayed().performClick(); assertEquals(1, asked)
         rule.runOnUiThread { dab = listOf(st("a", long), st("b", "Lab FM")) }; rule.waitForIdle()
         rule.onAllNodesWithText("Try again").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Play $long").assertIsDisplayed()
+        // on the dial and on the big Play under it, which names the station it starts (4k7)
+        rule.onAllNodesWithContentDescription("Play $long").assertCountEquals(2)[0].assertIsDisplayed()
         // the other kinds say what is missing, with nothing to press that cannot help
         rule.onAllNodesWithText("Live stations").onFirst().performClick(); rule.waitForIdle()
         rule.onNodeWithText("No live stations yet", substring = true).assertIsDisplayed(); rule.onAllNodesWithText("Try again").assertCountEquals(0)

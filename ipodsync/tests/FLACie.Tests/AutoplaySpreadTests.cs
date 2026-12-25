@@ -101,4 +101,23 @@ public class AutoplaySpreadTests
         Assert.Same(playlist, AutoplaySpread.Pressed(playlist, 0).List);
         Assert.Same(single, AutoplaySpread.Pressed(single, 7).List);
     }
+
+    /// <summary>25 Dec (4j7): the pieces of one work are not versions of each other. One pressed, the rest of the work follows it.</summary>
+    [Theory]
+    [InlineData("Symphony No. 5 - I. Allegro", "Symphony No. 5 - II. Andante", "Symphony No. 5 - III. Scherzo")]
+    [InlineData("The Wall (Part 1)", "The Wall (Part 2)", "The Wall (Part 3)")]
+    [InlineData("The Book - Chapter 1", "The Book - Chapter 2", "The Book - Chapter 3")]
+    [InlineData("Suite - I. Prelude (Live)", "Suite - II. Dance (Live)", "Suite - III. Finale (Live)")]
+    public void The_parts_of_one_work_follow_each_other(params string[] titles)
+    {
+        var work = titles.Select(t => On(t, "One Work")).ToArray();
+        Assert.Same(work, AutoplaySpread.Pressed(work, 0).List);
+    }
+
+    [Theory]
+    [InlineData("Dreamer - Skrillex Edit", "dreamer")]
+    [InlineData("Dreamer (feat. Janice) (2009 Remaster)", "dreamer")]
+    [InlineData("The Wall (Part 2) [Live]", "the wall part 2")]
+    [InlineData("!!!", "!!!")]
+    public void An_album_knows_a_piece_by_its_title_and_part(string title, string key) => Assert.Equal(key, Matching.PieceKey(title));
 }

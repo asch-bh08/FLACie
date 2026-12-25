@@ -71,5 +71,12 @@ class AutoplaySpreadTest {
         assertEquals("1: Follow the Rules, Dreamer, Don't Stop Movin'", said(AutoplaySpread.pressed(album, 2)))
         assertEquals(album to 3, AutoplaySpread.pressed(album, 3))
         val playlist = listOf(on("Dreamer", "One"), on("Dreamer (Club Mix)", "Two")); assertEquals(playlist to 0, AutoplaySpread.pressed(playlist, 0))
+        // the parts of one work are not versions of each other: the rest of it follows the one pressed
+        for (titles in listOf(listOf("Symphony No. 5 - I. Allegro", "Symphony No. 5 - II. Andante"), listOf("The Wall (Part 1)", "The Wall (Part 2)"),
+            listOf("The Book - Chapter 1", "The Book - Chapter 2"), listOf("Suite - I. Prelude (Live)", "Suite - II. Dance (Live)"))) {
+            val work = titles.map { on(it, "One Work") }; assertEquals(work to 0, AutoplaySpread.pressed(work, 0))
+        }
+        for ((title, key) in listOf("Dreamer - Skrillex Edit" to "dreamer", "Dreamer (feat. Janice) (2009 Remaster)" to "dreamer", "The Wall (Part 2) [Live]" to "the wall part 2", "!!!" to "!!!"))
+            assertEquals(title, key, pieceKey(title))
     }
 }

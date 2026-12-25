@@ -135,7 +135,8 @@ class MenuBuilder(private val app: App, private val onThemeChosen: (String) -> U
     }
 
     private fun playFrom(nav: Nav, tracks: List<Track>, i: Int, contextId: String? = null) {
-        player.play(tracks, i, shuffle = false, contextId = contextId)
+        val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i)   // (4j7) not followed by its own other versions
+        player.play(after, at, shuffle = false, contextId = contextId)
         nav.showNowPlaying()
     }
 

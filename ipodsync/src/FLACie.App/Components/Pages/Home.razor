@@ -718,7 +718,7 @@ else
         {
             Func<IReadOnlyList<Track>> songs = () => AlbumOf(t);
             return new Sel(kind + ":" + t.Path, kind, Lib.DisplayTitle(t), t.Artist, t.ArtKey, songs,
-                () => { var l = songs(); var i = Math.Max(0, l.ToList().FindIndex(x => x.Path == t.Path)); return PlayFull(l, i, kind); },
+                () => { var l = songs(); var i = Math.Max(0, l.ToList().FindIndex(x => x.Path == t.Path)); var (after, at) = AutoplaySpread.Pressed(l, i); return PlayFull(after, at, kind); },
                 () => ShuffleFull(songs(), kind), Warm: Warm(t));
         }
         Sel Many(string key, string kind, string title, string sub, IReadOnlyList<Track> l, string? href = null, Func<IReadOnlyList<Track>>? later = null)

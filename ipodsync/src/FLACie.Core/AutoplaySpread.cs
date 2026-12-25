@@ -36,10 +36,10 @@ public static class AutoplaySpread
     public static (IReadOnlyList<Track> List, int Index) Pressed(IReadOnlyList<Track> list, int index)
     {
         if (index < 0 || index >= list.Count || list.Count < 2) return (list, index);
-        var on = list[index]; var album = Matching.AlbumNorm(on.Album); var tune = Matching.TuneKey(on);
+        var on = list[index]; var album = Matching.AlbumNorm(on.Album); var piece = Matching.PieceKey(on.Title);
         if (album.Length == 0 || list.Any(t => Matching.AlbumNorm(t.Album) != album)) return (list, index);
-        var left = list.Where((t, i) => i == index || Matching.TuneKey(t) != tune).ToList();
-        return left.Count == list.Count ? (list, index) : (left, list.Take(index).Count(t => Matching.TuneKey(t) != tune));
+        var left = list.Where((t, i) => i == index || Matching.PieceKey(t.Title) != piece).ToList();
+        return left.Count == list.Count ? (list, index) : (left, list.Take(index).Count(t => Matching.PieceKey(t.Title) != piece));
     }
 
     /// <summary>How many of the chosen songs Autoplay goes by.</summary>

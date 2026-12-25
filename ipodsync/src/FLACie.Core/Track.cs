@@ -132,6 +132,18 @@ public static partial class Matching
         var bare = VersionTail().Replace(core, "");
         return bare.Length > 0 ? bare : core;
     }
+    /// <summary>One piece on an album, whatever its version (4j7): as <see cref="TuneKey(string)"/>, but only what names a version is left out. "Symphony No. 5 - I. Allegro"
+    /// and "- II. Andante", "Part 1" and "Part 2" and a book's chapters are pieces of their own, and each has to follow the one before it.</summary>
+    public static string PieceKey(string title)
+    {
+        var left = BracketedPart().Replace(title, m => VersionNote(m.Groups[1].Value) ? " " : m.Value).Split(" - ");
+        var core = NormTitle(string.Join(" ", left.Where((p, i) => i == 0 || !VersionNote(p))));
+        var bare = VersionTail().Replace(core, "");
+        return bare.Length > 0 ? bare : core.Length > 0 ? core : TitleOrSigns(title);
+    }
+    static bool VersionNote(string part) => OtherRecording().IsMatch(part) || PlainNote().IsMatch(part) || EditNote().IsMatch(part);
+    [GeneratedRegex(@"\bedit\b", RegexOptions.IgnoreCase)] private static partial Regex EditNote();
+
     public static string TuneKey(Track t) => tuneKeys.GetValue(t, x => TuneKey(x.Title));
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, string> tuneKeys = new();
     [GeneratedRegex(@"(?:\s+(?:extended|radio|club|original|single|album|short|video|vocal|dance|house|main|full|long|\d+|inch|dub|mix|remix|instrumental|acoustic))*\s+(?:mix|remix|edit|dub|version|instrumental|acoustic|rework|bootleg|vip)$")]

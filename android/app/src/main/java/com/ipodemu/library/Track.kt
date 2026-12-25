@@ -103,6 +103,15 @@ fun tuneKey(title: String): String {
     return core.replace(versionTail, "").ifEmpty { core }
 }
 val Track.tuneKey: String get() = tuneKey(title)
+/** One piece on an album, whatever its version (4j7): as [tuneKey], but only what names a version is left out. "Symphony No. 5 - I. Allegro" and "- II. Andante",
+ *  "Part 1" and "Part 2" and a book's chapters are pieces of their own, and each has to follow the one before it. The server's Matching.PieceKey. */
+fun pieceKey(title: String): String {
+    val left = bracketedPart.replace(title) { if (versionNote(it.groupValues[1])) " " else it.value }.split(" - ")
+    val core = normTitle(left.filterIndexed { i, p -> i == 0 || !versionNote(p) }.joinToString(" "))
+    return core.replace(versionTail, "").ifEmpty { core }.ifEmpty { normTitle(title) }.ifEmpty { title }
+}
+private fun versionNote(part: String) = otherRecording.containsMatchIn(part) || plainNote.matches(part) || editNote.containsMatchIn(part)
+private val editNote = Regex("""\bedit\b""", RegexOption.IGNORE_CASE)
 private val versionTail = Regex("""(?:\s+(?:extended|radio|club|original|single|album|short|video|vocal|dance|house|main|full|long|\d+|inch|dub|mix|remix|instrumental|acoustic))*\s+(?:mix|remix|edit|dub|version|instrumental|acoustic|rework|bootleg|vip)$""")
 
 private val bracketedPart = Regex("""[(\[]([^)\]]*)[)\]]""")

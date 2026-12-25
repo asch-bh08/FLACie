@@ -19,7 +19,7 @@ public static class RecommendEndpoints
             RecommendApi.Home(RecommendApi.InputsOf(await ApiEndpoints.CallerAsync(ctx, store, jf), log, vibes, related), DateTime.UtcNow, ctx));
 
         app.MapGet("/api/recommend/mixes", async (HttpContext ctx, SessionStore store, JellyfinClient jf, ListenLogStore log, VibeIndex vibes, RelatedCache related) =>
-            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? RecommendApi.Mixes(s, log.Exists(s) ? log.Read(s) : null, vibes.Of, t => related.Peek(t.Artist, t.Title), DateTime.UtcNow, ctx) : Results.Unauthorized());
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? RecommendApi.Mixes(s, s.Library, log.Exists(s) ? log.Read(s) : null, vibes.Of, t => related.Peek(t.Artist, t.Title), DateTime.UtcNow, ctx) : Results.Unauthorized());
 
         app.MapGet("/api/recommend/playlist", async (HttpContext ctx, string? id, int? n, int? skip, SessionStore store, JellyfinClient jf, VibeIndex vibes) =>
             PlaylistRecsApi.Get(await ApiEndpoints.CallerAsync(ctx, store, jf), id, n, skip, vibes.Of));
@@ -75,9 +75,9 @@ public static class RecommendApi
     }
 
     /// <summary>Today's For You mixes, as Home and a mix's page on the web have them (the same call, so the same answer all day).</summary>
-    public static IResult Mixes(UserSession s, IReadOnlyList<ListenEvent>? events, Func<Track, Vibe?> vibe, Func<Track, IReadOnlyList<CatalogSong>> related, DateTime utcNow, HttpContext? ctx = null)
+    public static IResult Mixes(UserSession s, Library lib, IReadOnlyList<ListenEvent>? events, Func<Track, Vibe?> vibe, Func<Track, IReadOnlyList<CatalogSong>> related, DateTime utcNow, HttpContext? ctx = null)
     {
-        var answer = new { mixes = ForYouMixes.For(s, s.Library, utcNow, events, vibe, related).Select(m => new { id = m.Id, title = m.Title, subtitle = m.Subtitle, tracks = m.Tracks.Select(t => new { path = t.Path, title = t.Title, artist = t.Artist }) }) };
+        var answer = new { mixes = ForYouMixes.For(s, lib, utcNow, events, vibe, related).Select(m => new { id = m.Id, title = m.Title, subtitle = m.Subtitle, tracks = m.Tracks.Select(t => new { path = t.Path, title = t.Title, artist = t.Artist }) }) };
         return ctx is null ? Results.Ok(answer) : PhoneTable.Answer(ctx, answer);
     }
 

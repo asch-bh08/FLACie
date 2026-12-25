@@ -78,7 +78,8 @@ if (process.argv.includes('--words')) {
 await pause();
 await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
 // 1n7: the words use the whole card and fade at both its edges, as the web's (in by 8 %, out from 84 %): from the top, the first line is within a tenth of the card's height;
-// scrolled on, nothing is bright in the outer 2 %, and at 70 to 84 % the words are as bright as in the middle
+// scrolled on, nothing is bright in the outer 2 %, and at 70 to 84 % the words are as bright as in the middle.
+// Measured over 32 px at a time: over the whole width the glow of the page behind counted as words (36 at an edge with none in it, 25 Dec)
 { const area = (n) => n.filter((x) => x.scrollable && x.h > 500 && n.some((y) => sung([y]) && y.cy > x.y1 && y.cy < x.y2)).sort((a, b) => a.h - b.h)[0];
   for (let i = 0; i < 7; i++) { const c = area(await dumpSure()); if (!c) break; sh(`input swipe ${c.cx} ${c.y1 + 150} ${c.cx} ${c.y2 - 60} 250`); await sleep(500); }
   let n = await dumpSure(), c = area(n); const first = c && n.filter((x) => x.text && x.cy > c.y1 && x.cy < c.y2 && x !== c).sort((a, b) => a.y1 - b.y1)[0];
@@ -87,7 +88,9 @@ await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
     const r = spawnSync('python', ['-I', '-c', `import sys, json
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('L'); x1, y1, x2, y2 = map(int, sys.argv[2:6]); h = y2 - y1
-row = [max(im.crop((x1, y, x2, y + 1)).getdata()) - min(im.crop((x1, y, x2, y + 1)).getdata()) for y in range(y1, y2)]
+def words(y, w=32):
+    p = im.crop((x1, y, x2, y + 1)).tobytes(); return max(max(p[i:i + w]) - min(p[i:i + w]) for i in range(0, len(p) - w + 1, w // 2))
+row = [words(y) for y in range(y1, y2)]
 part = lambda a, b: max(row[int(h * a):max(int(h * a) + 1, int(h * b))])
 print(json.dumps(dict(top=part(0, .02), middle=part(.3, .6), low=part(.66, .84), foot=part(.98, 1))))`, at, c.x1, c.y1, c.x2, c.y2].map(String), { encoding: 'utf8', windowsHide: true });
     const p = JSON.parse(r.stdout || '{}'); check('1n7: the words fade at both edges and are whole down to 84 %', p.top < p.middle * .45 && p.foot < p.middle * .45 && p.low > p.middle * .5, `${r.stdout.trim()}${r.stderr.slice(-200)}`); } }

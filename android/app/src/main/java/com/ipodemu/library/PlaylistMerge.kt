@@ -26,6 +26,8 @@ object PlaylistMerge {
             tracks.forEach { (p, ta) -> if (ta.first.isNotEmpty() && p !in meta) meta[p] = ta }
             val paths = tracks.mapTo(ArrayList()) { it.first }
             val mine = playlists.firstOrNull { it.jfId == jf }
+            // FLACie Web's fresh copy of one that is here without its Jellyfin id yet: the push takes it up. Listed as another playlist its id was taken, and a second copy was made (2d1, 25 Dec)
+            if (mine == null && jf !in theirs && playlists.any { it.jfId == null && !it.theirs && it.name == name && holds(it.paths, tracks, meta) }) continue
             // someone else's (shared with you, or public): played here, never changed on the server (1y5 gap, 18 Dec)
             mine?.theirs = jf in theirs
             // and of those, the ones shared with you by name rather than public (3d2, 19-20 Dec): only they stay apart under "Shared with you"
@@ -37,6 +39,25 @@ object PlaylistMerge {
             // (not one emptied or renamed here since: that is still to be sent)
             else if (mine.paths.isEmpty() && mine.mtime <= syncedAt) { mine.name = name; mine.paths.addAll(paths) }
         }
+    }
+
+    /** Every song of the Jellyfin playlist [there] is in [paths]: by its Jellyfin id, or by title and artist (one played from the music drive). */
+    private fun holds(paths: List<String>, there: List<Pair<String, Pair<String, String>>>, meta: Map<String, Pair<String, String>>): Boolean {
+        fun id(p: String) = jfSong.find(p)?.groupValues?.get(1)?.let { plainId(it) } ?: p
+        fun words(m: Pair<String, String>) = (m.first + "\t" + m.second).lowercase()
+        val ids = paths.mapTo(HashSet()) { id(it) }; val names = paths.mapNotNullTo(HashSet()) { p -> meta[p]?.takeIf { it.first.isNotEmpty() }?.let { words(it) } }
+        return there.all { (p, ta) -> id(p) in ids || ta.first.isNotEmpty() && words(ta) in names }
+    }
+
+    /**
+     * Was the Jellyfin playlist [a] made before [b]? Two that look for a copy at the same moment both find none and both make one; the one who made the later one always sees the
+     * earlier, takes that up and deletes its own. Not said when Jellyfin gives no time: then nothing is deleted. The web's rule (PlaylistOwner.MadeBefore).
+     */
+    fun madeBefore(a: String, aId: String, b: String, bId: String): Boolean {
+        // (Jellyfin leaves the zeros at the end of the fraction out)
+        fun at(s: String) = s.removeSuffix("Z").split('.').let { it[0] + "." + it.getOrElse(1) { "" }.padEnd(7, '0') }
+        if (a.isBlank() || b.isBlank()) return false
+        return at(a) < at(b) || at(a) == at(b) && plainId(aId) < plainId(bId)
     }
 
     /**

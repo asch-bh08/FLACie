@@ -3,7 +3,13 @@ using System.Text.Json.Nodes;
 namespace FLACie.Core;
 
 /// <summary>A playlist as Jellyfin has it. [Mine]: this account made it. [Known]: Jellyfin said whose it is and who may see it (10.9 and later); without that nothing of it is written. [Name]: null when only this one was asked for (Jellyfin leaves it out then). [Editors]: those of [Shares] who may change it.</summary>
-public sealed record ServerPlaylist(string Id, string? Name, bool Known, bool Mine, bool Open, IReadOnlyList<string> Shares, IReadOnlyList<string> Editors, IReadOnlyList<string> ItemIds);
+public sealed record ServerPlaylist(string Id, string? Name, bool Known, bool Mine, bool Open, IReadOnlyList<string> Shares, IReadOnlyList<string> Editors, IReadOnlyList<string> ItemIds)
+{
+    /// <summary>When it was made; null when Jellyfin does not say.</summary>
+    public DateTimeOffset? Made { get; init; }
+    /// <summary>Two that look for a copy at the same moment both find none and both make one: whoever made the later one always sees the earlier, takes that up and deletes its own. No time, no answer. The phone's rule too (PlaylistMerge.madeBefore).</summary>
+    public bool MadeBefore(ServerPlaylist o) => Made is { } a && o.Made is { } b && (a < b || a == b && string.CompareOrdinal(Id.Replace("-", "").ToLowerInvariant(), o.Id.Replace("-", "").ToLowerInvariant()) < 0);
+}
 
 /// <summary>
 /// The account's playlists carried to Jellyfin by the web itself (2d1 and 1y5, 25 Dec): their name, songs, Make public and the people they are shared with, new ones made
@@ -169,13 +175,25 @@ public sealed partial class UserSession
         var want = ids.Select(Norm).ToHashSet();
         // (asked now, not taken from a list read a while ago: at the first sign-in the phone makes its copies at the same moment, and there were two of each, 25 Dec)
         // (only one whose songs are all in this one: another playlist that happens to have the same name keeps its own)
-        var there = (await jf.ServerPlaylistsAsync(a, p.Name, ct)).FirstOrDefault(x => x is { Known: true, Mine: true } && x.Name == p.Name && !linked.Contains(Norm(x.Id)) && x.ItemIds.All(i => want.Contains(Norm(i))));
+        bool Copy(ServerPlaylist x) => x is { Known: true, Mine: true } && x.Name == p.Name && !linked.Contains(Norm(x.Id)) && x.ItemIds.All(i => want.Contains(Norm(i)));
+        var there = (await jf.ServerPlaylistsAsync(a, p.Name, ct)).FirstOrDefault(Copy);
         if (there is not null) { SetJellyfinId(p.Id, there.Id); await WriteAsync(jf, a, p with { JellyfinId = there.Id }, there, ct); return true; }
         var made = await jf.PostAsync(a, "/Playlists", new JsonObject
         {
             ["Name"] = p.Name, ["Ids"] = new JsonArray(ids.Select(i => (JsonNode)i!).ToArray()), ["UserId"] = a.UserId, ["MediaType"] = "Audio", ["IsPublic"] = p.Public, ["Users"] = Shares(p, null),
         }, ct);
         if (made?["Id"]?.GetValue<string>() is not { Length: > 0 } id) throw new InvalidOperationException("Jellyfin gave no playlist");
+        // the phone made one in that same moment: the older one stays, the one made here just now goes
+        try
+        {
+            var all = await jf.ServerPlaylistsAsync(a, p.Name, ct); var mine = all.FirstOrDefault(x => Norm(x.Id) == Norm(id));
+            if (mine is not null && all.FirstOrDefault(x => Copy(x) && x.MadeBefore(mine)) is { } first)
+            {
+                await jf.DeleteAsync(a, "/Items/" + id, ct);
+                SetJellyfinId(p.Id, id = first.Id); ListOwners.Shared.Add(a, id); await WriteAsync(jf, a, p with { JellyfinId = id }, first, ct); return true;
+            }
+        }
+        catch (Exception) when (ListNow(p.Id)?.JellyfinId is null) { }   // (not known now: the one just made is kept)
         ListOwners.Shared.Add(a, id);   // (before the others are told of it)
         SetJellyfinId(p.Id, id); Carried(p with { JellyfinId = id }, ids.Count);
         return true;

@@ -170,7 +170,9 @@ sealed interface ResumeDecision {
 object OfflineMath {
     /** A failure that passes on its own (the network changed, the server didn't answer for a moment): the song waits and tries again, never failed for it. */
     fun passing(message: String?): Boolean = message != null && (message.contains("network changed", true) || message.contains("not answering", true)
-        || message.contains("timeout", true) || message.contains("timed out", true) || message.contains("Unable to resolve host", true))
+        || message.contains("timeout", true) || message.contains("timed out", true) || message.contains("Unable to resolve host", true)
+        // the server restarts (25 Dec): three quick refusals marked a song as failed, to be asked for by hand
+        || message.contains("Failed to connect", true) || message in setOf("http 502", "http 503", "http 504"))
     /** What the Downloads page says while nothing more fits on the phone (24 Dec, 3s4). */
     const val PHONE_FULL = "The phone is full"
     /** A write that failed because no room is left. That is not the song's fault: it keeps its place in line and nothing else is tried until there is room. */

@@ -86,15 +86,21 @@ object NetPatience {
  */
 object ServerAway {
     const val HOLD_MS = 10_000L
+    /** However it came (a tunnel, a server that takes the call and says nothing, a station that is gone): after this much silence the music waits for Play too,
+     *  or it would start by itself hours later, on the first Wi-Fi (25 Dec). A dead zone in the car is a minute or two. */
+    const val LONG_MS = 180_000L
     const val SAYS = "The server is away for a moment. Press play to go on."
+    const val SAYS_LONG = "No connection for a while. Press play to go on."
 
     /** [online]: the phone has a network. Android's own http says only "Failed to connect to /10.0.2.2:8297", without why (it drops the reason): with a
      *  network that is a server that turned it away, a dead zone times out instead (the walk of 24 Dec: it was never seen as away). */
     fun says(e: Throwable?, httpCode: Int, online: Boolean = true): Boolean {
         if (httpCode in 502..504) return true
+        // the line itself is gone, which only the inner cause tells ("Failed to connect to ..." stands around it)
+        if (generateSequence(e) { it.cause }.take(8).any { "unreach" in it.message.orEmpty().lowercase() }) return false
         var c = e; var n = 0
         while (c != null && n++ < 8) {
-            if (c is java.net.ConnectException && c.message.orEmpty().let { "ECONNREFUSED" in it || "refused" in it || (online && it.startsWith("Failed to connect to") && "unreach" !in it.lowercase()) }) return true
+            if (c is java.net.ConnectException && c.message.orEmpty().let { "ECONNREFUSED" in it || "refused" in it || (online && it.startsWith("Failed to connect to")) }) return true
             c = c.cause
         }
         return false
@@ -110,7 +116,7 @@ object ServerAway {
 
     /** [stalledAtMs]: when the sound stopped, -1 when it has not; [awayAtMs]: when the server last said it was away. */
     fun hold(stalledAtMs: Long, awayAtMs: Long, nowMs: Long, live: Boolean, wantsToPlay: Boolean): Boolean =
-        wantsToPlay && !live && stalledAtMs >= 0 && nowMs - stalledAtMs >= HOLD_MS && awayAtMs >= stalledAtMs
+        wantsToPlay && stalledAtMs >= 0 && (nowMs - stalledAtMs >= LONG_MS || !live && nowMs - stalledAtMs >= HOLD_MS && awayAtMs >= stalledAtMs)
 }
 
 /**

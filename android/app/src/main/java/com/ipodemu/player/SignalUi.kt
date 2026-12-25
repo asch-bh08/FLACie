@@ -68,14 +68,14 @@ fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11
     }
 }
 
-/** The signal's chip under the song, with Jellyfin's mark in [mark]'s colour after it: the chip says the quality then, and the mark went with the quality's row
+/** The signal's chip under the song, with Jellyfin's mark in [mark]'s colour on the page's [tone] after it: the chip says the quality then, and the mark went with the quality's row
  *  on a weak signal (4j3, 25 Dec; the web's stays). [mark] null: no mark. */
 @Composable
-internal fun SignalWithSource(snap: PlayerSnap, mark: Color?, modifier: Modifier = Modifier, size: Float = 11f) {
+internal fun SignalWithSource(snap: PlayerSnap, mark: Color?, tone: Color, modifier: Modifier = Modifier, size: Float = 11f) {
     if (mark == null || !signalShown(snap)) { SignalLine(snap, modifier, size); return }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SignalLine(snap, Modifier.weight(1f, fill = false), size)
-        JellyfinChip(mark)
+        JellyfinChip(mark, tone)
     }
 }
 

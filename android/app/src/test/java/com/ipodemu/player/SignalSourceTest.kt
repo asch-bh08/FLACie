@@ -31,7 +31,7 @@ class SignalSourceTest {
             year = 2003, isMusic = true, artKey = null, mtime = 0L, size = 30_000_000L, source = TrackSource.JELLYFIN)
         var signal by mutableStateOf(SignalState.WEAK); var mark by mutableStateOf<Color?>(Color.Green)
         rule.setContent { CompositionLocalProvider(LocalApp provides RuntimeEnvironment.getApplication() as App) {
-            SignalWithSource(PlayerSnap(t, true, false, 0, 0, 1, signal = signal), mark) } }
+            SignalWithSource(PlayerSnap(t, true, false, 0, 0, 1, signal = signal), mark, Color(0xFF26313A)) } }
         fun marks() = rule.onAllNodesWithContentDescription("Playing from Jellyfin").fetchSemanticsNodes().size
         fun chips() = rule.onAllNodesWithContentDescription("Weak signal", substring = true).fetchSemanticsNodes().size
         rule.waitForIdle(); assertEquals(1, chips()); assertEquals(1, marks())

@@ -1513,6 +1513,9 @@ window.flacie = (() => {
   const closeRowMenu = () => document.querySelector(".track button[aria-expanded=true]")?.click();
   document.addEventListener("pointerdown", e => { if (!e.target.closest(".track .menu, .track button[aria-expanded]")) closeRowMenu(); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeRowMenu(); });
+  // the page's More card closes itself on Escape while the focus is in it; after a choice in it the focus comes back a trip to the server later, and an Escape in
+  // between was lost (25 Dec, the red 1z-playlists): then its own button is pressed
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.target?.closest?.(".page-buttons")) document.querySelector(".pb-more > button[aria-expanded=true]")?.click(); });
   // any pop-up or dialog with a "tap outside to close" layer (button.scrim, .modal-scrim: the account menu, More, song menus, pickers) closes with Escape too: the topmost
   // open one, as a tap outside it would (the press-everything test found the account menu stayed open over the page, 3 Dec)
   document.addEventListener("keydown", e => {

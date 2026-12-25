@@ -220,6 +220,33 @@ slow as the rest (the browser's own throttle leaves it out). From the finger to 
 - **Tried and left out:** asking for a tapped song at once with a second, silent player, so the real one finds it in the browser. It was asked for twice and shared the line with itself: no gain.
 - The first version of the line let one song's download hold up everything behind it for seconds. A real line gives every connection a turn, and so does this one now.
 
+### What pages in the browser would win and cost (4l1, 25 Dec)
+A trial of two pages (all songs, all albums, a search box; 13,000 songs) that run in the browser, with all of FLACie's own pages in the download, as they would have to be. Branch
+`try/a3-browser-pages`, never deployed. The same slow line (80 ms, 10 Mbit); in brackets with the processor slowed four times, as a phone.
+
+| | On the server, as now | In the browser |
+|---|---|---|
+| First opening ever: something seen | **0.4 s** | 6.6 to 8.8 s (7.1 to 10.7 s) |
+| Opening again: something seen | **0.1 s** | 2.2 to 3.1 s (3.0 to 4.0 s) |
+| Fetched the first time | **0.45 MB** | 4.4 MB, 0.4 MB of it the library |
+| A tab gone to before | 0.06 to 0.14 s, with the pages kept as they were left | **0.01 s** (0.02 s) |
+| A page not seen before | 0.2 to 0.3 s | **0.01 s** (0.02 s) |
+| A letter in Search, a plain search | about 0.3 s, not measured again yet | **0.08 s** (0.13 to 0.21 s) |
+| Memory in the browser, besides the page's own | none | 67 MB |
+| No line for a moment | the page stands still | goes on |
+
+- **Opening** is where the browser loses, every time, not only the first: starting .NET takes 2 to 4 s. Only a mix solves that: the server draws and runs the page as now, the browser fetches its
+  copy behind it, and takes over at the next opening of a page.
+- **The work.** The pages are ready to be compiled for the browser (they are, in the trial), but what they stand on is not: the signed-in person, the library, the play lists, the queue, the
+  search and the DJ live in the server's memory, and 40 of the 103 page parts read them directly. Each needs an address to ask and a copy to keep in step. The first page to profit (Songs, Albums,
+  Artists, an album) is a matter of days; the whole app is a rebuild.
+- **The risk.** Two copies of the library and the queue that can differ; the player has to stay one while pages change sides; the library on the device has to be cleared at sign-out.
+- **So:** the present build goes first and has most of the win already for pages seen before. What is left for the browser to win is a page not seen before (0.2 to 0.3 s) and a moment without a line.
+
+### The first request after a quiet time (4l1, 25 Dec)
+Asked of the server itself after 130 s of quiet: 13 to 30 ms for Home, Songs and Albums, the same as in a row (6 to 38 ms). The server does not fall asleep. What took 0.3 s is then on the way to it: a new
+connection is three trips there and back (name, connection, encryption) before the question is even sent, and a kept one none. Not yet seen on the live address.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.

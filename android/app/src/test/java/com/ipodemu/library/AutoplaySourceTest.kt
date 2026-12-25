@@ -16,6 +16,12 @@ class AutoplaySourceTest {
         {"path":null,"title":"Fresh","artist":"Other","album":"New LP","durationMs":180000,"isNew":true,"why":"New from Other"},
         {"path":"/gone.flac","title":"Missing","artist":"Nobody","album":"","durationMs":1,"isNew":false,"why":null}]}"""
 
+    /** 3s4: a catalog that answers with nothing leaves the phone's own picks in place. */
+    @Test fun an_empty_answer_leaves_the_phones_own_picks() {
+        for (answer in listOf("{}", """{"picks":[]}""")) assertNull(AutoplaySource.choose({ RecPick.parseNext(answer) }, { null }, seen = emptySet()))
+        for (answer in listOf("{}", """{"shelves":[]}""")) assertNull(HomeShelves.fromServer(RecPick.parseHome(answer), { null }, emptyList()))
+    }
+
     @Test fun Autoplay_uses_the_server_and_falls_back_offline() {
         val one = song("One")
         // the server's path is not the phone's: the song is found by title and artist

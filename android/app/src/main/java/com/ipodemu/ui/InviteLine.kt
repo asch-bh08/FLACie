@@ -34,6 +34,13 @@ class InviteLine(private val app: App) {
     private val startedAt = System.currentTimeMillis()
     @Volatile private var last: List<Invite> = emptyList()
     fun byId(id: String?): Invite? = last.firstOrNull { it.id == id }
+    /** The invite a tapped notification is about. FLACie may have been closed since it was shown, so the notification carries it whole (3s4). */
+    fun of(intent: Intent?): Invite? {
+        val i = intent ?: return null
+        val id = i.getStringExtra("id") ?: return null
+        fun word(k: String) = i.getStringExtra(k).orEmpty()
+        return byId(id) ?: Invite(id, word("from"), word("kind"), word("what"), word("name"), 0).takeIf { it.what.isNotBlank() } ?: app.ui.invite
+    }
 
     private val opened = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     /** The request the server is holding, when it was made in the pocket (held long). */
@@ -79,10 +86,11 @@ class InviteLine(private val app: App) {
 
     private fun onScreen() = com.ipodemu.library.appOnScreen()
 
-    private fun notify(inv: Invite) {
+    internal fun notify(inv: Invite) {
         val nm = app.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Invites to a Jam or a live station", NotificationManager.IMPORTANCE_HIGH))
         fun pending(code: Int, action: String) = PendingIntent.getActivity(app, code, Intent(app, MainActivity::class.java).setAction(action).putExtra("id", inv.id)
+            .putExtra("from", inv.from).putExtra("kind", inv.kind).putExtra("what", inv.what).putExtra("name", inv.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle(inv.line).setContentText(inv.sub)
             .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_SOCIAL)

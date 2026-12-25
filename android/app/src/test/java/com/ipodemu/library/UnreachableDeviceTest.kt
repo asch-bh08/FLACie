@@ -25,4 +25,17 @@ class UnreachableDeviceTest {
         assertEquals("Couldn't reach PC", app.ui.snack?.text)
         assertEquals(false, app.connect.sessions.single().paused)
     }
+
+    @Test fun musicSentToADeviceThatCannotBeReachedStaysHereAndIsSaid() {
+        val app = RuntimeEnvironment.getApplication() as App
+        app.prefs.accountServer = "http://127.0.0.1:1"
+        val song = Track("http://127.0.0.1:1/Audio/${"a".repeat(32)}/stream?static=true", "T", "A", "LP", "A", "", 1, 1, 240_000, 2020, true, null, 0, 0, TrackSource.JELLYFIN)
+        app.library.fitShow(listOf(song)); app.player.play(listOf(song), 0); app.player.pause()
+        val job = app.connect.sendTo(JellyfinConnect.Session("s1", "PC", "FLACie", "Dad", false, true, null, "", "", 0, 0, true, emptyList(), 0))
+        val until = System.currentTimeMillis() + 30_000
+        var said = false
+        while (!said && System.currentTimeMillis() < until) { shadowOf(Looper.getMainLooper()).idle(); said = app.ui.snack?.text == "Couldn't reach PC. It's still playing here."; Thread.sleep(10) }
+        assertEquals(true, said)
+        job.cancel()
+    }
 }

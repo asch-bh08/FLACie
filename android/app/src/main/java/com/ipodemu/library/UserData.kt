@@ -27,7 +27,9 @@ class UserPlaylist(val id: String, var name: String, val paths: MutableList<Stri
 class UserData(dir: File) {
     constructor(ctx: Context) : this(ctx.filesDir)
     companion object { const val PLAY_LOG_MAX = 3000 }
-    private val kept = KeptText(File(dir, "userdata.json"), { JSONObject(it); true })
+    /** The file as it was last checked, so it is read into an object once and not twice when the app opens (4k3, 14,000 songs). */
+    @Volatile private var checked: Pair<String, JSONObject>? = null
+    private val kept = KeptText(File(dir, "userdata.json"), { checked = it to JSONObject(it); true })
     /** The playlists as the account held them when it was last read or saved ([PlaylistSync]). */
     val held = PlaylistSync.Held(File(dir, "account-lists.json"))
     val favorites = LinkedHashSet<String>()
@@ -359,7 +361,8 @@ class UserData(dir: File) {
     /** What was saved, put into the empty lists at the start, or ([late]) joined to what is there: what was changed or taken away meanwhile stays so. */
     private fun take(saved: String, late: Boolean) {
         try {
-            val o = JSONObject(saved)
+            val o = checked?.takeIf { it.first === saved }?.second ?: JSONObject(saved)
+            checked = null
             if (late) ratings.merge(ratings.parse(o.optJSONArray("ratings"))) else ratings.load(o.optJSONArray("ratings"))
             val goneNow = favGone.mapTo(HashSet()) { it.p }; val listsNow = playlists.mapTo(HashSet(deletedPlaylists)) { it.id }; val downNow = downloads.mapTo(HashSet()) { it.path to it.time }
             o.optJSONArray("fav")?.let { a -> for (i in 0 until a.length()) a.getString(i).let { if (it !in goneNow) favorites.add(it) } }

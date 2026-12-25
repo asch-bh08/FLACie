@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
         // What's this song? answered in the background (RecogniseInBackground.kt): "Carry on from 1:42" / "Play from the start" on its notification
         // an invite's notification (2c6): Join, Not now, or a tap that shows its notice in the app
         if (intent?.action in setOf(InviteLine.JOIN, InviteLine.DISMISS, InviteLine.SHOW)) {
-            val inv = app.invites.byId(intent?.getStringExtra("id")) ?: app.ui.invite
+            val inv = app.invites.of(intent) ?: app.ui.invite
             if (inv != null) when (intent?.action) { InviteLine.JOIN -> app.invites.join(inv); InviteLine.DISMISS -> app.invites.clear(inv); else -> app.ui.invite = inv }
             intent?.action = null; return
         }

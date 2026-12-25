@@ -83,7 +83,7 @@ public static class RadioStations
     }
 
     /// <summary>A station's songs as the player's queue: the library's file where it has the song (it plays at once, in lossless), the rest streamed
-    /// through this server (/api/stream finds each one as it comes up); [onlyMine]: the library's songs alone ("Only songs I have").</summary>
+    /// through this server (/api/stream finds each one as it comes up); [onlyMine]: the library's songs alone ("Play only the 14 in my library").</summary>
     public static List<Track> Queue(IEnumerable<WebTrack> songs, Func<string, string, Track?> find, bool onlyMine)
     {
         var res = new List<Track>();

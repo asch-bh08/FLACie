@@ -1226,15 +1226,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
             kotlinx.coroutines.delay(if (webDown) 15_000L else 60_000L)
         }
     }
-    val signedIn = app.prefs.jellyfinUrl.isNotBlank() && app.prefs.jellyfinApiKey.isNotBlank() && !app.account.refused
-    val waiting by androidx.compose.runtime.produceState<String?>(null, LocalLibRev.current, signedIn, online) {
-        val since = lib.firstAskedAt.takeIf { it > 0 } ?: android.os.SystemClock.elapsedRealtime()
-        while (true) {
-            value = com.ipodemu.library.FirstSongs.words(lib.tracks.size, signedIn && online, lib.jellyfinAnswered, lib.firstLoadFailed, android.os.SystemClock.elapsedRealtime() - since)
-            if (value != com.ipodemu.library.FirstSongs.LOADING) break
-            delay(1_000)
-        }
-    }
+    val waiting = rememberFirstWait(online)
     // the chips and the first shelves come in with a short rise as Home opens (as the web's page does), not again on scrolling
     val entrance = rememberEntrance()
     // Artists on repeat and the mood covers: worked out once per library or history change, not on every redraw of the list (it froze the app, 12 Nov)
@@ -1281,8 +1273,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
             }
             // no song yet after signing in: what it waits for, and that it is still trying when the server is slow (3w6, as on the web)
-            waiting?.let { w -> item(key = "first-songs") { if (w == com.ipodemu.library.FirstSongs.LOADING) LoadingRows(w) else Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(12.dp)) { Body(w, maxLines = 6); GlossPill("Try again", { lib.tryFirstSongsAgain() }, height = 40.dp) } } }
+            waiting?.let { w -> item(key = "first-songs") { FirstWait(w) } }
             // the first visit: where things are, once (as on the web); Got it puts it away for good
             if (modern && !welcomed(app).value) item(key = "welcome") { WelcomeCard { welcomed(app).value = true; app.prefs.welcomed = true } }
             // the first run for a server's admin (item 39, the web's AdminGuide): the setup, step by step, until Done
@@ -1734,6 +1725,9 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
     app.userData.rev
     Column(Modifier.fillMaxSize()) {
         TopBar(OneLibrary.title(kind), nav, showBack = true) { TopAction(Glyph.SEARCH, "Search") { nav.push(Screen.Search) } }
+        // not one song yet, and they are on their way: that is not an empty library ("Nothing here yet" stood here until the server had answered)
+        val first = rememberFirstWait()
+        if (kind != LibKind.MEMOS && kind != LibKind.PLAYLISTS && lib.tracks.isEmpty() && (first != null || !lib.loaded)) { FirstWait(first ?: com.ipodemu.library.FirstSongs.LOADING); return@Column }
         when (kind) {
             // one library with source tags (ONE APP consolidate): Jellyfin, Plex and NAS open Songs with that source's chip on
             LibKind.SONGS, LibKind.JELLYFIN, LibKind.PLEX, LibKind.NAS -> {
@@ -2297,6 +2291,29 @@ private fun PlaylistsList(nav: PlayerNav) {
 enum class ListLoad {
     LIST, PLACEHOLDERS, EMPTY;
     companion object { fun of(empty: Boolean, filtering: Boolean, loaded: Boolean) = if (!empty) LIST else if (!filtering && !loaded) PLACEHOLDERS else EMPTY }
+}
+
+/** What is said while a fresh sign-in has not brought one song yet ([com.ipodemu.library.FirstSongs]), or null: one answer for Home and every list of the library. */
+@Composable
+internal fun rememberFirstWait(online: Boolean = rememberOnline()): String? {
+    val app = LocalApp.current; val lib = app.library
+    val signedIn = app.prefs.jellyfinUrl.isNotBlank() && app.prefs.jellyfinApiKey.isNotBlank() && !app.account.refused
+    fun words() = com.ipodemu.library.FirstSongs.words(lib.tracks.size, signedIn && online, lib.jellyfinAnswered, lib.firstLoadFailed,
+        lib.firstAskedAt.let { if (it > 0) android.os.SystemClock.elapsedRealtime() - it else 0L })
+    // (its first value is worked out at once: a list that opened empty said "Nothing here yet" for a frame)
+    val said by androidx.compose.runtime.produceState(words(), LocalLibRev.current, signedIn, online) {
+        while (true) { value = words(); if (value != com.ipodemu.library.FirstSongs.LOADING) break; delay(1_000) }
+    }
+    return said
+}
+
+/** The first songs are on their way: grey rows under the circle of covers, or in words that the server is slow, with Try again (3w6; the lists too since 25 Dec, 8F). */
+@Composable
+internal fun FirstWait(words: String) {
+    val lib = LocalApp.current.library
+    if (words == com.ipodemu.library.FirstSongs.LOADING) LoadingRows(words)
+    else Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(12.dp)) { Body(words, maxLines = 6); GlossPill("Try again", { lib.tryFirstSongsAgain() }, height = 40.dp) }
 }
 
 /** Grey shapes where song rows will be, while the library loads (the web's Skeleton.razor): still, never shimmering, with the words for TalkBack. */

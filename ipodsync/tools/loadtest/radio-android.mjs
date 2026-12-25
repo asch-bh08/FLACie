@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, watchSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -27,15 +27,15 @@ const log = (...a) => console.error('[radio]', ...a);
 async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
 
 async function main() {
-  // 1. the mock Jellyfin: 30 songs of 45 s, its shared profile naming the local FLACie Web
+  // 1. the mock Jellyfin: 30 songs of 90 s, its shared profile naming the local FLACie Web
   // 1s7: one tune for every song (notes changing every quarter second, the same each run), so the station can play song A from partway through and
   // FLACie Web can find where by its sound
-  const TUNE = (() => { const n = 8000 * 45, b = Buffer.alloc(n * 2); let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const TUNE = (() => { const n = 8000 * 90, b = Buffer.alloc(n * 2); let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
     let f = 440; for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 220 + Math.floor(rnd() * 24) * 40; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / 8000)), i * 2); } return b; })();
   const tuneWav = path.join(here, 'radio-tune.wav');
   { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + TUNE.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
     h.writeUInt32LE(8000, 24); h.writeUInt32LE(16000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(TUNE.length, 40); fs.writeFileSync(tuneWav, Buffer.concat([h, TUNE])); }
-  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '45', '--audio', tuneWav, '--audiofor', 'Song 4'], { stdio: 'ignore', windowsHide: true }));
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '90', '--audio', tuneWav, '--audiofor', 'Song 4'], { stdio: 'ignore', windowsHide: true }));
   if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
   await requireMock(MOCK);
   await fetch(`${MOCK}/__lyrics?on=1`);   // 1s7: timed lyrics for every song (a line every 2.5 s from 0.5 s)
@@ -56,6 +56,9 @@ async function main() {
   const songs = await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=30`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
   const named = (i) => { const x = songs.Items[i]; return { title: x.Name, artist: (x.Artists ?? [x.AlbumArtist])[0] }; };
   const A = named(3), B = named(7); log('on air:', JSON.stringify(A), 'then adverts, then', JSON.stringify(B));
+  // how long song A and then the adverts are on air. (A was on for 25 s: on GitHub's emulator its lyrics were first read at 28.6 s, over the adverts, and the walk was still busy
+  // with them while Ad break was said; 25 Dec, run 51738830882)
+  const A_FOR = 65, ADS_TILL = 140;
   const RATE = 16000;   // bytes a second: 8 kHz, 16 bit, one channel
   // on a thread of its own: this test stands still for seconds while it reads the phone, and FLACie Web takes 2.6 s without sound from a station as
   // a frozen line and joins it again (owner, 17 Dec, 1z8), which here would start the next turn of the station
@@ -66,10 +69,10 @@ async function main() {
       if (inA(sec)) { const at = ((10 + sec - 1) * 16000) % TUNE.length; TUNE.copy(pcm, o, at, Math.min(at + 16000, TUNE.length)); }
       else for (let i = 0; i < 4000; i++) pcm.writeInt16LE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 330 / 8000)), o + i * 2); }
     return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); };
-  const M1 = mp3Of(410, (sec) => sec <= 25), M2 = mp3Of(410, () => false);
+  const M1 = mp3Of(410, (sec) => sec <= A_FOR), M2 = mp3Of(410, () => false);
   log('station sound:', M1.length, 'bytes of MP3 for', 410, 's');
   const station = new Worker(`const http = require('node:http'); const { parentPort, workerData } = require('node:worker_threads');
-    const { STN, RATE, A, B, list } = workerData; let firstAt = 0; const M1 = Buffer.from(workerData.M1), M2 = Buffer.from(workerData.M2); let turns = 0;
+    const { STN, RATE, A, B, list, A_FOR, ADS_TILL } = workerData; let firstAt = 0; const M1 = Buffer.from(workerData.M1), M2 = Buffer.from(workerData.M2); let turns = 0;
     http.createServer((req, res) => {
     if (!req.url.startsWith('/live')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
     const turn = ++turns; parentPort.postMessage({ at: Date.now(), turn, by: req.headers['user-agent'] ?? '?', range: req.headers['range'] ?? '' });
@@ -80,14 +83,14 @@ async function main() {
     if (turn === 1) firstAt = Date.now();
     // where the station is by the clock (a listener who comes back mid-break joins the break, as on a real station): the first one's seconds
     const at = () => turn === 1 ? sec : 8 + Math.floor((Date.now() - firstAt) / 1000);
-    const said = () => at() <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : at() <= 100 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
+    const said = () => at() <= A_FOR ? \`StreamTitle='\${A.artist} - \${A.title}';\` : at() <= ADS_TILL ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
     const one = () => { sec++; const src = turn === 1 ? M1 : M2, tone = Buffer.alloc(RATE); src.copy(tone, 0, Math.min((sec - 1) * RATE, src.length), Math.min(sec * RATE, src.length));
       pending = Buffer.concat([pending, tone]);
       while (pending.length >= RATE) { res.write(pending.subarray(0, RATE)); const t = Buffer.from(said()), n = Math.ceil(t.length / 16), m = Buffer.alloc(1 + n * 16); m[0] = n; t.copy(m, 1); res.write(m); pending = pending.subarray(RATE); } };
     for (let i = 0; i < 8; i++) one();
     const from = Date.now();   // by the clock: this process stands still while it reads the phone's screen
     const t = setInterval(() => { if (res.destroyed || sec > 400) { clearInterval(t); return res.end(); } while (sec < 8 + (Date.now() - from) / 1000) one(); }, 250); req.on('close', () => clearInterval(t));
-    }).listen(STN, '127.0.0.1', () => parentPort.postMessage({ ready: true }));`, { eval: true, workerData: { STN, RATE, A, B, list, M1, M2 } });
+    }).listen(STN, '127.0.0.1', () => parentPort.postMessage({ ready: true }));`, { eval: true, workerData: { STN, RATE, A, B, list, M1, M2, A_FOR, ADS_TILL } });
   await new Promise((ok, no) => { station.on('message', (m) => { if (m.ready) return ok(); tunes.push(m.at); log('tuned in, time', m.turn, 'by', m.by, m.range); }); station.on('error', no); });
   kids.push({ kill: () => station.terminate() });
 
@@ -142,10 +145,13 @@ async function main() {
   let adUi = null;
   let lyricsSeen = null;
   let backUi = null;
+  // every name the player gives, looked at by a program of its own: this loop stands still for seconds while it reads the screen, and Ad break was over by then
+  const stopWatch = watchSession((s, when) => { const d = s.description ?? '', at = tunes[0] ? (when - tunes[0]) / 1000 : 0; if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d); } });
+  let last = '';
   // (75 s of adverts: with 35 a slow emulator was still reading the screen when the next song came on, 24 Dec)
-  while (Date.now() - t0 < 200000) {
-    const d = mediaSession().description ?? ''; const at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0;
-    if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
+  while (Date.now() - t0 < 300000) {
+    const d = mediaSession().description ?? '';
+    if (d && last !== d) { last = d;
       if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); }
         // 1y2 (owner, 17 Dec: "…"): during the adverts Now Playing says Ad break; since 22 Dec (3s5) in the chip under the artist, as every short message
         // (the phone may already be playing one of your songs over the break, so the screen is read, not only the name the player gives)
@@ -161,7 +167,7 @@ async function main() {
     if (d.startsWith(B.title + ',') && /LAB DANCE/.test(d)) break;
     await sleep(500);
   }
-  await sleep(4000); step('np-back');
+  await sleep(4000); stopWatch(); step('np-back');
   // 1x4 (owner, 17 Dec: "…"): the heart opens the app's own sheet of two choices, the
   // player still there behind it; 1x1 ("…"): Info on radio has the song's own rows and the station's card
   const lab = () => (dump() ?? []).map(label).filter(Boolean);
@@ -182,7 +188,9 @@ async function main() {
     const tabTo = async (name) => { const t = (dump() ?? []).find((x) => label(x) === name && x.cy >= 1900); if (t) { tapNode(t); await sleep(2500); } };
     await tabTo('Library'); await tabTo('Home');
     let row = null, head = null;
-    for (let i = 0; i < 14 && !row; i++) { const n = dump() ?? []; head = n.find((x) => label(x) === 'Radio' && x.cy > 300 && x.cy < 1500); if (head) { await sleep(1500); row = (dump() ?? []).filter((x) => x.clickable && x.cy > head.cy + 60 && x.cy < head.cy + 700 && x.w > 250 && x.x1 >= 0).sort((p, q) => p.x1 - q.x1); break; } sh('input swipe 540 1500 540 900 500'); await sleep(900); }
+    // (the cards by what they say: anything to press in that part of the page was taken, and those without a word came first; 25 Dec)
+    const cards = (h) => (dump() ?? []).filter((x) => /^Play LAB|Radio$/.test(x.desc || '') && x.cy > h.cy + 40 && x.cy < h.cy + 900).sort((p, q) => p.cx - q.cx);
+    for (let i = 0; i < 14 && !row; i++) { const n = dump() ?? []; head = n.find((x) => label(x) === 'Radio' && x.cy > 300 && x.cy < 1500); if (head) { await sleep(1500); row = cards(head); for (let j = 0; j < 3 && !row.length; j++) { sh('input swipe 540 1500 540 1100 400'); await sleep(1500); head = (dump() ?? []).find((x) => label(x) === 'Radio' && x.cy < 1500) ?? { cy: 0 }; row = cards(head); } break; } sh('input swipe 540 1500 540 900 500'); await sleep(900); }
     step('home-radio'); extra.home = (row ?? []).slice(0, 3).map(label);
     const card = (row ?? []).find((x) => /LAB DANCE/.test(label(x))); if (card) tapNode(card); await sleep(6000);
     extra.nextSeen = await inShade(/^Next station$/); for (let i = 0; i < 24 && !/LAB NIGHT/.test(extra.next ?? ''); i++) { extra.next = mediaSession().description ?? ''; await sleep(500); }
@@ -205,15 +213,14 @@ async function main() {
   const ad = when((x) => /^Ad break/.test(x.d)), song = when((x) => x.d.startsWith(A.title + ',') && x.d.includes('Lab') || x.d.startsWith(A.title + ',') && /LAB DANCE/.test(x.d));
   const iAd = seen.findIndex((x) => /^Ad break/.test(x.d)); const after = iAd >= 0 ? seen.slice(iAd + 1) : [];
   check('the song on air is shown', song >= 0, String(song));
-  check('"Ad break" is said when it is heard, not when the station sends it', ad > 24, `sent at 18 s (a burst ahead), heard from 25 s, said at ${ad.toFixed(1)} s`);
+  check('"Ad break" is said when it is heard, not when the station sends it', ad > A_FOR - 1, `sent at ${A_FOR - 7} s (a burst ahead), heard from ${A_FOR} s, said at ${ad.toFixed(1)} s`);
   check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));
   { const ab = (adUi ?? []).find((n) => /^Ad break( ·|$)/.test(n.t)), time = (adUi ?? []).find((n) => /^\d+:\d\d \/ \d+:\d\d$/.test(n.t));
     check('1y2: during the adverts the chip under the artist says Ad break (3s5)', !!ab && !!time && ab.cy > time.cy, ab && time ? `Ad break at ${ab.cy}, time line at ${time.cy}` : 'not seen'); }
   log('2a3:', JSON.stringify(backUi)?.slice(0, 900));
   check('2a3: going back during the adverts says Ad break and gives the song back', !!backUi && /LAB DANCE/.test(backUi.desc) && backUi.station.some((x) => /^Ad break/.test(x)) && /^Song \d+/.test(backUi.after ?? ''),
     backUi ? `station: ${backUi.desc.slice(0, 60)}; song again: ${(backUi.after ?? 'no button').slice(0, 40)}` : 'not reached');
-  // (the names are not sampled while the way back and forth is tried, 2a3: the song it came back to is the one covering the adverts)
-  { const cover = [after[0]?.d, backUi?.after].find((d) => d && !/LAB DANCE|Ad break/.test(d));
+  { const cover = [...after.map((x) => x.d), backUi?.after].find((d) => d && !/LAB DANCE|Ad break/.test(d));
     check('one of your songs covers it', !!cover, cover ?? after[0]?.d ?? 'nothing'); }
   check('the station comes back', after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
   // 1h3 (owner, 14 Dec: "…"): the song on air wears its own cover (the mock's songs have red covers; a station with no song shows its

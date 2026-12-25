@@ -980,10 +980,18 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-transport .ls-play { width: 84px !important; height: 66px !important; margin: -33px 0 0 -42px !important; border-radius: var(--k-r-slot) !important; }
   .ls .ls-transport { align-items: center; gap: 12px !important; }
 }
-/* the smallest phones: the row's columns were narrower than its buttons, so all but Play stood a few px too far right (25 Dec, 4g9) */
-@media (max-width: 359px) and (orientation: portrait) {
-  .ls .ls-stage { grid-template-columns: 44px 48px minmax(0, 1fr) 48px 44px; column-gap: 6px; }
-  .ls .ls-transport :is(.ls-shuf, .ls-rep, .ls-pillbtn, .ls-ring) { min-width: 0 !important; }
+/* the row's columns are its buttons (their sizes come from the tokens, --t-*) and the room between them is shared evenly: in proportional columns each
+   button stood at the left of its own, so the row leaned to one side on every upright screen, and on the smallest they lay over each other (25 Dec, 4g9) */
+@media (max-width: 1100px) and (orientation: portrait) {
+  .ls .ls-stage { grid-template-columns: var(--t-toggle-w) var(--t-skip-w) var(--t-play-w) var(--t-skip-w) var(--t-toggle-w); column-gap: 0; justify-content: space-between; }
+}
+/* and where the buttons alone fill the row, all three widths give way together, as on the phone (LivingSleeve.kt), so there is always room between them:
+ 10 px, and 6 on the smallest, where Shuffle and Repeat stay 40 wide */
+@media (min-width: 360px) and (max-width: 399px) and (min-height: 640px) and (orientation: portrait) {
+  .ls .ls-stage { --np-row: calc((100vw - 88px) / 312); --t-toggle-w: calc(var(--np-row) * 48); --t-skip-w: calc(var(--np-row) * 64); --t-play-w: calc(var(--np-row) * 88); }
+}
+@media (max-width: 343px) and (orientation: portrait) {
+  .ls .ls-stage { --np-row: calc((100vw - 72px) / 272); --t-toggle-w: calc(var(--np-row) * 44); --t-skip-w: calc(var(--np-row) * 56); --t-play-w: calc(var(--np-row) * 72); }
 }
 /* a squarish portrait screen (the Fold open, ~690 x 830) is short for its width: the cover is held by the height, so the frame and the gaps give
    it their room */

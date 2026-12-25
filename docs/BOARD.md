@@ -169,17 +169,16 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 130. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
 131. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
-## 12. Behind the scenes: checks, tools, private notes (7)
+## 12. Behind the scenes: checks, tools, private notes (6)
 
 132. Security checklist: apply what fits (started)  [3a6, web]
-133. Close items only after real checks; find phone gaps  [3p4, 21 Dec ~19:15]
-134. Audit of the 18 Dec list against live web and beta  [3i7, 20 Dec ~19:18]
-135. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-136. Re-check every queue item ever against the real code (started)  [1y1, 17 Dec ~14:11]
-137. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-138. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+133. Audit of the 18 Dec list against live web and beta  [3i7, 20 Dec ~19:18]
+134. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+135. Re-check every queue item ever against the real code (started)  [1y1, 17 Dec ~14:11]
+136. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+137. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-139. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-140. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+138. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+139. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

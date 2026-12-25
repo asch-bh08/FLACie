@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3p4** [DONE: by a3, NOT finished: joined into 4k0, which stays open and carries what is left] (owner, 21 Dec ~19:15): So: Mark done items as done only after really checking each (live web, released beta, code); and on the phone, actively look for gaps (things web has that phone lacks, or broken bits).
 - [x] **4h1** [DONE: by a3, dbf874f02, live in the Hub] (owner, 24 Dec ~01:09): So: Tools for making the app, in the Hub: start a build, a test, a size check, a picture of any page at any size, compare before and after, start a beta or web deploy; only actions that are safe, with progress shown
 - [x] **3y6** [DONE: by a3, done 22 Dec, ee8673dd9; guarded by pre-push] (owner, 22 Dec ~09:22): So: Take the owner's old messages and prompts out of the public repo's whole history; repo stays public
 - [x] **3v7** [DONE: by a3, squad/hub/lib/auth.mjs with its tests; address: 3w2] (owner, 21 Dec ~21:26): So: One public address with no port number (plain https://..., not :8443); find why it's on two addresses/ports and settle on one. Protect the squad app with a strong login, maybe signing in with the Jellyfin account.

@@ -1,6 +1,7 @@
 // fit-android.mjs: the phone half of ipodsync/tools/fit/fit.mjs (owner, 20 Dec, 3e6: "…" that proves every screen fits).
 // Walks Home, Search, Library, Settings and Now Playing at: the emulator's own size, a Galaxy S22 (1080 x 2340 at 480 dpi = 360 x 780 dp),
-// the Fold open (2176 x 1812 at 420) and an S22 with bigger text (font scale 1.3). --every adds every 30 dp from 320 to 900 dp wide.
+// the Fold open (2176 x 1812 at 420) and an S22 with bigger text (font scale 1.3). --every adds every 30 dp from 320 to 900 dp wide,
+// --big the smallest phone (320 dp) with big text, 1.3 and 2.0.
 // On each, from the screen reader's tree (uiautomator dump):
 //   outside      a node with words or a tap reaches outside the screen
 //   cut-off      a node's words end in "…" (Compose's own ellipsis keeps the full words in the tree, so only a literal "…" is seen here)
@@ -28,6 +29,8 @@ const t0 = Date.now();
 
 // [name, size or null (the emulator's own), density or null, font scale]
 const CONFIGS = [['emulator', null, null, 1], ['S22', '1080x2340', 480, 1], ['Fold-open', '2176x1812', 420, 1], ['S22-big-text', '1080x2340', 480, 1.3]];
+// --big: the smallest phone with big and the biggest text (3t3)
+if (argv.includes('--big')) CONFIGS.push(['320-big-text', '720x1280', 360, 1.3], ['320-biggest-text', '720x1280', 360, 2]);
 if (EVERY) for (let dp = 320; dp <= 900; dp += 30) CONFIGS.push([`${dp}dp`, `${Math.round(dp * 420 / 160)}x2400`, 420, 1]);
 
 const problems = [];

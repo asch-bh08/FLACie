@@ -127,6 +127,19 @@ object DjAskRunner {
         return any
     }
 
+    /**
+     * [a] as it can be done here (24 Dec, 4i7): a step about songs of which none are on this phone yet was skipped in silence while the DJ said it was done
+     * ("Here's X" and nothing played). Such steps go, and the line says so instead. An answer that can be carried out comes back as it is.
+     */
+    fun <T> honest(p: DjAskPlayer<T>, a: DjAskAnswer): DjAskAnswer {
+        val gone = a.allSteps.filter { it.doThis in ABOUT_SONGS && it.songs.isNotEmpty() && it.songs.none { s -> p.find(s) != null } }
+        if (gone.isEmpty()) return a
+        val one = gone.first().songs.singleOrNull()?.title?.takeIf { it.isNotBlank() }
+        val say = if (one != null) "$one isn't on this phone yet. Give it a minute and ask again." else "Those songs aren't on this phone yet. Give it a minute and ask again."
+        return a.copy(doThis = DjAskDo.NONE, say = say, songs = emptyList(), clip = null, asked = false, steps = a.allSteps.filter { it !in gone && it.doThis != DjAskDo.ASK })
+    }
+    private val ABOUT_SONGS = setOf(DjAskDo.PLAY, DjAskDo.UPNEXT, DjAskDo.ADDTOPLAYLIST, DjAskDo.CREATEPLAYLIST, DjAskDo.REMOVEFROMPLAYLIST, DjAskDo.FAVOURITE, DjAskDo.UNFAVOURITE)
+
     fun <T> run(p: DjAskPlayer<T>, a: DjAskStep): Boolean {
         fun found() = a.songs.mapNotNull(p::find)
         return when (a.doThis) {

@@ -28,12 +28,12 @@ class AutoplaySourceTest {
         // server down: null, and Autoplay uses today's picks
         assertNull(AutoplaySource.choose({ throw IOException("no signal") }, resolve, seen = emptySet()))
         // nothing usable from the server: today's picks too
-        assertNull(AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { null }, seen = setOf(matchKey("Fresh", "Other"))))
+        assertNull(AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { null }, seen = setOf(tuneKey("Fresh"))))
     }
 
     @Test fun Songs_already_queued_or_heard_lately_are_left_out() {
         val one = song("One")
-        val plan = AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { p -> if (p.title == "One") one else null }, seen = setOf(one.matchKey))!!
+        val plan = AutoplaySource.choose({ RecPick.parseNext(serverJson) }, { p -> if (p.title == "One") one else null }, seen = setOf(one.tuneKey))!!
         assertEquals(emptyList<Track>(), plan.tracks)
         assertEquals(listOf("Fresh"), plan.fresh.map { it.title })
     }

@@ -11,7 +11,7 @@ import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapAt, tapNode, t
 import { PKG, signIn, seedProfile, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 import { freePort } from './radio-lab.mjs';
-import { LINK_SONGS, linkServices } from './link-lab.mjs';
+import { LINK_SONGS } from './link-lab.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('shots', '.'); setAdb(arg('adb', '')); requireEmulator(); fs.mkdirSync(SHOTS, { recursive: true });
@@ -21,7 +21,10 @@ const PORT = await freePort(), WEB = await freePort(), FM = await freePort(), MO
 kids.push(spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '200'], { stdio: 'ignore', windowsHide: true }));
 await waitOk(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
 // the phone fetches the cover itself, from the service: one picture that is really there, for all four
-const mood = {}, services = linkServices({ mood, art: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' }); await new Promise((ok) => services.listen(FM, '127.0.0.1', ok));
+kids.push(spawn(process.execPath, [path.join(here, 'link-lab.mjs'), '--port', String(FM), '--art', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'], { stdio: 'ignore', windowsHide: true }));
+/** How the services are from now on: slowLink, slowCatalogue, down, name ({}: well again). */
+const mood = async (m) => { for (let i = 0; ; i++) try { const res = await fetch(`http://127.0.0.1:${FM}/__mood`, { method: 'POST', body: JSON.stringify(m) }); if (!res.ok) throw new Error(`services: ${res.status}`); return; } catch (e) { if (i > 20) throw e; await sleep(300); } };
+await mood({});
 fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
 kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: 'ignore', env: { ...process.env, ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK,
   FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off', FLACIE_HUM_URL: 'off', FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${FM}` } }));
@@ -64,17 +67,17 @@ for (const s of LINK_SONGS) {
 
 // ---- the hard cases (25 Dec) ----
 const S = LINK_SONGS[0], CANT = /couldn't read that link/i, isTop = (t) => (x) => label(x).startsWith(`Top result: ${t}`);
-mood.slowCatalogue = 25000;
+await mood({ slowCatalogue: 25000 });
 { await paste(S.link); const t0 = Date.now(), u = await waitUi((v) => v.some(isTop(S.title)), 20000, 500), ms = Date.now() - t0; check('the linked song stands there while the catalogue is still looking', !!u && ms < 20000, words()); console.log(`(linked song seen after ${ms} ms, the catalogue takes 25000)`); }
-delete mood.slowCatalogue; mood.slowLink = 3000;
+await mood({ slowLink: 3000 });
 { await paste(S.link); let said = false; const t0 = Date.now(); let u = null; while (!u && Date.now() - t0 < 40000) { const v = dump() ?? []; said ||= v.some((x) => CANT.test(label(x))); if (v.some(isTop(S.title))) u = v; else await sleep(500); }
   check('a slow service: the song comes, and never first that it could not be read', !!u && !said, `${u ? 'came' : 'did not come'}, said it could not: ${said}; ${words()}`); }
-delete mood.slowLink; mood.down = true;
+await mood({ down: true });
 await paste(S.link); check('a service that is down is said in words', !!await waitUi((v) => v.some((x) => CANT.test(label(x))), 25000, 800), words()); shot(path.join(SHOTS, 'service-down.png'));
 await paste(LINK_SONGS[3].link); check('an upload keeps the names in its address', !!await waitUi((v) => v.some(isTop(LINK_SONGS[3].title)), 25000, 800), words());
-delete mood.down; await paste(S.link); check('and once it is back the song is there', !!await waitUi((v) => v.some(isTop(S.title)), 25000, 800), words());
+await mood({}); await paste(S.link); check('and once it is back the song is there', !!await waitUi((v) => v.some(isTop(S.title)), 25000, 800), words());
 
-mood.name = 'The Very Long Evening Walk Along the Harbour Wall and Everything That Was Said There Before Winter (Extended Anniversary Version)';
+const LONG = 'The Very Long Evening Walk Along the Harbour Wall and Everything That Was Said There Before Winter (Extended Anniversary Version)'; await mood({ name: LONG });
 const usual = () => sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); process.on('exit', usual);
 for (const [name, wm, dpi, font] of [['the smallest phone', '720x1280', 360, '1.0'], ['text twice as big', '1080x2400', 420, '2.0'], ['a tablet', '1600x2560', 320, '1.0']]) {
   sh(`wm size ${wm}; wm density ${dpi}; settings put system font_scale ${font}`, { quiet: true }); await sleep(5000);
@@ -85,7 +88,7 @@ for (const [name, wm, dpi, font] of [['the smallest phone', '720x1280', 360, '1.
   const play = v.find((x) => /^Play The Very Long/.test(label(x))), more = v.find((x) => /^More for The Very Long/.test(label(x))); shot(path.join(SHOTS, `long-${name.replace(/ /g, '-')}.png`));
   check(`Play and More stay on ${name}`, !!play && !!more && [play, more].every((x) => x.cx > 20 && x.cx < wide - 20) && play.cx !== more.cx, `Play at ${play?.cx}, More at ${more?.cx}, ${wide} wide; ${words()}`);
 }
-usual(); delete mood.name; await sleep(5000);
+usual(); await mood({}); await sleep(5000);
 
 await paste('https://example.org/harbour/song-3');
 check("an unknown address says FLACie couldn't read it", !!await waitUi((v) => v.some((x) => /couldn't read that link/i.test(label(x))), 15000, 800), words());

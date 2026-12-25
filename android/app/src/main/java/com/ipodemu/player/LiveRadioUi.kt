@@ -193,7 +193,7 @@ internal fun LiveHeart(st: LiveRadio.Station, onAir: LiveRadio.OnAir?, tint: Col
  * pulses a few times when the station starts, then rests (never with animations off).
  */
 @Composable
-internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float = 14f) {
+internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float = 13f) {
     val dot = remember { Animatable(1f) }
     // the saved stations name the station for Info and the star after a restart, before the Radio page is opened
     val app = LocalApp.current

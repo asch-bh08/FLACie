@@ -4372,7 +4372,7 @@ flacie.djBtn = (() => {
       due = 0; let by = 0; const left = root.classList.contains("djb-left"), S = 48, G = 8;
       if (!el.classList.contains("open") && el.offsetParent !== undefined && el.offsetWidth) {
         const x = left ? el.offsetLeft : el.offsetLeft + el.offsetWidth - S, y = el.offsetTop + el.offsetHeight - S;
-        for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play")) {
+        for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play, main .onair-keys")) {   // (Home's radio strip on a short phone stands low enough to meet it, 25 Dec)
           const r = p.getBoundingClientRect(); if (!r.width || r.right + G <= x || r.left - G >= x + S) continue;
           const near = Math.min(1, Math.max(0, (G + S - Math.max(r.top - y - S, y - r.bottom)) / S));
           by = Math.max(by, near * near * (3 - 2 * near) * (left ? r.right + G - x : x + S - r.left + G));

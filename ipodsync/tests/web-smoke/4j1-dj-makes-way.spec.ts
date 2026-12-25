@@ -9,7 +9,7 @@ test('the DJ button makes way for every Play that scrolls past it', async ({ pag
   for (const [width, height, left] of [[390, 844, false], [320, 568, false], [390, 844, true], [820, 1180, false], [1440, 900, false], [1920, 1080, false]] as const) {
     await page.setViewportSize({ width, height }); await page.evaluate((l) => document.documentElement.classList.toggle('djb-left', l), left); await page.waitForTimeout(500);
     const m = await page.evaluate(async () => {
-      const dj = document.querySelector('.djh')!, btn = document.querySelector('.djh-btn')!, plays = [...document.querySelectorAll('main .shelf-play, main .orbit-play')], frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const dj = document.querySelector('.djh')!, btn = document.querySelector('.djh-btn')!, plays = [...document.querySelectorAll('main .shelf-play, main .orbit-play, main .onair .tuner-btn')], frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       let met = 0, most = 0; const on: string[] = [], top = document.documentElement.scrollHeight - innerHeight, home = (dj as HTMLElement).offsetTop;
       // every place where a Play is near the button, in steps of 6 px; the rest of the page can't meet it
       const stops = new Set<number>(); for (const p of plays) { const y = p.getBoundingClientRect().top + scrollY; for (let d = -70; d <= 70; d += 6) { const s = Math.round(y - home + d); if (s >= 0 && s <= top) stops.add(s); } }

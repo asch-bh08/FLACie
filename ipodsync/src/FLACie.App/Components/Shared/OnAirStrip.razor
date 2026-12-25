@@ -24,8 +24,10 @@
         </a>
         @if (s is not null)
         {
+            <span class="onair-keys">
             @if (All().Count > 1) { <button type="button" class="tuner-btn" aria-label="Next station" title="Next station" @onclick="Next"><Icon Name="next" Size="20" /></button> }
             <button type="button" class="tuner-btn go" aria-label="@((playing ? "Stop " : "Play ") + s.Name)" title="@(playing ? "Stop" : "Play")" @onclick="PlayOrStop"><Icon Name="@(playing ? "stop" : "play")" Size="22" /></button>
+            </span>
         }
     </section>
 }

@@ -299,8 +299,10 @@ internal fun OnAirStrip(nav: PlayerNav, snap: PlayerSnap, modifier: Modifier = M
         }
         if (st != null) {
             // on the air the next one plays; else it is only shown, and Play starts it
-            if (all.size > 1) IconAction(Glyph.NEXT, "Next station", { val n = all[(all.indexOfFirst { it.id == st.id } + 1) % all.size]; if (on != null) play(n) else at = n.id }, size = 44.dp, iconScale = .5f)
-            RadioPlay(playing, st.name, 46.dp) { if (here) app.player.toggle() else play(st) }
+            Row(Modifier.djMakesWay(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {   // (both at once: past Play alone the DJ button stood on Next)
+                if (all.size > 1) IconAction(Glyph.NEXT, "Next station", { val n = all[(all.indexOfFirst { it.id == st.id } + 1) % all.size]; if (on != null) play(n) else at = n.id }, size = 44.dp, iconScale = .5f)
+                RadioPlay(playing, st.name, 46.dp) { if (here) app.player.toggle() else play(st) }
+            }
         }
     }
 }

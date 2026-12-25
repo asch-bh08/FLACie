@@ -1881,7 +1881,8 @@ fun SongList(
         val c = chosen
         Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
-            app.player.play(tracks, i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
+            val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i)
+            app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
     }

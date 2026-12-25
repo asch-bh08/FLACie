@@ -84,4 +84,21 @@ public class AutoplaySpreadTests
     [InlineData("Club Can't Handle Me", "club can t handle me")]
     [InlineData("Remix", "remix")]
     public void A_queue_knows_a_song_by_its_title_without_the_version(string title, string key) => Assert.Equal(key, Matching.TuneKey(title));
+
+    static Track On(string title, string album) => new($"jf:{album}:{title}", title, "Livin' Joy", album, "Livin' Joy", 1, 1, 200_000, 1994, null, 0, TrackSource.Jellyfin);
+    static string Queue((IReadOnlyList<Track> List, int Index) r) => r.Index + ": " + string.Join(", ", r.List.Select(t => t.Title));
+
+    /// <summary>25 Dec (4j7): one song pressed in a single or an album is not followed by its own remixes; a playlist stays as it was made.</summary>
+    [Fact]
+    public void One_song_pressed_on_an_album_leaves_out_its_own_other_versions()
+    {
+        Track[] single = [On("Dreamer (Radio Edit)", "Dreamer"), On("Dreamer (Club Mix)", "Dreamer"), On("Dreamer Dub", "Dreamer")];
+        Assert.Equal("0: Dreamer (Club Mix)", Queue(AutoplaySpread.Pressed(single, 1)));
+        Track[] album = [On("Follow the Rules", "Don't Stop Movin'"), On("Dreamer (Club Mix)", "Don't Stop Movin'"), On("Dreamer", "Don't Stop Movin'"), On("Don't Stop Movin'", "Don't Stop Movin'"), On("Dreamer - Live", "Don't Stop Movin'")];
+        Assert.Equal("1: Follow the Rules, Dreamer, Don't Stop Movin'", Queue(AutoplaySpread.Pressed(album, 2)));
+        Assert.Same(album, AutoplaySpread.Pressed(album, 3).List);
+        Track[] playlist = [On("Dreamer", "One"), On("Dreamer (Club Mix)", "Two")];
+        Assert.Same(playlist, AutoplaySpread.Pressed(playlist, 0).List);
+        Assert.Same(single, AutoplaySpread.Pressed(single, 7).List);
+    }
 }

@@ -31,6 +31,17 @@ public static class AutoplaySpread
         return songs.Where(t => seen.Add(Matching.TuneKey(titleOf(t)))).ToList();
     }
 
+    /// <summary>What plays after one song pressed at [index] in the list of an album or single: the rest of it, without that song's own other versions (4j7,
+    /// 25 Dec: a single that holds only its remixes played them all). Play on the album plays everything, and a playlist is left as it was made.</summary>
+    public static (IReadOnlyList<Track> List, int Index) Pressed(IReadOnlyList<Track> list, int index)
+    {
+        if (index < 0 || index >= list.Count || list.Count < 2) return (list, index);
+        var on = list[index]; var album = Matching.AlbumNorm(on.Album); var tune = Matching.TuneKey(on);
+        if (album.Length == 0 || list.Any(t => Matching.AlbumNorm(t.Album) != album)) return (list, index);
+        var left = list.Where((t, i) => i == index || Matching.TuneKey(t) != tune).ToList();
+        return left.Count == list.Count ? (list, index) : (left, list.Take(index).Count(t => Matching.TuneKey(t) != tune));
+    }
+
     /// <summary>How many of the chosen songs Autoplay goes by.</summary>
     public const int SeedCount = 8;
 

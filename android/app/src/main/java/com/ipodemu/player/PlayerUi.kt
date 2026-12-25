@@ -3121,10 +3121,15 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     val sc = LocalScheme.current
     var answer by remember(url) { mutableStateOf<com.ipodemu.library.LinkAnswers.Answer?>(null) }
     var reading by remember(url) { mutableStateOf(true) }
-    LaunchedEffect(url) {
+    // no answer at all is not a link that can't be read: said apart, and asked again once the line is back (1d2, 25 Dec)
+    var unreached by remember(url) { mutableStateOf(false) }
+    val online = rememberOnline()
+    LaunchedEffect(url, online) {
+        if (answer != null) return@LaunchedEffect
+        reading = true; unreached = false
         // an address no music service owns is not sent anywhere: it is answered "couldn't read" at once
         if (!com.ipodemu.library.LinkAnswers.knownService(url) && com.ipodemu.library.LinkAnswers.shareId(url, app.prefs.flacieWebUrl) == null) { reading = false; return@LaunchedEffect }
-        answer = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).readLink(url) } } catch (_: Exception) { null }
+        answer = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).readLink(url) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreached = true; null }
         reading = false
     }
     fun playSong(artist: String, title: String, album: String, ms: Long, art: String?, exactUrl: String?) {
@@ -3180,7 +3185,8 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                 }
             }
             null -> if (reading) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { TinySpin(Modifier.size(22.dp).semantics { contentDescription = "Reading the link" }, sc.accent) }
-                else KitTxt("FLACie couldn't read that link. Try the song's name instead.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, modifier = Modifier.padding(16.dp))
+                else KitTxt(if (unreached) "Can't reach FLACie Web to read that link. " + (if (online) "Try again in a moment." else "It's read as soon as you're back online.")
+                    else "FLACie couldn't read that link. Try the song's name instead.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, modifier = Modifier.padding(16.dp))
         }
     }
 }

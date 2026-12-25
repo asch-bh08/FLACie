@@ -220,7 +220,10 @@ class FlacieWebClient(private val prefs: Prefs) {
             return try { if (c.responseCode == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
         }
         val c = open("/api/link?url=" + java.net.URLEncoder.encode(url, "UTF-8"), "GET").apply { connectTimeout = 4_000; readTimeout = 10_000 }
-        return try { if (c.responseCode == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
+        return try {
+            val code = c.responseCode; if (code >= 500) throw java.io.IOException("HTTP $code")   // the server is there but not well: not the link's fault
+            if (code == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null
+        } finally { c.disconnect() }
     }
 
     /** Asks FLACie Web for the song at a SoundCloud or YouTube link (`POST /api/download {url}`, owner 8 Nov); returns the job id. Throws [Refused] on a no. */

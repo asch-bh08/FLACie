@@ -84,9 +84,15 @@ test.describe.serial('Up next editing', () => {
     await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
 
     // Next goes to the song that was moved to the top, and the list follows
+    // (3 s songs: hold it here. The page presses Pause itself, as in playLab: from outside it came after the song's end on a busy computer, 25 Dec)
+    const held = page.evaluate(() => new Promise<void>((ok) => { let last = 0; const t = setInterval(() => {
+      const at = document.querySelector('.player .time-restart')?.textContent?.trim(), b = document.querySelector<HTMLElement>('.player button.play');
+      if (document.querySelector('.player .bar-text b')?.textContent?.trim() !== 'Lab 7' || !b || (!last && (!at || at === '0:00'))) return;
+      if (b.getAttribute('aria-label') === 'Play') { if (last && Date.now() - last > 600) { clearInterval(t); ok(); } }
+      else if (Date.now() - last > 600) { last = Date.now(); b.click(); } }, 40); }));
     await page.getByRole('button', { name: 'Next' }).first().click();
-    await expect.poll(() => nowTitle(page)).toBe('Lab 7');
-    await page.getByRole('button', { name: 'Pause', exact: true }).first().click();   // (3 s songs: hold it here)
+    await held;
+    expect(await nowTitle(page)).toBe('Lab 7');
     await expect.poll(() => upNext(page)).toEqual(['Lab 4', 'Lab 2', 'Lab 5', 'Lab 6', 'Lab 8']);
 
     // a reload (a new page over the same browser storage): the last song comes back paused with Up next as it was arranged

@@ -31,7 +31,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     test.beforeEach(async ({ page }) => { await page.setViewportSize(size); await signIn(page); });
 
     test('playlists, a playlist and favourites in the new look', async ({ page }) => {
-      const plName = 'Road trips ' + name;
+      const plName = 'Road trips ' + name + (test.info().retry || '');   // (a second try has the first one's list still there)
       await live(page, '/playlists');
       const h1 = page.locator('.topbar .frame-title');   // the frame's title (ONE APP 1k)
       expect(await font(h1)).toContain('Instrument Serif');
@@ -101,6 +101,8 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       await expect(pbCard.getByRole('alert')).toContainText('Delete “');
       await pbCard.getByRole('menuitem', { name: 'Keep it' }).click();
       await expect(pbCard.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+      // Escape closes it wherever the focus is: on a busy server it was not back in the card yet, and Escape did nothing (25 Dec)
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.keyboard.press('Escape');
       await expect(pbCard).toHaveCount(0);
       expect(await noSideScroll(page)).toBe(true);

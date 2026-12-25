@@ -7,32 +7,32 @@
   },
   {
    "name": "Home: the processor is free sooner after it opens",
-   "web": null,
+   "web": "Before and after on one GitHub machine (51790123408): Home drawn 796 to 500 ms, the server's answer 126 to 15 ms, 789 to 453 KB in 201 to 116 requests with nothing cached",
    "phone": null
   },
   {
    "name": "Radio, Search and Settings open at once",
    "web": "server-bench: Radio 5 ms, Settings 5 ms, Search 293 to 9 ms (other words 321 to 131); six search specs, 17 passed",
-   "phone": null
+   "phone": "none: on the phone this is part 5 (opening each page), measured there"
   },
   {
    "name": "The phone app starts sooner",
-   "web": null,
+   "web": "none: this part is about the phone app",
    "phone": null
   },
   {
    "name": "Phone: pages open and scroll without late frames",
-   "web": null,
+   "web": "none: this part is about the phone app",
    "phone": null
   },
   {
    "name": "Song start: tap to sound",
-   "web": null,
+   "web": "Same run: a song tapped to sound 128 and 117 ms, no line in between; on a phone's line Next to sound 0.15 to 5 s before, 0.15 to 0.4 s now (tap-speed.mjs, 25 Dec)",
    "phone": null
   },
   {
    "name": "Memory: server, browser and phone",
-   "web": null,
+   "web": "Server 518 to 369 MB (run 51790123408). Browser, 25 Dec, NUC: 56 page changes over 14 pages, all kept: 2.8 to 2.9 MB, page parts steady at 25,000",
    "phone": null
   },
   {

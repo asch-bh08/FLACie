@@ -1284,8 +1284,11 @@ internal fun shareTrack(ctx: android.content.Context, t: Track) = shareSongs(ctx
  */
 internal fun shareSongs(ctx: android.content.Context, kind: String, name: String, songs: List<Track>) {
     val app = com.ipodemu.App.of(ctx)
-    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-        val link = com.ipodemu.library.ShareLinks.create(app.prefs, kind, name, songs)
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+        // the share sheet waits for the server's link: a press that would leave the screen as it was says what it is doing (3e8, 25 Dec)
+        val link = com.ipodemu.library.ShareLinks.saidWhenSlow(com.ipodemu.library.ShareLinks.SLOW_MS, { app.ui.say("Getting the link…") }) {
+            com.ipodemu.library.ShareLinks.create(app.prefs, kind, name, songs)
+        }
         val one = songs.firstOrNull()
         val text = when {
             link != null && kind == "song" && one != null -> "${one.title} by ${one.artist}: $link"
@@ -1296,11 +1299,9 @@ internal fun shareSongs(ctx: android.content.Context, kind: String, name: String
         // a subject too, so apps that file shared text (email, notes) name it after the song rather than "text"
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
             .putExtra(android.content.Intent.EXTRA_SUBJECT, name).putExtra(android.content.Intent.EXTRA_TITLE, name)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-            // no link: say why, rather than quietly sending only the name
-            if (link == null) app.ui.say(if (app.prefs.flacieWebUrl.isBlank()) "No link: open FLACie on the web once so this phone learns its address" else "Couldn't reach FLACie Web for a link: sharing the name", warn = true)
-            try { ctx.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
-        }
+        // no link: say why, rather than quietly sending only the name
+        if (link == null) app.ui.say(if (app.prefs.flacieWebUrl.isBlank()) "No link: open FLACie on the web once so this phone learns its address" else "Couldn't reach FLACie Web for a link: sharing the name", warn = true)
+        try { ctx.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
     }
 }
 

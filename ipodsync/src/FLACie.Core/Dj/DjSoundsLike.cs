@@ -10,7 +10,7 @@ namespace FLACie.Core;
 /// </summary>
 public static partial class DjSoundsLike
 {
-    static readonly Dictionary<char, string> Letters = new()
+    static readonly Dictionary<char, string> Spelt = new()
     {
         ['b'] = "bee", ['c'] = "see", ['d'] = "dee", ['f'] = "ef", ['g'] = "jee", ['h'] = "aich", ['j'] = "jay", ['k'] = "kay", ['l'] = "el", ['m'] = "em", ['n'] = "en", ['p'] = "pee", ['q'] = "kew",
         ['r'] = "ar", ['s'] = "es", ['t'] = "tee", ['v'] = "vee", ['w'] = "doubleyou", ['x'] = "ex", ['z'] = "zed",
@@ -29,7 +29,7 @@ public static partial class DjSoundsLike
         {
             if (w.Length == 0 || w is "the") continue;
             // "sd", "r", "kd": said letter by letter
-            if (w.Length <= 3 && w.All(Letters.ContainsKey)) foreach (var c in w) b.Append(Letters[c]);
+            if (w.Length <= 3 && w.All(Spelt.ContainsKey)) foreach (var c in w) b.Append(Spelt[c]);
             else foreach (var c in w) b.Append(c is >= '0' and <= '9' ? Digits[c - '0'] : c.ToString());
         }
         var s = b.ToString();
@@ -46,6 +46,9 @@ public static partial class DjSoundsLike
         if (Math.Abs(a.Length - b.Length) * 2 > most) return 0;
         return 1.0 - (double)Distance(a, b) / most;
     }
+
+    /// <summary>How alike two names are letter by letter, 0 to 1.</summary>
+    public static double Letters(string a, string b) => a.Length == 0 || b.Length == 0 ? 0 : 1.0 - (double)Distance(a, b) / Math.Max(a.Length, b.Length);
 
     /// <summary>The one of [names] that sounds like [said]: at least [least] alike and clearly nearer than any other name; null when none is, or two are as near.</summary>
     public static string? Nearest(string said, IEnumerable<(string Name, string Key)> names, double least)

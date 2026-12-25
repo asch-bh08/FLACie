@@ -8,10 +8,10 @@ namespace FLACie.Tests;
 /// <summary>4i7: what the DJ does with everyday words when its model does not answer (busy, over its cap, too slow): the quick rules alone, on a library like a real one.</summary>
 public class DjProbeTests(ITestOutputHelper log)
 {
-    static Track G(string title, string artist, string genre, int year = 2015) =>
+    internal static Track G(string title, string artist, string genre, int year = 2015) =>
         new($"/p/{artist}/{title}", title, artist, "Album", artist, 1, 1, 200000, year, null, 1, TrackSource.Jellyfin, JellyfinId: Guid.NewGuid().ToString("N"), Genre: genre);
 
-    static DjAskUnderstandTests.User Library()
+    internal static DjAskUnderstandTests.User Library()
     {
         var u = new DjAskUnderstandTests.User();
         u.Library.AddRange([G("Phantom", "EsDeeKid", "Hip-Hop", 2025), G("LV Sandals", "EsDeeKid", "Hip-Hop", 2025), G("Lab 4", "Rico Ace", "Hip-Hop", 2025), G("Firestarter", "The Prodigy", "Electronic", 1996), G("Breathe", "The Prodigy", "Electronic", 1996),

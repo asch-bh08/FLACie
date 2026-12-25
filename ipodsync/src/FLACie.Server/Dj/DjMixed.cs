@@ -13,7 +13,7 @@ public sealed partial class DjAskEngine
     [GeneratedRegex(@"\s*[,;]\s*(?:(?:and|then|but|also|plus)\s+)*|\s+(?:and\s+)?(?:then|after that|afterwards)\s+(?:(?:and|also)\s+)*|\s+and\s+(?:also\s+)?", RegexOptions.IgnoreCase)] private static partial Regex MixCutRx();
     [GeneratedRegex(@"^(?:delete|remove|get rid of|bin|scrap)\s+(?:my |the )?(?:playlist\s+(?:called\s+)?(.+)|(.+?)\s+playlist)$")] private static partial Regex DeleteListRx();
     [GeneratedRegex(@"^(?:play|put|put on|queue(?: up)?|stick)\s+(?:on )?(.+?)\s+(?:next|after this(?: song| one| track)?|up next)$|^(?:add|put|stick)\s+(.+?)\s+(?:to|in|into|on)\s+(?:the |my )?(?:queue|up next)$|^(?:queue(?: up)?|line up)\s+(?:some |a bit of )?(.+)$")] private static partial Regex NextUpRx();
-    [GeneratedRegex(@"^(?:i )?(?:like|love) (?:this|it)(?: (?:song|track|one|tune))?$")] private static partial Regex LikeRx();
+    [GeneratedRegex(@"^(?:i )?(?:(?:really )?(?:like|love) (?:this|it)|(?:save|heart|favou?rite) (?:this|it|that))(?: (?:song|track|one|tune))?$")] private static partial Regex LikeRx();
     [GeneratedRegex(@"^how many (?:songs|tracks|tunes)(?: (?:have i got|do i have|are there|have we got))?(?: (?:by|from|of) (.+?))?(?: (?:have i got|do i have|are there|in my library))?$")] private static partial Regex HowManySongsRx();
     [GeneratedRegex(@"^(?:what|which|who)(?: (song|songs|artist|artists|album|albums))? (?:did|have|do) i (?:play|played|listen to|listened to) (?:the )?most(?: (today|yesterday|this week|last week|this month|last month|this year|lately|recently))?$|^whats my (?:most played|top|favou?rite) (song|artist|album)(?: (today|this week|last week|this month|last month|this year|lately))?$")] private static partial Regex PlayedMostRx();
 

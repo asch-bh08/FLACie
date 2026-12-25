@@ -40,7 +40,8 @@ public sealed partial class DjConversationState(Func<DateTime> now)
         }
         // a choice named ("pop", "my running one")
         static string N(string s) => " " + Matching.NormTitle(s) + " ";
-        if (c.FirstOrDefault(x => N(t).Contains(N(x.Name), StringComparison.Ordinal)) is { Name: not null } named) return named.Answer;
+        // (the longest name said: "pop punk" is Pop Punk, not Pop, whichever was offered first)
+        if (c.Where(x => N(t).Contains(N(x.Name), StringComparison.Ordinal)).OrderByDescending(x => x.Name.Length).FirstOrDefault() is { Name: not null } named) return named.Answer;
         if (TakeFirst().IsMatch(t) && c.Count > 0) return c[0].Answer;
         if (p.Other?.Invoke(t) is { } other) return other;
         return null;

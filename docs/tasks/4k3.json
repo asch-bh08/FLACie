@@ -2,62 +2,62 @@
  "parts": [
   {
    "name": "The sound index is read again when it cannot be read, and never written over by an empty or shrunken one",
-   "web": null,
-   "phone": null
+   "web": "KeptFileTests, 25 Dec on the NUC: a file that can't be read is tried again, its copy used, nothing written while neither can be read; no pass starts then",
+   "phone": "none: the sound index is on the server; the phone's own files are part 7"
   },
   {
    "name": "A good copy is kept beside it and used when the file is damaged",
-   "web": null,
-   "phone": null
+   "web": "KeptFileTests, 25 Dec on the NUC: cut off half way: kept aside, the good copy is used; both cut off: starts again and loses neither",
+   "phone": "none: the sound index is on the server; the phone's own files are part 7"
   },
   {
    "name": "A shrunken index is reported",
-   "web": null,
-   "phone": null
+   "web": "KeptFileTests, 25 Dec on the NUC: an index with less than half its songs is reported in the log, filled up from its copy, and not written",
+   "phone": "none: the sound index is on the server; the phone's own files are part 7"
   },
   {
    "name": "Every other store on the server that started empty on an error has the same protection, or is harmless and listed",
-   "web": null,
-   "phone": null
+   "web": "every store that is kept goes through SafeFile.Load or KeptFile; what still writes plainly is a cache, a log or can be made again. 677 store tests passed",
+   "phone": "none: the server's stores; the phone's own are part 7"
   },
   {
    "name": "The filling pass goes slower",
-   "web": null,
-   "phone": null
+   "web": "KeptFileTests, 25 Dec on the NUC: ten seconds of rest after each song, four times as long as the song took when it was slow",
+   "phone": "none: the pass runs on the server only"
   },
   {
    "name": "The filling pass checks before each song and waits while a film or video plays in Jellyfin; no answer means wait",
-   "web": null,
-   "phone": null
+   "web": "KeptFileTests, 25 Dec on the NUC: a film or video in Jellyfin's sessions holds the pass before each song; no answer means wait; it goes on after",
+   "phone": "none: the pass runs on the server only"
   },
   {
    "name": "The phone app's saved stores are checked for the same fault",
-   "web": null,
+   "web": "none: about the phone app's own files",
    "phone": null
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "KeptFileTests, 25 Dec on the NUC: slow song, no answer, unreadable, cut off, first start without a file. Names are never shown",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: files on the server, nothing on a page changes",
+   "phone": "none: files on the phone, nothing on a screen changes"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
-   "phone": null
+   "web": "none: a file is read once at the start and written in the background; no page waits for it",
+   "phone": "none: the same small files as before, written off the screen's own thread"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "SQLite's own way is the measure (a journal beside the file, one of the two always whole); this does the same for the plain files, and also reports a shrunken one",
    "phone": null
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "a shrunken index is filled up from its copy by itself, and a file read again later joins what was worked out meanwhile",
    "phone": null
   },
   {

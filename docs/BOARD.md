@@ -107,7 +107,7 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 86. Honest built/live check: radio lyrics and others (started)  [1w9, 17 Dec ~13:30]
 87. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
-## 6. Features and the back end (9)
+## 6. Features and the back end (8)
 
 88. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
 89. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
@@ -115,59 +115,58 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 91. Back end: downloads, storage, transcoding, Devices, invites, DJ links  [3s4, 21 Dec ~21:00]
 92. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
 93. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
-94. Lossless gently (no 24/7 downloading); define Radio stations clearly in the app  [3w4, 21 Dec ~21:35]
-95. Audit every feature ever added, web and phone (started)  [3b5, uncommitted, in the next APK]
-96. Android Auto: lag and inconsistency fixed, more added  [3r9, 21 Dec ~20:56]
+94. Audit every feature ever added, web and phone (started)  [3b5, uncommitted, in the next APK]
+95. Android Auto: lag and inconsistency fixed, more added  [3r9, 21 Dec ~20:56]
 
 ## 7. Fits every screen (5)
 
-97. Zero clipping at every size  [3g7, 20 Dec ~16:53]
-98. Automatic phone fit check on every build  [3g6, 20 Dec ~16:49]
-99. The checking tool: every page, menu, pop-up, every size, web and mobile web  [3r5, 21 Dec ~20:56]
-100. New and old features fit any page and tablet automatically (started)  [3f1, 20 Dec ~12:51]
-101. Fit tool faster and more thorough (started)  [3f0, 20 Dec ~11:30]
+96. Zero clipping at every size  [3g7, 20 Dec ~16:53]
+97. Automatic phone fit check on every build  [3g6, 20 Dec ~16:49]
+98. The checking tool: every page, menu, pop-up, every size, web and mobile web  [3r5, 21 Dec ~20:56]
+99. New and old features fit any page and tablet automatically (started)  [3f1, 20 Dec ~12:51]
+100. Fit tool faster and more thorough (started)  [3f0, 20 Dec ~11:30]
 
 ## 8. Speed, memory and battery (6)
 
-102. Your lag video: fix what stutters  [3o4, 21 Dec ~17:31]
-103. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
-104. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
-105. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
-106. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
-107. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+101. Your lag video: fix what stutters  [3o4, 21 Dec ~17:31]
+102. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
+103. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
+104. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
+105. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
+106. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 9. Re-check what was ticked off earlier (1)
 
-108. Everything to a much higher bar; re-check what was ticked off earlier, phone and web  [3z0, 22 Dec ~20:16]
+107. Everything to a much higher bar; re-check what was ticked off earlier, phone and web  [3z0, 22 Dec ~20:16]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-109. Apple CarPlay  [3s0, 21 Dec ~20:57]
-110. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+108. Apple CarPlay  [3s0, 21 Dec ~20:57]
+109. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (12)
 
-111. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-112. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-113. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-114. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-115. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-116. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-117. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-118. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-119. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-120. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
-121. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
-122. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
+110. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+111. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+112. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+113. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+114. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+115. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+116. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+117. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+118. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+119. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+120. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
+121. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
 ## 12. Behind the scenes: checks, tools, private notes (4)
 
-123. Security checklist: apply what fits (started)  [3a6, web]
-124. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-125. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-126. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+122. Security checklist: apply what fits (started)  [3a6, web]
+123. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+124. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+125. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-127. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-128. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+126. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+127. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

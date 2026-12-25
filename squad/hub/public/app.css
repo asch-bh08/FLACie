@@ -317,7 +317,7 @@ dialog img{display:block;max-width:96vw;max-height:94dvh;border-radius:18px;tran
 .chd h3{overflow-wrap:normal;word-break:normal}@media(min-width:1000px){.card .chd{column-gap:8px}.card .chd h3{font-size:24px}}
 .cmp .lab{transition:opacity .2s}.cmp.new .lab.l,.cmp.was .lab.r{opacity:0}
 .looks{background:linear-gradient(120deg,#4fb3a5,#3f7fc4)}
-#review{max-width:1500px}.rvtop{display:flex;align-items:center;justify-content:space-between;gap:12px}.rvtop .icon:disabled{opacity:.3}.icon.flip .ic{transform:scaleX(-1)}
+#review{max-width:1500px}.rvtop{display:flex;align-items:center;justify-content:space-between;gap:12px}.rvtop .icon:disabled{opacity:.3}.rvtop{flex-wrap:wrap}.rvwhich{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--rim);border-radius:16px;background:var(--glass)}.rvwhich button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:12px;background:none;color:var(--ink-2);font-size:15px}.rvwhich [aria-pressed=true]{background:var(--ink);color:var(--bg)}.rvwhich span{font-variant-numeric:tabular-nums;opacity:.75}.icon.flip .ic{transform:scaleX(-1)}
 .rvhead{margin:10px 0 14px}.rvhead h2{margin:10px 0 6px;font-size:clamp(32px,8vw,48px)}.rvfor{font-size:16px;text-wrap:pretty}.rvhead .soft{margin-top:4px}
 .rvon{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;font-weight:700;font-size:15px;background:#3f7fc4;color:#fff}.rvon.phone{background:var(--accent);color:var(--on)}.rvon .ic{width:18px;height:18px}
 .rvby{display:inline-flex;align-items:center;gap:6px;margin-left:10px}.rvby i{width:9px;height:9px;border-radius:3px;background:var(--c)}

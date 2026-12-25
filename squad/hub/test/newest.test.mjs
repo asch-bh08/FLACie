@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { MIN, TAIL, squad, tmp, web } from './helpers.mjs';
 import { Report, stampOf } from '../lib/report.mjs';
 import { Review, samePage } from '../lib/review.mjs';
-import { inLine, taken } from '../public/review.js';
+import { inLine, lookedAt, taken } from '../public/review.js';
 import { newestFiles, newestPicks, openPicks } from '../public/links.js';
 import { stamped } from '../../shots/change.mjs';
 
@@ -34,7 +34,7 @@ test('a name without a size is the size of its picture; a phone app picture is o
   assert.equal(samePage({ kind: 'phone', name: 'home-phone' }), samePage({ kind: 'phone', name: 'home' }));
 });
 test('an answered change leaves the line; one answered while you look stays until you are gone', () => {
-  const l = (w) => ['a', 'b', 'c'].map((id) => ({ id, waiting: w.includes(id) })); assert.deepEqual(inLine(l('ac')), ['a', 'c']); assert.deepEqual(inLine(l('c'), ['a', 'c']), ['a', 'c']); assert.deepEqual(inLine(l('abc'), ['a', 'c']), ['a', 'c', 'b']); assert.deepEqual(inLine(l('')), []);
+  const l = (w) => ['a', 'b', 'c'].map((id) => ({ id, waiting: w.includes(id) })); assert.deepEqual(inLine(l('ac')), ['a', 'c']); assert.deepEqual(inLine(l('c'), ['a', 'c']), ['c'], 'an answered one leaves at once (4l3)'); assert.deepEqual(inLine(l('c'), ['a', 'c'], 'a'), ['a', 'c'], 'the one on screen stays'); assert.deepEqual(inLine(l('abc'), ['a', 'c']), ['a', 'c', 'b']); assert.deepEqual(inLine(l('')), []);
 });
 test('a picture says when it was taken and of which version', () => {
   const { r, pic, w } = make(), at = w.clock.t - 60 * MIN; const b = stamped(jpg(), { at, v: 'b149.111 (89383ace3)' }); assert.equal(b[0], 0xff); assert.equal(b.subarray(-20).equals(Buffer.alloc(20)), true);
@@ -68,4 +68,10 @@ test('the whole way: Picks and Mockups on the page hold no older round and nothi
   await w.agent('pc1', 'mockups', { files: all.filter((f) => !f.path.includes('library-2')) }); await board([P('library'), P('song-menu')]); assert.deepEqual(await mocks(), ['library/a.html', 'library/b.html', 'moves2/a.html', 'moves2/b.html', 'song-menu/a.html', 'song-menu/b.html']);
   const was = (await get('mockups')).at; await w.agent('pc1', 'mockups', { files: all }); await board([P('library'), P('library-2'), P('song-menu')]); assert.deepEqual((await get('state')).picks.map((p) => p.id), ['library-2', 'song-menu']); assert.ok(!(await mocks()).some((p) => p.startsWith('library/'))); const m = await get('mockups'); assert.notEqual(m.at, was, 'an open page hears about it'); assert.equal((await get('state')).mockups, m.at); assert.deepEqual([m.files[0].round, m.files[0].made, m.old], [2, 2000, 4]);
   assert.equal((await w.post('pick', { id: 'library', choice: 'A' }, TAIL, sid)).status, 409, 'an old page that is still open'); assert.equal((await w.post('pick', { id: 'song-menu', choice: 'A' }, TAIL, sid)).status, 200); assert.ok(!(await mocks()).some((p) => p.startsWith('song-menu/')));
+});
+
+test('Looked at: only answered ones, the last answer first, nothing moves while you look (4l3)', () => {
+  const l = [{ id: 'a', waiting: false, answer: { at: 1 } }, { id: 'b', waiting: true }, { id: 'c', waiting: false, answer: { at: 5 } }];
+  assert.deepEqual(lookedAt(l), ['c', 'a']); assert.deepEqual(lookedAt(l, ['a', 'c']), ['a', 'c']); assert.deepEqual(lookedAt(l, [], 'b'), ['c', 'a', 'b']);
+  assert.deepEqual(lookedAt([{ id: 'n', waiting: true, answer: { at: 1 } }]), [], 'new pictures bring it back to New');
 });

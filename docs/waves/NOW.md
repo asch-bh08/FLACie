@@ -3,4 +3,4 @@
 
 OPEN since 25 Dec 06:57 (beta 149.113 and the website are out). Finished and tested work lands now.
 a3 | 4i2 | land/a1-speed: the speed work of 24 Dec on its own, lands first; bench/a1-speed measures it against 16 Dec; work/a1-join after it (1h4, 4j8, 1q4) | since 25 Dec 13:02
-a2 | 4i7 | DJ understanding and sound (Dj*, DjHelper brain; not DjHelperUi place) | since 25 Dec 13:31
+a2 | 4j5 | phone Home: HomeTopUi greeting in the search bar | since 25 Dec 13:41

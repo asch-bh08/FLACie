@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 const WIN = process.platform === 'win32';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const LIMIT_RE = /hit your .{0,40}limit|usage limit|limit reached|out of .{0,20}usage/i;
+const SHORT_CHAT = 60000, LONG_CHAT = 150000;   // tokens; a new chat starts at about 33,000
 const SECRET_RE = /-----BEGIN [A-Z ]*PRIVATE KEY|sk-ant-[A-Za-z0-9_-]{10}|gh[pousr]_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}/;
 const iso = (t = Date.now()) => new Date(t).toISOString();
 const oneLine = (s, n = 400) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -35,6 +36,7 @@ function step(st, now, kind, text) { const t = oneLine(text, 200); if (t) (st.fe
 export function readEvent(st, ev, now = Date.now()) {
   st.lastActivity = iso(now);
   if (ev.type === 'system' && ev.subtype === 'init') { st.sessionId = ev.session_id; return null; }
+  if (ev.type === 'system' && ev.subtype === 'background_tasks_changed') { const t = Array.isArray(ev.tasks) ? ev.tasks : []; st.background = { agents: t.filter(x => x.task_type === 'local_agent').length, other: t.filter(x => x.task_type !== 'local_agent').length }; return null; }
   if (ev.type === 'rate_limit_event') {
     const r = ev.rate_limit_info ?? {};
     const pct = typeof r.utilization === 'number' ? Math.round(r.utilization * (r.utilization <= 1 ? 100 : 1)) : null;
@@ -66,7 +68,7 @@ export function readEvent(st, ev, now = Date.now()) {
   if (ev.type === 'user') for (const c of Array.isArray(ev.message?.content) ? ev.message.content : []) {
     if (c.type === 'tool_result') { const h = st.helpers?.find(h => h.id === c.tool_use_id); if (h) { h.done = true; h.at = iso(now); } }
     if (c.type === 'tool_result' && st._claims && c.tool_use_id in st._claims) {
-      if (!c.is_error) st.item = st._claims[c.tool_use_id];
+      if (!c.is_error) { st.item = st._claims[c.tool_use_id]; if (st.item) st.chatItem ??= st.item; }   // chatItem: the task this chat is about
       delete st._claims[c.tool_use_id];
     }
   }
@@ -86,7 +88,7 @@ export class Account {
     this.now = opts.now ?? Date.now; this.continueAfter = opts.continueAfter ?? 60000; this.oneAtATime = false;
     let old = {}; try { old = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* first run */ }
     this.st = { id: a.id, label: a.label ?? a.id, state: 'signed-out', task: null, item: null, branch: `squad/${a.id}`, lastActivity: null, lastText: null, sessionId: null, wanted: false, ...old, label: a.label ?? a.id };
-    this.st.usage = { fiveHour: null, weekly: null, resetsAt: null, ...old.usage }; delete this.st._claims;
+    this.st.usage = { fiveHour: null, weekly: null, resetsAt: null, ...old.usage }; delete this.st._claims; if (this.st.sessionId && this.st.item) this.st.chatItem ??= this.st.item;
     if (['working', 'idle', 'error'].includes(this.st.state)) this.st.state = 'stopped';   // nothing runs yet; start() resumes the wanted ones
   }
   env() {
@@ -142,6 +144,27 @@ export class Account {
     }
     return read(this.chatFile).map((x, n) => ({ ...x, n }));
   }
+  /** `"chatPerTask": true` (25 Dec): every step reads the whole chat again, so each task gets its own. What a chat knows goes into a note first, never into a summary made for it. Outside the repo: it may hold the owner's words. */
+  noteFile() { const i = this.st.item ?? this.st.chatItem; return i ? path.join(this.dir, 'notes', `${i.replace(/[^\w-]/g, '')}.md`) : null; }
+  noted() { try { return fs.statSync(this.noteFile()).mtimeMs >= (this.st.chatFrom ?? 0) && fs.statSync(this.noteFile()).size > 200; } catch { return false; } }
+  noteAsk() {
+    fs.mkdirSync(path.join(this.dir, 'notes'), { recursive: true });
+    return `write everything the next chat needs into ${this.noteFile()?.replaceAll('\\', '/')} (outside the repo, private; replace what is there): what was asked, with the owner's own words; what was decided and why; what is done, with commit ids and branches; what was tried and did not work, and why; what still runs (GitHub run ids, worktrees); numbers you measured; the exact next step. Then commit and push your work by name and end your turn. A new chat starts by itself with that note, so nothing else is kept.`;
+  }
+  /** Mid-turn: another task was claimed in this chat, or it got long. Said once, and again every 60,000 tokens. */
+  chatCheck() {
+    const s = this.st, n = s.context ?? 0; if (!this.a.chatPerTask || !this.busy || !this.child || this.saving || n < (s.askedAt ?? 0)) return;
+    const other = s.item && s.chatItem && s.item !== s.chatItem && n > SHORT_CHAT, long = n > (this.a.chatMax ?? LONG_CHAT) && this.noteFile(); if (!other && !long) return;
+    s.askedAt = n + 60000; this.save();
+    this.send(other ? `You claimed ${s.item}: a new task gets a new chat. Keep the claim, start nothing on it yet, and (with anything still open from ${s.chatItem}) ${this.noteAsk()}` : `This chat is long, and every step reads all of it again. At the next safe point (nothing half changed, your helpers finished, no new ones) ${this.noteAsk()}`);
+  }
+  /** Between turns: does the next one get a new chat? 'wait' = yes, once its helpers are done. */
+  chatOver() {
+    const s = this.st, n = s.context ?? 0; if (!s.sessionId || n <= SHORT_CHAT) return false;
+    if (s.item && s.item === (s.chatItem ?? s.item) && n <= (this.a.chatMax ?? LONG_CHAT) && !s.askedAt) return false;
+    const quiet = this.now() - (this.idleAt ?? this.now()), b = this.child ? s.background : null;
+    return (b?.agents && quiet < 45 * 60000) || (b?.other && quiet < 10 * 60000) ? 'wait' : true;
+  }
   /** In the middle of a turn Claude reads a new message at its next step (tried for real, 22 Dec), so it goes in at once; else it starts a turn. */
   prompt(text) { if (this.busy && this.child && !this.saving) this.send(String(text)); else { this.queue.push(String(text)); this.pump(); } }
   send(text) {
@@ -174,7 +197,10 @@ export class Account {
   }
   pump() {
     if (this.busy || !this.queue.length || this.saving) return;
-    this.open(); const text = this.queue.shift(); this.busy = true; this.turnAt = this.now(); this.retryAt = null; this.idleAt = null;
+    let text = this.queue.shift(); const s = this.st;
+    if (!s.sessionId && !this.child) { s.chatFrom = this.now(); s.chatItem = s.item; delete s.askedAt; delete s.background; s.context = 0; }
+    if (!s.sessionId && s.note) { let t = ''; try { t = fs.readFileSync(s.note, 'utf8').slice(0, 30000); } catch { /* none written */ } if (t) text += `\n\nThe note your last chat left for you (${s.note.replaceAll('\\', '/')}; do not repeat what it says is done):\n\n${t}`; }
+    this.open(); this.busy = true; this.turnAt = this.now(); this.retryAt = null; this.idleAt = null;
     this.st.state = 'working'; this.st.lastActivity = iso(this.now()); this.save();
     this.send(text);
   }
@@ -183,7 +209,9 @@ export class Account {
     const r = readEvent(this.st, ev, this.now()); this.chat(chatItems(ev));
     if (r === 'limit' || this.kept()) return void this.hitLimit();
     if (ev.type === 'assistant' && !this.busy && this.child) { this.busy = true; this.turnAt = this.now(); this.idleAt = null; this.st.state = 'working'; }   // a message that came just as the turn ended starts one by itself
+    if (ev.type === 'assistant' && !ev.parent_tool_use_id) this.chatCheck();
     if (r === 'turn-end') {
+      delete this.st.note;   // read by now
       this.busy = false; this.fails = 0; this.idleAt = this.now(); this.st.state = 'idle';
       this.short = this.now() - this.turnAt < 45000 ? this.short + 1 : 0;   // three quick turns in a row = nothing to do or waiting for the owner: stop asking
       this.save(); this.pump();
@@ -251,7 +279,15 @@ export class Account {
     if (this.busy && this.child && now - Math.max(this.turnAt, Date.parse(s.lastActivity ?? 0) || 0) > 3600000) { this.say('hung for an hour: restarted'); this.saving = true; await this.kill(); this.saving = false; this.queue = []; s.state = 'idle'; this.save(); this.prompt('You were restarted because nothing happened for an hour: something you ran was hanging. Check git status, do not run that same command the same way again, and carry on.'); return; }
     if (s.state === 'error' && s.wanted && this.retryAt && now > this.retryAt) { this.retryAt = null; this.prompt('Carry on with the board.'); }
     // Every step reads the whole chat again, so between items a long one is closed and the next item gets a new one (the code, the claim and the board hold what matters).
-    if (s.state === 'idle' && s.wanted && !this.busy && !this.queue.length && s.sessionId && (s.context ?? 0) > (s.item ? 220000 : 90000)) { this.saving = true; await this.kill(); this.saving = false; s.state = 'idle'; s.sessionId = null; s.context = 0; this.say('starts a fresh chat to save usage'); this.fresh = true; this.save(); }
+    if (this.a.chatPerTask && s.state === 'idle' && s.wanted && !this.busy && !this.queue.length) {
+      const over = this.chatOver(); if (over === 'wait') return;
+      if (over) {
+        // a task still going on needs its note: asked for once more if there is none, then the board, the commits and the claim must do
+        const same = this.noteFile() && (s.item || s.askedAt); if (same && !this.noted() && !this.noteAsked) { this.noteAsked = true; return void this.prompt(`Before anything else, ${this.noteAsk()}`); }
+        this.noteAsked = false; const note = same && this.noted() ? this.noteFile() : null; this.saving = true; await this.kill(); this.saving = false;
+        Object.assign(s, { state: 'idle', sessionId: null, context: 0, chatItem: null, note }); if (!note) delete s.note; delete s.askedAt; delete s.background; this.fresh = true; this.short = 0; this.idleAt ??= now; this.say(`starts a new chat${s.item ? ` for ${s.item}` : ''}${note ? ', with its note' : ''}`); this.save();
+      }
+    } else if (s.state === 'idle' && s.wanted && !this.busy && !this.queue.length && s.sessionId && (s.context ?? 0) > (s.item ? 220000 : 90000)) { this.saving = true; await this.kill(); this.saving = false; s.state = 'idle'; s.sessionId = null; s.context = 0; this.say('starts a fresh chat to save usage'); this.fresh = true; this.save(); }
     if (s.state === 'idle' && s.wanted && !this.busy && this.idleAt && now - this.idleAt > this.continueAfter && this.short < 3 && !this.oneAtATimeHold && !this.ahead()) { const text = this.fresh ? `${this.firstPrompt()}\n\nThis is a new chat for the same account: your branch may already hold work${s.item ? `, and you hold item ${s.item}: read its queue line, your last commits and git status, and finish it` : ''}.` : 'Carry on with the board. If you wait for the owner on one item, take the next one.'; this.fresh = false; this.prompt(text); }
   }
 }

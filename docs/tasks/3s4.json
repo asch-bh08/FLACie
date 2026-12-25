@@ -3,17 +3,17 @@
   {
    "name": "Downloads and lossless upgrades: once, three at a time, nothing left behind",
    "web": "DownloadTidyTests, UpgradeWorkerTests; green in GitHub run 51159659893",
-   "phone": null
+   "phone": "OfflineHardCasesTest songsAskedForTwiceComeOnceOneAtATimeAndLeaveNothingBehind, theBiggerCopyComesOnceAndReplacesTheOld; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Storage and clean-up: never without a file, never half a file",
    "web": "LibraryCleanupTests, SafeStateTests, StreamAndStorageSweepTests; green in GitHub run 51159659893",
-   "phone": null
+   "phone": "OfflineHardCasesTest: a broken-off download never becomes a song, an error leaves the kept copy; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Converting on the way: what a browser can't play",
    "web": "StreamAndStorageSweepTests and 3q8 Opus spec (WMA, APE, AIFF, DSD, Musepack; Opus and Ogg for Safari); green in GitHub run 51159659893",
-   "phone": null
+   "phone": "OfflineHardCasesTest aKindThePhoneCannotReadIsAskedForConverted; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Devices: handing over, an unreachable device",
@@ -23,22 +23,22 @@
   {
    "name": "Stations and saved listening on another account",
    "web": "SavedStationsTests, SafeStateTests; green in GitHub run 51159659893",
-   "phone": null
+   "phone": "SavedStationsTest, StationsTest; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Invites to jams and stations",
    "web": "InvitesTests, 3v2-popups-close.spec; green in GitHub run 51159659893",
-   "phone": null
+   "phone": "InvitesTest, InviteTapTest: told once, a tap still knows its station and Jam after a restart; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "The floating DJ's links",
    "web": "DjGuideTests checks that every button and page it points to exists; green in GitHub run 51159659893",
-   "phone": null
+   "phone": "none: the floating button is gone (4k8); its links are the server's, tested there"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "DownloadTidyTests: disk full, twice asked, source down; AccountSweepTests, OddNamesTests: empty, broken and odd answers; 1z-downloads-switch: off and offline",
-   "phone": null
+   "phone": "OfflineHardCasesTest: full phone, errors, breaking off; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -48,7 +48,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "48 new songs in a jam: 4.8 s to under 2.5 s; storage measured once a minute instead of at every redraw (22 Dec 01:15)",
-   "phone": null
+   "phone": "OfflineSpeedTest: thousands of saved songs within its limit; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
@@ -68,12 +68,12 @@
   {
    "name": "The saved account: playlists, settings and plays changed on two devices, nobody's change lost",
    "web": "PlaylistTwoDevicesTests, AccountSweepProfileTests, PlayHistoryRaceTests: green here 24 Dec",
-   "phone": null
+   "phone": "AccountTwoDevicesTest, PlaylistSyncTest, HistorySyncTest; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Signing in again and out: heard without a restart, one device at a time",
    "web": "AccountSweepTests: green here 24 Dec",
-   "phone": null
+   "phone": "SignInAloneTest, SignOutLeavesNothingTest; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Covers, seek bars, lyrics and converted songs: never half a file, never a broken one kept",
@@ -83,12 +83,12 @@
   {
    "name": "Picks and shuffle: signs and accents, thousands of songs, an empty answer from the catalog",
    "web": "OddNamesTests, EngineRestedTests, ShuffleSpreadTests, RecommendApiTests: green here 24 Dec",
-   "phone": null
+   "phone": "OddNamesShuffleTest, ShuffleRulesTest; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Found 24 Dec: a full music disk left half a song in the library and said the song was not found",
    "web": "test_server.py: across disks a song is filed whole or not at all, red before; DownloadTidyTests: the full disk is said, asked once; 44 of 44",
-   "phone": null
+   "phone": "OfflineHardCasesTest aFullPhoneLeavesNoHalfSongAndSaysSo; GitHub run 51862293767, 26 Dec"
   }
  ]
 }

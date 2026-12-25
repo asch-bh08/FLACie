@@ -55,6 +55,8 @@ class PlaybackService : MediaLibraryService() {
         var rec: android.speech.SpeechRecognizer? = null
         var giveUp: Runnable? = null
         val timing = MicTiming()
+        var partial: String? = null   // the words so far, for a turn that ends without any
+        var hearing: ((String?) -> Unit)? = null
         fun drop() { giveUp?.let { main.removeCallbacks(it) }; giveUp = null; rec?.let { try { it.stopListening(); it.destroy() } catch (_: Exception) { }; com.ipodemu.player.MicSpeech.recycle(this) }; rec = null }
         CarDjMic(
             ears = object : CarDjMic.Ears {
@@ -62,21 +64,21 @@ class PlaybackService : MediaLibraryService() {
                     drop()
                     timing.press()
                     val r = com.ipodemu.player.MicSpeech.create(this@PlaybackService) ?: return false
-                    rec = r
+                    rec = r; partial = null; hearing = onHeard
                     r.setRecognitionListener(object : android.speech.RecognitionListener {
-                        override fun onResults(results: Bundle?) { drop(); onHeard(results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()) }
+                        override fun onResults(results: Bundle?) { drop(); onHeard(MicTurn.words(results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull(), partial)) }
                         override fun onError(error: Int) {
                             android.util.Log.w("FLACie", "car mic: recogniser error $error")
                             // the on-device recogniser failed at once: the same turn again with the online one, not "sorry"
                             if (!com.ipodemu.player.MicSpeech.onDeviceBroken && com.ipodemu.player.MicSpeech.retryOnline(error)) { com.ipodemu.player.MicSpeech.useOnline(this@PlaybackService); drop(); listen(waitMs, onHeard); return }
-                            drop(); onHeard(null)
+                            drop(); onHeard(MicTurn.words(null, partial))
                         }
                         override fun onReadyForSpeech(params: Bundle?) { timing.listening(); com.ipodemu.player.MicSpeech.beep() }
                         override fun onBeginningOfSpeech() { giveUp?.let { main.removeCallbacks(it) }; giveUp = null }
                         override fun onRmsChanged(rmsdB: Float) {}
                         override fun onBufferReceived(buffer: ByteArray?) {}
                         override fun onEndOfSpeech() {}
-                        override fun onPartialResults(partialResults: Bundle?) {}
+                        override fun onPartialResults(partialResults: Bundle?) { partialResults?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { partial = it } }
                         override fun onEvent(eventType: Int, params: Bundle?) {}
                     })
                     r.startListening(com.ipodemu.player.MicSpeech.intent(this@PlaybackService))
@@ -86,7 +88,12 @@ class PlaybackService : MediaLibraryService() {
                     return true
                 }
                 // the listening limit: stop now and hand over what was heard (onResults follows)
-                override fun finish() { try { rec?.stopListening() } catch (_: Exception) { } }
+                override fun finish() {
+                    val r = rec
+                    try { r?.stopListening() } catch (_: Exception) { }
+                    // the recogniser hands nothing over (a weak line): what it had written down is used, just before the turn gives up
+                    if (r != null) main.postDelayed({ if (rec === r) MicTurn.words(null, partial)?.let { drop(); hearing?.invoke(it) } }, MicTurn.RESULT_GRACE_MS - 500)
+                }
                 override fun stop() = drop()
             },
             music = object : CarDjMic.Music {

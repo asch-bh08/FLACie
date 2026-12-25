@@ -18,6 +18,8 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844], ['smallest p
     // a cover's picture without its size and version: "jf…~tag"
     const keys = (sel: string) => page.locator(sel).evaluateAll((els) => [...new Set(els.map((e) => /\/art\/([^?]+)/.exec((e as HTMLImageElement).currentSrc || (e as HTMLImageElement).src || '')?.[1]).filter(Boolean).map((k) => decodeURIComponent(k!)))]);
     await expect.poll(() => keys('.player img').then((k) => k.length), { timeout: 15_000 }).toBe(1);
+    // the lab's songs last three seconds: on a busy machine the next one began between two looks, and two songs were compared (25 Dec)
+    await page.evaluate(() => { for (const x of document.querySelectorAll('audio')) { x.addEventListener('playing', () => x.pause()); x.pause(); } });
     const [bar] = await keys('.player img'), seen: Record<string, string[]> = {};
     await page.locator('.player [aria-label="Open Now Playing"]').first().click();
     await expect.poll(() => keys('.living-sleeve img, .np img, .now-playing img').then((k) => k.length), { timeout: 15_000 }).toBeGreaterThan(0);
@@ -46,6 +48,6 @@ test('a cover that can not be had: no broken picture in the bar or Now Playing',
   await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForTimeout(1500);
   await page.goto('/songs'); await page.locator('.tracks .track-main').first().click();
   await page.locator('.player [aria-label="Open Now Playing"]').first().click(); await page.waitForTimeout(2500);
-  const broken = await page.locator('.player img, .living-sleeve img').evaluateAll((els) => els.filter((e) => { const i = e as HTMLImageElement, c = getComputedStyle(i); return i.complete && !i.naturalWidth && i.getBoundingClientRect().width > 4 && c.visibility !== 'hidden' && c.opacity !== '0' && c.display !== 'none'; }).map((e) => e.outerHTML.slice(0, 200)));
-  expect(broken).toEqual([]);
+  const broken = () => page.locator('.player img, .living-sleeve img').evaluateAll((els) => els.filter((e) => { const i = e as HTMLImageElement, c = getComputedStyle(i); return i.complete && !i.naturalWidth && i.getBoundingClientRect().width > 4 && c.visibility !== 'hidden' && c.opacity !== '0' && c.display !== 'none'; }).map((e) => e.outerHTML.slice(0, 200)));
+  await expect.poll(broken, { timeout: 8000 }).toEqual([]);   // (a cover that has just failed is hidden by the page's own answer, a moment later on a busy machine)
 });

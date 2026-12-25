@@ -270,4 +270,10 @@ class DownloadTagsTest {
         assertEquals(DownloadTag.NewDownload, s.statusOf(cloud.matchKey, now, DownloadTags.cloudAdded(cloud), DownloadTags.isCloud(cloud)))
         assertEquals(DownloadTag.None, s.statusOf(jf.matchKey, now, DownloadTags.cloudAdded(jf), DownloadTags.isCloud(jf)))
     }
+
+    /** 25 Dec, 1g9: the player bar said "Downloaded" of a radio station: one is made as a Cloud song, added this second. */
+    @Test fun aLiveStationWasNeverDownloaded() {
+        val s = LiveRadio.asTrack(LiveRadio.Station("s1", "Lab Gold", "http://radio.test/1", "", emptyList(), "", "", "", "", 0, 0))
+        assertNull(DownloadTags.cloudAdded(s)); assertFalse(DownloadTags.isCloud(s))
+    }
 }

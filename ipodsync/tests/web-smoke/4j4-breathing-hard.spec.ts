@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import fs from 'node:fs';
 // @ts-ignore: a plain script, shared with the picture tool
 import { beatSound } from './beat-sound.mjs';
 
@@ -21,7 +22,8 @@ async function player(page: Page, w: number, h: number) {
 test('it rests while paused and goes on with the music', async ({ page }) => {
   await player(page, 390, 844);
   expect(await swell(page, 4500)).toBeGreaterThan(1.006);
-  await page.evaluate(() => document.querySelectorAll('audio').forEach((a) => a.pause())); await page.waitForTimeout(700);
+  await page.locator('.ls-transport').getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.locator('.ls-transport').getByRole('button', { name: 'Play', exact: true })).toBeVisible(); await page.waitForTimeout(700);
   expect(await swell(page, 2500), 'paused').toBeLessThan(1.001);
   await page.locator('.ls-transport').getByRole('button', { name: 'Play', exact: true }).click();
   expect(await swell(page, 4500), 'playing again').toBeGreaterThan(1.006);
@@ -57,7 +59,6 @@ test('it lays nothing out again and costs little', async ({ page }) => {
     return { task: (b.TaskDuration - a.TaskDuration) / 5, layout: (b.LayoutDuration - a.LayoutDuration) / 5 };
   };
   const off = await cost(false), on = await cost(true);
-  console.log(`main thread: off ${(off.task * 100).toFixed(1)} %, on ${(on.task * 100).toFixed(1)} %; layout off ${(off.layout * 100).toFixed(2)} %, on ${(on.layout * 100).toFixed(2)} %`);
-  test.info().annotations.push({ type: 'cost', description: JSON.stringify({ off, on }) });
+  await test.info().attach('cost', { body: JSON.stringify({ off, on }) }); fs.mkdirSync('test-results/shots', { recursive: true }); fs.writeFileSync('test-results/shots/4j4-cost.json', JSON.stringify({ off, on }));
   expect(on.layout - off.layout).toBeLessThan(.02);
 });

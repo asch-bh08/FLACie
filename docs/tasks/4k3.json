@@ -53,17 +53,17 @@
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "SQLite's own way is the measure (a journal beside the file, one of the two always whole); this does the same for the plain files, and also reports a shrunken one",
-   "phone": null
+   "phone": "SQLite's own way is the measure (one of two always whole); the phone does the same for its plain files, and joins at a later start what could not be read"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "a shrunken index is filled up from its copy by itself, and a file read again later joins what was worked out meanwhile",
-   "phone": null
+   "phone": "signing out removes the person's lists at once instead of with a later save; the newer copy of a playlist stays when the file comes back (KeptTextTest, 25 Dec)"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
    "web": "a helper read it to break it, 25 Dec: 6 ways to lose or bring back data on the server found and fixed (links, approvals, daily cap, checks, forms, file rights), KeptFileTests",
-   "phone": null
+   "phone": "a helper read it to break it, 25 Dec: 8 ways to lose, bring back or mix up data; all 8 changed, KeptTextTest 14 and SignOutLeavesNothingTest 4 green"
   }
  ]
 }

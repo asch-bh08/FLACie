@@ -122,6 +122,20 @@ object ServerAway {
 }
 
 /**
+ * What the lock screen, the car and a watch are told while the line is lost. The player stands in error then, idle, and a card for an idle player is taken
+ * away: after a long outage there was nothing left to press Play on, and with the screen off the music lost its place in front (4j6, 25 Dec).
+ * So: still loading while it means to play, paused where it is when it waits for Play.
+ */
+object LostLine {
+    fun shown(empty: Boolean, state: Int, error: Boolean, playWhenReady: Boolean): Int = when {
+        empty -> androidx.media3.common.Player.STATE_IDLE
+        !error || state != androidx.media3.common.Player.STATE_IDLE -> state
+        playWhenReady -> androidx.media3.common.Player.STATE_BUFFERING
+        else -> androidx.media3.common.Player.STATE_READY
+    }
+}
+
+/**
  * Play or Pause from the car, a headset, the lock screen or a watch. Between two tries to get a lost station or song back the player is in error, which the app
  * shows as "not playing" while it is still meant to play: a Pause pressed then was dropped, and the sound started by itself when the line was back (4j6, 25 Dec).
  */

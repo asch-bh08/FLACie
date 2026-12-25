@@ -384,6 +384,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED)
     /** Paused, by a person, a call, or because the server was away: not merely silent or at its end. */
     val heldStill: Boolean get() = !exo.playWhenReady
+    /** Paused because it was silent too long ([ServerAway]): only a press on this phone goes on. A Jam that comes back tells every phone to play (4j6, 25 Dec). */
+    var waitsForPlay = false; private set
+    fun playAsked() { waitsForPlay = false }
     val hasQueue: Boolean get() = exo.mediaItemCount > 0
     val positionMs: Long get() = if (burstTarget >= 0) 0L else exo.currentPosition.coerceAtLeast(0)
     val durationMs: Long get() = current?.durationMs?.takeIf { it > 0 } ?: exo.duration.takeIf { it > 0 } ?: 0L
@@ -1173,7 +1176,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }
             // a pause from anywhere (the app, the car, a headset, the sleep timer, losing audio focus for good) stops a line; playing again asks ahead
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (playWhenReady) djAsk() else djVoice?.stop()
+                if (playWhenReady) { waitsForPlay = false; djAsk() } else djVoice?.stop()
                 // "press play to go on" is not left standing once it was pressed (4j6; with the screen off it was still to come up)
                 if (playWhenReady) App.of(ctx).ui.let { if (ServerAway.isSaid(it.snack?.text)) it.snack = null }
                 // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
@@ -2323,7 +2326,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** Another song asked for by a person: its own ten seconds. */
     private fun askedAnother() { if (stalledAt >= 0) silentFromNow() }
     private fun waitForPlay() {
-        val away = serverAwayAt >= stalledAt; stalledAt = -1L; exo.pause()
+        val away = serverAwayAt >= stalledAt; stalledAt = -1L; exo.pause(); waitsForPlay = true
         val says = if (away) ServerAway.SAYS else ServerAway.SAYS_LONG
         Diag.add("stall", "${if (away) "the server is away" else "silent for minutes"}: \"${current?.title}\" waits, paused")
         App.of(ctx).ui.say(says, warn = true); if (carControllers > 0) carNote(says)

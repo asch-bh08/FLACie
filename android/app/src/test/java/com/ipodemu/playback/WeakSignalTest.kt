@@ -186,4 +186,14 @@ class WeakSignalTest {
         assertEquals("Play when it gave up", RemotePress.Do.TOGGLE, RemotePress.of(play = true, wantsToPlay = false, playWhenReady = true))
         assertEquals("plays already", RemotePress.Do.NOTHING, RemotePress.of(play = true, wantsToPlay = true, playWhenReady = true))
     }
+
+    /** 25 Dec (4j6): after a long outage the player stands in error; the lock screen keeps its card, to press Play on. */
+    @Test fun `the card on the lock screen stays while the line is lost`() {
+        val p = androidx.media3.common.Player.STATE_IDLE; val loads = androidx.media3.common.Player.STATE_BUFFERING; val ready = androidx.media3.common.Player.STATE_READY
+        assertEquals("waits for Play", ready, LostLine.shown(empty = false, state = p, error = true, playWhenReady = false))
+        assertEquals("between two tries", loads, LostLine.shown(empty = false, state = p, error = true, playWhenReady = true))
+        assertEquals("nothing put on", p, LostLine.shown(empty = true, state = p, error = true, playWhenReady = false))
+        assertEquals("the queue of last time, untouched", p, LostLine.shown(empty = false, state = p, error = false, playWhenReady = false))
+        for (s in listOf(loads, ready, androidx.media3.common.Player.STATE_ENDED)) assertEquals(s, LostLine.shown(false, s, false, true))
+    }
 }

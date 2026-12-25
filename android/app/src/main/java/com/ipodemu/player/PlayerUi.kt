@@ -2441,7 +2441,10 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                 DetailKind.ARTIST -> EmptyState("This artist isn't in your library.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
                 DetailKind.ALBUM -> EmptyState("This album isn't in your library.", action = "All albums", onAction = { nav.push(Screen.Lib(LibKind.ALBUMS)) })
                 DetailKind.GENRE -> EmptyState("No songs with this genre.", action = "All genres", onAction = { nav.push(Screen.Lib(LibKind.GENRES)) })
-                else -> EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST, detail = "Use the ⋯ menu on any song and pick “Add to playlist”.", action = "Find songs to add", onAction = songsPage)
+                // somebody else's: only they can add to it (4k5, as the web's)
+                else -> if (ud.playlists.firstOrNull { it.id == userId }?.theirs == true) EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST,
+                    detail = "Songs ${app.listMakers.of(ud.playlists.firstOrNull { it.id == userId }, app.prefs.accountUserId) ?: "its maker"} adds show up here by themselves.")
+                else EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST, detail = "Use the ⋯ menu on any song and pick “Add to playlist”.", action = "Find songs to add", onAction = songsPage)
             } }
             return@Column
         }

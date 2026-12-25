@@ -6,13 +6,13 @@ import * as fs from 'node:fs';
 // counted in the browser's own work and has twice the room. A limit goes up only on purpose, with the reason beside it.
 test.use({ locale: 'en-GB', viewport: { width: 1440, height: 900 }, trace: 'off', video: 'off' });   // (a recording costs the page work of its own)
 
-const LIMIT = {
-  firstKb: 900, firstAsks: 90,         // the first visit of a new browser: sign-in page and Home, covers left out
-  againKb: 150, againAsks: 45,         // Home opened again
-  pageKb: 150,                         // any other page opened from its address
-  stillAsks: 6,                        // questions in 20 s on a page nobody touches, a song playing
-  stillBusy: 10, playBusy: 10, npBusy: 30,   // the page's own work, in per cent of one processor: nothing playing, a list with a song on, Now Playing
-  heapMb: 40, nodes: 9000,             // after a walk through the big pages
+const LIMIT = {   // (beside each: what it was on 25 Dec)
+  firstKb: 450, firstAsks: 75,         // 355 to 408 and 63 to 66: the first visit of a new browser, sign-in page and Home, covers left out of the KB
+  againKb: 30, againAsks: 68,          // 19 and 60: Home opened again, nearly all of the questions its covers
+  pageKb: 75,                          // 28 to 65: any other page opened from its address
+  stillAsks: 32,                       // 28: questions in 20 s of listening, besides the music itself. The songs here last 3 s, so seven begin: four each (cover, wave)
+  stillBusy: 10, playBusy: 12, npBusy: 25,   // 0.1, 5 and 10: the page's own work, in per cent of one processor: nothing playing, a list with a song on, Now Playing
+  heapMb: 12, nodes: 18000,            // 4.7 and 16,100: after a walk through the big pages, the last ones kept ready for going back
 };
 const seen: [string, number, number][] = [];
 const under = (what: string, is: number, most: number) => { seen.push([what, Math.round(is * 10) / 10, most]); expect.soft(is, `${what}: at most ${most}`).toBeLessThanOrEqual(most); };
@@ -56,7 +56,9 @@ test('a page nobody touches rests, and long use does not fill the memory', async
   await page.locator('.tracks .track-main').first().click(); await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible();
   await page.waitForTimeout(5000); m.take();
   under('list with a song on busy %', await busy(page, m.cdp, 20), LIMIT.playBusy);
-  const quiet = m.take(); under('requests in 20 s of listening', quiet.asks, LIMIT.stillAsks); if (quiet.asks > LIMIT.stillAsks) console.log(quiet.names.join(' '));
+  // the next songs are read ahead in pieces while one plays: that is music, not the page asking for things
+  const quiet = m.take().names.filter((n) => n !== '/stream'); under('requests in 20 s of listening', quiet.length, LIMIT.stillAsks);
+  if (quiet.length > LIMIT.stillAsks) seen.push([`asked: ${quiet.join(' ').slice(0, 1500)}`, quiet.length, LIMIT.stillAsks]);
   await page.getByRole('button', { name: 'Open Now Playing' }).click(); await page.getByRole('tab', { name: 'Up next', exact: true }).click(); await page.waitForTimeout(3000);
   under('Now Playing busy %', await busy(page, m.cdp, 10), LIMIT.npBusy);
   await page.keyboard.press('Escape');

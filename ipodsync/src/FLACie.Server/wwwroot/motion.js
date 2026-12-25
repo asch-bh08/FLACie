@@ -636,9 +636,16 @@
     }
     el.style.removeProperty('animation');
   };
+  // pressed while the page still comes in: the part it hangs in is at its place at once. While a part moves it holds a fixed sheet too, and the sort list of a
+  // phone stood above the screen until that was over (3f7, 25 Dec). Not what follows the scroll, nor what never ends.
+  const land = (el) => {
+    for (let p = el.parentElement; p && !p.matches('main.content, body'); p = p.parentElement)
+      for (const a of p.getAnimations()) if (a.timeline === document.timeline && a.playState === 'running' && isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
+  };
   new MutationObserver((list) => {
     for (const rec of list) for (const n of rec.addedNodes) {
       if (!(n instanceof Element) || n.classList.contains('m-ghost')) continue;   // (a closing copy keeps its place and its way back: fitted again, it lost both and opened once more, 24 Dec)
+      for (const m of n.matches(MENUS) ? [n] : n.querySelectorAll?.(MENUS) ?? []) land(m);
       if (n.matches('.pb-menu')) fit(n);
       if (n.matches(MENUS)) grow(n); else n.querySelectorAll?.(MENUS).forEach(grow);
     }

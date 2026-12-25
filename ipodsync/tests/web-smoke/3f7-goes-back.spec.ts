@@ -23,7 +23,8 @@ async function album(page: Page) {
 // long here, so the press surely falls into it
 test('a sort list opened while the page comes in stands at the foot of a phone at once', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await signIn(page); await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });
-  await page.addStyleTag({ content: 'main.content .x-bar { animation: j-in 20s linear; }' }); const bar = page.locator('.x-bar').first();
+  // (moved as motion.js moves the parts of an arriving page: its choreo)
+  const bar = page.locator('.x-bar').first(); await bar.evaluate((e) => { e.animate([{ transform: 'translateY(18px) scale(.97)' }, { transform: 'none' }], { duration: 20_000, fill: 'backwards' }).id = 'm-in'; });
   expect(await bar.evaluate((e) => getComputedStyle(e).transform)).not.toBe('none');
   await page.locator('.x-sort button').first().click(); const dd = '.dd-menu:not(.m-ghost)'; await expect(page.locator(dd)).toBeVisible(); await still(page, dd);
   const b = (await page.locator(dd).boundingBox())!; expect(b.y).toBeGreaterThanOrEqual(0); expect(Math.round(b.y + b.height)).toBe(844);

@@ -79,7 +79,8 @@ async function main() {
   const down = () => sh('input swipe 540 1700 540 900 500');
   // the button under a list, scrolled to; what it says, or null when the list has none
   const MORE = /^(Show more|Show even more|Show all \d+|Show fewer songs)$/;
-  const more = async (tries = 14) => { for (let i = 0; i < tries; i++) { const b = all(MORE).find((x) => x.cy > 300 && x.cy < 2050); if (b) return b; down(); await sleep(900); } return null; };
+  let looks = 0;   // (what it saw on the way down, when there is no button)
+  const more = async (tries = 14) => { for (let i = 0; i < tries; i++) { const b = all(MORE).find((x) => x.cy > 300 && x.cy < 2050); if (b) return b; if (i % 3 === 2) step(`more-${++looks}`); down(); await sleep(900); } step(`more-${++looks}-none`); return null; };
   const RADIO = /^Radio\. /;   // Home's radio strip
   await sleep(12000);   // the library and the account sync (FLACie Web's address)
 
@@ -97,6 +98,7 @@ async function main() {
   let radio = null; for (let i = 0; i < 8 && !radio; i++) { radio = (dump() ?? []).find((x) => RADIO.test(label(x)) && x.cy > 200 && x.cy < 2000); if (!radio) { down(); await sleep(900); } }
   if (radio) tapNode(radio); await sleep(4000); step('2-radio');
   { let b = null; for (let i = 0; i < 16 && !b; i++) { const u = dump() ?? []; b = u.some((x) => /Lab Wave \d/.test(label(x))) ? u.find((x) => MORE.test(label(x)) && x.cy > 300 && x.cy < 2050) : null; if (!b) { down(); await sleep(900); } }
+    if (!b) step('2-radio-none');
     check('Radio: the stations end in Show more', !!b, b ? label(b) : 'no button');
     if (b) { const was = label(b); tapNode(b); await sleep(1800); const next = (dump() ?? []).filter((x) => MORE.test(label(x))).map(label); step('2-radio-more'); check('Radio: a press shows more', !next.includes(was), `${was} -> ${next.join(',') || 'all shown'}`); } }
 

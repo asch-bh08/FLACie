@@ -62,7 +62,7 @@ else
             }
             catch (Exception e) when (e is not OperationCanceledException) { }
             if (tracklists.Count > 2000) tracklists.Clear();
-            tracklists[key] = songs;
+            if (songs.Count > 0) tracklists[key] = songs;   // (nothing found may be the catalog away for a moment: kept, the album never showed its missing songs until a restart, 25 Dec)
         }
         listed = songs;
         // opening an album that is missing songs fetches them, as a playlist someone looked at does (owner, 13 Nov: "…")

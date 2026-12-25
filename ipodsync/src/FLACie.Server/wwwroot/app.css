@@ -896,7 +896,9 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 /* Explore's filter bar stays with you: it slides away as you scroll down and is back the moment you scroll up */
 .x-bar { position: sticky; top: calc(var(--top) + 6px); z-index: 30; transition: transform .28s var(--m-ease), opacity .2s; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 10px 30px #0006; }
 /* a blurred bar holds what is fixed inside it: on a phone the sort sheet hung from the bar and ran off the top of the screen, and the player bar lay over it (3f7, 24 Dec) */
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .x-bar:has(.dd-menu) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; z-index: 300; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .x-bar:has(.dd-menu) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; z-index: 300;
+  /* pressed while the page still comes in: its motion holds a fixed sheet too, so it ends at once (the time, not the animation: that would play again as the list closes; 25 Dec) */
+  animation-duration: 0s !important; animation-delay: 0s !important; } }
 /* (not while one of its lists is open: scrolled down, the bar took the open list off the top of the screen with it, 3f7, 24 Dec) */
 .x-bar.away:not(:has(.dd-menu:not(.m-ghost))) { transform: translateY(calc(-100% - var(--top) - 12px)); opacity: 0; pointer-events: none; }
 

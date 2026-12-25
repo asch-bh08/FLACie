@@ -608,6 +608,7 @@ class Library(ctx: Context, val art: ArtCache) {
     private class Derived(
         val src: List<Track>, val songs: List<Track>, val artists: List<Group>, val albums: List<Group>,
         val genres: List<Group>, val playlists: List<Group>, val byPath: Map<String, Track> = emptyMap(), val fixVer: Int = -1,
+        val lists: Map<String, List<String>> = emptyMap(),
     )
     @Volatile private var derived = Derived(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
 
@@ -632,7 +633,11 @@ class Library(ctx: Context, val art: ArtCache) {
         return views(src, fv).also { derived = it }
     }
 
+    /** How often the whole library was sorted into its views (for the test). */
+    @Volatile internal var viewsMade = 0; private set
+
     private fun views(src: List<Track>, fv: Int): Derived {
+        viewsMade++; val lists = m3uPlaylists
         val keys = SortKeys(); val trackOrder = keys.trackOrder; val albumOrder = keys.albumOrder
         // the server's fixes over the tags (version names, songs' own albums), and one copy of a recording in the song lists (LibraryFixes)
         val m = LibraryFixes.apply(src.filter { it.isMusic })
@@ -652,7 +657,7 @@ class Library(ctx: Context, val art: ArtCache) {
         val genres = m.filter { it.genre.isNotEmpty() }.groupBy { it.genre.lowercase() }.map { (_, v) ->
             Group(v.groupingBy { it.genre }.eachCount().maxByOrNull { it.value }!!.key, v.sortedWith(albumOrder), v.firstNotNullOfOrNull { it.artKey })
         }.sortedBy { keys.of(it.name) }
-        return Derived(src, songs, artists, albums, genres, buildPlaylists(m), m.associateBy { it.path }, fv)
+        return Derived(src, songs, artists, albums, genres, buildPlaylists(m), m.associateBy { it.path }, fv, lists)
     }
 
     /** Each top-level folder under Music/ is a playlist ("pop(FLAC)" -> "pop"); .m3u files add more.
@@ -725,7 +730,10 @@ class Library(ctx: Context, val art: ArtCache) {
                 if (!loaded) {
                     // F3: the saved library first, before any network (see LibraryOpen)
                     LibraryOpen.run(loadSaved = {
-                        com.ipodemu.Boot.span("library load()") { load() }; com.ipodemu.Boot.span("library showSavedLibrary()") { showSavedLibrary() }
+                        com.ipodemu.Boot.span("library load()") { load() }
+                        // the server's names and albums before the first look at the library, or all of it was sorted a second time for them (4i2)
+                        LibraryFixes.loadOnce(File(cacheFile.parentFile, "library-fixes.json"))
+                        com.ipodemu.Boot.span("library showSavedLibrary()") { showSavedLibrary() }
                         com.ipodemu.Boot.span("library loadRemote()") { loadRemote() }; com.ipodemu.Boot.span("library rebuild()") { rebuild() }; loaded = true
                         com.ipodemu.Boot.mark("library loaded: ${tracks.size} songs, ${jellyfinTracks.size} jellyfin")
                     }, shown = { notifyChange() }, refresh = {}, gate = savedGate)   // Home waits for this before it works its shelves out again from the whole library
@@ -1131,6 +1139,10 @@ class Library(ctx: Context, val art: ArtCache) {
         // NAS rows are checked against every Jellyfin file (nasOnlyTracks), not just the Jellyfin rows that survived its own
         // de-dup: a NAS FLAC whose Jellyfin twin lost to a stray .m4a copy of the same song used to show up as a NAS extra
         for (s in listOf(jellyfinTracks, plexTracks, nasOnlyTracks().filterNot { it.fileKey in dlFiles }, downloaded)) acc = merged(acc, s)
+        // the same songs as on screen (every start puts the library together three times, a sync once more): not sorted again, not saved again, and no page
+        // works its rows out again for it. Told all the same: what was connected or fetched may have changed (4i2, 25 Dec)
+        val d = derived
+        if (d.src === tracks && d.fixVer == LibraryFixes.version && d.lists == m3uPlaylists && LibraryOpen.same(tracks, acc)) { notifyChange(); return }
         show(acc); notifyChange(); saveMergedSoon()
     }
 
@@ -1182,8 +1194,12 @@ class Library(ctx: Context, val art: ArtCache) {
         localTracks = res.tracks; localM3u = res.playlists
         if (source == Source.LOCAL) { m3uPlaylists = localM3u; rebuild() }
         art.forgetMisses()
-        save()
+        // (nothing new on the phone's own storage: the file says so already, 4i2)
+        if (onFile != localTracks to localM3u) save()
+        onFile = localTracks to localM3u
     }
+    /** What library.json is known to hold; null when it was not read or written yet. */
+    private var onFile: Pair<List<Track>, Map<String, List<String>>>? = null
 
     private fun load() {
         try {
@@ -1195,6 +1211,7 @@ class Library(ctx: Context, val art: ArtCache) {
                 pl.getJSONArray(k).let { a -> List(a.length()) { a.getString(it) } }
             } ?: emptyMap()
             if (source == Source.LOCAL) m3uPlaylists = localM3u
+            onFile = localTracks to localM3u
         } catch (_: Exception) { localTracks = emptyList() }
     }
 
@@ -1223,13 +1240,14 @@ class Library(ctx: Context, val art: ArtCache) {
             if (jellyfinTracks.isEmpty()) jellyfinTracks = if (cleanedWith == TrackTitles.RULES) list("jf") else com.ipodemu.Boot.span("loadRemote: cleanAll") { TrackTitles.cleanAll(list("jf")) }
             // the covers are vetted AFTER the saved list is read: before, this ran on the still-empty list, so every start-up showed the unvetted covers until a
             // full sync (owner's phone, 2 Nov: Careless Whisper kept Sia's cover; the log showed Now Playing asking for the folder album's picture)
-            if (jellyfinTracks.isNotEmpty()) jellyfinTracks = com.ipodemu.Boot.span("loadRemote: vet covers") { CoverVetting.vet(jellyfinTracks) }
+            val shown = tracks.associateBy { it.path }   // (the saved library is on screen already: the same songs, so the same objects)
+            if (jellyfinTracks.isNotEmpty()) jellyfinTracks = com.ipodemu.Boot.span("loadRemote: vet covers") { LibraryOpen.reuse(CoverVetting.vet(jellyfinTracks), shown) }
             // a list from before the stamp (or from older rules) is saved again once, stamped, so the next launch skips the cleaning
             if (cleanedWith != TrackTitles.RULES && jellyfinTracks.isNotEmpty()) remoteSaveJob = scope.launch { kotlinx.coroutines.delay(8_000); saveRemote() }
             com.ipodemu.Boot.span("loadRemote: facts") { AudioFacts.loadJellyfin(jfFactsFile) }
             com.ipodemu.Boot.span("loadRemote: restoreJfState") { restoreJfState() }
-            if (plexTracks.isEmpty()) plexTracks = list("px")
-            if (nasTracks.isEmpty()) nasTracks = list("nas")
+            if (plexTracks.isEmpty()) plexTracks = LibraryOpen.reuse(list("px"), shown)
+            if (nasTracks.isEmpty()) nasTracks = LibraryOpen.reuse(list("nas"), shown)
             val week2 = System.currentTimeMillis() - 14L * 86_400_000
             if (downloaded.isEmpty()) downloaded = list("dl").filter { it.mtime > week2 }
         } catch (_: Exception) {}

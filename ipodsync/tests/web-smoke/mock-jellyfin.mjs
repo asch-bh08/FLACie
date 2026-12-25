@@ -96,6 +96,12 @@ for (const [artist, album, year, titles] of prodigy) {
       DateCreated: new Date(Date.UTC(2024, 6, 1 + n % 28)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' });
   });
 }
+// VERSIONS=1 (4j7-after-one-song.spec.ts, on a mock of its own): a single that holds only its own versions, one under the remixer's name, and an album with two of one song
+if (process.env.VERSIONS) for (const [by, album, titles] of [
+  ['Lab Joy', 'Dreamer', ['Dreamer (Radio Edit)', 'Dreamer (Club Mix)', 'Dreamer Extended Mix', 'Dreamer (Loveland Remix)']],
+  ['Nova Lane', 'Night Roads', ['Signals', 'Long Way Down', 'Long Way Down (Live)', 'Paper Moon']],
+]) titles.forEach((t, i) => songs.push({ Id: `p9${album === 'Dreamer' ? 1 : 2}${i}`, Name: t, Artists: [t.includes('Loveland') ? 'Loveland' : by], AlbumArtist: by, Album: album, AlbumId: `val-${album.replace(/\W/g, '')}`, IndexNumber: i + 1, ParentIndexNumber: 1,
+  RunTimeTicks: (200 + i * 11) * 10_000_000, ProductionYear: 1994, Path: `/music/${by}/${album}/0${i + 1} ${t}.flac`, Genres: ['Electronic'], DateCreated: new Date(Date.UTC(2024, 6, 1 + i)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' }));
 // like a real Jellyfin: every item names its album's picture (AlbumPrimaryImageTag) as well as its own, and says when it was last saved
 const saved0 = new Date(Date.UTC(2025, 5, 1)).toISOString();
 for (const x of songs) { x.AlbumPrimaryImageTag = 'at-' + x.AlbumId; x.DateLastSaved = saved0; }

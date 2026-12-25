@@ -13,7 +13,7 @@
   {
    "name": "A paused song or station is never started by a retry or a new connection",
    "web": "1h-recover.spec: a paused song whose line breaks is not started by the tries to get it back; 1z-radio-drops.spec: the same for a station; 25 of 25 here, 25 Dec",
-   "phone": null
+   "phone": "restart-android walk on GitHub's phone, 25 Dec (51720880895, commit 5cff2237d), 11 of 11, on the code with the pauses from the car and headset; WeakSignalTest and RemotePress in the phone unit tests"
   },
   {
    "name": "A short drop while music plays carries on without a gap",

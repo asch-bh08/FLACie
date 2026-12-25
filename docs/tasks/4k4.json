@@ -17,13 +17,13 @@
   },
   {
    "name": "A release is a frozen version that new work never holds up",
-   "web": null,
-   "phone": null
+   "web": "board.test.mjs 'a release stands still', 25 Dec: its line outlives every claim, and another account's push of app code waits for OPEN",
+   "phone": "The same guard for android/: board.test.mjs 'a release stands still', 25 Dec"
   },
   {
    "name": "What is built is ticked the same day, and the list gets shorter",
-   "web": null,
-   "phone": null
+   "web": "The open list went from 149 (24 Dec 23:12) to 113 lines (25 Dec 04:55): 30 closed with proof, 13 joined",
+   "phone": "none: one list for web and phone"
   },
   {
    "name": "Measured again after two days",
@@ -37,8 +37,8 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: no page was changed",
+   "phone": "none: no page was changed"
   },
   {
    "name": "Not slower than before, opening and scrolling",

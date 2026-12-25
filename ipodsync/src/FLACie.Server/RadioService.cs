@@ -107,6 +107,14 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public StationPlays? Plays { get; set; }
     /// <summary>The radio's own lines (joined, ran dry, ended) also kept in data/radio-log.txt, which outlives a deploy (owner, 18 Dec, 2c9). Set once at start.</summary>
     public RollingNotes? Notes { get; set; }
+    static readonly DateTime upSince = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime();
+    /// <summary>A player was silent for [secs] seconds and plays again: written to the radio's log with its cause (1h4).</summary>
+    public string Silent(string user, LiveRadio.Station st, string player, double secs, double at, string where)
+    {
+        var now = DateTime.UtcNow; var known = tapes.TryGetValue((user, st.Id, player), out var t);
+        var line = LiveGap.Line(st.Name, where, secs, at, LiveGap.Cause(secs, now, upSince, known ? t.Tape.Pauses(now) : [], known));
+        Notes?.Add($"{line} ({player})"); return line;
+    }
     // each player's latest connection to each station, and what the station said along it (owner, 14 Dec: "…"; 16 Dec:
     // the next song's name and cover came up while the old one still played: the stream is ahead of the player, so it is asked by the player's position)
     sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public readonly LiveEar Ear = new(); public int Matching; public double Secs; public DateTime At = DateTime.UtcNow; }
@@ -540,6 +548,14 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             return Results.Json(new { text, clip = AppHost.DjLine?.Invoke(text), back, backClip = AppHost.DjLine?.Invoke(back) });
         });
         // the phone's: the station is left for a song over the adverts ([pos]: where the player was), how that break stands, and how long they last there
+        // a silence that is over, told by the player that had it: how long, how far in, and on which kind of player
+        app.MapPost("/api/radio/live/{id}/silent", async (HttpContext ctx, string id, string? p, double secs, double at, string? on, SessionStore store, JellyfinClient jf, RadioService radio, ILogger<RadioService> log) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) return Results.Unauthorized();
+            if (radio.Find(who.Id, id) is not { } st) return Results.NotFound();
+            if (!(secs is > 0 and < 86400 && at is >= 0 and < 1e7) || p is not { Length: > 0 and <= 40 } || !p.All(char.IsLetterOrDigit)) return Results.BadRequest();
+            log.LogInformation("Radio: {Line}", radio.Silent(who.Id, st, p, secs, at, on == "phone" ? "on the phone" : "in the browser")); return Results.NoContent();
+        });
         app.MapPost("/api/radio/live/{id}/leave", async (HttpContext ctx, string id, string? p, double pos, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : Results.Json(new { kept = radio.Leave(who, id, p ?? "", pos), usual = radio.UsualBreak(id) }));
         // the phone's song over the adverts, shared with everyone on the station: it names its own pick and is told which to play; then, as it starts, how far in

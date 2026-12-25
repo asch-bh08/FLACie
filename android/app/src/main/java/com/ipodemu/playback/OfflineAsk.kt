@@ -33,9 +33,9 @@ object OfflineAsk {
         fun isDownloaded(path: String): Boolean
     }
 
-    private val lead = Regex("^(?:(?:hey |ok |okay )?dj |please |can you |could you |would you |will you |i want to hear |i want to listen to |i would like to hear |i'd like to hear |id like to hear |put on |listen to |start playing |play )")
+    private val lead = Regex("^(?:(?:hey |ok |okay )?dj |please |can you |could you |would you |will you |i want to hear |i want to listen to |i would like to hear |i'd like to hear |id like to hear |possibly |put on |listen to |start playing |play )")
     private val playLed = Regex("^(?:(?:hey |ok |okay )?dj )?(?:please |can you |could you |would you |will you )*(?:play|put on|listen to|start playing|shuffle|i want to hear|i'd like to hear)\\b")
-    private val next = Regex("^(?:skip|next|skip (?:this|it)|(?:skip )?(?:the )?(?:this )?next(?: song| track| one)?|skip (?:this )?(?:song|track|one))$")
+    private val next = Regex("^(?:skip|next|skip (?:this|it)|(?:skip )?(?:the )?(?:this )?next(?: song| track| one)?|skip (?:this )?(?:song|track|one)|(?:skip|go) to the next (?:song|track|one))$")
     private val pause = Regex("^(?:pause|stop)(?: (?:the )?(?:music|song|it|this))?$")
     private val resume = Regex("^(?:|resume|carry on|keep (?:playing|going)|continue|unpause|go on)(?: (?:the )?(?:music|song|it))?$")
     private val louder = Regex("\\b(?:louder|volume up|turn (?:it |the music |the volume )?up)\\b")
@@ -53,10 +53,20 @@ object OfflineAsk {
     // same artist, a mood or a genre
     private val filler = Regex("\\b(?:um+|uh+|uhm+|erm+|hmm+) (?!(?:huh|oh)\\b)(?=\\S)")
     private val clipped = Regex("^(?:lay|ay|pay|ley) (?=\\S)")
-    private val notThis = Regex("^(?:(?:nah|nope|no|ugh) )*not this(?: one| song| again)*$")
+    private val notThis = Regex("^(?:(?:nah|nope|no|ugh) )*not (?:this|that)(?: one| song| again)*$")
     private val likeIt = Regex("^(?:i )?(?:(?:really )?(?:like|love)|save|heart|favou?rite) (?:this|it|that)(?: (?:song|track|one|tune))?$|^(?:add|put|save) (?:this|it|that)(?: (?:song|track|one))? (?:to|in|into) (?:my |the )?(?:liked songs|likes|favou?rites|favs)$")
     private val moreOfThem = Regex("^(?:some )?(?:more|something else|another|another one|another song|something) (?:from|by|of) (?:them|him|her|theirs|his|hers|this artist|that artist|the same artist)$|^(?:their|his|her) (?:(?:other|best|top) )?(?:songs|stuff|music|tracks|tunes|hits)$")
     private val moodAsk = Regex("^(?:(?:something|some|anything|a bit of|songs|music) )*(?:for (?:the |a )?|to )?(.+?)(?: (?:music|songs|tunes|vibes|stuff))?$")
+    // (25 Dec, 4i7) the server's rules for politeness after a name, noise or a change of mind before an ask, other words for "play", and the buttons
+    private val manners = Regex("(?: (?:please|thanks|thank you|mate|bruv|if you can|or whatever))+$")
+    private val noise = Regex("^(?:(?:eh|yo|oh|yeah|so|like|no|nah|nope|actually|wait|sorry) )+(?=(?:play|put on|i meant|i said|skip|next|stop|pause|bang|whack|chuck|stick|gimme)\\b)")
+    private val slangPlay = Regex("^(?:(?:bang|whack|chuck|sling) on|i meant|i said|gimme|hit me with|lets have|let's have|i fancy) (?!(?:this|that|it)\\b)(?=\\S)")
+    private val slangOn = Regex("^(?:stick|bang|whack|chuck|sling) (?!(?:this|that|it)\\b)(.+) on$")
+    private val djOff = Regex("^(?:(?:dj )?(?:shut up|shush|hush)(?: dj)?|be quiet|stop talking|no more talking|dj off)$")
+    private val previous = Regex("^(?:go back(?: a| one)?(?: song| track)?|previous(?: song| track)?|(?:(?:the|that) )?(?:previous|last) (?:song|track|one)(?: again)?)$")
+    private val againFromTop = Regex("^(?:(?:this|that|it)(?: (?:song|track|one))? again|start (?:it |this )?again)$")
+    private val whatever = Regex("^(?:whatever|surprise me|you pick)$")
+
     private val nothingNamed = Regex("^(?:(?:the|my|a|an|some|of|by|to|for|from|that|me|and)(?: |$))+$")
     /** A mood said, and Home's shelf for it (the server's DjAskRules.MoodWords and Feelings). */
     private val moods = listOf(
@@ -90,8 +100,10 @@ object OfflineAsk {
     /** [playing]: the song on now, for "like this" and "more by them". */
     fun answer(words: String, why: Why, lib: Lib, playing: Track? = null): DjAskAnswer {
         var s = words.trim().lowercase().replace('’', '\'').replace(Regex("[.,!?;:\"]+"), " ").replace(Regex("\\s+"), " ").trim()
+        s = noise.replace(filler.replace(s, ""), "")
+        s = slangOn.matchEntire(s)?.let { "play " + it.groupValues[1] } ?: slangPlay.replace(s, "play ")
         val asked = playLed.containsMatchIn(s)
-        s = filler.replace(s.removeSuffix(" please").trim(), "")
+        s = manners.replace(s, "")
         while (true) { val t = lead.replace(s, "").trim(); if (t == s) break; s = t }
         // ("lay the prodigy"; "lay lady lay" is a title, so only when nothing is called what was said)
         val cut = !asked && clipped.containsMatchIn(s) && lib.songs().none { fold(it.title) == fold(s) }
@@ -102,13 +114,14 @@ object OfflineAsk {
 
         // the plain controls first: they need nothing but the player
         if (!shuffle) {
+            // two buttons in one breath ("turn it up and skip")
+            val parts = s.split(Regex(" and (?:then )?"))
+            if (parts.size > 1) parts.map(::button).let { found -> if (found.all { it != null }) return DjAskAnswer(found[0]!!, "", intent = INTENT, steps = found.map { DjAskStep(it!!) }) }
+            button(s)?.let { return said(it, "") }
+            if (previous.matches(s)) return control("previous", "")
+            if (asked && againFromTop.matches(s)) return control("seek", "0")
             when {
                 playing != null && likeIt.matches(s) -> return DjAskAnswer(DjAskDo.FAVOURITE, "${playing.title} is in your liked songs.", listOf(songOf(playing)), intent = INTENT)
-                next.matches(s) || notThis.matches(s) -> return said(DjAskDo.NEXT, "")
-                pause.matches(s) -> return said(DjAskDo.PAUSE, "")
-                resume.matches(s) -> return said(DjAskDo.RESUME, "")
-                s.split(' ').size <= 6 && louder.containsMatchIn(s) -> return said(DjAskDo.VOLUMEUP, "")
-                s.split(' ').size <= 6 && quieter.containsMatchIn(s) -> return said(DjAskDo.VOLUMEDOWN, "")
             }
         }
 
@@ -129,7 +142,7 @@ object OfflineAsk {
                 weak -> "Weak signal: shuffling your liked songs, downloaded ones first."
                 else -> "I couldn't reach the server: shuffling your liked songs." })
         }
-        if (downloads.matches(s) || (shuffle && s.isEmpty()) || everything.matches(s)) {
+        if (downloads.matches(s) || (shuffle && s.isEmpty()) || everything.matches(s) || whatever.matches(s)) {
             val list = if (downloads.matches(s)) all.filter { lib.isDownloaded(it.path) } else pool
             return if (list.isEmpty()) said(DjAskDo.NONE, if (offline) "No signal, and nothing is downloaded on this phone." else "I couldn't reach the server, and there's nothing on this phone to play.")
             else play(localFirst(list.shuffled()), if (offline || downloads.matches(s)) "Downloads" else "Your library", true,
@@ -191,6 +204,17 @@ object OfflineAsk {
             Kind.ALBUM, Kind.PLAYLIST -> play(playable, found.name, shuffle, "${opening}playing ${found.name}$from")
         }
     }
+
+    private fun button(s: String): DjAskDo? = when {
+        next.matches(s) || notThis.matches(s) -> DjAskDo.NEXT
+        pause.matches(s) -> DjAskDo.PAUSE
+        resume.matches(s) -> DjAskDo.RESUME
+        djOff.matches(s) -> DjAskDo.DJOFF
+        s.split(' ').size <= 6 && louder.containsMatchIn(s) -> DjAskDo.VOLUMEUP
+        s.split(' ').size <= 6 && quieter.containsMatchIn(s) -> DjAskDo.VOLUMEDOWN
+        else -> null
+    }
+    private fun control(what: String, arg: String) = DjAskAnswer(DjAskDo.CONTROL, "", intent = INTENT, steps = listOf(DjAskStep(DjAskDo.CONTROL, title = what, playlist = arg)))
 
     private enum class Kind { SONG, ALBUM, PLAYLIST, ARTIST }
     private class Found(val kind: Kind, val name: String, val tracks: List<Track>)

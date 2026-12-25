@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3x0** [DONE: by a3, in force: claim.mjs, beta-lock.ps1, heavy.sh with their tests] (owner, 21 Dec ~21:54): So: The 3 accounts must never get in each other's way: claims, separate files, one deploy/beta/emulator at a time, safe merging.
 - [x] **4d9** [DONE: by a3, in force: squad.mjs and flow.mjs with their tests] (owner, 23 Dec ~09:55): So: Accounts 2 and 3 use every 5-hour block fully: never idle while there is work on the list
 - [x] **4b8** [DONE: by a3, in force: phone-walk.yml, run 51596609481] (owner, 22 Dec ~22:48): So: Phone emulators when the fast PCs are off: GitHub's machines first, and the home server, NUC and main PC between midnight and 7 when nobody uses them
 - [x] **4b7** [DONE: by a3, in force: runner.mjs, squad/setup/keep.mjs] (owner, 22 Dec ~22:42): So: Every account builds and tests on the same version of the code and tools; old builds are cleared by themselves so every machine keeps space free

@@ -109,3 +109,14 @@ test('a finger that rests on a song starts its read, one that scrolls does not',
   await finger([['pointerover', 0, 0], ['pointerdown', 0, 120], ['pointercancel', 0, 400]]);
   expect(asked.length).toBe(1); expect(asked[0]).toContain('/stream/ahead?p=');   // and not the megabyte a resting mouse fetches
 });
+
+// 4l1 (25 Dec): the start of the next song was sent to the browser, which never played it: 1 to 8 MB of someone's data for every song, and on a slow line
+// Next waited up to 4 s for it. The server keeps it and sends nothing.
+test('the next song is read ahead without a byte of it coming here', async ({ page, request }) => {
+  await signIn(page); await request.get(`${MOCK}/__tunes?on=1`);
+  await page.goto('/artist/Brass%20Monkeys'); await page.getByRole('link', { name: /Brass Album/ }).first().click();
+  const early = page.waitForResponse((r) => r.url().includes('pre=1'), { timeout: 20000 });
+  await page.locator('.tracks .track-main').first().click();
+  const r = await early; expect(r.status()).toBe(204); expect(r.url()).toContain('none=1');
+  const start = await page.request.get(r.url().replace(/&pre=1&none=1$/, ''), { headers: { Range: 'bytes=0-999' } }); expect(start.status()).toBe(206); expect((await start.body()).length).toBe(1000);
+});

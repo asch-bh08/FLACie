@@ -2,6 +2,7 @@
 //   node tap-speed.mjs --dir <publish dir> [--before <publish dir>] [--latency 80] [--mbit 10] [--rounds 3] [--items 13000] [--only "Albums"] [--out file.json]
 // The line is slowed by a small relay between the browser and the server, not by the browser: the browser's own throttle leaves the live connection (a
 // WebSocket), which carries every tap, at full speed. Local mock server only. Windows and Linux. About a minute for one build.
+//   --audio <file.flac>  the songs are this file: how soon a real one starts (the mock's own are tiny)
 //   --trace  after each step, what went over the line and when (> to the server, < back, with sizes as the browser reads them)
 //   new    the page's words are other words than before the tap      whole  nothing in it changed any more and its covers in sight are in
 import { spawn } from 'node:child_process';
@@ -21,15 +22,33 @@ const up = async (u) => { for (let i = 0; i < 400; i++) { try { if ((await fetch
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2; };
 const got = {}, put = (w, k, v) => { if (Number.isFinite(v)) ((got[k] ??= {})[w] ??= []).push(v); };
 
-/** A line of LATENCY there and back and MBIT down, a quarter of that up, shared by everything that goes over it. */
+/** A line of LATENCY there and back and MBIT down, a quarter of that up, shared by everything that goes over it: every connection gets its turn, 16 KB at a
+ *  time, and the sender is held once 96 KB of its own waits. (One queue for all, without that, let a song's download keep every tap's answer waiting for
+ *  seconds, which a real line does not do.) */
 function relay(from, to) {
-  const lane = (mbit) => { let free = 0; const line = new WeakMap();   // (what comes first goes first: two timers can change places, and the stream was then broken)
-    return (out, b) => { let q = line.get(out); if (!q) line.set(out, q = []); q.push(b); const now = performance.now(); free = Math.max(free, now) + b.length * 8 / (mbit * 1000); setTimeout(() => { const x = q.shift(); if (!out.destroyed) out.write(x); }, free - now + LATENCY / 2); }; };
+  const lane = (mbit) => {
+    const open = []; let free = 0, timer = 0;
+    const pump = () => {
+      timer = 0; const now = performance.now(); free = Math.max(free, now - 20);
+      while (free <= now) {
+        const l = open.find((x) => x.q.length && x.out.writableLength < 262144); if (!l) break;
+        open.push(...open.splice(open.indexOf(l), 1));   // its turn is over
+        let b = l.q.shift(); if (b.length > 16384) { l.q.unshift(b.subarray(16384)); b = b.subarray(0, 16384); }
+        l.size -= b.length; if (l.size < 49152) l.src.resume(); free += b.length * 8 / (mbit * 1000);
+        l.fly.push(b); setTimeout(() => { const x = l.fly.shift(); if (!l.out.destroyed) l.out.write(x); }, Math.max(0, free - now) + LATENCY / 2);
+      }
+      if (open.some((x) => x.q.length)) timer = setTimeout(pump, Math.max(1, free - performance.now()));
+    };
+    return (src, out) => {
+      const l = { src, out, q: [], fly: [], size: 0 }; open.push(l); src.on('close', () => setTimeout(() => { const at = open.indexOf(l); if (at >= 0 && out.destroyed) open.splice(at, 1); }, 2000));
+      src.on('data', (b) => { l.q.push(b); if ((l.size += b.length) > 98304) src.pause(); if (!timer) timer = setTimeout(pump, 0); });
+      const last = () => l.q.length || l.fly.length ? setTimeout(last, 20) : out.end(); src.on('end', last); out.on('close', () => { l.q.length = 0; src.destroy(); });
+    };
+  };
   const down = lane(MBIT), upw = lane(MBIT / 4);
   const s = net.createServer((c) => {
-    c.setNoDelay(true); const o = net.connect(to, '127.0.0.1'); o.setNoDelay(true);
-    c.on('data', (b) => upw(o, b)); o.on('data', (b) => down(c, b));
-    const end = (x) => () => setTimeout(() => x.end(), LATENCY / 2 + 50); c.on('end', end(o)); o.on('end', end(c)); c.on('error', () => o.destroy()); o.on('error', () => c.destroy());
+    c.setNoDelay(true); const o = net.connect(to, '127.0.0.1'); o.setNoDelay(true); upw(c, o); down(o, c);
+    c.on('error', () => o.destroy()); o.on('error', () => c.destroy());
   });
   return new Promise((ok) => s.listen(from, '127.0.0.1', ok));
 }
@@ -57,7 +76,7 @@ const watch = () => {
 
 async function build(which, i) {
   const MP = 8420 + i * 10, WP = MP + 1, LP = MP + 2, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-tap-')); dirs.push(data); const MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${LP}`;
-  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
+  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180', ...(arg('audio') ? ['--audio', arg('audio')] : [])].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${WP}`, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
   await up(`http://127.0.0.1:${WP}/healthz`); await relay(LP, WP);
@@ -80,17 +99,19 @@ async function build(which, i) {
   };
   const tab = (h) => () => page.locator(`.rail-main a[href="${h}"]`).tap();
   return { round: async () => {
+    if (!/song/.test(ONLY || '')) {   // (only the song steps asked for: the rest is not walked)
     await go('/');
     await step('Library tab', tab('/library'));
     await step('Songs from Library', () => page.locator('main a[href="/songs"]').first().tap());
-    await step('Back to Library', () => page.evaluate(() => { window.__start(); history.back(); }));
+    await step('Back to Library', () => page.evaluate(() => { window.__start?.(); history.back(); }));
     await step('Albums from Library', () => page.locator('main a[href="/albums"]').first().tap());
     await step('An album', () => page.locator('main a[href^="/album/"]').nth(2).tap());
-    await step('Back to Albums', () => page.evaluate(() => { window.__start(); history.back(); }));
+    await step('Back to Albums', () => page.evaluate(() => { window.__start?.(); history.back(); }));
     await step('Search tab', tab('/search'));
     const box = page.locator('.topbar input, main input[type="search"], main input[type="text"]').filter({ visible: true }).first(); await box.tap(); await sleep(400);
     await step('A letter in Search', () => page.keyboard.type('s')); await step('More letters', () => page.keyboard.type('ong 12', { delay: 60 }));
     await step('Home tab', tab('/'));
+    }
     await go('/songs');
     await step('A song', () => page.locator('.track button.track-main').nth(3).tap(), { sound: true });
     await step('Next song', () => page.getByRole('button', { name: /^Next/ }).filter({ visible: true }).first().tap(), { sound: true });

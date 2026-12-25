@@ -88,7 +88,7 @@ async function main() {
   check('the Jellyfin copy starts private, shared with nobody', !!jl && jl.Users.length === 0, JSON.stringify(await jfList()));
   // 2. the playlist page: Share opens Make public, then the people
   check('Library has Road trip', await tapWord(/^Library$/) && await tapWord(/^Road trip$/)); await sleep(2500);
-  check('More has Share', await tapWord(/^More$/) && (await sleep(1200), await tapWord(/^Share$/))); await sleep(2000); step('1-sheet');
+  check('the page has Share', await tapWord(/^Share$/)); await sleep(2000); step('1-sheet');
   let t = texts();
   check('the sheet: Make public off, then Dad', t.includes('Share Road trip') && t.some((x) => x === 'Make public, off') && t.includes('Only you, and the people below') && t.includes('Dad'), t.slice(0, 25).join(' | '));
   check('nobody invites themselves', !t.includes('tester'));

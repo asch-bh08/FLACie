@@ -215,7 +215,7 @@ class SearchLayoutTest {
         val link = LinkAnswers.Song("Nova Lane", "Paper Lanterns", 180_000, "https://i.scdn.co/image/a", "Spotify", false, "")
         val other = s("Someone Else", "Paper Lanterns"); val known = s("Nova Lane", "Paper Lanterns", "Night Roads", "https://e-cdns-images.dzcdn.net/b")
         assertEquals(listOf(WebCatalog.Song("Nova Lane", "Paper Lanterns", "", link.artUrl, 180_000, 0, 0), other), SearchLayout.linkFirst(link, listOf(other)))
-        assertEquals("the catalogue's copy, once", listOf(known, other), SearchLayout.linkFirst(link, listOf(other, known)))
+        assertEquals("the catalogue's copy, once", listOf(known.copy(durationMs = 180_000), other), SearchLayout.linkFirst(link, listOf(other, known)))
         assertEquals("with the link's cover when it has none", link.artUrl, SearchLayout.linkFirst(link, listOf(other, known.copy(artUrl = null))).first().artUrl)
         // 4l2: its length stays the link's (its row is the same row), and an upload is always that very upload
         assertEquals(180_000L, SearchLayout.linkFirst(link, listOf(known.copy(durationMs = 181_500))).first().durationMs)

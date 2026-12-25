@@ -39,4 +39,11 @@ class SharedWithYouTest {
         assertEquals(listOf(false, true), lists.map { it.toMe })
         assertEquals(listOf("jfp1"), SharedWithYou.split(lists).mine.map { it.id })
     }
+
+    @Test fun somebody_elses_are_not_offered_to_be_changed() {
+        val own = UserPlaylist("a", "Mine", mutableListOf())
+        val named = UserPlaylist("b", "Dad's", mutableListOf(), theirs = true, toMe = true)
+        val public = UserPlaylist("c", "Everyone's", mutableListOf(), theirs = true)
+        org.junit.Assert.assertEquals(listOf("a"), SharedWithYou.editable(listOf(named, own, public)).map { it.id })
+    }
 }

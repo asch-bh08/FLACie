@@ -123,9 +123,11 @@ public class PlayerListenTests : IDisposable
         RetroHost.RecommendNext = (_, _, _) => [(T(5), "why")];
         await p.Play(Songs(0, 1), 0);
         await Until(() => planner.Prefetched > 0);
+        // the engine has answered: only its song is left. (Song 5 is in the library's own list too: waiting for that one let a list still being made of the
+        // library before come in last, on a busy PC, 25 Dec; in the app one page's work goes one step at a time)
+        await Until(() => p.AutoplayNext.Select(t => t.Path).SequenceEqual(["/m/5.flac"]));
         var fresh = new Track("/m/fresh.flac", "New Song", "Fresh", "Al", "Fresh", 1, 1, 200_000, 2000, null, 0, TrackSource.Jellyfin, "/m/fresh.flac", "f".PadRight(32, 'f'));
         lib = new Library([.. Songs(0, 8), fresh]);   // it lands
-        await Until(() => p.AutoplayNext.Any(t => t.Path == "/m/5.flac"));
         await p.SetAutoplayAsync(true);
         await Until(() => p.AutoplayNext.FirstOrDefault()?.Path == "/m/fresh.flac");
         Assert.Contains(p.AutoplayNext, t => t.Path == "/m/5.flac");

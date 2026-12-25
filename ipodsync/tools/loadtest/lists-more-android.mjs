@@ -6,6 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -34,7 +35,8 @@ async function main() {
   const STN = Number(arg('station', 5397 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
   const list = Array.from({ length: 40 }, (_, i) => ({ stationuuid: 'lab-' + i, name: `Lab Wave ${i + 1}`, url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America', countrycode: 'US',
     language: 'english', codec: 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }));
-  const dir = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(list)); }).listen(STN, '127.0.0.1');
+  const dir = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(list.filter((x) => x.name.toLowerCase().includes((new URL(req.url, 'http://x').searchParams.get('name') ?? '').toLowerCase())))); })   // (by name, as the real one: with every station under any word, Make a mix was far below them)
+   .listen(STN, '127.0.0.1');
   kids.push({ kill: () => dir.close() });
   const lib = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=20`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const mix = [{ Id: 'test-one', Name: 'Test Mix One', Lists: 1, Songs: lib.map((x) => ({ Title: x.Name, Artist: (x.Artists ?? [x.AlbumArtist])[0], DurationMs: 0 })) }];
@@ -107,8 +109,12 @@ async function main() {
     if (b) { const was = label(b); tapNode(b); await sleep(1800); const next = (dump() ?? []).filter((x) => MORE.test(label(x))).map(label); step('2-radio-more'); check('Radio: a press shows more', !next.includes(was), `${was} -> ${next.join(',') || 'all shown'}`); } }
 
   // 3. a mix's own page: three songs, six, then all twenty (it stopped at forty with no button before)
-  for (let i = 0; i < 16 && !all(/^Find a station or make a mix$/).some((x) => x.cy > 200); i++) { sh('input swipe 540 700 540 1800 300'); await sleep(700); }
-  { const f = all(/^Find a station or make a mix$/).pop(); if (f) tapAt(f.cx, f.cy); await sleep(900); typeText('testmix'); await sleep(1500); await keyboardAway(); }
+  // (all of the field in sight, under the page's bar: its first edge was enough, and the press went beside it. Then the word is read back)
+  const field2 = () => all(/^Find a station or make a mix$/).filter((x) => x.cy > 340).pop(), typed = () => (dump() ?? []).some((x) => /testmix/.test(x.text ?? ''));
+  for (let i = 0; i < 30 && !field2(); i++) { sh('input swipe 540 700 540 1900 300'); await sleep(900); }
+  step('3-field'); check("back up at Radio's search field", !!field2());
+  for (let i = 0; i < 3 && !typed(); i++) { const f = field2(); if (f) tapAt(f.cx, f.cy); await sleep(1500); typeText('testmix'); await sleep(1500); }
+  check('the word stands in it', typed()); await keyboardAway(); step('3-typed');
   { let r = null; for (let i = 0; i < 8 && !r; i++) { r = (dump() ?? []).find((x) => /^testmix Radio$/.test(label(x)) && x.cy < 2050); if (!r) { down(); await sleep(900); } } if (r) tapNode(r); }
   const head = await waitUi((n) => has(n, 'Test Mix One') && has(n, 'COMING UP'), 40000, 1200); step('3-mix');
   check('the mix opens', !!head);
@@ -117,6 +123,10 @@ async function main() {
     if (a.b) { tapNode(a.b); await sleep(1800); const c = await more(); step('3-mix-more'); check('...then Show even more', !!c && label(c) === 'Show even more', c ? label(c) : 'no button');
       if (c) { tapNode(c); await sleep(1800); const d = await more(); check('...then all of them', !!d && label(d) === 'Show all 20', d ? label(d) : 'no button');
         if (d) { tapNode(d); await sleep(1800); const e = await seen(); step('3-mix-all'); check('...and no button is left', !e.b, e.b ? label(e.b) : ''); } } } }
+
+  // 4. the same page on every size, from its top (25 Dec)
+  for (let i = 0; i < 12; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); }
+  await fitsEverywhere({ name: 'station', there: /^Song 3\b/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`lists-more: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

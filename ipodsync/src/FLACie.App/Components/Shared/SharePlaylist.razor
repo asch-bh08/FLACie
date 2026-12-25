@@ -8,7 +8,7 @@
     <div class="inv-pop shr" role="dialog" aria-label="@($"Share {List.Name}")" data-testid="share-playlist">
         <p class="inv-h">Share @List.Name</p>
         <label class="switch-row shr-pub">
-            <span><b>Make public</b><small>@(List.Public ? "Everyone on this server can see it" : "Only you, and the people below")</small></span>
+            <span><b>Make public</b><small>@(List.Public ? (Session.TurnedDown(List.Id) || Session.StillToGo(List.Id) ? "For everyone on this server, once Jellyfin has taken it" : "Everyone on this server can see it") : "Only you, and the people below")</small></span>
             <input type="checkbox" role="switch" checked="@List.Public" data-testid="make-public" @onchange="e => SetPublic(e.Value is true)" />
             <i class="switch" aria-hidden="true"></i>
         </label>

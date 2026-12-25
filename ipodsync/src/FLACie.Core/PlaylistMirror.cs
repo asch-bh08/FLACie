@@ -3,7 +3,13 @@ using System.Text.Json.Nodes;
 namespace FLACie.Core;
 
 /// <summary>A playlist as Jellyfin has it. [Mine]: this account made it. [Known]: Jellyfin said whose it is and who may see it (10.9 and later); without that nothing of it is written. [Name]: null when only this one was asked for (Jellyfin leaves it out then). [Editors]: those of [Shares] who may change it.</summary>
-public sealed record ServerPlaylist(string Id, string? Name, bool Known, bool Mine, bool Open, IReadOnlyList<string> Shares, IReadOnlyList<string> Editors, IReadOnlyList<string> ItemIds);
+public sealed record ServerPlaylist(string Id, string? Name, bool Known, bool Mine, bool Open, IReadOnlyList<string> Shares, IReadOnlyList<string> Editors, IReadOnlyList<string> ItemIds)
+{
+    /// <summary>When it was made; null when Jellyfin does not say.</summary>
+    public DateTimeOffset? Made { get; init; }
+    /// <summary>Two that look for a copy at the same moment both find none and both make one: whoever made the later one always sees the earlier, takes that up and deletes its own. No time, no answer. The phone's rule too (PlaylistMerge.madeBefore).</summary>
+    public bool MadeBefore(ServerPlaylist o) => Made is { } a && o.Made is { } b && (a < b || a == b && string.CompareOrdinal(Id.Replace("-", "").ToLowerInvariant(), o.Id.Replace("-", "").ToLowerInvariant()) < 0);
+}
 
 /// <summary>
 /// The account's playlists carried to Jellyfin by the web itself (2d1 and 1y5, 25 Dec): their name, songs, Make public and the people they are shared with, new ones made
@@ -52,12 +58,16 @@ public sealed partial class UserSession
     public async Task LookAtListsAsync(JellyfinClient jf, Task<List<ServerPlaylist>>? read = null, CancellationToken ct = default)
     {
         if (Jellyfin is not { } a) return;
+        // a look at everything may wait for its turn, but not with one to share still to go
+        using var prio = OwnLists().Any(p => p.JellyfinId is null && (p.Public || p.With.Count > 0)) ? JellyfinGate.Use(GatePriority.Visible) : null;
+        if (prio is not null) read = null;   // (that one may be waiting for its turn)
         try { await CarryListsAsync(jf, await (read ?? ReadServerListsAsync(jf, a, ct)), ct); looked = true; }
         catch (Exception) { ListsBehind = true; nextTry = DateTime.UtcNow.AddMinutes(1); }
     }
     async Task<List<ServerPlaylist>> ReadServerListsAsync(JellyfinClient jf, JellyfinAccount a, CancellationToken ct)
     {
         var all = await jf.ServerPlaylistsAsync(a, null, ct);
+        ListOwners.Shared.Set(a, all.Where(p => p is { Known: true, Mine: true }).Select(p => p.Id));
         SharedPlaylists = PlaylistOwner.Others(a.Server, all); Changed?.Invoke();
         return all;
     }
@@ -132,7 +142,8 @@ public sealed partial class UserSession
     public async Task CarryListsAsync(JellyfinClient jf, IReadOnlyList<ServerPlaylist>? server = null, CancellationToken ct = default)
     {
         if (!ProfileLoaded || Jellyfin is null) return;
-        using var prio = JellyfinGate.Use(GatePriority.Background);
+        // (somebody waits for this, and the account can save nothing else meanwhile: as background work it stood still for as long as anybody on the server was listening, 25 Dec)
+        using var prio = JellyfinGate.Use(GatePriority.Visible);
         await syncing.WaitAsync(ct);
         try { if (await CarryAsync(jf, server, ct) || unsaved) await PushAsync(jf, ct); }
         finally { syncing.Release(); }
@@ -164,13 +175,26 @@ public sealed partial class UserSession
         var want = ids.Select(Norm).ToHashSet();
         // (asked now, not taken from a list read a while ago: at the first sign-in the phone makes its copies at the same moment, and there were two of each, 25 Dec)
         // (only one whose songs are all in this one: another playlist that happens to have the same name keeps its own)
-        var there = (await jf.ServerPlaylistsAsync(a, p.Name, ct)).FirstOrDefault(x => x is { Known: true, Mine: true } && x.Name == p.Name && !linked.Contains(Norm(x.Id)) && x.ItemIds.All(i => want.Contains(Norm(i))));
+        bool Copy(ServerPlaylist x) => x is { Known: true, Mine: true } && x.Name == p.Name && !linked.Contains(Norm(x.Id)) && x.ItemIds.All(i => want.Contains(Norm(i)));
+        var there = (await jf.ServerPlaylistsAsync(a, p.Name, ct)).FirstOrDefault(Copy);
         if (there is not null) { SetJellyfinId(p.Id, there.Id); await WriteAsync(jf, a, p with { JellyfinId = there.Id }, there, ct); return true; }
         var made = await jf.PostAsync(a, "/Playlists", new JsonObject
         {
             ["Name"] = p.Name, ["Ids"] = new JsonArray(ids.Select(i => (JsonNode)i!).ToArray()), ["UserId"] = a.UserId, ["MediaType"] = "Audio", ["IsPublic"] = p.Public, ["Users"] = Shares(p, null),
         }, ct);
         if (made?["Id"]?.GetValue<string>() is not { Length: > 0 } id) throw new InvalidOperationException("Jellyfin gave no playlist");
+        // the phone made one in that same moment: the older one stays, the one made here just now goes
+        try
+        {
+            var all = await jf.ServerPlaylistsAsync(a, p.Name, ct); var mine = all.FirstOrDefault(x => Norm(x.Id) == Norm(id));
+            if (mine is not null && all.FirstOrDefault(x => Copy(x) && x.MadeBefore(mine)) is { } first)
+            {
+                await jf.DeleteAsync(a, "/Items/" + id, ct);
+                SetJellyfinId(p.Id, id = first.Id); ListOwners.Shared.Add(a, id); await WriteAsync(jf, a, p with { JellyfinId = id }, first, ct); return true;
+            }
+        }
+        catch (Exception) when (ListNow(p.Id)?.JellyfinId is null) { }   // (not known now: the one just made is kept)
+        ListOwners.Shared.Add(a, id);   // (before the others are told of it)
         SetJellyfinId(p.Id, id); Carried(p with { JellyfinId = id }, ids.Count);
         return true;
     }
@@ -338,6 +362,7 @@ public sealed partial class UserSession
     public async Task<bool> RefreshSharedAsync(JellyfinClient jf, CancellationToken ct = default)
     {
         if (Jellyfin is not { } a) return false;
+        using var prio = JellyfinGate.Use(GatePriority.Visible);   // (somebody has just shared one: it is told from the other one's background work)
         var before = sharedStamp;
         await ReadServerListsAsync(jf, a, ct);
         return sharedStamp != before;
@@ -350,6 +375,8 @@ public sealed partial class UserSession
         set { shared = value; sharedStamp = string.Join(';', value.Select(p => p.Id + "|" + p.Name + "|" + p.Public + "|" + string.Join(',', p.Entries.Select(e => e.Path)))); }
     }
     IReadOnlyList<Playlist> shared = [];
+    /// <summary>Who made one of <see cref="SharedPlaylists"/>, by name; null for your own, or when FLACie does not know (4k5).</summary>
+    public string? MadeBy(Playlist p) => shared.Contains(p) ? ListOwners.Shared.NameOf(Jellyfin, p.JellyfinId) : null;
     /// <summary>In <see cref="PlaylistsRevision"/> too: the phone looks again as soon as somebody shares a playlist, or takes it back.</summary>
     string sharedStamp = "";
 }

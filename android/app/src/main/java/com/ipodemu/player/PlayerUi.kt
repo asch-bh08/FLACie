@@ -1690,7 +1690,7 @@ private fun MenuRow(title: String, g: Glyph, count: String, onClick: () -> Unit)
 
 @Composable
 /** [sub]: the line under the name (a playlist's "18 songs", as the web's); null: the album's artist. */
-fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, onClick: () -> Unit) {
+fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, subLines: Int = 1, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
@@ -1701,7 +1701,7 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, onCl
         // rounded covers with a soft shadow, as on the web's new look
         ArtImage(g.artKey, Modifier.fillMaxWidth().aspectRatio(1f).frontInRow().flungIn().spot(cover).coverFlightEnd(g.artKey, home = true).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), corner = 12.dp)
         KitTxt(g.name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
-        KitTxt(sub ?: g.tracks.firstOrNull()?.artist ?: "", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+        KitTxt(sub ?: g.tracks.firstOrNull()?.artist ?: "", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = subLines)
         // (cover cards keep the tag only when there are several sources: under every cover on a shelf it is noise)
         if (LocalApp.current.library.mixedSources) g.tracks.firstOrNull()?.let { Box(Modifier.padding(top = 4.dp)) { SourceBadge(it.source) } }
     }
@@ -2122,7 +2122,7 @@ private fun NewPlaylistTile() {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modifier = Modifier, heart: Boolean = false, onLong: (() -> Unit)? = null,
-                         mark: (@Composable () -> Unit)? = null, flight: String? = null, onClick: () -> Unit) {
+                         mark: (@Composable () -> Unit)? = null, flight: String? = null, subLines: Int = 1, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
     // [flight]: the playlist page's cover key; this card's cover flies up into the page's collage as an album card's does, and home again on Back (3c8)
@@ -2136,7 +2136,7 @@ private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modi
         else ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).spot(cover).then(if (flight != null) Modifier.coverFlightEnd(flight, home = true) else Modifier).coverShadow(12.dp, 8.dp), thumb = true, corner = 12.dp)
         KitTxt(name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KitTxt(sub, KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim)
+            KitTxt(sub, KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = subLines)
             mark?.invoke()
         }
     }
@@ -2149,6 +2149,10 @@ private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modi
 fun SharedCoverTag(modifier: Modifier = Modifier) {
     StatusTag("Shared", StatusTone.ACCENT, modifier.clip(RoundedCornerShape(50)).background(Color(0xB8000000)).semantics { contentDescription = "Shared with you" })
 }
+
+/** "From Dad · 18 songs" for a playlist somebody else made, where FLACie knows who (4k5); [line] as it is for your own. */
+fun madeByLine(app: com.ipodemu.App, p: com.ipodemu.library.UserPlaylist?, line: String): String =
+    com.ipodemu.library.ListMakers.line(app.listMakers.of(p, app.prefs.accountUserId), line)
 
 /** The heading over the playlists shared with you by name: the title, how many, and one line saying what they are (3d2), as the web's Library and Playlists pages. */
 @Composable
@@ -2235,7 +2239,7 @@ private fun PlaylistTile(nav: PlayerNav, p: com.ipodemu.library.UserPlaylist, mo
     val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
     // the flight carries the page's own cover key (its first song's), so the page's collage claims it
     val pageArt = remember(p.id, p.paths.size) { ud.visiblePaths(p.id).asSequence().mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.firstOrNull() }
-    PlaylistCard(p.name, songCount(p.paths.size), first, modifier, onLong = { nav.sheet = playlistSheet(app, nav, p) },
+    PlaylistCard(p.name, madeByLine(app, p, songCount(p.paths.size)), first, modifier, subLines = if (p.theirs) 2 else 1, onLong = { nav.sheet = playlistSheet(app, nav, p) },
         mark = { DownloadedListMark(p.paths) }, flight = pageArt) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }
 }
 
@@ -2371,6 +2375,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             if (d.kind == DetailKind.ALBUM) tracks.map { it.filePath.ifEmpty { it.path } } else emptyList())
         // a playlist with songs this library hasn't got says how many, as the web's facts line does
         .let { if (d.kind == DetailKind.USER && userSongs.second.isNotEmpty()) "$it (${userSongs.second.size} not in this library)" else it }
+        .let { if (userId != null) madeByLine(app, ud.playlists.firstOrNull { p -> p.id == userId }, it) else it }
     // a hand-made playlist's key for the DJ's per-playlist switch: its Jellyfin id when it is mirrored there (the web and Windows know it by that), else the app's own
     val djKey = userId?.let { id -> ud.playlists.firstOrNull { it.id == id }?.let { it.jfId ?: it.id } }
     androidx.compose.runtime.DisposableEffect(title, djKey) {
@@ -2436,7 +2441,10 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                 DetailKind.ARTIST -> EmptyState("This artist isn't in your library.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
                 DetailKind.ALBUM -> EmptyState("This album isn't in your library.", action = "All albums", onAction = { nav.push(Screen.Lib(LibKind.ALBUMS)) })
                 DetailKind.GENRE -> EmptyState("No songs with this genre.", action = "All genres", onAction = { nav.push(Screen.Lib(LibKind.GENRES)) })
-                else -> EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST, detail = "Use the ⋯ menu on any song and pick “Add to playlist”.", action = "Find songs to add", onAction = songsPage)
+                // somebody else's: only they can add to it (4k5, as the web's)
+                else -> if (ud.playlists.firstOrNull { it.id == userId }?.theirs == true) EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST,
+                    detail = "Songs ${app.listMakers.of(ud.playlists.firstOrNull { it.id == userId }, app.prefs.accountUserId) ?: "its maker"} adds show up here by themselves.")
+                else EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST, detail = "Use the ⋯ menu on any song and pick “Add to playlist”.", action = "Find songs to add", onAction = songsPage)
             } }
             return@Column
         }
@@ -2572,7 +2580,7 @@ private fun DetailFullPage(
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(2.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
-            KindFacts(kindLabel, facts, size = 14f, upper = false, maxLines = 3, mono = false)
+            KindFacts(kindLabel, if (isList && userId != null) madeByLine(app, app.userData.playlists.firstOrNull { it.id == userId }, facts) else facts, size = 14f, upper = false, maxLines = 3, mono = false)
         },
         after = if (kind == DetailKind.ARTIST) ({ ArtistAlbums(title, tracks, nav) }) else null,
     ) { header, state ->
@@ -4181,10 +4189,13 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
-            Label(if (kept) "Downloaded" else "In your library", color = sc.onBg.copy(alpha = .75f), maxLines = 1)
-            DownloadedMark(t.path, 15.dp)
-            Spacer(Modifier.weight(1f))
+            // the words take what the buttons leave, and wrap: at 320 dp Play was squashed, with big text it was gone (25 Dec)
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
+                Label(if (kept) "Downloaded" else "In your library", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
+                DownloadedMark(t.path, 15.dp)
+            }
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
             Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
                 .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {

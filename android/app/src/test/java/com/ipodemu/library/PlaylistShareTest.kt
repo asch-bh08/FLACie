@@ -84,6 +84,26 @@ class PlaylistShareTest {
         assertEquals(false, PlaylistMerge.isCopyOf(listOf("a1"), 404, "", 404, "", "me"))
     }
 
+    /** The web's fresh copy, read before this phone knew its id: not listed as another playlist (its id was taken then, and a second copy was made, 25 Dec). One with other songs is another one. */
+    @Test fun theWebsFreshCopyIsNotListedBesideThePlaylist() {
+        fun song(i: Int) = "http://jf/Audio/${"a".repeat(31)}$i/stream?static=true"
+        fun fold(vararg songs: Int): List<UserPlaylist> {
+            val lists = arrayListOf(UserPlaylist("u1", "Trip", arrayListOf(song(1), "smb://nas/two.flac"), 2000L, null))
+            val meta = hashMapOf("smb://nas/two.flac" to ("Two" to "A")); val names = mapOf(1 to "One", 2 to "Two", 3 to "Three")
+            PlaylistMerge.fromJellyfin(lists, listOf(Triple("pl2", "Trip", songs.map { song(it) to (names.getValue(it) to "A") })), 1000L, emptySet(), emptySet(), meta); return lists
+        }
+        assertEquals(listOf("u1"), fold(1).map { it.id }); assertEquals(listOf("u1"), fold(1, 2).map { it.id }); assertEquals(null, fold(1)[0].jfId)
+        assertEquals(listOf("u1", "jfpl2"), fold(1, 3).map { it.id })
+    }
+
+    @Test fun ofTwoCopiesTheOlderOneStays() {
+        val a = "2026-12-25T08:00:00.12Z"; val b = "2026-12-25T08:00:00.1200001Z"
+        assertEquals(true, PlaylistMerge.madeBefore(a, "x", b, "y")); assertEquals(false, PlaylistMerge.madeBefore(b, "y", a, "x"))
+        assertEquals(true, PlaylistMerge.madeBefore(a, "A-1", a, "a2")); assertEquals(false, PlaylistMerge.madeBefore(a, "a2", a, "A-1"))
+        assertEquals(true, PlaylistMerge.madeBefore("2026-12-25T08:00:00Z", "x", a, "y"))
+        assertEquals(false, PlaylistMerge.madeBefore("", "x", a, "y")); assertEquals(false, PlaylistMerge.madeBefore(a, "x", "", "y"))
+    }
+
     @Test fun songsTheOthersDoNotGetAreSaid() {
         assertEquals(null, PlaylistMerge.missingWords(0, 5))
         assertEquals("1 song is not on Jellyfin, so other people don't get it.", PlaylistMerge.missingWords(1, 5))

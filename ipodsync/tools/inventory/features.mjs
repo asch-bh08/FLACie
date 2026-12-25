@@ -70,7 +70,7 @@ export const FEATURES = {
     ["What's this song?", 'Listens and names it, the screen edge glows; also hums, and on the phone in the background', 'Recognise:Hum it + api:/api/recognise + api:/api/hum + job:RecogniseStarter', 'RecogniseUi:"In the background'],
   ],
   'Playlists': [
-    ['Playlists', 'Make, rename, delete, change the order', 'page:/playlists + page:/playlist/{Id} + page:/playlist/{Id}/edit + api:/api/playlists/rev', 'screen:EditPlaylist + PlayerUi:"New playlist'],
+    ['Playlists', 'Make, rename, delete, change the order', 'page:/playlists + page:/playlist/{Id} + page:/playlist/{Id}/edit + api:/api/playlists/rev + api:/api/playlists/owners', 'screen:EditPlaylist + PlayerUi:"New playlist'],
     ['Remove duplicates', '', 'PlaylistEdit:Remove duplicates', 'PlayerUi:"Remove duplicates'],
     ['Import a playlist', 'From a link (Spotify, Tidal, YouTube ...) or a file; missing songs are fetched', 'page:/import + api:/api/import + job:ImportSweepService', 'screen:Import + screen:ImportSongs'],
     ['Follow the import', 'What is found, coming or failed', 'page:/imports/{JobId}/downloads', 'ImportUi:"Try again'],

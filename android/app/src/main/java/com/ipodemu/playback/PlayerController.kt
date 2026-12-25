@@ -2385,7 +2385,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val u = (if (i in 0 until exo.mediaItemCount) exo.getMediaItemAt(i).localConfiguration?.uri else null) ?: return false
         if (u.scheme == "file" || u.scheme == "content" || (StreamSupport.cacheable(u) && wholeCached(u.toString()))) return true
         // its banked small copy counts too: the item is switched to it as it comes up ([playReadyNow], [adaptUpcoming])
-        return trackAt(i)?.let { opusUri(it)?.let(::wholeCached) } == true
+        return trackAt(i)?.let { opusUri(it)?.let(::wholeCached) == true || standIn(it) != null } == true
     }
 
     /** The original stream of [t] and its small Opus copy (null when Jellyfin can't make one). */
@@ -2400,8 +2400,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (t.path.startsWith("content:") || t.path.startsWith("file:") || t.path.startsWith("/")) return true
         if (App.of(ctx).offline.localFile(t) != null) return true
         if (wholeCached(streamUri(t))) return true
+        if (standIn(t) != null) return true
         return opusUri(t)?.let(::wholeCached) == true
     }
+
+    /** With no signal at all: a saved copy that waits for its better successor. It stops early, so with a line the song streams instead (1h7). */
+    private fun standIn(t: Track): File? = if (signal() == SignalState.OFFLINE) App.of(ctx).offline.olderCopy(t) else null
 
     /** Songs that would not start and were put back behind the next song ([KeepPlan.giveUp]), by path, for this queue. */
     private val putBack = HashMap<String, Int>()
@@ -2765,7 +2769,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // (a copy kept offline as Opus is one every phone can play, whatever the server's own file is)
         val transcode = needsTranscode(t) && (App.of(ctx).offline.peek(t.path)?.let { it.kbps > 0 && it.state == com.ipodemu.library.offline.OfflineState.DONE } != true)
         // a song kept offline plays from its file (unless this phone needs the server to convert it): no network, no data used, no waiting
-        val local = !own && !transcode && t.path !in freshPaths && App.of(ctx).offline.localFile(t) != null
+        val local = !own && !transcode && t.path !in freshPaths && (App.of(ctx).offline.localFile(t) != null || (standIn(t) != null && !wholeCached(streamUri(t)) && !bankedOnly(t)))
         val opusPossible = prefs.accountUserId.isNotBlank() && com.ipodemu.library.JellyfinPaths.idOf(t.path) != null && t.path !in opusFailed
         val banked = opusPossible && !local && !transcode && signal() != SignalState.ONLINE && bankedOnly(t)
         return PlaySource.choose(own, local, transcode, dataSaver, hlsUri(t) != null, StreamQuality.opusNow(prefs.streamQuality, StreamQuality.withSignal(autoPick, signal())), opusPossible, banked)
@@ -2787,7 +2791,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val b = MediaItem.Builder().setMediaId(t.path).setTag(t).setMediaMetadata(metadataOf(t))
         when (sourceOf(t)) {
             PlaySource.From.OWN_ALAC -> b.setUri(ownAlacUri(t))
-            PlaySource.From.LOCAL -> b.setUri(App.of(ctx).offline.localFile(t)?.let { Uri.fromFile(it) } ?: uri)
+            PlaySource.From.LOCAL -> b.setUri((App.of(ctx).offline.localFile(t) ?: App.of(ctx).offline.olderCopy(t))?.let { Uri.fromFile(it) } ?: uri)
             // formats the phone cannot decode (WMA, APE ...) are converted by Jellyfin on the way, as is everything with "Data saver" pinned
             PlaySource.From.HLS -> b.setUri(hlsUri(t)).setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
             // a weak line, Automatic quality: Jellyfin's Opus 128k copy (chosen between songs; never for a downloaded song)

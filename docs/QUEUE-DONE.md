@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3x3** [DONE: by a3, in force: squad.mjs with its tests] (owner, 21 Dec ~22:09): So: When an account hits its limit another can pick up its work at once, no waiting; works with any number of accounts (1, 2, 3, add more later, or one at a time)
 - [x] **4b9** [DONE: by a3, in force: save-time skill, docs/TIME-SAVERS.md] (owner, 22 Dec ~22:54): So: Once a day each account looks at where time and usage went and builds the tool or automation that saves the most
 - [x] **3x0** [DONE: by a3, in force: claim.mjs, beta-lock.ps1, heavy.sh with their tests] (owner, 21 Dec ~21:54): So: The 3 accounts must never get in each other's way: claims, separate files, one deploy/beta/emulator at a time, safe merging.
 - [x] **4d9** [DONE: by a3, in force: squad.mjs and flow.mjs with their tests] (owner, 23 Dec ~09:55): So: Accounts 2 and 3 use every 5-hour block fully: never idle while there is work on the list

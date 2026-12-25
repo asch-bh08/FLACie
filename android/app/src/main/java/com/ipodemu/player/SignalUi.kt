@@ -56,10 +56,11 @@ fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11
         Row(Modifier.clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).clickable(onClickLabel = "What this means") { open = !open }
             .padding(horizontal = 6.dp, vertical = 2.dp).semantics(mergeDescendants = true) { contentDescription = (SignalText.short(snap.signal) ?: "") + ", " + words },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            GlyphIcon(if (snap.signal == SignalState.OFFLINE) Glyph.SIGNAL_OFF else Glyph.SIGNAL_WEAK, Modifier.size((size + 2).dp), ink)
             if (!bare) NoCutText(words, Modifier,
                 style = TextStyle(color = ink, fontSize = size.sp, fontWeight = FontWeight.Bold, fontFamily = LocalStyle.current.font, letterSpacing = .04.em),
                 onTooLong = { bare = true })
+            // (after the words: no sign stands left of the quality, 4k9)
+            GlyphIcon(if (snap.signal == SignalState.OFFLINE) Glyph.SIGNAL_OFF else Glyph.SIGNAL_WEAK, Modifier.size((size + 2).dp), ink)
         }
         if (open) SignalText.note(snap.signal, local, low)?.let { n ->
             KitTxt(n, KitStyle.SMALL, ipod = size, color = ink, maxLines = 4, modifier = Modifier.padding(top = 4.dp))

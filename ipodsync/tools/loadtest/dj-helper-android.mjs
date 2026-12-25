@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, missing, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -85,7 +85,9 @@ async function main() {
     if (!texts().includes('Close the DJ helper')) { const s = (dump() ?? []).filter((x) => label(x) === 'Search').sort((a, b) => b.cy - a.cy)[0]; if (!s) return false; sh(`input swipe ${s.cx} ${s.cy} ${s.cx} ${s.cy} 1000`); await sleep(1500); }
     const f = (await waitUi((x) => x.some((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls) && y.cy > 600), 8000, 600) ?? []).filter((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls)).sort((m, n) => n.cy - m.cy)[0];   // the helper's field is the lowest; Search's is at the top
     if (!f) return false;
-    tapNode(f); await sleep(500); key('KEYCODE_MOVE_END'); for (let k = 0; k < 4; k++) key('KEYCODE_DEL '.repeat(12)); typeText(words); await sleep(600);
+    tapNode(f); await sleep(500); key('KEYCODE_MOVE_END'); for (let k = 0; k < 4; k++) key('KEYCODE_DEL '.repeat(12)); typeText(words);
+    // (a busy emulator still types when the command is back, and can lose the end: the question was sent as "where is the lyri", 25 Dec)
+    for (let i = 0, was = null; i < 12; i++) { const rest = missing(words, (dump() ?? []).map((y) => y.text || '')); if (rest === '') break; if (rest && rest === was) { typeText(rest); was = null; } else was = rest; await sleep(400); }
     key('KEYCODE_BACK'); await sleep(700);
     return await tapWord(/^Show me$/);
   };

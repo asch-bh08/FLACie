@@ -114,6 +114,20 @@ test('Save puts the station on the dial and in Your stations', async ({ page }) 
   await expect(save).toHaveAttribute('aria-pressed', 'false');
 });
 
+// 25 Dec: over a station's adverts one of your own songs plays; the page and Home's strip forgot the station then, and Stop and Save went away
+test('a song over the adverts: Radio and Home still say the station, with Stop and Save', async ({ page }) => {
+  test.setTimeout(180_000);   // (the station's own minutes: 45 seconds of adverts in every 90)
+  await open(page, 390, 844); await names(page);
+  await page.locator('.tuner-stop').filter({ hasText: 'Lab Break UK' }).first().click();
+  await expect(now(page)).toContainText(/AD BREAK|MUSIC’S BACK/, { timeout: 100_000 });
+  await expect(now(page).locator('b')).toHaveText('Lab Break UK'); await expect(page.locator('.tuner-stop.on .tuner-name')).toHaveText('Lab Break UK');
+  await expect(now(page).getByRole('button', { name: /your stations$/ })).toBeVisible(); await expect(now(page).getByRole('button', { name: 'Stop' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/shots/4i4-break-radio.png' });
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click(); await setupDone(page);   // (the first-time guide stands where the strip does)
+  const strip = page.getByTestId('onair-strip'); await expect(strip).toContainText('Lab Break UK', { timeout: 20_000 });
+  await strip.getByRole('button', { name: 'Stop Lab Break UK' }).click(); await expect(strip.getByRole('button', { name: 'Play Lab Break UK' })).toBeVisible();
+});
+
 test('Mixes: the third kind says what it is and one plays; the page opens on it again', async ({ page }) => {
   await open(page, 390, 844);
   await page.getByRole('tab', { name: 'Mixes' }).click();
@@ -128,7 +142,7 @@ test('Mixes: the third kind says what it is and one plays; the page opens on it 
 
 test('whole at every size, and all the page had is still there', async ({ page }) => {
   await open(page, 1440, 900);
-  for (const [w, h] of [[320, 568], [360, 740], [820, 1180], [1024, 768], [1920, 1080]]) {
+  for (const [w, h] of [[320, 568], [360, 740], [768, 1024], [820, 1180], [844, 390], [884, 1104], [1024, 768], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250);
     const bad = await page.evaluate(() => {
       const out: string[] = []; if (document.documentElement.scrollWidth > innerWidth + 1) out.push('wider than the screen');
@@ -188,7 +202,7 @@ test("on a short phone Home's strip makes way for the picked one and its buttons
   const at = () => page.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(); return { strip: b('.onair').top, tri: b('.htri-dial').top, end: b('.htri-dial').bottom, picks: b('.htri-grid').top, buttons: b('.home-tri .ocap-act').bottom }; });
   // (the greeting is left where it was, over the half circle's switch and never on it)
   const hello = await page.evaluate(() => { const h = [...document.querySelectorAll<HTMLElement>('.htri-hello')].find((e) => e.offsetHeight > 0); return h ? h.getBoundingClientRect().bottom - document.querySelector('.htri-tabs button')!.getBoundingClientRect().top : NaN; }); expect(hello).toBeLessThanOrEqual(0);
-  const small = await at(); expect(small.strip).toBeGreaterThanOrEqual(small.end); expect(small.strip).toBeLessThan(small.picks); expect(small.buttons).toBeLessThanOrEqual(568 - 62 - 66);   // (over the tabs and the player)
+  const small = await at(); expect(small.strip).toBeGreaterThanOrEqual(small.end); expect(small.strip).toBeLessThan(small.picks); expect(small.buttons).toBeLessThan(568 - 62 - 66 + 1); /* (half a pixel is rounding) */   // (over the tabs and the player)
   await page.setViewportSize({ width: 390, height: 664 }); await expect.poll(async () => { const a = await at(); return a.strip < a.tri; }).toBe(true);
 });
 

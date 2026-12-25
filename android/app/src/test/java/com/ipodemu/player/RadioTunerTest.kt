@@ -13,6 +13,14 @@ class RadioTunerTest {
         for ((name, face) in listOf("Capital FM" to "CF", "Radio 1" to "R1", "Heart 80s" to "H80", "Kiss" to "KI", "Radio 100.7" to "R10", "(Jazz) FM" to "JF", "!!!" to "FM", "" to "FM")) assertEquals(name, face, Dial.short(name))
     }
 
+    @Test fun aSongOverTheAdvertsLeavesTheStationOn() {
+        val station = LiveRadio.asTrack(st("a"), "http://web"); val other = LiveRadio.asTrack(st("b"), "http://web"); val song = station.copy(path = "/music/own.flac", album = "Own", durationMs = 180_000)
+        assertEquals("a", dabOn(stationOn(station, null))); assertEquals("a", dabOn(stationOn(song, station)))
+        assertEquals("b", dabOn(stationOn(other, station))); assertEquals(null, dabOn(stationOn(song, null)))
+        assertEquals(listOf("ON AIR", "AD BREAK", "MUSIC’S BACK", "STOPPED", "DAB RADIO"),
+            listOf(airWord(true, false, false), airWord(true, true, false), airWord(true, true, true), airWord(false, true, false), airWord(false, false, false, still = "DAB RADIO")))
+    }
+
     @Test fun homesStripMakesWayOnAShortScreenOnly() {
         for ((height, under) in listOf(568 to true, 616 to true, 699 to true, 700 to false, 756 to false, 891 to false)) assertEquals("$height dp", under, Dial.stripUnder(height))
     }

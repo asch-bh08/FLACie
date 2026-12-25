@@ -252,7 +252,12 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         // Search held in the rail at the side: the question box opens beside it, not in the far corner (4d1, 23 Dec; the web's data-at)
         val by = if (open && NavRailRule.useRail(maxWidth.value, maxHeight.value)) HelpSpots.rects["search"]?.translate(-origin.x, -origin.y) else null
         // the open box stands on the keyboard: it stayed at its place above the bar, and on every phone the keyboard lay over it (24 Dec, 4d1)
-        val rests = if (barUp) 168.dp else 92.dp
+        val rests = (if (barUp) 168.dp else 92.dp).let { usual -> with(density) {
+            val t = target; val b = boxRect
+            // the button it lights is never under it: the box goes over it, if there is room (25 Dec: a short phone, More beside the heart)
+            if (t == null || b == null || t.right + pad <= b.left || t.left - pad >= b.right) usual
+            else { val foot = maxHeight - usual; val over = t.top.toDp() - 16.dp; if (t.top.toDp() < foot && t.bottom.toDp() > foot - b.height.toDp() && over >= b.height.toDp()) maxHeight - over else usual }
+        } }
         val keys = androidx.compose.foundation.layout.WindowInsets.ime
         val place = if (by != null) with(density) {
             val free = maxHeight - keys.getBottom(density).toDp() - 140.dp   // (140: the box and its cross)
@@ -261,7 +266,8 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
             else Modifier.align(Alignment.BottomEnd).padding(horizontal = 16.dp)
                 .windowInsetsPadding(keys.add(androidx.compose.foundation.layout.WindowInsets(bottom = 12.dp)).union(androidx.compose.foundation.layout.WindowInsets(bottom = rests)))
         if (open || tip) Column(place, horizontalAlignment = Alignment.End) {
-            if (tip && !open) Column(Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).clickable { tip = false }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            // (clear of the letters at a list's right side: it lay over W to Z, 25 Dec)
+            if (tip && !open) Column(Modifier.padding(end = 40.dp).widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).clickable { tip = false }.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 KitTxt("Ask your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))
                 KitTxt("Hold Search and ask it how to do anything in FLACie.", KitStyle.SMALL, ipod = 14f, color = Color(0xFF17171E), maxLines = 4)
             }

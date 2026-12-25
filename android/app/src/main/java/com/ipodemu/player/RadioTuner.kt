@@ -199,6 +199,11 @@ internal fun RadioPlay(playing: Boolean, name: String, size: Dp = 48.dp, pause: 
 
 
 internal fun dabOn(t: Track?): String? = t?.takeIf(LiveRadio::isLive)?.let { LiveRadio.idOf(it.path) ?: LiveRadio.stationOf(it)?.id }
+/** The station listened to; over its adverts, with a song of your own in their place, it still is that one (25 Dec: the page forgot it, and Stop and Save went away). */
+internal fun stationOn(current: Track?, breakOn: Track?): Track? = current?.takeIf(LiveRadio::isLive) ?: breakOn
+/** What stands over the station's name. */
+internal fun airWord(playing: Boolean, onBreak: Boolean, ending: Boolean, still: String = "STOPPED"): String =
+    if (!playing) still else if (!onBreak) "ON AIR" else if (ending) "MUSIC’S BACK" else "AD BREAK"
 private fun songLine(title: String, artist: String) = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" · ")
 /** The song on air of the station playing, once it has said one. */
 internal fun airLine(app: App): String = app.player.onAir?.takeIf { app.player.onAirPath == app.player.current?.path }?.let { songLine(it.title, it.artist).ifEmpty { it.says.orEmpty() } }.orEmpty()
@@ -214,7 +219,7 @@ internal fun playDab(app: App, list: List<LiveRadio.Station>, st: LiveRadio.Stat
 internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?, mixes: List<Triple<String, String, String>>, start: String?, snap: PlayerSnap, onHue: (Float) -> Unit = {}, onAgain: () -> Unit) {
     val app = LocalApp.current; val sc = LocalScheme.current
     var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<DialKind?>(null) }
-    val dabId = dabOn(app.player.current); val ownOn = app.stations.view; val ctx = app.player.contextName
+    val dabId = dabOn(stationOn(app.player.current, snap.breakOn)); val ownOn = app.stations.view; val ctx = app.player.contextName
     val mixId = if (snap.track == null || dabId != null || ownOn != null) null else mixes.firstOrNull { it.second == ctx }?.first
     // it opens on the kind that plays, until you pick one yourself
     val kind = picked ?: if (dabId != null) DialKind.DAB else if (ownOn != null) DialKind.OWN else if (mixId != null) DialKind.MIX else DialKind.DAB
@@ -261,10 +266,11 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
             Column(Modifier.weight(1f)) {
                 if (shown == null) { SerifTitle(rests.name, size = 32f, maxLines = 3); KitTxt("Press Play, or turn the dial", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2) }
                 else {
-                    AirWord(when { kind == DialKind.MIX -> "MIX"; !playing -> "STOPPED"; kind == DialKind.DAB -> "ON AIR"; else -> "LIVE" }, dot = playing && kind != DialKind.MIX)
+                    val over = kind == DialKind.DAB && snap.breakOn != null
+                    AirWord(when { kind == DialKind.MIX -> "MIX"; kind == DialKind.DAB -> airWord(playing, over, snap.breakEnding); !playing -> "STOPPED"; else -> "LIVE" }, dot = playing && kind != DialKind.MIX && !over)
                     SerifTitle(shown.name, size = 32f, maxLines = 3)
                     val line = when (kind) {
-                        DialKind.DAB -> listOf(airLine(app), dab?.firstOrNull { it.id == on }?.quality.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+                        DialKind.DAB -> listOf(if (over) snap.track?.let { songLine(it.title, it.artist) }.orEmpty() else airLine(app), dab?.firstOrNull { it.id == on }?.quality.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
                         DialKind.OWN -> ownOn?.song?.let { songLine(it.title, it.artist) }.orEmpty()
                         DialKind.MIX -> snap.track?.let { songLine(it.title, it.artist) }.orEmpty()
                     }
@@ -289,7 +295,7 @@ internal fun PlayerTuner(snap: PlayerSnap, modifier: Modifier = Modifier) {
         return
     }
     // (your own song over a station's adverts: the needle stays on the station)
-    val cur = app.player.current?.takeIf(LiveRadio::isLive) ?: snap.breakOn ?: return
+    val cur = stationOn(app.player.current, snap.breakOn) ?: return
     val all = remember(snap.rev, snap.count) { app.player.queue.filter(LiveRadio::isLive).distinctBy { it.path }.map { DialStop(it.path, LiveRadio.stationName(it), DialKind.DAB, LiveRadio.stationOf(it)?.favicon ?: it.artKey?.takeIf { k -> k.startsWith("http") }.orEmpty()) } }
     if (all.size > 1) RadioTuner(all, cur.path, modifier, mini = true) { id -> app.player.queue.indexOfFirst { it.path == id }.takeIf { it >= 0 }?.let(app.player::skipTo) }
 }
@@ -302,9 +308,9 @@ internal fun OnAirStrip(nav: PlayerNav, snap: PlayerSnap, modifier: Modifier = M
     val dab = remember(FrequentStations.list, SavedStations.list) { (FrequentStations.list + SavedStations.list).distinctBy { it.id }.take(30) }
     val own = rememberStations(everyMs = 60_000).orEmpty()
     var at by remember { mutableStateOf<String?>(null) }
-    val dabId = dabOn(app.player.current); val view = app.stations.view; val on = dabId ?: view?.id
+    val station = stationOn(app.player.current, snap.breakOn); val dabId = dabOn(station); val view = app.stations.view; val on = dabId ?: view?.id
     val all = buildList {
-        app.player.current?.takeIf { dabId != null && dab.none { it.id == dabId } }?.let { add(DialStop(dabId!!, LiveRadio.stationName(it), DialKind.DAB, LiveRadio.stationOf(it)?.favicon.orEmpty())) }
+        station?.takeIf { dabId != null && dab.none { it.id == dabId } }?.let { add(DialStop(dabId!!, LiveRadio.stationName(it), DialKind.DAB, LiveRadio.stationOf(it)?.favicon.orEmpty())) }
         view?.takeIf { v -> own.none { it.id == v.id } }?.let { add(DialStop(it.id, it.name, DialKind.OWN)) }
         dab.mapTo(this) { DialStop(it.id, it.name, DialKind.DAB, it.favicon) }; own.mapTo(this) { DialStop(it.id, it.name, DialKind.OWN) }
     }
@@ -313,7 +319,7 @@ internal fun OnAirStrip(nav: PlayerNav, snap: PlayerSnap, modifier: Modifier = M
     val line = when {
         st == null -> "DAB radio, live stations and mixes"
         st.kind == DialKind.OWN -> (if (here) view?.song?.let { songLine(it.title, it.artist) } else own.firstOrNull { it.id == st.id }?.let { songLine(it.title, it.artist) }).orEmpty().ifEmpty { "Your library, always on" }
-        else -> (if (here) airLine(app) else "").ifEmpty { dab.firstOrNull { it.id == st.id }?.let { d -> listOf(d.tags.firstOrNull()?.replaceFirstChar(Char::uppercase).orEmpty(), d.quality).filter { it.isNotEmpty() }.joinToString(" · ") }.orEmpty().ifEmpty { "DAB radio" } }
+        else -> (if (!here) "" else if (snap.breakOn != null) snap.track?.let { songLine(it.title, it.artist) }.orEmpty() else airLine(app)).ifEmpty { dab.firstOrNull { it.id == st.id }?.let { d -> listOf(d.tags.firstOrNull()?.replaceFirstChar(Char::uppercase).orEmpty(), d.quality).filter { it.isNotEmpty() }.joinToString(" · ") }.orEmpty().ifEmpty { "DAB radio" } }
     }
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -321,7 +327,7 @@ internal fun OnAirStrip(nav: PlayerNav, snap: PlayerSnap, modifier: Modifier = M
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (st != null) DialFace(st, 46.dp) else Box(Modifier.size(46.dp).clip(CircleShape).background(KitTokens.glassFill), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), sc.onBg) }
             Column(Modifier.weight(1f)) {
-                AirWord(if (st == null) "RADIO" else if (st.kind == DialKind.OWN) (if (playing) "LIVE" else "LIVE STATION") else if (playing) "ON AIR" else "DAB RADIO", dot = playing, size = 11f)
+                AirWord(if (st == null) "RADIO" else if (st.kind == DialKind.OWN) (if (playing) "LIVE" else "LIVE STATION") else airWord(playing, snap.breakOn != null, snap.breakEnding, still = "DAB RADIO"), dot = playing && (st?.kind != DialKind.DAB || snap.breakOn == null), size = 11f)
                 KitTxt(st?.name ?: "Pick a station", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold)
                 KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
             }

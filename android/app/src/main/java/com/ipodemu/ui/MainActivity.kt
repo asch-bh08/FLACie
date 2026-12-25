@@ -80,7 +80,9 @@ class MainActivity : ComponentActivity() {
                 } else AppRoot(this@MainActivity)
             }
         }
-        handleIntent(intent)
+        // only a new ask: Android hands the old one over again when it brings the app back from the recent apps after closing it, and "Carry on", "play ..." or a
+        // sound file opened hours ago then started the music by itself (4j6, 25 Dec)
+        if (savedInstanceState == null && (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIntent(intent)
         Boot.mark("MainActivity.onCreate end")
         window.decorView.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
             private var n = 0

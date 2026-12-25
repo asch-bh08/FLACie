@@ -182,6 +182,12 @@ object BrowseTree {
             else -> null
         }?.takeIf { it.isNotBlank() }
     }
+    /** Where a pick in the car came from when its list has no name of its own ([listName]), for the listening log (4j9): "home" for Home's shelves, "search" for
+     *  a song found by searching, which stands in no list. */
+    fun listenFrom(mediaId: String): String? {
+        val list = when { mediaId.startsWith("s:") -> mediaId.removePrefix("s:").substringBefore(SEP, ""); mediaId.startsWith("all:") -> mediaId.removePrefix("all:"); mediaId.startsWith("shuf:") -> mediaId.removePrefix("shuf:"); else -> mediaId }
+        return when { list == HOME || list == QUICK || list == RECENT || list == POPULAR -> "home"; mediaId.startsWith("s:") && (list.isEmpty() || list.startsWith("voice:")) -> "search"; list == FAVORITES -> "list:Liked songs"; else -> null }
+    }
     /** A "Shuffle" row of a list: its songs are played on shuffle. */
     fun shuffles(mediaId: String) = mediaId.startsWith("shuf:")
     /** The shuffle mode a car tile sets: Shuffle on, Play all off (in order, as its name says: owner, 6 Nov, Play all after a shuffle played shuffled),

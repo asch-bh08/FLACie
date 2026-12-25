@@ -1,0 +1,26 @@
+# Every phone walk, once a night (4k4). The runner on the PC that keeps the list pushes the shared code to night/walks between one and six
+# (squad/runner/runner.mjs): a timer of GitHub's own only works from main, which stands still. The Hub brings a chat what is red.
+name: Night walks
+
+on:
+  push:
+    branches: ["night/walks"]
+
+permissions:
+  contents: read
+
+concurrency: { group: night-walks, cancel-in-progress: true }
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { walks: "${{ steps.pick.outputs.walks }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        run: W=$(node squad/test/walks-for.mjs --all) && echo "walks=$W" >> "$GITHUB_OUTPUT"
+  walks:
+    needs: pick
+    uses: ./.github/workflows/phone-walk.yml
+    with: { walks: "${{ needs.pick.outputs.walks }}" }

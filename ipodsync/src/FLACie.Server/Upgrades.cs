@@ -80,16 +80,16 @@ public static class UpgradeAlbums
 public sealed class UpgradeStore
 {
     public const string FileName = "upgrades.json";
-    readonly string file; readonly object gate = new();
-    readonly List<UpgradeEntry> entries;
+    readonly FLACie.Core.KeptFile<List<UpgradeEntry>> kept; readonly FLACie.Core.KeptFile<HashSet<string>> keptFakes; readonly object gate = new();
+    readonly List<UpgradeEntry> entries = [];
 
     public UpgradeStore(DataPaths paths)
     {
-        file = Path.Combine(paths.Root, FileName);
-        List<UpgradeEntry>? read = null;
-        try { if (System.IO.File.Exists(file)) read = System.Text.Json.JsonSerializer.Deserialize<List<UpgradeEntry>>(System.IO.File.ReadAllText(file)); } catch (Exception) { }
-        entries = read ?? [];
+        kept = new(Path.Combine(paths.Root, FileName), new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        keptFakes = new(Path.Combine(paths.Root, FakesName));
+        kept.Load(AddMissing);
     }
+    void AddMissing(List<UpgradeEntry> l) { foreach (var e in l) if (!entries.Any(x => x.UserId == e.UserId && x.Key == e.Key)) entries.Add(e); }
 
     public IReadOnlyList<UpgradeEntry> All() { lock (gate) return entries.ToList(); }
 
@@ -120,27 +120,14 @@ public sealed class UpgradeStore
     /// fetched again, and a peer with two of them is not asked for anything more.</summary>
     public const string FakesName = "upgrade-fakes.json";
     HashSet<string>? fakes;
-    HashSet<string> Fakes() => fakes ??= ReadFakes();
-    HashSet<string> ReadFakes()
-    {
-        try { var f = Path.Combine(Path.GetDirectoryName(file)!, FakesName); if (System.IO.File.Exists(f)) return System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(System.IO.File.ReadAllText(f)) ?? []; }
-        catch (Exception) { }
-        return [];
-    }
+    HashSet<string> Fakes() => fakes ??= keptFakes.Load() ?? [];
 
     public void MarkFake(string peer, string remoteFile)
     {
         lock (gate)
         {
             if (!Fakes().Add(peer + "\n" + remoteFile)) return;
-            try
-            {
-                var f = Path.Combine(Path.GetDirectoryName(file)!, FakesName);
-                Directory.CreateDirectory(Path.GetDirectoryName(f)!);
-                System.IO.File.WriteAllText(f + ".tmp", System.Text.Json.JsonSerializer.Serialize(fakes));
-                System.IO.File.Move(f + ".tmp", f, true);
-            }
-            catch (Exception) { }
+            keptFakes.Save(() => fakes!, adopt: d => fakes!.UnionWith(d));
         }
     }
 
@@ -154,16 +141,7 @@ public sealed class UpgradeStore
         }
     }
 
-    void SaveLocked()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!); var tmp = file + ".tmp";
-            System.IO.File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(entries, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-            System.IO.File.Move(tmp, file, true);
-        }
-        catch (Exception) { }
-    }
+    void SaveLocked() => kept.Save(() => entries, adopt: AddMissing);
 }
 
 /// <summary>

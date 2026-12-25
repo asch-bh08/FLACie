@@ -48,7 +48,7 @@ jobs:
             *) P=yes ;;
           esac
           echo "specs=$SPECS" >> "$GITHUB_OUTPUT"; echo "shards=$ALL" >> "$GITHUB_OUTPUT"; echo "phone=$P" >> "$GITHUB_OUTPUT"; echo "::notice title=picked::$(echo $SPECS | wc -w) specs named, shards $ALL, phone $P"
-      - run: node --test ipodsync/tools/fit/test/split.test.mjs
+      - run: node --test ipodsync/tools/fit/test/split.test.mjs squad/test/walks-for.test.mjs
       - name: Unit tests
         if: ${{ !cancelled() }}
         run: |

@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "A strong sign-in for the squad app, one address",
+   "web": "auth.test.mjs: password, then a code, lockouts; the address question was settled later in 3w2 (both stay)",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

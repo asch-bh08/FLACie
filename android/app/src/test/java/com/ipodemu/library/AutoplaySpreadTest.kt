@@ -52,4 +52,24 @@ class AutoplaySpreadTest {
         assertEquals(listOf(plain, prince), AutoplaySpread.oneVersion(listOf(mix, prince, plain, vocal)))
         assertEquals(listOf(vocal), AutoplaySpread.oneVersion(listOf(vocal)))
     }
+
+    /** 25 Dec (4j7): the same titles as the server's AutoplaySpreadTests. */
+    @Test fun `a queue knows a song by its title without the version`() {
+        for ((title, key) in listOf("Dreamer Extended Mix" to "dreamer", "Dreamer (Armin Remix)" to "dreamer", "Dreamer - Live at Wembley" to "dreamer", "Dreamer Club Edit" to "dreamer",
+            "Dreamer 12 Inch Mix" to "dreamer", "Ignition Remix" to "ignition", "Dreamers" to "dreamers", "Long Live" to "long live", "Club Can't Handle Me" to "club can t handle me", "Remix" to "remix"))
+            assertEquals(title, key, tuneKey(title))
+    }
+
+    /** 25 Dec (4j7), the same as the web's One_song_pressed_on_an_album_leaves_out_its_own_other_versions. */
+    @Test fun oneSongPressedOnAnAlbumLeavesOutItsOwnOtherVersions() {
+        fun on(title: String, album: String) = Track(path = "/$album/$title", title = title, artist = "Livin' Joy", album = album, albumArtist = "Livin' Joy", genre = "", trackNo = 1, discNo = 1,
+            durationMs = 200_000, year = 1994, isMusic = true, artKey = null, mtime = 0, size = 0)
+        fun said(r: Pair<List<Track>, Int>) = "${r.second}: " + r.first.joinToString { it.title }
+        val single = listOf(on("Dreamer (Radio Edit)", "Dreamer"), on("Dreamer (Club Mix)", "Dreamer"), on("Dreamer Dub", "Dreamer"))
+        assertEquals("0: Dreamer (Club Mix)", said(AutoplaySpread.pressed(single, 1)))
+        val album = listOf("Follow the Rules", "Dreamer (Club Mix)", "Dreamer", "Don't Stop Movin'", "Dreamer - Live").map { on(it, "Don't Stop Movin'") }
+        assertEquals("1: Follow the Rules, Dreamer, Don't Stop Movin'", said(AutoplaySpread.pressed(album, 2)))
+        assertEquals(album to 3, AutoplaySpread.pressed(album, 3))
+        val playlist = listOf(on("Dreamer", "One"), on("Dreamer (Club Mix)", "Two")); assertEquals(playlist to 0, AutoplaySpread.pressed(playlist, 0))
+    }
 }

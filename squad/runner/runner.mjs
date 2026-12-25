@@ -209,7 +209,11 @@ export class Account {
     return new Promise(done => { c.once('close', done); setTimeout(done, 8000); if (WIN) execFile('taskkill', ['/T', '/F', '/PID', String(c.pid)], () => {}); else try { process.kill(-c.pid, 'SIGTERM'); } catch { c.kill(); } });
   }
   /** `keepFree: 20` in the config leaves that much of every 5-hour limit to the owner's own chat on the same account: it stops there as at a limit. */
-  kept() { const u = this.st.usage; return this.a.keepFree > 0 && !!this.child && !this.saving && typeof u.fiveHour === 'number' && u.fiveHour >= 100 - this.a.keepFree; }   // an old reset time: hitLimit looks again in an hour
+  kept() { const u = this.st.usage, f = this.free(); return !!this.child && !this.saving && (this.weekKept() || (f > 0 && typeof u.fiveHour === 'number' && u.fiveHour >= 100 - f)); }   // an old reset time: hitLimit looks again in an hour
+  /** `keepFreeNight: {free: 5, until: "<date>"}`: a 5-hour block that ends before then may be used up to that, the first one after it keeps keepFree again (24 Dec). */
+  free() { const n = this.a.keepFreeNight, r = Date.parse(this.st.usage.resetsAt ?? 0); return n && this.now() < Date.parse(n.until) && r > this.now() && r <= Date.parse(n.until) ? n.free : this.a.keepFree ?? 0; }
+  /** `keepWeek: {free: 10, until: "<when the week resets>"}`: stops there until the week is new. */
+  weekKept() { const k = this.a.keepWeek, w = this.st.usage.weekly; return !!k && this.now() < Date.parse(k.until) && typeof w === 'number' && w >= 100 - k.free; }
   async hitLimit() {
     if (this.saving) return; this.saving = true; this.queue = [];
     this.st.usage.resetsAt ??= iso(this.now() + 3600000);   // unknown: look again in an hour
@@ -237,7 +241,7 @@ export class Account {
   async tick() {
     const s = this.st, now = this.now(); if (this.saving) return;
     if (s.state === 'signed-out' && now - (this.loginAt ?? 0) > 20000) { this.loginAt = now; if (await this.checkLogin() && s.wanted) await this.start(); }
-    if (s.state === 'limit' && this.resetPassed()) {
+    if (s.state === 'limit' && this.resetPassed() && !this.weekKept()) {
       s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; const kept = s.later ?? []; delete s.later; this.say('its limit has reset'); this.save();
       if (kept.length) { s.wanted = true; s.state = 'idle'; this.prompt(`Your limit has reset. ${had ? `Your item ${had} may be with another account now: run claim.mjs list. ` : ''}While you were at it, this came in. Do it first, then carry on with the board:\n\n${kept.join('\n\n---\n\n')}${this.where()}`); }
       else if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
@@ -405,6 +409,16 @@ export class Runner {
     const f = path.join(this.cfg.mainRepo ?? '', 'squad/setup/keep.mjs'); if (!this.cfg.mainRepo || !fs.existsSync(f)) return;
     const r = await run(process.execPath, [f], { cwd: this.cfg.mainRepo, timeout: 600000 }); console.log(`${iso()} tidy: ${oneLine(r.out.trim().split('\n').at(-1) || r.err, 160)}`);
   }
+  /** Every phone walk once a night (4k4): the shared code goes to night/walks, which starts them at GitHub (nightly-walks.yml). Only on the PC that keeps the list; not when the app is the one that walked last. */
+  async nightWalks(now = new Date()) {
+    const repo = this.cfg.mainRepo, day = now.toDateString(); if (!this.cfg.can?.includes('board') || !repo || now.getHours() < 1 || now.getHours() >= 6 || this.walkedOn === day) return;
+    const git = async (...a) => { const r = await run('git', a, { cwd: repo, timeout: 90000 }); if (!r.ok) throw new Error(`night walks: ${oneLine(r.err, 160)}`); return r.out.trim(); };
+    await git('fetch', '-q', 'origin', '+refs/heads/ui/living-sleeve:refs/remotes/origin/ui/living-sleeve'); const sha = await git('rev-parse', 'refs/remotes/origin/ui/living-sleeve'), was = (await git('ls-remote', 'origin', 'refs/heads/night/walks')).split(/\s/)[0];
+    if (was) await git('fetch', '-q', 'origin', '+refs/heads/night/walks:refs/remotes/origin/night/walks');
+    const app = async (s) => (await Promise.all(['android', 'ipodsync'].map(d => git('rev-parse', `${s}:${d}`)))).join();
+    if (!was || await app(was) !== await app(sha)) { await git('push', '-q', '--force', 'origin', `${sha}:refs/heads/night/walks`); console.log(`${iso()} night walks: started for ${sha.slice(0, 9)}`); }
+    this.walkedOn = day;
+  }
   /** May the website or a beta go out from the Hub (4h9)? Every 2 minutes; no answer from GitHub means no. */
   async readReady() {
     if (!this.cfg.can?.includes('board') || !this.cfg.mainRepo || this.readingReady || Date.now() - (this.readyAt ?? 0) < 120000) return; this.readingReady = true; this.readyAt = Date.now();
@@ -512,7 +526,7 @@ export class Runner {
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
     this.machine = new Machine(this.cfg.host, () => [...this.accounts.values()].filter(a => a.child?.pid).map(a => [a.a.id, a.child.pid])); this.machine.start();
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);
-    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(20000, () => this.readReady()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
+    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(20000, () => this.readReady()); every(10 * 60000, () => this.nightWalks()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
     const bye = async () => { this.watch([]); this.machine.stop(); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
     process.on('SIGINT', bye); process.on('SIGTERM', bye);
   }

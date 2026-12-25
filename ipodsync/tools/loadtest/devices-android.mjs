@@ -104,10 +104,12 @@ async function hardCases(web, item, q, pick) {
     await sleep(1500); shot(S(`android-devices-${name}`));
     // from above the playing bar: on the small phone the bar begins where the swipe did, so it was the bar that moved and the page stayed at its top (23 Dec)
     const barTop = Math.min(H, ...(dump() ?? []).filter((n) => /Open Now Playing/.test(label(n))).map((n) => n.y1)), low = Math.min(H * .7, barTop - 24) | 0, high = Math.max(H * .2, low - H * .3) | 0;
-    let blind = 0;   // looks at the page that came back empty
-    for (let i = 0; i < 9; i++) {
-      const u = dump() ?? [], lists = u.filter((n) => n.scrollable);
+    let blind = 0, looks = 0, still = 0, before = '';   // looks that came back empty; looks in all; how often the page no longer moved
+    // until the page no longer moves: nine swipes ended above Jam and Car mode once the small phone's list had grown (25 Dec)
+    while (looks < 30 && still < 2) {
+      const u = dump() ?? [], lists = u.filter((n) => n.scrollable); looks++;
       if (!u.length) blind++;
+      else { const now = u.map((n) => `${label(n)}@${n.y1}`).join('|'); still = now === before ? still + 1 : 0; before = now; }
       for (const n of u) {
         const what = label(n).slice(0, 40); if (what) all.add(label(n)); if (!what || !n.clickable || n.w <= 0 || n.h <= 0) continue;
         const cut = lists.some((l) => l !== n && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2 || Math.abs(n.x1 - l.x1) <= 2 || Math.abs(n.x2 - l.x2) <= 2)) || n.x2 >= W - 1 || n.y2 >= H * .8;   // half scrolled out: as small as the cut
@@ -117,7 +119,7 @@ async function hardCases(web, item, q, pick) {
     }
     const said = [...all].join(' | ');
     const gone = [['This phone', /This phone/.test(said)], ['the long device name', said.includes(long)], ['the long song name', said.includes(song)], ['Where you were', /Where you were/i.test(said)], ['Jam', /Everyone hears the same song/.test(said)], ['Car mode', /Big buttons for the road/.test(said)]].filter((x) => !x[1]).map((x) => x[0]);
-    check(`${name}: every part of the page is there with very long names`, !gone.length, gone.length ? `missing: ${gone.join(', ')}; swiped ${low} to ${high} of ${H}, ${blind} of 9 looks empty; seen: ${said.slice(0, 700)}` : '');
+    check(`${name}: every part of the page is there with very long names`, !gone.length, gone.length ? `missing: ${gone.join(', ')}; swiped ${low} to ${high} of ${H}, ${blind} of ${looks} looks empty; seen: ${said.slice(0, 700)}` : '');
     check(`${name}: no button is squeezed`, bad.size === 0, [...bad].slice(0, 6).join(', '));
   }
   normal(); await sleep(4000);

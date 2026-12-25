@@ -1,5 +1,7 @@
 # Who is working right now (see TEAM.md "Pickup"). One line per account: who | queue item | files/area | since
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
-a2 | 4g9 | Beta 149.112 and the website, then 4k0 | since 24 Dec 21:52
-a1 | 4i2 | Server and web speed: search, page drawing, song start, memory. All on work/a3-speed (+3s4), full run 51592394567 going. a1: take work/a3-homedeal (Home's picks dealt twice) | since 24 Dec 22:17
+OPEN since 25 Dec 01:39 (beta 149.112 and the website are out). Finished and tested work lands now; a2 freezes again at 05:15 for the morning release.
+a2 | 2d1 | 2d1+1y5 sharing to Jellyfin from the web; 2e5+1g2 station page and song-on-air cover (web); 1o0+1f5 TrackList.razor, long lists; 3b6 InfoPanel.kt; 4i4 radio strip, tuner | since 25 Dec 03:16
+a1 | 4k4 | phone tests by themselves at GitHub (.github/workflows, squad/test); 4j9+1r1 mixes (ForYouMixes, Home.cs, DayMixes.kt, TasteImport) | since 25 Dec 04:11
+a3 | 4g9 | handed over from a2 | since 25 Dec 04:28

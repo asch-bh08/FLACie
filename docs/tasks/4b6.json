@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "A release is compared with the last one and never worse",
+   "web": "ACCOUNT-RULES.md, NEVER A WORSE BETA and THE RELEASE STANDS STILL; beta 112 went through it (NOW.md, 24 Dec)",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

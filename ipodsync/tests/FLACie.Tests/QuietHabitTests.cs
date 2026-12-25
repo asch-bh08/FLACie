@@ -36,8 +36,10 @@ public class QuietHabitTests
         {
             var h = new QuietHabit(f); foreach (var s in new double[] { 180, 200, 190, 210 }) h.Ended("a", s, song: false);
             Assert.Equal(8, new QuietHabit(f).Wait("a"));
-            File.WriteAllText(f, "not json"); Assert.Equal(25, new QuietHabit(f).Wait("a"));
+            // (4k3) a damaged file is read from its good copy; with both damaged it starts again, carefully
+            File.WriteAllText(f, "not json"); Assert.Equal(8, new QuietHabit(f).Wait("a"));
+            File.WriteAllText(f, "not json"); File.WriteAllText(f + SafeFile.CopyEnd, "not json"); Assert.Equal(25, new QuietHabit(f).Wait("a"));
         }
-        finally { File.Delete(f); }
+        finally { foreach (var x in Directory.GetFiles(Path.GetDirectoryName(f)!, Path.GetFileName(f) + "*")) File.Delete(x); }
     }
 }

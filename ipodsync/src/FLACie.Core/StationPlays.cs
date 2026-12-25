@@ -13,8 +13,7 @@ public sealed class StationPlays(string dir)
 
     List<Entry> Read(string account)
     {
-        try { return System.IO.File.Exists(File(account)) ? JsonSerializer.Deserialize<List<Entry>>(System.IO.File.ReadAllText(File(account))) ?? [] : []; }
-        catch (Exception e) when (e is JsonException or IOException) { return []; }
+        return SafeFile.Load<List<Entry>>(File(account)).Value ?? [];
     }
 
     public void Played(string account, LiveRadio.Station st, DateTime utcNow)
@@ -26,7 +25,7 @@ public sealed class StationPlays(string dir)
             if (i < 0) list.Add(new Entry(st, 1, utcNow));
             else list[i] = list[i] with { Station = st, Count = utcNow - list[i].LastUtc < TimeSpan.FromMinutes(30) ? list[i].Count : list[i].Count + 1, LastUtc = utcNow };
             Directory.CreateDirectory(dir);
-            SafeFile.Write(File(account), JsonSerializer.Serialize(list.OrderByDescending(e => e.LastUtc).Take(200).ToList()));
+            SafeFile.WriteKept(File(account), JsonSerializer.Serialize(list.OrderByDescending(e => e.LastUtc).Take(200).ToList()));
         }
     }
 

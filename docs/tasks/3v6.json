@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "What the public side may see",
+   "web": "squad/hub/lib/auth.mjs; auth.test.mjs: which requests count as Tailscale; v2.test.mjs: the public side is read only and never hears about Jarvis, screens or notes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

@@ -12,9 +12,16 @@ export const PAGES = [
   ...[['headphones', '/headphones'], ['artists', '/artists'], ['genres', '/genres'], ['favorites', '/favorites'], ['recent', '/recent'], ['explore', '/explore'], ['charts', '/charts'],
     ['downloads', '/downloads'], ['import', '/import'], ['stations', '/stations'], ['dashboard', '/dashboard'], ['together', '/together'],
     // (24 Dec, 4g9: pages this check never opened)
-    ['genre', '/genre/Electronic'], ['playlist-edit', ':playlist-edit'], ['retro', '/retro'], ['ipod', '/ipod'], ['car', '/car'], ['radio-station', '/radio/station/dance']].map(([id, route]) => ({ id, route, quiet: true, noBar: ['retro', 'ipod', 'car'].includes(id) })),
+    ['genre', '/genre/Electronic'], ['playlist-edit', ':playlist-edit'], ['retro', '/retro'], ['ipod', '/ipod'], ['car', '/car'], ['radio-station', '/radio/station/dance'],
+    // (25 Dec, 4g9: See all on Home, a mix, the setup guide again)
+    ['all-mixes', '/all/mixes'], ['all-artists', '/all/artists'], ['made', ':made'], ['setup', '/setup']].map(([id, route]) => ({ id, route, quiet: true, noBar: ['retro', 'ipod', 'car'].includes(id) })),
   { id: 'np', np: true }, { id: 'np-lyrics', np: true, pane: 'Lyrics' }, { id: 'np-info', np: true, pane: 'Info' }, { id: 'np-queue', np: true, pane: 'Up next' },
 ];
+/** Pages of the website the walk leaves out, each with its reason. A new page has to be in PAGES or here (test/split.test.mjs). */
+export const NOT_WALKED = {
+  '/login': 'before signing in: 1z-signin-look.spec looks at it, 320 to 1440 wide', '/s/{Id}': 'a shared link, seen without an account: 1z-share.spec looks at it',
+  '/imports/{JobId}/downloads': 'needs an import that is running', '/admin': 'the same page as /dashboard', '/error': 'one line of text', '/not-found': 'one line of text', '/signout': 'no page of its own',
+};
 const NP = ['np', 'np-lyrics', 'np-info', 'np-queue'];
 
 // file (a regular expression on the path from the repo root, forward slashes) -> web pages, phone screens, words that find its Playwright specs

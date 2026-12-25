@@ -1,0 +1,79 @@
+{
+ "parts": [
+  {
+   "name": "Daily Mixes: many artists that go together, a few songs each, one version of a song, full length",
+   "web": "ForYouMixesTests, 25 Dec: 30 songs, at most 3 by the starting artist, one version of a song, on a library with 10 remixes of one song",
+   "phone": null
+  },
+  {
+   "name": "Every other mix (Suggested, On Repeat, Rediscover, Discover, genres, decades) by the same rules",
+   "web": "ForYouMixesTests: every mix by one set of rules; the whole answer is a fixed list in the test",
+   "phone": null
+  },
+  {
+   "name": "Missing or rare genre tags are no dead end: listening, similar artists and sound fill in",
+   "web": "ForYouMixesTests: no tag and a rare tag both give the full 30",
+   "phone": null
+  },
+  {
+   "name": "Home's rows: one version of a song, and Similar to works without a tag",
+   "web": "ShelfSpreadTests, 25 Dec: a row holds one version of a song (the one played, else the original); Similar to finds songs with a rare tag and with none",
+   "phone": null
+  },
+  {
+   "name": "Phone and web show the same mixes, and an open mix does not change under you",
+   "web": "RecommendApiTests: the phone is sent the very mixes the web shows, song for song; a play in between changes nothing until the next day",
+   "phone": null
+  },
+  {
+   "name": "Plays from the car counted with where they came from",
+   "web": "none: the server keeps the place it is told, as before; what was missing was the car's side on the phone",
+   "phone": null
+  },
+  {
+   "name": "New songs at each person's own rate",
+   "web": "ForYouMixesTests: how much new comes next, and on Home, follows the person",
+   "phone": null
+  },
+  {
+   "name": "Home's rows measured, and the measurement due since 23 December",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Every mix of the real accounts read, before and after",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "ForYouMixesTests: a tiny library has none, nothing played yet, no or rare tags, audiobooks left out; ShelfSpreadTests for Home's rows",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "none: the same cards and pages as before, only which songs are in them",
+   "phone": "none: the same cards and pages as before, only which songs are in them"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "server-bench, 14,000 songs, 25 Dec: the day's mixes 347 ms the first time and 3 ms after; Home 7 ms (shared code 111), its rows for the phone 4 ms (351)",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Spotify's Daily Mix: a mix per taste, favourites plus new songs that fit. Now: 3 mixes from unlike artists, 30 songs, new ones at the person's own rate. Theirs still: up to 6 mixes",
+   "phone": "the same mixes as the web, from the server"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "Genre mixes are the person's own and take a whole scene (Rap with Hip-Hop, Grunge with Rock), once each; tests Genre_mixes_are_the_persons_own and A_mix_flows",
+   "phone": "the same rules without a server: ForYouMixesTest"
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "A helper read the mixes of a made-up library (859 songs, 3 listeners); what it found is fixed 25 Dec with four new tests in ForYouMixesTests, and the mixes read again",
+   "phone": "The same rules and the same answer: the shared test The_phone_makes_the_same_mixes"
+  }
+ ]
+}

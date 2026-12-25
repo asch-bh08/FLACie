@@ -80,6 +80,55 @@ object NetPatience {
 }
 
 /**
+ * The server is away (it restarts), which is not a dead zone: the line is there and says so at once, refused or "bad gateway". A song that has been silent for
+ * [HOLD_MS] because of it is paused where it is, and one press on Play goes on: FLACie never starts playing by itself when the server is back (4j6, 24 Dec).
+ * A shorter gap, and a dead zone in the car ([NetPatience]), still carry on by themselves.
+ */
+object ServerAway {
+    const val HOLD_MS = 10_000L
+    const val SAYS = "The server is away for a moment. Press play to go on."
+
+    /** [online]: the phone has a network. Android's own http says only "Failed to connect to /10.0.2.2:8297", without why (it drops the reason): with a
+     *  network that is a server that turned it away, a dead zone times out instead (the walk of 24 Dec: it was never seen as away). */
+    fun says(e: Throwable?, httpCode: Int, online: Boolean = true): Boolean {
+        if (httpCode in 502..504) return true
+        var c = e; var n = 0
+        while (c != null && n++ < 8) {
+            if (c is java.net.ConnectException && c.message.orEmpty().let { "ECONNREFUSED" in it || "refused" in it || (online && it.startsWith("Failed to connect to") && "unreach" !in it.lowercase()) }) return true
+            c = c.cause
+        }
+        return false
+    }
+
+    /** What the watch over a song stuck at its start may do while the server is away: nothing of fetching it afresh or going on to the next song, which
+     *  is not there either (each also began the ten seconds again). A song that is on the phone may play. */
+    fun act(act: StartWatch.Act, startedAtMs: Long, awayAtMs: Long): StartWatch.Act =
+        if (awayAtMs >= startedAtMs && (act == StartWatch.Act.FRESH || act == StartWatch.Act.SKIP)) StartWatch.Act.WAIT else act
+
+    /** The ten seconds start as soon as a song both loads and is meant to play, whichever of the two came first; a count that runs is kept. */
+    fun countsFrom(loading: Boolean, wantsToPlay: Boolean, stalledAtMs: Long): Boolean = loading && wantsToPlay && stalledAtMs < 0
+
+    /** [stalledAtMs]: when the sound stopped, -1 when it has not; [awayAtMs]: when the server last said it was away. */
+    fun hold(stalledAtMs: Long, awayAtMs: Long, nowMs: Long, live: Boolean, wantsToPlay: Boolean): Boolean =
+        wantsToPlay && !live && stalledAtMs >= 0 && nowMs - stalledAtMs >= HOLD_MS && awayAtMs >= stalledAtMs
+}
+
+/**
+ * Play or Pause from the car, a headset, the lock screen or a watch. Between two tries to get a lost station or song back the player is in error, which the app
+ * shows as "not playing" while it is still meant to play: a Pause pressed then was dropped, and the sound started by itself when the line was back (4j6, 25 Dec).
+ */
+object RemotePress {
+    enum class Do { TOGGLE, PAUSE, NOTHING }
+
+    /** [wantsToPlay]: what the app's own button shows; [playWhenReady]: whether the player would start as soon as it can. */
+    fun of(play: Boolean, wantsToPlay: Boolean, playWhenReady: Boolean): Do = when {
+        play != wantsToPlay -> Do.TOGGLE
+        !play && playWhenReady -> Do.PAUSE
+        else -> Do.NOTHING
+    }
+}
+
+/**
  * The songs fetched ahead into the disk cache, so a dead zone is covered by audio already on the phone. The player itself reads ahead through the same
  * cache as soon as the playing song is in (up to ten minutes), so the fetcher only starts when the player has stopped loading for now: it never takes
  * the line from the song that is playing. Any connection, mobile data too (two songs ahead, three on Wi-Fi), unless the person chose "Data saver".

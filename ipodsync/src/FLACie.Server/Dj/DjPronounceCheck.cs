@@ -68,7 +68,7 @@ public sealed class DjNameCheck
 public sealed class DjPronounceCheck
 {
     public const int MostPlayed = 50;
-    readonly IDjEar ear; readonly string file, tableFile; readonly ILogger log; readonly Func<DateTime> clock;
+    readonly IDjEar ear; readonly KeptFile<DjPronounceFile> kept; readonly string tableFile; readonly ILogger log; readonly Func<DateTime> clock;
     readonly SemaphoreSlim running = new(1, 1);
     readonly object gate = new();
     DjPronounceFile data = new();
@@ -80,8 +80,8 @@ public sealed class DjPronounceCheck
     public DjPronounceCheck(IDjEar ear, DataPaths paths, ILogger<DjPronounceCheck> log, Func<DateTime>? clock = null)
     {
         this.ear = ear; this.log = log; this.clock = clock ?? (() => DateTime.UtcNow);
-        file = FileIn(paths.Root); tableFile = Path.Combine(paths.Root, "dj-pronounce.tsv");
-        try { if (File.Exists(file)) data = JsonSerializer.Deserialize<DjPronounceFile>(File.ReadAllText(file)) ?? new(); } catch (Exception) { }
+        kept = new(FileIn(paths.Root), new JsonSerializerOptions { WriteIndented = true }); tableFile = Path.Combine(paths.Root, "dj-pronounce.tsv");
+        data = kept.Load() ?? new();
     }
 
     public static string FileIn(string root) => Path.Combine(root, "dj-pronounce.json");
@@ -193,10 +193,21 @@ public sealed class DjPronounceCheck
 
     void Record(string voice, DjNameCheck n) { lock (gate) Of(voice).Names[n.Written.ToLowerInvariant()] = n; }
 
+    // what was checked before joins what was checked while the file could not be read (4k3)
+    void Add(DjPronounceFile old)
+    {
+        lock (gate)
+        {
+            if (data.Artists.Count == 0) data.Artists = old.Artists;
+            foreach (var (voice, was) in old.Voices)
+                if (!data.Voices.TryGetValue(voice, out var now)) data.Voices[voice] = was;
+                else foreach (var (name, check) in was.Names) now.Names.TryAdd(name, check);
+        }
+    }
+
     void Save()
     {
-        string json; lock (gate) json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
-        try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); SafeFile.Write(file, json); } catch (Exception e) { log.LogWarning("Saving the DJ's pronunciation checks failed: {Kind}", e.GetType().Name); }
+        if (!kept.Save(() => data, gate, Add)) log.LogWarning("Saving the DJ's pronunciation checks failed");
     }
 
     /// <summary>The checked table for [voice] as <see cref="DjPronounce"/> takes it: the written name → the respelling kept, or null to say it as written.
@@ -208,8 +219,7 @@ public sealed class DjPronounceCheck
 
     public static Dictionary<string, string?> Heard(string path, string voice)
     {
-        try { if (File.Exists(path)) return Heard(JsonSerializer.Deserialize<DjPronounceFile>(File.ReadAllText(path)) ?? new(), voice); } catch (Exception) { }
-        return new(StringComparer.OrdinalIgnoreCase);
+        return SafeFile.Load<DjPronounceFile>(path).Value is { } f ? Heard(f, voice) : new(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The most played artists of everyone signed in here, in order (each person's own top list, merged in turn).</summary>

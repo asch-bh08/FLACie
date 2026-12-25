@@ -5,6 +5,10 @@
 //
 // Listening comes from listen/<account>.jsonl when an account has a log; otherwise from jellyfin/plays.tsv (user, time, Jellyfin item id: the
 // playback lines of Jellyfin's activity log, exported read-only). vibe.json is used when there is one; without it the engine goes on genre and artist.
+//
+// RECEVAL_MIXES=1: every For You mix of every account as it is today, with its songs, to be read by a person (4j9): how many artists, the most songs by one,
+// songs there twice in another version. The rules before 4j9: the same on a checkout from before it, built with -p:DefineConstants=OLD_MIXES.
+// What it prints is somebody's listening: it stays on the PC it was made on.
 using System.Globalization;
 using System.Text.Json;
 using FLACie.Core;
@@ -20,8 +24,8 @@ var libs = new Dictionary<string, Library>();
 var libDir = Path.Combine(dir, "library");
 if (!Directory.Exists(libDir)) Console.WriteLine("missing: library/ (no libraries, nothing to evaluate)");
 else
-    foreach (var f in Directory.EnumerateFiles(libDir, "*.v2.json"))
-        try { if (JsonSerializer.Deserialize<List<Track>>(File.ReadAllText(f)) is { } songs) libs[Path.GetFileName(f)[..^".v2.json".Length]] = new Library(songs); }
+    foreach (var f in Directory.EnumerateFiles(libDir, "*.v3.json"))
+        try { if (JsonSerializer.Deserialize<List<Track>>(File.ReadAllText(f)) is { } songs) libs[Path.GetFileName(f)[..^".v3.json".Length]] = new Library(songs); }
         catch (Exception e) when (e is JsonException or IOException or NotSupportedException) { Console.WriteLine($"skipped damaged library {Path.GetFileName(f)}: {e.Message}"); }
 var vibeFile = Path.Combine(dir, "vibe.json");
 var vibes = new Dictionary<string, Vibe>();
@@ -71,6 +75,7 @@ if (accounts.Count == 0 && File.Exists(tsv))
 foreach (var (name, lib, events) in accounts)
 {
     var ordered = events.OrderBy(e => e.At).ToList();
+    if (Environment.GetEnvironmentVariable("RECEVAL_MIXES") is not null) { Mixes(name, lib, ordered); continue; }
     // RECEVAL_FEATURES=<file prefix>: every play with how it ended and what was known of the song just before it, as a table (what tells a skip from a finish?)
     if (Environment.GetEnvironmentVariable("RECEVAL_FEATURES") is { Length: > 0 } prefix)
     {
@@ -150,3 +155,27 @@ foreach (var (name, lib, events) in accounts)
     Console.WriteLine($"{name}: {cases.Count} cases from {ordered.Count} events, old {old:0.000} ({Hits(old)}/{cases.Count}), new {neu:0.000} ({Hits(neu)}/{cases.Count}), ratio {(old > 0 ? (neu / old).ToString("0.00") : "n/a (old has no hits)")}");
 }
 return 0;
+
+void Mixes(string name, Library lib, List<ListenEvent> ordered)
+{
+    var counts = new Dictionary<string, int>(StringComparer.Ordinal); var recents = new List<string>();
+    foreach (var e in Enumerable.Reverse(ordered))
+    {
+        if (e.Kind != ListenKind.Play || ListenClass.IsSkip(e) || lib.Resolve(e.Path, e.Title, e.Artist) is not { } t) continue;
+        counts[t.Path] = counts.GetValueOrDefault(t.Path) + 1; if (counts[t.Path] == 1) recents.Add(t.Path);
+    }
+    var now = ordered.Count > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ordered[^1].At).UtcDateTime : DateTime.UtcNow;
+#if OLD_MIXES
+    var mixes = ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now));
+#else
+    var tp = new TasteProfile(lib, [], [], [], now, events: ordered);
+    var mixes = ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now), new(tp.ArtistsTogether, null, t => vibes.GetValueOrDefault(t.Path), NewShare.Of(ordered)));
+#endif
+    Console.WriteLine($"== {name}: {lib.Songs.Count} songs, {recents.Count} different ones played, {mixes.Count} mixes");
+    foreach (var m in mixes)
+    {
+        var by = m.Tracks.GroupBy(t => Matching.PrimaryArtist(t.Artist)).ToList();
+        Console.WriteLine($"-- {m.Title} ({m.Subtitle}): {m.Tracks.Count} songs, {by.Count} artists, at most {by.Select(g => g.Count()).DefaultIfEmpty(0).Max()} by one, {m.Tracks.Count - m.Tracks.DistinctBy(Matching.SongKey).Count()} again in another version, {m.Tracks.Count(t => counts.ContainsKey(t.Path))} played before");
+        foreach (var t in m.Tracks) Console.WriteLine($"   {t.Artist} - {t.Title} [{t.Genre}, {t.Year}]");
+    }
+}

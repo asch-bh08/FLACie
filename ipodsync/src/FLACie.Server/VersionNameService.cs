@@ -12,13 +12,14 @@ namespace FLACie.Server;
 public sealed class VersionNameService(SessionStore sessions, WebCatalog catalog, DataPaths paths, ILogger<VersionNameService> log) : BackgroundService
 {
     const int AlbumsPerPass = 60;
-    readonly string file = Path.Combine(paths.Root, "version-names.json");
+    readonly KeptFile<Dictionary<string, string>> kept = new(Path.Combine(paths.Root, "version-names.json"));
     Dictionary<string, string> names = [];
     readonly object gate = new();
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        try { if (File.Exists(file)) names = JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(file, stop)) ?? []; } catch (Exception e) when (e is IOException or JsonException) { }
+        await Task.Yield();
+        kept.Load(Add);
         VersionNames.Lookup = path => { lock (gate) return names.GetValueOrDefault(path); };
         try
         {
@@ -70,8 +71,6 @@ public sealed class VersionNameService(SessionStore sessions, WebCatalog catalog
         return found;
     }
 
-    void Save()
-    {
-        try { string json; lock (gate) json = JsonSerializer.Serialize(names); File.WriteAllText(file + ".tmp", json); File.Move(file + ".tmp", file, true); } catch (IOException) { }
-    }
+    void Add(Dictionary<string, string> d) { lock (gate) foreach (var (k, v) in d) names.TryAdd(k, v); }
+    void Save() => kept.Save(() => names, gate, Add);
 }

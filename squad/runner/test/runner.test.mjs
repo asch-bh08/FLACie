@@ -125,6 +125,14 @@ test('keepFree: the account stops as at a limit with that much of the 5 hours le
   a.kill = async () => { a.child = null; }; a.saveWork = async () => true; await a.hitLimit(); assert.equal(a.st.state, 'limit'); assert.equal(a.kept(), false);
   delete a.a.keepFree; a.child = {}; assert.equal(a.kept(), false);
 });
+test('keepFreeNight and keepWeek: a night block may be used up, the morning one and the last part of the week are kept', async () => {
+  const { cfg } = setup(); Object.assign(cfg.accounts[0], { keepFree: 20, keepFreeNight: { free: 5, until: '2026-12-25T06:00:00Z' }, keepWeek: { free: 10, until: '2026-12-27T06:00:00Z' } });
+  const a = new Runner(cfg).accounts.get(cfg.accounts[0].id); let now = Date.parse('2026-12-25T00:00:00Z'); a.now = () => now; a.child = {};
+  a.st.usage = { fiveHour: 90, weekly: 70, resetsAt: '2026-12-25T04:10:00Z' }; assert.equal(a.kept(), false); a.st.usage.fiveHour = 95; assert.equal(a.kept(), true);
+  a.st.usage = { fiveHour: 80, weekly: 70, resetsAt: '2026-12-25T09:10:00Z' }; assert.equal(a.kept(), true, 'the block the owner wakes up in'); a.st.usage.fiveHour = 10; assert.equal(a.kept(), false);
+  a.st.usage.weekly = 90; assert.equal(a.kept(), true); a.kill = async () => { a.child = null; }; a.saveWork = async () => true; await a.hitLimit(); now += 6 * 3600000; await a.tick(); assert.equal(a.st.state, 'limit', 'no new try every hour');
+  now = Date.parse('2026-12-27T06:01:00Z'); assert.equal(a.weekKept(), false);
+});
 test("the owner's screenshots are saved beside the account's own and the message says where", async () => {
   const { cfg, d } = setup(), r = new Runner({ ...cfg, hub: 'http://hub.test', token: 'x', host: 'pc1' }), a = r.accounts.get('a1'), id = '0b8f5a52-1111-4222-8333-123456789abc', gone = id.replace('0b8f', 'dead'), asked = [];
   r.call = async (m, u) => { asked.push(u); return u.includes(gone) ? { ok: false } : { ok: true, headers: new Map([['content-type', 'image/png']]), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };
@@ -160,4 +168,12 @@ test('a limit the owner resets early is noticed: the week is looked at again eve
   a.st.usage = { fiveHour: 50, weekly: 100, resetsAt: new Date(1e12 + 4 * 86400000).toISOString() }; await a.hitLimit(); assert.equal(Date.parse(a.st.usage.resetsAt), 1e12 + 3600000);
   const r = new Runner(cfg), b = r.accounts.get('a1'), said = []; b.checkLogin = async () => true; b.prompt = t => said.push(t); Object.assign(b.st, { state: 'limit', wanted: true, item: null, later: ['the new Home'] }); b.st.usage.resetsAt = new Date(Date.now() + 7200000).toISOString();
   await b.tick(); assert.equal(said.length, 0); assert.equal((await r.command({ type: 'reset', account: 'a1' })).ok, true); assert.match(said[0], /the new Home/); assert.notEqual(b.st.state, 'limit');
+});
+test('the night walks: once a night, between one and six, and not when the app is the one that walked last', async () => {
+  const { cfg, wt, g } = setup(); for (const d of ['android', 'ipodsync']) { fs.mkdirSync(path.join(wt, d)); fs.writeFileSync(path.join(wt, d, 'x'), '1'); }
+  const land = (m) => { g(wt, 'add', '.'); g(wt, 'commit', '-qm', m); g(wt, 'push', '-q', 'origin', 'HEAD:ui/living-sleeve'); return g(wt, 'rev-parse', 'HEAD'); }, at = () => g(wt, 'ls-remote', 'origin', 'refs/heads/night/walks').split(/\s/)[0], first = land('app');
+  await new Runner({ ...cfg, mainRepo: wt }).nightWalks(new Date(2026, 11, 25, 2)); assert.equal(at(), '', 'a PC without the list starts none');
+  const r = new Runner({ ...cfg, mainRepo: wt, can: ['board'] }); await r.nightWalks(new Date(2026, 11, 25, 0, 59)); await r.nightWalks(new Date(2026, 11, 25, 6)); assert.equal(at(), '');
+  await r.nightWalks(new Date(2026, 11, 25, 1)); assert.equal(at(), first); fs.writeFileSync(path.join(wt, 'android/x'), '2'); const second = land('phone'); await r.nightWalks(new Date(2026, 11, 25, 3)); assert.equal(at(), first, 'once a night');
+  await r.nightWalks(new Date(2026, 11, 26, 1)); assert.equal(at(), second); fs.writeFileSync(path.join(wt, 'docs/x'), '1'); land('words'); await r.nightWalks(new Date(2026, 11, 27, 1)); assert.equal(at(), second, 'the same app is not walked again');
 });

@@ -1,6 +1,7 @@
 // One edit to the open list, read as JSON on stdin:
 //   {op:"done",id,where,by}   (an account finished it: where = commit, live/beta)
 //   {op:"add",text}  {op:"edit",id,text}  {op:"drop",id}  {op:"reorder",id,before}   (before: an id in the same group; null = last in its group)
+//   {op:"recheck",items:[{id,fine:"<proof>"} or {id,reopen:"<what is left, the cause, what counts as proof>"}]}   (4k0: done lines looked at again)
 // add/drop go through log-ask.py / close-ask.py. edit/reorder are kept in docs/board-edits.json, which the board.py in this folder honours.
 // Prints one line of JSON: {ok, op, id, pushed} or {ok:false, error}. The text ends up in a PUBLIC repo.
 import fs from 'node:fs';
@@ -16,9 +17,10 @@ const at = (f) => path.join(REPO, f), read = (f) => fs.readFileSync(at(f), 'utf8
 const files = () => FILES.filter((f) => fs.existsSync(at(f)));
 const py = (script, args = [], env) => run(PY, [path.join(HANDOFF, script), ...args], { cwd: REPO, env });
 
+const order = (id) => Number(id[0]) * 260 + (id.charCodeAt(1) - 97) * 10 + Number(id[2]);
 /** 3x3 -> 3x4, 3x9 -> 3y0, 3z9 -> 4a0. */
 export function bump(id) {
-  const n = Number(id[0]) * 260 + (id.charCodeAt(1) - 97) * 10 + Number(id[2]) + 1;
+  const n = order(id) + 1;
   if (n >= 2600) throw new Refused('no free id left');
   return `${Math.floor(n / 260)}${String.fromCharCode(97 + Math.floor((n % 260) / 10))}${n % 10}`;
 }
@@ -108,8 +110,33 @@ function saveEdit(change) {
   fs.writeFileSync(f, JSON.stringify(e, null, 1) + '\n');
 }
 
+/** Done lines looked at again (4k0): fine = marked done with what proves it; reopen = back on the open list with the reason, its old line behind it. */
+export function recheck(open, done, items, when) {
+  const o = open.split(/\r?\n/), d = done.split(/\r?\n/), top = o.findIndex((l) => l.startsWith('## Queue')); if (top < 0) throw new Refused('no Queue heading in the open list');
+  for (const { id, fine, reopen } of items) {
+    const at = d.findIndex((l) => new RegExp(`^- \\[.\\] \\*\\*${id}\\b`).test(l)); if (at < 0) throw new Refused(`${id} is not on the done list`);
+    const [, head, rest] = /^- \[.\] \*\*([^*]+)\*\*\s*(.*)$/.exec(d[at]);
+    if (fine) d[at] = `- [x] **${head}** [checked ${when}, 4k0: ${fine}] ${rest}`;
+    else { d.splice(at, 1); o.splice(top + 1, 0, `- [ ] **${id}** (reopened, ${when}): So: ${reopen} [before: ${head === id ? '' : head + ' '}${rest}]`); }
+  }
+  return [o.join('\n'), d.join('\n')];
+}
+
 export async function boardOp(o) {
   const op = o?.op, state = { op };
+  if (op === 'recheck') {
+    if (!Array.isArray(o.items) || !o.items.length || o.items.length > 40) throw new Refused('items: 1 to 40 of them');
+    const items = o.items.map((x) => { if (!ID.test(x?.id || '') && x?.id !== '0y') throw new Refused(`bad id ${x?.id}`); if (!x.fine === !x.reopen) throw new Refused(`${x.id}: fine or reopen, with a reason`);
+      return x.fine ? { id: x.id, fine: clean(x.fine, 700).replace(/[[\]]/g, '') } : { id: x.id, reopen: clean(x.reopen, 1500).replace(/[[\]]/g, '') }; });
+    if (new Set(items.map((x) => x.id)).size !== items.length) throw new Refused('an ask is in there twice');
+    return withLock(path.join(path.resolve(REPO, git(['rev-parse', '--git-common-dir']).out.trim()), 'squad-board.lock'), async () => {
+      check(); state.id = items.map((x) => x.id).join(' ');
+      const [a, b] = recheck(read('docs/QUEUE-OPEN.md'), read('docs/QUEUE-DONE.md'), items, new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+      fs.writeFileSync(at('docs/QUEUE-OPEN.md'), a); fs.writeFileSync(at('docs/QUEUE-DONE.md'), b);
+      py('board.py'); const n = items.filter((x) => x.fine).length; commitBoard(`Queue: ${items.length} done asks looked at again (4k0), ${n} fine, ${items.length - n} reopened`);
+      return { ok: true, op, fine: n, reopened: items.length - n, pushed: await push(state) };
+    });
+  }
   if (!['add', 'edit', 'drop', 'reorder', 'done'].includes(op)) throw new Refused('op must be add, edit, drop, reorder or done');
   if (op !== 'add') { if (typeof o.id !== 'string' || !ID.test(o.id)) throw new Refused('bad id'); state.id = o.id; }
   if (op === 'add' || op === 'edit') state.text = clean(o.text);
@@ -123,8 +150,13 @@ export async function boardOp(o) {
     check();
     if (op !== 'add' && !isOpen(state.id)) throw new Refused(`${state.id} is not an open ask`);
     if (op === 'add') {
-      state.id = nextId(read('docs/QUEUE-OPEN.md'), read('docs/QUEUE-DONE.md'));
-      privateIndex((env) => py('log-ask.py', [state.id, state.text, state.text], env));
+      // counted over the newest list there is, not only this computer's; a number that is refused all the same is stepped over. log-ask.py refuses one that
+      // another computer took, without always bringing that list in, so the same number was tried five times (25 Dec)
+      for (let i = 0, not = null; ; i++) {
+        const far = git(['fetch', '-q', 'origin', BRANCH], { must: false }).ok ? FILES.slice(1, 3).map((f) => git(['show', `FETCH_HEAD:${f}`], { must: false }).out ?? '') : [];
+        const n = nextId(read('docs/QUEUE-OPEN.md'), read('docs/QUEUE-DONE.md'), ...far); state.id = not && order(n) <= order(not) ? bump(not) : n;
+        try { privateIndex((env) => py('log-ask.py', [state.id, state.text, state.text], env)); break; } catch (e) { if (i > 20 || !/is taken already/.test(e.message)) throw e; not = state.id; }
+      }
     } else if (op === 'done') {
       privateIndex((env) => py('close-ask.py', [state.id, `${by ? `by ${by}, ` : ''}${where}`], env));
     } else if (op === 'drop') {

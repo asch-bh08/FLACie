@@ -180,6 +180,8 @@
         if (Single) return Player.Play([Tracks[i]], 0, PlayContext, PlayContextId);
         // songs thumbed down here are not queued behind the one pressed
         var list = gone.Count == 0 ? Tracks : Tracks.Where(x => !gone.Contains(x.Path)).ToList();
-        return Player.Play(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), PlayContext, PlayContextId);
+        // one song of an album or single: its own other versions do not come after it (4j7); Play on the page plays them all
+        var (after, at) = AutoplaySpread.Pressed(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]));
+        return Player.Play(after, at, PlayContext, PlayContextId);
     }
 }

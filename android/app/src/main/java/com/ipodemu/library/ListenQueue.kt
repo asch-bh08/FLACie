@@ -74,7 +74,7 @@ class PlayLog<T : Any>(private val meter: PlayMeter, private val done: (T, Doubl
  * so what one person did is never sent under another's sign-in. They leave the file only once the server has taken them; the server ignores an
  * id it already has, so sending a batch twice after a lost reply does no harm.
  */
-class ListenQueue(dir: File, owner: String) {
+class ListenQueue(dir: File, owner: String, private val open: (File) -> String = { it.readText() }) {
     private val file = File(dir, "listen-queue-" + owner.filter { it.isLetterOrDigit() || it == '-' } + ".json")
     private val tmp = File(file.path + ".tmp")
     private val events = ArrayList<ListenEventJson>()
@@ -82,7 +82,7 @@ class ListenQueue(dir: File, owner: String) {
     init {
         // a crash between taking the old file away and putting the new one in place leaves only the temp file: it is the newest copy
         if (!file.exists() && tmp.exists()) tmp.renameTo(file)
-        try { if (file.exists()) JSONArray(file.readText()).let { a -> for (i in 0 until a.length()) events.add(ListenEventJson.from(a.getJSONObject(i))) } }
+        try { if (file.exists()) JSONArray(readAgain()).let { a -> for (i in 0 until a.length()) events.add(ListenEventJson.from(a.getJSONObject(i))) } }
         catch (e: Exception) {
             // kept aside (not overwritten by the next save), so the events can still be recovered by hand
             events.clear()
@@ -90,6 +90,9 @@ class ListenQueue(dir: File, owner: String) {
             try { File(file.path + ".bad").delete(); file.renameTo(File(file.path + ".bad")) } catch (_: Exception) { }
         }
     }
+
+    /** A disk that will not have it just now is asked again before the plays are set aside (4k3, 25 Dec). */
+    private fun readAgain(): String { for (go in 1..3) try { return open(file) } catch (_: java.io.IOException) { Thread.sleep(20L * go) }; return open(file) }
 
     fun add(e: ListenEventJson) = synchronized(events) { events.add(e); if (events.size > MAX) events.subList(0, events.size - MAX).clear(); save() }
     fun pending(): List<ListenEventJson> = synchronized(events) { events.toList() }

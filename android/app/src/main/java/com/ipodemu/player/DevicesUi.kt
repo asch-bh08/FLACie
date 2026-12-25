@@ -68,6 +68,7 @@ fun DevicesScreen() {
     BackHandler { ui.devicesOpen = false }
     var where by remember { mutableStateOf<List<WhereYouWere.Device>>(emptyList()) }
     var whereFailed by remember { mutableStateOf(false) }
+    var whereAnswered by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf<String?>(null) }
     var picked by remember { mutableStateOf<String?>(null) }
     var wholeDay by remember { mutableStateOf(false) }
@@ -80,7 +81,7 @@ fun DevicesScreen() {
     SeenEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
     SeenEffect(Unit) {
         while (true) {
-            if (web.available) try { where = withContext(Dispatchers.IO) { web.where() }; whereFailed = false } catch (_: Exception) { whereFailed = true }
+            if (web.available) try { where = withContext(Dispatchers.IO) { web.where() }; whereFailed = false; whereAnswered = true; filter = DevicesOrder.keptFilter(filter, where.map { it.deviceId }) } catch (_: Exception) { whereFailed = true }
             delay(10_000)
         }
     }
@@ -189,7 +190,7 @@ fun DevicesScreen() {
             SectionTitle("Where you were")
             when {
                 !web.available -> Small("Add your FLACie Web address in Settings to keep where each device was.", color = dim, maxLines = 3)
-                where.isEmpty() -> Small(if (whereFailed) "Can't reach FLACie Web just now." else "Nothing yet. As you play music on any device signed in to this account, FLACie keeps where you were for a day.", color = dim, maxLines = 4)
+                where.isEmpty() -> Small(DevicesOrder.emptyWord(whereAnswered, whereFailed), color = dim, maxLines = 4)
                 else -> {
                     Small("The last 24 hours. Pick one to carry on from there, here.", color = dim, maxLines = 2)
                     if (where.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -330,6 +331,14 @@ private fun TogetherBox(icon: Glyph, name: String, line: String, modifier: Modif
 /** Which device stands on top until one is picked, the first being this phone: this one when it has a song, else one that plays, else a paused one, else this one. */
 object DevicesOrder {
     const val FEW = 6
+    /** The filter after a new answer: all of them again when the picked device's last moment is over a day old, not an empty list (with one device left the chips are gone too). As the web. */
+    fun keptFilter(filter: String?, devices: List<String>) = filter?.takeIf { it in devices }
+    /** What "Where you were" says with nothing to list: before the first answer it must not claim there is nothing (a slow line). */
+    fun emptyWord(answered: Boolean, failed: Boolean) = when {
+        failed -> "Can't reach FLACie Web just now."
+        !answered -> "Looking…"
+        else -> "Nothing yet. As you play music on any device signed in to this account, FLACie keeps where you were for a day."
+    }
     fun onTop(states: List<DeviceState>): Int = if (states[0] != DeviceState.IDLE) 0
         else states.indexOf(DeviceState.PLAYING).takeIf { it >= 0 } ?: states.indexOf(DeviceState.PAUSED).coerceAtLeast(0)
 }

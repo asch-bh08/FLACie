@@ -2521,7 +2521,7 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
         // its own page, so it is plain you are editing (owner, 26 Nov)
         if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         // your own playlist: Make public and people (2d1); anything else: a link
-        add(PageAction("Share", Glyph.SHARE) { if (kind == DetailKind.USER && userId != null) app.ui.sharingPlaylist = userId else shareSongs(app, "playlist", title, tracks) })
+        add(PageAction("Share", Glyph.SHARE) { sharePlaylistOrLink(app, userId.takeIf { kind == DetailKind.USER }, title, tracks) })
         // an imported playlist: what came in and what is still to come, as the web's button
         importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
         // in More, as the web's card: Play next and Add to queue for the whole page
@@ -2900,9 +2900,14 @@ internal fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, list
     ))
 }
 
+/** Share on a playlist: your own opens Make public and the people; somebody else's is theirs to share, so a link to its songs, as on the web (it said "Shared" and nothing was sent; 25 Dec, 2d1). */
+private fun sharePlaylistOrLink(app: App, id: String?, title: String, tracks: List<Track>) {
+    if (id != null && app.userData.playlists.none { it.id == id && it.theirs }) app.ui.sharingPlaylist = id else shareSongs(app, "playlist", title, tracks)
+}
+
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
 private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = SheetSpec(title, "Playlist", listOfNotNull(
-    if (withShare) SheetItem("Share", Glyph.SHARE) { app.ui.sharingPlaylist = playlistId } else null,
+    if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null,
     SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
     SheetItem("Remove duplicates", Glyph.CHECK) {
         val ud = app.userData
@@ -3026,7 +3031,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             // (the new look: the web DJ pop-up's translucent squares; the old: the cover's tone)
             val toolBg = if (newLook) LocalScheme.current.onBg.copy(alpha = .12f) else Color(c.tone); val toolFg = if (newLook) LocalScheme.current.onBg else Color(c.toneFg)
             IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
-            if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { if (kind == "Playlist" && playlistId != null) app.ui.sharingPlaylist = playlistId else shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
+            if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { sharePlaylistOrLink(app, playlistId.takeIf { kind == "Playlist" }, title, tracks) }, Modifier.weight(1f))
             // its own page, so it is plain you are editing (owner, 26 Nov: "…")
             if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
             // Save offline and the DJ on the same row (owner, 2 Dec: the offline button sat alone on a row of its own)

@@ -188,6 +188,18 @@ public sealed partial class UserSession
         if (everyone || l.Count > 0) try { ListsShared?.Invoke(this, everyone ? null : l); } catch (Exception) { }
     }
 
+    /// <summary>True the first time this playlist is held against Jellyfin's; it is taken as carried then.</summary>
+    bool FirstSeen(Playlist p, int? songs)
+    {
+        lock (carried)
+        {
+            if (carried.ContainsKey(p.Id)) return false;
+            carried[p.Id] = Stamp(p); audience[p.Id] = (p.Public, [.. p.With]);
+        }
+        if (songs == p.Entries.Count) thin.TryRemove(p.Id, out _); else thin[p.Id] = Library;
+        return true;
+    }
+
     async Task WriteAsync(JellyfinClient jf, JellyfinAccount a, Playlist p, ServerPlaylist there, CancellationToken ct)
     {
         var ids = SongIds(p); var have = there.ItemIds.Select(Norm).ToList(); var want = ids?.Select(Norm).ToList();
@@ -203,7 +215,12 @@ public sealed partial class UserSession
             // (shared from Jellyfin's side until now: those people are told too)
             lock (carried) audience.TryAdd(p.Id, (there.Open, [.. there.Shares]));
         }
-        else lock (carried) if (!carried.ContainsKey(p.Id)) { carried[p.Id] = Stamp(p); audience[p.Id] = (p.Public, [.. p.With]); if (ids?.Count == p.Entries.Count) thin.TryRemove(p.Id, out _); else thin[p.Id] = Library; return; }   // the first look, and it was right: no news for anybody
+        else if (FirstSeen(p, ids?.Count))
+        {
+            // it was right already: no news for anybody, unless it was changed a moment ago. Then the phone did it and carried it itself; who saw it before is not known here, so everyone looks
+            if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - p.Modified < 120_000) TellPeople(true, []);
+            return;
+        }
         Carried(p, ids?.Count);
     }
 

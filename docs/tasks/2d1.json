@@ -3,7 +3,7 @@
   {
    "name": "Shared by name on the web reaches the other person without a phone",
    "web": "2d1-share-playlist (two people, no phone): on the guest's open page within seconds; PlaylistMirrorTests.Shared_on_the_web",
-   "phone": null
+   "phone": "none: this part is about the web without a phone; the phone's own sharing is share-android at GitHub (run 51721512594)"
   },
   {
    "name": "Taken back, it is gone for the other person",
@@ -52,12 +52,12 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "Spotify: a private playlist goes by a link, and you cannot see who has it. Here you press a name, they have it at once, and you take it back per person; the web now does that alone",
+   "phone": "Spotify: a private playlist goes by a link, and you cannot see who has it. Here you press a name, they have it at once, and you take it back per person; the web now does that alone"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "Going past the ask: while the server is away the sheet says nobody sees the change yet, it is sent by itself, and the words go (2d1 spec)",
    "phone": null
   },
   {

@@ -34,7 +34,8 @@ object PlaylistMerge {
                 // who may see it as Jellyfin has it: taken for public, a private one made in Jellyfin was opened to everyone by the next sync (25 Dec)
                 pub = sharing[jf]?.first ?: true, with = sharing[jf]?.second ?: emptyList(), theirs = jf in theirs, toMe = jf in theirs && jf in toMe))
             // the account profile is the master copy of a playlist it already holds (FLACie Web edits it without touching the Jellyfin playlist, which the next push brings up to date); the server only fills one that is empty here
-            else if (mine.paths.isEmpty()) { mine.name = name; mine.paths.addAll(paths) }
+            // (not one emptied or renamed here since: that is still to be sent)
+            else if (mine.paths.isEmpty() && mine.mtime <= syncedAt) { mine.name = name; mine.paths.addAll(paths) }
         }
     }
 
@@ -82,6 +83,18 @@ object PlaylistMerge {
         val shares = o.optJSONArray("Shares")
         return o.optBoolean("OpenAccess", false) to List(shares?.length() ?: 0) { shares!!.optJSONObject(it)?.optString("UserId").orEmpty() }.filter { it.isNotEmpty() }
     }
+
+    fun plainId(id: String) = id.replace("-", "").lowercase()
+
+    /** Who was allowed to change a playlist in Jellyfin itself (GET /Playlists/{id}): sharing it from here must not take that away. */
+    fun editorsOf(playlistCode: Int, playlistJson: String): Set<String> {
+        if (playlistCode !in 200..299) return emptySet()
+        val shares = try { org.json.JSONObject(playlistJson).optJSONArray("Shares") } catch (_: Exception) { null } ?: return emptySet()
+        return (0 until shares.length()).mapNotNull { shares.optJSONObject(it) }.filter { it.optBoolean("CanEdit", false) }.map { plainId(it.optString("UserId")) }.toSet()
+    }
+
+    /** Whether a playlist without a Jellyfin copy gets one now: with songs always; without, once somebody else is to see it and the songs are known ([known]). */
+    fun makesCopy(songs: Int, known: Boolean, pub: Boolean, people: Int) = songs > 0 || known && (pub || people > 0)
 
     /** The profile as it is sent, with the Jellyfin ids its playlists have just been given: without them FLACie Web did not know of the copies and could make them again (2d1, 25 Dec). */
     fun withNewIds(profile: org.json.JSONObject, jfIds: Map<String, String?>) {

@@ -300,10 +300,11 @@ class AccountSync(private val app: App) {
 
     private suspend fun push() {
         val profile = buildProfile()
-        var failure: Exception? = null
+        var failure: Exception? = null; var jfFailed = false
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
-        if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e }
-        notSent = failure != null || listsLeft
+        if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e; jfFailed = true }
+        // (only what Jellyfin did not get: a NAS that could not be written says nothing about who sees a playlist)
+        notSent = jfFailed || listsLeft
         failure?.let { throw it }
         // (the profile as it was sent: a song added while it was on its way is a change since)
         profile.optJSONArray("playlists")?.let { app.userData.held.set(remoteLists(it).map { l -> l.id to l.copy() }) }
@@ -535,23 +536,24 @@ class AccountSync(private val app: App) {
         kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing) }
     }
 
-    /** The people a playlist is shared with, as Jellyfin takes them: they can play it, not change it. */
-    private fun shares(pl: UserPlaylist) = JSONArray().also { a -> pl.with.forEach { a.put(JSONObject().put("UserId", it).put("CanEdit", false)) } }
+    /** The people a playlist is shared with, as Jellyfin takes them: they can play it. One who was allowed to change it in Jellyfin ([editors]) still is, as on the web. */
+    private fun shares(pl: UserPlaylist, editors: Set<String> = emptySet()) = JSONArray().also { a -> pl.with.forEach { a.put(JSONObject().put("UserId", it).put("CanEdit", PlaylistMerge.plainId(it) in editors)) } }
 
     private suspend fun mirrorPlaylists() {
         val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId
         // the stored ids point at playlists on the account's server; a different Jellyfin can't be mirrored to
         val ud = app.userData
+        var left = false
+        fun answered(c: Int) { if (c >= 500 || c == 429 || c <= 0) left = true }
         // each tombstone stays until Jellyfin says the playlist is gone (done or 404): one dropped after a failed delete let the next sync bring it back
         val tombs = synchronized(ud.deletedPlaylistJf) { ud.deletedPlaylistJf.toList() }
         if (tombs.isNotEmpty()) {
-            val left = PlaylistMerge.sendDeletes(tombs) { dead -> http("DELETE", "$base/Items/$dead", token, null).first }
-            synchronized(ud.deletedPlaylistJf) { ud.deletedPlaylistJf.removeAll(tombs.filter { it !in left }.toSet()) }
+            val stay = PlaylistMerge.sendDeletes(tombs) { dead -> try { http("DELETE", "$base/Items/$dead", token, null).first.also { answered(it) } } catch (e: IOException) { left = true; throw e } }
+            synchronized(ud.deletedPlaylistJf) { ud.deletedPlaylistJf.removeAll(tombs.filter { it !in stay }.toSet()) }
             ud.touchedExternally()
         }
         val snapshot = synchronized(ud) { ud.playlists.map { Triple(it, it.name, it.paths.toList()) } }
-        var mirrored = 0; var left = false; var old = false
-        fun answered(c: Int) { if (c >= 500 || c == 429 || c <= 0) left = true }
+        var mirrored = 0; var old = false
         for ((pl, name, paths) in snapshot) {
             // someone else's playlist: its songs, name and sharing are theirs to change (Jellyfin refuses most of it anyway)
             if (pl.theirs) continue
@@ -573,11 +575,17 @@ class AccountSync(private val app: App) {
                             if (ids.isNotEmpty()) answered(http("POST", "$base/Playlists/$jf/Items?ids=${ids.joinToString(",")}&userId=$uid", token, null).first)
                         }
                         // each playlist's own Make public and people (owner, 17 Dec, 1y5/2d1); Jellyfin refuses it for someone else's playlist, and older Jellyfin ignores it
-                        val (sc, _) = http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", pl.pub).put("Users", shares(pl)).toString())
+                        // (who may change it is asked for first; when that cannot be read now nothing of the sharing is written, or it would be taken from them)
+                        val (ec, et) = if (pl.with.isEmpty()) 404 to "" else http("GET", "$base/Playlists/$jf", token, null)
+                        answered(ec); if (ec >= 500 || ec == 429 || ec <= 0) continue
+                        val (sc, _) = http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", pl.pub).put("Users", shares(pl, PlaylistMerge.editorsOf(ec, et))).toString())
                         answered(sc); if (sc == 404 || sc == 405) old = true
                     }
                 }
-                if (jf == null && ids.isNotEmpty()) {
+                // (an empty one, or one with none of its songs on Jellyfin, is made too once somebody is to see it, as on the web; not before the songs are read)
+                val known = paths.isEmpty() || app.library.jellyfinTracks.isNotEmpty()
+                if (jf == null && ids.isEmpty() && (pl.pub || pl.with.isNotEmpty()) && !known) left = true
+                if (jf == null && PlaylistMerge.makesCopy(ids.size, known, pl.pub, pl.with.size)) {
                     val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio").put("IsPublic", pl.pub).put("Users", shares(pl))
                     val (c, t) = http("POST", "$base/Playlists", token, body.toString())
                     answered(c)

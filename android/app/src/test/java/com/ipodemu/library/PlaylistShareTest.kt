@@ -53,4 +53,23 @@ class PlaylistShareTest {
         val out = profile.getJSONArray("playlists")
         assertEquals("x", out.getJSONObject(0).getString("jf")); assertEquals("k", out.getJSONObject(1).getString("jf")); assertTrue(out.getJSONObject(2).isNull("jf"))
     }
+
+    @Test fun whoMayChangeItInJellyfinKeepsThat() {
+        val j = """{"Shares":[{"UserId":"AB-1","CanEdit":true},{"UserId":"cd2","CanEdit":false}]}"""
+        assertEquals(setOf("ab1"), PlaylistMerge.editorsOf(200, j))
+        assertEquals(emptySet<String>(), PlaylistMerge.editorsOf(404, ""))
+    }
+
+    @Test fun anEmptyPlaylistReachesJellyfinOnlyOnceItIsSharedAndTheSongsAreRead() {
+        assertEquals(true, PlaylistMerge.makesCopy(2, false, false, 0))
+        assertEquals(true, PlaylistMerge.makesCopy(0, true, false, 1)); assertEquals(true, PlaylistMerge.makesCopy(0, true, true, 0))
+        assertEquals(false, PlaylistMerge.makesCopy(0, true, false, 0)); assertEquals(false, PlaylistMerge.makesCopy(0, false, true, 1))
+    }
+
+    @Test fun aPlaylistEmptiedOrRenamedHereSinceTheLastSyncKeepsThat() {
+        val lists = arrayListOf(UserPlaylist("u1", "New name", arrayListOf(), 2000L, "j1"))
+        val server = listOf(Triple("j1", "Old name", listOf("p" to ("S" to "A"))))
+        PlaylistMerge.fromJellyfin(lists, server, 1000L, emptySet(), emptySet(), HashMap()); assertEquals("New name", lists[0].name); assertEquals(0, lists[0].paths.size)
+        PlaylistMerge.fromJellyfin(lists, server, 3000L, emptySet(), emptySet(), HashMap()); assertEquals("Old name", lists[0].name)
+    }
 }

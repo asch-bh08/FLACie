@@ -193,6 +193,22 @@ public class PlaylistMirrorTests
         dad.DeletePlaylist(p.Id); await dad.SaveAsync(dj); await dad.CarryListsAsync(dj); Assert.Empty(at.Lists);
     }
 
+    /// <summary>Shared on the phone, which carries it itself: the web finds it right at its first look, and the other person's open page still has to hear of it (25 Dec, 2d1).</summary>
+    [Fact]
+    public async Task Shared_on_the_phone_a_moment_ago_the_others_are_told_and_an_old_one_is_no_news()
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad"); var told = 0;
+        var p = dad.CreatePlaylist("By phone"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); dad.SharePlaylist(p.Id, "sam", true); await dad.SaveSharedAsync(dj, p.Id);
+        UserSession.ListsShared = (from, _) => { if (!ReferenceEquals(from, dad)) told++; };
+        try
+        {
+            await In(at, "dad"); Assert.Equal(1, told);   // (a new session: its first look is in In)
+            var old = JsonNode.Parse(at.Profiles["dad"])!; old["playlists"]![0]!["m"] = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeMilliseconds(); at.Profiles["dad"] = old.ToJsonString();
+            await In(at, "dad"); Assert.Equal(1, told);
+        }
+        finally { UserSession.ListsShared = null; }
+    }
+
     [Fact]
     public async Task Those_it_is_about_are_told_and_only_when_something_changed()
     {

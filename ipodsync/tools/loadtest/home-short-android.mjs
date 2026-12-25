@@ -1,6 +1,7 @@
 // Home as picked on 22 Dec (4b1), on a real phone screen: one tap on the big cover plays, two spin the half circle, nothing touches the cover, Shuffle and the
 // song list beside the name, two short songs, then the row of picks. Pictures in --shots, also at 360x800, 320 wide, big text and unfolded.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, drag, label, tapNode, shot, key, mediaSession } from './adbui.mjs';
@@ -56,15 +57,28 @@ let u = await look(), m = big(u); pic('home'); check('the big cover is there', !
 { const r = by(u, 'Random picks'), first = r && u.filter((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy).sort((a, b) => a.cx - b.cx)[0]; check('the row of picks starts at its first tile, whole', !!first && first.cx - first.w / 2 >= 8 && first.w > 200, `${first && Math.round(first.cx - first.w / 2)}, ${first?.w} px`); }
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
 // 4j5 (25 Dec): the greeting is said inside the search box for a few seconds as the app opens, then the week, then it is the search box again. Nothing on the page
-// stands lower for it: the big cover is where it was. Three tries: a slow emulator can read the screen only every few seconds.
-{ const HI = /^Good (morning|afternoon|evening)/, hint = (x) => /^Search( songs, albums, artists)?$/.test(x.text || ''); let hi, during, seen = [];
-  for (let k = 0; k < 3 && !hi; k++) { sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); const t0 = Date.now();
-    while (Date.now() - t0 < 16000 && !hi) { const v = dump() ?? []; hi = v.find((x) => HI.test(label(x))); if (hi) { during = v; pic('hello'); } } }
-  const box = during?.find((x) => /^What's this song/.test(label(x)));
-  check('the greeting is said when the app opens', !!hi, label(hi ?? {}));
-  check('...inside the search box, whole', !!hi && !!box && Math.abs(hi.cy - box.cy) < 12 && hi.x2 <= box.x1 + 8 && hi.x1 >= 0, hi && box ? `${hi.x1}-${hi.x2} at ${hi.cy}, the box's end at ${box.x1}, ${box.cy}` : '');
-  const m0 = during && big(during); check('...and nothing on the page moves for it', !!m0 && Math.abs(m0.cy - m.cy) < 4, `${m0?.cy} / ${m.cy}`);
-  await sleep(9000); u = await look(); m = big(u); pic('hello-after'); check('after it the search box is itself again', u.some(hint) && !u.some((x) => HI.test(label(x)))); if (!m) process.exit(1); }
+// stands lower for it. Read from pictures, not from the screen reader's list: that list waits until nothing moves any more, and the greeting had gone by then (three
+// tries, nothing seen, 25 Dec). A picture with the greeting has other words in the box and the same page under it.
+{ const HI = /^Good (morning|afternoon|evening)/, hint = (x) => /^Search( songs, albums, artists)?$/.test(x.text || ''), PY = `
+import sys, json
+from PIL import Image, ImageChops
+after = Image.open(sys.argv[1]).convert('L'); x1, x2, y1, y2, p1, p2 = map(int, sys.argv[2:8]); out = []
+part = lambda im, b: sum(im.crop(b).point(lambda v: 255 if v > 40 else 0).histogram()[255:]) / ((b[2] - b[0]) * (b[3] - b[1]))
+for n in sys.argv[8:]:
+    im = Image.open(n).convert('L')
+    if im.size != after.size: continue
+    d = ImageChops.difference(im, after); ink = im.crop((x1, y1, x2, y2)).point(lambda v: 255 if v > 150 else 0).getbbox()
+    out.append({'n': n, 'box': round(part(d, (x1, y1, x2, y2)), 4), 'page': round(part(d, (0, p1, after.size[0], p2)), 4), 'end': ink[2] + x1 if ink else 0, 'high': ink[3] - ink[1] if ink else 0})
+print(json.dumps(out))`;
+  sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); const t0 = Date.now(), shots = [];
+  while (Date.now() - t0 < 20000) { const n = path.join(SHOTS, `hello-${String(Date.now() - t0).padStart(5, '0')}.png`); shot(n); shots.push(n); await sleep(250); }
+  await sleep(6000); u = await look(); m = big(u); pic('hello-after'); check('after it the search box is itself again', u.some(hint) && !u.some((x) => HI.test(label(x)))); if (!m) process.exit(1);
+  const h = u.find(hint), box = u.find((x) => /^What's this song/.test(label(x))), end = box?.x1 ?? 820;
+  const got = JSON.parse(execFileSync('python', ['-I', '-c', PY, path.join(SHOTS, 'hello-after.png'), h.x1, end, h.y1 - 14, h.y2 + 14, h.y2 + 60, Math.round(m.y2), ...shots].map(String), { encoding: 'utf8' }));
+  const said = got.filter((x) => x.box > .01 && x.page < .02 && x.high > 0), all = got.map((x) => `${path.basename(x.n, '.png').slice(6)} ${x.box}/${x.page}`).join(', ');
+  check('the greeting is said when the app opens, and nothing on the page moves for it', said.length > 0, all);
+  check('...inside the search box, whole', said.length > 0 && said.every((x) => x.end < end - 4), said.map((x) => x.end).join(', ') + ` of ${end}`);
+  for (const x of got) if (x !== said[0] && x !== said.at(-1)) fs.rmSync(x.n, { force: true }); }
 check('no DJ button floats over Home (4k8)', !u.some((x) => /^Ask the DJ how$/.test(label(x))));
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);

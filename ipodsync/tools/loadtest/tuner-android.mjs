@@ -1,5 +1,6 @@
 // The radio tuner on the phone (4i4, 24 Dec), end to end on the emulator beside a real FLACie Web and pretend DAB stations: the strip at the top of Home, the dial on
 // the Radio page (a swipe, a tap, Stop, the three kinds), ON AIR in the mini bar, the dial in Now Playing; with shots, and at 320 dp, with big text and unfolded.
+// Needs 'ffmpeg' (the workflow installs it when a walk names it so): Lab Sync UK sends real MP3, and without it the pretend server fell over (25 Dec).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';

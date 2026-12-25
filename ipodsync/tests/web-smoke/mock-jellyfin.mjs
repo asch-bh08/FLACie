@@ -311,7 +311,8 @@ http
     if (p === '/__tunes') { tunes = q.get('on') === '1'; return json(res, 200, { tunes, read: [...staticReads] }); }
     if (p === '/__radio/live/lab-gb-sync' || p === '/__radio/live/lab-gb-quiet') {
       const named = p.endsWith('sync'); radioPlays.push(p.slice(14));
-      const snd = syncSound(), per = 16000; let sec = 0;
+      let snd; try { snd = syncSound(); } catch (e) { console.error(`station ${p}: no ffmpeg here (${e.code})`); res.writeHead(503); return res.end(); }   // (thrown, it took the whole server down and every station with it, 25 Dec)
+      const per = 16000; let sec = 0;
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-metaint': String(per), 'icy-br': '128' });
       const meta = (t) => { const b = Buffer.from(`StreamTitle='${t}';`); const n = Math.ceil(b.length / 16); const m = Buffer.alloc(1 + n * 16); m[0] = n; b.copy(m, 1); return m; };
       const one = () => { const c = Buffer.alloc(per); snd.copy(c, 0, Math.min(sec * per, snd.length), Math.min((sec + 1) * per, snd.length)); sec++; res.write(c); res.write(meta(named && sec <= 140 ? 'Hires Lab - Lab 1' : '')); };

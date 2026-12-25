@@ -37,17 +37,17 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "3v2-station-search.spec 'a mix fits every size': 320x568, 390, 820, 1280, 1920, nothing past a side, nothing cut; passed 25 Dec",
    "phone": null
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "3v2 spec: a mix that cannot be made says so with a way back; search with nothing found says so while albums load; long names",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "same spec: five sizes, also with a name of 103 letters without a space (it ran off the screen: fixed)",
    "phone": null
   },
   {

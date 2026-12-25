@@ -71,7 +71,7 @@ test('Home shows Autoplay\'s next songs when nothing is queued', async ({ page }
   await expect(page.locator('.htri-queue li.track').first()).toBeVisible();
 });
 
-// 1f5 (reopened, 24 Dec): the rule was tested, not its use. The same check on the phone: lists-more-android.mjs
+// 1f5 (reopened, 24 Dec): the rule was tested, not its use. The same check on the phone: show-more-android.mjs
 test('Search\'s songs and Radio\'s stations open by a press', async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);

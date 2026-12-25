@@ -44,7 +44,12 @@ async function paste(text) {
   for (let i = 0; i < 3; i++) {
     tapNav('Search'); await sleep(1500); const u = await dumpSure(), clear = u.find((x) => label(x) === 'Clear search'); if (clear) { tapNode(clear); await sleep(800); }
     const v = await dumpSure(), box = v.find((x) => /EditText/.test(x.cls) && x.cy < 1100) ?? v.find((x) => /^Songs, albums/.test(label(x))); if (!box) continue;
-    tapAt(box.cx, box.cy); await sleep(800); typeText(text); await sleep(600); key('KEYCODE_BACK'); return true;
+    // a paste comes in one go; typed letter by letter the first part was a link already, FLACie put the song's name in the box, and the rest of the address was typed
+    // after it ("Nova Lanesi=abc", 25 Dec). So all but its first letter is typed, read back, and that letter makes it a link at once
+    tapAt(box.cx, box.cy); await sleep(800); const rest = text.slice(1), there = () => (dump() ?? []).some((x) => /EditText/.test(x.cls) && x.text === rest);
+    sh(`input text '${rest.replace(/ /g, '%s')}'`); let all = false; for (let k = 0; k < 12 && !(all = there()); k++) await sleep(500);
+    if (!all) { key('KEYCODE_BACK'); continue; }
+    key('KEYCODE_MOVE_HOME'); await sleep(300); sh(`input text '${text[0]}'`); await sleep(900); key('KEYCODE_BACK'); return true;
   }
   return false;
 }

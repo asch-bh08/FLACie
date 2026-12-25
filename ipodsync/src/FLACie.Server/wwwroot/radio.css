@@ -186,7 +186,8 @@
   .onair { min-height: 50px; margin-bottom: 8px; padding-block: 3px; } .tuner-face.onair-face { --s: 40px; } .onair .tuner-btn { height: 42px; }
   .home-hero:has(> .onair):has(> .home-tri) { padding-top: calc(var(--top, 64px) + 10px); }
 }
-@media (min-width: 1280px) and (max-height: 800px) { .home-hero:has(> .onair) > .home-tri { --h: calc(clamp(366px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px)); } }
+@media (min-width: 1280px) and (max-height: 800px) { .home-hero:has(> .onair):has(> .home-tri) { margin-bottom: -14px; }   /* (the next row of Home stays in sight, 4a1) */
+  .home-hero:has(> .onair) > .home-tri { --h: calc(clamp(366px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px)); } }
 /* a short phone (320 x 568): over the half circle it pushed the song list and Shuffle beside the name under the player; as the phone app (25 Dec) */
 @media (max-width: 760px) and (max-height: 620px) {
   .home-hero:has(> .onair) > .home-tri { display: contents; } .home-hero > .home-tri > * { width: 100%; min-width: 0; } .home-hero > .home-tri > .htri-col { order: 2; margin-top: 16px; }

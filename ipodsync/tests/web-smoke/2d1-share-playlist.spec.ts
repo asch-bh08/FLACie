@@ -104,6 +104,6 @@ test('shared on the web alone: the other person has it at once, and taken back i
   expect(at.writes.filter(([who, , what]) => at.lists.some((x) => x.Name === what && x.owner !== who))).toEqual([]);
   // deleted: its Jellyfin copy goes too
   await s.locator('.shr-back').click({ position: { x: 5, y: 5 } }); await s.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
-  await s.getByRole('menuitem', { name: 'Delete playlist' }).click(); const sure = s.getByRole('button', { name: /^(Delete|Yes, delete|Delete it)/ }); if (await sure.first().isVisible({ timeout: 1500 }).catch(() => false)) await sure.first().click();
+  const del = s.getByRole('menuitem', { name: 'Delete playlist' }); await del.click(); await expect(s.locator('.pb-ask')).toBeVisible(); await del.click();   // (it asks first, with the same word)
   await expect.poll(async () => (await lists()).lists.some((x) => x.Name === name), { timeout: 15_000 }).toBe(false);
 });

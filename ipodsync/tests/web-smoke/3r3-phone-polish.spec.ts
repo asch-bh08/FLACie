@@ -40,8 +40,8 @@ test('Find a setting leaves the setting itself, and everything comes back', asyn
   await signIn(page);
   await page.goto('/settings');
   const rows = page.locator('section.set .switch-row:visible'), all = await rows.count();
-  await page.locator('#set-find').fill('dj button');
-  await expect(rows.filter({ hasText: 'DJ button' })).toHaveCount(1);
+  await page.locator('#set-find').fill('ask the dj');
+  await expect(rows.filter({ hasText: 'Ask the DJ how' })).toHaveCount(1);
   expect(await rows.count()).toBeLessThanOrEqual(3);   // (another one may name both words; it was sixteen)
   await page.locator('#set-find').fill('playback');
   await expect(page.locator('#playback .switch-row:visible').first()).toContainText('Autoplay');

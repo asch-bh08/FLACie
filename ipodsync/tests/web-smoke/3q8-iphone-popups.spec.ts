@@ -45,7 +45,7 @@ test('menus and pop-ups', async ({ page }) => {
   await page.locator('.top-burger').click(); await look('menu');
   await page.goto('/songs'); await page.locator('.top-account button').first().click(); await look('account');
   await page.goto('/songs'); await page.locator('.track button[aria-label^="More for"]').first().click(); await look('song menu');
-  await page.goto('/songs'); await page.locator('.djh-btn').click(); await look('DJ helper');
+  await page.goto('/songs'); await expect(page.locator('html')).toHaveAttribute('data-live', ''); await page.evaluate(() => (window as any).flacie.djHold.ask()); await expect(page.locator('.djh-card')).toBeVisible(); await look('DJ helper');
   await page.goto('/songs'); await page.locator('.track button.track-main').first().click(); await page.locator('.player .bar-song').click();
   await expect(page.locator('.ls')).toBeVisible(); await page.waitForTimeout(700);
   await page.locator('.ls-dock .ls-volpill-more').click(); await expect(page.locator('.ls-volpill-pop')).toBeVisible(); await look('Sound');

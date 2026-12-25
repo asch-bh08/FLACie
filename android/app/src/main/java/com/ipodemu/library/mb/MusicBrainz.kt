@@ -196,7 +196,7 @@ class MbOverlay(private val file: File) {
     private val kept = com.ipodemu.library.KeptText(file, { JSONObject(it); true }).also { k -> k.late = { text -> val old = read(text); for ((key, c) in old) load().putIfAbsent(key, c); k.adopted(); save() } }
     private fun load(): LinkedHashMap<String, MbChoice> {
         map?.let { return it }
-        return read(try { kept.read() } catch (_: Exception) { null }).also { map = it }
+        return read(try { kept.read() } catch (_: Exception) { null }).also { m -> kept.older()?.let { for ((key, c) in read(it)) m.putIfAbsent(key, c) }; map = m }
     }
     private fun read(text: String?): LinkedHashMap<String, MbChoice> {
         val m = LinkedHashMap<String, MbChoice>()

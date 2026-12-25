@@ -59,7 +59,9 @@ class KeptTextTest {
 
     @Test fun neverReadableAgainItIsMovedAsideSoThatSavingGoesOn() {
         kept().write(one); broken = setOf(file, copy); val k = kept(); k.read(); clock = 2 * MINUTE
-        assertTrue(k.write(two)); broken = emptySet(); assertEquals(two, kept().read()); assertTrue(File(dir, "a.json.damaged").exists())
+        assertTrue(k.write(two)); broken = emptySet(); assertEquals(two, kept().read()); assertTrue(k.setAside)
+        val next = kept(); next.read(); assertEquals("readable at a later start: given once more to be joined", one, next.older())
+        assertTrue(next.write(two)); assertNull("and let go once it is saved", kept().older()); assertFalse(next.setAside)
     }
 
     @Test fun likesAndPlaylistsComeBackFromTheCopy() {
@@ -68,11 +70,40 @@ class KeptTextTest {
         val ud = UserData(dir); assertTrue("/m/a.flac" in ud.favorites); assertEquals("pop", ud.playlists.single().name)
     }
 
+    @Test fun theDeletedPlaylistsKeptForRecoveryComeBackFromTheCopy() {
+        val f = File(dir, "playlist-backups.json")
+        fun delete(name: String) { val ud = UserData(dir); val p = ud.createPlaylist(name); ud.deletePlaylist(p.id); until { f.exists() && name in f.readText() && File(dir, "playlist-backups.json.bak").let { it.exists() && name in it.readText() } } }
+        delete("first"); f.writeText(f.readText().take(20)); delete("second")
+        assertEquals(listOf("second", "first"), org.json.JSONArray(f.readText()).let { a -> List(a.length()) { a.getJSONObject(it).getString("n") } })
+    }
+
     @Test fun theOfflineListSaysWhenItCouldNotBeRead() {
         assertFalse(com.ipodemu.library.offline.OfflineManager.readIndex(dir).file!!.unreadable)
         File(dir, "offline.json").mkdir()   // a folder in its place: it can't be read, whoever runs the test
         assertTrue(com.ipodemu.library.offline.OfflineManager.readIndex(dir).file!!.unreadable)
     }
+
+    @Test fun signedOutNothingOfThatPersonComesBack() {
+        val saved = """{"fav":["/m/a.flac"],"lists":[]}"""; val f = File(dir, "userdata.json"); f.mkdir()   // it can't be read
+        val ud = UserData(dir); f.delete(); f.writeText(saved); File(dir, "userdata.json.bak").writeText(saved)
+        ud.clearPersonal(); assertFalse("gone at once, not with a later save", f.exists() && "a.flac" in f.readText())
+        ud.toggleFavorite("/m/b.flac"); until { f.exists() && "b.flac" in f.readText() }
+        assertEquals(setOf("/m/b.flac"), ud.favorites.toSet()); assertEquals(setOf("/m/b.flac"), UserData(dir).favorites.toSet())
+    }
+
+    @Test fun theNewerCopyOfAPlaylistStaysWhenTheFileComesBack() {
+        fun saved(songs: String, at: Int) = """{"lists":[{"id":"u1","n":"pop","p":[$songs],"m":$at,"jf":""}]}"""
+        File(dir, "userdata.json").writeText(saved("\"/m/a.flac\"", 5)); File(dir, "userdata.json.away").writeText(saved("\"/m/a.flac\",\"/m/b.flac\"", 9))
+        assertEquals(listOf("/m/a.flac", "/m/b.flac"), UserData(dir).playlists.single().paths)
+        File(dir, "userdata.json.away").writeText(saved("\"/m/c.flac\"", 2)); assertEquals(listOf("/m/a.flac"), UserData(dir).playlists.single().paths)
+    }
+
+    @Test fun noRoomForTheCopyLeavesNoOldOneBehind() {
+        val k = kept(); k.write(one); File(dir, "a.json.bak.tmp").mkdir()   // the copy can't be written
+        assertTrue(k.write(two)); assertFalse(copy.exists()); assertEquals(two, kept().read())
+    }
+
+    private fun until(done: () -> Boolean) { val end = System.currentTimeMillis() + 5_000; while (!done() && System.currentTimeMillis() < end) Thread.sleep(20) }
 
     private companion object { const val MINUTE = 60_000L }
 }

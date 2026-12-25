@@ -225,9 +225,10 @@ class UserData(dir: File) {
     }
 
     /** The last [PlaylistMerge.BACKUPS] deleted playlists (name and songs), so one can be recovered by hand (no screen for it yet). */
-    private val backupFile = File(dir, "playlist-backups.json")
+    private val backups = KeptText(File(dir, "playlist-backups.json"), { org.json.JSONArray(it); true })   // (it was written in place: the app stopped half way lost all of them, 4k3)
     private fun backUp(p: UserPlaylist) {
-        try { backupFile.writeText(PlaylistMerge.withBackup(if (backupFile.exists()) backupFile.readText() else null, p.id, p.name, p.jfId, p.paths.toList(), System.currentTimeMillis())) } catch (_: Exception) { }
+        val songs = p.paths.toList(); val at = System.currentTimeMillis()
+        ioThread.execute { try { backups.write(PlaylistMerge.withBackup(backups.read(), p.id, p.name, p.jfId, songs, at)) } catch (_: Exception) { } }
     }
 
     fun deletePlaylist(id: String) {
@@ -321,6 +322,9 @@ class UserData(dir: File) {
      * next person's sign-in merged it into their own account.
      */
     fun clearPersonal() {
+        // the files go now, not with the save that follows: that one can fail or never come, and a file that could not be read would have been joined to the
+        // emptied lists (4k3). What was on its way in or out belongs to the person before ([person]).
+        person++; kept.discard()
         favorites.clear(); favAt.clear(); favGone.clear(); playlists.clear(); recents.clear(); recentAt.clear(); downloads.clear(); plays.clear(); synchronized(playLog) { playLog.clear() }; meta.clear()
         deletedPlaylists.clear(); deletedPlaylistJf.clear(); ratings.load(null); held.clear()
         favStates.values.forEach { it.value = false }
@@ -346,8 +350,9 @@ class UserData(dir: File) {
         try {
             // could not be read at the start and now it can (4k3): taken in on the main thread, where everything here is changed, then saved together with
             // what was changed meanwhile
-            kept.late = { text -> val join = { take(text, late = true); kept.adopted(); refreshFavStates(); changed() }; main?.post(join) ?: join() }
-            take(kept.read() ?: return, late = false)
+            kept.late = { text -> val whose = person; val join = { if (whose == person) { take(text, late = true); kept.adopted(); refreshFavStates(); changed() } }; main?.post(join) ?: join() }
+            kept.read()?.let { take(it, late = false) }
+            kept.older()?.let { take(it, late = true) }   // (moved aside in an earlier run because it could not be read)
         } catch (_: Exception) {}
     }
 
@@ -371,7 +376,12 @@ class UserData(dir: File) {
             o.optJSONArray("lists")?.let { a ->
                 for (i in 0 until a.length()) {
                     val p = a.getJSONObject(i)
-                    if (p.getString("id") in listsNow) continue
+                    if (p.getString("id") in listsNow) {
+                        // the same playlist came in from the account meanwhile: the newer of the two stays, or songs added without a signal were lost
+                        val here = playlists.firstOrNull { it.id == p.getString("id") }
+                        if (here == null || here.mtime >= p.optLong("m", 0L)) continue
+                        playlists.remove(here)
+                    }
                     val paths = ArrayList<String>()
                     p.getJSONArray("p").let { pa -> for (j in 0 until pa.length()) paths.add(pa.getString(j)) }
                     playlists.add(UserPlaylist(p.getString("id"), p.getString("n"), paths, p.optLong("m", 0L), p.optString("jf").ifBlank { null },
@@ -387,6 +397,8 @@ class UserData(dir: File) {
     // (null in a JVM unit test, where there is no main thread: the save then runs straight away)
     private val main by lazy { try { android.os.Handler(android.os.Looper.getMainLooper()) } catch (_: RuntimeException) { null } }
     private var savePending = false
+    /** Counts the people signed in here one after another: what was started for one is dropped for the next. */
+    @Volatile private var person = 0
     private fun save() {
         if (savePending) return
         savePending = true
@@ -409,7 +421,8 @@ class UserData(dir: File) {
                     o.put("deljf", JSONArray(deletedPlaylistJf.toList()))
                 }
             } catch (_: Exception) { return@Runnable }
-            ioThread.execute { try { kept.write(o.toString()) } catch (_: Exception) {} }
+            val whose = person
+            ioThread.execute { try { if (whose == person) kept.write(o.toString()) } catch (_: Exception) {} }
         }
         main?.postDelayed(write, 800) ?: write.run()
     }

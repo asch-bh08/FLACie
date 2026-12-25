@@ -59,8 +59,17 @@ internal object SavedStations {
         return own
     }
 
+    /** Written whole, with a good copy beside it (4k3): the app stopped half way through a write left no stations at all without a connection. */
+    private val files = HashMap<String, com.ipodemu.library.KeptText>()
+    /** The file's one keeper, which has always read it before it writes: one that never did wrote over a file it could not read. Not on the main thread. */
+    private fun copyOf(file: java.io.File) = files.getOrPut(file.path) { com.ipodemu.library.KeptText(file, { org.json.JSONArray(it); true }).also { it.read() } }
+    private fun stored(file: java.io.File): List<LiveRadio.Station> = synchronized(files) { try { copyOf(file).read()?.let(LiveRadio::parseStations) } catch (_: Exception) { null } ?: emptyList() }
+    private fun keep(file: java.io.File, stations: List<LiveRadio.Station>) { synchronized(files) { try { copyOf(file).write(LiveRadio.toJson(stations)) } catch (_: Exception) { } } }
+    /** The file whose stations are in [list]; until then a star is joined to what the file holds. */
+    @Volatile private var ready: String? = null
+
     /** Signed out: nothing of that account's list stays on screen. */
-    fun forget() { list = emptyList(); loaded = false }
+    fun forget() { list = emptyList(); loaded = false; ready = null }
 
     fun isSaved(id: String) = list.any { it.id == id }
 
@@ -88,19 +97,24 @@ internal object SavedStations {
 
     /** The phone's copy at once, then the server's (on a background thread). */
     suspend fun load(app: com.ipodemu.App) {
+        // signed out or changed over while this waits for the server: the answer is the person's before, not for this one's list or file
+        val who = of(app); val mine = file(app)
         if (!loaded) {
             loaded = true
-            val kept = withContext(Dispatchers.IO) { try { LiveRadio.parseStations(file(app).readText()) } catch (_: Exception) { emptyList() } }
-            if (list.isEmpty()) list = kept
+            val kept = withContext(Dispatchers.IO) { stored(mine) }
+            if (of(app) != who) return
+            list = merged(kept, list, waiting(app).all.mapValues { it.value == true })   // (a star pressed meanwhile stays)
+            ready = mine.path
             LiveRadio.remember(kept)
         }
         val web = FlacieWebClient(app.prefs)
         if (!web.available) return
         val told = try { withContext(Dispatchers.IO) { for ((id, on) in waiting(app).all) send(app, web, id, on == true); web.radioSaved() } } catch (_: Exception) { null } ?: return
+        if (of(app) != who) return
         val fromServer = merged(told, list, waiting(app).all.mapValues { it.value == true })
         LiveRadio.remember(fromServer)
         list = fromServer
-        withContext(Dispatchers.IO) { try { file(app).writeText(LiveRadio.toJson(fromServer)) } catch (_: Exception) { } }
+        withContext(Dispatchers.IO) { keep(mine, fromServer) }
     }
 
     /** Saves [st] or takes it off: shown at once, kept on the phone, sent to the server behind it. */
@@ -112,7 +126,7 @@ internal object SavedStations {
         val copy = list
         synchronized(this) { waiting(app).edit().putBoolean(st.id, on).apply() }
         Thread({
-            try { kept.writeText(LiveRadio.toJson(copy)) } catch (_: Exception) { }
+            keep(kept, if (ready == kept.path) copy else merged(stored(kept), copy, mapOf(st.id to on)))
             val web = FlacieWebClient(app.prefs)
             if (web.available) send(app, web, st.id, on)
         }, "radio-save").apply { isDaemon = true }.start()

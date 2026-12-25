@@ -18,7 +18,7 @@ class KeptText(private val file: File, private val whole: (String) -> Boolean, p
     @Volatile var unreadable = false; private set
 
     /** A damaged or unreadable list was put aside here once, now or in an earlier run: what the list that is kept now does not name may still be somebody's. */
-    val setAside: Boolean get() = aside.exists()
+    val setAside: Boolean get() = aside.exists() || away.any { it.exists() }
     /** Given what the file holds once it can be read after all: the owner takes it in, calls [adopted] and saves again. Nothing is written before that. Without it
      *  the next start of the app takes it in. */
     @Volatile var late: ((String) -> Unit)? = null
@@ -26,6 +26,9 @@ class KeptText(private val file: File, private val whole: (String) -> Boolean, p
     @Synchronized fun adopted() { unreadable = false; given = false }
 
     private val aside = File(file.path + ".damaged")
+    // moved out of the way because it stayed unreadable, not because it was damaged: it may be whole, and is asked for at every start until it was joined
+    private val away = listOf(File(file.path + ".away"), File(file.path + ".bak.away"))
+    private var olderGiven = false
     private var since = 0L
     private var asideFirst = false   // what was read is the copy; the file itself can't be read and may be newer
 
@@ -52,6 +55,16 @@ class KeptText(private val file: File, private val whole: (String) -> Boolean, p
         return null
     }
 
+    /** What was moved aside in an earlier run because it could not be read, now that it can: the owner joins it right after [read]. The next save that
+     *  succeeds holds it too, and only then it is let go. */
+    @Synchronized fun older(): String? = away.firstNotNullOfOrNull { look(it).first }?.also { olderGiven = true }
+
+    /** Signed out: the file, its copy and what was put aside go at once, so nothing of this person can come back for the next one. */
+    @Synchronized fun discard() {
+        for (f in listOf(file, copy, aside) + away) f.delete()
+        unreadable = false; given = false; asideFirst = false; olderGiven = false
+    }
+
     /** False when it was not written; the next save tries again. */
     @Synchronized fun write(text: String): Boolean {
         if (unreadable) {
@@ -60,14 +73,16 @@ class KeptText(private val file: File, private val whole: (String) -> Boolean, p
             val there = look(file).first ?: look(copy).first
             if (there != null) { late?.let { given = true; it(there) }; return false }
             if (now() - since < PATIENCE_MS) return false
-            try { for (f in listOf(file, copy)) if (f.exists()) Files.move(f.toPath(), File(f.path + ".damaged").toPath(), StandardCopyOption.REPLACE_EXISTING) } catch (_: Exception) { return false }
-            unreadable = false
+            try { for ((f, to) in listOf(file, copy).zip(away)) if (f.exists()) Files.move(f.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING) } catch (_: Exception) { return false }
+            unreadable = false; olderGiven = false
         }
         if (asideFirst) { try { if (file.exists()) Files.move(file.toPath(), aside.toPath(), StandardCopyOption.REPLACE_EXISTING) } catch (_: Exception) { }; asideFirst = false }
         return try {
             // the copy that was read is the only whole one: the file goes first, the copy after it, so one of the two always is
             swap(file, text)
-            try { swap(copy, text) } catch (_: Exception) { }
+            // (no room for the copy: an older one left there could bring back later what was deleted since)
+            try { swap(copy, text) } catch (_: Exception) { copy.delete() }
+            if (olderGiven) { olderGiven = false; away.forEach { it.delete() } }
             true
         } catch (_: Exception) { false }
     }

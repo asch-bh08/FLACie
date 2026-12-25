@@ -53,7 +53,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
     private val moved: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap<String, String>().also { m ->
         fun take(text: String) = text.lines().forEach { l -> l.split('\t').takeIf { it.size == 2 }?.let { m.putIfAbsent(it[0], it[1]) } }
         movedFile.late = { take(it); movedFile.adopted(); movedFile.write(movedText(m)) }
-        try { movedFile.read()?.let(::take) } catch (_: Exception) { }
+        try { movedFile.read()?.let(::take); movedFile.older()?.let(::take) } catch (_: Exception) { }
     }
     private fun follow(ts: List<Track>): List<Track> = if (moved.isEmpty()) ts else ts.map { t -> moved[OfflineMath.keyOf(t.path)]?.let { t.copy(path = it) } ?: t }
     private fun followKey(k: String): String = moved[k]?.let { OfflineMath.keyOf(it) } ?: k
@@ -271,12 +271,15 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
     }
 
     // the list could not be read at the start and now it can: its songs join those added meanwhile (called from write, so already under [lock])
-    init { keptIndex.late = { text -> synchronized(lock) { index.join(OfflineIndex.decode(text)); keptIndex.adopted(); keptIndex.write(index.encode()) }; changed() } }
+    init { keptIndex.late = { text -> val all = synchronized(lock) { index.join(OfflineIndex.decode(text)); index.encode() }; keptIndex.adopted(); keptIndex.write(all); changed() } }
 
-    // (always [lock] first, then the file's own: the way back in [KeptText.late] takes them in that order too)
-    private fun save() = synchronized(lock) {
-        try { keptIndex.write(index.encode()) } catch (_: Exception) {}
-        Unit
+    // Written beside the caller: a tap on Save offline waited for the disk twice (4k3). Several changes at once are one write, always of the newest list.
+    // The order is always the file's own lock first, then [lock], as the way back in [KeptText.late] takes them; so nothing holding [lock] calls [keptIndex].
+    private val writer by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "offline-list").apply { isDaemon = true } } }
+    private val writing = java.util.concurrent.atomic.AtomicBoolean()
+    private fun save() {
+        if (writing.getAndSet(true)) return
+        writer.execute { writing.set(false); try { keptIndex.write(synchronized(lock) { index.encode() }) } catch (_: Exception) {} }
     }
 
     private fun changed() { rev++; stateRev++ }
@@ -524,7 +527,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         private const val INDEX_FILE = "offline.json"
         fun keptIndex(files: File) = com.ipodemu.library.KeptText(File(files, INDEX_FILE), { org.json.JSONObject(it); true })
         /** The saved list in the app's folder [files]; an empty one when there is none or it can't be read ([OfflineIndex.file] knows which). Safe off the main thread. */
-        fun readIndex(files: File): OfflineIndex = keptIndex(files).let { k -> OfflineIndex.decode(try { k.read() } catch (_: Exception) { null }).also { it.file = k } }
+        fun readIndex(files: File): OfflineIndex = keptIndex(files).let { k -> OfflineIndex.decode(try { k.read() } catch (_: Exception) { null }).also { i -> k.older()?.let { i.join(OfflineIndex.decode(it)) }; i.file = k } }
     }
 }
 

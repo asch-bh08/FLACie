@@ -1444,7 +1444,7 @@ body.np-open .dj-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .ls .ls-seg button, .ls .ls-seg button::after { transition: opacity .15s; } }
 
 /* repeat one: the times round, as on the phone (12 Dec); in the flow on a wide screen, in the Up next band on a phone */
-.ls-onrepeat { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #F3ECE0) 7%, transparent); color: var(--ink, #F3ECE0); animation: ls-rep-in .5s cubic-bezier(.2,.9,.25,1) both; }
+.ls-onrepeat { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #F3ECE0) 7%, transparent); color: var(--ink, #F3ECE0); animation: ls-rep-in .5s cubic-bezier(.2,.9,.25,1) both; }
 .ls-onrepeat > span:first-of-type { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ls-onrepeat small { font: 500 11px var(--k-type-mono-family, 'JetBrains Mono'), monospace; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
 .ls-onrepeat b { font-size: var(--k-type-body); font-weight: 600; }
@@ -1628,7 +1628,7 @@ body.np-open .dj-bar { display: none; }
 .viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
 .viz-name { flex: none; padding: 4px 12px 9px; font-size: var(--k-type-body); font-weight: 600; line-height: 1.25; }
 /* the breathing cover's switch, the last thing under them (4d6, 4j0) */
-.viz-wall .viz-cover { flex: none; box-sizing: border-box; width: 100%; max-width: 380px; min-height: 60px; margin: 10px 0 0; padding: 8px 14px; gap: 12px; border-radius: 18px; background: rgba(0,0,0,.26); color: #fff; }
+.viz-wall .viz-cover { flex: none; box-sizing: border-box; width: 100%; min-height: 60px; margin: 10px 0 26px; padding: 8px 14px; gap: 12px; border-radius: 18px; background: rgba(0,0,0,.26); color: #fff; }
 .viz-cover .viz-cover-words { flex: 1 1 0; min-width: 0; }
 .viz-cover-words b { font-size: var(--k-type-body); font-weight: 600; line-height: 1.3; }
 .viz-wall .viz-cover small { font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.72); }

@@ -197,8 +197,7 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 155. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 156. Your words out of the public history (done here, GitHub still has to clear old copies)  [3y6, 22 Dec ~09:22]
 
-## 13. Waits for you, or guides the work (3)
+## 13. Waits for you, or guides the work (2)
 
 157. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
 158. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
-159. Order: finish now, then the sweep, then the look  [3s3, 21 Dec ~21:00]

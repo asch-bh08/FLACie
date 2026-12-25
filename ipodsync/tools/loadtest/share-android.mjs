@@ -15,6 +15,8 @@ const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Numbe
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/share'); fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie';
+// (the test server closes a line that was quiet for 5 s, just as the walk asks over it again: asked once more. Every question here may be put twice)
+const ask1 = globalThis.fetch; globalThis.fetch = (u, o) => ask1(u, o).catch(() => ask1(u, o));
 const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
 const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
 const kids = [];

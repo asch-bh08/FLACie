@@ -42,12 +42,27 @@ class SeenEffectTest {
         rule.runOnUiThread { owner.reg.currentState = Lifecycle.State.RESUMED }
         rule.waitForIdle(); assertEquals(2, starts); assertTrue(running)
     }
+
+    /** 4i2, 25 Dec: Home's clocks, the count on Settings and the recogniser's time went on with the phone locked. */
+    @Test fun aClockIsAskedOnlyWhileSeen() {
+        val owner = Owner(); var asked = 0
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { owner.reg.currentState = Lifecycle.State.RESUMED }
+        rule.setContent { CompositionLocalProvider(LocalLifecycleOwner provides owner) { seenEvery(1000L) { ++asked } } }
+        rule.mainClock.advanceTimeBy(5_500); assertTrue("asked while seen: $asked", asked >= 5)
+        rule.runOnUiThread { owner.reg.currentState = Lifecycle.State.CREATED }
+        rule.mainClock.advanceTimeBy(100); val then = asked
+        rule.mainClock.advanceTimeBy(20_000); assertEquals("asked with the screen off", then, asked)
+        rule.runOnUiThread { owner.reg.currentState = Lifecycle.State.RESUMED }
+        rule.mainClock.advanceTimeBy(100); assertEquals("at once when it is back", then + 1, asked)
+    }
 }
 
 /** No screen brings back a timer that runs in the pocket: a LaunchedEffect with a delay() loop is either a [SeenEffect] or on this list with its reason. */
 class ScreenTimerLintTest {
     private val may = mapOf(
         "DjMicUi.kt" to "listening to the DJ's answer goes on until its own limit",
+        "PlayerUi.kt" to "Home's words while the first songs load: it ends by itself as soon as there are any",
         "LivingSleeve.kt" to "the next songs' waves are read ahead while the music plays",
     )
 
@@ -55,7 +70,7 @@ class ScreenTimerLintTest {
         val bad = ArrayList<String>()
         for (f in File("src/main/java/com/ipodemu/player").listFiles()!!.filter { it.extension == "kt" && it.name != "SeenEffect.kt" }) {
             val s = f.readText()
-            for (m in Regex("""LaunchedEffect\([^\n]*?\) \{""").findAll(s)) {
+            for (m in Regex("""(LaunchedEffect|produceState)(<[^\n]*?>)?\([^\n]*?\) \{""").findAll(s)) {
                 var depth = 1; var i = m.range.last + 1
                 while (i < s.length && depth > 0) { if (s[i] == '{') depth++ else if (s[i] == '}') depth--; i++ }
                 val body = s.substring(m.range.last + 1, i)

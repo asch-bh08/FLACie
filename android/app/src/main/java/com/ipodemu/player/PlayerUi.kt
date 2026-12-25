@@ -1153,7 +1153,12 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     val sc = LocalScheme.current
     val lib = app.library
     val libRev = LocalLibRev.current
-    val hour = androidx.compose.runtime.produceState(System.currentTimeMillis() / 3_600_000L) { while (true) { delay(60_000); value = System.currentTimeMillis() / 3_600_000L } }.value
+    // everything Home works out from the library moves with its songs and albums, not with every tick of a download (as Search, 6 Dec): the shelves, artists and
+    // covers were all made again at each one, and several times as the app opened (4i2, 25 Dec)
+    val homeData = rememberLibData(lib, libRev)
+    val online = rememberOnline()
+    val webThere = remember(libRev) { com.ipodemu.library.FlacieWebClient(app.prefs).available }
+    val hour = seenEvery(60_000L) { System.currentTimeMillis() / 3_600_000L }.value
     val recentsKey = app.userData.recents.firstOrNull()
     // the shelves are worked out in the background (they shuffle and sort the whole library several times: that on the main thread was the stutter
     // when scrolling Home and when coming back to it after playing something) and kept, so the last ones show at once
@@ -1166,7 +1171,9 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
         HomeCache.last = d; if (home == null) home = d
         try { app.art.keepReady(com.ipodemu.library.HomeSnapshot.coverKeys(com.ipodemu.library.HomeSnapshot.Data(d.shelves, d.moods))) } catch (_: Exception) {}
     }
-    LaunchedEffect(libRev, hour, recentsKey) {
+    // (loaded, online and the server's address are keys of their own: a first try that could not be made yet is made then)
+    val libLoaded = lib.loaded
+    LaunchedEffect(homeData, libLoaded, online, webThere, hour, recentsKey) {
         // ...and works them out again only once the whole library has loaded, not after every step of loading it (each pass shuffles and sorts all of it)
         if (home != null && !lib.loaded) return@LaunchedEffect
         // a burst of library changes (each merge notifies) restarts this effect: only the last one builds
@@ -1213,8 +1220,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     var mood by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     app.userData.rev
     app.ui.rev
-    val clock by androidx.compose.runtime.produceState("") { while (true) { value = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date()); delay(15000) } }
-    val online = rememberOnline()
+    val clock by seenEvery(15_000L) { java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date()) }
     // checked while Home is open: every minute, every 15 s while it is down
     var webDown by remember { mutableStateOf(false) }
     val homeCtx = androidx.compose.ui.platform.LocalContext.current
@@ -1241,21 +1247,20 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     // the chips and the first shelves come in with a short rise as Home opens (as the web's page does), not again on scrolling
     val entrance = rememberEntrance()
     // Artists on repeat and the mood covers: worked out once per library or history change, not on every redraw of the list (it froze the app, 12 Nov)
-    val homeRev = LocalLibRev.current
     val historyRev = app.userData.rev
     // (off the main thread: the ranking reads the whole library, as the web's HomeBuilder.TopArtists does)
     // (these lists by their value, not "by": a row that asked the newest list for a tile of the one before stopped the app, 24 Dec; FitLintTest keeps it)
-    val reps = androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeRev, historyRev) {
+    val reps = androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeData, historyRev) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }
     }.value
     // a few covers from each mood's own songs, for its card
     // (off the main thread: a mood's songs come from the whole library, and doing that on the main thread froze Home once already)
     // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
     // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
-    val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
+    val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeData, historyRev, online, webThere) {
         value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app) } catch (_: Exception) { emptyList() } }
     }.value
-    val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
+    val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeData, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
     }
     Column(Modifier.fillMaxSize()) {
@@ -1307,16 +1312,16 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
             if (dialShown) item(key = "infinity", contentType = "infinity") {
                 KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
-                val songsOf = remember(libRev) { lib.songs() }
+                val songsOf = remember(homeData) { lib.songs() }
                 // worked out once per library, history or playlist change, not on every redraw (Home redraws as the song plays: resolving the
                 // playlists' covers each time froze a slow phone)
-                val picks = remember(qp, libRev, nowPath) { com.ipodemu.library.QuickPicks.forDial((qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }).map { t ->   // (the strong ones, however many: owner 7-8 Dec, no hard caps but not 22)
+                val picks = remember(qp, homeData, nowPath) { com.ipodemu.library.QuickPicks.forDial((qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }).map { t ->   // (the strong ones, however many: owner 7-8 Dec, no hard caps but not 22)
                     InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
                         rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
                         open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath, first = { t },
                         shuffle = { val all = qp!!.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
-                val pls = remember(lists.size, lists.firstOrNull()?.id, libRev, app.userData.rev) { lists.take(40).map { pl ->
+                val pls = remember(lists.size, lists.firstOrNull()?.id, homeData, app.userData.rev) { lists.take(40).map { pl ->
                     val ts = pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList()
                     InfinityItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
                         play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
@@ -1743,15 +1748,17 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                 var sort by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
                 var sourceFilter by androidx.compose.runtime.saveable.rememberSaveable(kind) { androidx.compose.runtime.mutableStateOf(OneLibrary.sourceOf(kind)) }
                 val libRev = LocalLibRev.current
-                val allSongs = remember(sort, libRev) { sortedSongs(lib, app.userData, sort) }
+                // (sorted again when the songs change, not at each tick of a download; Most played also when the library reports, as it did)
+                val allSongs = remember(sort, lib.songs(), if (sort == 3) libRev else 0) { sortedSongs(lib, app.userData, sort) }
                 // Offline only: just the songs kept on this phone (they play without a connection)
                 var offlineOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-                val offlineRev = app.offline.rev
+                val offlineRev = if (offlineOnly) app.offline.stateRev else 0
+                val finder = remember { SongsFinder() }
                 var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
                 val songs = remember(allSongs, sourceFilter, offlineOnly, offlineRev, query) {
                     val bySource = sourceFilter?.let { f -> allSongs.filter { it.source == f } } ?: allSongs
                     val kept = if (offlineOnly) bySource.filter { app.offline.isDownloaded(it.path) } else bySource
-                    SongsFilter.match(kept, query)
+                    finder.match(kept, query)
                 }
                 // no letter rows between the songs (owner, 13 Dec, 1b7: "…"); the A-Z sort stays
                 SongList(songs, nav, snap, showArt = true, sections = 0,
@@ -1797,6 +1804,38 @@ object SongsFilter {
         if (words.isEmpty()) return songs
         return songs.filter { t -> val hay = (t.title + " " + t.artist + " " + t.album).lowercase(); words.all { it in hay } }
     }
+}
+
+/**
+ * [SongsFilter] for one open page (4i2, 25 Dec): each song's text is made once and not again for every letter, and a longer search only looks through what the
+ * shorter one found. The answer is always the same as [SongsFilter]'s. With an empty box nothing is kept.
+ */
+class SongsFinder {
+    private var list: List<Track>? = null
+    private var hays = arrayOfNulls<String>(0)
+    private var words = emptyList<String>()
+    private var hits = IntArray(0)
+    /** Texts made, and songs looked through by the last search (for the test). */
+    var made = 0; private set
+    var looked = 0; private set
+
+    fun match(songs: List<Track>, query: String): List<Track> {
+        val now = query.trim().lowercase().split(blanks).filter { it.isNotEmpty() }
+        if (now.isEmpty()) { list = null; hays = arrayOfNulls(0); words = emptyList(); hits = IntArray(0); return songs }
+        val same = list === songs
+        if (!same) { list = songs; hays = arrayOfNulls(songs.size) }
+        // every word asked before is part of one asked now: only what matched then can match now
+        val from = if (same && words.isNotEmpty() && words.all { w -> now.any { w in it } }) hits else IntArray(songs.size) { it }
+        looked = from.size
+        hits = from.filter { i ->
+            val hay = hays[i] ?: songs[i].let { t -> (t.title + " " + t.artist + " " + t.album).lowercase() }.also { hays[i] = it; made++ }
+            now.all { it in hay }
+        }.toIntArray()
+        words = now
+        return hits.map { songs[it] }
+    }
+
+    private companion object { val blanks = Regex("\\s+") }
 }
 
 /** The web's filter card on Songs: a rounded card holding the search field, then SORT and Filters; Filters opens [filters] inside the card. */
@@ -3365,10 +3404,15 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // owned copies of web hits: a song you have plays instead of offering a download
         // a copy per library change, so rows recompose as download progress arrives
         val dl = remember(libRev) { HashMap(app.library.downloads) }
+        val names = remember(libData) { com.ipodemu.library.PlaylistHits.Names() }
         var owned by remember { mutableStateOf(SearchOwned()) }
         LaunchedEffect(libData) {
-            val songs = app.library.songs(); val albums = app.library.albums()
+            val songs = app.library.songs(); val albums = app.library.albums(); val artists = app.library.artists(); val paths = app.library.byPath()
+            val inLists = shownPlaylists(app).flatMap { it.paths }
             owned = withContext(Dispatchers.Default) {
+                // made ready here, not at the first letter: the artists' words and the texts of the playlists' songs
+                for (a in artists) a.nameWords
+                for (p in inLists) paths[p]?.let { names.hay(it.title); names.hay(it.artist) }
                 SearchOwned(songs.associateBy { it.matchKey }, albums.associateBy { ownedAlbumKey(it.tracks.firstOrNull()?.artist.orEmpty(), it.name) },
                     songs.groupBy { it.songKey }.filterValues { it.size > 1 }, com.ipodemu.library.ListFilters.of(songs))
             }
@@ -3414,7 +3458,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val restSongs = if (topSong != null) rankedSongs.drop(1) else rankedSongs
         val byPath = remember(libData) { app.library.byPath() }
         val ownLists = remember(q, libData, app.userData.rev) {
-            com.ipodemu.library.PlaylistHits.find(shownPlaylists(app), { it.name }, { pl -> pl.paths.mapNotNull { byPath[it] }.map { com.ipodemu.library.PlaylistHits.Song(it.title, it.artist) } }, q)
+            com.ipodemu.library.PlaylistHits.find(shownPlaylists(app), { it.name }, { pl -> pl.paths.mapNotNull { byPath[it] }.map { com.ipodemu.library.PlaylistHits.Song(it.title, it.artist) } }, q, names = names)
         }
         // the songs open a step at a time, as every list (owner, 14 Dec, 1f5: "…"); 0 = the first few
         var songsShown by remember(q) { mutableStateOf(0) }
@@ -3513,7 +3557,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val shownWeb = remember(w.songs, libRev) { w.songs.filter { app.library.findSong(it.title, it.artist) == null } }
         val (webRows, webCopies) = remember(shownWeb, asked) { com.ipodemu.library.SearchLayout.foldCopies(shownWeb, { it.title }, asked) }
         var copiesOpen by remember(q) { mutableStateOf(false) }
-        val libArtists = remember(q, libRev) { if (q.length < 2) emptyList() else SearchArtists.matching(app.library.artists(), q) }
+        val libArtists = remember(q, libData) { if (q.length < 2) emptyList() else SearchArtists.matching(app.library.artists(), q) }
         val hasWeb = w.songs.isNotEmpty() || w.albums.isNotEmpty() || webLoading
         val songN = if (only == "songs" || picks != null) libSongs.size else if (songsShown > 0) songsShown else minOf(4, libSongs.size)
         val shownSongs = libSongs.take(songN)
@@ -3835,7 +3879,7 @@ object SearchArtists {
     fun similar(artists: List<com.ipodemu.library.Group>, q: String, top: com.ipodemu.library.Group): List<com.ipodemu.library.Group> {
         val words = com.ipodemu.library.SearchRank.words(q)
         if (words.isEmpty()) return emptyList()
-        return artists.filter { it.name != top.name && com.ipodemu.library.SearchRank.words(it.name).joinToString("").let { n -> words.all { w -> n.contains(w) } } }
+        return artists.filter { it.name != top.name && it.nameWords.joinToString("").let { n -> words.all { w -> n.contains(w) } } }
             .sortedByDescending { it.tracks.size }.take(12)
     }
 
@@ -3843,7 +3887,7 @@ object SearchArtists {
     fun matching(artists: List<com.ipodemu.library.Group>, q: String): List<com.ipodemu.library.Group> {
         val words = com.ipodemu.library.SearchRank.words(q)
         if (words.isEmpty()) return emptyList()
-        return artists.filter { a -> com.ipodemu.library.SearchRank.words(a.name).let { n -> words.all { w -> n.any { it.startsWith(w) } } } }
+        return artists.filter { a -> a.nameWords.let { n -> words.all { w -> n.any { it.startsWith(w) } } } }
             .sortedByDescending { it.tracks.size }.take(12)
     }
 }
@@ -4388,10 +4432,16 @@ fun CountChevron(count: Int) {
 val SORTS = listOf("A-Z", "Artist", "Recent", "Most played")
 
 fun sortedSongs(lib: com.ipodemu.library.Library, ud: com.ipodemu.library.UserData, sort: Int): List<Track> = when (sort) {
-    1 -> lib.songs().sortedWith(compareBy({ sortKey(it.artist.ifEmpty { "~" }) }, { sortKey(it.album) }, { it.discNo }, { it.trackNo }))
+    1 -> songsByArtist(lib.songs())
     2 -> lib.songs().sortedByDescending { it.mtime }
     3 -> lib.songs().sortedByDescending { ud.plays[it.path] ?: 0 }.filter { (ud.plays[it.path] ?: 0) > 0 }.ifEmpty { lib.songs() }
     else -> lib.songs()
+}
+
+/** By artist, album, disc and track; each name's sort key is made once, not in every comparison (4i2: over a million times for 10,000 songs). */
+fun songsByArtist(songs: List<Track>): List<Track> {
+    val keys = com.ipodemu.library.SortKeys()
+    return songs.sortedWith(compareBy({ keys.of(it.artist.ifEmpty { "~" }) }, { keys.of(it.album) }, { it.discNo }, { it.trackNo }))
 }
 
 /** A title-bar action: a 48dp flat icon in the Modern theme, the glossy round button under the iPod theme. */

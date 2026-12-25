@@ -390,7 +390,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
         ?: com.ipodemu.library.HeardMatch.best(it, h.artist, app.library.tracks) }
     val view = remember(r) { Recognise.view(r) { track(it) != null } }
     // the time since the clip began, ticking, so "Carry on from" is where the song is in the room now
-    val now by produceState(SystemClock.elapsedRealtime()) { while (true) { delay(1000); value = SystemClock.elapsedRealtime() } }
+    val now by seenEvery(1000L) { SystemClock.elapsedRealtime() }
     fun carryOn(h: Recognise.Hit, t: Track) {
         val at = Recognise.carryOnMs(h.atSec, SystemClock.elapsedRealtime() - clipStart, t.durationMs)
         app.player.carriedOn = t.path to at

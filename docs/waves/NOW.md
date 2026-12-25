@@ -2,6 +2,5 @@
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
 OPEN since 25 Dec 06:57 (beta 149.113 and the website are out). Finished and tested work lands now.
-a2 | 2d1 | 2d1+1y5 sharing to Jellyfin from the web; 2e5+1g2 station page and song-on-air cover (web); 1o0+1f5 TrackList.razor, long lists; 3b6 InfoPanel.kt; 4i4 radio strip, tuner | since 25 Dec 03:16
-a1 | 1d2 | 1d2+1d0+1g9+1o6: pasted links (LinkSongs.cs, CatalogRedirect.cs), SharedLink.razor, radio-places walk | since 25 Dec 05:32
-a3 | 4j7 | 4j7 what plays next: SongVersions, Autoplay*.kt, NowPlaying.razor AfterThis, TrackList.razor Go; 4k3 phone saved files: KeptText.kt, UserData.kt, OfflineManager.kt, SavedStations | since 25 Dec 06:19
+a2 | 4k5 | 4k5 who shared a playlist: ListOwners.cs, Playlist/Playlists/LibraryHome cards, phone PlaylistTile/PlaylistShelf, new ListOwners.kt; rest of a2's items as before | since 25 Dec 07:45
+a3 | 1d2 | 1d2+1d0+1g9+1o6: pasted links (LinkSongs.cs, CatalogRedirect.cs), SharedLink.razor, radio-places walk | since 25 Dec 08:02
